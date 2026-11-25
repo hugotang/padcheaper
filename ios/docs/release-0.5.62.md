@@ -20,6 +20,6 @@
 
 ## 驗證狀態
 
-本版已獲明確編譯測試指示，正在驗證新 plan 的實際匯入入口、七步先技能後搜尋、停止接續與拒絕分支，以及既有原生／Session、solver、sanitizer、iPhoneOS／簽章、瀏覽器及四份 iPhone GUI。最終結果以交付包頂層 `verification.json` 及 [開發紀錄](development.md) 為準。
+[CI 196](https://github.com/hugotang/padcheaper/actions/runs/44758693522) 在 `3cd63be3c57bc77cdd1256a0042bcd379d48e29b` 通過新 plan 的實際匯入入口、七步先技能後搜尋、停止接續與拒絕分支，以及完整原生／Session、solver、sanitizer、iPhoneOS／簽章、瀏覽器及四份 iPhone GUI，已交付新版資料夾與 ZIP。Windows／macOS 歷史 B4／B5 各 24/24，獨立合計 96 路線／576 色相通過；詳見 [開發紀錄](development.md) 及交付包頂層 `verification.json`。
 
 模擬測試不證明真機技能效果、CD、傷害或完整通關；`device_verified=false`。單人及既有多人授權範圍維持。

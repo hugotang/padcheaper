@@ -377,12 +377,12 @@
     "embeddedCatalogMaxNumber": 14442,
     "checkedUpstreamRevision": "4b7f486ed3d98c4088e95c3ac64c4a29886db6b9",
     "checkedUpstreamMaxNumber": 14337,
-    "fullAutomaticOpeningAvailable": false,
+    "fullAutomaticOpeningAvailable": true,
     "formationEditorSupportsTeam": true,
     "supplementSource": "https://sanbon.me/api/search",
     "supplementDate": "2026-11-20",
     "fullAutomaticOpeningSourceAvailable": true,
-    "fullAutomaticOpeningRequires": "Runtime 0.5.62 or later with bindBodySkill support; build verification is in progress. 0.5.61 rejects the new full plan.",
+    "fullAutomaticOpeningRequires": "Runtime 0.5.62 or later with bindBodySkill support; CI196 build verified and delivered 2026-11-25. Device effects and full clear remain unverified. 0.5.61 rejects the new full plan.",
     "nativeSkillIdsAvailableScope": "Five base-form IDs observed in the 0.5.61 device log; the transformed Magnard ID is read and bound at execution, never guessed."
   },
   "limitations": [

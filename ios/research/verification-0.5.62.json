@@ -1,0 +1,164 @@
+{
+  "version": "0.5.62-orbs",
+  "status": "build-verified-delivered-device-pending",
+  "at": "2026-11-25T08:55:16.153332+00:00",
+  "commit": "3cd63be3c57bc77cdd1256a0042bcd379d48e29b",
+  "ci": {
+    "number": 196,
+    "attempt": 1,
+    "url": "https://github.com/hugotang/padcheaper/actions/runs/44758693522",
+    "conclusion": "success",
+    "steps": {
+      "Set up job": "success",
+      "Checkout": "success",
+      "Show iOS SDK toolchain": "success",
+      "Validate target and run protocol tests": "success",
+      "Compile arm64 iPhoneOS dylib": "success",
+      "Preserve Coral search acceptance results": "success",
+      "Verify editor save and mobile interactions": "success",
+      "Upload editor browser diagnostics": "success",
+      "Inspect Mach-O and signature": "success",
+      "Upload dylib and installation notes": "success",
+      "Verify floating GUI in iOS Simulator": "success",
+      "Upload GUI probe diagnostics": "success",
+      "Build summary": "success",
+      "Post Checkout": "success",
+      "Complete job": "success"
+    },
+    "logSHA256": "831b5fe177d3e3c1a49970d2afff52256f40a088fb2072b761255ef6a2e8747c"
+  },
+  "buildVerified": true,
+  "testSuitesExecuted": true,
+  "delivered": true,
+  "deviceVerified": false,
+  "artifact": {
+    "path": "E:\\padcheaper\\build\\verify-0.5.62\\ci196\\artifact",
+    "sha256": "bd34891a85d4b3fe9f97fa5420424d0ba4a25cce73e842ca93cf2fc784d1b7b1",
+    "sizeBytes": 12321264,
+    "architecture": "arm64",
+    "platform": "iPhoneOS",
+    "minimumIOS": "15.0",
+    "signatureVerifiedByCI": true
+  },
+  "magnard": {
+    "profileID": "magnard-gw589197-full-r1",
+    "planSHA256": "190ee9015aaaa72bd464e91272cb624d1469a21b5704dda0e604610a2bd10163",
+    "openingSteps": 7,
+    "parserImportExportPassed": true,
+    "nativeBindingTestsPassed": true,
+    "sessionOpeningAndResumeTestsPassed": true,
+    "thirdFifthTurnHandoffPassed": true,
+    "realDeviceSkillEffectsVerified": false
+  },
+  "guiReports": {
+    "overlay-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": []
+    },
+    "overlay-restart-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": []
+    },
+    "legacy-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": []
+    },
+    "legacy-restart-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": []
+    }
+  },
+  "historicalCoralOracles": {
+    "macOS-CI": {
+      "B4": {
+        "floor": 4,
+        "routes": 24,
+        "phases": 144,
+        "passed": true,
+        "scope": "legal paths and exact first-removal groups; no damage or native timing",
+        "sha256": "4de317bc9a041ff1c4f03fb54529ded794cb07a029628f31489f8a351a06c4cd"
+      },
+      "B5": {
+        "floor": 5,
+        "routes": 24,
+        "phases": 144,
+        "passed": true,
+        "scope": "legal paths and exact first-removal groups; no damage or native timing",
+        "sha256": "d081eb734241f7b865938527fb6319ba0b9a57cbd25fa8b00260a13f744bacd0"
+      }
+    },
+    "Windows": {
+      "B4": {
+        "floor": 4,
+        "routes": 24,
+        "phases": 144,
+        "passed": true,
+        "scope": "legal paths and exact first-removal groups; no damage or native timing",
+        "sha256": "25d8fd1323a762a051551a0bf1e1a94419ae244857fe5557f2e42548fcdff58f"
+      },
+      "B5": {
+        "floor": 5,
+        "routes": 24,
+        "phases": 144,
+        "passed": true,
+        "scope": "legal paths and exact first-removal groups; no damage or native timing",
+        "sha256": "73efa4e3c455fbf96b3f8d3764fcf541e1388dc937acd9bc568c63aee9270cfa"
+      }
+    }
+  },
+  "localTests": {
+    "version": "0.5.62-orbs",
+    "sourceCommit": "3cd63be3c57bc77cdd1256a0042bcd379d48e29b",
+    "localSuitesPassed": true,
+    "windowsSanitizers": false,
+    "initialAttempt": {
+      "log": "windows-tests.log",
+      "status": "environment-path-failure-before-compilation",
+      "resolution": "Added MSYS2 usr/bin and mingw64/bin to PATH, then reran the full suite."
+    },
+    "logs": {
+      "release-metadata-tests.log": "ad8ff8308a5e704e508954e7333b9796b3c852dfc5540edc834bea729599f0ee",
+      "editor-supplement-tests.log": "f7047c8ab562dcb12f7c9322f801ebca4f6a001aeef970d87655da374f21e058",
+      "catalog-tests.log": "0c8f2aff69a6da5556102747bbd5f3068b9d70e83c291722162aefd4d7b9a2fe",
+      "formation-tests.log": "9ff498941dd1a04089d15f98bef7db293ba77bd9dae7a36e484355befa72e184",
+      "team-model-tests.log": "50843ad8611adf2a54473441e02b2c539791b77c06dff359fb5ee813557e4b7f",
+      "team-dungeon-tests.log": "d7cc898101092a0c2c4f29c5fb1c80ed460057f978fe644da5b847b8ba20ec15",
+      "windows-tests-retry1.log": "2b964e5a3618f1981ebb970fdd33a24412491b3e9404dde6546546369b849eec"
+    },
+    "acceptance": {
+      "B4": {
+        "passed": true,
+        "cases": 24,
+        "independentlyVerifiedPhases": 144,
+        "log": "build\\verify-0.5.62\\windows\\coral-b4-ordinary.jsonl",
+        "sha256": "25d8fd1323a762a051551a0bf1e1a94419ae244857fe5557f2e42548fcdff58f"
+      },
+      "B5": {
+        "passed": true,
+        "cases": 24,
+        "independentlyVerifiedPhases": 144,
+        "log": "build\\verify-0.5.62\\windows\\coral-b5-acceptance.jsonl",
+        "sha256": "73efa4e3c455fbf96b3f8d3764fcf541e1388dc937acd9bc568c63aee9270cfa"
+      }
+    }
+  },
+  "pendingVerification": [
+    "Device native skill IDs/effects, cooldown and haste timing, damage, survival and full clear"
+  ],
+  "unchangedLimitations": [
+    "No maximum fire/water/heart TPA-count ranking",
+    "New-card HP/recovery/shield calculations remain incomplete",
+    "Historical Coral acceptance does not cover the latest thorn-board failure"
+  ],
+  "delivery": {
+    "directory": "E:\\ipa\\PADCheaper-0.5.62-orbs",
+    "zip": "E:\\ipa\\PADCheaper-0.5.62-orbs.zip",
+    "zipSHA256": "9cdd8bb427f9fa643acd79c52098933c7ff0567d01f9471159795e051aa487bd",
+    "packageFileHashesVerified": 459,
+    "zipEntriesVerified": 460
+  }
+}

@@ -1,5 +1,13 @@
 # 分批開發與待驗證清單
 
+## 2026-11-25 0.5.62：マグナード七步開場，編譯測試與交付完成
+
+- [CI 196](https://github.com/hugotang/padcheaper/actions/runs/44758693522) 在 `3cd63be3c57bc77cdd1256a0042bcd379d48e29b` 完整通過 Profiles／config 匯入、原生／Session、solver、ASan/UBSan、iPhoneOS arm64／嚴格簽章、瀏覽器及四份 iPhone 首次／重啟 GUI。
+- 新完整 plan `magnard-gw589197-full-r1` 的實際檔案匯入／匯出、七步先技能後轉珠、原生本體 ID 綁定、缺資料／變更／武裝拒絕、停止接續、不明結果不重播、未記錄手動操作拒絕，以及第 3／5 盤輪替案例通過。測試使用合成原生記憶體與 Session 引擎，不代表真機技能效果或 CD 已驗證。
+- Windows 與 macOS 的歷史 B4／B5 各 24/24，獨立每平台核對 48 路線／288 色相；不涵蓋最新荊棘盤失敗。Windows 首次因 shell PATH 缺少工具而未開始編譯，補齊後完整回歸通過，失敗日誌保留。
+- 產物來源、0.5.62 版本、arm64／iPhoneOS15、七步 config 與 SHA-256 已核對。新交付 `E:\ipa\PADCheaper-0.5.62-orbs` 及 ZIP，核對 459 項檔案雜湊與 460 項 ZIP 內容；完整證據見 [verification-0.5.62.json](../research/verification-0.5.62.json)。
+- 先更新引擎並確認診斷 0.5.62，再到策略頁匯入新 `team-plan.json`、儲存並選用；從未操作的新場首層開始。普通多四消排序與新卡完整數值試算未新增，真機技能、冷卻、傷害及通關仍待驗證。交付內文件保留建置時快照，完成狀態以頂層 verification.json 為準。
+
 ## 2026-11-20 0.5.62：七步自動開場與匯入提示，編譯測試中
 
 - 使用者明確要求「直接編譯新版測試」，本批升為 0.5.62-orbs，包含下方完整開場、必要原生技能綁定與保留進度檢查。
