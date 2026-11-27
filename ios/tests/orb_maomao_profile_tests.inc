@@ -16,8 +16,12 @@ static void MaomaoProfileTests(void) {
         Check([again[@"profiles"][0] isEqual:profile] && !PHOrbProfilesImportingData(library,data,NULL),
             "Maomao roundtrip preserves strict shapes, region rules and receipts without overwriting a saved ID");
         NSData *postData = [NSData dataWithContentsOfFile:[directory stringByAppendingFormat:@"%@.post-opening.json",variant]];
-        NSDictionary *post = [PHOrbProfilesImportingData(PHOrbDefaultProfiles(),postData,NULL)[@"profiles"] firstObject];
-        Check(post && !post[@"opening"] && [post[@"settings"] isEqual:profile[@"settings"]],
+        NSString *postReason = nil;
+        NSDictionary *post = [PHOrbProfilesImportingData(PHOrbDefaultProfiles(),postData,&postReason)[@"profiles"] firstObject];
+        Check(post && !postReason,"manual opening profile imports through the strict ordinary-profile format");
+        if (!post) fprintf(stderr,"Maomao %s manual profile: %s\n",variant.UTF8String,postReason.UTF8String);
+        Check(post && !post[@"opening"] && ![post[@"id"] isEqual:profile[@"id"]] &&
+            [post[@"settings"] isEqual:profile[@"settings"]],
             "manual opening handoff has identical first-puzzle timing and an independent profile ID");
         PHOrbGoalSet goals = {0};
         Check(PHOrbReadGoals(profile[@"settings"][@"goals"],&goals) &&

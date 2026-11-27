@@ -265,11 +265,11 @@
     },
     {
       "path": "ios/templates/maomao-gamewith-584352/duo.post-opening.json",
-      "sha256": "9b6f971e6a6ab1297f5e14034324a3c0ac194f42756932b6864aed39e28600ee"
+      "sha256": "18072ce21747b62e5750759811cea0ae3ddf30a02fa7dfbe00926227f1f32afa"
     },
     {
       "path": "ios/templates/maomao-gamewith-584352/duo.team-plan.json",
-      "sha256": "26ac8bdb1e3fb588c6d698ca552e6540c7da9b38e44325eb6e35ec1aeeef838b"
+      "sha256": "d4adc1b2b9eb98110ee0bfa1c28cad360eed70f936f93d828e08273f86a0fb9e"
     },
     {
       "path": "ios/templates/maomao-gamewith-584352/README.md",
@@ -285,11 +285,11 @@
     },
     {
       "path": "ios/templates/maomao-gamewith-584352/recommended.post-opening.json",
-      "sha256": "8e5aea33baec20e80f1180778215958736ca0e8af85dfecc345217bc1cba2a8b"
+      "sha256": "a25c9b1348cbe30a8461af790f1aedabcc3f3c02351d4d7d0f278fbda1a3c640"
     },
     {
       "path": "ios/templates/maomao-gamewith-584352/recommended.team-plan.json",
-      "sha256": "121628b6c75df9cdb97bc3f61cd1f50bcba025830830e9a9fa418c97f14506ca"
+      "sha256": "a094316b3395baee47f1fc3e4260dcebbf6b65855e745d24da5eec89a3c3e1e7"
     },
     {
       "path": "ios/templates/maomao-gamewith-584352/strategy.reference.json",
@@ -355,7 +355,7 @@
   "solverExecuted": true,
   "objectiveCCompiled": false,
   "compiled": false,
-  "ciDispatched": false,
+  "ciDispatched": true,
   "packaged": false,
   "deviceVerified": false,
   "pendingVerification": [
@@ -372,5 +372,13 @@
     "windowsSanitizers": false,
     "catalogAndFormationTestsPassed": true,
     "browserAndNativeSuitesPending": true
-  }
+  },
+  "ciFailures": [
+    {
+      "number": 197,
+      "runID": 46043045644,
+      "source": "811475ac64ab15e1391bc34fc240b6bfd537e2c5",
+      "reason": "Ordinary post-opening profiles included the unsupported source field; both imports rejected. Removed provenance field from ordinary profiles, retaining it in complete plans and strategy.reference.json."
+    }
+  ]
 }
