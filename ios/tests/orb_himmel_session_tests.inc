@@ -69,7 +69,9 @@ static NSDictionary *HimmelSessionJSON(NSString *name) {
 }
 static NSDictionary *HimmelSessionProfile(bool postOpening = false) {
     NSDictionary *document = HimmelSessionJSON(postOpening ? @"post-opening.json" : @"team-plan.json");
-    NSDictionary *profile = postOpening ? document[@"profile"] : PHOrbProfileFromPlan(document,NULL);
+    NSData *data = document ? [NSJSONSerialization dataWithJSONObject:document options:0 error:NULL] : nil;
+    NSDictionary *library = PHOrbProfilesImportingData(PHOrbDefaultProfiles(),data,NULL);
+    NSDictionary *profile = [library[@"profiles"] firstObject];
     Check(profile != nil,"Himmel Session fixture loads the actual complete or just-opened template");
     if (!profile) return nil;
     NSMutableDictionary *copy = [profile mutableCopy], *settings = [profile[@"settings"] mutableCopy];
