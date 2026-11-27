@@ -2,7 +2,7 @@
 
 來源：[GameWith 猫猫模板](https://xn--0ck4aw2h.gamewith.jp/article/show/584352)，2026-11-28 核對；文章更新時間為 2026-11-27 18:41 JST。這是通用隊伍攻略，沒有指定地下城或逐層技能表。
 
-**完整 plan 及普通策略需要 0.5.63 或更新引擎，包含 `pure_column`、`boardSize`／`excludeLeftColumn`、`requireReceipt` 支援；0.5.62 不能匯入這些策略。本批已開始編譯測試，交付狀態以該版 verification.json 為準。** 單獨編隊 JSON／分享連結沿用既有格式。驗證狀態見 [validation.json](validation.json)。
+**完整 plan 及普通策略需要 0.5.63 或更新引擎，包含 `pure_column`、`boardSize`／`excludeLeftColumn`、`requireReceipt` 支援；0.5.62 不能匯入這些策略。CI 200 完整編譯測試已通過並交付，真機效果及通關待驗。** 單獨編隊 JSON／分享連結沿用既有格式。驗證狀態見 [validation.json](validation.json)。
 
 | 隊伍 | 完整開場＋循環 | 單獨編隊 | 手動開場後的普通策略 |
 |---|---|---|---|
@@ -95,4 +95,4 @@
 
 保留毒／猛毒禁止消除、爆彈首消全清，以及按原生資格追加 L 的既有政策；「無視 Combo 吸收」預設關閉。缺珠、敵方不可消、L 需要額外珠、技能未就緒或找不到路線都可能停止。這份通用模板不保證回血量、傷害、生存或通關。
 
-來源圖示、槽位假設、技能階段與釘選資料見 [strategy.reference.json](strategy.reference.json)。待執行項目包含實際匯入／分享／保存、九／十一步開場與停止恢復、雙階段交接、保心條件、獨立直列求路、完整編譯／回歸，以及手機效果與通關。
+來源圖示、槽位假設、技能階段與釘選資料見 [strategy.reference.json](strategy.reference.json)。CI 200 已通過實際匯入／分享／保存、九／十一步開場與停止恢復、雙階段交接、保心條件、獨立直列求路、完整編譯／回歸及四份 iPhone GUI；手機技能效果、加速／冷卻、傷害、生存與通關仍待驗證。

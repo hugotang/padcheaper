@@ -1,0 +1,455 @@
+{
+  "version": "0.5.63-orbs",
+  "checkedOn": "2026-11-28",
+  "status": "build-verified-delivered-device-pending",
+  "commit": "c62a236ef399dd50fc628f6a415c65ca61862f87",
+  "ci": {
+    "number": 200,
+    "attempt": 2,
+    "url": "https://github.com/hugotang/padcheaper/actions/runs/46045588634",
+    "conclusion": "success",
+    "steps": {
+      "Set up job": "success",
+      "Checkout": "success",
+      "Show iOS SDK toolchain": "success",
+      "Validate target and run protocol tests": "success",
+      "Compile arm64 iPhoneOS dylib": "success",
+      "Preserve Coral search acceptance results": "success",
+      "Verify editor save and mobile interactions": "success",
+      "Upload editor browser diagnostics": "success",
+      "Inspect Mach-O and signature": "success",
+      "Upload dylib and installation notes": "success",
+      "Verify floating GUI in iOS Simulator": "success",
+      "Upload GUI probe diagnostics": "success",
+      "Build summary": "success",
+      "Post Checkout": "success",
+      "Complete job": "success"
+    },
+    "logSHA256": "e59640c06020369d58fe7f1e194f9fc38758197feb73adc422776065c2ef1647"
+  },
+  "buildVerified": true,
+  "testSuitesExecuted": true,
+  "delivered": true,
+  "deviceVerified": false,
+  "verifiedArtifacts": [
+    {
+      "name": "PADCheaper-iOS-arm64-200",
+      "id": 15225270106,
+      "createdAt": "2026-11-27T18:43:15Z",
+      "archiveSHA256": "3559539273e6a7201075d810115e71e77064f8752541be7d88f17f16c8e3ce8a",
+      "files": 340,
+      "attempt": 2
+    },
+    {
+      "name": "PADCheaper-GUI-probe-200",
+      "id": 15225900054,
+      "createdAt": "2026-11-27T18:53:17Z",
+      "archiveSHA256": "67b3b751bd6cd4be766415c42cf485d468a808d2da764ccc4be1ef8b11bad991",
+      "files": 104,
+      "attempt": 2
+    },
+    {
+      "name": "PADCheaper-Coral-acceptance-200",
+      "id": 15224951638,
+      "createdAt": "2026-11-27T18:42:35Z",
+      "archiveSHA256": "d96c070c8c7bff519a01c32778d735a92b7f06f930b0321a41f229e057d45d56",
+      "files": 4,
+      "attempt": 2
+    },
+    {
+      "name": "PADCheaper-Editor-browser-200",
+      "id": 15223673965,
+      "createdAt": "2026-11-27T18:43:11Z",
+      "archiveSHA256": "af00b49b746d019c6dadc56d4b61cd00600103a296a5f8766841b39b9fe81f9a",
+      "files": 18,
+      "attempt": 2
+    }
+  ],
+  "failedAttemptArtifactPreservation": {
+    "run": 46045588634,
+    "source": "c62a236ef399dd50fc628f6a415c65ca61862f87",
+    "artifacts": [
+      {
+        "artifact": {
+          "id": 15223168151,
+          "node_id": "MDg6QXJ0aWZhY3QxNTIyMzE2ODE1MQ==",
+          "name": "PADCheaper-Coral-acceptance-200",
+          "size_in_bytes": 4017,
+          "url": "https://api.github.com/repos/hugotang/padcheaper/actions/artifacts/15223168151",
+          "archive_download_url": "https://api.github.com/repos/hugotang/padcheaper/actions/artifacts/15223168151/zip",
+          "expired": false,
+          "digest": "sha256:7c29df58150cc90f05bfa5a9c64ac06807fee9ba5e349fea576d7dd072526992",
+          "created_at": "2026-11-27T18:18:07Z",
+          "updated_at": "2026-11-27T18:18:07Z",
+          "expires_at": "2026-12-27T18:18:07Z",
+          "workflow_run": {
+            "id": 46045588634,
+            "repository_id": 1434520043,
+            "head_repository_id": 1434520043,
+            "head_branch": "codex/entry-teams-041",
+            "head_sha": "c62a236ef399dd50fc628f6a415c65ca61862f87"
+          }
+        },
+        "backupPath": "E:\\padcheaper\\build\\verify-0.5.63\\ci200-attempt1-artifacts\\PADCheaper-Coral-acceptance-200.zip",
+        "archiveSHA256": "7c29df58150cc90f05bfa5a9c64ac06807fee9ba5e349fea576d7dd072526992",
+        "members": {
+          "coral-b4-multi.jsonl": "6595335a203f17f2002c846d8512fe46b2f126b45f05b4ce77b3a9371f55bd3d",
+          "coral-b4-ordinary.jsonl": "037f399fe656d6e081b77806573a1e4079a604c3137c6b886a0d6d3e332b575a",
+          "coral-b4-single.jsonl": "d49f1de13c980a0c6eee52e14e016471e918143d5c120263839da971480e1de6",
+          "coral-b5-acceptance.jsonl": "b6864c41c3edeb59c1ddaf5c5c39c5d81ff16aaf579ec0ccb5b18dec97b56b3c"
+        }
+      },
+      {
+        "artifact": {
+          "id": 15223093192,
+          "node_id": "MDg6QXJ0aWZhY3QxNTIyMzA5MzE5Mg==",
+          "name": "PADCheaper-Editor-browser-200",
+          "size_in_bytes": 579,
+          "url": "https://api.github.com/repos/hugotang/padcheaper/actions/artifacts/15223093192",
+          "archive_download_url": "https://api.github.com/repos/hugotang/padcheaper/actions/artifacts/15223093192/zip",
+          "expired": false,
+          "digest": "sha256:a3ff821e28fbf0e38d50ae10461163194623d8533aff398bac3119a92ab89a00",
+          "created_at": "2026-11-27T18:18:08Z",
+          "updated_at": "2026-11-27T18:18:08Z",
+          "expires_at": "2026-12-27T18:18:08Z",
+          "workflow_run": {
+            "id": 46045588634,
+            "repository_id": 1434520043,
+            "head_repository_id": 1434520043,
+            "head_branch": "codex/entry-teams-041",
+            "head_sha": "c62a236ef399dd50fc628f6a415c65ca61862f87"
+          }
+        },
+        "backupPath": "E:\\padcheaper\\build\\verify-0.5.63\\ci200-attempt1-artifacts\\PADCheaper-Editor-browser-200.zip",
+        "archiveSHA256": "a3ff821e28fbf0e38d50ae10461163194623d8533aff398bac3119a92ab89a00",
+        "members": {
+          "team-model/test-result.json": "5c11d86bb3809b5ff0ba0f24c9f67e7adbfcc4a9ce2e14c60724b082f15f355f",
+          "team-model/dungeon-test-result.json": "5515a5a97f369e1107ee29b8aff1b5a559dd834eec9bf4973356c9a41aaa0cfe"
+        }
+      }
+    ]
+  },
+  "artifact": {
+    "path": "E:\\padcheaper\\build\\verify-0.5.63\\ci200\\artifact",
+    "sha256": "ec1e8d99026581ede341bc84fcea74f6a2d2d0378c39c925fe6c8eed6c372976",
+    "sizeBytes": 12355472,
+    "architecture": "arm64",
+    "platform": "iPhoneOS",
+    "minimumIOS": "15.0",
+    "signatureVerifiedByCI": true
+  },
+  "maomao": {
+    "recommended": {
+      "profileID": "maomao-gw584352-recommended-r1",
+      "planSHA256": "a094316b3395baee47f1fc3e4260dcebbf6b65855e745d24da5eec89a3c3e1e7",
+      "openingSteps": 9,
+      "parserImportExportPassed": true,
+      "sessionOpeningAndResumePassed": true,
+      "pairStageHandoffPassed": true,
+      "realDeviceSkillEffectsVerified": false
+    },
+    "duo": {
+      "profileID": "maomao-gw584352-duo-r1",
+      "planSHA256": "d4adc1b2b9eb98110ee0bfa1c28cad360eed70f936f93d828e08273f86a0fb9e",
+      "openingSteps": 11,
+      "parserImportExportPassed": true,
+      "sessionOpeningAndResumePassed": true,
+      "pairStageHandoffPassed": true,
+      "realDeviceSkillEffectsVerified": false
+    }
+  },
+  "catalog": {
+    "cards": 14411,
+    "highestNumber": 14464,
+    "added": 28,
+    "formerSupplementRecordsCompleted": 89,
+    "sourceRevision": "a453f90b6565cb2a314975459d6cc7a9fe75285d"
+  },
+  "combo": {
+    "pairedAwakeningNativeAndModelTestsPassed": true,
+    "ordinarySoloOptOutTestsPassed": true,
+    "persistenceAndUIProbePassed": true,
+    "realDeviceVerified": false
+  },
+  "guiReports": {
+    "overlay-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "dylibVersion": "0.5.63-orbs",
+      "loaded": true,
+      "overlayVisible": true
+    },
+    "overlay-restart-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "dylibVersion": "0.5.63-orbs",
+      "loaded": true,
+      "overlayVisible": true
+    },
+    "legacy-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "dylibVersion": "0.5.63-orbs",
+      "loaded": true,
+      "overlayVisible": true
+    },
+    "legacy-restart-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "dylibVersion": "0.5.63-orbs",
+      "loaded": true,
+      "overlayVisible": true
+    }
+  },
+  "historicalCoralOracles": {
+    "Windows": {
+      "B4": {
+        "floor": 4,
+        "routes": 24,
+        "phases": 144,
+        "passed": true,
+        "scope": "legal paths and exact first-removal groups; no damage or native timing",
+        "sha256": "d638faf807cce3397b6cd0d629e068a1a92bae3ca1c85a46ef04a0d8f9613e95"
+      },
+      "B5": {
+        "floor": 5,
+        "routes": 24,
+        "phases": 144,
+        "passed": true,
+        "scope": "legal paths and exact first-removal groups; no damage or native timing",
+        "sha256": "8502ff33b2c8a2458dd5e5e5de9d9c941dbb969b33e61edf14289e5b2cd504ad"
+      }
+    },
+    "macOS-CI": {
+      "B4": {
+        "floor": 4,
+        "routes": 24,
+        "phases": 144,
+        "passed": true,
+        "scope": "legal paths and exact first-removal groups; no damage or native timing",
+        "sha256": "c4de4ee089e43acea80322ef30539a54635f1df24849b89c1d67eb6575a49d6f"
+      },
+      "B5": {
+        "floor": 5,
+        "routes": 24,
+        "phases": 144,
+        "passed": true,
+        "scope": "legal paths and exact first-removal groups; no damage or native timing",
+        "sha256": "4eb9887d1f2cbd248abb0b3f876dccdb3e2dddbe01cacde6d611f4433a5a3855"
+      }
+    }
+  },
+  "localTests": {
+    "version": "0.5.63-orbs",
+    "checkedOn": "2026-11-28",
+    "sourceCommit": "c62a236ef399dd50fc628f6a415c65ca61862f87",
+    "localSuitesPassed": true,
+    "windowsSanitizers": false,
+    "logs": {
+      "release_metadata.log": "86089ed18dbb30a8cfaa974311545fd2e424fdeb69c30ffcbf8a91f5732d0bd0",
+      "generate_target.log": "97c46a3ebccbe5b56403f3e31f1ee7d732fe0d28b25b7c40ec61c1bc9116a849",
+      "generate_battle.log": "6102f4f008698549a2237df76fe42750c9d64bb2ff7143e0e0d11b701061e76e",
+      "generate_orbs.log": "bae00ddf75b8177059d6257eb4f24a53bb2879e1601da3641d0b28f259b14239",
+      "generate_editor.log": "fb47e3544958f47b53d916c50f374402d3fc5a8a07fb4148ef2a4e0c6718c949",
+      "generate_leaders.log": "9030c94929accea94076fdd65be045aa4b582304b30cb620bd57a667d5f07214",
+      "release_metadata-tests.log": "8e91b8fa880721c311260546581ebb2f6a9f09948756e62a4044c97a1824f996",
+      "leader_catalog-tests.log": "5c493f73aa146c1366002e082d1dc6660659611e87e4bd77fd08bce8fe630c99",
+      "editor_supplement-tests.log": "be377122b0518a9dde304ab3c26fd06a14e8d4507d20a72089bc79ad16ed5d83",
+      "formation-tests.log": "c18539b55e20438bac91c155749854447e030e22d7d107afeb30a6f12133c339",
+      "catalog_update-tests.log": "f0c343377be1a6d4fcb8dea7554bc2ba526be54c964aeb2455be494b87ffd7df",
+      "team_model-tests.log": "ed6ba289016143c7e7a816042adc30e35c389f77a3f421809a298d0a725155b8",
+      "team_dungeon-tests.log": "3e815868ed9d96efa4890a776bae420a3a8b76e69180879d84b331a24edc2d82",
+      "windows-tests.log": "753af4b79af8992e1b8b9df023875b913475d3f12aa91734fd8d60d22b4de429",
+      "editor-browser-retry2.log": "72ec05548d464fff96cb5d805841746f94882c84ef6019cdec132eea6dd17a80",
+      "release-metadata-final-tests.log": "30a6ec5b9e6f298f7b8873f9475dc055616b5fd661a5e15850bb48d8ce0a1dc9"
+    },
+    "windowsSourceHashes": {
+      "ios/research/coral_b4_fixtures.h": "8ba619f88598c0fb4d68799a8b186056e886f1b1a557c7d669dbf3d594cb0e5c",
+      "ios/research/coral_b4_six_fours_probe.cpp": "c31639fb3cfe511e9bae27c3a1520e14a614ff36a7997644c5a627426286aac2",
+      "ios/research/coral_b5_fixtures.h": "732313c1a1c042c9cd102faa9bf5a013f02012c8b74dbe497932e735129709a0",
+      "ios/research/coral_b5_six_fours_probe.cpp": "a6302ef3678cd8b729d967a9433faf08185b6b675a4ddbb17fed646aa082dfd2",
+      "ios/src/PHBattleMemberState.h": "90652018a67f774305fb006fac22248dfe9515054937a889d30c9cc8ac9e1198",
+      "ios/src/PHBattleModel.c": "2aaeaeecc9c13eabf9f919444b6b7d6a5ef7e6463fe662b2bb74be4a95a96dd3",
+      "ios/src/PHBattleModel.h": "4c50e84fa7e4bc7a5486eefe4f1f478a921e67f3d34d9c3c3c13e98a2d6ac0e0",
+      "ios/src/PHBattlePolicy.h": "c6b5f731fdcdb7d89f55231c79c31c94b7806db860cc385b8fefeca9c883733b",
+      "ios/src/PHBattlePreset.h": "bebafa85b824f689fd67b9e7c82fdb44ea23010fb8bcb38a2b96e47326c49802",
+      "ios/src/PHEnemyActions.h": "5f628a042fde8f7bcd6d5ed0a7a4cfb5a7fa6455b39ca1951a148bce15517922",
+      "ios/src/PHEnemyDamage.h": "458b3b570c28db7e4a870a754013bc2f0ed0fb651f11f15c120b6a278d956293",
+      "ios/src/PHEnemyDispatch.h": "98c17a1b9ae34bd8c9a86ed2c2a0ee94e76e81cb0e606ef89b8ebfd5eb54c65a",
+      "ios/src/PHEnemySelector.h": "547fda8b3ed57f40e2dac293f07640f9c5392aec9d75b70f81108fe1089371b0",
+      "ios/src/PHEnemyThreat.h": "ac67a0312c1f680ac39bade5786f715ed7f5e4b98070596fc604b18e85bfe4e2",
+      "ios/src/PHInputModel.c": "6ba0977a59760da8da1395c07482a1983ebd1b7983a31f94753ddc6cefae794c",
+      "ios/src/PHInputModel.h": "135c80358f0fc08e55153405575d788536c6add0eca6cd84df94b23f572e777b",
+      "ios/src/PHOrbAssistFishing.h": "3fdbb93cf8c896eaddaa5f60e4d58c8226171cdc1de1c8aae2a677edca238106",
+      "ios/src/PHOrbAssistFishing.inc": "c157f7916bf259cbc4105e76a228d26992655fc49cf32faaf8f72526897eeba5",
+      "ios/src/PHOrbAttackQuality.h": "77010444f919ffec33a1af55cb9c90270d134928acb92a79cb4e3e95995b7956",
+      "ios/src/PHOrbComboBonusModel.inc": "af3bea0137bf01e4091b26236b3ec7f53f6bcdc032cdce937630bd2776de25dc",
+      "ios/src/PHOrbEightModel.h": "59695cc92677cda5eaa7a42004a3eb66848beb2b7fc926e0f09f5d70732d3c31",
+      "ios/src/PHOrbModel.c": "9af9fa891d09c83392d4178d220056e029c5340ab8964961187aa8bf2914830a",
+      "ios/src/PHOrbModel.h": "3954ae16cc6d2966c903d86257462bb616cf95af252a17a28f0d094cd12d4493",
+      "ios/src/PHOrbMonochromeTemplate.h": "937c0551c2b1d84ed21a6770a43b2f212631da535bb98ca46d9a94f10416b091",
+      "ios/src/PHOrbMonochromeTemplate.inc": "5c5f149122bd12cc5c451741443b142f23f0c428b3bb9d4464afa91839b32f7e",
+      "ios/src/PHOrbMultiFishing.h": "ad672d0c57a018f19f9a46465f041765c6f8c5c12e560fd3169bb02cc1ff54cc",
+      "ios/src/PHOrbSearchAttempt.h": "4f34f3dc772a910ee28ab24c143e824aa8f634fa32f457edbd13a581642912df",
+      "ios/src/PHOrbSessionState.h": "2e52638dc7717788b89d289a354eaa339829f054acf690d7e96a6343d34109c5",
+      "ios/src/PHOrbSixFourGuide.inc": "def713144012e5bba34078d386b816cef7c988098d696c62e0683cd675c90a42",
+      "ios/src/PHOrbSixFourRepair.inc": "d9e88922bad0b29da5d5f90f7406987498ccb3bc98f2801241671360e0b3821a",
+      "ios/src/PHOrbSixFourTransport.inc": "43d63397073015b742d6be71a024b933a39ace6a6b57bde45184c4b67f69ea11",
+      "ios/src/PHOrbSolver.cpp": "ab59bc77ed33e411284d469a858e9d70d312d5296bd2aa9560e7ebdbc0500c1d",
+      "ios/src/PHOrbSolver.h": "3ebda0c323232ce32b850a6ae4d9bad91d154618a5a206b7cb56f7292616d4c0",
+      "ios/src/PHOrbTimedFishing.h": "f2859503c6104c3462ddb1fa77222c0b24ef56dcac5703d3bac6a261835a3846",
+      "ios/src/PHOrbTimedFishing.inc": "4160535bc1c3266b837af534b2e510fe8d100127bc3f7b7e2eff8ae2624c2386",
+      "ios/tests/enemy_action_model_tests.inc": "ffedea03082877238453ca878ee188044c2e98ea1ebca4cb5e2e679467401732",
+      "ios/tests/enemy_damage_model_tests.inc": "a6b3a6c72a9a310da58092dad5acc59239016d644ecc85b5c64daa443a8748a0",
+      "ios/tests/enemy_dispatch_model_tests.inc": "2ee23a9bb32ca4951f5a5ca1dc47807443dd44af5d34d4908012e07d1d91604a",
+      "ios/tests/enemy_selector_model_tests.inc": "169be2c7e4b9f5826ccf0da1989de975077bc208d3595ba83ac20c0ae5a27154",
+      "ios/tests/enemy_threat_model_tests.inc": "2d55d1672a15dff99f00b4ecc5607d025bba254357ddeceb4da9dc5677b2f844",
+      "ios/tests/orb_alternate_shape_solver_tests.inc": "215fb77b136b332294471c72237bac49df917aa766cd9df0697a723060e80f98",
+      "ios/tests/orb_assist_fishing_tests.inc": "0251f4969efdfb6f83f448896bbae7471ff6a28f1714a7e5fcb2210d771746bc",
+      "ios/tests/orb_assist_solver_tests.inc": "1d7f6227081791442a2454a8b4577b7b2c542d24eb9e68b38045aeec5aeb9dbc",
+      "ios/tests/orb_beam_bucket_tests.inc": "0d0bef535da1b84ca0e760772074a707eaefc3071bec4392b01fff584516d75b",
+      "ios/tests/orb_color_solver_tests.inc": "5bb95e04d025530b26d733d640a59eb770830f8949682350a833ded8716466ae",
+      "ios/tests/orb_color_spinner_guidance_tests.inc": "f8cd6632c63df40aa52d51809f3babde9d18a87103594a6e9d78c59f6165441f",
+      "ios/tests/orb_color_spinner_solver_tests.inc": "18448d666be3b852325608ccc31f26a85e661b40bb2957d2d1e70f19d1389cb6",
+      "ios/tests/orb_coral_b5_solver_tests.inc": "c2c87dd37128e0551aa6af0ef7bdcad895eb6618b90cb364b8a5d16dc3960157",
+      "ios/tests/orb_diagonal_solver_tests.inc": "cee8da3297fa5e989ba5e46396b3c59ceff3907205f172576b5a49208c3b4003",
+      "ios/tests/orb_effect_solver_tests.inc": "04649b20a854f1928e4540bb71e63ea5956638897e74b50609ec347b3136dad3",
+      "ios/tests/orb_eight_model_tests.c": "39a89a1a322a599f044abb9183ff889fa16c1a0730cdbc9bce4a1cbee101a674",
+      "ios/tests/orb_eight_solver_tests.inc": "c10fe4c30deb2be631344c90f40e1192451965032a0bc2ff1c6a5b21bbee9e33",
+      "ios/tests/orb_enemy_combo_solver_tests.inc": "3eeb37b11ca435ba256db51f3a990f71b9b9d477c6e85fb998e23f619f789b79",
+      "ios/tests/orb_exact_solver_tests.inc": "d551ae3edd1ca69a6213840f82c39799380d86b7f13be902a730e38bb6de5080",
+      "ios/tests/orb_fishing_budget_tests.inc": "d6fad462b98d9ed770b44b15c5a1bef9cc6ab3c1856b3630853abcbaba15b14a",
+      "ios/tests/orb_fishing_geometry_tests.inc": "bd36391cb18e99e02661f7197f3bbe3ef48f7f3c97d8d6570a0b9cd4446ea047",
+      "ios/tests/orb_fishing_model_tests.inc": "daabef9184597773adc53b97ae65df73baa5a62f2a5f7fac806ae8dd766f5b58",
+      "ios/tests/orb_fixed_board_solver_tests.inc": "e3ae718720951bb8c2d4d3246c87417e75abbca08d9cfd4a23f15c8e48bb4edf",
+      "ios/tests/orb_inventory_solver_tests.inc": "6e56142b6b63b14a22ae3ea28a94465e15f92994c92dcebcfe6f79d27ae6449c",
+      "ios/tests/orb_leader_fixture.h": "4a258bcfa18d2e5c1f915087783da03ee6cf89fcf5dba147c4541f6b0b284901",
+      "ios/tests/orb_monochrome_template_tests.inc": "3ed01962de213ae741806aeae5d97938bc99821f651f3ab9b23e359ba617c0e5",
+      "ios/tests/orb_multi_fishing_tests.inc": "de3625860679e612e9e512d56b1c2d26beba4f7002eb20a81a6d7478d0ce7675",
+      "ios/tests/orb_multiplayer_model_tests.inc": "a4e6f9241124d73cfa7620b58b7cf21a1e9bd640f382fd4ece61346d3358189e",
+      "ios/tests/orb_native_rule_matrix_tests.inc": "a6519d52d031ec6f86e4f8b59a9b9cdbf82dbb2e03349cbee7e30b8262f2612a",
+      "ios/tests/orb_poison_solver_tests.inc": "d6eb610903cf96aae11dbdff93721fb354f3434aaa78edf3598b3db8dbcc50b0",
+      "ios/tests/orb_pure_column_tests.inc": "c7c13802b07bfba208029cda056fd797df6b4cf3de1f7c6b592b651947fd26bf",
+      "ios/tests/orb_recorded_spinner_solver_tests.inc": "12fc84667329bb4f007464ab3f98511422502d5dc7e1d01e972996b75f24d6bb",
+      "ios/tests/orb_recorded_thorn_solver_tests.inc": "a2dd344c5c354d9759b8e981d65affded1acc357404ac64367ba6422fef6e098",
+      "ios/tests/orb_reported_color_spinner_tests.inc": "70f1e597bb71e5ce92687c8a5f9e0102db48321440598a901f274f95758dec37",
+      "ios/tests/orb_route_simplification_tests.inc": "1b86e8c1d9780e5d8687e8728e4cc44b9ecc0a8f070aa04d4d2ca1124775abc3",
+      "ios/tests/orb_score_policy_tests.inc": "a47a1d5ec4b456362150753c0c9f49b7b1d2bbcbea18c02357e03812b94ca1fa",
+      "ios/tests/orb_search_recovery_tests.inc": "89826a189038376da3af41e0dfdb27daa12ffa69220da1a9478ed83d19083618",
+      "ios/tests/orb_session_state_model_tests.inc": "168b8032c0e52e9e2113341e719fdb0337b4e77273f81948095272dc8bacd726",
+      "ios/tests/orb_shape_guidance_tests.cpp": "113072064b5fae248021414c7429567ad4419c0871904a610ac3430f32facf15",
+      "ios/tests/orb_shape_solver_tests.inc": "2212e498688b2cc6eafe4e0e6f770d981115a711eaf34ea64378e4035ffc3946",
+      "ios/tests/orb_shape_space_tests.inc": "db86a3adb68fd7e4cecefcafda35da68faf65b1bd81163dbe50ec6657ccd9461",
+      "ios/tests/orb_six_four_repair_tests.inc": "eb6a6cd7d3d97a06302e75260e6d8238965fe3e6c0a7d1ca0e85b0c0572fa496",
+      "ios/tests/orb_six_four_transport_tests.inc": "234036222f7b5a9347f6fd381c6669aacb95937dc26b9ccd10b747aeeb741e09",
+      "ios/tests/orb_solve_sanitized_tests.cpp": "6ad7f31958167efe39c840ef9802117fc26f05b2f4154424c9cb9bba93ec8c1b",
+      "ios/tests/orb_solver_tests.cpp": "ee9c2b8eb60218a89ffbb828fbba8f86ed4fcd9ff0ad2b06e5e6d357d164ad1d",
+      "ios/tests/orb_square_recovery_tests.inc": "4bf0ce1b5b0689ed59be017454c9612dd24b0a54b748330c4c388c7ec457df0b",
+      "ios/tests/orb_t_boundary_solver_tests.inc": "56302ede63bf7be615019dcfebd58c233a62c4a627d2eb2375e3d2d319affa8c",
+      "ios/tests/orb_thorn_color_guidance_tests.inc": "87ec52691169a472ed9a89f04b953987f1bd05d9dcc5e41688625f4ba0824580",
+      "ios/tests/orb_thorn_fishing_tests.inc": "fc1607f142ef8eee844a5972a1df06d2a7293e333cdf9f3bcdea157fc0c73917",
+      "ios/tests/orb_thorn_solver_tests.inc": "29b1772bcca07d5d216c393b131c368efc92510b989ab00fafb8fc5fb122e082",
+      "ios/tests/orb_timed_fishing_tests.inc": "7db4402555a6f95b08d008756e46f8e9b81c0dcdb822af8b1eda77db031421e2",
+      "ios/tests/orb_unmatchable_solver_tests.inc": "ce1dcdb834a9c3f54723e1fddd690529586c60ca306692cc2c2fb8e8f27ac256",
+      "ios/tools/test-coral-b4.sh": "c0ceec751867f4649d70284855f0eb27d014309a682722de8593783fe9f18834",
+      "ios/tools/test-coral-b5.sh": "4f88c8270155acd26f59834a1652a64c21ed280dd432b2699d6e021fba25a1bc",
+      "ios/tools/verify_coral_first_waves.py": "3049622e3f460eb34844abdb4f14e7576a2c8a60f80f5b33f1ffa7f443b58a34",
+      "ios/tools/windows-tests.sh": "0e9802c5ae5326217c842a4814c2a699f5f26071cac8c98334a8716e1a0a79bc"
+    },
+    "acceptance": {
+      "B4": {
+        "floor": 4,
+        "routes": 24,
+        "phases": 144,
+        "passed": true,
+        "scope": "legal paths and exact first-removal groups; no damage or native timing",
+        "sha256": "d638faf807cce3397b6cd0d629e068a1a92bae3ca1c85a46ef04a0d8f9613e95"
+      },
+      "B5": {
+        "floor": 5,
+        "routes": 24,
+        "phases": 144,
+        "passed": true,
+        "scope": "legal paths and exact first-removal groups; no damage or native timing",
+        "sha256": "8502ff33b2c8a2458dd5e5e5de9d9c941dbb969b33e61edf14289e5b2cd504ad"
+      }
+    },
+    "browser": {
+      "engine": "Microsoft Edge headless",
+      "passed": true,
+      "retryLog": "editor-browser-retry2.log",
+      "earlierFailures": [
+        "editor-browser-tests.log",
+        "editor-browser-retry1.log"
+      ],
+      "correction": "The newly complete HP skill belongs in calc-skills. Native source describes HP x2 for two turns; its four-turn cooldown is separate."
+    },
+    "sourceBinding": "Portable compilation units and recursive quoted includes are unchanged since the passing Windows run; browser source unchanged since its passing retry; release metadata tests rerun after metadata edit.",
+    "nativeGuardByteCheck": {
+      "checkedOn": "2026-11-28",
+      "binarySHA256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
+      "method": "Byte comparison using Mach-O segment offsets; no native execution.",
+      "passed": true,
+      "manifestRecordsChecked": 492,
+      "domainCounts": {
+        "pad": 17,
+        "battle": 35,
+        "orbs": 440
+      },
+      "pairedComboNewGuards": 4,
+      "deviceVerified": false
+    }
+  },
+  "earlierFailedCI": [
+    {
+      "number": 197,
+      "runID": 46043045644,
+      "source": "811475ac64ab15e1391bc34fc240b6bfd537e2c5",
+      "reason": "Ordinary post-opening profiles included the unsupported source field; both imports rejected. Removed provenance field from ordinary profiles, retaining it in complete plans and strategy.reference.json."
+    },
+    {
+      "number": 198,
+      "runID": 46043364734,
+      "source": "1808495b4bf5fe229930d692fcd546e6f28e0877",
+      "conclusion": "cancelled",
+      "reason": "Superseded by the candidate including the corrected browser regression before completion; not counted as a passing run."
+    },
+    {
+      "number": 199,
+      "runID": 46044190598,
+      "source": "00536c0adac8887e2a28870acf9c7283336ccff6",
+      "conclusion": "failure",
+      "reason": "Legacy Himmel Session fixture compared raw post-opening rules with normalized complete-plan rules. Both now use the public import path; runtime behavior and new optional defaults are unchanged."
+    },
+    {
+      "number": 200,
+      "attempt": 1,
+      "runID": 46045588634,
+      "source": "c62a236ef399dd50fc628f6a415c65ca61862f87",
+      "conclusion": "failure",
+      "reason": "All native, Session, configuration and model suites passed, but one B4 ordinary 800ms trial missed its route at the original deadline (23/24); B5 passed 24/24. Same solver passed B4 24/24 on Windows and CI199. Retrying the exact source once to assess runner timing variance; no budget or acceptance gate changed."
+    }
+  ],
+  "pendingVerification": [
+    "Device native skill effects, cooldown/haste timing, badge selection, damage, healing, survival and full clear",
+    "Multiplayer synchronization and device-specific timing; existing mode restrictions remain"
+  ],
+  "limitations": [
+    "Synthetic Session/native memory fixtures do not establish game effects.",
+    "Historical Coral B4/B5 acceptance does not cover the latest thorn-board failure.",
+    "CI200 attempt 1 missed one B4 800ms case; same-source retry does not eliminate device-speed sensitivity.",
+    "Ignoring Combo absorption changes solver constraints only; actual enemy absorption remains."
+  ],
+  "delivery": {
+    "directory": "E:\\ipa\\PADCheaper-0.5.63-orbs",
+    "zip": "E:\\ipa\\PADCheaper-0.5.63-orbs.zip",
+    "zipSHA256": "ab4b5d00a6167dae9e08b38e29ae733c9d8fc2d8497389c759e0fd3ee6158db6",
+    "packageFileHashesVerified": 501,
+    "zipEntriesVerified": 502,
+    "relativeLinksChecked": 22
+  }
+}

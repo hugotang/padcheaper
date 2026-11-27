@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "checkedOn": "2026-11-28",
-  "status": "local-data-tests-passed-native-ci-pending",
+  "status": "0.5.63-ci-build-verified-delivered-device-pending",
   "source": {
     "repository": "https://github.com/Mapaler/PADDashFormation",
     "revision": "a453f90b6565cb2a314975459d6cc7a9fe75285d",
@@ -140,19 +140,16 @@
   },
   "execution": {
     "productTestsExecuted": true,
-    "browserTestsExecuted": false,
-    "nativeParserExecuted": false,
-    "solverExecuted": false,
-    "iosCompiled": false,
-    "ciDispatched": false,
-    "packaged": false,
+    "browserTestsExecuted": true,
+    "nativeParserExecuted": true,
+    "solverExecuted": true,
+    "iosCompiled": true,
+    "ciDispatched": true,
+    "packaged": true,
     "deviceVerified": false
   },
   "pendingVerification": [
-    "Run editor UI search, import, save and reload checks with the new catalog.",
-    "Run native profile, Session, rule and solver suites with both Maomao plans.",
-    "Complete the authorized 0.5.63 build and package; delivered 0.5.62 remains unchanged.",
-    "Verify skill effects, cooldowns, board behavior and dungeon results on device."
+    "Native effects and unsupported offline calculation cases still require device/data-specific verification."
   ],
   "limitations": [
     "Public source completeness does not establish support for every skill in the offline calculation model.",
@@ -171,6 +168,31 @@
       "team_model",
       "team_dungeon"
     ],
-    "browserAndNativeSuitesPending": true
-  }
+    "browserAndNativeSuitesPending": false
+  },
+  "ci": {
+    "number": 200,
+    "attempt": 2,
+    "url": "https://github.com/hugotang/padcheaper/actions/runs/46045588634",
+    "conclusion": "success",
+    "steps": {
+      "Set up job": "success",
+      "Checkout": "success",
+      "Show iOS SDK toolchain": "success",
+      "Validate target and run protocol tests": "success",
+      "Compile arm64 iPhoneOS dylib": "success",
+      "Preserve Coral search acceptance results": "success",
+      "Verify editor save and mobile interactions": "success",
+      "Upload editor browser diagnostics": "success",
+      "Inspect Mach-O and signature": "success",
+      "Upload dylib and installation notes": "success",
+      "Verify floating GUI in iOS Simulator": "success",
+      "Upload GUI probe diagnostics": "success",
+      "Build summary": "success",
+      "Post Checkout": "success",
+      "Complete job": "success"
+    },
+    "logSHA256": "e59640c06020369d58fe7f1e194f9fc38758197feb73adc422776065c2ef1647"
+  },
+  "commit": "c62a236ef399dd50fc628f6a415c65ca61862f87"
 }

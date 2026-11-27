@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "checkedOn": "2026-11-28",
-  "status": "local-tests-passed-native-ci-pending",
+  "status": "0.5.63-ci-build-verified-delivered-device-pending",
   "target": "jp.gungho.pad-ios-23.6.1-107553",
   "minimumRuntime": "0.5.63-orbs with pure_column, boardSize/excludeLeftColumn and requireReceipt; 0.5.62 is unsupported.",
   "source": {
@@ -342,36 +342,27 @@
     "path": "ios/research/catalog-refresh-20261128.json",
     "sha256": "6e470d741533b4ee7b8a62a0b6a1dafb73c20899dad9fed9c80d30842563aa5b"
   },
-  "testsAuthoredNotExecuted": [
-    "ios/tests/orb_maomao_profile_tests.inc",
-    "ios/tests/orb_maomao_session_tests.inc",
-    "ios/tests/orb_region_rules_tests.inc",
-    "ios/tests/editor_ui_tests.js"
-  ],
-  "nativeParserExecuted": false,
-  "sessionTestsExecuted": false,
-  "runtimeSuitesRun": false,
-  "browserTestsExecuted": false,
+  "testsAuthoredNotExecuted": [],
+  "nativeParserExecuted": true,
+  "sessionTestsExecuted": true,
+  "runtimeSuitesRun": true,
+  "browserTestsExecuted": true,
   "solverExecuted": true,
-  "objectiveCCompiled": false,
-  "compiled": false,
+  "objectiveCCompiled": true,
+  "compiled": true,
   "ciDispatched": true,
-  "packaged": false,
+  "packaged": true,
   "deviceVerified": false,
   "pendingVerification": [
-    "Actual full-plan import/export, formation sharing, save and selection in the compatible runtime.",
-    "Nine/eleven-step Session order, native acknowledgements, stop/resume and no replay after unrecorded manual actions.",
-    "Alternating exact supply/buff stages from different slots after the first puzzle.",
-    "Retained-heart condition, spinner phases, board resizing and pure-column solver/replay behavior.",
-    "Authorized complete test suites, iOS compilation and package validation.",
-    "Native skill effects/haste/cooldowns, badge selection, damage, healing, survival and dungeon completion."
+    "Device native skill effects, cooldown/haste timing, badge selection, damage, healing, survival and full clear",
+    "Multiplayer synchronization and device-specific timing; existing mode restrictions remain"
   ],
   "localVerification": {
     "version": "0.5.63-orbs",
     "portableSolverAndModelPassed": true,
     "windowsSanitizers": false,
     "catalogAndFormationTestsPassed": true,
-    "browserAndNativeSuitesPending": true
+    "browserAndNativeSuitesPending": false
   },
   "ciFailures": [
     {
@@ -380,5 +371,31 @@
       "source": "811475ac64ab15e1391bc34fc240b6bfd537e2c5",
       "reason": "Ordinary post-opening profiles included the unsupported source field; both imports rejected. Removed provenance field from ordinary profiles, retaining it in complete plans and strategy.reference.json."
     }
-  ]
+  ],
+  "ci": {
+    "number": 200,
+    "attempt": 2,
+    "url": "https://github.com/hugotang/padcheaper/actions/runs/46045588634",
+    "conclusion": "success",
+    "steps": {
+      "Set up job": "success",
+      "Checkout": "success",
+      "Show iOS SDK toolchain": "success",
+      "Validate target and run protocol tests": "success",
+      "Compile arm64 iPhoneOS dylib": "success",
+      "Preserve Coral search acceptance results": "success",
+      "Verify editor save and mobile interactions": "success",
+      "Upload editor browser diagnostics": "success",
+      "Inspect Mach-O and signature": "success",
+      "Upload dylib and installation notes": "success",
+      "Verify floating GUI in iOS Simulator": "success",
+      "Upload GUI probe diagnostics": "success",
+      "Build summary": "success",
+      "Post Checkout": "success",
+      "Complete job": "success"
+    },
+    "logSHA256": "e59640c06020369d58fe7f1e194f9fc38758197feb73adc422776065c2ef1647"
+  },
+  "commit": "c62a236ef399dd50fc628f6a415c65ca61862f87",
+  "sourceFileScope": "Hashes are the build-time source snapshot; README and verification receipts subsequently record completion only."
 }

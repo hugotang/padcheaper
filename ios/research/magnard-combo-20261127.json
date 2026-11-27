@@ -2,7 +2,7 @@
   "schema": 1,
   "date": "2026-11-27",
   "target": "jp.gungho.pad-ios-23.6.1-107553",
-  "status": "source-only; tests, build and device verification pending",
+  "status": "0.5.63-ci-build-verified-delivered-device-pending",
   "attachment": {
     "sha256": "6dfcacb288217de1e1399d497a28b62f16983aa8f695e5591b8e238e57f84dde",
     "bytes": 82491,
@@ -296,7 +296,7 @@
     "14 minus 3 minus 3 minus 2 equals 6 only when the new live native proof succeeds.",
     "The opt-out skips solver countermeasures; it does not remove enemy absorption or prove survival/damage/clear.",
     "The synthetic six-Combo Session case is not a replay of the reported board.",
-    "No search-budget changes, game-state writes, multiplayer expansion, version bump or package."
+    "This change does not increase search budgets, write game effects or expand multiplayer scope; the authorized 0.5.63 batch was built and packaged separately."
   ],
   "validation": {
     "jsonAndPythonSyntax": true,
@@ -304,17 +304,40 @@
     "all22ComboGuardBytesMatchTarget": true,
     "cModelSyntaxOnly": true,
     "cppSolverTestsSyntaxOnly": true,
-    "testsExecuted": false,
-    "dylibBuilt": false,
-    "ciDispatched": false,
+    "testsExecuted": true,
+    "dylibBuilt": true,
+    "ciDispatched": true,
     "deviceVerified": false
   },
   "pendingVerification": [
-    "Profiles/config/plan import-export and selected strategy consistency",
-    "Session ordinary opt-out and unchanged 8P/fixed behavior",
-    "native paired providers and invalidation",
-    "solver/model paired goals and first-removal requirements",
-    "UI switches and atomic storage failure/reload",
-    "full authorized build and device reproduction"
-  ]
+    "Device reproduction of paired providers, actual Combo count, damage, survival and full clear."
+  ],
+  "verifiedBuild": {
+    "version": "0.5.63-orbs",
+    "commit": "c62a236ef399dd50fc628f6a415c65ca61862f87",
+    "ci": {
+      "number": 200,
+      "attempt": 2,
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46045588634",
+      "conclusion": "success",
+      "steps": {
+        "Set up job": "success",
+        "Checkout": "success",
+        "Show iOS SDK toolchain": "success",
+        "Validate target and run protocol tests": "success",
+        "Compile arm64 iPhoneOS dylib": "success",
+        "Preserve Coral search acceptance results": "success",
+        "Verify editor save and mobile interactions": "success",
+        "Upload editor browser diagnostics": "success",
+        "Inspect Mach-O and signature": "success",
+        "Upload dylib and installation notes": "success",
+        "Verify floating GUI in iOS Simulator": "success",
+        "Upload GUI probe diagnostics": "success",
+        "Build summary": "success",
+        "Post Checkout": "success",
+        "Complete job": "success"
+      },
+      "logSHA256": "e59640c06020369d58fe7f1e194f9fc38758197feb73adc422776065c2ef1647"
+    }
+  }
 }

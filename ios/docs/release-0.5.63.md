@@ -22,6 +22,6 @@
 
 ## 驗證狀態
 
-2026-11-28 已取得本批「編譯測試」授權，完整回歸與建置進行中。結果以 [開發紀錄](development.md) 及交付包頂層 `verification.json` 為準，不能把模板先前的靜態檢查當成功能測試通過。
+2026-11-28 的 [CI 200](https://github.com/hugotang/padcheaper/actions/runs/46045588634) 在 `c62a236ef399dd50fc628f6a415c65ca61862f87` 完整通過原生／Profiles／Session、求解器、ASan/UBSan、iPhoneOS／簽章、瀏覽器及四份 iPhone GUI。Windows／macOS 歷史 B4、B5 各 24/24，獨立合計 96 路線／576 色相通過。已建立新版本資料夾與 ZIP；詳見 [開發紀錄](development.md)、[驗證記錄](../research/verification-0.5.63.json) 及交付包頂層 `verification.json`。
 
 真機技能效果、CD／加速時序、徽章、傷害、回血、生存及完整通關尚待確認；`device_verified=false`。本版沿用既有單人及多人操作範圍。
