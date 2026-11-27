@@ -1,0 +1,178 @@
+{
+  "schema": 1,
+  "title": "猫猫 × 猫猫＆壬氏｜GameWith 584352",
+  "slots": [
+    {
+      "body": {
+        "id": 14238,
+        "level": 120,
+        "skill": 5,
+        "awakenings": 9,
+        "plus": [
+          297,
+          297,
+          297
+        ],
+        "superAwakening": 153,
+        "latents": []
+      },
+      "assist": {
+        "id": 14132,
+        "level": 99,
+        "skill": 1,
+        "awakenings": 8,
+        "plus": [
+          99,
+          99,
+          99
+        ],
+        "superAwakening": 0,
+        "latents": []
+      }
+    },
+    {
+      "body": {
+        "id": 14246,
+        "level": 120,
+        "skill": 5,
+        "awakenings": 9,
+        "plus": [
+          297,
+          297,
+          297
+        ],
+        "superAwakening": 142,
+        "latents": []
+      },
+      "assist": {
+        "id": 13334,
+        "level": 99,
+        "skill": 1,
+        "awakenings": 8,
+        "plus": [
+          99,
+          99,
+          99
+        ],
+        "superAwakening": 0,
+        "latents": []
+      }
+    },
+    {
+      "body": {
+        "id": 14240,
+        "level": 120,
+        "skill": 5,
+        "awakenings": 9,
+        "plus": [
+          297,
+          297,
+          297
+        ],
+        "superAwakening": 111,
+        "latents": [
+          48
+        ]
+      },
+      "assist": {
+        "id": 8484,
+        "level": 99,
+        "skill": 1,
+        "awakenings": 7,
+        "plus": [
+          99,
+          99,
+          99
+        ],
+        "superAwakening": 0,
+        "latents": []
+      }
+    },
+    {
+      "body": {
+        "id": 14244,
+        "level": 120,
+        "skill": 5,
+        "awakenings": 9,
+        "plus": [
+          297,
+          297,
+          297
+        ],
+        "superAwakening": 142,
+        "latents": []
+      },
+      "assist": {
+        "id": 13711,
+        "level": 99,
+        "skill": 1,
+        "awakenings": 8,
+        "plus": [
+          99,
+          99,
+          99
+        ],
+        "superAwakening": 0,
+        "latents": []
+      }
+    },
+    {
+      "body": {
+        "id": 14234,
+        "level": 120,
+        "skill": 5,
+        "awakenings": 9,
+        "plus": [
+          297,
+          297,
+          297
+        ],
+        "superAwakening": 142,
+        "latents": []
+      },
+      "assist": {
+        "id": 13535,
+        "level": 99,
+        "skill": 1,
+        "awakenings": 8,
+        "plus": [
+          99,
+          99,
+          99
+        ],
+        "superAwakening": 0,
+        "latents": []
+      }
+    },
+    {
+      "body": {
+        "id": 14234,
+        "level": 120,
+        "skill": 5,
+        "awakenings": 9,
+        "plus": [
+          297,
+          297,
+          297
+        ],
+        "superAwakening": 142,
+        "latents": [
+          41
+        ]
+      },
+      "assist": {
+        "id": 12460,
+        "level": 99,
+        "skill": 1,
+        "awakenings": 6,
+        "plus": [
+          99,
+          99,
+          99
+        ],
+        "superAwakening": 0,
+        "latents": []
+      }
+    }
+  ]
+}

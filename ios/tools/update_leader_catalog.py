@@ -306,9 +306,9 @@ def main():
                  cards=fixed_cards, skills=fixed_skills)
     merge_fixed_profiles(output, facts)  # Reject mismatched/incomplete facts before writing either source.
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(output, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    args.output.write_text(json.dumps(output, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
     args.fixed_facts_output.parent.mkdir(parents=True, exist_ok=True)
-    args.fixed_facts_output.write_text(json.dumps(facts, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    args.fixed_facts_output.write_text(json.dumps(facts, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(f"Saved {len(index)} cards and {len(profiles)} leader profiles to {args.output}")
 
 

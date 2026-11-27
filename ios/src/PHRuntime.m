@@ -63,6 +63,7 @@ static NSString *PHOrbThornNotice;
 static NSString *PHOrbPoisonNotice;
 static NSString *PHOrbDiagonalNotice;
 static NSString *PHOrbAssistRecoveryNotice;
+static NSString *PHOrbComboAbsorbNotice;
 static NSString *PHOrbGoalNotice;
 static NSString *PHOrbRuleNotice;
 static NSString *PHOrbRecoveryNotice;
@@ -809,7 +810,9 @@ static NSDictionary *PHRuntimeSnapshot(void) {
     orbs[@"canSetDiagonal"] = orbs[@"canSetQuality"];
     orbs[@"diagonalMessage"] = PHOrbDiagonalNotice ?: @"";
     orbs[@"canSetAssistRecovery"] = orbs[@"canSetQuality"];
+    orbs[@"canSetComboAbsorbPolicy"] = orbs[@"canSetQuality"];
     orbs[@"assistRecoveryMessage"] = PHOrbAssistRecoveryNotice ?: @"";
+    orbs[@"comboAbsorbPolicyMessage"] = PHOrbComboAbsorbNotice ?: @"";
     orbs[@"canSetGoals"] = orbs[@"canSetQuality"];
     orbs[@"goalMessage"] = PHOrbGoalNotice ?: @"";
     orbs[@"canSetRules"] = orbs[@"canSetQuality"];
@@ -1027,6 +1030,7 @@ static NSDictionary *PHRuntimeSnapshot(void) {
     diagnostics = [diagnostics stringByAppendingFormat:@"\nThorn fishing (single-player): %@", orbs[@"allowThornFishing"]];
     diagnostics = [diagnostics stringByAppendingFormat:@"\nThorn Combo priority: %@", orbs[@"thornComboPriority"]];
     diagnostics = [diagnostics stringByAppendingFormat:@"\nThorn first-wave heart match policy: %@ (no healing credited to HP budget)", orbs[@"allowThornsWithHeartMatch"]];
+    diagnostics = [diagnostics stringByAppendingFormat:@"\nIgnore Combo absorption (ordinary solo Auto only): %@", orbs[@"ignoreComboAbsorb"]];
     diagnostics = [diagnostics stringByAppendingFormat:@"\nPoison and mortal poison with first-wave heart four: %@ (team recovery policy)", orbs[@"allowPoisonWithHeartFour"]];
     diagnostics = [diagnostics stringByAppendingFormat:@"\nDiagonal gesture moves: %@ · captured route: %@ (matches remain orthogonal)", orbs[@"diagonal"], orbs[@"routeDiagonal"]];
     diagnostics = [diagnostics stringByAppendingFormat:@"\nAssist recovery L: %@\nAssist recovery decision: %@",
@@ -1153,6 +1157,7 @@ static void PHSetActionNotice(NSString *action, NSString *notice) {
     if ([action isEqual:@"orbsPoisonWithHeartFour"]) PHOrbPoisonNotice = notice;
     if ([action isEqual:@"orbsDiagonal"]) PHOrbDiagonalNotice = notice;
     if ([action isEqual:@"orbsAssistRecoveryL"]) PHOrbAssistRecoveryNotice = notice;
+    if ([action isEqual:@"orbsIgnoreComboAbsorb"]) PHOrbComboAbsorbNotice = notice;
     if ([action isEqual:@"orbsGoals"]) PHOrbGoalNotice = notice;
     if ([action isEqual:@"orbsRules"]) PHOrbRuleNotice = notice;
     if ([action isEqual:@"orbsRecovery"]) PHOrbRecoveryNotice = notice;
@@ -1300,6 +1305,7 @@ static void PHHandleOverlayAction(NSString *action, id value) {
         if ([action isEqual:@"orbsPoisonWithHeartFour"]) PHOrbPoisonNotice = PHFeedback;
         if ([action isEqual:@"orbsDiagonal"]) PHOrbDiagonalNotice = PHFeedback;
         if ([action isEqual:@"orbsAssistRecoveryL"]) PHOrbAssistRecoveryNotice = PHFeedback;
+        if ([action isEqual:@"orbsIgnoreComboAbsorb"]) PHOrbComboAbsorbNotice = PHFeedback;
         if ([action isEqual:@"orbsGoals"]) PHOrbGoalNotice = PHFeedback;
         if ([action isEqual:@"orbsRules"]) PHOrbRuleNotice = PHFeedback;
         if ([action isEqual:@"orbsRecovery"]) PHOrbRecoveryNotice = PHFeedback;
@@ -1334,7 +1340,7 @@ static void PHHandleOverlayAction(NSString *action, id value) {
         next = [saved mutableCopy];
     } else if ([action isEqual:@"orbsQuality"] || [action isEqual:@"orbsGoals"] || [action isEqual:@"orbsRules"] ||
         [action isEqual:@"orbsRecovery"] || ([action isEqual:@"orbsThornPriority"] || [action isEqual:@"orbsThornsWithHeartMatch"] || [action isEqual:@"orbsThornFishing"]) || [action isEqual:@"orbsPoisonWithHeartFour"] ||
-        [action isEqual:@"orbsDiagonal"] || [action isEqual:@"orbsAssistRecoveryL"]) {
+        [action isEqual:@"orbsDiagonal"] || [action isEqual:@"orbsAssistRecoveryL"] || [action isEqual:@"orbsIgnoreComboAbsorb"]) {
         NSDictionary *orbState = [PHOrbTracker snapshot];
         if ([orbState[@"busy"] boolValue] || [orbState[@"inputFault"] boolValue]) return;
         NSMutableDictionary *settings = [PHConfigurationOrbSettings(next) mutableCopy];
@@ -1351,6 +1357,9 @@ static void PHHandleOverlayAction(NSString *action, id value) {
         } else if ([action isEqual:@"orbsDiagonal"]) {
             if (!value) return;
             settings[@"diagonal"] = value;
+        } else if ([action isEqual:@"orbsIgnoreComboAbsorb"]) {
+            if (!value) return;
+            settings[@"ignoreComboAbsorb"] = value;
         } else if ([action isEqual:@"orbsAssistRecoveryL"]) {
             if (!value) return;
             settings[@"assistRecoveryL"] = value;
@@ -1371,6 +1380,7 @@ static void PHHandleOverlayAction(NSString *action, id value) {
             else if ([action isEqual:@"orbsPoisonWithHeartFour"]) PHOrbPoisonNotice = @"消毒設定或目前策略無效，未儲存。";
             else if ([action isEqual:@"orbsDiagonal"]) PHOrbDiagonalNotice = @"斜向轉珠設定或目前策略無效，未儲存。";
             else if ([action isEqual:@"orbsAssistRecoveryL"]) PHOrbAssistRecoveryNotice = @"武裝回復 L 設定或目前策略無效，未儲存。";
+            else if ([action isEqual:@"orbsIgnoreComboAbsorb"]) PHOrbComboAbsorbNotice = @"Combo 吸收設定或目前策略無效，未儲存。";
             else if ([action isEqual:@"orbsRecovery"]) PHOrbRecoveryNotice = @"心珠設定或目前策略無效，未儲存。";
             else if ([action isEqual:@"orbsRules"]) PHOrbRuleNotice = @"規則無效；請檢查角色、樓層、群組、HP 百分比及異常條件。";
             else PHOrbGoalNotice = @"目標設定無效；請檢查數量、珠色及是否有重複條件。";
@@ -1382,6 +1392,7 @@ static void PHHandleOverlayAction(NSString *action, id value) {
             else if ([action isEqual:@"orbsPoisonWithHeartFour"]) PHOrbPoisonNotice = @"消毒設定與目前策略無法一致儲存，請重新檢查。";
             else if ([action isEqual:@"orbsDiagonal"]) PHOrbDiagonalNotice = @"斜向轉珠設定與目前策略無法一致儲存，請重新檢查。";
             else if ([action isEqual:@"orbsAssistRecoveryL"]) PHOrbAssistRecoveryNotice = @"武裝回復 L 與目前策略無法一致儲存，請重新檢查。";
+            else if ([action isEqual:@"orbsIgnoreComboAbsorb"]) PHOrbComboAbsorbNotice = @"Combo 吸收設定與目前策略無法一致儲存，請重新檢查。";
             else if ([action isEqual:@"orbsRecovery"]) PHOrbRecoveryNotice = @"心珠設定與目前策略無法一致儲存，請重新檢查。";
             else if ([action isEqual:@"orbsRules"]) PHOrbRuleNotice = @"規則無效；請檢查位置、角色編號、樓層及缺珠條件。";
             else PHOrbGoalNotice = @"目標設定無效；請檢查數量、珠色及是否有重複條件。";
@@ -1447,6 +1458,7 @@ static void PHHandleOverlayAction(NSString *action, id value) {
         PHOrbPoisonNotice = nil;
         PHOrbDiagonalNotice = nil;
         PHOrbAssistRecoveryNotice = nil;
+        PHOrbComboAbsorbNotice = nil;
         PHUnlockDataReady = NO;
         PHFeedback = [([action isEqualToString:@"adoptEndpoint"] ? @"API 已套用並儲存" : @"設定已儲存")
             stringByAppendingString:PHPreservedConfigNotice()];
@@ -1460,6 +1472,7 @@ static void PHHandleOverlayAction(NSString *action, id value) {
         if ([action isEqual:@"orbsPoisonWithHeartFour"]) PHOrbPoisonNotice = @"消毒設定未能儲存，仍保留原設定；請重新檢查儲存空間。";
         if ([action isEqual:@"orbsDiagonal"]) PHOrbDiagonalNotice = @"斜向轉珠設定未能儲存，仍保留原設定；請重新檢查儲存空間。";
         if ([action isEqual:@"orbsAssistRecoveryL"]) PHOrbAssistRecoveryNotice = @"武裝回復 L 未能儲存，仍保留原設定；請重新檢查儲存空間。";
+        if ([action isEqual:@"orbsIgnoreComboAbsorb"]) PHOrbComboAbsorbNotice = @"Combo 吸收設定未能儲存，仍保留原設定；請重新檢查儲存空間。";
         if ([action isEqual:@"orbsGoals"]) PHOrbGoalNotice = @"目標未能儲存，仍保留原設定；請返回 PC 面板重新檢查。";
         if ([action isEqual:@"orbsRules"]) PHOrbRuleNotice = @"規則未能儲存，仍保留原設定；請返回 PC 面板重新檢查。";
         if ([action isEqual:@"orbsRecovery"]) PHOrbRecoveryNotice = @"心珠設定未能儲存，仍保留原設定；請重新檢查儲存空間。";

@@ -14,6 +14,10 @@
 
 ## 格式
 
+2026-11-28 新增的[猫猫兩套模板](../templates/maomao-gamewith-584352/README.md) 需尚未建置的本批引擎；0.5.62 不支援。新目標 `pure_column` 要求實際消除群組僅一整直列。技能規則 `boardSize` 可為 `any`（預設）、`5x4`、`6x5`、`7x6`，只在該尺寸判斷；`excludeLeftColumn` 為嚴格 Boolean、預設 false，只能搭配珠色數量條件，轉轉仍按全相位最低／最高珠數計算。兩者可在進階規則選項調整。
+
+開場步驟可加嚴格 Boolean `requireReceipt: true`。只要任一步指定，整個開場就必須由本程序保留的原生完成紀錄接續，不從變身形態推測手動進度；第一次從未操作的新場開始，停止期間額外技能／轉珠或未確認完成的動作都不能猜測重播。它不綁定未知技能、不放寬 `skill` 或來源檢查，也不增加多人 Auto 權限。
+
 2026-11-17 待編譯來源新增單人原生固定隊伍格式 `padcheaper-fixed-plan`，範本見[珊瑚固定隊伍](../templates/coral-fixed-gamewith-585607/README.md)。此格式保存六格來源、逐層技能與盤面政策，不建立或套用編隊，不選關、入場或重打。於「隊伍／關卡策略」匯入與分享；完整計畫須在 B1 未操作時手動開始 Auto。同場只要已發出技能、目標點選或拖珠，停止後便不能重新開始此固定計畫，避免重播或猜測進度。這與下方普通整包開場的恢復規則不同。**需要 0.5.49 或之後版本，0.5.48 不支援**。編譯測試結果以交付的 verification.json 為準，實機通關尚未驗證。
 
 外包為 `format`、`schema: 1`、`target`、`profile`；`profile` 包含原有 `id/name/team/dungeon/floor/settings`，另有 `source` 與 `fixedPlan`，不得混入 `formation/opening/activity`。`settings.rules` 必須為空；六格 `team` 必須等於 `fixedPlan.members[].body`。地下城與子關卡 ID 仍使用原有配對規則，0 不限，不能將網站樓層號當成子關卡 ID。

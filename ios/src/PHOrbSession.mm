@@ -424,7 +424,7 @@ struct EightPreparationState {
     PHOrbRoute _route;
     PHOrbSessionPhase _phase;
     NSString *_message, *_quality, *_goalMode;
-    bool _thornComboPriority, _allowThornsWithHeartMatch, _allowThornFishing, _allowPoisonWithHeartFour, _diagonal, _assistRecoveryL;
+    bool _thornComboPriority, _allowThornsWithHeartMatch, _allowThornFishing, _allowPoisonWithHeartFour, _diagonal, _assistRecoveryL, _ignoreComboAbsorb;
     bool _assistAwaitingResult;
     double _assistCheckedAt, _enemyComboCheckedAt, _unmatchableCheckedAt;
     PHOrbSnapshot _assistReleased;
@@ -604,7 +604,7 @@ struct EightPreparationState {
         @"recovery":_recovery, @"thornComboPriority":@(_thornComboPriority),
         @"allowThornsWithHeartMatch":@(_allowThornsWithHeartMatch), @"allowThornFishing":@(_allowThornFishing),
         @"allowPoisonWithHeartFour":@(_allowPoisonWithHeartFour), @"diagonal":@(_diagonal),
-        @"assistRecoveryL":@(_assistRecoveryL)}];
+        @"assistRecoveryL":@(_assistRecoveryL), @"ignoreComboAbsorb":@(_ignoreComboAbsorb)}];
 }
 - (BOOL)configureSettings:(NSDictionary *)settings {
     NSDictionary *canonical = PHOrbCanonicalSettings(settings);
@@ -615,7 +615,8 @@ struct EightPreparationState {
         _allowThornsWithHeartMatch == [canonical[@"allowThornsWithHeartMatch"] boolValue] &&
         _allowThornFishing == [canonical[@"allowThornFishing"] boolValue] &&
         _allowPoisonWithHeartFour == [canonical[@"allowPoisonWithHeartFour"] boolValue] &&
-        _diagonal == [canonical[@"diagonal"] boolValue] && _assistRecoveryL == [canonical[@"assistRecoveryL"] boolValue]) return YES;
+        _diagonal == [canonical[@"diagonal"] boolValue] && _assistRecoveryL == [canonical[@"assistRecoveryL"] boolValue] &&
+        _ignoreComboAbsorb == [canonical[@"ignoreComboAbsorb"] boolValue]) return YES;
     [self cancelWorker];
     [self loadSettings:canonical];
     _readQueued = _hasStable = false;
@@ -637,6 +638,7 @@ struct EightPreparationState {
     _diagonal = [settings[@"diagonal"] boolValue];
     _solveOptions.diagonal = _diagonal;
     _assistRecoveryL = [settings[@"assistRecoveryL"] boolValue];
+    _ignoreComboAbsorb = [settings[@"ignoreComboAbsorb"] boolValue];
     _skillRules = settings[@"rules"];
     _recovery = settings[@"recovery"];
     // Keep the last run's decisions with their captured rules. Idle runtime
@@ -796,7 +798,8 @@ struct EightPreparationState {
         @"fixedPlan":_auto.active() && _activeProfile[@"fixedPlan"] ? [self fixedProgressTrace] : @{},
         @"thornComboPriority":@(options.thornComboPriority),
         @"allowThornsWithHeartMatch":@(options.allowThornsWithHeartMatch), @"allowThornFishing":@(options.allowThornFishing), @"thorns":ThornBudgetTrace(options),
-        @"allowPoisonWithHeartFour":@(options.allowPoisonWithHeartFour), @"diagonal":@(options.diagonal)};
+        @"allowPoisonWithHeartFour":@(options.allowPoisonWithHeartFour), @"diagonal":@(options.diagonal),
+        @"ignoreComboAbsorb":@(_ignoreComboAbsorb)};
     _skillWindowWaitAt = 0;
     _goalPlan = [_goalMode isEqual:@"leaders"] ? PHOrbPlanForLeaders(&_preview) :
         @{@"available":@YES, @"goals":[_goalMode isEqual:@"manual"] ? _manualGoals : @[],
@@ -818,14 +821,22 @@ struct EightPreparationState {
         _goalPlan = [plan copy];
     }
     if (_auto.active() && !_auto.eight() && (!_activeProfile[@"fixedPlan"] || [self fixedAttackBoard])) {
-        if (![self captureEnemyCombo:&_preview]) {
+        const bool ignore = _ignoreComboAbsorb && !_activeProfile[@"fixedPlan"] &&
+            !_activeProfile[@"activity"] && _preview.multiplayer.kind == PHOrbMultiplayerNone &&
+            _preview.identity.sourceMode == 0 && PHBattleIsSinglePlayer(_preview.identity.entryMode,_preview.identity.multiplayer);
+        if (ignore) {
+            // No Combo evidence is used to authorize this route. Leaving the
+            // captured state empty also avoids later Combo-only race checks.
+            _goalPlan = PHOrbPlanIgnoringEnemyCombo(_goalPlan);
+        } else if (![self captureEnemyCombo:&_preview]) {
             NSMutableDictionary *plan = [_goalPlan mutableCopy];
             plan[@"available"] = @NO; plan[@"message"] = _message;
             plan[@"enemyCounterMessage"] = _message; plan[@"enemyCounterBlocker"] = @"state-unavailable";
             _goalPlan = [plan copy];
             [self recordPlanningStatus:@"enemy-counter-unavailable" reason:_message]; return;
+        } else {
+            _goalPlan = PHOrbPlanWithEnemyCombo(_goalPlan, &_preview, YES);
         }
-        _goalPlan = PHOrbPlanWithEnemyCombo(_goalPlan, &_preview, YES);
     }
     if (_auto.active() && !_auto.eight() && _assistRecoveryL) {
         if (![self captureAssistRecovery:&_preview]) {

@@ -5,13 +5,13 @@
 #include "PHOrbAssistPlanning.inc"
 
 NSArray<NSString *> *PHOrbGoalKinds(void) {
-    return @[@"combo", @"colors", @"match", @"l", @"cross", @"t", @"square", @"row", @"column", @"four", @"exact"];
+    return @[@"combo", @"colors", @"match", @"l", @"cross", @"t", @"square", @"row", @"column", @"four", @"exact", @"pure_column"];
 }
 
 NSString *PHOrbGoalTitle(NSString *kind) {
     NSUInteger index = [PHOrbGoalKinds() indexOfObject:kind ?: @""];
     return index == NSNotFound ? @"未知條件" : @[@"Combo", @"多色消除", @"連消", @"L 字", @"十字", @"T 字",
-        @"3×3 正方形", @"整橫排", @"整直行", @"四連", @"精確顆數"][(NSUInteger)index];
+        @"3×3 正方形", @"整橫排", @"整直行", @"四連", @"精確顆數", @"獨立整直行"][(NSUInteger)index];
 }
 
 NSString *PHOrbColorTitle(NSUInteger mask) {

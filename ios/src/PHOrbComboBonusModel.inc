@@ -7,7 +7,7 @@ static unsigned ComboGoalLength(const PHOrbGoal *g, unsigned w, unsigned h) {
         case PHOrbGoalL: case PHOrbGoalCross: case PHOrbGoalT: return 5;
         case PHOrbGoalSquare: return 9;
         case PHOrbGoalRow: return w;
-        case PHOrbGoalColumn: return h;
+        case PHOrbGoalColumn: case PHOrbGoalPureColumn: return h;
         default: return 0;
     }
 }
@@ -17,7 +17,7 @@ static unsigned ComboGoalGroups(const PHOrbGoalSet *goals, unsigned colors, unsi
     for (unsigned i = 0; i < goals->count; ++i) {
         const PHOrbGoal *g = &goals->items[i];
         if (!g->colors || (g->colors & ~colors)) continue;
-        if (kind != UINT8_MAX && g->kind != kind) continue;
+        if (kind != UINT8_MAX && g->kind != kind && !(kind == PHOrbGoalColumn && g->kind == PHOrbGoalPureColumn)) continue;
         if (ComboGoalLength(g,w,h) < length) continue;
         if (g->count > result) result = g->count; // Overlapping goals cannot be added.
     }
@@ -45,6 +45,15 @@ static bool ComboAwakeningGoal(const PHOrbComboBonusState *s, const PHOrbGoalSet
     if (awakening >= 149 && awakening <= 153)
         return (s->columnColors & (1u << (awakening - 149))) &&
             ComboGoalGroups(g,1u << (awakening - 149),3,PHOrbGoalColumn,w,h);
+    if (awakening >= 133 && awakening <= 135) {
+        // Native 23.6.1 table 0x100F18522: fire/water, water/wood, fire/wood.
+        // The awakening may be on any active member; both attacking colors
+        // must be available and guaranteed by the original first-wave goals.
+        const unsigned pairs[] = {3,6,5}, index = awakening - 133;
+        const unsigned colors = pairs[index];
+        return (s->pairedAwakenings & (1u << index)) && (s->attackColors & colors) == colors &&
+            ComboGoalColors(g,colors,w,h) >= 2;
+    }
     return false; // Other awakenings need their own native activation proof.
 }
 unsigned PHOrbGuaranteedComboBonusProof(const PHOrbComboBonusState *s, const PHOrbGoalSet *goals,

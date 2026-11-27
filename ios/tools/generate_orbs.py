@@ -350,7 +350,8 @@ def generate(manifest):
         'Ordinary', 'Alive', 'HP', 'SignedByte', 'SkillAction', 'SkillCount', 'Effects')}
     combo_bonus_guards = {'PHOrbComboBonus' + name + 'RVA' for name in (
         'Reset', 'Apply', 'Leader', 'Badge', 'Resolve', 'Awakening', 'Column', 'Repeat', 'Match', 'Color', 'Provider', 'AttackColors',
-        'GroupCredit', 'TCredit', 'TProvider', 'AwakeningCredit', 'EquipmentProvider', 'ActivationCounter')}
+        'GroupCredit', 'TCredit', 'TProvider', 'AwakeningCredit', 'EquipmentProvider', 'ActivationCounter',
+        'PairProviders', 'PairTrigger', 'PairActivation', 'PairMark')}
     enemy_combo_guards = {'PHOrbEnemyCombo' + name + 'RVA' for name in (
         'Threshold', 'Bypass', 'Adjustment', 'AdjustmentSubtract', 'AdjustmentSkip', 'AdjustmentRecord', 'ActualCount', 'UpperThreshold')}
     enemy_threat_guards = {'PHOrbEnemyThreat' + name + 'RVA' for name in (

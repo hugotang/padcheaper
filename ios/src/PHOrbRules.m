@@ -8,7 +8,7 @@ NSDictionary *PHOrbDefaultSkillRule(void) {
              @"reserveUntil":@0, @"obstacle":@"none", @"unmatchableColors":@0,
              @"hpAtMost":@0, @"status":@"none", @"required":@NO,
              @"source":@"auto", @"skill":@0, @"atLeast":@0,
-             @"intervalMode":@"run", @"startAfter":@0};
+             @"intervalMode":@"run", @"startAfter":@0, @"boardSize":@"any", @"excludeLeftColumn":@NO};
 }
 
 PHOrbSkillRequest PHOrbRequestForRule(NSDictionary *rule) {
@@ -160,6 +160,9 @@ BOOL PHOrbSkillRulesValid(id rules) {
             ![rule[@"source"] isKindOfClass:NSString.class] || ![@[@"auto", @"body", @"assist", @"body_or_assist"] containsObject:rule[@"source"]] ||
             ![rule[@"intervalMode"] isKindOfClass:NSString.class] || ![@[@"run", @"accepted"] containsObject:rule[@"intervalMode"]] ||
             !Integer(rule[@"startAfter"], 0, 999) ||
+            ![@[@"any", @"5x4", @"6x5", @"7x6"] containsObject:rule[@"boardSize"]] ||
+            !PHOrbRuleIsBoolean(rule[@"excludeLeftColumn"]) ||
+            ([rule[@"excludeLeftColumn"] boolValue] && [rule[@"color"] integerValue] < 0) ||
             ![PHOrbEnemyConditions() containsObject:rule[@"enemy"]] || !Integer(rule[@"group"], 0, PHOrbMaxSkillGroups) ||
             !PHOrbRuleIsBoolean(rule[@"once"]) || !Integer(rule[@"reserveUntil"], 0, 999) ||
             ![rule[@"obstacle"] isKindOfClass:NSString.class] || ![PHOrbObstacleConditions() containsObject:rule[@"obstacle"]] ||
@@ -282,6 +285,16 @@ PHOrbRuleMatch PHOrbTriggerSkillRuleWithTiming(NSDictionary *rule, const PHOrbSn
                 @"關卡禁止覺醒，但沒有暫時覺醒無效" : @"未出現指定的我方異常", reason);
         [matched addObject:PHOrbPlayerConditionTitle(status)];
     }
+    NSString *boardSize = rule[@"boardSize"];
+    if (![boardSize isEqual:@"any"]) {
+        if (!state->automation.boardKnown || !state->settled ||
+            !PHOrbDimensionsSupported(state->board.width, state->board.height))
+            return Explained(PHOrbRuleUnknown, @"盤面尺寸無法確認", reason);
+        NSString *actual = [NSString stringWithFormat:@"%ux%u", state->board.width, state->board.height];
+        if (![boardSize isEqual:actual])
+            return Explained(PHOrbRuleNo, [NSString stringWithFormat:@"目前盤面 %@，此規則只適用 %@", actual, boardSize], reason);
+        [matched addObject:[NSString stringWithFormat:@"盤面 %@", boardSize]];
+    }
     NSInteger color = [rule[@"color"] integerValue];
     BOOL spinnerDependent = NO;
     if (color >= 0) {
@@ -291,7 +304,9 @@ PHOrbRuleMatch PHOrbTriggerSkillRuleWithTiming(NSDictionary *rule, const PHOrbSn
         unsigned minimum = 0, maximum = 0;
         if (!PHOrbSpinnerVariants(&state->board))
             return Explained(PHOrbRuleUnknown, @"轉轉珠色週期無法確認", reason);
-        PHOrbColorCountRange(&state->board, (unsigned)color, &minimum, &maximum);
+        PHOrbColorCountRangeExcludingColumns(&state->board, (unsigned)color,
+            [rule[@"excludeLeftColumn"] boolValue] ? 1u : 0u, &minimum, &maximum);
+        if ([rule[@"excludeLeftColumn"] boolValue]) [matched addObject:@"珠數不計最左直行"];
         if ([rule[@"atLeast"] unsignedIntValue]) {
             if (minimum < [rule[@"atLeast"] unsignedIntValue])
                 return Explained(PHOrbRuleNo, [NSString stringWithFormat:@"指定珠色保證 %u 顆，未達至少 %@ 顆", minimum, rule[@"atLeast"]], reason);
@@ -360,6 +375,8 @@ NSString *PHOrbSkillRuleDescription(NSDictionary *rule) {
     if (![rule[@"source"] isEqual:@"auto"]) [parts addObject:[rule[@"source"] isEqual:@"body_or_assist"] ?
         @"本體優先，滿蓄改用武裝" : [rule[@"source"] isEqual:@"body"] ? @"僅本體技能" : @"僅武裝技能"];
     if ([rule[@"skill"] unsignedIntValue]) [parts addObject:[NSString stringWithFormat:@"技能 %@", rule[@"skill"]]];
+    if (![rule[@"boardSize"] isEqual:@"any"]) [parts addObject:[NSString stringWithFormat:@"限 %@ 盤面", rule[@"boardSize"]]];
+    if ([rule[@"excludeLeftColumn"] boolValue]) [parts addObject:@"珠數不計最左直行"];
     if ([rule[@"color"] integerValue] >= 0) [parts addObject:[NSString stringWithFormat:@"%@珠%@ %@ 顆",
         @[@"火", @"水", @"木", @"光", @"暗", @"心"][[rule[@"color"] unsignedIntegerValue]],
         [rule[@"atLeast"] unsignedIntValue] ? @"至少" : @"少於", [rule[@"atLeast"] unsignedIntValue] ? rule[@"atLeast"] : rule[@"below"]]];

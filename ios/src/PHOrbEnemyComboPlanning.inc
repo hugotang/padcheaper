@@ -25,10 +25,12 @@ static NSDictionary *ComboBonusEvidence(const PHOrbComboBonusState *bonus, const
     return @{@"known":@(bonus->valid), @"scope":@"effective-battle-descriptors",
         @"effects":effects, @"awakeningProviders":providers,
         @"attackColors":bonus->valid ? @(bonus->attackColors) : (id)NSNull.null,
-        @"columnColors":bonus->valid ? @(bonus->columnColors) : (id)NSNull.null};
+        @"columnColors":bonus->valid ? @(bonus->columnColors) : (id)NSNull.null,
+        @"pairedAwakenings":bonus->valid ? @(bonus->pairedAwakenings) : (id)NSNull.null};
 }
 NSDictionary *PHOrbPlanWithEnemyCombo(NSDictionary *plan, const PHOrbSnapshot *state, BOOL automatic) {
     NSMutableDictionary *result = [plan mutableCopy];
+    result[@"enemyComboIgnored"] = @NO;
     result[@"enemyComboActive"] = @NO; result[@"enemyComboRequired"] = @0; result[@"enemyComboFirstWave"] = @NO;
     result[@"enemyCounterMessage"] = @""; result[@"enemyCounterBlocker"] = @"";
     result[@"enemyComboBonus"] = @0; result[@"enemyComboBonusSources"] = @[@0,@0,@0,@0];
@@ -93,5 +95,12 @@ NSDictionary *PHOrbPlanWithEnemyCombo(NSDictionary *plan, const PHOrbSnapshot *s
         result[@"available"] = @NO; result[@"message"] = message;
         result[@"enemyCounterMessage"] = message; result[@"enemyCounterBlocker"] = blocker;
     }
+    return [result copy];
+}
+NSDictionary *PHOrbPlanIgnoringEnemyCombo(NSDictionary *plan) {
+    NSMutableDictionary *result = [PHOrbPlanWithEnemyCombo(plan, NULL, NO) mutableCopy];
+    result[@"enemyComboIgnored"] = @YES;
+    result[@"enemyCounterBaseGoals"] = plan[@"goals"] ?: @[];
+    result[@"enemyCounterMessage"] = @"已開啟「無視 Combo 吸收」：保留原目標，不追加敵人 Combo 條件；傷害仍可能被吸收。";
     return [result copy];
 }

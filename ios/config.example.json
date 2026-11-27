@@ -40,7 +40,8 @@
       "groups": 1,
       "shape": "match"
     },
-    "assistRecoveryL": false
+    "assistRecoveryL": false,
+    "ignoreComboAbsorb": false
   },
   "apiHosts": [],
   "apiPaths": [],

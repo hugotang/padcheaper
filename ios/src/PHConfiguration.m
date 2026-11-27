@@ -49,7 +49,7 @@ NSDictionary *PHConfigurationBattleFilters(NSDictionary *configuration) {
 NSDictionary *PHConfigurationOrbSettings(NSDictionary *configuration) {
     NSMutableDictionary *settings = [@{@"quality":@"balanced", @"mode":@"combo", @"goals":@[], @"rules":@[],
         @"recovery":PHOrbDefaultRecovery(), @"thornComboPriority":@NO, @"allowThornsWithHeartMatch":@NO, @"allowThornFishing":@NO, @"allowPoisonWithHeartFour":@NO,
-        @"diagonal":@NO, @"assistRecoveryL":@NO} mutableCopy];
+        @"diagonal":@NO, @"assistRecoveryL":@NO, @"ignoreComboAbsorb":@NO} mutableCopy];
     if ([configuration[@"orbs"] isKindOfClass:NSDictionary.class])
         for (NSString *key in settings.allKeys) if (configuration[@"orbs"][key]) settings[key] = configuration[@"orbs"][key];
     return settings;
@@ -241,7 +241,8 @@ BOOL PHConfigurationIsValid(NSDictionary *configuration) {
         !PHOrbSkillRulesValid(orbs[@"rules"]) || !PHOrbRecoveryValid(orbs[@"recovery"]) ||
         !PHIsBoolean(orbs[@"thornComboPriority"]) || !PHIsBoolean(orbs[@"allowPoisonWithHeartFour"]) ||
         !PHIsBoolean(orbs[@"allowThornsWithHeartMatch"]) || !PHIsBoolean(orbs[@"allowThornFishing"]) ||
-        !PHIsBoolean(orbs[@"diagonal"]) || !PHIsBoolean(orbs[@"assistRecoveryL"])) return NO;
+        !PHIsBoolean(orbs[@"diagonal"]) || !PHIsBoolean(orbs[@"assistRecoveryL"]) ||
+        !PHIsBoolean(orbs[@"ignoreComboAbsorb"])) return NO;
     NSDictionary *profiles = PHConfigurationOrbProfiles(configuration);
     NSDictionary *selectedProfile = PHOrbProfileNamed(profiles, profiles[@"selected"]);
     if (selectedProfile && ![PHOrbCanonicalSettings(orbs) isEqual:PHOrbCanonicalSettings(selectedProfile[@"settings"])]) return NO;

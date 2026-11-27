@@ -1,0 +1,176 @@
+{
+  "schema": 1,
+  "checkedOn": "2026-11-28",
+  "status": "local-data-tests-passed-native-ci-pending",
+  "source": {
+    "repository": "https://github.com/Mapaler/PADDashFormation",
+    "revision": "a453f90b6565cb2a314975459d6cc7a9fe75285d",
+    "committedAt": "2026-11-27T11:19:01Z",
+    "region": "ja",
+    "retrievedOn": "2026-11-28",
+    "rawFiles": [
+      {
+        "path": "build/template-584352/mon_ja.json",
+        "bytes": 16462037,
+        "sha256": "1cfbc6d76fd84f3d4cb3ee1c7bbe6a5c4d13ccb3a895fd862aa09e3f8be6c042",
+        "url": "https://raw.githubusercontent.com/Mapaler/PADDashFormation/a453f90b6565cb2a314975459d6cc7a9fe75285d/monsters-info/mon_ja.json"
+      },
+      {
+        "path": "build/template-584352/skill_ja.json",
+        "bytes": 10610200,
+        "sha256": "541f54e3cc37b6764c382ef8c3d803615790b18250504cc03fbf37ae9c134c26",
+        "url": "https://raw.githubusercontent.com/Mapaler/PADDashFormation/a453f90b6565cb2a314975459d6cc7a9fe75285d/monsters-info/skill_ja.json"
+      },
+      {
+        "path": "build/template-584352/ja-card.json",
+        "bytes": 13245344,
+        "sha256": "cd2bb4cdee774d6f157184d9f443f6715c166c81cf50d90812d3aa50bb7bb52c",
+        "url": "https://raw.githubusercontent.com/Mapaler/PADDashFormation/a453f90b6565cb2a314975459d6cc7a9fe75285d/monsters-info/official-API/ja-card.json"
+      }
+    ],
+    "upstreamCodeExecuted": false
+  },
+  "baseline": {
+    "revision": "4b7f486ed3d98c4088e95c3ac64c4a29886db6b9",
+    "cards": 14383,
+    "catalog": {
+      "path": "build/template-584352/catalog-before.json",
+      "bytes": 2083487,
+      "sha256": "31c56228a3101ad0c66adb07294acd392d18390d4f33249ec5addd1ba01c35b3"
+    },
+    "teamCatalog": {
+      "path": "build/template-584352/team-catalog-before.json",
+      "bytes": 4581563,
+      "sha256": "aa1d046d88f31a0dc65e5052857bc5d5b482a6149aff34b83a0b5e8e84def528"
+    },
+    "publicOnlyRecords": 89
+  },
+  "changes": {
+    "cards": 14411,
+    "highestNumber": 14464,
+    "addedCount": 28,
+    "addedNumbers": [
+      10548,
+      10549,
+      10550,
+      10551,
+      14338,
+      14339,
+      14443,
+      14444,
+      14445,
+      14446,
+      14447,
+      14448,
+      14449,
+      14450,
+      14451,
+      14452,
+      14453,
+      14454,
+      14455,
+      14456,
+      14457,
+      14458,
+      14459,
+      14460,
+      14461,
+      14462,
+      14463,
+      14464
+    ],
+    "removedCount": 0,
+    "removedNumbers": [],
+    "updatedExistingEditorRows": 130,
+    "updatedExistingTeamRows": 100,
+    "formerPublicOnlyRecordsNowComplete": 89,
+    "remainingPublicOnlyRecords": 0,
+    "leaderSkillRecords": 25090,
+    "activeSkillRecords": 37592,
+    "historicalSupplementPreserved": true
+  },
+  "generation": [
+    "python ios/tools/update_editor_catalog.py build/template-584352 --revision a453f90b6565cb2a314975459d6cc7a9fe75285d",
+    "python ios/tools/update_team_catalog.py build/template-584352 --revision a453f90b6565cb2a314975459d6cc7a9fe75285d",
+    "python ios/tools/update_leader_catalog.py build/template-584352 --revision a453f90b6565cb2a314975459d6cc7a9fe75285d"
+  ],
+  "outputs": [
+    {
+      "path": "ios/editor/catalog.json",
+      "bytes": 2097218,
+      "sha256": "451077345da9e5fa2cdc48b296517284f41093d509a10e06483a54fcc49cfa2a"
+    },
+    {
+      "path": "ios/editor/team-catalog.json",
+      "bytes": 4578002,
+      "sha256": "01e1914520f53f4a50140ab32d3ecdf0b7b5a2acee588d7322691fb264cd80c8"
+    },
+    {
+      "path": "ios/data/leader-orbs.json",
+      "bytes": 1856837,
+      "sha256": "5b6e4491e2ef10ccb40228c4a0f6e753b500f7b48e9a5c9bbb6f6010c90935bb"
+    },
+    {
+      "path": "ios/data/fixed-leader-skills.json",
+      "bytes": 52359,
+      "sha256": "495e1411c387662a731cef5ae1a8b2eef6d27436dd8a2fafa6e543a1cd178419"
+    }
+  ],
+  "staticValidation": {
+    "passed": true,
+    "method": "Independent JSON/source inspection; no product parser, unit suite, browser suite, native Session or solver execution.",
+    "sharedPinnedRevisionAndSkillHash": true,
+    "rawSourceHashesMatchMetadata": true,
+    "enabledSourceCardSetsMatch": true,
+    "allPreviousCardsRetained": true,
+    "former89SupplementRowsHaveFullFacts": true,
+    "existingFormationRecipesChecked": 8,
+    "pythonGeneratorsSyntaxOnly": true,
+    "javascriptTestFilesSyntaxOnly": true,
+    "packagingScriptSyntaxOnly": true,
+    "localDocumentationLinksChecked": 11,
+    "checker": {
+      "path": "build/template-584352/check_static.py",
+      "sha256": "b3f327b37d87f44ba5eb1d985efcf79ee1f897b4ed866d4adc3359e04a57c065"
+    },
+    "results": {
+      "path": "build/template-584352/static-results.json",
+      "sha256": "c1e9b7eafb02a89251ae97332c69aa624ff073ac4a2cc7d5d36923679b00dba7"
+    }
+  },
+  "execution": {
+    "productTestsExecuted": true,
+    "browserTestsExecuted": false,
+    "nativeParserExecuted": false,
+    "solverExecuted": false,
+    "iosCompiled": false,
+    "ciDispatched": false,
+    "packaged": false,
+    "deviceVerified": false
+  },
+  "pendingVerification": [
+    "Run editor UI search, import, save and reload checks with the new catalog.",
+    "Run native profile, Session, rule and solver suites with both Maomao plans.",
+    "Complete the authorized 0.5.63 build and package; delivered 0.5.62 remains unchanged.",
+    "Verify skill effects, cooldowns, board behavior and dungeon results on device."
+  ],
+  "limitations": [
+    "Public source completeness does not establish support for every skill in the offline calculation model.",
+    "Public catalog data and static charge arithmetic do not authorize battle mutations or prove native skill execution.",
+    "The new Maomao plans require runtime support absent from delivered 0.5.62."
+  ],
+  "localVerification": {
+    "version": "0.5.63-orbs",
+    "suiteResults": "build/verify-0.5.63/data-test-results.json",
+    "passedSuites": [
+      "release_metadata",
+      "leader_catalog",
+      "editor_supplement",
+      "formation",
+      "catalog_update",
+      "team_model",
+      "team_dungeon"
+    ],
+    "browserAndNativeSuitesPending": true
+  }
+}

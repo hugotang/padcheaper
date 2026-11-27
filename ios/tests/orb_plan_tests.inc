@@ -226,6 +226,12 @@ static void PlanTests(void) {
     fishingPlan[@"board"][@"allowThornFishing"] = @1;
     Check(!PHOrbProfileFromPlan(fishingPlan, NULL), "plan import rejects numeric thorn fishing permission");
     NSMutableDictionary *poisonPlan = ReadPlanFixture(); poisonPlan[@"board"][@"allowPoisonWithHeartFour"] = @YES;
+    NSMutableDictionary *ignorePlan = ReadPlanFixture(); ignorePlan[@"board"][@"ignoreComboAbsorb"] = @YES;
+    NSDictionary *ignoreProfile = PHOrbProfileFromPlan(ignorePlan,NULL);
+    Check(ignoreProfile && [PHOrbPlanFromProfile(ignoreProfile)[@"board"][@"ignoreComboAbsorb"] isEqual:@YES],
+        "full opening plans roundtrip the optional ordinary Auto Combo policy");
+    ignorePlan[@"board"][@"ignoreComboAbsorb"] = @1;
+    Check(!PHOrbProfileFromPlan(ignorePlan,NULL), "plan Combo opt-out rejects numeric booleans");
     NSDictionary *poisonProfile = PHOrbProfileFromPlan(poisonPlan, &reason);
     Check(poisonProfile && [PHOrbPlanFromProfile(poisonProfile)[@"board"][@"allowPoisonWithHeartFour"] isEqual:@YES] &&
         [PHOrbProfileFromPlan(PHOrbPlanFromProfile(poisonProfile), NULL) isEqual:poisonProfile] &&

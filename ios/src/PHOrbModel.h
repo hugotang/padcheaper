@@ -18,7 +18,7 @@ enum { PHOrbBasicTypes = 6, PHOrbJammer = 6, PHOrbPoison = 7, PHOrbMortalPoison 
 typedef enum {
     PHOrbGoalCombo, PHOrbGoalColors, PHOrbGoalMatch, PHOrbGoalL,
     PHOrbGoalCross, PHOrbGoalT, PHOrbGoalSquare, PHOrbGoalRow,
-    PHOrbGoalColumn, PHOrbGoalFour, PHOrbGoalExact
+    PHOrbGoalColumn, PHOrbGoalFour, PHOrbGoalExact, PHOrbGoalPureColumn
 } PHOrbGoalKind;
 
 // Each goal is a conjunction. Colors is a six-bit fire/water/wood/light/dark/
@@ -274,6 +274,7 @@ typedef struct {
     PHOrbComboEffect effects[PHOrbMaxComboEffects];
     uint64_t sourceSignature;
     uint8_t count, attackColors, awakeningColors[5], columnColors;
+    uint8_t pairedAwakenings; // Bits 0..2: effective providers for awakenings 133..135.
     bool valid;
 } PHOrbComboBonusState;
 typedef struct {
@@ -442,6 +443,8 @@ bool PHOrbCanEnterThorn(const PHOrbSnapshot *state, unsigned cell);
 bool PHOrbRemainingThornBudget(const PHOrbBoard *board, const PHOrbRoute *route, unsigned confirmed,
     const PHOrbThornState *thorns, uint32_t *damage, uint8_t *contacts);
 void PHOrbColorCountRange(const PHOrbBoard *board, unsigned color, unsigned *minimum, unsigned *maximum);
+void PHOrbColorCountRangeExcludingColumns(const PHOrbBoard *board, unsigned color, unsigned excludedColumns,
+    unsigned *minimum, unsigned *maximum);
 bool PHOrbSameBoard(const PHOrbBoard *a, const PHOrbBoard *b);
 // Spinner colors may advance only by a shared phase. Tokens, gameplay flags,
 // enhancement, geometry and all restrictions must still agree. Fixed-start

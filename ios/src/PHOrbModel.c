@@ -112,14 +112,20 @@ bool PHOrbCanStartAt(const PHOrbBoard *board, unsigned cell) {
 }
 
 void PHOrbColorCountRange(const PHOrbBoard *board, unsigned color, unsigned *minimum, unsigned *maximum) {
+    PHOrbColorCountRangeExcludingColumns(board, color, 0, minimum, maximum);
+}
+
+void PHOrbColorCountRangeExcludingColumns(const PHOrbBoard *board, unsigned color, unsigned excludedColumns,
+    unsigned *minimum, unsigned *maximum) {
     if (!minimum || !maximum) return;
     *minimum = 0; *maximum = PHOrbMaxCells;
     unsigned variants = PHOrbSpinnerVariants(board);
-    if (!variants || color >= PHOrbTypes) return;
+    if (!variants || color >= PHOrbTypes || (excludedColumns >> board->width)) return;
     *minimum = PHOrbMaxCells; *maximum = 0;
     for (unsigned phase = 0; phase < variants; ++phase) {
         unsigned count = 0;
-        for (unsigned i = 0; i < board->width * board->height; ++i) count += PHOrbSpinnerType(board, i, phase) == color;
+        for (unsigned i = 0; i < board->width * board->height; ++i)
+            if (!(excludedColumns & (1u << (i % board->width)))) count += PHOrbSpinnerType(board, i, phase) == color;
         if (count < *minimum) *minimum = count;
         if (count > *maximum) *maximum = count;
     }
@@ -519,7 +525,7 @@ bool PHOrbGoalsValid(const PHOrbGoalSet *goals) {
     if (!goals || goals->count > PHOrbMaxGoals) return false;
     for (unsigned i = 0; i < goals->count; ++i) {
         const PHOrbGoal *g = &goals->items[i];
-        if (g->kind > PHOrbGoalExact || !g->count || g->count > PHOrbMaxCells / 3) return false;
+        if (g->kind > PHOrbGoalPureColumn || !g->count || g->count > PHOrbMaxCells / 3) return false;
         if (g->kind == PHOrbGoalCombo) {
             if (g->colors || g->length) return false;
         } else {

@@ -108,6 +108,7 @@
             if ([field isEqual:@"color"]) {
                 editor.draft[index][@"below"] = [value integerValue] < 0 ? @0 : @3;
                 editor.draft[index][@"atLeast"] = @0;
+                if ([value integerValue] < 0) editor.draft[index][@"excludeLeftColumn"] = @NO;
             }
             if ([field isEqual:@"obstacle"] && ![value isEqual:@"unmatchable"]) editor.draft[index][@"unmatchableColors"] = @0;
             [editor rebuild];
@@ -149,6 +150,8 @@
     if (![rule[@"obstacle"] isEqual:@"none"]) [parts addObject:[rule[@"obstacle"] isEqual:@"unmatchable"] ?
         PHOrbUnmatchableConditionTitle([rule[@"unmatchableColors"] unsignedIntValue]) : PHOrbObstacleConditionTitle(rule[@"obstacle"])];
     if ([rule[@"hpAtMost"] unsignedIntValue]) [parts addObject:[NSString stringWithFormat:@"HP ≤ %@%%", rule[@"hpAtMost"]]];
+    if (![rule[@"boardSize"] isEqual:@"any"]) [parts addObject:[NSString stringWithFormat:@"限 %@",rule[@"boardSize"]]];
+    if ([rule[@"excludeLeftColumn"] boolValue]) [parts addObject:@"最左列以外"];
     if ([rule[@"color"] integerValue] >= 0) [parts addObject:[NSString stringWithFormat:@"%@珠%@ %@",
         @[@"火",@"水",@"木",@"光",@"暗",@"心"][[rule[@"color"] unsignedIntegerValue]],
         [rule[@"atLeast"] unsignedIntValue] ? @"至少" : @"少於", [rule[@"atLeast"] unsignedIntValue] ? rule[@"atLeast"] : rule[@"below"]]];
@@ -244,6 +247,11 @@
         [card addArrangedSubview:[self menu:i field:@"status" values:PHOrbPlayerConditions() titles:playerTitles]];
         [card addArrangedSubview:[self menu:i field:@"required" values:@[@NO,@YES]
             titles:@[@"不可用時略過", @"必要：未確認完成就停止"]]];
+        [advanced addArrangedSubview:[self menu:i field:@"boardSize" values:@[@"any",@"5x4",@"6x5",@"7x6"]
+            titles:@[@"不限盤面尺寸", @"只在 5×4 盤面", @"只在 6×5 盤面", @"只在 7×6 盤面"]]];
+        if ([rule[@"color"] integerValue] >= 0)
+            [advanced addArrangedSubview:[self menu:i field:@"excludeLeftColumn" values:@[@NO,@YES]
+                titles:@[@"計算全盤珠數", @"珠數不計最左直行"]]];
         [card addArrangedSubview:[self menu:i field:@"color" values:@[@-1,@0,@1,@2,@3,@4,@5]
             titles:@[@"不限定盤面", @"火珠數量", @"水珠數量", @"木珠數量", @"光珠數量", @"暗珠數量", @"心珠數量"]]];
         if ([rule[@"color"] integerValue] >= 0) {

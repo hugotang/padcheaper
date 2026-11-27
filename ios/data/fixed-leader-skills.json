@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "source": "https://github.com/Mapaler/PADDashFormation",
-  "revision": "4b7f486ed3d98c4088e95c3ac64c4a29886db6b9",
+  "revision": "a453f90b6565cb2a314975459d6cc7a9fe75285d",
   "region": "ja",
   "numbering": "native-catalog",
-  "raw_card_sha256": "bc2d9234d95c2051634e2d96484ad8a758ea7a30174313ee4311bdd0ab222d2f",
-  "skill_sha256": "cb47e1c292eb9abd721986ee46f9ddf9a58d1606917b3cf275ad39d34cdc134c",
+  "raw_card_sha256": "cd2bb4cdee774d6f157184d9f443f6715c166c81cf50d90812d3aa50bb7bb52c",
+  "skill_sha256": "541f54e3cc37b6764c382ef8c3d803615790b18250504cc03fbf37ae9c134c26",
   "cards": [
     {
       "catalog_id": 1000098,

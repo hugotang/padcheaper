@@ -268,6 +268,46 @@ static void PHProbePlanStorage(UIWindow *overlay) {
             ![assistRestoredState[@"orbState"][@"assistRecoveryMessage"] length],
             @"Assist policy can be saved in both Boolean directions after storage recovery");
     } else if (assistMoved) [files moveItemAtPath:assistBackup toPath:path error:NULL];
+    NSDictionary *beforeCombo = PHProbeJSON(@"config.json");
+    NSNumber *oldCombo = beforeCombo[@"orbs"][@"ignoreComboAbsorb"] ?: @NO;
+    // Objective-C C promotes !BOOL to int; boxing that expression creates
+    // numeric 0/1, which the JSON-Boolean contract correctly rejects.
+    NSNumber *newCombo = oldCombo.boolValue ? @NO : @YES;
+    NSString *comboBackup = [path stringByAppendingFormat:@".combo-probe-%@",NSUUID.UUID.UUIDString];
+    BOOL comboMoved = [files moveItemAtPath:path toPath:comboBackup error:NULL];
+    BOOL comboBlocked = comboMoved && [files createDirectoryAtPath:path withIntermediateDirectories:NO attributes:nil error:NULL];
+    PHProbeCheck(comboBlocked,@"Combo policy fixture blocks the selected plan's canonical file");
+    if (comboBlocked) {
+        action(@"orbsIgnoreComboAbsorb",newCombo);
+        NSDictionary *failedCombo = snapshot();
+        PHProbeCheck([failedCombo[@"config"] isEqual:beforeCombo] &&
+            [failedCombo[@"orbState"][@"ignoreComboAbsorb"] isEqual:oldCombo] &&
+            ![failedCombo[@"storageReady"] boolValue] &&
+            [failedCombo[@"orbState"][@"comboAbsorbPolicyMessage"] length] > 0,
+            @"Real failed combo disk write marks storage unavailable and preserves settings and the selected profile");
+        BOOL repairedCombo = [files removeItemAtPath:path error:NULL] && [files moveItemAtPath:comboBackup toPath:path error:NULL];
+        PHProbeCheck(repairedCombo,@"Combo fixture restores its original canonical file");
+        if (!repairedCombo) return;
+        action(@"retry",nil); action(@"orbsIgnoreComboAbsorb",newCombo);
+        NSDictionary *comboDisk = PHProbeJSON(@"config.json"), *comboCommitted = snapshot();
+        NSDictionary *comboProfile = profileNamed(configProfiles(comboDisk),library[@"selected"]);
+        PHProbeCheck([comboDisk[@"orbs"][@"ignoreComboAbsorb"] isEqual:newCombo] &&
+            [comboProfile[@"settings"][@"ignoreComboAbsorb"] isEqual:newCombo] &&
+            [comboCommitted[@"orbState"][@"ignoreComboAbsorb"] isEqual:newCombo] &&
+            ![comboCommitted[@"orbState"][@"comboAbsorbPolicyMessage"] length],
+            @"Successful combo policy save publishes one coherent common setting and selected plan");
+        action(@"orbsQuality",@"fast");
+        PHProbeCheck([PHProbeJSON(@"config.json")[@"orbs"][@"ignoreComboAbsorb"] isEqual:newCombo],
+            @"Quality changes preserve the independent combo policy");
+        action(@"orbsIgnoreComboAbsorb",oldCombo);
+        NSDictionary *comboRestoredDisk = PHProbeJSON(@"config.json"), *comboRestoredState = snapshot();
+        NSDictionary *comboRestoredProfile = profileNamed(configProfiles(comboRestoredDisk),library[@"selected"]);
+        PHProbeCheck([comboRestoredDisk[@"orbs"][@"ignoreComboAbsorb"] isEqual:oldCombo] &&
+            [comboRestoredProfile[@"settings"][@"ignoreComboAbsorb"] isEqual:oldCombo] &&
+            [comboRestoredState[@"orbState"][@"ignoreComboAbsorb"] isEqual:oldCombo] &&
+            ![comboRestoredState[@"orbState"][@"comboAbsorbPolicyMessage"] length],
+            @"Combo policy can be saved in both Boolean directions after storage recovery");
+    } else if (comboMoved) [files moveItemAtPath:comboBackup toPath:path error:NULL];
     NSDictionary *beforeAuto = PHProbeJSON(@"config.json");
     NSNumber *oldAuto = configProfiles(beforeAuto)[@"eightAutoStart"] ?: @NO;
     NSNumber *newAuto = oldAuto.boolValue ? @NO : @YES;

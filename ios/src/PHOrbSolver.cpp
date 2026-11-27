@@ -66,13 +66,13 @@ const char *ColorRecoveryReason(const PHOrbBoard &board, const PHOrbGoalSet &goa
     }
     return multipleColors ? "eligible" : "no-multicolor-goal";
 }
-bool ShapeGoal(unsigned kind) { return kind >= PHOrbGoalL && kind <= PHOrbGoalFour; }
+bool ShapeGoal(unsigned kind) { return (kind >= PHOrbGoalL && kind <= PHOrbGoalFour) || kind == PHOrbGoalPureColumn; }
 // PAD 23.6.1 0x1005F7CD8 classifies T/L/cross (removed count 5) and square
 // (9); its caller checks count 4. Only the template's actually removed
 // same-colour cells are checked. Unmarked same-colour neighbours do not matter.
 bool RemovedGroupShape(unsigned kind) {
     return kind == PHOrbGoalFour || kind == PHOrbGoalT || kind == PHOrbGoalL ||
-        kind == PHOrbGoalCross || kind == PHOrbGoalSquare;
+        kind == PHOrbGoalCross || kind == PHOrbGoalSquare || kind == PHOrbGoalPureColumn;
 }
 struct Pattern { Bits cells, border; uint16_t stableColors = 63; };
 struct Context {
@@ -228,9 +228,9 @@ Context MakeContext(const PHOrbBoard &board, const PHOrbGoalSet &goals, bool gui
         const auto kind = goals.items[g].kind;
         if (kind == PHOrbGoalCombo || kind == PHOrbGoalMatch || kind == PHOrbGoalExact) continue;
         context.shapeGoals += ShapeGoal(kind);
-        if (kind == PHOrbGoalColors || kind == PHOrbGoalFour || kind == PHOrbGoalRow || kind == PHOrbGoalColumn) {
+        if (kind == PHOrbGoalColors || kind == PHOrbGoalFour || kind == PHOrbGoalRow || kind == PHOrbGoalColumn || kind == PHOrbGoalPureColumn) {
             for (unsigned axis = 0; axis < 2; ++axis) {
-                if ((kind == PHOrbGoalRow && axis) || (kind == PHOrbGoalColumn && !axis)) continue;
+                if ((kind == PHOrbGoalRow && axis) || ((kind == PHOrbGoalColumn || kind == PHOrbGoalPureColumn) && !axis)) continue;
                 unsigned length = kind == PHOrbGoalColors ? context.minErase : kind == PHOrbGoalFour ? 4 : axis ? h : w;
                 unsigned dx = axis ? 0 : 1, dy = axis ? 1 : 0;
                 for (unsigned y = 0; y + dy * (length - 1) < h; ++y)
@@ -315,7 +315,7 @@ unsigned Needed(const PHOrbGoal &goal, unsigned w, unsigned h) {
         case PHOrbGoalSquare: return 9;
         case PHOrbGoalL: case PHOrbGoalT: case PHOrbGoalCross: return 5;
         case PHOrbGoalRow: return w;
-        case PHOrbGoalColumn: return h;
+        case PHOrbGoalColumn: case PHOrbGoalPureColumn: return h;
         case PHOrbGoalFour: return 4;
         case PHOrbGoalMatch: case PHOrbGoalExact: return goal.length;
         default: return 3;
@@ -1776,7 +1776,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             for (unsigned g = 0; g < options.goals.count; ++g) {
                 const auto &goal = options.goals.items[g];
                 if (!ShapeGoal(goal.kind) || goal.kind == PHOrbGoalFour ||
-                    goal.kind == PHOrbGoalRow || goal.kind == PHOrbGoalColumn) continue;
+                    goal.kind == PHOrbGoalRow || goal.kind == PHOrbGoalColumn || goal.kind == PHOrbGoalPureColumn) continue;
                 const unsigned needed = Needed(goal, board.width, board.height) * goal.count;
                 if (needed > largestShape) { largestShape = needed; primaryFocus = g; }
             }

@@ -1,0 +1,2386 @@
+{
+  "format": "padcheaper-template-reference",
+  "schemaVersion": 1,
+  "status": "reference-not-executable",
+  "source": {
+    "url": "https://xn--0ck4aw2h.gamewith.jp/article/show/584352",
+    "retrievedDate": "2026-11-28",
+    "articleUpdated": "2026-11-27 18:41 JST",
+    "articleSHA256": "cbee605acd773d23ae849b1dfcfa61663d1e3cc29398f995da3d2523a4db0707",
+    "catalogRepository": "https://github.com/Mapaler/PADDashFormation",
+    "catalogRevision": "a453f90b6565cb2a314975459d6cc7a9fe75285d",
+    "cardSHA256": "1cfbc6d76fd84f3d4cb3ee1c7bbe6a5c4d13ccb3a895fd862aa09e3f8be6c042",
+    "skillSHA256": "541f54e3cc37b6764c382ef8c3d803615790b18250504cc03fbf37ae9c134c26"
+  },
+  "variants": [
+    {
+      "key": "recommended",
+      "section": "basic",
+      "bodyNumbers": [
+        14238,
+        14371,
+        14234,
+        14234,
+        14240,
+        14254
+      ],
+      "assistNumbers": [
+        14132,
+        13334,
+        12448,
+        12460,
+        14185,
+        13010
+      ],
+      "tableSuperAwakenings": [
+        153,
+        138,
+        142,
+        142,
+        142,
+        147
+      ],
+      "selectedSuperAwakenings": [
+        153,
+        138,
+        153,
+        153,
+        142,
+        147
+      ],
+      "latents": {
+        "2": [
+          48
+        ]
+      },
+      "openingSkillIds": [
+        66029,
+        67383,
+        66043,
+        66168,
+        53528,
+        66046,
+        53662,
+        67390,
+        66001
+      ],
+      "openingSlots": [
+        1,
+        2,
+        5,
+        6,
+        3,
+        5,
+        4,
+        2,
+        3
+      ],
+      "endingBodies": [
+        14238,
+        14372,
+        14234,
+        14234,
+        14240,
+        14255
+      ],
+      "endingAssists": [
+        14132,
+        13334,
+        12448,
+        12460,
+        14185,
+        13010
+      ],
+      "firstSupplySlot": 3,
+      "secondPuzzleSupplySlot": 4,
+      "firstPuzzlePairPhases": {
+        "4": 66001,
+        "3": 66006
+      },
+      "rotationRules": 11
+    },
+    {
+      "key": "duo",
+      "section": "basic2",
+      "bodyNumbers": [
+        14238,
+        14246,
+        14240,
+        14244,
+        14234,
+        14234
+      ],
+      "assistNumbers": [
+        14132,
+        13334,
+        8484,
+        13711,
+        13535,
+        12460
+      ],
+      "tableSuperAwakenings": [
+        153,
+        142,
+        111,
+        142,
+        142,
+        142
+      ],
+      "selectedSuperAwakenings": [
+        153,
+        142,
+        111,
+        142,
+        142,
+        142
+      ],
+      "latents": {
+        "3": [
+          48
+        ],
+        "6": [
+          41
+        ]
+      },
+      "openingSkillIds": [
+        65428,
+        62381,
+        59885,
+        27871,
+        61144,
+        66029,
+        66001,
+        53662,
+        66006,
+        66043,
+        66001
+      ],
+      "openingSlots": [
+        1,
+        4,
+        2,
+        3,
+        5,
+        1,
+        5,
+        6,
+        5,
+        3,
+        5
+      ],
+      "endingBodies": [
+        14238,
+        14246,
+        14240,
+        14244,
+        14234,
+        14234
+      ],
+      "endingAssists": [
+        14132,
+        13334,
+        8484,
+        13711,
+        13535,
+        12460
+      ],
+      "firstSupplySlot": 5,
+      "secondPuzzleSupplySlot": 6,
+      "firstPuzzlePairPhases": {
+        "6": 66001,
+        "5": 66006
+      },
+      "rotationRules": 11
+    }
+  ],
+  "badge": {
+    "sourceName": "木縦消し攻撃バッジ",
+    "sourceImage": "badge91.png",
+    "nativeID": null,
+    "appliedByTemplate": false,
+    "note": "網站圖示號碼不等於遊戲徽章 ID；編隊未寫入未核對 ID，須於遊戲內選用。盤面不預先扣抵徽章加 Combo。"
+  },
+  "assumptions": [
+    "本體滿技、普通覺醒全開、每項 +297；武裝滿等、普通覺醒全開、每項 +99。",
+    "推薦隊依文章全隊 +891 的文字建議，兩隻猫猫＆壬氏採闇縱列超覺醒 153；表格原列 142。",
+    "另一隊六件武裝 SLv.1 依文章明列；推薦隊武裝亦為 SLv.1（這六件最高均為 1）。",
+    "相同角色的開場槽位由冷卻與技能階段推導：推薦最後供珠為第 3 格，另一隊第 7、9、11 步為第 5 格。",
+    "推薦隊額外至少 7 實際 Combo，配合猫猫 +3 與ノスフェラード +5 才達 15；不假設徽章、技能或隨機天降加算。",
+    "木至少五連與獨立直列同時要求，防止 5×4 的四顆木列冒充隊長的五連條件。",
+    "壬氏保心條件亦套用另一隊；尺寸變化時略過壬氏，不從舊盤推算縮盤後心珠位置。"
+  ],
+  "limitations": [
+    "公開圖鑑技能 ID 不代表已在裝置驗證技能效果、冷卻或通關。",
+    "首盤後供珠與增益兩組皆必要；兩隻同階段、技能延遲或未就緒時停止，不偷偷少用一隻。",
+    "覺醒無效／不可消採猫猫；潛覺 41 僅保存配裝，普通策略不會規劃其消除不可回復。",
+    "徽章需在遊戲內選；本文沒有地下城或逐層動作表。",
+    "普通搜尋不建立一套所有敵人減益、技能階段或傷害的完整模擬。"
+  ],
+  "cards": [
+    {
+      "number": 8484,
+      "name": "エリオのGペン",
+      "attributes": [
+        0
+      ],
+      "types": [
+        6
+      ],
+      "maximumLevel": 99,
+      "maximumSkillLevel": 7,
+      "awakenings": [
+        49,
+        52,
+        69,
+        108,
+        108,
+        56,
+        2
+      ],
+      "superAwakenings": [],
+      "syncAwakening": 0,
+      "activeSkillId": 27871,
+      "leaderSkillId": 0,
+      "transforms": []
+    },
+    {
+      "number": 12448,
+      "name": "チューリップの球根",
+      "attributes": [
+        0
+      ],
+      "types": [
+        2,
+        6
+      ],
+      "maximumLevel": 99,
+      "maximumSkillLevel": 1,
+      "awakenings": [
+        49,
+        88,
+        56,
+        106,
+        46,
+        53,
+        2,
+        2
+      ],
+      "superAwakenings": [],
+      "syncAwakening": 0,
+      "activeSkillId": 53528,
+      "leaderSkillId": 0,
+      "transforms": []
+    },
+    {
+      "number": 12460,
+      "name": "神才マクスウェルのカード",
+      "attributes": [
+        3
+      ],
+      "types": [
+        5,
+        1
+      ],
+      "maximumLevel": 99,
+      "maximumSkillLevel": 1,
+      "awakenings": [
+        49,
+        87,
+        106,
+        96,
+        46,
+        46
+      ],
+      "superAwakenings": [],
+      "syncAwakening": 0,
+      "activeSkillId": 53662,
+      "leaderSkillId": 0,
+      "transforms": []
+    },
+    {
+      "number": 13010,
+      "name": "風神コロコロクリリン",
+      "attributes": [
+        2,
+        1
+      ],
+      "types": [
+        6,
+        5
+      ],
+      "maximumLevel": 99,
+      "maximumSkillLevel": 1,
+      "awakenings": [
+        49,
+        56,
+        46,
+        46,
+        110,
+        68,
+        131
+      ],
+      "superAwakenings": [],
+      "syncAwakening": 0,
+      "activeSkillId": 57700,
+      "leaderSkillId": 57614,
+      "transforms": []
+    },
+    {
+      "number": 13334,
+      "name": "ゾッダ虫",
+      "attributes": [
+        2,
+        1
+      ],
+      "types": [
+        1
+      ],
+      "maximumLevel": 99,
+      "maximumSkillLevel": 1,
+      "awakenings": [
+        49,
+        87,
+        21,
+        106,
+        46,
+        46,
+        100,
+        101
+      ],
+      "superAwakenings": [],
+      "syncAwakening": 0,
+      "activeSkillId": 59885,
+      "leaderSkillId": 0,
+      "transforms": []
+    },
+    {
+      "number": 13535,
+      "name": "炎翔神・ミニほるすのノート",
+      "attributes": [
+        0
+      ],
+      "types": [
+        5,
+        6
+      ],
+      "maximumLevel": 99,
+      "maximumSkillLevel": 1,
+      "awakenings": [
+        49,
+        84,
+        21,
+        106,
+        68,
+        28,
+        28,
+        46
+      ],
+      "superAwakenings": [],
+      "syncAwakening": 0,
+      "activeSkillId": 61144,
+      "leaderSkillId": 0,
+      "transforms": []
+    },
+    {
+      "number": 13711,
+      "name": "九兵衛の刀",
+      "attributes": [
+        4,
+        1
+      ],
+      "types": [
+        6,
+        2
+      ],
+      "maximumLevel": 99,
+      "maximumSkillLevel": 1,
+      "awakenings": [
+        49,
+        95,
+        56,
+        107,
+        46,
+        46,
+        53,
+        131
+      ],
+      "superAwakenings": [],
+      "syncAwakening": 0,
+      "activeSkillId": 62381,
+      "leaderSkillId": 0,
+      "transforms": []
+    },
+    {
+      "number": 14132,
+      "name": "Gフェニックスの起動キー",
+      "attributes": [
+        0,
+        3
+      ],
+      "types": [
+        8,
+        2
+      ],
+      "maximumLevel": 99,
+      "maximumSkillLevel": 1,
+      "awakenings": [
+        49,
+        56,
+        107,
+        104,
+        46,
+        136,
+        3,
+        3
+      ],
+      "superAwakenings": [],
+      "syncAwakening": 0,
+      "activeSkillId": 65428,
+      "leaderSkillId": 0,
+      "transforms": []
+    },
+    {
+      "number": 14185,
+      "name": "仮装祭の死神・ヴァルキリー -CIEL-のクッキー缶",
+      "attributes": [
+        4
+      ],
+      "types": [
+        5,
+        7
+      ],
+      "maximumLevel": 1,
+      "maximumSkillLevel": 1,
+      "awakenings": [
+        49,
+        95,
+        56,
+        107,
+        46,
+        46,
+        125,
+        136
+      ],
+      "superAwakenings": [],
+      "syncAwakening": 0,
+      "activeSkillId": 65905,
+      "leaderSkillId": 0,
+      "transforms": []
+    },
+    {
+      "number": 14234,
+      "name": "猫猫＆壬氏",
+      "attributes": [
+        2,
+        4
+      ],
+      "types": [
+        3,
+        2
+      ],
+      "maximumLevel": 120,
+      "maximumSkillLevel": 5,
+      "awakenings": [
+        52,
+        145,
+        146,
+        136,
+        137,
+        151,
+        144,
+        131,
+        63
+      ],
+      "superAwakenings": [
+        56,
+        153,
+        131,
+        142
+      ],
+      "syncAwakening": 0,
+      "activeSkillId": 66000,
+      "leaderSkillId": 66012,
+      "transforms": []
+    },
+    {
+      "number": 14238,
+      "name": "猫猫",
+      "attributes": [
+        2,
+        4,
+        2
+      ],
+      "types": [
+        3
+      ],
+      "maximumLevel": 120,
+      "maximumSkillLevel": 5,
+      "awakenings": [
+        52,
+        145,
+        148,
+        104,
+        104,
+        151,
+        144,
+        130,
+        63
+      ],
+      "superAwakenings": [
+        111,
+        153,
+        70,
+        142
+      ],
+      "syncAwakening": 0,
+      "activeSkillId": 66028,
+      "leaderSkillId": 66038,
+      "transforms": []
+    },
+    {
+      "number": 14240,
+      "name": "壬氏",
+      "attributes": [
+        4,
+        3,
+        4
+      ],
+      "types": [
+        2
+      ],
+      "maximumLevel": 120,
+      "maximumSkillLevel": 5,
+      "awakenings": [
+        52,
+        145,
+        147,
+        55,
+        136,
+        148,
+        153,
+        144,
+        63
+      ],
+      "superAwakenings": [
+        56,
+        111,
+        131,
+        142
+      ],
+      "syncAwakening": 0,
+      "activeSkillId": 66042,
+      "leaderSkillId": 66050,
+      "transforms": []
+    },
+    {
+      "number": 14244,
+      "name": "陸孫",
+      "attributes": [
+        4,
+        3,
+        4
+      ],
+      "types": [
+        1
+      ],
+      "maximumLevel": 120,
+      "maximumSkillLevel": 5,
+      "awakenings": [
+        52,
+        145,
+        146,
+        54,
+        136,
+        125,
+        153,
+        144,
+        63
+      ],
+      "superAwakenings": [
+        56,
+        111,
+        137,
+        142
+      ],
+      "syncAwakening": 0,
+      "activeSkillId": 66067,
+      "leaderSkillId": 66077,
+      "transforms": []
+    },
+    {
+      "number": 14246,
+      "name": "楼蘭",
+      "attributes": [
+        4,
+        2,
+        4
+      ],
+      "types": [
+        1
+      ],
+      "maximumLevel": 120,
+      "maximumSkillLevel": 5,
+      "awakenings": [
+        52,
+        145,
+        147,
+        136,
+        140,
+        153,
+        144,
+        131,
+        63
+      ],
+      "superAwakenings": [
+        56,
+        151,
+        131,
+        142
+      ],
+      "syncAwakening": 0,
+      "activeSkillId": 66082,
+      "leaderSkillId": 66091,
+      "transforms": []
+    },
+    {
+      "number": 14254,
+      "name": "蝙蝠機・ノスフェラード",
+      "attributes": [
+        4,
+        2
+      ],
+      "types": [
+        8,
+        7
+      ],
+      "maximumLevel": 99,
+      "maximumSkillLevel": 5,
+      "awakenings": [
+        146,
+        136,
+        140,
+        54,
+        69
+      ],
+      "superAwakenings": [],
+      "syncAwakening": 147,
+      "activeSkillId": 66168,
+      "leaderSkillId": 66172,
+      "transforms": [
+        14255
+      ]
+    },
+    {
+      "number": 14255,
+      "name": "闇翼の蝙蝠帝・ノスフェラード",
+      "attributes": [
+        4,
+        2,
+        4
+      ],
+      "types": [
+        8,
+        7
+      ],
+      "maximumLevel": 99,
+      "maximumSkillLevel": 1,
+      "awakenings": [
+        146,
+        136,
+        140,
+        54,
+        69,
+        153,
+        151,
+        144,
+        144
+      ],
+      "superAwakenings": [],
+      "syncAwakening": 147,
+      "activeSkillId": 66175,
+      "leaderSkillId": 66180,
+      "transforms": []
+    },
+    {
+      "number": 14371,
+      "name": "風精霊王の精霊術師・エリル",
+      "attributes": [
+        2,
+        2
+      ],
+      "types": [
+        1
+      ],
+      "maximumLevel": 99,
+      "maximumSkillLevel": 5,
+      "awakenings": [
+        52,
+        146,
+        136,
+        63
+      ],
+      "superAwakenings": [],
+      "syncAwakening": 138,
+      "activeSkillId": 67383,
+      "leaderSkillId": 67387,
+      "transforms": [
+        14372
+      ]
+    },
+    {
+      "number": 14372,
+      "name": "風精霊王ビュートとの契約・エリル",
+      "attributes": [
+        2,
+        2,
+        2
+      ],
+      "types": [
+        1
+      ],
+      "maximumLevel": 99,
+      "maximumSkillLevel": 1,
+      "awakenings": [
+        52,
+        146,
+        136,
+        151,
+        111,
+        111,
+        108,
+        108,
+        63
+      ],
+      "superAwakenings": [],
+      "syncAwakening": 138,
+      "activeSkillId": 67390,
+      "leaderSkillId": 67395,
+      "transforms": []
+    }
+  ],
+  "skillRecords": [
+    {
+      "id": 130,
+      "name": "",
+      "type": 172,
+      "params": [],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 27871,
+      "name": "コミックファンタジー",
+      "type": 116,
+      "params": [
+        27872,
+        27873,
+        27874
+      ],
+      "maxLevel": 7,
+      "initialCooldown": 16
+    },
+    {
+      "id": 27872,
+      "name": "Actスキル漫画絵師①_アシスト進化",
+      "type": 132,
+      "params": [
+        4,
+        0,
+        300
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 27873,
+      "name": "",
+      "type": 191,
+      "params": [
+        4
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 27874,
+      "name": "",
+      "type": 207,
+      "params": [
+        4,
+        100,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 53528,
+      "name": "チューリップの栽培",
+      "type": 116,
+      "params": [
+        53529,
+        53530,
+        53531
+      ],
+      "maxLevel": 1,
+      "initialCooldown": 15
+    },
+    {
+      "id": 53529,
+      "name": "",
+      "type": 146,
+      "params": [
+        2,
+        2
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 53530,
+      "name": "",
+      "type": 179,
+      "params": [
+        8,
+        0,
+        45
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 53531,
+      "name": "",
+      "type": 50,
+      "params": [
+        8,
+        0,
+        200
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 53662,
+      "name": "インテリジェント・デモン",
+      "type": 116,
+      "params": [
+        53663,
+        53664,
+        53665,
+        53673
+      ],
+      "maxLevel": 1,
+      "initialCooldown": 20
+    },
+    {
+      "id": 53663,
+      "name": "",
+      "type": 173,
+      "params": [
+        2,
+        1,
+        0,
+        1
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 53664,
+      "name": "",
+      "type": 237,
+      "params": [
+        2,
+        300
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 53665,
+      "name": "",
+      "type": 230,
+      "params": [
+        2,
+        15,
+        300
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 53673,
+      "name": "",
+      "type": 146,
+      "params": [
+        3,
+        3
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 57614,
+      "name": "翠角姫の夢",
+      "type": 138,
+      "params": [
+        57615,
+        57616,
+        57617
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 57615,
+      "name": "",
+      "type": 169,
+      "params": [
+        10,
+        7000,
+        75
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 57616,
+      "name": "",
+      "type": 129,
+      "params": [
+        0,
+        32,
+        140,
+        0,
+        140
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 57617,
+      "name": "",
+      "type": 210,
+      "params": [
+        1023,
+        0,
+        2
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 57700,
+      "name": "ヒマワリのタネの風袋",
+      "type": 116,
+      "params": [
+        57701,
+        57702,
+        57703
+      ],
+      "maxLevel": 1,
+      "initialCooldown": 14
+    },
+    {
+      "id": 57701,
+      "name": "",
+      "type": 173,
+      "params": [
+        2,
+        1,
+        0,
+        1
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 57702,
+      "name": "",
+      "type": 179,
+      "params": [
+        2,
+        0,
+        70
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 57703,
+      "name": "",
+      "type": 146,
+      "params": [
+        2,
+        2
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 59885,
+      "name": "生き物との意思疎通",
+      "type": 116,
+      "params": [
+        59886,
+        59887,
+        59888
+      ],
+      "maxLevel": 1,
+      "initialCooldown": 14
+    },
+    {
+      "id": 59886,
+      "name": "",
+      "type": 146,
+      "params": [
+        2,
+        2
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 59887,
+      "name": "",
+      "type": 191,
+      "params": [
+        4
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 59888,
+      "name": "",
+      "type": 230,
+      "params": [
+        4,
+        15,
+        200
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 61144,
+      "name": "炎翔神のひみつノート",
+      "type": 116,
+      "params": [
+        61145,
+        61146,
+        61147
+      ],
+      "maxLevel": 1,
+      "initialCooldown": 19
+    },
+    {
+      "id": 61145,
+      "name": "",
+      "type": 180,
+      "params": [
+        99,
+        15
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 61146,
+      "name": "",
+      "type": 160,
+      "params": [
+        99,
+        1
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 61147,
+      "name": "",
+      "type": 146,
+      "params": [
+        3,
+        3
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 62381,
+      "name": "遊びはここからだ！",
+      "type": 116,
+      "params": [
+        62382,
+        62383,
+        62384,
+        62385
+      ],
+      "maxLevel": 1,
+      "initialCooldown": 16
+    },
+    {
+      "id": 62382,
+      "name": "",
+      "type": 173,
+      "params": [
+        4,
+        0,
+        0,
+        1
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 62383,
+      "name": "",
+      "type": 160,
+      "params": [
+        4,
+        8
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 62384,
+      "name": "",
+      "type": 237,
+      "params": [
+        4,
+        200
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 62385,
+      "name": "",
+      "type": 146,
+      "params": [
+        2,
+        2
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 65428,
+      "name": "ブレイズブート・フェニックス",
+      "type": 116,
+      "params": [
+        65429,
+        65430,
+        65431,
+        65432,
+        65433
+      ],
+      "maxLevel": 1,
+      "initialCooldown": 14
+    },
+    {
+      "id": 65429,
+      "name": "",
+      "type": 196,
+      "params": [
+        9999
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 65430,
+      "name": "",
+      "type": 117,
+      "params": [
+        0,
+        0,
+        0,
+        0,
+        9999
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 65431,
+      "name": "",
+      "type": 244,
+      "params": [
+        1,
+        1
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 65432,
+      "name": "",
+      "type": 237,
+      "params": [
+        1,
+        400
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 65433,
+      "name": "",
+      "type": 146,
+      "params": [
+        2,
+        2
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 65905,
+      "name": "スピリチュアルクッキーズ",
+      "type": 116,
+      "params": [
+        65906,
+        65907,
+        65908,
+        65909
+      ],
+      "maxLevel": 1,
+      "initialCooldown": 25
+    },
+    {
+      "id": 65906,
+      "name": "",
+      "type": 196,
+      "params": [
+        9999
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 65907,
+      "name": "",
+      "type": 117,
+      "params": [
+        9999,
+        0,
+        0,
+        0,
+        9999
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 65908,
+      "name": "",
+      "type": 190,
+      "params": [
+        63,
+        10
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 65909,
+      "name": "",
+      "type": 146,
+      "params": [
+        4,
+        4
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66000,
+      "name": "情報は逐一やろう",
+      "type": 233,
+      "params": [
+        66001,
+        66006
+      ],
+      "maxLevel": 5,
+      "initialCooldown": 5
+    },
+    {
+      "id": 66001,
+      "name": "情報は逐一やろう",
+      "type": 116,
+      "params": [
+        66002,
+        66003,
+        66004,
+        66005
+      ],
+      "maxLevel": 5,
+      "initialCooldown": 5
+    },
+    {
+      "id": 66002,
+      "name": "",
+      "type": 172,
+      "params": [],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66003,
+      "name": "",
+      "type": 141,
+      "params": [
+        5,
+        52,
+        52
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66004,
+      "name": "",
+      "type": 230,
+      "params": [
+        1,
+        1,
+        200
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66005,
+      "name": "",
+      "type": 258,
+      "params": [
+        1,
+        750,
+        1
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66006,
+      "name": "壬氏さまの思うままに",
+      "type": 116,
+      "params": [
+        66007,
+        66008,
+        66009,
+        66010,
+        66129
+      ],
+      "maxLevel": 1,
+      "initialCooldown": 1
+    },
+    {
+      "id": 66007,
+      "name": "",
+      "type": 50,
+      "params": [
+        1,
+        5,
+        200
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66008,
+      "name": "",
+      "type": 90,
+      "params": [
+        1,
+        2,
+        4,
+        200
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66009,
+      "name": "",
+      "type": 173,
+      "params": [
+        1,
+        1
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66010,
+      "name": "",
+      "type": 259,
+      "params": [
+        100
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66012,
+      "name": "宮中で起きる事件の謎解き",
+      "type": 138,
+      "params": [
+        66013,
+        66014
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66013,
+      "name": "",
+      "type": 182,
+      "params": [
+        20,
+        5,
+        100,
+        83
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66014,
+      "name": "",
+      "type": 285,
+      "params": [
+        4,
+        12000,
+        0,
+        4
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66028,
+      "name": "これ、毒です",
+      "type": 232,
+      "params": [
+        66029,
+        66033
+      ],
+      "maxLevel": 5,
+      "initialCooldown": 8
+    },
+    {
+      "id": 66029,
+      "name": "これ、毒です",
+      "type": 116,
+      "params": [
+        66030,
+        66031,
+        66032
+      ],
+      "maxLevel": 5,
+      "initialCooldown": 8
+    },
+    {
+      "id": 66030,
+      "name": "",
+      "type": 172,
+      "params": [],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66031,
+      "name": "",
+      "type": 71,
+      "params": [
+        2,
+        4,
+        5,
+        7,
+        -1
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66032,
+      "name": "",
+      "type": 146,
+      "params": [
+        1,
+        1
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66033,
+      "name": "毒もまた少量では薬です",
+      "type": 116,
+      "params": [
+        66034,
+        66035,
+        66036,
+        66037,
+        66057,
+        66058,
+        66131
+      ],
+      "maxLevel": 1,
+      "initialCooldown": 4
+    },
+    {
+      "id": 66034,
+      "name": "",
+      "type": 172,
+      "params": [],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66035,
+      "name": "",
+      "type": 71,
+      "params": [
+        2,
+        4,
+        5,
+        -1
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66036,
+      "name": "",
+      "type": 141,
+      "params": [
+        1,
+        128,
+        128
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66037,
+      "name": "",
+      "type": 3,
+      "params": [
+        1,
+        55
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66038,
+      "name": "花街育ちの薬師",
+      "type": 138,
+      "params": [
+        66039,
+        66040,
+        66041
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66039,
+      "name": "",
+      "type": 182,
+      "params": [
+        20,
+        5,
+        100,
+        82
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66040,
+      "name": "",
+      "type": 219,
+      "params": [
+        20,
+        5,
+        3
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66041,
+      "name": "",
+      "type": 285,
+      "params": [
+        4,
+        10000,
+        0,
+        0,
+        0,
+        400
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66042,
+      "name": "ずいぶん、わがままだな",
+      "type": 232,
+      "params": [
+        66043,
+        66046
+      ],
+      "maxLevel": 5,
+      "initialCooldown": 10
+    },
+    {
+      "id": 66043,
+      "name": "ずいぶん、わがままだな",
+      "type": 116,
+      "params": [
+        66044,
+        66045
+      ],
+      "maxLevel": 5,
+      "initialCooldown": 10
+    },
+    {
+      "id": 66044,
+      "name": "",
+      "type": 6,
+      "params": [
+        30
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66045,
+      "name": "",
+      "type": 146,
+      "params": [
+        1,
+        1
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66046,
+      "name": "人の話は最後まで聞け",
+      "type": 116,
+      "params": [
+        66047,
+        66048,
+        130,
+        66049,
+        66132
+      ],
+      "maxLevel": 1,
+      "initialCooldown": 1
+    },
+    {
+      "id": 66047,
+      "name": "",
+      "type": 244,
+      "params": [
+        1,
+        3
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66048,
+      "name": "",
+      "type": 258,
+      "params": [
+        1,
+        250,
+        1
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66049,
+      "name": "",
+      "type": 127,
+      "params": [
+        1,
+        16
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66050,
+      "name": "後宮管理人",
+      "type": 138,
+      "params": [
+        66051,
+        66052
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66051,
+      "name": "",
+      "type": 185,
+      "params": [
+        500,
+        16,
+        0,
+        280
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66052,
+      "name": "",
+      "type": 285,
+      "params": [
+        16,
+        10000,
+        50,
+        4,
+        0,
+        500
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66057,
+      "name": "",
+      "type": 196,
+      "params": [
+        9999
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66058,
+      "name": "",
+      "type": 117,
+      "params": [
+        0,
+        0,
+        0,
+        0,
+        9999
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66067,
+      "name": "私一人失態を見せてはなりませんので",
+      "type": 116,
+      "params": [
+        66068,
+        66069,
+        66070,
+        66071
+      ],
+      "maxLevel": 5,
+      "initialCooldown": 10
+    },
+    {
+      "id": 66068,
+      "name": "",
+      "type": 191,
+      "params": [
+        6
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66069,
+      "name": "",
+      "type": 237,
+      "params": [
+        6,
+        150
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66070,
+      "name": "",
+      "type": 230,
+      "params": [
+        6,
+        1,
+        200
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66071,
+      "name": "",
+      "type": 266,
+      "params": [
+        6,
+        270,
+        4
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66077,
+      "name": "変人軍師の部下",
+      "type": 138,
+      "params": [
+        66078,
+        66079
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66078,
+      "name": "",
+      "type": 285,
+      "params": [
+        16,
+        10000,
+        50,
+        3,
+        0,
+        300
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66079,
+      "name": "",
+      "type": 129,
+      "params": [
+        16,
+        0,
+        280,
+        0,
+        280
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66082,
+      "name": "最後まで化かしていきましょう",
+      "type": 116,
+      "params": [
+        66083,
+        66084,
+        66085,
+        66086
+      ],
+      "maxLevel": 5,
+      "initialCooldown": 9
+    },
+    {
+      "id": 66083,
+      "name": "",
+      "type": 274,
+      "params": [
+        5,
+        4,
+        49
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66084,
+      "name": "",
+      "type": 269,
+      "params": [
+        5,
+        7,
+        200
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66085,
+      "name": "",
+      "type": 266,
+      "params": [
+        5,
+        200,
+        7
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66086,
+      "name": "",
+      "type": 173,
+      "params": [
+        3,
+        0,
+        0,
+        1
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66091,
+      "name": "子の一族の運命を背負う",
+      "type": 138,
+      "params": [
+        66092,
+        66093
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66092,
+      "name": "",
+      "type": 178,
+      "params": [
+        12,
+        16,
+        0,
+        560,
+        0,
+        560
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66093,
+      "name": "",
+      "type": 285,
+      "params": [
+        16,
+        10000,
+        0,
+        4,
+        0,
+        300
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66129,
+      "name": "",
+      "type": 260,
+      "params": [
+        0,
+        8955
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66131,
+      "name": "",
+      "type": 260,
+      "params": [
+        0,
+        8959
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66132,
+      "name": "",
+      "type": 260,
+      "params": [
+        0,
+        8961
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66164,
+      "name": "",
+      "type": 213,
+      "params": [
+        0,
+        256,
+        52
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66168,
+      "name": "トランスフォーム・ナイトレイド",
+      "type": 116,
+      "params": [
+        66169,
+        66170,
+        66171
+      ],
+      "maxLevel": 5,
+      "initialCooldown": 24
+    },
+    {
+      "id": 66169,
+      "name": "",
+      "type": 261,
+      "params": [
+        40
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66170,
+      "name": "",
+      "type": 18,
+      "params": [
+        3
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66171,
+      "name": "",
+      "type": 202,
+      "params": [
+        14255
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66172,
+      "name": "蝙蝠機の演算",
+      "type": 138,
+      "params": [
+        66173,
+        66174
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66173,
+      "name": "",
+      "type": 148,
+      "params": [
+        140
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66174,
+      "name": "",
+      "type": 265,
+      "params": [
+        120
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66175,
+      "name": "ダークソニックウェーブ",
+      "type": 116,
+      "params": [
+        66176,
+        66177,
+        66178,
+        66179
+      ],
+      "maxLevel": 1,
+      "initialCooldown": 3
+    },
+    {
+      "id": 66176,
+      "name": "",
+      "type": 191,
+      "params": [
+        2
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66177,
+      "name": "",
+      "type": 173,
+      "params": [
+        2,
+        0,
+        0,
+        1
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66178,
+      "name": "",
+      "type": 249,
+      "params": [
+        2,
+        52,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66179,
+      "name": "",
+      "type": 258,
+      "params": [
+        2,
+        400,
+        1
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66180,
+      "name": "蝙蝠帝の武威",
+      "type": 138,
+      "params": [
+        66181,
+        66182,
+        66164
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66181,
+      "name": "",
+      "type": 285,
+      "params": [
+        16,
+        0,
+        83,
+        5
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 66182,
+      "name": "",
+      "type": 66,
+      "params": [
+        15,
+        15000
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 67383,
+      "name": "精霊召喚・ビュート",
+      "type": 116,
+      "params": [
+        67384,
+        67385,
+        67386
+      ],
+      "maxLevel": 5,
+      "initialCooldown": 22
+    },
+    {
+      "id": 67384,
+      "name": "",
+      "type": 146,
+      "params": [
+        1,
+        1
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 67385,
+      "name": "",
+      "type": 153,
+      "params": [
+        2,
+        1
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 67386,
+      "name": "",
+      "type": 202,
+      "params": [
+        14372
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 67387,
+      "name": "風精霊王の精霊術",
+      "type": 138,
+      "params": [
+        67388,
+        67389
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 67388,
+      "name": "",
+      "type": 54,
+      "params": [
+        200
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 67389,
+      "name": "",
+      "type": 264,
+      "params": [
+        120
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 67390,
+      "name": "キングスゲイルフォース",
+      "type": 116,
+      "params": [
+        67391,
+        67392,
+        67393,
+        67394
+      ],
+      "maxLevel": 1,
+      "initialCooldown": 6
+    },
+    {
+      "id": 67391,
+      "name": "",
+      "type": 237,
+      "params": [
+        6,
+        160
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 67392,
+      "name": "",
+      "type": 244,
+      "params": [
+        6,
+        3
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 67393,
+      "name": "",
+      "type": 269,
+      "params": [
+        6,
+        7,
+        200
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 67394,
+      "name": "",
+      "type": 266,
+      "params": [
+        6,
+        200,
+        7
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 67395,
+      "name": "風精霊王の絆",
+      "type": 138,
+      "params": [
+        67396,
+        67397
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 67396,
+      "name": "",
+      "type": 185,
+      "params": [
+        500,
+        4,
+        0,
+        580,
+        580,
+        580
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    },
+    {
+      "id": 67397,
+      "name": "",
+      "type": 285,
+      "params": [
+        4,
+        2500,
+        0,
+        3
+      ],
+      "maxLevel": 0,
+      "initialCooldown": 0
+    }
+  ]
+}

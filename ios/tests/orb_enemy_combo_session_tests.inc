@@ -1,4 +1,83 @@
 static void EnemyComboSessionTests() {
+    {
+        FakeOrbEngine *fixture = [FakeOrbEngine new]; SetAssistBoard(fixture,0);
+        auto &board = fixture->live.board;
+        const uint8_t cells[] = {0,0,0,0,2,3, 1,1,1,1,2,3, 5,5,5,5,2,3, 2,1,2,4,4,4, 0,1,0,1,0,1};
+        std::copy(cells,cells + 30,board.types);
+        board.tapeMask = ((UINT64_C(1) << 30) - 1) & ~((UINT64_C(1) << 24) | (UINT64_C(1) << 25));
+        for (unsigned i = 0; i < 30; ++i) board.flags[i] = board.tapeMask & (UINT64_C(1) << i) ? PHOrbFlagTape : 0;
+        board.fixedStart = 25;
+        fixture->live.enemyCombo.turns[0] = 3; fixture->live.enemyCombo.thresholds[0] = 13;
+        fixture->live.automation.enemyEffects = PHOrbEnemyComboAbsorb;
+        auto &bonus = fixture->live.enemyCombo.bonus; bonus.valid = true; bonus.count = 3;
+        bonus.attackColors = 11; bonus.awakeningColors[0] = 3; bonus.pairedAwakenings = 1;
+        bonus.effects[0] = PHOrbComboEffect{1u << 22,3,PHOrbComboAwakenings,0,1,{}};
+        bonus.effects[1] = PHOrbComboEffect{1u << 22,3,PHOrbComboAwakenings,1,1,{}};
+        bonus.effects[2] = PHOrbComboEffect{1,2,PHOrbComboAwakenings,2,1,{}};
+        NSArray *goals = @[@{@"kind":@"four",@"colors":@1,@"count":@1},@{@"kind":@"four",@"colors":@2,@"count":@1},
+            @{@"kind":@"four",@"colors":@32,@"count":@1}];
+        PHOrbSession *test = AssistSession(fixture,AssistSettings(NO,goals));
+        Check(UntilPhase(test,fixture,@"turnWaiting") && fixture->releases == 1 &&
+            [test.snapshot[@"searchTrace"][@"enemyCountermeasure"][@"bonusSources"] isEqual:@[@3,@3,@2,@0]] &&
+            [test.snapshot[@"searchTrace"][@"evaluation"][@"firstWaveCombos"] isEqual:@6] &&
+            ![test.snapshot[@"ignoreComboAbsorb"] boolValue],
+            "ordinary Auto releases six first-wave Combos with proved Magnard pair bonuses while absorption checks remain enabled");
+        [test queueStop:@"paired bonus fixture complete"]; Tick(test,fixture,Frame());
+    }
+    for (unsigned scenario = 0; scenario < 5; ++scenario) {
+        FakeOrbEngine *fixture = [FakeOrbEngine new]; SetAssistBoard(fixture,0);
+        fixture->live.enemyCombo.turns[0] = 3; fixture->live.enemyCombo.thresholds[0] = 13;
+        fixture->live.automation.enemyEffects = PHOrbEnemyComboAbsorb;
+        if (scenario == 1) fixture->failEnemyCombo = YES;
+        if (scenario == 2) fixture->live.enemyCombo.upperTurns[0] = 1;
+        NSArray *goals = @[@{@"kind":@"l",@"colors":@8,@"count":@1}, @{@"kind":@"four",@"colors":@32,@"count":@1},
+            @{@"kind":@"combo",@"count":scenario == 4 ? @12 : @2,@"colors":@0}];
+        NSMutableDictionary *settings = [AssistSettings(scenario == 3,goals) mutableCopy];
+        settings[@"ignoreComboAbsorb"] = @YES;
+        if (scenario == 3) fixture->live.assistRecovery.turns = 2;
+        PHOrbSession *test = AssistSession(fixture,settings);
+        Check(UntilPhase(test,fixture,scenario == 4 ? @"stopped" : @"turnWaiting") && !fixture->enemyComboReads &&
+            fixture->releases == (scenario == 4 ? 0u : 1u),
+            "explicit solo opt-out skips lower, upper and unknown Combo gates but cannot skip an impossible saved goal");
+        NSDictionary *counter = test.snapshot[@"searchTrace"][@"enemyCountermeasure"];
+        Check([counter[@"ignoredBySetting"] boolValue] && ![counter[@"stateKnown"] boolValue] &&
+            ![counter[@"firstRemovalOnly"] boolValue] && [test.snapshot[@"goals"] count] == 3,
+            "opt-out trace distinguishes unchecked enemy state from proved absence and preserves saved goals");
+        if (scenario < 4) {
+            NSDictionary *record = [test.snapshot[@"executionHistory"] lastObject];
+            Check([record[@"search"][@"enemyCountermeasure"][@"ignoredBySetting"] boolValue] &&
+                [record[@"releaseEvaluation"][@"goalsMet"] boolValue], "released route retains the explicit opt-out and original goal evaluation");
+        }
+        if (scenario == 3) Check([test.snapshot[@"goalPlan"][@"assistRecoveryActive"] boolValue], "Combo opt-out still requires assist L recovery");
+        [test queueStop:@"opt-out fixture complete"]; Tick(test,fixture,Frame());
+    }
+    {
+        FakeOrbEngine *fixture = [FakeOrbEngine new]; SetAssistBoard(fixture,0);
+        PHOrbSession *test = [[PHOrbSession alloc] initWithEngine:fixture];
+        NSMutableDictionary *settings = [AssistSettings(NO) mutableCopy]; settings[@"ignoreComboAbsorb"] = @YES;
+        Check([test configureSettings:settings] && [test configureQuality:@"fast"] &&
+            [test.snapshot[@"ignoreComboAbsorb"] boolValue] && Preview(test,fixture), "quality changes preserve the Combo preference");
+        settings[@"ignoreComboAbsorb"] = @NO;
+        Check([test configureSettings:settings] && ![test.snapshot[@"canExecute"] boolValue] &&
+            ![test.snapshot[@"path"] count], "changing the Combo preference discards the previously previewed route");
+        settings[@"ignoreComboAbsorb"] = @YES; Check([test configureSettings:settings], "re-enable the idle preference");
+        [test queueAutomatic]; Check(UntilPhase(test,fixture,@"arming"), "opt-out fixture reaches first touch boundary");
+        settings[@"ignoreComboAbsorb"] = @NO;
+        Check(![test configureSettings:settings], "active Auto rejects policy changes before release");
+        fixture->live.input.rawActiveMask = 1;
+        Check(UntilPhase(test,fixture,@"stopped") && !fixture->stages, "Combo opt-out cannot bypass native user input checks");
+    }
+    {
+        FakeOrbEngine *fixture = EightEngineFixture();
+        fixture->live.enemyCombo.turns[0] = 3; fixture->live.enemyCombo.thresholds[0] = 13;
+        PHOrbSession *test = [[PHOrbSession alloc] initWithEngine:fixture];
+        NSMutableDictionary *settings = [AssistSettings(NO) mutableCopy]; settings[@"ignoreComboAbsorb"] = @YES;
+        Check([test configureSettings:settings], "common settings can retain a solo preference before 8P");
+        Tick(test,fixture,Frame()); [test queueAutomatic];
+        Check(UntilPhase(test,fixture,@"stopped") && !fixture->stages &&
+            ![test.snapshot[@"searchTrace"][@"enemyCountermeasure"][@"ignoredBySetting"] boolValue],
+            "8P Auto retains its independent Combo policy even when the common solo preference is enabled");
+    }
     // Use the captured route's final color arrangement and one harmless swap
     // to isolate Auto acceptance from beam speed. Badge inputs are synthetic.
     for (unsigned form = 0; form < 2; ++form) {

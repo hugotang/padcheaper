@@ -74,6 +74,7 @@ static void BundledDataCompatibilityTests(void) {
 #include "orb_assist_profiles_tests.inc"
 #include "orb_himmel_plan_tests.inc"
 #include "orb_magnard_profile_tests.inc"
+#include "orb_maomao_profile_tests.inc"
 #include "orb_fixed_profiles_tests.inc"
 int main(void) {
     @autoreleasepool {
@@ -82,6 +83,7 @@ int main(void) {
         HimmelPlanTests();
         MagnardProfileTests();
         MagnardFullPlanTests();
+        MaomaoProfileTests();
         SharingTests();
         FixedProfilesTests();
         BundledDataCompatibilityTests();
@@ -95,6 +97,7 @@ int main(void) {
             "legacy profiles retain the strict poison policy");
         Check([PHOrbCanonicalSettings(Settings())[@"diagonal"] isEqual:@NO], "legacy profiles retain orthogonal-only movement");
         Check([PHOrbCanonicalSettings(Settings())[@"assistRecoveryL"] isEqual:@NO], "legacy profiles default to no conditional L recovery");
+        Check([PHOrbCanonicalSettings(Settings())[@"ignoreComboAbsorb"] isEqual:@NO], "legacy profiles retain enemy Combo checks");
         for (id invalid in @[@1, @0, @"true", NSNull.null]) {
             NSMutableDictionary *settings = [Settings() mutableCopy]; settings[@"thornComboPriority"] = invalid;
             Check(!PHOrbCanonicalSettings(settings), "thorn priority requires a real JSON Boolean");
@@ -108,6 +111,8 @@ int main(void) {
             Check(!PHOrbCanonicalSettings(settings), "diagonal permission requires a real JSON Boolean");
             [settings removeObjectForKey:@"diagonal"]; settings[@"assistRecoveryL"] = invalid;
             Check(!PHOrbCanonicalSettings(settings), "assist recovery requires a real JSON Boolean");
+            [settings removeObjectForKey:@"assistRecoveryL"]; settings[@"ignoreComboAbsorb"] = invalid;
+            Check(!PHOrbCanonicalSettings(settings), "ignoring Combo absorption requires a real JSON Boolean");
         }
         NSMutableDictionary *diagonalProfile = Profile(@"diagonal");
         NSMutableDictionary *diagonalSettings = [Settings() mutableCopy]; diagonalSettings[@"diagonal"] = @YES;
@@ -116,6 +121,17 @@ int main(void) {
         NSDictionary *diagonalLibrary = PHOrbProfilesImportingData(PHOrbDefaultProfiles(), diagonalData, NULL);
         Check([PHOrbProfileNamed(diagonalLibrary,@"diagonal")[@"settings"][@"diagonal"] isEqual:@YES],
             "an exported profile retains diagonal permission on import");
+        NSMutableDictionary *ignoreProfile = Profile(@"ignore-combo");
+        NSMutableDictionary *ignoreSettings = [Settings() mutableCopy]; ignoreSettings[@"ignoreComboAbsorb"] = @YES;
+        ignoreProfile[@"settings"] = ignoreSettings;
+        NSDictionary *ignoreLibrary = PHOrbProfilesImportingData(PHOrbDefaultProfiles(), PHOrbExportProfileData(ignoreProfile,NULL), NULL);
+        Check([PHOrbProfileNamed(ignoreLibrary,@"ignore-combo")[@"settings"][@"ignoreComboAbsorb"] isEqual:@YES],
+            "portable ordinary profiles retain the explicit Combo opt-out");
+        for (NSDictionary *restricted in @[CoralPreflightProfile(7), EightGuideProfileFixture(YES)]) {
+            NSMutableDictionary *bad = [restricted mutableCopy], *settings = [restricted[@"settings"] mutableCopy];
+            settings[@"ignoreComboAbsorb"] = @YES; bad[@"settings"] = settings;
+            Check(!PHOrbProfilesValid(Library(@[bad],bad[@"id"],NO)), "fixed and activity profiles cannot opt out of their Combo policy");
+        }
         NSMutableDictionary *generic = Profile(@"generic"), *team = Profile(@"team"), *stage = Profile(@"stage");
         team[@"team"] = @[@100,@101,@102,@103,@104,@0];
         stage[@"dungeon"] = @7; stage[@"floor"] = @2;

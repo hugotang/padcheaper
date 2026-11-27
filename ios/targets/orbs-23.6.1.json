@@ -3641,6 +3641,38 @@
       "sha256": "d8438495ad277c38301812f4b5d6ef2086efacd6e43b851f97bd4f914f632f38"
     },
     {
+      "name": "PHOrbComboBonusPairProvidersRVA",
+      "va": "0x1005fcf90",
+      "rva": "0x5fcf90",
+      "length": 64,
+      "bytes": "e3feff5455008092f4830591a1220211e0031baae20314aa03008052040080526989fe978006007994120091b50600b1e3feff5495008092f4330591a16a0211",
+      "sha256": "d51c1e56ac222bd71f84e934e05950145f8ebd9a3e997e62ebcbeece27ca2c81"
+    },
+    {
+      "name": "PHOrbComboBonusPairTriggerRVA",
+      "va": "0x1005fe21c",
+      "rva": "0x5fe21c",
+      "length": 64,
+      "bytes": "1509148ba806c0791f050071cb050054e84740f908b94079c94800d029891491296974383f01286ae1040054170080d2160080521a3e82527a01a072a8024039",
+      "sha256": "21641aab197618cd25f41c394f372ad8abddcd1022c22732ea75cb2c779e72dd"
+    },
+    {
+      "name": "PHOrbComboBonusPairActivationRVA",
+      "va": "0x1005fe2a0",
+      "rva": "0x5fe2a0",
+      "length": 64,
+      "bytes": "040080d2d9f6ff97e89340b90800080be89300b9683b40f9e0cf40bdf65340f9c202c03909cf86526901a0720001098b81160211b09be99702000014f65340f9",
+      "sha256": "1e714cadcd42619fb3f84e8b79866f706c2ad5aeb28cdd4da2fef06f2013e988"
+    },
+    {
+      "name": "PHOrbComboBonusPairMarkRVA",
+      "va": "0x1005fc8ec",
+      "rva": "0x5fc8ec",
+      "length": 64,
+      "bytes": "080040391f050071c10200540820403909010032092000393f140271e1000054c8000837690080520801092a0820003920008052c0035fd63f1c0271c0000054",
+      "sha256": "4fa6da2edcd8147d3df164acee95cd8bd9c53567a10bd52251ac78429ba3837e"
+    },
+    {
       "name": "PHOrbComboBonusActivationCounterRVA",
       "va": "0x100065194",
       "rva": "0x65194",

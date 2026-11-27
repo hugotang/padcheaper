@@ -61,6 +61,7 @@
     trace[@"colorRecoveryConfiguredPasses"] = @(colorOptions.recoveryPasses);
     trace[@"baseGoals"] = _goalPlan[@"enemyCounterBaseGoals"] ?: _goalPlan[@"assistRecoveryBaseGoals"] ?: trace[@"goals"];
     trace[@"enemyCountermeasure"] = @{@"comboActive":_goalPlan[@"enemyComboActive"] ?: @NO,
+        @"ignoredBySetting":_goalPlan[@"enemyComboIgnored"] ?: @NO,
         @"minimumCombo":_goalPlan[@"enemyComboRequired"] ?: @0,
         @"bonusCombo":_goalPlan[@"enemyComboBonus"] ?: @0,
         @"bonusSources":_goalPlan[@"enemyComboBonusSources"] ?: @[],
@@ -141,6 +142,8 @@
             @"spinnerCountdown":@(_preview.spinnerCountdown),
             @"executionLimitMS":@(_fixedGestureMS ? std::min(_fixedGestureMS,unsigned(RouteExecutionLimit(_preview,_route) * 1000)) : unsigned(RouteExecutionLimit(_preview,_route) * 1000))},
         @"search":@{@"quality":_quality, @"elapsedMS":@(_route.elapsedMS), @"budgetMS":@(_solveOptions.milliseconds),
+            @"ignoreComboAbsorb":_searchTrace[@"ignoreComboAbsorb"] ?: @NO,
+            @"enemyCountermeasure":_searchTrace[@"enemyCountermeasure"] ?: @{},
             @"selectedBudgetMS":_searchTrace[@"selectedBudgetMS"] ?: (id)NSNull.null,
             @"thornComboPriority":@(_solveOptions.thornComboPriority),
             @"allowThornsWithHeartMatch":@(_solveOptions.allowThornsWithHeartMatch), @"allowThornFishing":@(_solveOptions.allowThornFishing), @"thorns":ThornBudgetTrace(_solveOptions),
@@ -377,6 +380,7 @@
         @"allowPoisonWithHeartFour":@(_allowPoisonWithHeartFour),
         @"diagonal":@(_diagonal), @"routeDiagonal":@(_route.diagonal),
         @"assistRecoveryL":@(_assistRecoveryL), @"assistRecoveryTrace":_assistTrace, @"unmatchableRecoveryTrace":_unmatchableTrace,
+        @"ignoreComboAbsorb":@(_ignoreComboAbsorb),
         @"assistRecoveryStatus":_goalPlan[@"assistRecoveryMessage"] ?: @"",
         @"enemyCounterStatus":_goalPlan[@"enemyCounterMessage"] ?: @"",
         @"recovery":_recovery, @"recoveryActive":_goalPlan[@"recoveryActive"] ?: @NO,

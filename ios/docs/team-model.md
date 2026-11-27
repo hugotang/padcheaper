@@ -69,7 +69,7 @@ HP 技能提高上限而不補血；基礎滿血 409,219 開 HP ×3 後，起始
 
 ## 資料與實作依據
 
-完整數值與技能事實取自 [PADDashFormation 固定版本](https://github.com/Mapaler/PADDashFormation/tree/4b7f486ed3d98c4088e95c3ac64c4a29886db6b9)，14,294 張卡、24,892 筆隊長記錄。另用 2026-11-20 SANBON 公開日服查詢補上 #14354–14442 共 89 筆，編隊圖鑑合共 14,383 筆；兩份目錄共用來源及補充資料雜湊。補充卡可查找、編隊、選變身與讀技能原文，但沒有推算缺失的原生技能 ID、成長曲線或隊長參數；隊伍包含這些本體／武裝時，總 HP、回復、盾與耐久試算標示未完整。來源見 [補充清單](../data/editor-supplement/manifest.json)。提取器只讀 JSON，不執行上游計算程式。圖示原始 PNG 與授權見 [NOTICE](../editor/assets/NOTICE.md) 及 [GPL-3.0](../editor/assets/PADDashFormation-LICENSE)。
+2026-11-28 待建置來源已更新至 [PADDashFormation 固定版本](https://github.com/Mapaler/PADDashFormation/tree/a453f90b6565cb2a314975459d6cc7a9fe75285d)，14,411 張卡、25,090 筆隊長記錄及 37,592 筆主動技能記錄，最高 #14464。先前 89 筆簡略補充卡已有上游完整能力曲線、技能 ID 及隊長參數，當前 publicFacts 為空；歷史[補充清單](../data/editor-supplement/manifest.json)及未知資料拒算機制保留。兩份目錄共用 revision 和來源雜湊；完整資料不表示模型已支援每種效果或完成裝置驗證，詳見[本批更新紀錄](catalog-update-2026-11-28.md)。提取器只讀 JSON，不執行上游計算程式。圖示原始 PNG 與授權見 [NOTICE](../editor/assets/NOTICE.md) 及 [GPL-3.0](../editor/assets/PADDashFormation-LICENSE)。
 
 獨立模型位於 `ios/editor/team-model.js`；不接觸遊戲程序。PAD 23.6.0／106878 原生靜態分析核對了以下公式：
 

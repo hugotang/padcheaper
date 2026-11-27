@@ -74,6 +74,6 @@ static void ExactLengthSolverTests() {
     Check(!PHOrbGoalsValid(&invalid),"exact goals require a length");
     invalid.items[0].length = 43;
     Check(!PHOrbGoalsValid(&invalid),"exact lengths cannot exceed the supported board");
-    invalid = exact5; invalid.items[0].kind = uint8_t(PHOrbGoalExact + 1);
+    invalid = exact5; invalid.items[0].kind = uint8_t(PHOrbGoalPureColumn + 1);
     Check(!PHOrbGoalsValid(&invalid),"new exact goal does not admit unknown kind values");
 }

@@ -523,6 +523,7 @@ static void UntilDragging(PHOrbSession *session, FakeOrbEngine *engine) {
 #include "orb_color_condition_session_tests.inc"
 #include "orb_plan_session_tests.inc"
 #include "orb_magnard_session_tests.inc"
+#include "orb_maomao_session_tests.inc"
 #include "orb_uryu_startup_session_tests.inc"
 #include "orb_skill_window_session_tests.inc"
 #include "orb_diagonal_session_tests.inc"
@@ -890,6 +891,7 @@ int main() {
         ColorConditionSessionTests();
         PlanSessionTests();
         MagnardOpeningSessionTests();
+        MaomaoSessionTests();
         UryuStartupSessionTests();
         ExecutionTraceSessionTests();
         EightSessionTests();

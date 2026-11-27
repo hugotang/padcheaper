@@ -143,7 +143,7 @@
         }] forControlEvents:UIControlEventTouchUpInside];
         UIStackView *heading = [[UIStackView alloc] initWithArrangedSubviews:@[[self label:[NSString stringWithFormat:@"條件 %lu", (unsigned long)i + 1]], remove]];
         heading.spacing = 12; [card addArrangedSubview:heading];
-        NSArray *kinds = @[@"l", @"cross", @"t", @"square", @"row", @"column", @"four", @"match", @"exact", @"combo", @"colors"];
+        NSArray *kinds = @[@"l", @"cross", @"t", @"square", @"row", @"column", @"pure_column", @"four", @"match", @"exact", @"combo", @"colors"];
         NSMutableArray *titles = [NSMutableArray array]; for (NSString *value in kinds) [titles addObject:PHOrbGoalTitle(value)];
         [card addArrangedSubview:[self menu:i field:@"kind" values:kinds titles:titles]];
         if (![kind isEqual:@"combo"]) {
@@ -164,6 +164,7 @@
     UIButton *add = [self button:@"＋ 新增條件"]; add.enabled = self.draft.count < PHOrbMaxGoals;
     add.accessibilityIdentifier = @"padcheaper.orbsGoalAdd";
     [add addTarget:self action:@selector(add) forControlEvents:UIControlEventTouchUpInside]; [self.rows addArrangedSubview:add];
+    [self.rows addArrangedSubview:[self label:@"獨立整直行：首批實際消除群組須剛好一整列，不能併入同色橫向消除；用於縱列攻擊覺醒。"]];
     [self.rows addArrangedSubview:[self label:@"所有條件需同時達成。相同條件請增加組數，最多 6 項。\n\nL／十字／T 須獨立 5 顆，3×3 須獨立 9 顆，周邊不連同色珠。四連須實際消除的一組直線 4 顆；未消同色鄰珠可保留，合併成五顆以上不符合。精確顆數須實際消除一組剛好指定數量的珠子，不限形狀。形狀與精確顆數以首批消除為準。橫排與直行依實際盤面寬高判定。多組目標需分成不同 Combo。\n\nCombo、多色與最少連消可包含盤內連鎖，不含天降或隊長加算。"]];
 }
 - (void)add {
@@ -318,6 +319,8 @@
 @property(nonatomic, strong) UILabel *diagonalDescription;
 @property(nonatomic, strong) UISwitch *assistRecoveryL;
 @property(nonatomic, strong) UILabel *assistRecoveryDescription;
+@property(nonatomic, strong) UISwitch *ignoreComboAbsorb;
+@property(nonatomic, strong) UILabel *comboAbsorbDescription;
 @property(nonatomic, strong) UISegmentedControl *goalMode;
 @property(nonatomic, strong) UIButton *editGoals;
 @property(nonatomic, strong) UILabel *goalDescription;
@@ -520,6 +523,14 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     UIStackView *assistRow = PHOrbSwitchRow(assistTitle, self.assistRecoveryL);
     self.assistRecoveryDescription = [self label:13 weight:UIFontWeightRegular];
     self.assistRecoveryDescription.accessibilityIdentifier = @"padcheaper.orbsAssistRecoveryDescription";
+    UILabel *comboTitle = [self label:15 weight:UIFontWeightMedium]; comboTitle.text = @"無視 Combo 吸收";
+    self.ignoreComboAbsorb = [UISwitch new];
+    self.ignoreComboAbsorb.accessibilityIdentifier = @"padcheaper.orbsIgnoreComboAbsorb";
+    self.ignoreComboAbsorb.accessibilityLabel = comboTitle.text;
+    [self.ignoreComboAbsorb addTarget:self action:@selector(changeComboAbsorbPolicy) forControlEvents:UIControlEventValueChanged];
+    UIStackView *comboRow = PHOrbSwitchRow(comboTitle, self.ignoreComboAbsorb);
+    self.comboAbsorbDescription = [self label:13 weight:UIFontWeightRegular];
+    self.comboAbsorbDescription.accessibilityIdentifier = @"padcheaper.orbsComboAbsorbDescription";
     self.goalMode = [[UISegmentedControl alloc] initWithItems:@[@"高 Combo", @"指定形狀", @"隊長盤面"]];
     self.goalMode.accessibilityIdentifier = @"padcheaper.orbsGoalMode"; self.goalMode.accessibilityLabel = @"求路目標";
     [self.goalMode.heightAnchor constraintGreaterThanOrEqualToConstant:36].active = YES;
@@ -586,7 +597,7 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
         [self section:@"盤面與求路" views:@[qualityTitle, self.qualityControl,
             self.qualityDescription, diagonalRow, self.diagonalDescription, thornRow, self.thornDescription,
             thornRecoveryRow, self.thornRecoveryDescription, thornFishingRow, self.thornFishingDescription, poisonRow,
-            self.poisonDescription, self.goalMode, self.editGoals, self.goalDescription]],
+            self.poisonDescription, comboRow, self.comboAbsorbDescription, self.goalMode, self.editGoals, self.goalDescription]],
         self.skillCard = [self section:@"技能與回復" views:@[self.editRules, self.ruleDescription, self.editRecovery, self.recoveryDescription,
             self.playerDescription, assistRow, self.assistRecoveryDescription]],
         self.dungeonCard = [self section:@"關卡資料" views:@[self.dungeonCaptureButton, dungeonActions, self.dungeonDescription, self.dungeonNotice,
@@ -793,6 +804,14 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     self.assistRecoveryDescription.text = assistMessage.length ? assistMessage : assistStatus.length ? assistStatus :
         @"僅限單人連續模式：按目前有效潛覺及 L 覺醒補足解除組數，保留原有形狀與心珠要求。資料或珠數不足時停止；尚不支援省略輸出形狀的耐久回合。";
     self.assistRecoveryDescription.textColor = assistMessage.length ? UIColor.systemRedColor : UIColor.secondaryLabelColor;
+    self.ignoreComboAbsorb.on = [state[@"ignoreComboAbsorb"] boolValue];
+    self.ignoreComboAbsorb.enabled = !activity && !eight && !profile[@"fixedPlan"] &&
+        ![state[@"multiplayerActive"] boolValue] && [state[@"canSetComboAbsorbPolicy"] boolValue] &&
+        ![state[@"busy"] boolValue] && ![state[@"inputFault"] boolValue];
+    NSString *comboMessage = state[@"comboAbsorbPolicyMessage"];
+    self.comboAbsorbDescription.text = comboMessage.length ? comboMessage :
+        @"僅一般單人 Auto：略過 Combo 吸收的額外求路條件與停止判斷，保留指定形狀及自訂 Combo 目標。敵人仍可能吸收傷害；固定樓層計畫及多人不適用。設定隨目前策略儲存。";
+    self.comboAbsorbDescription.textColor = comboMessage.length ? UIColor.systemRedColor : UIColor.secondaryLabelColor;
     NSString *mode = state[@"goalMode"] ?: @"combo";
     NSUInteger modeIndex = [@[@"combo", @"manual", @"leaders"] indexOfObject:mode];
     self.goalMode.selectedSegmentIndex = modeIndex == NSNotFound ? 0 : (NSInteger)modeIndex;
@@ -952,6 +971,10 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     if (self.assistRecoveryL.enabled) self.action(@"orbsAssistRecoveryL", @(self.assistRecoveryL.on));
     [self refresh];
 }
+- (void)changeComboAbsorbPolicy {
+    if (self.ignoreComboAbsorb.enabled) self.action(@"orbsIgnoreComboAbsorb", @(self.ignoreComboAbsorb.on));
+    [self refresh];
+}
 - (void)changePoisonPolicy {
     if (self.poisonWithHeartFour.enabled) self.action(@"orbsPoisonWithHeartFour", @(self.poisonWithHeartFour.on));
     [self refresh];
@@ -1066,7 +1089,8 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
         @"allowThornsWithHeartMatch":state[@"allowThornsWithHeartMatch"] ?: @NO,
         @"allowThornFishing":state[@"allowThornFishing"] ?: @NO,
         @"allowPoisonWithHeartFour":state[@"allowPoisonWithHeartFour"] ?: @NO,
-        @"diagonal":state[@"diagonal"] ?: @NO, @"assistRecoveryL":state[@"assistRecoveryL"] ?: @NO};
+        @"diagonal":state[@"diagonal"] ?: @NO, @"assistRecoveryL":state[@"assistRecoveryL"] ?: @NO,
+        @"ignoreComboAbsorb":state[@"ignoreComboAbsorb"] ?: @NO};
     __weak PHOrbController *weakSelf = self;
     NSDictionary *baseProfiles = state[@"profiles"] ?: PHOrbDefaultProfiles();
     PHOrbProfileEditor *editor = [[PHOrbProfileEditor alloc] initWithLibrary:baseProfiles
@@ -1088,7 +1112,8 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
                 @"allowThornsWithHeartMatch":saved[@"allowThornsWithHeartMatch"] ?: @NO,
                 @"allowThornFishing":saved[@"allowThornFishing"] ?: @NO,
                 @"allowPoisonWithHeartFour":saved[@"allowPoisonWithHeartFour"] ?: @NO,
-                @"diagonal":saved[@"diagonal"] ?: @NO, @"assistRecoveryL":saved[@"assistRecoveryL"] ?: @NO});
+                @"diagonal":saved[@"diagonal"] ?: @NO, @"assistRecoveryL":saved[@"assistRecoveryL"] ?: @NO,
+                @"ignoreComboAbsorb":saved[@"ignoreComboAbsorb"] ?: @NO});
             NSString *message = saved[@"profileMessage"];
             const BOOL formationSaved = !selected[@"formation"] ||
                 ([snapshot[@"formationDraft"] isEqual:selected[@"formation"]] &&

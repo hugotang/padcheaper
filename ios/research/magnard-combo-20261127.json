@@ -1,0 +1,320 @@
+{
+  "schema": 1,
+  "date": "2026-11-27",
+  "target": "jp.gungho.pad-ios-23.6.1-107553",
+  "status": "source-only; tests, build and device verification pending",
+  "attachment": {
+    "sha256": "6dfcacb288217de1e1399d497a28b62f16983aa8f695e5591b8e238e57f84dde",
+    "bytes": 82491,
+    "runtime": "0.5.62-orbs",
+    "currentBattleReadable": false
+  },
+  "failedAuto": {
+    "generation": 90,
+    "scope": "continuous",
+    "dungeon": 7819,
+    "floor": 2,
+    "wave": 1,
+    "turn": 1,
+    "observedTurn": 3,
+    "status": "insufficient-orbs",
+    "reason": "本次目標要求首消至少 12 Combo；6×5 盤面每組至少 3 顆，既有珠最多 10 Combo（不計天降／加算）。\n敵人 Combo 吸收對策：首消至少 12 Combo；已預留減 Combo，計入隊長 +0／助人 +0／徽章 +2／技能 +0。加算條件須首消達成；未計天降或未確認效果。\n未開始轉珠；請調整目標、使用對應技能或手動處理。\n本次未嘗試取色：單次取色目前需要剛好一個未鎖定的轉轉；荊棘取色未開啟或此模式不適用；僅單人可選「荊棘盤允許取色」。這些限制不代表手動取色無解。",
+    "baseGoals": [
+      {
+        "colors": 1,
+        "count": 1,
+        "kind": "four",
+        "length": 0
+      },
+      {
+        "colors": 2,
+        "count": 1,
+        "kind": "four",
+        "length": 0
+      },
+      {
+        "colors": 32,
+        "count": 1,
+        "kind": "four",
+        "length": 0
+      }
+    ],
+    "goals": [
+      {
+        "colors": 1,
+        "count": 1,
+        "kind": "four",
+        "length": 0
+      },
+      {
+        "colors": 2,
+        "count": 1,
+        "kind": "four",
+        "length": 0
+      },
+      {
+        "colors": 32,
+        "count": 1,
+        "kind": "four",
+        "length": 0
+      },
+      {
+        "colors": 0,
+        "count": 12,
+        "kind": "combo",
+        "length": 0
+      }
+    ],
+    "enemyCountermeasure": {
+      "beforeBonus": 14,
+      "blocker": "",
+      "bonusCombo": 2,
+      "bonusEvidence": {
+        "attackColors": 11,
+        "awakeningProviders": [
+          {
+            "awakening": 27,
+            "colors": 3
+          },
+          {
+            "awakening": 48,
+            "colors": 0
+          },
+          {
+            "awakening": 60,
+            "colors": 0
+          },
+          {
+            "awakening": 78,
+            "colors": 0
+          },
+          {
+            "awakening": 126,
+            "colors": 0
+          }
+        ],
+        "columnColors": 0,
+        "effects": [
+          {
+            "colors": [],
+            "condition": 4194304,
+            "creditedCombos": 0,
+            "kind": "awakenings",
+            "minimum": 1,
+            "nativeCombos": 3,
+            "reason": "not-proven-by-base-goals",
+            "source": 0
+          },
+          {
+            "colors": [],
+            "condition": 4194304,
+            "creditedCombos": 0,
+            "kind": "awakenings",
+            "minimum": 1,
+            "nativeCombos": 3,
+            "reason": "not-proven-by-base-goals",
+            "source": 1
+          },
+          {
+            "colors": [],
+            "condition": 1,
+            "creditedCombos": 2,
+            "kind": "awakenings",
+            "minimum": 1,
+            "nativeCombos": 2,
+            "reason": "credited",
+            "source": 2
+          },
+          {
+            "colors": [],
+            "condition": 0,
+            "creditedCombos": 0,
+            "kind": "awakening",
+            "minimum": 1,
+            "nativeCombos": 0,
+            "reason": "no-native-bonus",
+            "source": 2
+          },
+          {
+            "colors": [],
+            "condition": 0,
+            "creditedCombos": 0,
+            "kind": "columns",
+            "minimum": 1,
+            "nativeCombos": 0,
+            "reason": "no-native-bonus",
+            "source": 2
+          }
+        ],
+        "known": true,
+        "scope": "effective-battle-descriptors"
+      },
+      "bonusSources": [
+        0,
+        0,
+        2,
+        0
+      ],
+      "bonusStateKnown": true,
+      "bonusTriggersFirstRemovalOnly": 1,
+      "comboActive": true,
+      "firstRemovalOnly": true,
+      "message": "敵人 Combo 吸收對策：首消至少 12 Combo；已預留減 Combo，計入隊長 +0／助人 +0／徽章 +2／技能 +0。加算條件須首消達成；未計天降或未確認效果。",
+      "minimumCombo": 12,
+      "stateKnown": true,
+      "survivalKnown": false
+    },
+    "leaderNumbers": [
+      14360,
+      14360
+    ]
+  },
+  "laterManualExecutions": [
+    {
+      "generation": 88,
+      "scope": "once",
+      "dungeon": 7819,
+      "floor": 2,
+      "wave": 1,
+      "confirmedSteps": 30,
+      "elapsedMS": 2100
+    },
+    {
+      "generation": 92,
+      "scope": "once",
+      "dungeon": 7819,
+      "floor": 2,
+      "wave": 1,
+      "confirmedSteps": 28,
+      "elapsedMS": 1967
+    },
+    {
+      "generation": 93,
+      "scope": "once",
+      "dungeon": 7819,
+      "floor": 2,
+      "wave": 2,
+      "confirmedSteps": 25,
+      "elapsedMS": 1734
+    }
+  ],
+  "unrelatedHistory": {
+    "Orb lastFishingSuccess": {
+      "generation": 58,
+      "scope": "once",
+      "dungeon": 7824,
+      "floor": 1,
+      "wave": 8
+    },
+    "Orb lastAssistRecoverySuccess": {
+      "generation": 73,
+      "scope": "continuous",
+      "dungeon": 7803,
+      "floor": 1,
+      "wave": 3
+    }
+  },
+  "nativeInput": {
+    "path": "build/ios-address-23.6.1/23.6.1/pad",
+    "sha256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
+    "bytes": 21574784,
+    "analyzedWith": "IDA Pro, read-only"
+  },
+  "nativeEvidence": [
+    {
+      "address": "0x100F184BE",
+      "meaning": "25 uint16 awakening IDs; bit22=133, bit23=134, bit24=135"
+    },
+    {
+      "address": "0x100F18522",
+      "bytes": "030605",
+      "meaning": "paired attack masks for awakenings 133,134,135"
+    },
+    {
+      "address": "0x1005FCF94",
+      "meaning": "collect effective awakening providers for 133 through 135 via sub_10059F554"
+    },
+    {
+      "address": "0x1005FE21C",
+      "meaning": "positive effective provider count and both attack-color bits are required"
+    },
+    {
+      "address": "0x1005FC8EC",
+      "meaning": "active provider marks the corresponding awakening once for this puzzle"
+    },
+    {
+      "address": "0x1005FE2D4",
+      "meaning": "increments the shared awakening activation counter only after a newly activated provider"
+    },
+    {
+      "address": "0x100603A08",
+      "meaning": "conjunction descriptor requires every selected awakening activation bit"
+    }
+  ],
+  "newGuards": [
+    {
+      "name": "PHOrbComboBonusPairProvidersRVA",
+      "va": "0x1005fcf90",
+      "rva": "0x5fcf90",
+      "length": 64,
+      "bytes": "e3feff5455008092f4830591a1220211e0031baae20314aa03008052040080526989fe978006007994120091b50600b1e3feff5495008092f4330591a16a0211",
+      "sha256": "d51c1e56ac222bd71f84e934e05950145f8ebd9a3e997e62ebcbeece27ca2c81"
+    },
+    {
+      "name": "PHOrbComboBonusPairTriggerRVA",
+      "va": "0x1005fe21c",
+      "rva": "0x5fe21c",
+      "length": 64,
+      "bytes": "1509148ba806c0791f050071cb050054e84740f908b94079c94800d029891491296974383f01286ae1040054170080d2160080521a3e82527a01a072a8024039",
+      "sha256": "21641aab197618cd25f41c394f372ad8abddcd1022c22732ea75cb2c779e72dd"
+    },
+    {
+      "name": "PHOrbComboBonusPairActivationRVA",
+      "va": "0x1005fe2a0",
+      "rva": "0x5fe2a0",
+      "length": 64,
+      "bytes": "040080d2d9f6ff97e89340b90800080be89300b9683b40f9e0cf40bdf65340f9c202c03909cf86526901a0720001098b81160211b09be99702000014f65340f9",
+      "sha256": "1e714cadcd42619fb3f84e8b79866f706c2ad5aeb28cdd4da2fef06f2013e988"
+    },
+    {
+      "name": "PHOrbComboBonusPairMarkRVA",
+      "va": "0x1005fc8ec",
+      "rva": "0x5fc8ec",
+      "length": 64,
+      "bytes": "080040391f050071c10200540820403909010032092000393f140271e1000054c8000837690080520801092a0820003920008052c0035fd63f1c0271c0000054",
+      "sha256": "4fa6da2edcd8147d3df164acee95cd8bd9c53567a10bd52251ac78429ba3837e"
+    }
+  ],
+  "changes": [
+    "Prove one guaranteed bonus per paired-color effect from live providers, active attacking colors and original first-removal goals.",
+    "Offer default-off ignoreComboAbsorb for ordinary solo Auto; preserve saved goals and other input/skill checks.",
+    "Persist and import/export the preference with the selected strategy; reject non-Boolean values and opt-out in fixed/activity profiles.",
+    "Retain pairedAwakenings and ignoredBySetting in search and per-execution diagnostics."
+  ],
+  "limitations": [
+    "The old attachment did not capture paired-awakening providers; static published card data is not used to authorize actions.",
+    "14 minus 3 minus 3 minus 2 equals 6 only when the new live native proof succeeds.",
+    "The opt-out skips solver countermeasures; it does not remove enemy absorption or prove survival/damage/clear.",
+    "The synthetic six-Combo Session case is not a replay of the reported board.",
+    "No search-budget changes, game-state writes, multiplayer expansion, version bump or package."
+  ],
+  "validation": {
+    "jsonAndPythonSyntax": true,
+    "generatedHeaderManifestConsistency": true,
+    "all22ComboGuardBytesMatchTarget": true,
+    "cModelSyntaxOnly": true,
+    "cppSolverTestsSyntaxOnly": true,
+    "testsExecuted": false,
+    "dylibBuilt": false,
+    "ciDispatched": false,
+    "deviceVerified": false
+  },
+  "pendingVerification": [
+    "Profiles/config/plan import-export and selected strategy consistency",
+    "Session ordinary opt-out and unchanged 8P/fixed behavior",
+    "native paired providers and invalidation",
+    "solver/model paired goals and first-removal requirements",
+    "UI switches and atomic storage failure/reload",
+    "full authorized build and device reproduction"
+  ]
+}

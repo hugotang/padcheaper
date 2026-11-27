@@ -1,7 +1,32 @@
 static void EnemyComboPlanningTests(void) {
     NSDictionary *base = RecoveryBase(@[Goal(@"t",8,1,0), Goal(@"four",32,1,0)]);
+    NSDictionary *saved = RecoveryBase(@[Goal(@"four",1,1,0),Goal(@"four",2,1,0),Goal(@"four",32,1,0),Goal(@"combo",0,9,0)]);
+    NSDictionary *ignored = PHOrbPlanIgnoringEnemyCombo(saved);
+    Check([ignored[@"available"] boolValue] && [ignored[@"enemyComboIgnored"] boolValue] &&
+        ![ignored[@"enemyComboFirstWave"] boolValue] && [ignored[@"goals"] isEqual:saved[@"goals"]] &&
+        [ignored[@"enemyCounterBaseGoals"] isEqual:saved[@"goals"]] && [ignored[@"enemyCounterMessage"] containsString:@"仍可能被吸收"],
+        "explicit opt-out keeps every saved shape and Combo goal and explains absorption risk");
     PHOrbSnapshot state = AssistBoard(10, 5, 2);
     state.automation.enemiesKnown = true;
+    {
+        PHOrbSnapshot magnard = state; magnard.enemyCombo.valid = true;
+        magnard.enemyCombo.enemyCount = magnard.enemyCombo.aliveMask = 1; magnard.enemyCombo.hp[0] = 1000;
+        magnard.enemyCombo.turns[0] = 3; magnard.enemyCombo.thresholds[0] = 13;
+        PHOrbComboBonusState *bonus = &magnard.enemyCombo.bonus;
+        bonus->valid = true; bonus->count = 3; bonus->attackColors = 11;
+        bonus->awakeningColors[0] = 3; bonus->pairedAwakenings = 1;
+        bonus->effects[0] = (PHOrbComboEffect){1u << 22,3,PHOrbComboAwakenings,0,1,{0}};
+        bonus->effects[1] = (PHOrbComboEffect){1u << 22,3,PHOrbComboAwakenings,1,1,{0}};
+        bonus->effects[2] = (PHOrbComboEffect){1,2,PHOrbComboAwakenings,2,1,{0}};
+        NSDictionary *fours = RecoveryBase(@[Goal(@"four",1,1,0),Goal(@"four",2,1,0),Goal(@"four",32,1,0)]);
+        NSDictionary *paired = PHOrbPlanWithEnemyCombo(fours,&magnard,YES);
+        Check([paired[@"enemyComboBeforeBonus"] isEqual:@14] && [paired[@"enemyComboRequired"] isEqual:@6] &&
+            [paired[@"enemyComboBonusSources"] isEqual:@[@3,@3,@2,@0]] && [paired[@"enemyComboBonusFirstWave"] boolValue] &&
+            ![paired[@"enemyComboIgnored"] boolValue], "Magnard native pair proof reduces 14 to six first-wave Combos without opting out");
+        bonus->pairedAwakenings = 0;
+        Check([PHOrbPlanWithEnemyCombo(fours,&magnard,YES)[@"enemyComboRequired"] isEqual:@12],
+            "missing paired awakening provider reproduces the recorded conservative 12-Combo requirement");
+    }
     state.enemyCombo = (PHOrbEnemyComboState){0}; state.enemyCombo.valid = true;
     state.enemyCombo.enemyCount = 2; state.enemyCombo.aliveMask = 3;
     state.enemyCombo.hp[0] = state.enemyCombo.hp[1] = 1000;

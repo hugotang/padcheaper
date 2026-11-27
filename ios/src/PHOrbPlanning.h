@@ -21,6 +21,8 @@ FOUNDATION_EXPORT NSDictionary *PHOrbPlanWithAssistRecovery(NSDictionary *plan, 
     const PHOrbSnapshot *state, BOOL automatic);
 FOUNDATION_EXPORT NSDictionary *PHOrbPlanWithEnemyCombo(NSDictionary *plan,
     const PHOrbSnapshot *state, BOOL automatic);
+// Caller limits the opt-out to ordinary single-player Auto; saved goals stay intact.
+FOUNDATION_EXPORT NSDictionary *PHOrbPlanIgnoringEnemyCombo(NSDictionary *plan);
 // Board objectives only, never a claim that the complete leader skill fired.
 FOUNDATION_EXPORT NSDictionary *PHOrbPlanForLeaders(const PHOrbSnapshot *state);
 FOUNDATION_EXPORT NSDictionary *PHOrbPlanForLeaderCatalog(const PHOrbSnapshot *state, NSDictionary *catalog);

@@ -115,6 +115,39 @@ static void ComboBonusNativeTests() {
         "an unresolved private assist cannot grant a shape bonus from its ordinary row");
     const uintptr_t leader = Impl + PHOrbComboBonusLeaderOffset;
     const uintptr_t helper = leader + 352, badge = Impl + PHOrbComboBonusBadgeOffset;
+    for (unsigned pair = 0; pair < 3; ++pair) for (unsigned scenario = 0; scenario < 7; ++scenario) {
+        ObservationFixture(); auto pairEngine = [FixtureSkillEngine new];
+        const unsigned colors[] = {3,6,5};
+        for (unsigned slot : {0u,5u}) {
+            const uintptr_t member = Impl + PHBattleMemberOffset + slot * PHBattleMemberStride;
+            const uintptr_t parameter = Load<uintptr_t>(reinterpret_cast<uint8_t *>(member + PHBattleCardParamOffset));
+            Put<uint32_t>(parameter + PHOrbLeaderSkillOffset, 64791);
+            Protected(member + PHBattleSourceSlotOffset,slot,0x6a875a8b);
+        }
+        const uintptr_t member = Impl + PHBattleMemberOffset;
+        const uintptr_t parameter = Load<uintptr_t>(reinterpret_cast<uint8_t *>(member + PHBattleCardParamOffset));
+        Put<uint8_t>(parameter + 12,0); Put<int8_t>(parameter + 204,1); Put<int8_t>(parameter + 216,2);
+        Put<uint16_t>(parameter + 748, uint16_t(133 + pair));
+        Put<uint32_t>(leader + 268,1u << (22 + pair)); Put<uint16_t>(leader + 290,3);
+        Put<uint32_t>(helper + 324,133 + pair); Put<uint16_t>(helper + 346,3);
+        if (scenario == 1) Put<uint16_t>(parameter + 748,0);
+        if (scenario == 2) Protected(member + PHOrbSkillBindOffset,1,0x6a875a8b);
+        if (scenario == 3) Put<uint16_t>(Impl + PHBattleAwakeningStateOffset,1);
+        if (scenario == 4) Put<uint8_t>(SurvivalDungeon + 33,4);
+        if (scenario == 5) Put<uint8_t>(Header + PHOrbComboBonusPairTriggerRVA,
+            uint8_t(Load<uint8_t>(reinterpret_cast<uint8_t *>(Header + PHOrbComboBonusPairTriggerRVA)) ^ 1u));
+        if (scenario == 6) { Put<uint8_t>(parameter + 12,4); Put<int8_t>(parameter + 204,-1); Put<int8_t>(parameter + 216,-1); }
+        PHOrbGoalSet pairGoals{}; pairGoals.count = 1;
+        pairGoals.items[0] = PHOrbGoal{PHOrbGoalColors,uint8_t(colors[pair]),2,0};
+        auto captured = CaptureEnemyCombo(pairEngine);
+        Check(PHOrbGuaranteedComboBonuses(&captured.enemyCombo.bonus,&pairGoals,6,5,nullptr) == (scenario ? 0u : 6u) && !writes,
+            "paired native providers require current awakenings, attacking colors, unbound state and intact activation code");
+        if (!scenario) {
+            Put<uint16_t>(parameter + 748,0);
+            Check(![pairEngine stageCell:0 down:YES beginning:YES expected:&captured frame:Frame() reason:nil] && !writes,
+                "losing a credited pair provider before native input revokes the route");
+        }
+    }
     auto fixture = [&]() {
         ObservationFixture();
         for (unsigned slot : {0u,5u}) {

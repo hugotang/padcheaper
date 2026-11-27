@@ -1,0 +1,376 @@
+{
+  "schema": 1,
+  "checkedOn": "2026-11-28",
+  "status": "local-tests-passed-native-ci-pending",
+  "target": "jp.gungho.pad-ios-23.6.1-107553",
+  "minimumRuntime": "0.5.63-orbs with pure_column, boardSize/excludeLeftColumn and requireReceipt; 0.5.62 is unsupported.",
+  "source": {
+    "url": "https://xn--0ck4aw2h.gamewith.jp/article/show/584352",
+    "retrievedDate": "2026-11-28",
+    "articleUpdated": "2026-11-27 18:41 JST",
+    "articleSHA256": "cbee605acd773d23ae849b1dfcfa61663d1e3cc29398f995da3d2523a4db0707",
+    "catalogRepository": "https://github.com/Mapaler/PADDashFormation",
+    "catalogRevision": "a453f90b6565cb2a314975459d6cc7a9fe75285d",
+    "cardSHA256": "1cfbc6d76fd84f3d4cb3ee1c7bbe6a5c4d13ccb3a895fd862aa09e3f8be6c042",
+    "skillSHA256": "541f54e3cc37b6764c382ef8c3d803615790b18250504cc03fbf37ae9c134c26"
+  },
+  "staticChecksPassed": true,
+  "staticChecks": {
+    "method": "Independent JSON/source inspection and public-data opening arithmetic; no native parser, Session, solver, runtime tests or build executed.",
+    "duplicateJSONKeysRejected": true,
+    "formationLimitsAndCatalogIdentities": true,
+    "retainedAssistsAndExactEvolvingChildSkills": true,
+    "openingPublicChargeArithmetic": true,
+    "chargeArithmeticIsNativeEvidence": false,
+    "postOpeningIdentitiesAndSettings": true,
+    "twoRequiredStageGroupsAndFirstPuzzleDeferral": true,
+    "formationSharesDecodedToExactRecipes": true,
+    "importsBelow128KiB": true,
+    "existingFormationRecipesChecked": 8,
+    "localDocumentationLinksChecked": 11,
+    "syntaxOnlyCommandsPassed": [
+      "gcc -std=gnu11 -fsyntax-only -Wall -Wextra -Werror -Iios/src ios/src/PHOrbModel.c",
+      "g++ -std=c++17 -fsyntax-only -Wall -Wextra -Werror -Iios/src ios/src/PHOrbSolver.cpp",
+      "g++ -std=c++17 -fsyntax-only -Wall -Wextra -Werror -Iios/src ios/tests/orb_solver_tests.cpp",
+      "node --check ios/tests/catalog_update_tests.js",
+      "node --check ios/tests/editor_ui_tests.js",
+      "bash -n ios/build.sh"
+    ],
+    "objectiveCLexicalCheck": {
+      "method": "Delimiter check after removing comments and quoted literals; not an Objective-C compiler or type check.",
+      "passed": true,
+      "files": [
+        "ios/src/PHOrbRuleEditor.m",
+        "ios/src/PHOrbRules.m",
+        "ios/src/PHOrbProfiles.m",
+        "ios/src/PHOrbPlanning.m",
+        "ios/src/PHOrbController.m",
+        "ios/src/PHOrbAutomationSession.inc",
+        "ios/tests/orb_maomao_profile_tests.inc",
+        "ios/tests/orb_region_rules_tests.inc",
+        "ios/tests/orb_maomao_session_tests.inc"
+      ]
+    },
+    "checker": {
+      "path": "build/template-584352/check_static.py",
+      "sha256": "b3f327b37d87f44ba5eb1d985efcf79ee1f897b4ed866d4adc3359e04a57c065"
+    }
+  },
+  "templateResults": [
+    {
+      "variant": "recommended",
+      "openingSteps": 9,
+      "rotationRules": 11,
+      "finalBodies": [
+        14238,
+        14372,
+        14234,
+        14234,
+        14240,
+        14255
+      ],
+      "finalStages": [
+        66001,
+        66006
+      ],
+      "guideChargeArithmetic": [
+        {
+          "step": 1,
+          "slot": 1,
+          "skill": 66029,
+          "chargeBefore": 17,
+          "cooldown": 4
+        },
+        {
+          "step": 2,
+          "slot": 2,
+          "skill": 67383,
+          "chargeBefore": 18,
+          "cooldown": 18
+        },
+        {
+          "step": 3,
+          "slot": 5,
+          "skill": 66043,
+          "chargeBefore": 19,
+          "cooldown": 6
+        },
+        {
+          "step": 4,
+          "slot": 6,
+          "skill": 66168,
+          "chargeBefore": 20,
+          "cooldown": 20
+        },
+        {
+          "step": 5,
+          "slot": 3,
+          "skill": 53528,
+          "chargeBefore": 20,
+          "cooldown": 16
+        },
+        {
+          "step": 6,
+          "slot": 5,
+          "skill": 66046,
+          "chargeBefore": 2,
+          "cooldown": 1
+        },
+        {
+          "step": 7,
+          "slot": 4,
+          "skill": 53662,
+          "chargeBefore": 22,
+          "cooldown": 21
+        },
+        {
+          "step": 8,
+          "slot": 2,
+          "skill": 67390,
+          "chargeBefore": 6,
+          "cooldown": 6
+        },
+        {
+          "step": 9,
+          "slot": 3,
+          "skill": 66001,
+          "chargeBefore": 3,
+          "cooldown": 1
+        }
+      ],
+      "chargeAfter": [
+        7,
+        0,
+        0,
+        0,
+        3,
+        5
+      ],
+      "chargeArithmeticIsNativeEvidence": false
+    },
+    {
+      "variant": "duo",
+      "openingSteps": 11,
+      "rotationRules": 11,
+      "finalBodies": [
+        14238,
+        14246,
+        14240,
+        14244,
+        14234,
+        14234
+      ],
+      "finalStages": [
+        66001,
+        66006
+      ],
+      "guideChargeArithmetic": [
+        {
+          "step": 1,
+          "slot": 1,
+          "skill": 65428,
+          "chargeBefore": 20,
+          "cooldown": 18
+        },
+        {
+          "step": 2,
+          "slot": 4,
+          "skill": 62381,
+          "chargeBefore": 22,
+          "cooldown": 22
+        },
+        {
+          "step": 3,
+          "slot": 2,
+          "skill": 59885,
+          "chargeBefore": 24,
+          "cooldown": 19
+        },
+        {
+          "step": 4,
+          "slot": 3,
+          "skill": 27871,
+          "chargeBefore": 26,
+          "cooldown": 22
+        },
+        {
+          "step": 5,
+          "slot": 5,
+          "skill": 61144,
+          "chargeBefore": 26,
+          "cooldown": 20
+        },
+        {
+          "step": 6,
+          "slot": 1,
+          "skill": 66029,
+          "chargeBefore": 7,
+          "cooldown": 4
+        },
+        {
+          "step": 7,
+          "slot": 5,
+          "skill": 66001,
+          "chargeBefore": 1,
+          "cooldown": 1
+        },
+        {
+          "step": 8,
+          "slot": 6,
+          "skill": 53662,
+          "chargeBefore": 30,
+          "cooldown": 21
+        },
+        {
+          "step": 9,
+          "slot": 5,
+          "skill": 66006,
+          "chargeBefore": 3,
+          "cooldown": 1
+        },
+        {
+          "step": 10,
+          "slot": 3,
+          "skill": 66043,
+          "chargeBefore": 7,
+          "cooldown": 6
+        },
+        {
+          "step": 11,
+          "slot": 5,
+          "skill": 66001,
+          "chargeBefore": 1,
+          "cooldown": 1
+        }
+      ],
+      "chargeAfter": [
+        4,
+        8,
+        0,
+        10,
+        0,
+        1
+      ],
+      "chargeArithmeticIsNativeEvidence": false
+    }
+  ],
+  "templateFiles": [
+    {
+      "path": "ios/templates/maomao-gamewith-584352/duo.formation-share.txt",
+      "sha256": "e35a216f56167ef84f1418d2ea1544f9d4616572fe639040e198d0f5f33db3d7"
+    },
+    {
+      "path": "ios/templates/maomao-gamewith-584352/duo.formation.json",
+      "sha256": "ab3574ea82c4eee98388317b7e7fa6f58ade1fe0fb872a433440545a25b2b7ba"
+    },
+    {
+      "path": "ios/templates/maomao-gamewith-584352/duo.post-opening.json",
+      "sha256": "9b6f971e6a6ab1297f5e14034324a3c0ac194f42756932b6864aed39e28600ee"
+    },
+    {
+      "path": "ios/templates/maomao-gamewith-584352/duo.team-plan.json",
+      "sha256": "26ac8bdb1e3fb588c6d698ca552e6540c7da9b38e44325eb6e35ec1aeeef838b"
+    },
+    {
+      "path": "ios/templates/maomao-gamewith-584352/README.md",
+      "sha256": "d60ad060a7e646bce9b8adfbc651761f71433ad7e34d3791960c07ac774c9ffe"
+    },
+    {
+      "path": "ios/templates/maomao-gamewith-584352/recommended.formation-share.txt",
+      "sha256": "c33ce2226f9adb8b14774282b9a0aca79a0ece6e2880cfb8e04698e331f3e004"
+    },
+    {
+      "path": "ios/templates/maomao-gamewith-584352/recommended.formation.json",
+      "sha256": "793a3582f05d158dbd14943bb42673585c06f8857a53108ed0a9a5e6bf6ea693"
+    },
+    {
+      "path": "ios/templates/maomao-gamewith-584352/recommended.post-opening.json",
+      "sha256": "8e5aea33baec20e80f1180778215958736ca0e8af85dfecc345217bc1cba2a8b"
+    },
+    {
+      "path": "ios/templates/maomao-gamewith-584352/recommended.team-plan.json",
+      "sha256": "121628b6c75df9cdb97bc3f61cd1f50bcba025830830e9a9fa418c97f14506ca"
+    },
+    {
+      "path": "ios/templates/maomao-gamewith-584352/strategy.reference.json",
+      "sha256": "0c6775f8642f180835dbcb361ad4b734cf2f59f911f0544f2b6a405be2235151"
+    }
+  ],
+  "runtimeSourceFiles": [
+    {
+      "path": "ios/src/PHOrbModel.h",
+      "sha256": "3954ae16cc6d2966c903d86257462bb616cf95af252a17a28f0d094cd12d4493"
+    },
+    {
+      "path": "ios/src/PHOrbModel.c",
+      "sha256": "9af9fa891d09c83392d4178d220056e029c5340ab8964961187aa8bf2914830a"
+    },
+    {
+      "path": "ios/src/PHOrbSolver.cpp",
+      "sha256": "ab59bc77ed33e411284d469a858e9d70d312d5296bd2aa9560e7ebdbc0500c1d"
+    },
+    {
+      "path": "ios/src/PHOrbComboBonusModel.inc",
+      "sha256": "af3bea0137bf01e4091b26236b3ec7f53f6bcdc032cdce937630bd2776de25dc"
+    },
+    {
+      "path": "ios/src/PHOrbPlanning.m",
+      "sha256": "9e07975e1b11bd1c56dbec1021527c9137f502b5406a9a4dfa4090caf5f1e3aa"
+    },
+    {
+      "path": "ios/src/PHOrbController.m",
+      "sha256": "91c95ff09d62ca5cb16832d2983b6e65bf7cb3d19e3233a289e02476a63378ff"
+    },
+    {
+      "path": "ios/src/PHOrbRules.m",
+      "sha256": "f02dd7a6c75953d97c1ef9690544af0a06a77452aab0a55e800cf0cea00bb65f"
+    },
+    {
+      "path": "ios/src/PHOrbRuleEditor.m",
+      "sha256": "bbc07c9e6ff7df54f09032a888ef49d6232f089677dc65bcc47994c10b1d0486"
+    },
+    {
+      "path": "ios/src/PHOrbProfiles.m",
+      "sha256": "a6c7293384c0d80bac78675194667ae3540cb41ee49529ca8dc43c5fd2eda25f"
+    },
+    {
+      "path": "ios/src/PHOrbAutomationSession.inc",
+      "sha256": "ec73bb85bd6853ee6b7513ef04d1e6fb0166e693a96bbefaa27645e70f41f524"
+    }
+  ],
+  "catalogReceipt": {
+    "path": "ios/research/catalog-refresh-20261128.json",
+    "sha256": "6e470d741533b4ee7b8a62a0b6a1dafb73c20899dad9fed9c80d30842563aa5b"
+  },
+  "testsAuthoredNotExecuted": [
+    "ios/tests/orb_maomao_profile_tests.inc",
+    "ios/tests/orb_maomao_session_tests.inc",
+    "ios/tests/orb_region_rules_tests.inc",
+    "ios/tests/editor_ui_tests.js"
+  ],
+  "nativeParserExecuted": false,
+  "sessionTestsExecuted": false,
+  "runtimeSuitesRun": false,
+  "browserTestsExecuted": false,
+  "solverExecuted": true,
+  "objectiveCCompiled": false,
+  "compiled": false,
+  "ciDispatched": false,
+  "packaged": false,
+  "deviceVerified": false,
+  "pendingVerification": [
+    "Actual full-plan import/export, formation sharing, save and selection in the compatible runtime.",
+    "Nine/eleven-step Session order, native acknowledgements, stop/resume and no replay after unrecorded manual actions.",
+    "Alternating exact supply/buff stages from different slots after the first puzzle.",
+    "Retained-heart condition, spinner phases, board resizing and pure-column solver/replay behavior.",
+    "Authorized complete test suites, iOS compilation and package validation.",
+    "Native skill effects/haste/cooldowns, badge selection, damage, healing, survival and dungeon completion."
+  ],
+  "localVerification": {
+    "version": "0.5.63-orbs",
+    "portableSolverAndModelPassed": true,
+    "windowsSanitizers": false,
+    "catalogAndFormationTestsPassed": true,
+    "browserAndNativeSuitesPending": true
+  }
+}

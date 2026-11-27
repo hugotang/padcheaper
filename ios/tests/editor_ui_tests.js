@@ -407,6 +407,9 @@ const {pathToFileURL}=require('node:url');
  await page.locator('#search').fill('14442');await page.locator('#results .result').first().click();
  assert.equal(await page.locator('#level').inputValue(),'120');
  assert.match(await page.locator('#results').innerText(),/闇の小精霊/);
+ await page.locator('#search').fill('14464');await page.locator('#results .result').first().click();
+ assert.equal(await page.locator('#level').inputValue(),'99');
+ assert.match(await page.locator('#results').innerText(),/キュゥべえの写真/);
  await page.locator('#search').fill('14359');await page.locator('#results .result').first().click();
  assert.equal(await page.locator('#level').inputValue(),'99');
  assert.equal(await page.locator('#selected-awakenings .awakening-icon').count(),6);
@@ -419,10 +422,11 @@ const {pathToFileURL}=require('node:url');
  assert.deepEqual(await page.evaluate(()=>PHFormationUI.getTeam()),magnard);
  await page.screenshot({path:path.resolve('build/editor-browser/magnard-formation.png'),fullPage:true});
  await page.locator('#tab-calculator').click();
- assert.match(await page.locator('#calc-warning').innerText(),/試算資料尚未完整/);
- assert.equal(await page.locator('#calc-hp').innerText(),'未完整');
+ assert.doesNotMatch(await page.locator('#calc-warning').innerText(),/新角色可編隊及查看技能原文/);
+ // Other unmodeled leader effects may still limit a calculation; the public
+ // supplement's missing-stat gate must no longer be the reason for Magnard.
  await page.locator('#calc-other-skill-title').click();
  assert.match(await page.locator('#calc-other-skills').innerText(),/アイシクルイラプション/);
  await page.screenshot({path:path.resolve('build/editor-browser/magnard-skills.png'),fullPage:true});
- assert.deepEqual(errors,[]);await context.close();await browser.close();console.log('Editor browser checks passed: mobile sizes, full recipes, edits, history, recent cards, pending/stale/failed saves, entry toggles, multiplayer gate; offline team stats, final forms, shield/recovery scenarios, awakening icons and resistance, invalid input; newest catalog search, Magnard import/save/reload and incomplete calculation display.');
+ assert.deepEqual(errors,[]);await context.close();await browser.close();console.log('Editor browser checks passed: mobile sizes, full recipes, edits, history, recent cards, pending/stale/failed saves, entry toggles, multiplayer gate; offline team stats, final forms, shield/recovery scenarios, awakening icons and resistance, invalid input; newest catalog search and Magnard import/save/reload with complete catalog data.');
 })().catch(e=>{console.error(e);process.exit(1)});

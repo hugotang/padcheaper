@@ -1,4 +1,24 @@
 static void EnemyComboSolverTests() {
+    for (unsigned pair = 0; pair < 3; ++pair) {
+        const unsigned colors[] = {3,6,5};
+        PHOrbComboBonusState bonus{}; bonus.valid = true; bonus.count = 2;
+        bonus.attackColors = uint8_t(colors[pair]); bonus.pairedAwakenings = uint8_t(1u << pair);
+        bonus.effects[0] = PHOrbComboEffect{1u << (22 + pair),3,PHOrbComboAwakenings,0,1,{}};
+        bonus.effects[1] = PHOrbComboEffect{133 + pair,3,PHOrbComboAwakening,1,1,{}};
+        auto pairGoals = Goals(PHOrbGoalColors,colors[pair],2);
+        Check(PHOrbGuaranteedComboBonuses(&bonus,&pairGoals,6,5,nullptr) == 6,
+            "paired-color awakening supports conjunction and direct encodings with both live attacking colors");
+        pairGoals.items[0].count = 1;
+        Check(!PHOrbGuaranteedComboBonuses(&bonus,&pairGoals,6,5,nullptr), "one of either pair color cannot prove simultaneous attack");
+        pairGoals.items[0].count = 2; pairGoals.items[0].colors = 7;
+        Check(!PHOrbGuaranteedComboBonuses(&bonus,&pairGoals,6,5,nullptr), "two of three colors do not guarantee the specific pair");
+        pairGoals.items[0].colors = uint8_t(colors[pair]); bonus.attackColors &= uint8_t(bonus.attackColors - 1);
+        Check(!PHOrbGuaranteedComboBonuses(&bonus,&pairGoals,6,5,nullptr), "matched color without an active attacking attribute earns no pair credit");
+        bonus.attackColors = uint8_t(colors[pair]); bonus.pairedAwakenings = 0;
+        Check(!PHOrbGuaranteedComboBonuses(&bonus,&pairGoals,6,5,nullptr), "pair goals cannot invent an awakening provider");
+        bonus.pairedAwakenings = uint8_t(1u << pair); bonus.valid = false;
+        Check(!PHOrbGuaranteedComboBonuses(&bonus,&pairGoals,6,5,nullptr), "unknown native pair evidence cannot grant any credit");
+    }
     auto cascade = ShapeBoard(6,5,{26,27,28});
     cascade.types[24] = cascade.types[25] = cascade.types[20] = 5;
     const auto expected = EffectOracle(cascade);

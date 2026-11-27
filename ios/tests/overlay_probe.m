@@ -641,6 +641,16 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
             assistRecovery.on == enabled.boolValue && ![(UIButton *)PHProbeFind(orbWindow,@"padcheaper.orbsExecute") isEnabled],
             @"Assist policy switch follows the actual saved setting without starting gameplay");
     }
+    UISwitch *ignoreCombo = (UISwitch *)PHProbeFind(orbWindow,@"padcheaper.orbsIgnoreComboAbsorb");
+    PHProbeCheck(ignoreCombo.enabled && !ignoreCombo.on,@"Combo opt-out defaults off without starting gameplay");
+    for (NSNumber *enabled in @[@YES,@NO]) {
+        ignoreCombo.on = enabled.boolValue; [ignoreCombo sendActionsForControlEvents:UIControlEventValueChanged];
+        PHProbeCheck([PHProbeJSON(@"config.json")[@"orbs"][@"ignoreComboAbsorb"] isEqual:enabled] &&
+            ignoreCombo.on == enabled.boolValue && ![(UIButton *)PHProbeFind(orbWindow,@"padcheaper.orbsExecute") isEnabled],
+            @"Combo opt-out switch reflects the acknowledged config write while input stays disabled");
+    }
+    PHProbeCheck([[(UILabel *)PHProbeFind(orbWindow,@"padcheaper.orbsComboAbsorbDescription") text] containsString:@"吸收傷害"],
+        @"Combo option explains that actual enemy absorption remains");
     NSArray *qualityIDs = @[@"fast", @"balanced", @"thorough"];
     for (NSUInteger index = 0; index < qualityIDs.count; ++index) {
         qualityControl.selectedSegmentIndex = (NSInteger)index;
@@ -728,6 +738,7 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
                 @"allowPoisonWithHeartFour":@NO, @"canSetPoisonPolicy":@YES,
                 @"diagonal":@NO, @"canSetDiagonal":@YES,
                 @"assistRecoveryL":@NO, @"canSetAssistRecovery":@YES,
+                @"ignoreComboAbsorb":@NO, @"canSetComboAbsorbPolicy":@YES,
                 @"rules":@[], @"canSetRules":@YES, @"canStart":@YES, @"automatic":@NO,
                 @"recovery":savedHeartPolicy ?: @{}, @"canSetRecovery":@YES,
                 @"profiles":@{@"schema":@1,@"selected":@"",@"autoSelect":@NO,@"profiles":@[]}, @"canSetProfiles":@YES,

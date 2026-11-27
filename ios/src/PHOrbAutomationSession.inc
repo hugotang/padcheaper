@@ -177,7 +177,9 @@
         }
         if (![resolved[@"ok"] boolValue]) { [self queueStop:resolved[@"message"]]; return NO; }
         _activeProfile = resolved[@"profile"];
-        if (PHOrbProfileNeedsOpeningReceipts(_activeProfile) &&
+        BOOL needsBodyBinding = NO;
+        for (NSDictionary *step in _activeProfile[@"opening"]) needsBodyBinding |= [step[@"bindBodySkill"] boolValue];
+        if (needsBodyBinding &&
             ![_engine respondsToSelector:@selector(readOpeningBodySkill:skill:expected:frame:reason:)]) {
             [self queueStop:@"目前引擎不支援此計畫的原生本體技能綁定，未開始開場"]; return NO;
         }

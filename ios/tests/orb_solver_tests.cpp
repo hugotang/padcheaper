@@ -195,6 +195,7 @@ static void ShapeTests() {
 #include "orb_enemy_combo_solver_tests.inc"
 #include "orb_shape_solver_tests.inc"
 #include "orb_exact_solver_tests.inc"
+#include "orb_pure_column_tests.inc"
 #include "orb_thorn_solver_tests.inc"
 #include "orb_t_boundary_solver_tests.inc"
 #include "orb_alternate_shape_solver_tests.inc"
@@ -252,6 +253,7 @@ int main() {
     ThornSolverTests();
     OrbShapeSolverTests();
     ExactLengthSolverTests();
+    PureColumnTests();
     SearchRecoveryTests();
     ColorSolverTests();
     ColorSpinnerSolverTests();

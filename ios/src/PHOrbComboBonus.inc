@@ -95,15 +95,18 @@ bool CollectComboBonus(const PHOrbSnapshot &state, uint32_t key1, uint32_t key2,
     // unknown provider contributes nothing; it cannot make a shape activate.
     const bool awakenings = !PHBattleDungeonDisables(&dungeon, PHBattleDungeonAwakeningsDisabled) &&
         !(state.automation.playerEffects & PHOrbPlayerAwokenBind);
-    const unsigned ids[] = {27,48,60,78,126,149,150,151,152,153};
+    const unsigned ids[] = {27,48,60,78,126,149,150,151,152,153,133,134,135};
     unsigned needed = 0;
     for (unsigned i = 0; i < out.count; ++i) {
         const auto &e = out.effects[i];
         if (!e.combos) continue;
-        if (e.kind == PHOrbComboAwakenings) needed |= e.condition & 31u;
+        if (e.kind == PHOrbComboAwakenings) {
+            needed |= e.condition & 31u;
+            needed |= ((e.condition >> 22) & 7u) << 10;
+        }
         if (e.kind == PHOrbComboColumns) needed |= (e.condition & 31u) << 5;
         if (e.kind == PHOrbComboAwakening)
-            for (unsigned k = 0; k < 10; ++k) if (e.condition == ids[k]) needed |= 1u << k;
+            for (unsigned k = 0; k < 13; ++k) if (e.condition == ids[k]) needed |= 1u << k;
     }
     unsigned (*weights[])(unsigned) = {
         +[](unsigned a){return unsigned(a == 27 || a == 96);},
@@ -113,7 +116,9 @@ bool CollectComboBonus(const PHOrbSnapshot &state, uint32_t key1, uint32_t key2,
         +[](unsigned a){return unsigned(a == 126);},
         +[](unsigned a){return unsigned(a == 149);}, +[](unsigned a){return unsigned(a == 150);},
         +[](unsigned a){return unsigned(a == 151);}, +[](unsigned a){return unsigned(a == 152);},
-        +[](unsigned a){return unsigned(a == 153);}
+        +[](unsigned a){return unsigned(a == 153);},
+        +[](unsigned a){return unsigned(a == 133);}, +[](unsigned a){return unsigned(a == 134);},
+        +[](unsigned a){return unsigned(a == 135);}
     };
     for (unsigned slot = 0; slot < 6; ++slot) {
         const auto &m = state.automation.members[slot];
@@ -126,12 +131,14 @@ bool CollectComboBonus(const PHOrbSnapshot &state, uint32_t key1, uint32_t key2,
             !ObservationAttributes(address,parameter,colors)) continue;
         out.attackColors |= colors;
         if (!awakenings || !PHReadPointer(address + PHOrbObservationProfileOffset,&profile)) continue;
-        for (unsigned k = 0; k < 10; ++k) {
+        for (unsigned k = 0; k < 13; ++k) {
             if (!(needed & (1u << k))) continue;
             unsigned count = 0;
             if (!ObservationAwakenings(address,parameter,profile,tables,m,key1,key2,count,weights[k]) || !count) continue;
             if (k < 5) out.awakeningColors[k] |= colors;
-            else if (colors & (1u << (ids[k] - 149))) out.columnColors |= uint8_t(1u << (ids[k] - 149));
+            else if (k < 10) {
+                if (colors & (1u << (ids[k] - 149))) out.columnColors |= uint8_t(1u << (ids[k] - 149));
+            } else out.pairedAwakenings |= uint8_t(1u << (k - 10));
         }
     }
     // Dynamic leader grants can add providers; omitted until their recipient
