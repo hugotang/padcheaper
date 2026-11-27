@@ -425,8 +425,11 @@ const {pathToFileURL}=require('node:url');
  assert.doesNotMatch(await page.locator('#calc-warning').innerText(),/新角色可編隊及查看技能原文/);
  // Other unmodeled leader effects may still limit a calculation; the public
  // supplement's missing-stat gate must no longer be the reason for Magnard.
+ const magnardSkill=page.locator('#calc-skills [data-skill="0:body:0"]');
+ assert.match(await magnardSkill.innerText(),/アイシクルイラプション/);
+ assert.match(await magnardSkill.innerText(),/最大 HP ×2 · 2 回合/);
+ assert.equal(await magnardSkill.locator('button').isEnabled(),true);
  await page.locator('#calc-other-skill-title').click();
- assert.match(await page.locator('#calc-other-skills').innerText(),/アイシクルイラプション/);
  await page.screenshot({path:path.resolve('build/editor-browser/magnard-skills.png'),fullPage:true});
  assert.deepEqual(errors,[]);await context.close();await browser.close();console.log('Editor browser checks passed: mobile sizes, full recipes, edits, history, recent cards, pending/stale/failed saves, entry toggles, multiplayer gate; offline team stats, final forms, shield/recovery scenarios, awakening icons and resistance, invalid input; newest catalog search and Magnard import/save/reload with complete catalog data.');
 })().catch(e=>{console.error(e);process.exit(1)});
