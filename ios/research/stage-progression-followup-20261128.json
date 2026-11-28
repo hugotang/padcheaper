@@ -1,15 +1,15 @@
 {
   "schema": 1,
   "date": "2026-11-28",
-  "status": "source-only-unbuilt",
+  "status": "build-verified-delivered-device-pending",
   "base_commit": "56c9b566a3de3c256a1ea8225946dc6309aa5a98",
   "base_release": "0.5.65-orbs",
   "target_id": "jp.gungho.pad-ios-23.6.1-107553",
   "executable_sha256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
-  "compiled": false,
-  "test_suites_executed": false,
-  "ci_dispatched": false,
-  "packaged": false,
+  "compiled": true,
+  "test_suites_executed": true,
+  "ci_dispatched": true,
+  "packaged": true,
   "device_tested": false,
   "scope": [
     "Direct start inside an uncleared Stage subfloor list, including native category12",
@@ -85,14 +85,6 @@
   ],
   "guard_manifest": "ios/targets/stage-23.6.1.json",
   "guard_count": 45,
-  "tests_authored_not_run": [
-    "ios/tests/stage_progression_followup_tests.inc",
-    "ios/tests/stage_parent_native_fixtures.inc",
-    "ios/tests/battle_entry_receipt_tests.inc",
-    "ios/tests/stage_session_tests.mm",
-    "ios/tests/stage_native_tests.mm",
-    "ios/tests/overlay_probe.m"
-  ],
   "static_checks": {
     "status": "passed",
     "method": "JSON/AST/lexical delimiters/local links/generator/guard fingerprints/shell syntax only; no product or test suite execution",
@@ -134,12 +126,10 @@
     "log_sha256": "3e61475508d97d58611f396bb7ce9547750c7f216a58893ab3a84327e63db89f"
   },
   "pending": [
-    "Objective-C/Objective-C++ compilation and full existing suites after explicit build/test request",
-    "Real OrbSession integration, BattleSession receipt and native synthetic regression suites",
-    "Focused Stage GUI probe including new team/count/status wording; full matrix intentionally skipped",
-    "Device start from the user's uncleared Stage subfloor list and separately from parent list",
-    "Device two-parent progression, same ALL/Stage filter, fresh team application and required opening/transform",
-    "Device native Back/automatic return, rank-up, first-clear rewards, insufficient stamina, Stop and lifecycle interruption"
+    "Device start in the original uncleared Stage subfloor and separately the parent list",
+    "Device same-filter progression across two dungeons, fresh applied teams and required opening/transform",
+    "Device native return/result/rank-up/first-clear pages, Stop, stamina and BOX exhaustion, background interruption",
+    "Device skill effects, cooldown/haste, spinner timing, damage, healing, survival and full clear"
   ],
   "limitations": [
     "Known profile constraints are checked before entry; actual opening/unchanged slots can still reject after native stamina consumption",
@@ -148,11 +138,47 @@
     "No new multiplayer, refill, rematch, timer, packet or Clear-record writes",
     "Historical0.5.65 CI is not validation of this follow-up source"
   ],
-  "verification_in_progress": {
+  "tests_executed": [
+    "ios/tests/stage_progression_followup_tests.inc",
+    "ios/tests/stage_parent_native_fixtures.inc",
+    "ios/tests/battle_entry_receipt_tests.inc",
+    "ios/tests/stage_session_tests.mm",
+    "ios/tests/stage_native_tests.mm",
+    "ios/tests/overlay_probe.m"
+  ],
+  "verification": {
+    "status": "build-verified-delivered-device-pending",
     "version": "0.5.66-orbs",
-    "authorized": true,
+    "commit": "783ec91d5e8de751ad5c1052863ae3c97e3a62c3",
+    "ci": {
+      "number": 205,
+      "attempt": 1,
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46160535795",
+      "conclusion": "success",
+      "steps": {
+        "Set up job": "success",
+        "Checkout": "success",
+        "Show iOS SDK toolchain": "success",
+        "Validate target and run protocol tests": "success",
+        "Compile arm64 iPhoneOS dylib": "success",
+        "Record selected UI coverage": "success",
+        "Preserve Coral search acceptance results": "success",
+        "Verify editor save and mobile interactions": "skipped",
+        "Upload editor browser diagnostics": "skipped",
+        "Inspect Mach-O and signature": "success",
+        "Upload dylib and installation notes": "success",
+        "Verify floating GUI in iOS Simulator": "success",
+        "Upload GUI probe diagnostics": "success",
+        "Build summary": "success",
+        "Post Checkout": "success",
+        "Complete job": "success"
+      },
+      "logSHA256": "768e34987758930a24c1e293763ab923d16dc94b272366a93a48f6f0e4fb6df7"
+    },
+    "receipt": "verification-0.5.66.json",
     "ui_scope": "stage",
-    "browser": "skipped - unchanged",
-    "full_gui_matrix": "skipped - outside changed controls"
+    "full_gui_matrix": "skipped",
+    "browser": "skipped",
+    "device_verified": false
   }
 }

@@ -2,7 +2,7 @@
 
 來源版本與功能描述以 [release.json](release.json) 為準；各版變更、驗證與交付紀錄見 [CHANGELOG](CHANGELOG.md)，待驗證的改動見 [開發紀錄](docs/development.md)。
 
-目前來源 **0.5.66-orbs** 正在編譯測試，對應日服 PAD **23.6.1／107553**、arm64。新增 Stage 子關卡開始修正、總清單推進與已儲存隊伍的入場確認；結果見 [開發紀錄](docs/development.md)及 [版本說明](docs/release-0.5.66.md)。手機流程、計時與通關仍待驗證。
+目前交付 **0.5.66-orbs** 已通過 [CI 205](https://github.com/hugotang/padcheaper/actions/runs/46160535795) 原生回歸、iPhoneOS 編譯／簽章及 Stage 專項 UI；編隊網頁與完整四輪 GUI 本次略過。對應日服 PAD **23.6.1／107553**、arm64。新增 Stage 子關卡開始修正、總清單推進與已儲存隊伍的入場確認；結果見 [開發紀錄](docs/development.md)及 [版本說明](docs/release-0.5.66.md)。手機流程、計時與通關仍待驗證。
 
 [未通關推進](docs/stage-progression.md)可從 Stage／普通／技術總清單啟動，完成目前篩選內的未 Clear 地下城；從子關卡清單啟動則只完成該地下城。使用已儲存隊伍時，開啟戰鬥隊員替換及入場自動套隊，每關確認成功後才啟動適用策略與開場。
 

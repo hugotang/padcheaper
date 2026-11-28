@@ -1,11 +1,11 @@
 # PADCheaper iOS 版本紀錄
 
-## 0.5.66-orbs（2026-11-28，編譯測試中）
+## 0.5.66-orbs（2026-11-29，選定範圍 CI 通過並交付）
 
 - 補齊 Stage category 12 與 technical kind 5，保留開始失敗的實際畫面診斷。
 - 從總清單推進目前篩選內的未 Clear 地下城；從子關卡開始仍限定同一地下城。
 - 可使用已儲存／選用的隊伍，每次確認本場套隊成功後才啟動既有 Auto／變身開場。
-- 手動 CI 按修改範圍選擇 UI 檢查；本版採 Stage 專項，詳見 [版本說明](docs/release-0.5.66.md)。
+- [CI 205](https://github.com/hugotang/padcheaper/actions/runs/46160535795) 原生／Session、sanitizer、iPhoneOS 與 Stage 專項 UI 通過並交付；編隊網頁及完整四輪 GUI 略過，手機待驗。詳見 [版本說明](docs/release-0.5.66.md)。
 
 ## 0.5.65-orbs（2026-11-28，CI 通過並交付）
 

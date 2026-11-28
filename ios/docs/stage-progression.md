@@ -1,6 +1,6 @@
 # 單人未通關推進
 
-2026-11-28 後續來源已補 Stage 分類、總清單起步與套用隊伍，**尚未編譯、執行測試套件或手機驗證**。本頁使用方式描述這批待建置來源；已交付的 0.5.65 只支援普通／技術分類的子關卡清單與原生隊伍，會拒絕 Stage category 12 及自動套隊組合。先前 [CI 204](https://github.com/hugotang/padcheaper/actions/runs/46151921196) 與 [0.5.65 收據](../research/verification-0.5.65.json) 僅驗證當時來源。
+0.5.66-orbs 已完成 Stage 分類、總清單及套用隊伍修正，[CI 205](https://github.com/hugotang/padcheaper/actions/runs/46160535795)、attempt 1 通過原生／Session／Stage／套隊、sanitizer、iPhoneOS 編譯／簽章與 Stage 專項 UI，並已交付。編隊網頁及完整四輪 GUI 本次略過；手機仍待驗證。完成證據見 [0.5.66 收據](../research/verification-0.5.66.json)。舊版 0.5.65 只支援普通／技術子關卡及原生隊伍，需更換新版引擎。
 
 ## 使用範圍與開始方式
 
@@ -44,7 +44,7 @@ Clear 使用 [共用唯讀 reader](../src/PHClearRecord.h)，沿用原 BGM 選�
 
 ## 驗證狀態與手機待驗
 
-本批補寫的 [總清單／套隊 session](../tests/stage_progression_followup_tests.inc)、[原生清單與直接 Stage 子關卡](../tests/stage_parent_native_fixtures.inc)、[真正套隊交易成功紀錄](../tests/battle_entry_receipt_tests.inc)及 GUI 文字檢查**尚未執行**。需重新編譯並執行現有完整套件，手機從未 Clear Stage 子關卡與總清單兩個起點各驗證，確認跨兩個地城、套隊、變身開場、ALL／Stage 篩選、停止／返回與首次獎勵。
+本批補寫的 [總清單／套隊 session](../tests/stage_progression_followup_tests.inc)、[原生清單與直接 Stage 子關卡](../tests/stage_parent_native_fixtures.inc)、[真正套隊交易成功紀錄](../tests/battle_entry_receipt_tests.inc)及 Stage 專項 GUI 已由 [CI 205](https://github.com/hugotang/padcheaper/actions/runs/46160535795) 執行通過；完整原生／OrbSession 套件亦通過。手機仍須從未 Clear Stage 子關卡與總清單兩個起點各驗證，確認跨兩個地城、套隊、變身開場、ALL／Stage 篩選、停止／返回與首次獎勵。
 
 下列是 0.5.65 當時來源的歷史驗證範圍，不涵蓋本批修改：
 

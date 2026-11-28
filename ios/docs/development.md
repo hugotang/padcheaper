@@ -1,5 +1,14 @@
 # 分批開發與待驗證清單
 
+## 2026-11-29 0.5.66：Stage 推進與套用隊伍，編譯測試及交付完成
+
+- [CI 205](https://github.com/hugotang/padcheaper/actions/runs/46160535795)、attempt 1 在 `783ec91d5e8de751ad5c1052863ae3c97e3a62c3` 通過完整原生／Stage／BattleSession／OrbSession、求解器、ASan/UBSan、arm64 iPhoneOS 編譯與簽章，以及 Stage 專項 GUI。
+- 直接未 Clear Stage 子關卡、category 12／technical kind 5、總清單跨兩個地下城、ALL／Stage 篩選、返回與新 Clear、每次套隊入場識別／配方／原生來源、失敗停止及診斷案例通過。真正 OrbSession 的既有策略綁定／開場回歸亦通過。
+- UI 只驗 Stage 狀態與隊伍／完成數、捲動可達及命中、重複開始禁用與 Stop。編隊網頁及完整四輪 GUI 本次依改動範圍略過，沒有列為通過；手動 CI 的 full／stage／none 選擇及打包收據一致。
+- 歷史 Coral B4／B5 本次 macOS 各 24/24，合計 48 路線／288 色相，獨立重播核對通過。Windows 求解器未重跑；可攜來源未改，不把前版結果冒充本版新測試。
+- 已交付 `E:\ipa\PADCheaper-0.5.66-orbs` 及 ZIP，核對 365 項檔案雜湊、366 項 ZIP 內容及 10 個當前文件連結。來源、attempt、artifact ZIP digest 及簽章一致；見 [驗證收據](../research/verification-0.5.66.json)。0.5.65 交付未改寫。
+- 手機尚未驗證。先重試原失敗的未 Clear Stage 子關卡，再驗總清單跨兩個地下城、每關套隊及變身、相同篩選、原生返回／結算與停止。舊 log 不足以唯一確認原故障原因；模擬資料不證明真機技能、傷害或通關。
+
 ## 2026-11-28 0.5.66：Stage 推進與套用隊伍，編譯測試中
 
 - 使用者明確要求「編譯測試」，納入下方 Stage 子關卡、總清單及已儲存隊伍的修正，升為 0.5.66-orbs。
