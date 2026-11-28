@@ -1,8 +1,8 @@
 # 單人未通關推進
 
-**2026-11-29 通關 TIPS 修正，0.5.68-orbs 編譯測試中：** 0.5.67 真機已觀察到「挑戰 → 套隊 → Auto → Dungeon CLEAR」，隨後停在戰鬥內 TIPS「OK」。來源已補上這個原生確認，等待動畫後只點一次，再交回既有結算及 Clear 核對；見 [TIPS 研究與待驗](../research/stage-clear-tips-20261129.json)。此修正未包含在已交付的 0.5.67；本次執行完整非 UI 回歸及 iPhoneOS 編譯／簽章，沒有 UI 變更而略過網頁與 GUI。手機完整推進仍待驗證。
+**目前交付 0.5.68-orbs：** [CI 208](https://github.com/hugotang/padcheaper/actions/runs/46171767471)、attempt 1 完整非 UI 回歸及 iPhoneOS 編譯／簽章通過，完成證據見 [0.5.68 收據](../research/verification-0.5.68.json)。 0.5.67 真機已觀察到「挑戰 → 套隊 → Auto → Dungeon CLEAR」，隨後停在戰鬥內 TIPS「OK」。來源已補上這個原生確認，等待動畫後只點一次，再交回既有結算及 Clear 核對；見 [TIPS 研究與待驗](../research/stage-clear-tips-20261129.json)。此修正已隨 0.5.68 編譯測試並交付，沒有 UI 變更而略過網頁與 GUI；手機 TIPS 至下一關完整推進仍待驗證。
 
-目前交付 **0.5.67-orbs** 已完成潛入確認原生挑戰點擊修正，[CI 206](https://github.com/hugotang/padcheaper/actions/runs/46165823115)、attempt 1 通過完整非 UI 回歸、iPhoneOS 編譯與簽章；本批沒有 UI 變更，網頁與 GUI 略過。完成證據見 [0.5.67 收據](../research/verification-0.5.67.json)，手機挑戰、套隊及 Auto／後續推進仍待驗證。
+前版 **0.5.67-orbs** 已完成潛入確認原生挑戰點擊修正，[CI 206](https://github.com/hugotang/padcheaper/actions/runs/46165823115)、attempt 1 通過完整非 UI 回歸、iPhoneOS 編譯與簽章；本批沒有 UI 變更，網頁與 GUI 略過。完成證據見 [0.5.67 收據](../research/verification-0.5.67.json)，後續0.5.67真機回報已確認挑戰、套隊、Auto及CLEAR；TIPS之後的推進待本版驗證。
 
 0.5.66-orbs 已完成 Stage 分類、總清單及套用隊伍修正，[CI 205](https://github.com/hugotang/padcheaper/actions/runs/46160535795)、attempt 1 通過原生／Session／Stage／套隊、sanitizer、iPhoneOS 編譯／簽章與 Stage 專項 UI，並已交付。編隊網頁及完整四輪 GUI 本次略過；手機仍待驗證。完成證據見 [0.5.66 收據](../research/verification-0.5.66.json)。舊版 0.5.65 只支援普通／技術子關卡及原生隊伍，需更換新版引擎。
 
@@ -46,13 +46,15 @@ Clear 使用 [共用唯讀 reader](../src/PHClearRecord.h)，沿用原 BGM 選�
 
 原生結算只對子階段 `16/20/21/24/33/40/85/88` 使用已分析的確認位置或按鈕；其中 rank-up 使用結果視窗的 `8193`，最終 Next 避開出售／再戰與掉落物圖示。其他動畫暫候，未知互動頁逾時停止。結算還要符合本次完整入場識別，回到清單後必須重新讀到該樓層 Clear 才計入完成。
 
-尚未編譯的 TIPS 修正另涵蓋戰鬥 scene1／phase29／子階段14：只接受本場原生 TIPS 定義的 `9669` OK，沿用實際按鈕區域；同 ID 的其他獎勵／確認視窗不納入。等待動畫與戰鬥輸入清理，按下及放開均重新核對身分、視窗 serial及原生按下回報。單頁30秒、不重送，OK 本身不算 Clear。
+0.5.68 已編譯測試及交付的 TIPS 修正另涵蓋戰鬥 scene1／phase29／子階段14：只接受本場原生 TIPS 定義的 `9669` OK，沿用實際按鈕區域；同 ID 的其他獎勵／確認視窗不納入。等待動畫與戰鬥輸入清理，按下及放開均重新核對身分、視窗 serial及原生按下回報。單頁30秒、不重送，OK 本身不算 Clear。
 
 日服 23.6.1／107553 的 [獨立 target](../targets/stage-23.6.1.json) 來源現含60個函式 guards，已交付0.5.67為52個；本批新增8個對應戰鬥通關／TIPS 建立與原生視窗生命週期。總清單另核對 handler 的專用捲動視窗、分類、原生列與 ALL／Stage 篩選。循環／重複／失效列不當作空清單或 Clear。來源依據見 [原有研究](../research/stage-progression-20261128.json)、[總清單補充](../research/stage-progression-followup-20261128.json)、[挑戰入場補充](../research/stage-entry-20261129.json)及 [TIPS 補充](../research/stage-clear-tips-20261129.json)。按鈕動畫、網路延遲與首次通關額外視窗仍需手機驗證，IDA 靜態分析及模擬記憶體不能證明這些流程已成功。
 
 ## 驗證狀態與手機待驗
 
-0.5.66 的 [總清單／套隊 session](../tests/stage_progression_followup_tests.inc)、[原生清單與直接 Stage 子關卡](../tests/stage_parent_native_fixtures.inc)、[真正套隊交易成功紀錄](../tests/battle_entry_receipt_tests.inc)及 Stage 專項 GUI 已由 [CI 205](https://github.com/hugotang/padcheaper/actions/runs/46160535795) 執行通過；完整原生／OrbSession 套件亦通過。新增 [挑戰實際版面案例](../tests/stage_entry_native_fixtures.inc)與 session 暫候／逾時案例已由 [CI 206](https://github.com/hugotang/padcheaper/actions/runs/46165823115) 執行通過，既有完整非 UI 套件亦通過。手機已觀察到一次總清單至潛入確認；其餘仍須驗證跨兩個地城、套隊、變身開場、ALL／Stage 篩選、停止／返回與首次獎勵。
+本版 [TIPS 原生案例](../tests/stage_clear_tips_native_fixtures.inc)及 [TIPS session 案例](../tests/stage_clear_tips_session_tests.inc)已由 [CI 208](https://github.com/hugotang/padcheaper/actions/runs/46171767471) 執行通過，完整非 UI 套件及 iPhoneOS 編譯／簽章亦通過。CI207 首輪因測試 phase 編碼未使用實際 key2 而失敗；修正 fixture 後重新完整驗證，原生一致性條件未放寬。本版沒有 UI 變更，網頁與 GUI 略過。手機仍須確認 TIPS OK 後的結算、Clear 更新及下一關，並驗手動停止不續點。
+
+0.5.66 的 [總清單／套隊 session](../tests/stage_progression_followup_tests.inc)、[原生清單與直接 Stage 子關卡](../tests/stage_parent_native_fixtures.inc)、[真正套隊交易成功紀錄](../tests/battle_entry_receipt_tests.inc)及 Stage 專項 GUI 已由 [CI 205](https://github.com/hugotang/padcheaper/actions/runs/46160535795) 執行通過；完整原生／OrbSession 套件亦通過。新增 [挑戰實際版面案例](../tests/stage_entry_native_fixtures.inc)與 session 暫候／逾時案例已由 [CI 206](https://github.com/hugotang/padcheaper/actions/runs/46165823115) 執行通過，既有完整非 UI 套件亦通過。後續0.5.67手機回報已觀察到一次總清單、挑戰、套隊、Auto至CLEAR；跨兩個地城、每場套隊及變身開場、ALL／Stage 篩選、停止／返回與首次獎勵仍須驗證。
 
 下列是 0.5.65 當時來源的歷史驗證範圍，不涵蓋本批修改：
 

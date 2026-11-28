@@ -1,15 +1,15 @@
 {
   "schema": 1,
   "date": "2026-11-29",
-  "status": "build-verification-in-progress",
+  "status": "build-verified-delivered-device-pending",
   "base_commit": "466875a586638f94835069c0fc52dee2cfe68faa",
   "base_release": "0.5.67-orbs",
   "target_id": "jp.gungho.pad-ios-23.6.1-107553",
   "executable_sha256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
-  "compiled": false,
-  "test_suites_executed": false,
-  "ci_dispatched": false,
-  "packaged": false,
+  "compiled": true,
+  "test_suites_executed": true,
+  "ci_dispatched": true,
+  "packaged": true,
   "device_tested": false,
   "method": "Read-only IDA decompilation of the current 23.6.1 binary, original instruction fingerprints, supplied device diagnostic and screenshot. No native handler calls or device input were performed.",
   "user_evidence": {
@@ -92,7 +92,7 @@
     "Expose nativeBattleKnown/nativeBattlePhase/nativeBattleResult/nativeClearTips/clearTipsTapped in diagnostics and retain the successful TIPS submission in history."
   ],
   "authored_regressions": {
-    "status": "written-not-executed",
+    "status": "executed-passed",
     "files": [
       "ios/tests/stage_clear_tips_native_fixtures.inc",
       "ios/tests/stage_clear_tips_session_tests.inc"
@@ -107,8 +107,10 @@
     ]
   },
   "pending_verification": [
-    "Authorized current release: Stage native/session, existing non-UI regression suites, sanitizer and iPhoneOS compile/signature. No overlay controls/layout changed; ui_tests=none.",
-    "Device: same Stage path through Challenge, applied team, Auto, CLEAR/TIPS OK, results, refreshed Clear and next floor; test animation/network delay and manual Stop."
+    "Device confirm CLEAR to TIPS OK to results to fresh Clear to next floor on the original Stage path, including animation/network delay and manual Stop",
+    "Device same-filter progression across two dungeons, fresh applied teams and required opening/transform",
+    "Device native return/result/rank-up/first-clear pages, Stop, stamina and BOX exhaustion, background interruption",
+    "Device skill effects, cooldown/haste, spinner timing, damage, healing, survival and full clear"
   ],
   "privacy": "Only necessary workflow facts and attachment digests are recorded; no raw private log, account IDs or container paths are copied.",
   "static_checks": {
@@ -145,11 +147,6 @@
     "authored_includes_wired": true,
     "log_sha256": "29b0c93a052b2c671855f27fd99f40e66cfdc8eef6c7d69c9e06569181e1a5f6"
   },
-  "verification_in_progress": {
-    "version": "0.5.68-orbs",
-    "ui_scope": "none",
-    "device_verified": false
-  },
   "build_findings": [
     {
       "ci": 207,
@@ -159,7 +156,48 @@
       "conclusion": "failure",
       "finding": "Stage session passed; TIPS native fixtures failed because zero-key phase encoding disagreed with key2, which aliases seeded player42. No dylib built.",
       "correction": "Fixture now encodes using actual key1/key2; production capture/guards unchanged. Portable real-decoder check reproduced old rejection, accepted corrected phase29 and retained disagreement rejection.",
-      "full_ci_retest": "pending"
+      "full_ci_retest": {
+        "number": 208,
+        "url": "https://github.com/hugotang/padcheaper/actions/runs/46171767471",
+        "attempt": 1,
+        "conclusion": "success",
+        "commit": "1839c01fd97e9e1de363ca37aed201b02b79bb4b"
+      }
     }
-  ]
+  ],
+  "verification": {
+    "status": "build-verified-delivered-device-pending",
+    "version": "0.5.68-orbs",
+    "commit": "1839c01fd97e9e1de363ca37aed201b02b79bb4b",
+    "ci": {
+      "number": 208,
+      "attempt": 1,
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46171767471",
+      "conclusion": "success",
+      "steps": {
+        "Set up job": "success",
+        "Checkout": "success",
+        "Show iOS SDK toolchain": "success",
+        "Validate target and run protocol tests": "success",
+        "Compile arm64 iPhoneOS dylib": "success",
+        "Record selected UI coverage": "success",
+        "Preserve Coral search acceptance results": "success",
+        "Verify editor save and mobile interactions": "skipped",
+        "Upload editor browser diagnostics": "skipped",
+        "Inspect Mach-O and signature": "success",
+        "Upload dylib and installation notes": "success",
+        "Verify floating GUI in iOS Simulator": "skipped",
+        "Upload GUI probe diagnostics": "skipped",
+        "Build summary": "success",
+        "Post Checkout": "success",
+        "Complete job": "success"
+      },
+      "logSHA256": "3a788731f2bf341c052aa44732e376019f22db1a09751a5fdd6a9235c6db1b08"
+    },
+    "receipt": "verification-0.5.68.json",
+    "ui_scope": "none",
+    "gui": "skipped",
+    "browser": "skipped",
+    "device_verified": false
+  }
 }

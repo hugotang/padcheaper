@@ -1,5 +1,14 @@
 # 分批開發與待驗證清單
 
+## 2026-11-29 0.5.68：通關 TIPS OK，編譯測試及交付完成
+
+- [CI 208](https://github.com/hugotang/padcheaper/actions/runs/46171767471)、attempt 1 在 `1839c01fd97e9e1de363ca37aed201b02b79bb4b` 通過完整非 UI 原生／Stage／BattleSession／OrbSession、求解器、ASan/UBSan、arm64 iPhoneOS 編譯及簽章。
+- 新增 TIPS 原生及 session 案例已執行通過：確切 phase29／子階段14、原生按鈕、動畫／輸入清理等待、關閉但保留的視窗、回收序號／身分變更、原生按下確認、成對釋放、取消、逾時、不重送、輸入恢復、結算交接、新 Clear 及第二次獨立入場。60 個函式 guard 與原始 Mach-O 一致。
+- 沒有 overlay 控制或版面變更，採 `ui_tests=none`；網頁與 GUI 略過，不列為通過。來源、attempt、artifact 建立時間與 GitHub ZIP digest 均一致。
+- 歷史 Coral B4／B5 本次 macOS 各24/24，合計48路線／288色相，獨立重播核對通過；B5 共享800ms真正 Session 預覽回歸通過。Windows 求解器未重跑；本機7項版本 metadata及3項打包 coverage測試通過。
+- 已交付 `E:\ipa\PADCheaper-0.5.68-orbs` 及 ZIP，核對 368 項檔案雜湊、369 項 ZIP 內容及 16 個當前文件連結；見 [驗證收據](../research/verification-0.5.68.json)。0.5.67 交付未改寫。
+- 手機尚未驗證本版 TIPS 到下一關流程。0.5.67 log 已建立挑戰、套隊、Auto及CLEAR；本版須確認「CLEAR → TIPS OK → 結算 → Clear 更新 → 下一關」及手動停止不續點。模擬資料不證明手機計時、技能、傷害或通關。
+
 ## 2026-11-29 0.5.68：通關 TIPS OK，編譯測試中
 
 - 第一輪 [CI207](https://github.com/hugotang/padcheaper/actions/runs/46171427398) 的 Stage session 通過，TIPS 原生案例失敗而停止，未產出 dylib。原因是新 fixture 用零金鑰編碼 phase，但原生 key2 與已設為42的 player ID 共用欄位；已修正 fixture 依實際金鑰編碼，保留原生一致性檢查與失敗紀錄，待重跑完整 CI。

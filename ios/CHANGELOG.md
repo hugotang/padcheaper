@@ -1,10 +1,10 @@
 # PADCheaper iOS 版本紀錄
 
-## 0.5.68-orbs（2026-11-29，編譯測試中）
+## 0.5.68-orbs（2026-11-29，非 UI CI 通過並交付）
 
 - 補上戰鬥內通關 TIPS 的原生 OK，避免推進一直等待尚未發生的離場；只處理本次單人入場的確切 TIPS 視窗。
 - 等待動畫與輸入清理，每場只按一次；視窗／身分改變或手動停止撤銷。仍須結算及新 Clear 才能進下一關，診斷新增戰鬥階段及 TIPS 狀態。
-- 本版執行完整非 UI 回歸、sanitizer、iPhoneOS 編譯／簽章；沒有 UI 變更，網頁與 GUI 略過。詳見 [版本說明](docs/release-0.5.68.md)。
+- [CI 208](https://github.com/hugotang/padcheaper/actions/runs/46171767471) 完整非 UI 回歸、sanitizer、iPhoneOS 編譯／簽章通過並交付；沒有 UI 變更，網頁與 GUI 略過。手機 TIPS 至下一關流程待驗。詳見 [版本說明](docs/release-0.5.68.md)。
 
 ## 0.5.67-orbs（2026-11-29，非 UI CI 通過並交付）
 
