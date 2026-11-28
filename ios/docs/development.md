@@ -2,6 +2,7 @@
 
 ## 2026-11-28 0.5.65：求解器與未通關推進編譯測試中
 
+- CI203 的求解器／ASan/UBSan、真正 OrbSession（含三次 B5 共享 800ms 預覽與 Stage 策略橋接）及 Stage session 通過；原生 Stage 測試的 `Rect` helper 與 Apple SDK `MacTypes.h` 型別重名而編譯失敗。已改為 `StageTestRectangle`，並把同樣的 Stage 案例移到長時間求解器／Session 之前，測試內容及旗標未放寬。完整失敗日誌及兩份 artifact 已保存；修正後須重新完整 CI，當次失敗不能當作建置成功。
 - 使用者明確要求「編譯測試」，合併下方求解器優化與單人未通關推進，版本升為 0.5.65-orbs。
 - 執行 Windows 可攜回歸及歷史 B4／B5，再以手動 CI 執行原生／Profiles／Session、Stage、sanitizer、iPhoneOS 建置／簽章、瀏覽器與四份 iPhone GUI。新 B5 需通過原限額求路及共享 800ms 預覽門檻。
 - 本節記錄開始驗證，尚非成功收據；全數通過後才建立新的 E:\ipa 交付。真機入場／結算、連續兩關、技能、時間及通關仍待驗證。

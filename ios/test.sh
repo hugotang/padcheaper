@@ -64,6 +64,20 @@ done
     "$build_dir/PHOrbModel.o" "$build_dir/PHBattleModel.o" "$build_dir/PHInputModel.o" \
     -framework Foundation -framework CoreFoundation -o "$build_dir/orb-profiles-tests"
 "$build_dir/orb-profiles-tests"
+# Keep the new navigation compilation and fixtures ahead of the longer
+# solver/Session matrix so SDK or native-bridge failures surface promptly.
+"$clang_path" -isysroot "$sdk_path" -std=c++17 -fobjc-arc -fblocks -fexceptions \
+    -Wall -Wextra -Werror -Wno-unused-parameter -Iios/src -Iios/generated \
+    ios/src/PHStageSession.mm ios/tests/stage_session_tests.mm \
+    "$build_dir/PHOrbProfiles.o" "$build_dir/PHOrbPlanning.o" "$build_dir/PHOrbRules.o" "$build_dir/PHOrbEight.o" \
+    "$build_dir/PHFormationModel.o" "$build_dir/PHBattlePreset.o" "$build_dir/PHOrbModel.o" \
+    "$build_dir/PHBattleModel.o" "$build_dir/PHInputModel.o" -lc++ -framework Foundation -framework CoreFoundation -o "$build_dir/stage-session-tests"
+"$build_dir/stage-session-tests"
+"$clang_path" -isysroot "$sdk_path" -std=c++17 -fobjc-arc -fblocks -fexceptions \
+    -Wall -Wextra -Werror -Wno-unused-parameter -Wno-unused-const-variable -Iios/src -Iios/generated \
+    ios/tests/stage_native_tests.mm "$build_dir/PHInputModel.o" \
+    -lc++ -framework Foundation -framework CoreFoundation -o "$build_dir/stage-native-tests"
+"$build_dir/stage-native-tests"
 "$clang_path" -isysroot "$sdk_path" -std=c++17 -O2 -Wall -Wextra -Werror -Iios/src \
     -c ios/src/PHOrbSolver.cpp -o "$build_dir/PHOrbSolver.o"
 "$clang_path" -isysroot "$sdk_path" -std=c++17 -O2 -Wall -Wextra -Werror -Iios/src \
@@ -142,18 +156,6 @@ done
     ios/src/PHOrbSession.mm ios/tests/orb_session_tests.mm "$build_dir/PHOrbDungeonReport.o" "$build_dir/PHOrbPlanning.o" "$build_dir/PHOrbRules.o" "$build_dir/PHOrbProfiles.o" "$build_dir/PHOrbEight.o" "$build_dir/PHFormationModel.o" "$build_dir/PHBattlePreset.o" "$build_dir/PHOrbSolver.o" "$build_dir/PHOrbModel.o" \
     "$build_dir/PHBattleModel.o" "$build_dir/PHInputModel.o" -lc++ -framework Foundation -framework CoreFoundation -o "$build_dir/orb-session-tests"
 "$build_dir/orb-session-tests"
-"$clang_path" -isysroot "$sdk_path" -std=c++17 -fobjc-arc -fblocks -fexceptions \
-    -Wall -Wextra -Werror -Wno-unused-parameter -Iios/src -Iios/generated \
-    ios/src/PHStageSession.mm ios/tests/stage_session_tests.mm \
-    "$build_dir/PHOrbProfiles.o" "$build_dir/PHOrbPlanning.o" "$build_dir/PHOrbRules.o" "$build_dir/PHOrbEight.o" \
-    "$build_dir/PHFormationModel.o" "$build_dir/PHBattlePreset.o" "$build_dir/PHOrbModel.o" \
-    "$build_dir/PHBattleModel.o" "$build_dir/PHInputModel.o" -lc++ -framework Foundation -framework CoreFoundation -o "$build_dir/stage-session-tests"
-"$build_dir/stage-session-tests"
-"$clang_path" -isysroot "$sdk_path" -std=c++17 -fobjc-arc -fblocks -fexceptions \
-    -Wall -Wextra -Werror -Wno-unused-parameter -Wno-unused-const-variable -Iios/src -Iios/generated \
-    ios/tests/stage_native_tests.mm "$build_dir/PHInputModel.o" \
-    -lc++ -framework Foundation -framework CoreFoundation -o "$build_dir/stage-native-tests"
-"$build_dir/stage-native-tests"
 "$clang_path" -isysroot "$sdk_path" -std=gnu11 -fobjc-arc -fblocks -Wall -Wextra -Werror -Iios/src -Iios/generated \
     ios/tests/orb_planning_tests.m "$build_dir/PHOrbPlanning.o" "$build_dir/PHOrbModel.o" \
     "$build_dir/PHBattleModel.o" "$build_dir/PHInputModel.o" -framework Foundation -framework CoreFoundation -o "$build_dir/orb-planning-tests"

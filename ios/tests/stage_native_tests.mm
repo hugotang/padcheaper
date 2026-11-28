@@ -42,7 +42,7 @@ static int Cost(uintptr_t save,uintptr_t parent,uintptr_t floor) {
     ++costs; Check(save==Header+PHSaveRVA+0x8f80,"effective stamina getter receives native save subobject");
     return 10;
 }
-static int Rect(uintptr_t window,uintptr_t part,int16_t *rect,int margin) {
+static int StageTestRectangle(uintptr_t window,uintptr_t part,int16_t *rect,int margin) {
     if (invisible) return 0;
     int16_t bounds[]={48,400,540,80}; std::memcpy(rect,bounds,sizeof(bounds)); return 1;
 }
@@ -53,7 +53,7 @@ static PHBattleFrame Frame() {
 static void Seed() {
     for (auto *v : {&guest,&menu,&objects,&input}) std::fill(v->begin(),v->end(),0);
     writes=scrolls=costs=0; failWrite=invisible=changeDeckOnTransform=false; codeValid=true;
-    StageTestCalls={Cost,Rect,Scroll};
+    StageTestCalls={Cost,StageTestRectangle,Scroll};
     const uintptr_t save=Header+PHSaveRVA, parent=save+PHStageParentsOffset;
     Put<uint32_t>(save+PHPlayerIDOffset,42); Put<uint16_t>(save+PHMaxDecksOffset,1);
     Put<uint32_t>(save+PHStageOwnHelperOffset,7001); Put<uint16_t>(save+PHStageStaminaOffset,100);
