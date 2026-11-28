@@ -1,7 +1,11 @@
 // phase29/subphase14 has not left scene1. Native creates the exact TIPS
 // definition with a cWP_BUTTON9669; other dialogs reuse this action ID.
 static void StageClearPhase(uint32_t phase) {
-    const uint32_t raw[]={((phase<<5)|(phase>>27))^0x766cfc6du,0,phase,phase};
+    // Key2 aliases the seeded player ID; this fixture does not use zero keys.
+    uint32_t key1=0, key2=0;
+    std::memcpy(&key1,reinterpret_cast<void *>(Header+PHBattleKey1RVA),sizeof(key1));
+    std::memcpy(&key2,reinterpret_cast<void *>(Header+PHBattleKey2RVA),sizeof(key2));
+    const uint32_t raw[]={((phase<<5)|(phase>>27))^0x766cfc6du,0,phase^key1^key2,phase};
     std::memcpy(reinterpret_cast<void *>(Menu+PHBattlePhaseOffset),raw,sizeof(raw));
 }
 static void StageClearTipsSeed() {

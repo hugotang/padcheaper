@@ -2,6 +2,7 @@
 
 ## 2026-11-29 0.5.68：通關 TIPS OK，編譯測試中
 
+- 第一輪 [CI207](https://github.com/hugotang/padcheaper/actions/runs/46171427398) 的 Stage session 通過，TIPS 原生案例失敗而停止，未產出 dylib。原因是新 fixture 用零金鑰編碼 phase，但原生 key2 與已設為42的 player ID 共用欄位；已修正 fixture 依實際金鑰編碼，保留原生一致性檢查與失敗紀錄，待重跑完整 CI。
 - 使用者明確要求「編譯測試」，將下方 TIPS 修正升為 0.5.68-orbs。執行完整非 UI 原生／Stage／Session、求解器、ASan/UBSan 及 iPhoneOS 編譯／簽章；通過後交付新的版本目錄。
 - 本批沒有 overlay 控制或版面變更，手動 CI 使用 `ui_tests=none`；網頁與 GUI 略過，不列為通過。0.5.67 交付保持原樣。
 - 手機仍須驗證「CLEAR → TIPS OK → 結算 → Clear 更新 → 下一關」及手動停止不續點；下方來源階段的未驗狀態保留為歷史紀錄。

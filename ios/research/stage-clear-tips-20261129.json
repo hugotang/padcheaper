@@ -149,5 +149,17 @@
     "version": "0.5.68-orbs",
     "ui_scope": "none",
     "device_verified": false
-  }
+  },
+  "build_findings": [
+    {
+      "ci": 207,
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46171427398",
+      "attempt": 1,
+      "commit": "28cc01f027f22613c4bbfe7adaebfe7c174543a1",
+      "conclusion": "failure",
+      "finding": "Stage session passed; TIPS native fixtures failed because zero-key phase encoding disagreed with key2, which aliases seeded player42. No dylib built.",
+      "correction": "Fixture now encodes using actual key1/key2; production capture/guards unchanged. Portable real-decoder check reproduced old rejection, accepted corrected phase29 and retained disagreement rejection.",
+      "full_ci_retest": "pending"
+    }
+  ]
 }
