@@ -2295,7 +2295,8 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
     }
     [PHProbeGeometry addObject:@{@"attempt":@(self.landscapeAttempts), @"appState":@(UIApplication.sharedApplication.applicationState),
         @"sceneState":@(scene.activationState), @"windows":windows}];
-    if (UIApplication.sharedApplication.applicationState == UIApplicationStateActive &&
+    if (CGRectGetWidth(self.window.bounds) <= CGRectGetHeight(self.window.bounds) &&
+        UIApplication.sharedApplication.applicationState == UIApplicationStateActive &&
         scene.activationState == UISceneActivationStateForegroundActive && !transitioning) {
         [scene requestGeometryUpdateWithPreferences:
          [[UIWindowSceneGeometryPreferencesIOS alloc] initWithInterfaceOrientations:UIInterfaceOrientationMaskLandscapeLeft]
@@ -2336,23 +2337,50 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
         [overlay.rootViewController setValue:@NO forKey:@"expanded"];
         [overlay.rootViewController setValue:@NO forKey:@"shortcutsCollapsed"];
         [overlay.rootViewController updateWithSnapshot:floatingState];
-        PHProbeFloatingLayout(overlay);
-        PHProbeRender(self.window, overlay, @"orb-shortcuts-landscape");
-        UIButton *once = (UIButton *)PHProbeFind(overlay, @"padcheaper.orbsOnceShortcut");
-        CGPoint oldCenter = [once convertPoint:CGPointMake(CGRectGetMidX(once.bounds), CGRectGetMidY(once.bounds)) toView:overlay];
-        [(UIButton *)PHProbeFind(overlay, @"padcheaper.collapseShortcuts") sendActionsForControlEvents:UIControlEventTouchUpInside];
-        PHProbeCheck(floatingActions == 0 && once.hidden && [overlay hitTest:oldCenter withEvent:nil] == nil &&
-            !PHProbeFind(overlay, @"padcheaper.bubble").hidden && self.window.isKeyWindow,
-            @"Landscape collapse passes through unused space and retains guest focus");
-        PHProbeRender(self.window, overlay, @"orb-folded-landscape");
-        [overlay.rootViewController setValue:originalSnapshot forKey:@"snapshot"];
-        [overlay.rootViewController setValue:originalAction forKey:@"action"];
-        [overlay.rootViewController setValue:originalExpanded forKey:@"expanded"];
-        [overlay.rootViewController setValue:originalCollapsed forKey:@"shortcutsCollapsed"];
-        [overlay.rootViewController updateWithSnapshot:originalSnapshot()];
-        [overlay.rootViewController.view setNeedsLayout]; [overlay.rootViewController.view layoutIfNeeded];
-        PHProbeReport(@"landscape");
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 6 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ PHProbeReport(@"done"); });
+        // Window bounds can become landscape before UIKit finishes rotating
+        // its view hierarchy and restores hit testing. CI201 reached that
+        // intermediate state after a geometry timeout. Wait finitely for a
+        // real enabled target, then retain every position/hit assertion below.
+        // Never force interaction on or turn a persistent nil hit into a pass.
+        __block NSUInteger interactionPolls = 0;
+        NSArray *steps = @[PHProbeStep(@"landscape-interaction-settled", ^BOOL{
+            [overlay layoutIfNeeded];
+            UIViewController *root = overlay.rootViewController;
+            UIView *bubble = PHProbeFind(overlay, @"padcheaper.bubble");
+            CGPoint center = [bubble convertPoint:CGPointMake(CGRectGetMidX(bubble.bounds), CGRectGetMidY(bubble.bounds)) toView:overlay];
+            UIView *hit = [overlay hitTest:center withEvent:nil];
+            BOOL ready = bubble && !bubble.hidden && overlay.userInteractionEnabled && root.view.userInteractionEnabled &&
+                !root.transitionCoordinator && !self.window.rootViewController.transitionCoordinator &&
+                CGRectGetWidth(root.view.bounds) > CGRectGetHeight(root.view.bounds) &&
+                (hit == bubble || [hit isDescendantOfView:bubble]);
+            if (!interactionPolls || ready || interactionPolls % 10 == 0)
+                [PHProbeGeometry addObject:@{@"interactionPoll":@(interactionPolls),@"ready":@(ready),
+                    @"windowBounds":NSStringFromCGRect(overlay.bounds),@"rootBounds":NSStringFromCGRect(root.view.bounds),
+                    @"windowInteraction":@(overlay.userInteractionEnabled),@"rootInteraction":@(root.view.userInteractionEnabled),
+                    @"transition":@(root.transitionCoordinator != nil),
+                    @"hit":hit.accessibilityIdentifier ?: NSStringFromClass(hit.class) ?: @"nil"}];
+            ++interactionPolls;
+            return ready;
+        }, ^{
+            PHProbeFloatingLayout(overlay);
+            PHProbeRender(self.window, overlay, @"orb-shortcuts-landscape");
+            UIButton *once = (UIButton *)PHProbeFind(overlay, @"padcheaper.orbsOnceShortcut");
+            CGPoint oldCenter = [once convertPoint:CGPointMake(CGRectGetMidX(once.bounds), CGRectGetMidY(once.bounds)) toView:overlay];
+            [(UIButton *)PHProbeFind(overlay, @"padcheaper.collapseShortcuts") sendActionsForControlEvents:UIControlEventTouchUpInside];
+            PHProbeCheck(floatingActions == 0 && once.hidden && [overlay hitTest:oldCenter withEvent:nil] == nil &&
+                !PHProbeFind(overlay, @"padcheaper.bubble").hidden && self.window.isKeyWindow,
+                @"Landscape collapse passes through unused space and retains guest focus");
+            PHProbeRender(self.window, overlay, @"orb-folded-landscape");
+            [overlay.rootViewController setValue:originalSnapshot forKey:@"snapshot"];
+            [overlay.rootViewController setValue:originalAction forKey:@"action"];
+            [overlay.rootViewController setValue:originalExpanded forKey:@"expanded"];
+            [overlay.rootViewController setValue:originalCollapsed forKey:@"shortcutsCollapsed"];
+            [overlay.rootViewController updateWithSnapshot:originalSnapshot()];
+            [overlay.rootViewController.view setNeedsLayout]; [overlay.rootViewController.view layoutIfNeeded];
+            PHProbeReport(@"landscape");
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 6 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ PHProbeReport(@"done"); });
+        })];
+        PHProbeRunSteps(steps, 0, NSProcessInfo.processInfo.systemUptime + 10, self.window, overlay);
     });
 }
 @end
