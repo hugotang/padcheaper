@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "checkedOn": "2026-11-28",
-  "status": "0.5.64-authorized-build-in-progress",
+  "status": "0.5.64-ci-build-verified-delivered-device-pending",
   "target": "jp.gungho.pad-ios-23.6.1-107553",
   "minimumRuntime": "recommended r2 requires 0.5.64-orbs minimumTotalCombo support; duo r1 requires 0.5.63 or newer.",
   "source": {
@@ -16,28 +16,18 @@
   },
   "change": "Recommended r2 replaces fixed actual Combo 7 with native-proven minimumTotalCombo 15. Formation, nine-step opening and rotation unchanged; duo r1 unchanged.",
   "staticChecksPassed": true,
-  "testsAuthoredNotExecuted": [
-    "Profiles/config import-export and strict total Combo integer validation",
-    "Dynamic total Combo proof including sources, debits, stronger goals and unknown evidence",
-    "Recorded Maomao board route with full independent column/four goals",
-    "Complete recommended r2 nine-step opening, recorded board and synthetic bonus scenarios",
-    "Manual preview/once dedicated reads and evidence revocation before touch and while held",
-    "GUI atomic storage failure/success and quality/absorption preference preservation"
-  ],
-  "nativeParserExecuted": false,
-  "sessionTestsExecuted": false,
-  "runtimeSuitesRun": false,
+  "nativeParserExecuted": true,
+  "sessionTestsExecuted": true,
+  "runtimeSuitesRun": true,
   "browserTestsExecuted": true,
   "solverExecuted": true,
-  "objectiveCCompiled": false,
-  "compiled": false,
-  "ciDispatched": false,
-  "packaged": false,
+  "objectiveCCompiled": true,
+  "compiled": true,
+  "ciDispatched": true,
+  "packaged": true,
   "deviceVerified": false,
   "pendingVerification": [
-    "Complete authorized native/Profiles/Session, sanitizer, iPhoneOS build/signature and four GUI gates",
-    "Deliver 0.5.64 before importing recommended r2",
-    "Verify native badge/leader/skill effects, cooldown/haste, damage, healing, survival and clear on device"
+    "Actual native badge/leader/skill effects, cooldown/haste, damage, healing, survival and clear on device"
   ],
   "priorResultsScope": "historicalR1 records the delivered 0.5.63 build and original r1 files only. Its success flags and source hashes do not validate current r2.",
   "historicalR1": {
@@ -525,6 +515,72 @@
     {
       "path": "ios/templates/maomao-gamewith-584352/recommended.formation-share.txt",
       "sha256": "c33ce2226f9adb8b14774282b9a0aca79a0ece6e2880cfb8e04698e331f3e004"
+    },
+    {
+      "path": "ios/templates/maomao-gamewith-584352/recommended.formation.json",
+      "sha256": "793a3582f05d158dbd14943bb42673585c06f8857a53108ed0a9a5e6bf6ea693"
+    },
+    {
+      "path": "ios/templates/maomao-gamewith-584352/recommended.post-opening.json",
+      "sha256": "3d0dba20f48805e12e10f40622c70813f90f9c156a7ebb9af3fa1c229843ebe5"
+    },
+    {
+      "path": "ios/templates/maomao-gamewith-584352/recommended.team-plan.json",
+      "sha256": "54a2d745939c64517a6a7b63d8dc339e285c30ff59322ea889effac8fc56bc8a"
+    },
+    {
+      "path": "ios/templates/maomao-gamewith-584352/strategy.reference.json",
+      "sha256": "e795007932b1cd4b4b3168567f22f2c3a4fe263a65deae5bef2d39f11e1a405c"
+    }
+  ],
+  "verifiedBuild": {
+    "version": "0.5.64-orbs",
+    "commit": "14b7d3fbfb0e00ec714207ff0d96118fdd724231",
+    "ci": {
+      "number": 202,
+      "attempt": 1,
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46124349352",
+      "conclusion": "success",
+      "steps": {
+        "Set up job": "success",
+        "Checkout": "success",
+        "Show iOS SDK toolchain": "success",
+        "Validate target and run protocol tests": "success",
+        "Compile arm64 iPhoneOS dylib": "success",
+        "Preserve Coral search acceptance results": "success",
+        "Verify editor save and mobile interactions": "success",
+        "Upload editor browser diagnostics": "success",
+        "Inspect Mach-O and signature": "success",
+        "Upload dylib and installation notes": "success",
+        "Verify floating GUI in iOS Simulator": "success",
+        "Upload GUI probe diagnostics": "success",
+        "Build summary": "success",
+        "Post Checkout": "success",
+        "Complete job": "success"
+      },
+      "logSHA256": "e6e163facf17cc130cc081891308aae2ca6a29b2e4a23c867c45043dfac3131e"
+    }
+  },
+  "testsExecuted": [
+    "Profiles/config import-export and strict total Combo integer validation",
+    "Dynamic total Combo proof including sources, debits, stronger goals and unknown evidence",
+    "Recorded Maomao board route with full independent column/four goals",
+    "Complete recommended r2 nine-step opening, recorded board and synthetic bonus scenarios",
+    "Manual preview/once dedicated reads and evidence revocation before touch and while held",
+    "GUI atomic storage failure/success and quality/absorption preference preservation"
+  ],
+  "templateFiles": [
+    {
+      "path": "ios/templates/maomao-gamewith-584352/duo.formation.json",
+      "sha256": "ab3574ea82c4eee98388317b7e7fa6f58ade1fe0fb872a433440545a25b2b7ba"
+    },
+    {
+      "path": "ios/templates/maomao-gamewith-584352/duo.post-opening.json",
+      "sha256": "18072ce21747b62e5750759811cea0ae3ddf30a02fa7dfbe00926227f1f32afa"
+    },
+    {
+      "path": "ios/templates/maomao-gamewith-584352/duo.team-plan.json",
+      "sha256": "d4adc1b2b9eb98110ee0bfa1c28cad360eed70f936f93d828e08273f86a0fb9e"
     },
     {
       "path": "ios/templates/maomao-gamewith-584352/recommended.formation.json",

@@ -2,14 +2,14 @@
 
 來源：[GameWith 猫猫模板](https://xn--0ck4aw2h.gamewith.jp/article/show/584352)，2026-11-28 核對；文章更新時間為 2026-11-27 18:41 JST。這是通用隊伍攻略，沒有指定地下城或逐層技能表。
 
-**主推薦已更新為 r2，需下一個支援 `minimumTotalCombo` 的引擎；目前交付的 0.5.63 不能匯入 r2。這批只有來源修改，尚未編譯測試。** 另一隊 duo r1 維持 0.5.63 以上，使用既有 `pure_column`、`boardSize`／`excludeLeftColumn`、`requireReceipt`。單獨編隊 JSON／分享連結沿用既有格式。CI 200 的通過只涵蓋先前 r1，驗證狀態見 [validation.json](validation.json)。
+**主推薦 r2 需要 0.5.64-orbs，完整編譯測試與 CI 202 已通過並交付；0.5.63 不能匯入 r2。** 另一隊 duo r1 維持 0.5.63 以上相容。真機技能效果與完整通關仍待驗，見 [validation.json](validation.json)。
 
 | 隊伍 | 完整開場＋循環 | 單獨編隊 | 手動開場後的普通策略 |
 |---|---|---|---|
 | 主推薦：猫猫 × ノスフェラード | [recommended.team-plan.json](recommended.team-plan.json) | [recommended.formation.json](recommended.formation.json)／[分享連結](recommended.formation-share.txt) | [recommended.post-opening.json](recommended.post-opening.json) |
 | 另一隊：猫猫 × 猫猫＆壬氏 | [duo.team-plan.json](duo.team-plan.json) | [duo.formation.json](duo.formation.json)／[分享連結](duo.formation-share.txt) | [duo.post-opening.json](duo.post-opening.json) |
 
-新版引擎交付後，在「自動轉珠 → 隊伍／關卡策略」匯入所選完整 plan，驗證、預覽、儲存並選用。準備六格初始編隊，在自行開始的新單人戰鬥、尚未施放技能或轉珠時開始 Auto。完整 plan 同時保存編隊和策略；單獨編隊則在「組隊 → 管理 → 匯入」使用。匯入本身不開始戰鬥或 Auto。
+安裝 0.5.64 引擎並確認診斷版本後，在「自動轉珠 → 隊伍／關卡策略」匯入所選完整 plan，驗證、預覽、儲存並選用。準備六格初始編隊，在自行開始的新單人戰鬥、尚未施放技能或轉珠時開始 Auto。完整 plan 同時保存編隊和策略；單獨編隊則在「組隊 → 管理 → 匯入」使用。匯入本身不開始戰鬥或 Auto。
 
 主推薦新 ID 為 `maomao-gw584352-recommended-r2`；手動開場版為 `maomao-gw584352-recommended-post-r2`。更換引擎不會更新已儲存的 r1，須再匯入並選用 r2；新檔保留九步開場、編隊與循環技能。
 
