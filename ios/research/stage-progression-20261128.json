@@ -1,0 +1,150 @@
+{
+  "schema": 1,
+  "target_id": "jp.gungho.pad-ios-23.6.1-107553",
+  "inspected_on": "2026-11-28",
+  "status": "source-reviewed-tests-authored-build-and-device-pending",
+  "device_verified": false,
+  "binary": {
+    "uuid": "38A9F704-C562-3BDD-B510-2112DAC084B0",
+    "sha256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
+    "image_base": "0x100000000"
+  },
+  "method": "Read-only IDA decompilation and original 64-byte function fingerprints. No runtime requests or device interactions were performed for this batch.",
+  "scope": {
+    "start": "Explicit Start on the current native normal/technical floor list",
+    "categories": [
+      0,
+      2
+    ],
+    "same_dungeon_only": true,
+    "native_deck_and_saved_own_helper": true,
+    "entry_team_replacement": false,
+    "multiplayer": false,
+    "entry_retries": false,
+    "refill_sell_continue": false
+  },
+  "native_evidence": [
+    {
+      "va": "0x10035f6dc",
+      "finding": "MENU_STAGE actions 9625/9626 select normal category 0 or technical category 2; this is a category menu, not a separate dungeon progression target."
+    },
+    {
+      "va": "0x10023ac98",
+      "finding": "Parent lookup uses save+7182740 buckets[512], ID at parent+30, next u32 at+20, parent stride84 and count at save+0xc761a0. Reader rejects missing/cyclic hash rather than invoke native rebuilding fallback."
+    },
+    {
+      "va": "0x10023af70",
+      "finding": "Child table starts save+8561044, stride220, IDs at+18; parent+36 count and+38 first index define canonical order."
+    },
+    {
+      "va": "0x1002a273c",
+      "finding": "Native floor list filters availability, stores count at W+43070 and IDs at W+43072; visible actions 9626+index need not follow canonical or numeric ID order."
+    },
+    {
+      "va": "0x1002a0994",
+      "finding": "Floor action reads W+7713==20 and W+7756 category; floor+22 is playable. Uses current effective stamina and native entry/confirmation routing."
+    },
+    {
+      "va": "0x1002a36fc",
+      "finding": "Native route may show stamina/confirmation, helper selection or helperless entry. W+43600=0 on the helperless path."
+    },
+    {
+      "va": "0x1002cf1b0",
+      "finding": "Own helper action6192 selects current-deck saved helper. Missing saved helper opens editing. Select left portion; right edit icon at centre+192 must be avoided. Extra data+30776 modal and+30808 filter block."
+    },
+    {
+      "va": "0x1002e6cc4",
+      "finding": "Entry action16390 is normal native challenge. Verify W+43600 own player and W+43912 saved instance; handler+776 modal and W+7778 bit2 block. Optional boosted cost handler+700 may be stale."
+    },
+    {
+      "va": "0x100005cd4",
+      "finding": "Native effective stamina includes parent/floor first-clear and live event discounts. Reads event buckets save+13071400 and table pointer save+0xc77c28, stride56,next signed16 at+48; reader bounds and cycle-checks before call."
+    },
+    {
+      "va": "0x100590b20",
+      "finding": "Native clock uses global header+0x2ab7650 and object+1062325/1062336/1062344. Validate mapped object and finite values before invoking effective stamina."
+    },
+    {
+      "va": "0x10023b13c",
+      "finding": "Clear hash at save+5723184 and 12-byte records save+5477424; bit2 at record+8. Shared reader preserves existing Music behavior, caps20480 and rejects cyclic/unreadable chains."
+    },
+    {
+      "va": "0x1004ca894",
+      "finding": "TESTMENU W+7644/7648 menu, W+3790 phase, W+3704 node+16 window/+24 handler. W+10128 modal, W+10184 detail and W+7908 input block protect navigation."
+    },
+    {
+      "va": "0x10038a2d0",
+      "finding": "Handler singleton initialization confirms floor/helper/entry objects and vtables used by capture."
+    },
+    {
+      "va": "0x1006192e4",
+      "finding": "Native clipped button rectangle uses part+24/+28 dimensions,+32/+36 absolute centre,+79 scroll bank; validate geometry and bank before call."
+    },
+    {
+      "va": "0x10061b160",
+      "finding": "Native list scroll takes window,bank,offset; callee0x10061b194 clamps to list bounds. Deferral does not reset coordinator timeout."
+    },
+    {
+      "va": "0x10045d86c",
+      "finding": "Main phase81 successful results. Reviewed acknowledgement subphases16/20/21/24/33/40/85/88 only. Rank summary window W+8264 action8193. Sell subphase81 is never tapped."
+    },
+    {
+      "va": "0x10045d6d8",
+      "finding": "Explicit Next uses save+0x8fb2 bit2, W+8194 Y; X is half viewport in native layout2, otherwise320. Animation readiness and item selection are checked."
+    },
+    {
+      "va": "0x100464520",
+      "finding": "Drop icons use up to6 columns, pitch12*(6-columns)+102, baseY570 or546, scroll W+10060. Nonexplicit bottom tap rejects icon collisions."
+    },
+    {
+      "va": "0x100466b18",
+      "finding": "Native result completion returns menu30 normally; parent+6==1 all-clear may return parent23(normal)/81(technical). Coordinator may complete there only after fresh bound Clear and no remaining uncleared records."
+    },
+    {
+      "va": "0x10044a7a8",
+      "finding": "Result entry hash at save+0x5c8732 is serialized by reads. Same32 bytes required before result taps. Retention through actual server/result UI is device-unverified."
+    },
+    {
+      "va": "0x100069cd0",
+      "finding": "Menu and result read the same manager frame bank at+1320. Private down/up manager follows existing Orb native input design, swaps only the global pointer during original drawFrame and restores in finally."
+    },
+    {
+      "va": "0x10045d1d8",
+      "finding": "Reward-member detail hit boxes are centred at Y680. Reject acknowledgement overlapping that row on short viewports."
+    }
+  ],
+  "limits": {
+    "max_floors": 256,
+    "max_parent_records": 16384,
+    "max_floor_records": 20480,
+    "max_clear_chain": 20480,
+    "max_event_chain": 32768,
+    "max_button_parts": 1024,
+    "observation_seconds": 0.2,
+    "transition_seconds": 60,
+    "battle_seconds": 1800,
+    "results_seconds": 180,
+    "result_page_seconds": 30
+  },
+  "guard_manifest": "ios/targets/stage-23.6.1.json",
+  "guard_count": 30,
+  "tests_authored_not_executed": [
+    "ios/tests/stage_session_tests.mm",
+    "ios/tests/stage_native_tests.mm",
+    "ios/tests/orb_stage_start_tests.inc",
+    "ios/tests/overlay_probe.m",
+    "ios/tests/release_metadata_tests.py"
+  ],
+  "pending": [
+    "Objective-C/Objective-C++ compile and link with Apple SDK",
+    "All new and existing suites, sanitizers and iPhone GUI",
+    "Actual button/vtable/scroll behavior on normal and technical dungeons",
+    "Result entry hash retention, rank-up, drops, explicit Next and first-clear reward dialogs",
+    "Two consecutive native entries and all-clear completion",
+    "Stamina shortage, BOX full, defeat, Auto failure, Stop, manual input and lifecycle interruption"
+  ],
+  "nonclaims": [
+    "Static evidence and synthetic cases are not end-to-end/device acceptance",
+    "Prior0.5.64 CI does not validate this source batch"
+  ]
+}

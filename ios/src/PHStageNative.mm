@@ -1,0 +1,468 @@
+#import "PHStageSession.h"
+#import "PHTarget.h"
+#import "PHInput.h"
+#import <CoreFoundation/CoreFoundation.h>
+#include "PHStagePolicy.h"
+#include "PHClearRecord.h"
+#include "PHStageGenerated.h"
+#include "PHOrbGenerated.h"
+#include <algorithm>
+#include <array>
+#include <cmath>
+
+namespace {
+struct alignas(8) StageManager : std::array<uint8_t,PHOrbInputBytes> {};
+template<class T> bool Read(uintptr_t p, T &v) { return PHReadMemory(p,&v,sizeof(v)); }
+template<class T> void Store(uint8_t *p, T v) { std::memcpy(p,&v,sizeof(v)); }
+struct StageCalls {
+    int (*stamina)(uintptr_t,uintptr_t,uintptr_t);
+    int (*rectangle)(uintptr_t,uintptr_t,int16_t *,int);
+    void (*scroll)(uintptr_t,int,int);
+};
+#if PH_STAGE_TESTS
+StageCalls StageTestCalls{};
+#endif
+StageCalls Calls(uintptr_t header) {
+#if PH_STAGE_TESTS
+    (void)header; return StageTestCalls;
+#else
+    return {reinterpret_cast<int (*)(uintptr_t,uintptr_t,uintptr_t)>(header+PHStageStaminaRVA),
+        reinterpret_cast<int (*)(uintptr_t,uintptr_t,int16_t *,int)>(header+PHStageButtonRectRVA),
+        reinterpret_cast<void (*)(uintptr_t,int,int)>(header+PHStageScrollRVA)};
+#endif
+}
+bool Range(uintptr_t p, size_t n) {
+    return p && p <= UINTPTR_MAX - n && PHMemoryHasProtection(p,n,VM_PROT_READ|VM_PROT_WRITE,VM_PROT_EXECUTE);
+}
+bool Code(uintptr_t header, NSString **reason) {
+    if (!PHValidateGuest(reinterpret_cast<const mach_header_64 *>(header),reason)) return false;
+    for (const auto &guard : PHStageTextGuards) {
+        uint8_t bytes[64];
+        if (!PHAddressIsGuestCode(header+guard.rva,reinterpret_cast<const mach_header_64 *>(header)) ||
+            !PHReadMemory(header+guard.rva,bytes,sizeof(bytes)) || std::memcmp(bytes,guard.bytes,sizeof(bytes))) {
+            if (reason) *reason = @"本版原生樓層／結算程式校驗不符";
+            return false;
+        }
+    }
+    return true;
+}
+bool Window(uintptr_t window) {
+    uint32_t flags = 0; float alpha = 0;
+    return Range(window,488) && Read(window+344,flags) && Read(window+364,alpha) &&
+        (flags & 1u) && !(flags & (2u|0x80u|0x4000000u)) && std::isfinite(alpha) && alpha >= 1;
+}
+bool Viewport(uintptr_t header, uint16_t *size) {
+    return PHReadMemory(header+PHStageViewportRVA,size,4) && size[0]>=320 && size[0]<=2048 && size[1]>=640 && size[1]<=4096;
+}
+bool Deck(PHStageState &s, uintptr_t save) {
+    uint16_t count = 0;
+    return Read(save+PHMusicSelectedDeckOffset,s.deck) && Read(save+PHMaxDecksOffset,count) &&
+        count && count <= 32 && s.deck < count &&
+        PHReadMemory(save+PHPrimaryDecksOffset+96u*s.deck,s.deckBytes,sizeof(s.deckBytes)) &&
+        Read(save+PHStageOwnHelperOffset+96u*s.deck,s.helper);
+}
+bool StaminaInputs(uintptr_t header, uint16_t dungeon) {
+    // The native effective-cost getter follows the event hash and reads the
+    // server clock. Bound those indirect inputs before invoking it.
+    uintptr_t clock=0, events=0, check=0; uint8_t synced=0; double server=0, local=0;
+    const uintptr_t save=header+PHSaveRVA;
+    if (!Read(header+PHStageClockRVA,clock) || !Range(clock,1062352) || !Read(clock+1062325,synced) || synced > 1 ||
+        !Read(clock+1062336,server) || !Read(clock+1062344,local) || !std::isfinite(server) || !std::isfinite(local) ||
+        !Read(save+PHStageEventsOffset,events)) return false;
+    uint16_t index=0;
+    if (!Read(save+PHStageEventBucketsOffset+2u*((7u*dungeon+11u)&1023u),index)) return false;
+    if (events && index != UINT16_MAX) {
+        std::array<bool,32768> seen{};
+        for (unsigned n=0; index != UINT16_MAX; ++n) {
+            if (index >= seen.size() || n >= seen.size() || seen[index] || events > UINTPTR_MAX-56u*(index+1u)) return false;
+            seen[index]=true; uintptr_t record=events+56u*index;
+            if (!Range(record,56) || !Read(record+48,index)) return false;
+        }
+    }
+    return Read(save+PHStageEventsOffset,check) && check == events &&
+        Read(header+PHStageClockRVA,check) && check == clock;
+}
+bool Floors(PHStageState &s, bool availableList) {
+    uintptr_t save = s.frame.header + PHSaveRVA, parent = 0;
+    uint32_t count = 0;
+    if (!Read(save+PHStageParentCountOffset,count) || !count || count > 16384) return false;
+    // Same parent hash as native lookup, without its rebuilding fallback.
+    uint32_t index=0;
+    if (!Read(save+PHStageParentBucketsOffset+4u*(s.dungeon&511u),index)) return false;
+    std::array<bool,16384> seen{};
+    for (unsigned n=0; index != UINT32_MAX; ++n) {
+        if (index >= count || n >= count || seen[index]) return false;
+        seen[index]=true; uint16_t id=0; uintptr_t p=save+PHStageParentsOffset+84u*index;
+        if (!Read(p+30,id)) return false;
+        if (id == s.dungeon) { parent=p; break; }
+        if (!Read(p+20,index)) return false;
+    }
+    uint16_t first = 0, availableCount = 0; uint8_t kind = 0;
+    if (!parent || !Range(parent,84) || !Read(parent+36,s.floorCount) || !s.floorCount || s.floorCount > PHStageMaxFloors ||
+        !Read(parent+38,first) || unsigned(first)+s.floorCount > 20480 || !Read(parent+34,kind) ||
+        // Normal and technical record kinds; ranking/story/special flows have
+        // additional confirmation semantics and are not silently accepted.
+        (kind != 0 && kind != 1 && kind != 2)) return false;
+    if (availableList && (!Read(s.impl+43070,availableCount) || availableCount > s.floorCount)) return false;
+    std::array<uint16_t,PHStageMaxFloors> available{};
+    if (availableCount && !PHReadMemory(s.impl+43072,available.data(),availableCount*sizeof(uint16_t))) return false;
+    for (unsigned j = 0; j < availableCount; ++j) {
+        if (!available[j]) return false;
+        for (unsigned k = 0; k < j; ++k) if (available[j] == available[k]) return false;
+    }
+    bool costInputsChecked=false;
+    for (unsigned i = 0; i < s.floorCount; ++i) {
+        auto &f = s.floors[i]; uint16_t playable = 0;
+        uintptr_t p = save+PHStageFloorsOffset+220u*(first+i);
+        if (!Range(p,220) || !Read(p+18,f.id) || !f.id || !Read(p+22,playable) ||
+            !PHReadClearRecord(save,s.dungeon,f.id,f.cleared)) return false;
+        for (unsigned k = 0; k < i; ++k) if (f.id == s.floors[k].id) return false;
+        f.playable = playable != 0; f.stamina = -1;
+        for (unsigned j = 0; j < availableCount; ++j) if (available[j] == f.id) {
+            f.available = true; f.action = uint16_t(9626+j);
+        }
+        if ((f.available && f.playable && !f.cleared) || (s.menu == 77 && f.id == s.floor)) {
+            // Native effective cost accounts for first-clear zero stamina and
+            // current event discounts. It cannot submit an entry or refill.
+            if (!costInputsChecked && !StaminaInputs(s.frame.header,s.dungeon)) return false;
+            costInputsChecked=true;
+            f.stamina = Calls(s.frame.header).stamina(save+0x8f80,parent,p);
+            if (f.stamina < 0 || f.stamina > UINT16_MAX) return false;
+            if (s.menu == 77 && f.id == s.floor) s.entryStamina=f.stamina;
+        }
+    }
+    for (unsigned j = 0; j < availableCount; ++j) {
+        bool found = false;
+        for (unsigned i = 0; i < s.floorCount; ++i) found |= s.floors[i].id == available[j];
+        if (!found) return false;
+    }
+    s.floorsKnown = true; return true;
+}
+bool Capture(PHStageState &s, PHBattleFrame frame, NSString **reason) {
+    s = {}; s.frame = frame; s.entryStamina=-1;
+    if (reason) *reason = @"無法讀取原生樓層狀態";
+    if (!NSThread.isMainThread || !frame.ready || !frame.header || frame.header > UINTPTR_MAX-0x3000000) return false;
+    uintptr_t save = frame.header+PHSaveRVA; uint32_t player = 0;
+    if (!Read(save+PHPlayerIDOffset,player) || !player || player != frame.player ||
+        !Read(save,s.scene) || !Read(save+1,s.requestedScene) || s.scene > 3 || s.requestedScene > 3 ||
+        !Deck(s,save)) return false;
+    s.valid = true; s.stable = s.scene == s.requestedScene;
+    if (!s.stable || s.scene != 0) { if (reason) *reason = nil; return true; }
+    uintptr_t object = frame.header+PHStageMenuObjectRVA, check = 0, back = 0;
+    if (!Read(frame.header+PHSceneTableRVA+8,check) || check != object ||
+        !Read(object+88,s.impl) || !Range(s.impl,3169336) || !Read(s.impl,back) || back != object ||
+        !Read(frame.header+PHStageMenuImplRVA,check) || check != s.impl ||
+        !Read(s.impl+3790,s.phase) || !Read(s.impl+3792,s.result) ||
+        !Read(s.impl+7644,s.menu) || !Read(s.impl+7648,s.requestedMenu) ||
+        !Read(s.impl+7756,s.category) || !Read(s.impl+7760,s.dungeon) || !Read(s.impl+7762,s.floor) ||
+        !Read(save+PHStageStaminaOffset,s.stamina) || !Read(save+PHStageStaminaOffset+2,s.maxStamina)) return false;
+    uintptr_t modal = 0; int16_t overlay = 0; uint8_t inputBlock = 0;
+    if (!Read(s.impl+10128,modal) || !Read(s.impl+10184,overlay) || !Read(s.impl+7908,inputBlock)) return false;
+    s.blocked = modal || overlay >= 0;
+    if (s.blocked && reason) *reason = @"出現原生確認／詳細資料視窗，請手動處理";
+    if (s.phase == 18) {
+        s.stable &= s.menu == s.requestedMenu;
+        if (s.menu == 15 || s.menu == 217 || s.requestedMenu == 15 || s.requestedMenu == 217) {
+            s.blocked = true; if (reason) *reason = @"體力不足，推進停止；不會自動補體力";
+        } else if (s.menu == 48 || s.requestedMenu == 48) {
+            s.blocked = true; if (reason) *reason = @"BOX 已滿，請先手動整理";
+        }
+        if (s.stable && !s.blocked && (s.menu == 30 || s.menu == 40 || s.menu == 77)) {
+            uint8_t operation=0;
+            if (!Read(s.impl+7713,operation) || operation != 20) {
+                if (reason) *reason=@"目前清單不在普通單人入場模式"; return false;
+            }
+            uintptr_t node = 0;
+            if (!Read(s.impl+3704,node) || !Range(node,32) || !Read(node+16,s.window) ||
+                !Read(node+24,s.handler)) return false;
+            const uintptr_t expected = frame.header + (s.menu == 30 ? PHStageFloorsHandlerRVA :
+                s.menu == 40 ? PHStageHelperHandlerRVA : PHStageEntryHandlerRVA);
+            if (s.handler != expected) return false;
+            uintptr_t vtable=0;
+            const uintptr_t expectedVtable=frame.header+(s.menu == 30 ? PHStageFloorsVtableRVA :
+                s.menu == 40 ? PHStageHelperVtableRVA : PHStageEntryVtableRVA);
+            if (!Read(s.handler,vtable) || vtable != expectedVtable) return false;
+            s.interactive = Window(s.window) && !inputBlock;
+            if (s.menu == 40) {
+                uintptr_t data = 0; uint8_t filter = 0;
+                if (!Read(s.handler+16,data) || !Range(data,33000) ||
+                    !Read(data+30776,modal) || !Read(data+30808,filter)) return false;
+                s.blocked = modal || (filter & 1u);
+            } else if (s.menu == 77) {
+                uint8_t boost = 0;
+                if (!Read(s.handler+776,modal) || !Read(s.impl+7778,boost) ||
+                    !Read(s.impl+43600,s.selectedHelperPlayer) || !Read(s.impl+43912,s.selectedHelper)) return false;
+                s.blocked = modal || (boost & 2u);
+                if (s.blocked && reason) *reason = @"入場頁有確認視窗或體力加倍選項，請手動處理";
+            }
+            if (s.menu == 30 && s.interactive && !s.blocked && PHStageSoloCategory(s.category)) {
+                if (!Floors(s,true)) { if (reason) *reason = @"此樓層清單／Clear 資料尚不支援或無法確認"; return false; }
+            }
+            if (s.menu == 77 && s.interactive && !s.blocked && !Floors(s,false)) return false;
+        }
+        if (s.stable && !s.blocked && ((s.category == 0 && s.menu == 23) || (s.category == 2 && s.menu == 81))) {
+            if (!Floors(s,false)) return false;
+        }
+    } else if (s.phase == 81) {
+        if (!Read(save+PHBattleDungeonOffset,s.resultDungeon) || !Read(save+PHBattleDungeonOffset+2,s.resultFloor) ||
+            !PHReadMemory(frame.header+PHBattleEntryHashRVA,s.resultEntryHash,sizeof(s.resultEntryHash))) return false;
+        if (s.result == 20 && !s.blocked) {
+            if (!Read(s.impl+8264,s.window)) return false;
+            s.interactive = Window(s.window);
+        }
+    }
+    PHInputState input{};
+    if (!PHReadGameInput(frame.header,&input)) return false;
+    s.inputQuiet = PHInputIsQuiet(&input);
+    uint8_t scenes[2]; PHStageState finalDeck{}; uint16_t phase = 0, result = 0, dungeon = 0, floor = 0;
+    uint32_t menu=0, requestedMenu=0; uint16_t category=0;
+    if (!PHReadMemory(save,scenes,2) || scenes[0] != s.scene || scenes[1] != s.requestedScene ||
+        !Read(save+PHPlayerIDOffset,player) || player != frame.player || !Deck(finalDeck,save) || !PHStageSameDeck(s,finalDeck) ||
+        !Read(object+88,check) || check != s.impl || !Read(s.impl+3790,phase) || phase != s.phase ||
+        !Read(s.impl+3792,result) || result != s.result || !Read(s.impl+7760,dungeon) || dungeon != s.dungeon ||
+        !Read(s.impl+7762,floor) || floor != s.floor || !Read(s.impl+7644,menu) || menu != s.menu ||
+        !Read(s.impl+7648,requestedMenu) || requestedMenu != s.requestedMenu || !Read(s.impl+7756,category) || category != s.category) return false;
+    if (!s.blocked && reason) *reason = nil;
+    return true;
+}
+uintptr_t Button(uintptr_t window, uint16_t action) {
+    uintptr_t part = 0, found = 0;
+    if (!Read(window+416,part)) return 0;
+    std::array<uintptr_t,1024> seen{};
+    for (unsigned n = 0; part; ++n) {
+        if (n == seen.size() || !Range(part,112)) return 0;
+        for (unsigned j = 0; j < n; ++j) if (seen[j] == part) return 0;
+        seen[n] = part; uint16_t id = 0, flags = 0; uintptr_t owner = 0;
+        if (!Read(part+42,id) || !Read(part+64,owner) || owner != window || !Read(part+84,flags)) return 0;
+        if (id == action) {
+            int8_t bank=0; float geometry[4]{};
+            if (found || (flags & 2u) || !Read(part+79,bank) || bank < -1 || bank > 7 ||
+                !PHReadMemory(part+24,geometry,sizeof(geometry))) return 0;
+            for (float v : geometry) if (!std::isfinite(v) || std::fabs(v) > 8192) return 0;
+            if (geometry[0] < 0 || geometry[1] < 0) return 0;
+            found = part;
+        }
+        if (!Read(part+8,part)) return 0;
+    }
+    return found;
+}
+bool RawPoint(uintptr_t header, float x, float y, float *raw) {
+    uint8_t enabled = 0;
+    if (!Read(header+PHOrbTransformEnabledRVA,enabled) || enabled > 1) return false;
+    if (!enabled) { raw[0] = x; raw[1] = y; return true; }
+    auto convert = reinterpret_cast<uintptr_t (*)(float *,const float *)>(header+PHOrbInputTransformRVA);
+    const float zero[2]{}, ex[2]{1,0}, ey[2]{0,1}; float a[2]{}, b[2]{}, c[2]{}, check[2]{};
+    convert(a,zero); convert(b,ex); convert(c,ey);
+    float bx=b[0]-a[0], by=b[1]-a[1], cx=c[0]-a[0], cy=c[1]-a[1], det=bx*cy-by*cx;
+    if (!std::isfinite(det) || std::fabs(std::fabs(det)-1) > 0.001f) return false;
+    raw[0]=((x-a[0])*cy-(y-a[1])*cx)/det; raw[1]=(bx*(y-a[1])-by*(x-a[0]))/det;
+    convert(check,raw);
+    return std::isfinite(raw[0]) && std::isfinite(raw[1]) && std::fabs(raw[0]) < 8192 && std::fabs(raw[1]) < 8192 &&
+        std::fabs(check[0]-x) < 0.01 && std::fabs(check[1]-y) < 0.01;
+}
+}
+
+@interface PHNativeStageEngine : NSObject <PHStageEngine>
+@end
+@implementation PHNativeStageEngine {
+    StageManager _manager;
+    uintptr_t _header, _real;
+    PHStageState _page;
+    uintptr_t _buttonPart;
+    uint16_t _buttonID, _actionFloor;
+    PHStageAction _action;
+    float _x, _y;
+    bool _staged, _releasePending;
+}
+- (BOOL)inputStaged { return _staged; }
+- (BOOL)read:(PHStageState *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
+    return state && !_staged && frame.ready && frame.header && NSThread.isMainThread &&
+        Code(frame.header,reason) && Capture(*state,frame,reason);
+}
+- (BOOL)stage:(BOOL)begin frame:(PHBattleFrame)frame reason:(NSString **)reason {
+    PHStageState live{};
+    if (_staged || !frame.enabled || ![self read:&live frame:frame reason:reason] ||
+        !PHStageSameActionInputs(_page,live) || live.blocked || !live.inputQuiet) return NO;
+    uintptr_t real = 0; float raw[2];
+    if (!Read(frame.header+PHBattleInputRVA,real) || !Range(real,PHOrbInputBytes) ||
+        (!begin && real != _real) || !RawPoint(frame.header,_x,_y,raw)) return NO;
+    // Revalidate after the only native coordinate conversion call.
+    PHStageState final{};
+    if (!Capture(final,frame,reason) || !PHStageSameActionInputs(live,final) || final.blocked || !final.inputQuiet) return NO;
+    if (_buttonID) {
+        int16_t rect[4]{};
+        if (Button(final.window,_buttonID) != _buttonPart || !Calls(frame.header).rectangle(final.window,_buttonPart,rect,0) ||
+            _x < rect[0]+8 || _x > rect[0]+rect[2]-8 || _y < rect[1]+8 || _y > rect[1]+rect[3]-8) return NO;
+    }
+    if (_action == PHStageSelectFloor && PHStageNextFloor(final) != _actionFloor) return NO;
+    if (_action == PHStageSelectHelper && (!final.helper || final.floor != _actionFloor)) return NO;
+    if (_action == PHStageEnter && (final.floor != _actionFloor || final.entryStamina < 0 ||
+        final.entryStamina > final.stamina || final.entryStamina > final.maxStamina)) return NO;
+    if (_action == PHStageResult && (final.resultDungeon != _page.dungeon || final.resultFloor != _actionFloor)) return NO;
+    uintptr_t current=0;
+    PHInputState input{};
+    if (!Read(frame.header+PHBattleInputRVA,current) || current != real ||
+        !PHReadGameInput(frame.header,&input) || !PHInputIsQuiet(&input)) return NO;
+    if (begin) {
+        _manager.fill(0);
+        if (!PHReadMemory(real+2664,_manager.data()+2664,8)) return NO;
+        Store<float>(_manager.data()+2648,-1); Store<float>(_manager.data()+2652,-1);
+        Store<double>(_manager.data()+232,CFAbsoluteTimeGetCurrent());
+        Store<double>(_manager.data()+240,CFAbsoluteTimeGetCurrent()+3600);
+        Store<float>(_manager.data()+224,raw[0]); Store<float>(_manager.data()+228,raw[1]);
+        Store<float>(_manager.data()+36,_x); Store<float>(_manager.data()+40,_y);
+        Store<float>(_manager.data()+176,_x); Store<float>(_manager.data()+180,_y);
+        Store<uint32_t>(_manager.data()+208,4);
+    }
+    Store<float>(_manager.data()+4,raw[0]); Store<float>(_manager.data()+8,raw[1]);
+    _manager[213]=begin; _manager[214]=begin; _manager[215]=!begin; _manager[216]=0; _manager[2640]=begin;
+    _header=frame.header; _real=real; uintptr_t privateManager=reinterpret_cast<uintptr_t>(_manager.data());
+    if (!PHWriteData(_header+PHBattleInputRVA,&privateManager,sizeof(privateManager))) return NO;
+    _staged=true; _releasePending=begin; return YES;
+}
+- (PHStageActionResult)perform:(PHStageAction)action floor:(uint16_t)floor expected:(const PHStageState *)expected reason:(NSString **)reason {
+    if (reason) *reason = @"原生按鈕或操作條件無法確認";
+    PHStageState s{};
+    if (!expected || _staged || _releasePending || ![self read:&s frame:expected->frame reason:reason] ||
+        !PHStageSameActionInputs(*expected,s) || !s.frame.enabled || s.scene != 0 || s.blocked || !s.inputQuiet ||
+        !PHStageSoloCategory(s.category)) return PHStageActionRejected;
+    uint16_t button = 0;
+    _buttonID=0; _buttonPart=0;
+    _action=action; _actionFloor=floor;
+    if (action == PHStageSelectFloor) {
+        if (!PHStageFloorPage(s) || PHStageNextFloor(s) != floor) return PHStageActionRejected;
+        for (unsigned i=0;i<s.floorCount;++i) if (s.floors[i].id == floor) {
+            const auto &f=s.floors[i];
+            if (f.stamina < 0 || f.stamina > s.stamina || f.stamina > s.maxStamina) {
+                if (reason) *reason=@"體力不足，未選關或補體力"; return PHStageActionRejected;
+            }
+            button=f.action;
+        }
+    } else if (action == PHStageSelectHelper) {
+        if (s.menu != 40 || !s.interactive || s.floor != floor || !s.helper) {
+            if (reason) *reason=@"目前隊伍沒有可選的自用助人，請手動設定"; return PHStageActionRejected;
+        }
+        button=6192;
+    } else if (action == PHStageEnter) {
+        if (s.menu != 77 || !s.interactive || s.floor != floor) return PHStageActionRejected;
+        if (s.selectedHelperPlayer && (s.selectedHelperPlayer != s.frame.player || !s.helper || s.selectedHelper != s.helper)) {
+            if (reason) *reason=@"入場頁的助人與目前隊伍自用助人不符"; return PHStageActionRejected;
+        }
+        if (s.entryStamina < 0 || s.entryStamina > s.stamina || s.entryStamina > s.maxStamina) {
+            if (reason) *reason=@"入場時體力不足，未按挑戰"; return PHStageActionRejected;
+        }
+        button=16390;
+    } else if (action == PHStageResult) {
+        if (s.phase != 81 || !PHStageResultTap(s.result)) return PHStageActionRejected;
+        uint16_t resultDungeon=0, resultFloor=0;
+        if (!Read(s.frame.header+PHSaveRVA+PHBattleDungeonOffset,resultDungeon) || resultDungeon != s.dungeon ||
+            !Read(s.frame.header+PHSaveRVA+PHBattleDungeonOffset+2,resultFloor) || resultFloor != floor) return PHStageActionRejected;
+        if (s.result == 20) {
+            if (!s.interactive) return PHStageActionDeferred;
+            button=8193; // Reviewed rank-up summary's single acknowledgement.
+        }
+        uintptr_t animation = s.result == 16 ? 758344u*4u : s.result == 21 ? 758359u*4u :
+            s.result == 24 ? 758369u*4u : s.result == 85 ? 758409u*4u : s.result == 88 ? 758419u*4u : 0;
+        if (animation) {
+            float current=0, target=0;
+            if (!Read(s.impl+animation,current) || !Read(s.impl+animation+4,target) ||
+                !std::isfinite(current) || !std::isfinite(target)) return PHStageActionRejected;
+            if (current != target) return PHStageActionDeferred;
+        }
+        uint16_t size[2]{}; uint8_t explicitButton=0; int16_t selected=0;
+        if (!Viewport(s.frame.header,size) ||
+            !Read(s.frame.header+PHSaveRVA+0x8fb2,explicitButton) ||
+            ((s.result == 40 || s.result == 85 || s.result == 88) && (!Read(s.impl+10038,selected) || selected >= 0))) return PHStageActionRejected;
+        // Central bottom, below top-right sell/rematch and monster icons.
+        // The explicit native Next layout supplies its own Y coordinate.
+        _x=float(size[0])*0.5f; _y=float(size[1])-48;
+        if ((s.result == 40 || s.result == 85 || s.result == 88) && (explicitButton & 2u)) {
+            int16_t y=0; uint32_t layout=0;
+            if (!Read(s.impl+8194,y) || y < 300 || y > int(size[1])-24 ||
+                !Read(s.frame.header+PHStageLayoutRVA,layout)) return PHStageActionRejected;
+            _x=layout == 2 ? float(size[0])*0.5f : 320;
+            if (_x > size[0]-24) return PHStageActionRejected;
+            _y=float(y);
+        }
+        // The reward-member detail hit boxes occupy Y=680 (0x10045D1D8).
+        // A short viewport must not turn a bottom acknowledgement into an
+        // item selection before the native Next handler sees it.
+        if ((s.result == 85 || s.result == 88) && std::fabs(_y-680) <= 52) return PHStageActionRejected;
+        if (s.result == 40 && !(explicitButton & 2u)) {
+            // 0x100464520 lays out drop icons in six columns. Reject a
+            // bottom tap that overlaps a scrolled icon; never long-press it.
+            int16_t drops=0, scroll=0;
+            if (!Read(s.frame.header+PHSaveRVA+0x5ca2fe,drops) || drops < 0 || drops > 64 ||
+                !Read(s.impl+10060,scroll)) return PHStageActionRejected;
+            const int columns=std::min(6,int(drops)), pitch=12*(6-columns)+102;
+            for (int i=0; i<drops; ++i) {
+                const float x=float(size[0]/2)-float((pitch*columns)/2)+float(pitch*(i%6)+pitch/2);
+                const float y=(drops > 18 ? 546.0f : 570.0f)+float(pitch*(i/6)+pitch/2+scroll);
+                if (std::fabs(_x-x) <= 52 && std::fabs(_y-y) <= 52) return PHStageActionRejected;
+            }
+        }
+    } else return PHStageActionRejected;
+    if (button) {
+        if ((s.phase != 18 && !(s.phase == 81 && s.result == 20)) || !s.interactive) return PHStageActionRejected;
+        uintptr_t part=Button(s.window,button);
+        if (!part) return PHStageActionRejected;
+        uintptr_t vtable=0;
+        if (!Read(part,vtable) || (vtable != s.frame.header+PHStageButtonVtableRVA &&
+            !(action == PHStageSelectHelper && vtable == s.frame.header+PHStageFriendButtonVtableRVA))) return PHStageActionRejected;
+        int16_t rect[4]{};
+        auto rectangle=Calls(s.frame.header).rectangle;
+        uint16_t size[2]{};
+        if (!Viewport(s.frame.header,size)) return PHStageActionRejected;
+        const bool visible=rectangle(s.window,part,rect,0);
+        float x=float(rect[0])+float(rect[2])*(action == PHStageSelectHelper ? 0.35f : 0.5f);
+        float y=float(rect[1])+float(rect[3])*0.5f;
+        if (!visible || rect[2] < 32 || rect[3] < 24 || x < 8 || x > size[0]-8 || y < 8 || y > size[1]-8) {
+            int8_t bank=-1; float height=0, y=0;
+            if (!Read(part+79,bank) || bank < 0 || bank > 7 || !Read(part+28,height) || !Read(part+20,y) ||
+                !std::isfinite(height) || !std::isfinite(y) || height < 24 || height > 512 || std::fabs(y)>100000) return PHStageActionRejected;
+            Calls(s.frame.header).scroll(s.window,bank,int(height*0.5f-y));
+            return PHStageActionDeferred;
+        }
+        // Own helper's edit icon is at centre+192; the left half selects it.
+        _x=x; _y=y;
+        _buttonID=button; _buttonPart=part;
+    }
+    _page=s;
+    return [self stage:YES frame:s.frame reason:reason] ? PHStageActionSent : PHStageActionRejected;
+}
+- (BOOL)continueInput:(PHBattleFrame)frame reason:(NSString **)reason {
+    PHInputState input{};
+    if (_staged || !PHReadGameInput(frame.header,&input) || !PHInputIsQuiet(&input)) {
+        if (reason) *reason=@"偵測到手動操作或無法確認原生輸入，推進已停止";
+        return NO;
+    }
+    if (!_releasePending) return YES;
+    PHStageState live{};
+    if (![self read:&live frame:frame reason:reason]) return NO;
+    if (!PHStageSamePage(_page,live)) {
+        // A down-driven result page already advanced. Discard the private
+        // gesture instead of releasing it into the new page.
+        _releasePending=false; return YES;
+    }
+    if (_action == PHStageSelectFloor && live.floorsKnown && PHStageNextFloor(live) != _actionFloor) {
+        _releasePending=false; return NO;
+    }
+    return [self stage:NO frame:frame reason:reason];
+}
+- (void)cancelInput { _releasePending=false; }
+- (BOOL)finishInput:(NSString **)reason {
+    if (!_staged) return YES;
+    uintptr_t current=0;
+    if (!Read(_header+PHBattleInputRVA,current)) return NO;
+    if (current != reinterpret_cast<uintptr_t>(_manager.data())) {
+        _staged=_releasePending=false;
+        if (reason) *reason=@"原生輸入管理器已更換，推進已停止"; return NO;
+    }
+    if (!PHWriteData(_header+PHBattleInputRVA,&_real,sizeof(_real))) {
+        _manager[213]=_manager[214]=0; _manager[215]=1; _manager[2640]=0;
+        if (reason) *reason=@"等待恢復原生輸入指標，推進已停止"; return NO;
+    }
+    _staged=false; return YES;
+}
+@end
+id<PHStageEngine> PHCreateStageEngine(void) { return [PHNativeStageEngine new]; }

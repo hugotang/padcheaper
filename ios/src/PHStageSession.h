@@ -1,0 +1,68 @@
+#pragma once
+#import <Foundation/Foundation.h>
+#include "PHOrbModel.h"
+
+enum { PHStageMaxFloors = 256 };
+typedef struct {
+    uint16_t id, action;
+    bool cleared, available, playable;
+    int32_t stamina;
+} PHStageFloor;
+typedef struct {
+    PHBattleFrame frame;
+    bool valid, stable, interactive, blocked, inputQuiet, floorsKnown;
+    uint8_t scene, requestedScene;
+    uintptr_t impl, window, handler;
+    uint32_t menu, requestedMenu;
+    uint16_t phase, result, category, dungeon, floor, deck, stamina, maxStamina, floorCount;
+    uint16_t resultDungeon, resultFloor;
+    uint8_t resultEntryHash[32];
+    uint32_t helper, selectedHelperPlayer, selectedHelper;
+    int32_t entryStamina;
+    uint8_t deckBytes[96];
+    PHStageFloor floors[PHStageMaxFloors];
+} PHStageState;
+typedef NS_ENUM(NSInteger, PHStageAction) {
+    PHStageSelectFloor, PHStageSelectHelper, PHStageEnter, PHStageResult
+};
+typedef NS_ENUM(NSInteger, PHStageActionResult) {
+    PHStageActionRejected, PHStageActionDeferred, PHStageActionSent
+};
+
+@protocol PHStageEngine <NSObject>
+- (BOOL)read:(PHStageState *)state frame:(PHBattleFrame)frame reason:(NSString **)reason;
+// A Sent result is one tap lease, not a receipt. Deferred may scroll the
+// existing native list; neither result authorizes resending an entry tap.
+- (PHStageActionResult)perform:(PHStageAction)action floor:(uint16_t)floor
+    expected:(const PHStageState *)state reason:(NSString **)reason;
+// Check real user input every frame, including frames between observations;
+// when a down lease is pending, release only into its still-bound page.
+- (BOOL)continueInput:(PHBattleFrame)frame reason:(NSString **)reason;
+- (BOOL)finishInput:(NSString **)reason;
+- (BOOL)inputStaged;
+- (void)cancelInput;
+@end
+
+// Small injectable boundary: the outer run never casts or solves itself.
+@protocol PHStageBattleDriver <NSObject>
+- (BOOL)stageBusy;
+- (BOOL)stageAutomatic;
+- (BOOL)stageInputFault;
+- (BOOL)readStageBattle:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason;
+- (BOOL)startStageBattle:(const PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason;
+- (void)queueStop:(NSString *)reason;
+@end
+
+@interface PHStageSession : NSObject
+- (instancetype)initWithEngine:(id<PHStageEngine>)engine battle:(id<PHStageBattleDriver>)battle;
+@property(nonatomic, readonly) BOOL active;
+@property(nonatomic, readonly) BOOL inputStaged;
+- (void)configure:(NSDictionary *)config;
+- (void)start:(PHBattleFrame)frame time:(NSTimeInterval)time;
+- (void)stop:(NSString *)reason;
+- (void)beforeFrame:(PHBattleFrame)frame time:(NSTimeInterval)time;
+- (void)finishNativeFrame;
+- (NSDictionary *)snapshot;
+@end
+
+FOUNDATION_EXPORT id<PHStageEngine> PHCreateStageEngine(void);

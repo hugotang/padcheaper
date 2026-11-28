@@ -1,4 +1,5 @@
 #import "PHMusic.h"
+#include "PHClearRecord.h"
 #import "PHMemory.h"
 #import "PHTarget.h"
 #include "PHTargetGenerated.h"
@@ -97,21 +98,6 @@ NSString *ReadString(uintptr_t address, size_t limit) {
     }
     return nil;
 }
-bool Cleared(uintptr_t save, uint16_t dungeon, uint16_t floor, bool &cleared) {
-    cleared = false; uint16_t next = 0;
-    if (!PHReadU16(save + PHMusicClearBucketsOffset + 2u * uint8_t(unsigned(dungeon) * floor), &next)) return false;
-    std::array<bool,20480> seen{};
-    for (unsigned n = 0; next != 0xffff; ++n) {
-        if (next >= seen.size() || n >= seen.size() || seen[next]) return false;
-        seen[next] = true;
-        uint8_t bytes[12];
-        if (!PHReadMemory(save + PHMusicClearRecordsOffset + 12u * next, bytes, sizeof(bytes))) return false;
-        uint16_t ids[3]; std::memcpy(ids, bytes, sizeof(ids));
-        if (ids[1] == dungeon && ids[2] == floor) { cleared = (bytes[8] & 2u) != 0; return true; }
-        next = ids[0];
-    }
-    return true;
-}
 bool CanSelect(const MusicState &state, NSString **reason) {
     const uintptr_t save = state.identity.header + PHSaveRVA;
     uint8_t flags = 0, kind = 0; uint16_t dungeon = 0, floor = 0;
@@ -120,7 +106,7 @@ bool CanSelect(const MusicState &state, NSString **reason) {
     if (!PHReadU8(save + 0x8fb4, &flags) || !PHReadU8(state.parent + 34, &kind) ||
         !PHReadU16(state.parent + 30, &dungeon) || dungeon != state.identity.dungeon ||
         !PHReadU16(state.dungeon + 18, &floor) || floor != state.identity.floor ||
-        !Cleared(save, dungeon, floor, cleared) ||
+        !PHReadClearRecord(save, dungeon, floor, cleared) ||
         !PHReadU32(state.dungeon + PHBattleDungeonRulesOffset, &rules)) {
         *reason = @"等待選曲與通關資料就緒"; return false;
     }

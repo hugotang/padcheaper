@@ -331,6 +331,8 @@
 @property(nonatomic, strong) UIButton *executeButton;
 @property(nonatomic, strong) UIButton *stopButton;
 @property(nonatomic, strong) UIButton *startButton;
+@property(nonatomic, strong) UIButton *stageButton;
+@property(nonatomic, strong) UILabel *stageDescription;
 @property(nonatomic, strong) UIButton *editRules;
 @property(nonatomic, strong) UILabel *ruleDescription;
 @property(nonatomic, strong) UILabel *playerDescription;
@@ -436,6 +438,11 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     self.stopButton.tintColor = UIColor.systemRedColor;
     [self.stopButton.widthAnchor constraintEqualToConstant:96].active = YES;
     self.startButton = [self button:@"開始連續轉珠" selector:@selector(startAutomatic) identifier:@"padcheaper.orbsStart"];
+    self.stageButton = [self button:@"開始未通關推進" selector:@selector(startStage) identifier:@"padcheaper.orbsStageStart"];
+    self.stageDescription = [self label:13 weight:UIFontWeightRegular];
+    self.stageDescription.accessibilityIdentifier = @"padcheaper.orbsStageStatus";
+    UILabel *stageHelp = [self label:13 weight:UIFontWeightRegular];
+    stageHelp.text = @"在普通／技術地下城的樓層清單開始，只推進目前地下城。先設定自用助人及適用策略，並關閉入場自動套用隊伍。進場後核對實際隊伍；不符就停止。全部 Clear、體力不足、BOX 滿、Auto 失敗或需手動確認時停止。浮動停止鍵會取消整個推進。";
     self.editRules = [self button:@"編輯自動技能規則" selector:@selector(editSkillRules) identifier:@"padcheaper.orbsRuleEdit"];
     self.ruleDescription = [self label:13 weight:UIFontWeightRegular];
     self.ruleDescription.accessibilityIdentifier = @"padcheaper.orbsRuleDescription";
@@ -593,6 +600,7 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
         [self section:@"本場" views:@[self.status, self.boardView, self.slider, self.position, self.availability,
             self.eightDescription, self.decisionDescription]],
         [self section:@"策略選用" views:@[self.editProfiles, self.profileDescription]],
+        [self section:@"單人未通關推進" views:@[self.stageButton, self.stageDescription, stageHelp]],
         [self section:@"8 人自動開始 · 全域" views:@[autoStartRow, autoStartHelp, self.autoStartNotice]],
         [self section:@"盤面與求路" views:@[qualityTitle, self.qualityControl,
             self.qualityDescription, diagonalRow, self.diagonalDescription, thornRow, self.thornDescription,
@@ -667,6 +675,9 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     self.readButton.enabled = [state[@"canRead"] boolValue]; self.executeButton.enabled = [state[@"canExecute"] boolValue];
     self.stopButton.enabled = [state[@"canStop"] boolValue];
     self.startButton.enabled = [state[@"canStart"] boolValue];
+    self.stageButton.enabled = [state[@"canStartStage"] boolValue];
+    NSDictionary *stage = state[@"stageProgression"];
+    self.stageDescription.text = [NSString stringWithFormat:@"%@\n本次完成 %@ 層",stage[@"message"] ?: @"尚未開始",stage[@"completed"] ?: @0];
     self.editProfiles.enabled = [state[@"canSetProfiles"] boolValue] && ![state[@"busy"] boolValue] && ![state[@"inputFault"] boolValue];
     NSDictionary *profiles = state[@"profiles"] ?: PHOrbDefaultProfiles();
     self.eightAutoStart.enabled = self.editProfiles.enabled;
@@ -1033,6 +1044,12 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     PHOverlayHaptic(NO);
     self.action(@"orbsStart", nil); [self refresh];
     if ([self.state[@"automatic"] boolValue]) self.close();
+}
+- (void)startStage {
+    [self refresh];
+    if (!self.stageButton.enabled) return;
+    PHOverlayHaptic(NO); self.action(@"orbsStageStart",nil); [self refresh];
+    if ([self.state[@"stageProgression"][@"active"] boolValue]) self.close();
 }
 - (void)editSkillRules {
     if (!self.editRules.enabled || self.presentedViewController) return;

@@ -1,12 +1,14 @@
 {
   "schema": 1,
-  "dylib_version": "0.5.64-orbs",
+  "dylib_version": "0.5.65-orbs",
   "minimum_ios": "15.0",
   "architecture": "arm64",
   "platform": "iPhoneOS",
   "signing": "ad-hoc; use the existing Dopamine rootless injection setup, or re-sign in LiveContainer",
   "mode": "diagnostic by default; experimental writes opt in",
   "summary_features": {
+    "單人未通關推進": "single_player_stage_progression",
+    "B5 四次取色搜尋": "four_take_search_guidance",
     "雨龍分隔珠與 B4 小盤搜尋": "exact_pair_separator_search",
     "猫猫總 Combo 目標": "minimum_total_combo",
     "四次取色時間與救援證據": "fishing_window_and_skill_evidence",
@@ -188,6 +190,8 @@
     "catalog_20261128": "Pinned Japanese PADDashFormation a453f90 supplies 14,411 enabled cards through #14464, 28 additions and no removals; all 89 former public-only supplements now have full stat curves, exact skill IDs and parameters. Editor, numerical team model and ordinary/fixed leader catalogs share source hashes; public facts do not authorize battle mutations.",
     "exact_pair_separator_search": "Exact T plus a different-color four uses a conservative separator lower bound on 6x5 and 5x4 boards. Proven shortages may expand geometry inventories within the six-take cap; ordinary small-board search retains neutral-color inventories and distinct layouts within the original deadline, beam and move limits. Every route still requires full phase, thorn, clock and replay validation; device timing and clears remain unverified.",
     "minimum_total_combo": "Ordinary single-player profiles/config/complete plans support minimumTotalCombo 0..100, translated through fresh proven leader/helper/badge/skill bonuses and debits into a first-removal goal without weakening stronger requirements. Manual preview/once captures and revalidates the same evidence. Recommended Maomao r2 requests total 15 instead of impossible actual 7 on the reported board; unproven bonuses still stop.",
-    "fishing_window_and_skill_evidence": "Planner and native execution share the minimum countdown and phase-independent safe-window waiting bound; legacy callers retain full-cycle reservations. The recorded 25-second four-take B5 can enter search, but this alone does not establish a solution. Confirmed ordinary solo skill receipts and frozen required-skill stops retain bounded history and battle/turn identity. Replacement failures report pre-rollback field differences. No B9 safe-stall or skill-reservation policy is added."
+    "fishing_window_and_skill_evidence": "Planner and native execution share the minimum countdown and phase-independent safe-window waiting bound; legacy callers retain full-cycle reservations. The recorded 25-second four-take B5 can enter search, but this alone does not establish a solution. Confirmed ordinary solo skill receipts and frozen required-skill stops retain bounded history and battle/turn identity. Replacement failures report pre-rollback field differences. No B9 safe-stall or skill-reservation policy is added.",
+    "single_player_stage_progression": "Explicit start from the current normal/technical floor list selects available uncleared floors in native order, uses the saved native deck and own helper, starts a matching nonempty solo Auto strategy, acknowledges reviewed native results and advances only after fresh Clear. Bound account, epoch, deck, helper and entry identity; manual input, interruption, mismatch, failure or timeout stops without retry, refill, sell, cross-dungeon or multiplayer entry. Native menu and two-floor device acceptance pending.",
+    "four_take_search_guidance": "Bounded four-take guidance retains partial row/column progress and source-return distance within the original inventory slice, deadline and beam limits; same-source goal evaluation cache is shared across inventories. Candidate completion still requires all spinner phases, replay, hazards and the original native-clock reservation. Recorded B5 two-source shared 800ms preview acceptance is a release gate; device timing and full clear remain unverified."
   }
 }

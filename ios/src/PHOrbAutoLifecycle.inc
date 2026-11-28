@@ -1,4 +1,46 @@
 // Run start/stop and countdown policy. Native release cleanup stays in the session.
+- (BOOL)stageBusy {
+    return _auto.active() || _oneShot || [self executing] || _inputFault || _openingInFlight ||
+        _readQueued || _phase == PHOrbSessionPhase::Solving;
+}
+- (BOOL)stageAutomatic { return _auto.active() && !_auto.eight(); }
+- (BOOL)stageInputFault { return _inputFault; }
+- (BOOL)readStageBattle:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
+    // The engine checks the actual pointer lease. Session _staged records
+    // the preceding draw for acknowledgements and can outlive restoration.
+    if (!state || !frame.ready) return NO;
+    return [_engine readAutomation:state frame:frame reason:reason];
+}
+- (BOOL)startStageBattle:(const PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
+    if (!state || [self stageBusy] || !frame.ready || !frame.enabled) return NO;
+    PHOrbSnapshot live{};
+    if (![_engine readAutomation:&live frame:frame reason:reason] || !live.automation.valid ||
+        !PHBattleSameIdentity(&state->identity,&live.identity) || !PHOrbCanPreview(&live) ||
+        live.identity.header != frame.header || live.identity.player != frame.player || live.identity.epoch != frame.epoch ||
+        live.moves || live.automation.busy || live.identity.sourceMode ||
+        !PHBattleIsSinglePlayer(live.identity.entryMode,live.identity.multiplayer)) return NO;
+    if (!PHOrbProfilesValid(_profileLibrary) || (![_profileLibrary[@"autoSelect"] boolValue] &&
+        !PHOrbProfileNamed(_profileLibrary,_profileLibrary[@"selected"]))) {
+        if (reason) *reason = @"推進需要已選策略，不能使用空白通用設定";
+        return NO;
+    }
+    _frame = frame; _now = NSProcessInfo.processInfo.systemUptime;
+    _hasLive = true; _live = live; _liveReadReason = @""; _lastReadUptime = _now;
+    [_engine armMultiplayerOnce:NO];
+    [self beginSoloAutomatic];
+    // Bind the already validated entry through the existing profile/opening
+    // resolver before returning authority to the outer navigation session.
+    // It gathers opted-in assist-void evidence before resolving the team;
+    // resolving here first would reject a correctly retained, voided weapon.
+    // queueAutomatic's general read also supports 8P and must not reselect a
+    // different run type here.
+    if (![self observeAutomation:&live read:YES reason:nil] || !_auto.bound || !_auto.active() || !_activeProfile.count) {
+        if (_auto.active()) [self queueStop:@"尚未完成本場策略綁定，未啟動推進 Auto"];
+        if (reason) *reason = _message;
+        return NO;
+    }
+    return YES;
+}
 - (void)stopForLifecycle:(NSString *)reason {
     const bool intent = _auto.active() || _oneShot || PHOrbSessionPendingIntent(_phase, _readQueued, _releaseComplete);
     if (intent) [self queueStop:reason];
@@ -79,6 +121,9 @@
         !PHBattleIsSinglePlayer(current.identity.entryMode, current.identity.multiplayer))) {
         [self queueStop:@"多人只支援轉一次；連續轉珠、開場與技能規則限單人"]; return;
     }
+    [self beginSoloAutomatic];
+}
+- (void)beginSoloAutomatic {
     [self cancelWorker];
     _auto.beginSolo(_now); _monitoring = true; _hasStable = _readQueued = false;
     _unavailableRules = 0; [self clearRoute]; _goalPlan = @{};

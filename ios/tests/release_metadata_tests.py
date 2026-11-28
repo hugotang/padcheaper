@@ -103,6 +103,7 @@ class ReleaseMetadataTests(unittest.TestCase):
             notes.write_text("[current](../targets/pad-23.6.1.json)\n"
                              "[current battle](../targets/battle-23.6.1.json)\n"
                              "[current orbs](../targets/orbs-23.6.1.json)\n"
+                             "[current stage](../targets/stage-23.6.1.json)\n"
                              "[old](../targets/pad-23.6.0.json)\n"
                              "[old battle](../targets/battle-23.6.0.json)\n"
                              "[old orbs](../targets/orbs-23.6.0.json)\n"
@@ -117,7 +118,8 @@ class ReleaseMetadataTests(unittest.TestCase):
             release.rewrite_artifact_links(root, "a" * 40)
             self.assertEqual(notes.read_text(encoding="utf-8"),
                              "[current](target.json)\n[current battle](battle-target.json)\n"
-                             "[current orbs](orb-target.json)\n[old](targets/pad-23.6.0.json)\n"
+                             "[current orbs](orb-target.json)\n[current stage](stage-target.json)\n"
+                             "[old](targets/pad-23.6.0.json)\n"
                              "[old battle](targets/battle-23.6.0.json)\n"
                              "[old orbs](targets/orbs-23.6.0.json)\n"
                              "[migration](address-update-23.6.1.md)\n"

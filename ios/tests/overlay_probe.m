@@ -1539,6 +1539,33 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
             [(UIButton *)PHProbeFind(orbWindow, @"padcheaper.orbsStart") sendActionsForControlEvents:UIControlEventTouchUpInside];
             PHProbeCheck([orbAction isEqual:@"orbsStart"] && [overlay.rootViewController valueForKey:@"orbWindow"] == orbWindow,
                 @"Unacknowledged continuous start leaves the page open to show its status");
+            NSMutableDictionary *stageFixture = [baseOrbFixture[@"orbState"] mutableCopy];
+            stageFixture[@"canStartStage"] = @YES;
+            stageFixture[@"stageProgression"] = @{@"active":@NO,@"completed":@2,@"message":@"等待 Clear 更新"};
+            orbFixture = @{@"orbState":stageFixture}; orbAction = nil; [orbController refresh];
+            UIButton *stageStart = (UIButton *)PHProbeFind(orbWindow,@"padcheaper.orbsStageStart");
+            UILabel *stageStatus = (UILabel *)PHProbeFind(orbWindow,@"padcheaper.orbsStageStatus");
+            PHProbeCheck(stageStart.enabled && [stageStatus.text containsString:@"本次完成 2 層"],
+                @"Stage progression exposes explicit start and retained completion status");
+            [orbWindow layoutIfNeeded];
+            UIScrollView *stageScroll = PHProbeScrollParent(stageStart);
+            [stageScroll scrollRectToVisible:[stageStart convertRect:stageStart.bounds toView:stageScroll] animated:NO];
+            [orbWindow layoutIfNeeded];
+            CGPoint stagePoint = [stageStart convertPoint:CGPointMake(CGRectGetMidX(stageStart.bounds),CGRectGetMidY(stageStart.bounds)) toView:orbWindow];
+            UIView *stageHit = [orbWindow hitTest:stagePoint withEvent:nil];
+            PHProbeCheck(stageHit == stageStart || [stageHit isDescendantOfView:stageStart],
+                @"Stage start can be reached and hit in the real scroll layout");
+            PHProbeRender(self.window,orbWindow,@"orbs-stage-progression");
+            [stageStart sendActionsForControlEvents:UIControlEventTouchUpInside];
+            PHProbeCheck([orbAction isEqual:@"orbsStageStart"] && [overlay.rootViewController valueForKey:@"orbWindow"] == orbWindow,
+                @"Unacknowledged stage start stays open to show native refusal");
+            stageFixture[@"canStartStage"] = @NO; stageFixture[@"canStop"] = @YES;
+            stageFixture[@"stageProgression"] = @{@"active":@YES,@"completed":@2,@"message":@"結算中"};
+            [orbController refresh];
+            PHProbeCheck(!stageStart.enabled, @"Active progression cannot be started twice");
+            [(UIButton *)PHProbeFind(orbWindow,@"padcheaper.orbsStop") sendActionsForControlEvents:UIControlEventTouchUpInside];
+            PHProbeCheck([orbAction isEqual:@"orbsStop"], @"Stage progression shares the global Stop action");
+            orbFixture = baseOrbFixture; [orbController refresh];
             PHOverlaySnapshot originalSnapshot = [overlay.rootViewController valueForKey:@"snapshot"];
             PHOverlayAction originalAction = [overlay.rootViewController valueForKey:@"action"];
             NSNumber *originalExpanded = [overlay.rootViewController valueForKey:@"expanded"];
