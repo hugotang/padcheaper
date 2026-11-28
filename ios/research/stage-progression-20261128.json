@@ -2,7 +2,7 @@
   "schema": 1,
   "target_id": "jp.gungho.pad-ios-23.6.1-107553",
   "inspected_on": "2026-11-28",
-  "status": "source-reviewed-tests-authored-build-and-device-pending",
+  "status": "0.5.65-build-verified-delivered-device-pending",
   "device_verified": false,
   "binary": {
     "uuid": "38A9F704-C562-3BDD-B510-2112DAC084B0",
@@ -128,16 +128,7 @@
   },
   "guard_manifest": "ios/targets/stage-23.6.1.json",
   "guard_count": 30,
-  "tests_authored_not_executed": [
-    "ios/tests/stage_session_tests.mm",
-    "ios/tests/stage_native_tests.mm",
-    "ios/tests/orb_stage_start_tests.inc",
-    "ios/tests/overlay_probe.m",
-    "ios/tests/release_metadata_tests.py"
-  ],
   "pending": [
-    "Objective-C/Objective-C++ compile and link with Apple SDK",
-    "All new and existing suites, sanitizers and iPhone GUI",
     "Actual button/vtable/scroll behavior on normal and technical dungeons",
     "Result entry hash retention, rank-up, drops, explicit Next and first-clear reward dialogs",
     "Two consecutive native entries and all-clear completion",
@@ -146,5 +137,45 @@
   "nonclaims": [
     "Static evidence and synthetic cases are not end-to-end/device acceptance",
     "Prior0.5.64 CI does not validate this source batch"
-  ]
+  ],
+  "tests_executed": [
+    "ios/tests/stage_session_tests.mm",
+    "ios/tests/stage_native_tests.mm",
+    "ios/tests/orb_stage_start_tests.inc",
+    "ios/tests/overlay_probe.m",
+    "ios/tests/release_metadata_tests.py"
+  ],
+  "verified_build": {
+    "version": "0.5.65-orbs",
+    "commit": "38c8c6edafb6027873bf7a6c97801f8b5c64df97",
+    "ci": {
+      "number": 204,
+      "attempt": 1,
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46151921196",
+      "conclusion": "success",
+      "steps": {
+        "Set up job": "success",
+        "Checkout": "success",
+        "Show iOS SDK toolchain": "success",
+        "Validate target and run protocol tests": "success",
+        "Compile arm64 iPhoneOS dylib": "success",
+        "Preserve Coral search acceptance results": "success",
+        "Verify editor save and mobile interactions": "success",
+        "Upload editor browser diagnostics": "success",
+        "Inspect Mach-O and signature": "success",
+        "Upload dylib and installation notes": "success",
+        "Verify floating GUI in iOS Simulator": "success",
+        "Upload GUI probe diagnostics": "success",
+        "Build summary": "success",
+        "Post Checkout": "success",
+        "Complete job": "success"
+      },
+      "logSHA256": "9e79703a16ad61e1de039ee81f5648b6bbba16ca335779c9604b4ebcb47b4e78"
+    },
+    "session": true,
+    "nativeMemory": true,
+    "orbSessionBridge": true,
+    "guiReports": 4,
+    "deviceVerified": false
+  }
 }

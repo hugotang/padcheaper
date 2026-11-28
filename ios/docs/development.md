@@ -1,5 +1,15 @@
 # 分批開發與待驗證清單
 
+## 2026-11-28 0.5.65：求解器與未通關推進編譯測試及交付完成
+
+- [CI 204](https://github.com/hugotang/padcheaper/actions/runs/46151921196)、attempt 1 在 `38c8c6edafb6027873bf7a6c97801f8b5c64df97` 完整通過原生／Profiles／Session、Stage、求解器、ASan/UBSan、arm64 iPhoneOS／簽章、瀏覽器及四份 iPhone 首次／重啟 GUI。
+- B5 雙轉轉、零固定心的原盤在 Windows 兩入口找到 27／17 步路線，macOS 求路驗收亦通過；獨立 oracle 核對成功候選全部 36 色相及原生時間預留。真正 OrbSession 的三次預覽均在兩入口共享 800ms、四次取色、最多 39 步且無單人延長重試下可執行，預覽未提交手勢。手機撈珠計時與傷害／通關仍待驗。
+- Stage 外層流程、原生記憶體與真正 OrbSession 橋接全部通過，包括兩次獨立入場、新 Clear、全部 Clear 返回上層、停止／身份與設定變更、輸入指標恢復，以及武裝無效時的手選／自動配對與錯誤證據拒絕。GUI 四輪涵蓋新區段的可達／命中、重複開始禁用與全域 Stop。
+- Windows 可攜與資料／編隊套件通過。歷史 Coral B4／B5 兩平台各 24/24，合計 96 路線／576 色相，原搜尋限額與動作條件不變。
+- CI203 曾因 Stage 測試 helper `Rect` 與 Apple SDK 型別重名而失敗，已改為專用名稱並提前執行相同 Stage 案例；失敗日誌及原始 artifact 已保留。Windows／資料驗證沿用本輪未改動的產品與測試輸入，Apple 原生測試以本節完整成功來源為準。
+- 新交付 `E:\ipa\PADCheaper-0.5.65-orbs` 與 ZIP 已核對 510 項檔案雜湊、511 項 ZIP 內容及 9 個目前文件連結；四類 artifact 的來源、attempt、建立時間及 GitHub ZIP digest 一致，詳見 [verification-0.5.65.json](../research/verification-0.5.65.json)。
+- 安裝後確認 0.5.65-orbs，在目前普通／技術樓層清單選好原生隊伍、自用助人及適用策略，關閉入場自動套隊，再按「開始未通關推進」。手機仍需驗證連續兩關、全部 Clear、原生入場／rank-up／結算、首通零體力及各中斷條件；實際隊伍／開場不符時體力可能已消耗。B9 安全蓄技與技能保留政策尚未實作。
+
 ## 2026-11-28 0.5.65：求解器與未通關推進編譯測試中
 
 - CI203 的求解器／ASan/UBSan、真正 OrbSession（含三次 B5 共享 800ms 預覽與 Stage 策略橋接）及 Stage session 通過；原生 Stage 測試的 `Rect` helper 與 Apple SDK `MacTypes.h` 型別重名而編譯失敗。已改為 `StageTestRectangle`，並把同樣的 Stage 案例移到長時間求解器／Session 之前，測試內容及旗標未放寬。完整失敗日誌及兩份 artifact 已保存；修正後須重新完整 CI，當次失敗不能當作建置成功。

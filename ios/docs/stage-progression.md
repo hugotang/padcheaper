@@ -1,6 +1,6 @@
-# 單人未通關推進（0.5.65 編譯測試中）
+# 單人未通關推進（0.5.65-orbs）
 
-2026-11-28 新增「開始未通關推進」。這批修改尚未包含在已交付的 0.5.64；使用者已要求編譯測試，目前納入 0.5.65 建置。完成結果以版本驗證紀錄為準，手機流程仍待驗證。
+2026-11-28 新增「開始未通關推進」，已納入 0.5.65-orbs 並完成 [CI 204](https://github.com/hugotang/padcheaper/actions/runs/46151921196) 的編譯測試及交付。下列外層流程、原生記憶體、真正 OrbSession 橋接及四輪 GUI 案例全部通過；手機選關／入場／結算與連續兩關仍待驗證。完整證據見 [驗證收據](../research/verification-0.5.65.json)。
 
 ## 使用範圍與開始方式
 
@@ -33,10 +33,10 @@ Clear 使用 [共用唯讀 reader](../src/PHClearRecord.h)，沿用原 BGM 選�
 
 日服 23.6.1／107553 的 [獨立 target](../targets/stage-23.6.1.json) 包含版本指紋與原生函式 guards；來源依據見 [研究記錄](../research/stage-progression-20261128.json)。選單、實際結算按鈕位置、動畫、網路延遲與首次通關額外視窗仍需手機驗證，IDA 靜態分析及模擬記憶體不能證明這些流程已成功。
 
-## 待執行驗證
+## 已通過案例與手機待驗
 
 - [外層 session 案例](../tests/stage_session_tests.mm)：非單調樓層 ID、反向清單、兩次獨立入場、延遲 Clear、全部 Clear 返回上層、漏過終局戰鬥 frame、失敗不重試、身份／設定改變、手動停止、時間倒退及恢復失敗。
 - [原生記憶體案例](../tests/stage_native_tests.mm)：按鈕與捲動、體力折扣、無效活動鏈／Clear 鏈、助人、入場拒絕、結算入場識別改變、私有輸入指標租用／恢復／替換、函式 guard 不符。
 - [真正 OrbSession 橋接案例](../tests/orb_stage_start_tests.inc)：指定策略、隊伍不符、重複開始、epoch／入場 hash／多人拒絕；武裝無效時的手選／自動配對、專用讀取失敗及錯誤來源拒絕。使用真正的策略解析與 Auto 綁定流程。
 - [GUI probe](../tests/overlay_probe.m)：開始按鈕、捲動可達及命中、狀態與完成數、重複開始禁用、沿用全域 Stop；[打包連結案例](../tests/release_metadata_tests.py) 包含新 target。
-- 本輪已授權執行原有完整套件與以上新增案例、iPhoneOS 建置及 GUI。手機至少覆蓋普通／技術、首通零體力、rank-up、掉落物／Next 選項、兩關連續完成與全部 Clear 結束，再測缺體力／BOX／死亡／手動停止／背景中斷。
+- CI 204 已通過原有完整套件、以上新增案例、iPhoneOS 建置／簽章及四輪 GUI。手機仍至少需覆蓋普通／技術、首通零體力、rank-up、掉落物／Next 選項、兩關連續完成與全部 Clear 結束，再測缺體力／BOX／死亡／手動停止／背景中斷。

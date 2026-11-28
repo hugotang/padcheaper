@@ -2,9 +2,9 @@
 
 來源版本與功能描述以 [release.json](release.json) 為準；各版變更、驗證與交付紀錄見 [CHANGELOG](CHANGELOG.md)，待驗證的改動見 [開發紀錄](docs/development.md)。
 
-0.5.65 編譯測試中，新增 [單人未通關推進](docs/stage-progression.md)：從目前普通／技術地下城的樓層清單選關、入場、啟動已選策略 Auto，結算並確認 Clear 後推進下一關。此功能尚未包含在下列已交付版本，編譯與實機流程待驗。
+目前交付 **0.5.65-orbs** 對應日服 PAD **23.6.1／107553**、arm64。[CI 204](https://github.com/hugotang/padcheaper/actions/runs/46151921196) 完整編譯測試及四份 iPhone GUI 通過；新增 [單人未通關推進](docs/stage-progression.md)，以及 B5 四次取色搜尋引導／共用快取。新 B5 原盤已通過求路及共享 800ms 的三次 Session 預覽驗收；手機實際流程、計時與通關仍待驗。B9 安全蓄技尚未實作，詳見 [開發紀錄](docs/development.md)及 [版本說明](docs/release-0.5.65.md)。
 
-目前交付 **0.5.64-orbs** 對應日服 PAD **23.6.1／107553**、arm64。[CI 202](https://github.com/hugotang/padcheaper/actions/runs/46124349352) 完整編譯測試及四份 iPhone GUI 通過；包含雨龍分隔珠／B4 小盤搜尋、猫猫總 Combo r2、取色時間與技能證據。新 B5 原盤仍未解，B9 安全蓄技尚未實作；真機效果與通關待驗，見 [開發紀錄](docs/development.md)及 [版本說明](docs/release-0.5.64.md)。
+未通關推進從目前普通／技術地下城的樓層清單啟動，使用原生隊伍及自用助人，確認適用策略後執行 Auto；結算並讀到新 Clear 才推進下一關，只處理同一地下城。操作前關閉入場自動套用隊伍，確認策略已儲存選用。
 
 `0.5.18-orbs` 支援單人 6×5／7×6／5×4、求路品質、形狀與部分隊長盤面條件，以及「開始連續轉珠」和可設定技能規則；保留記憶體讀盤、逐步預覽與「執行一次／停止」。另有隊伍／關卡策略、技能輪替、HP／異常自救、必要技能確認與預設關閉的低血心珠目標；條件未完整達成時停止轉珠。用法見 [自動轉珠](docs/auto-orbs.md)、[連續／技能規則](docs/orb-automation.md)、[策略](docs/orb-strategies.md)、[HP 自救](docs/orb-survival.md) 及 [低血心珠](docs/orb-recovery.md)。編譯與自動測試結果見 [驗證記錄](docs/development.md)，新增功能仍需真機驗收。
 
