@@ -13,13 +13,16 @@ static inline bool PHStageSamePage(const PHStageState &a, const PHStageState &b)
     return a.valid && b.valid && a.stable && b.stable && PHStageSameAccount(a.frame,b.frame) &&
         a.scene == b.scene && a.impl == b.impl && a.phase == b.phase && a.result == b.result &&
         a.menu == b.menu && a.window == b.window && a.handler == b.handler &&
-        a.category == b.category && a.dungeon == b.dungeon && a.floor == b.floor && PHStageSameDeck(a,b);
+        a.category == b.category && a.dungeon == b.dungeon && a.floor == b.floor &&
+        a.plannedEntryMode == b.plannedEntryMode && a.entrySource == b.entrySource &&
+        a.listFilter == b.listFilter && PHStageSameDeck(a,b);
 }
 static inline bool PHStageSameActionInputs(const PHStageState &a, const PHStageState &b) {
     if (!PHStageSamePage(a,b) || a.interactive != b.interactive || a.stamina != b.stamina ||
         a.maxStamina != b.maxStamina || a.entryStamina != b.entryStamina ||
         a.selectedHelperPlayer != b.selectedHelperPlayer || a.selectedHelper != b.selectedHelper || a.floorsKnown != b.floorsKnown ||
         a.floorCount != b.floorCount || a.floorCount > PHStageMaxFloors ||
+        a.dungeonsKnown != b.dungeonsKnown || a.dungeonCount != b.dungeonCount || a.dungeonCount > PHStageMaxDungeons ||
         a.resultDungeon != b.resultDungeon || a.resultFloor != b.resultFloor ||
         std::memcmp(a.resultEntryHash,b.resultEntryHash,sizeof(a.resultEntryHash))) return false;
     for (unsigned i=0;i<a.floorCount;++i) {
@@ -27,11 +30,35 @@ static inline bool PHStageSameActionInputs(const PHStageState &a, const PHStageS
         if (x.id != y.id || x.action != y.action || x.cleared != y.cleared || x.available != y.available ||
             x.playable != y.playable || x.stamina != y.stamina) return false;
     }
+    for (unsigned i=0;i<a.dungeonCount;++i) {
+        const auto &x=a.dungeons[i], &y=b.dungeons[i];
+        if (x.id != y.id || x.action != y.action || x.unclearedFloors != y.unclearedFloors || x.eligible != y.eligible) return false;
+    }
     return true;
 }
 // Explicitly reviewed normal/technical floor-list routes. Other native menu
 // categories (including events with special entry rules) fail closed.
-static inline bool PHStageSoloCategory(uint16_t category) { return category == 0 || category == 2; }
+static inline bool PHStageSoloCategory(uint16_t category) { return category == 0 || category == 2 || category == 12; }
+static inline bool PHStageParentKind(uint16_t category, uint8_t kind, uint16_t dungeon) {
+    // 0x10028379C places ordinary kind0 IDs1..5 into category12 and
+    // technical kind5 in category2 as well as the unrelated special list.
+    return (category == 0 && kind == 0) || (category == 2 && (kind == 2 || kind == 5)) ||
+        (category == 12 && (kind == 12 || (kind == 0 && dungeon < 6)));
+}
+static inline bool PHStageDungeonMenu(const PHStageState &s) {
+    return (s.category == 0 && (s.menu == 23 || s.menu == 289)) ||
+        (s.category == 2 && s.menu == 81) || (s.category == 12 && s.menu == 289);
+}
+static inline bool PHStageDungeonPage(const PHStageState &s) {
+    return s.valid && s.stable && s.scene == 0 && s.phase == 18 && s.interactive &&
+        !s.blocked && s.dungeonsKnown && PHStageDungeonMenu(s);
+}
+static inline int PHStageNextDungeon(const PHStageState &s) {
+    if (!s.dungeonsKnown || s.dungeonCount > PHStageMaxDungeons) return -1;
+    for (unsigned i = 0; i < s.dungeonCount; ++i)
+        if (s.dungeons[i].eligible && s.dungeons[i].unclearedFloors) return s.dungeons[i].id;
+    return 0;
+}
 static inline bool PHStageFloorPage(const PHStageState &s) {
     return s.valid && s.stable && s.scene == 0 && s.phase == 18 && s.menu == 30 &&
         s.interactive && !s.blocked && s.floorsKnown && PHStageSoloCategory(s.category);
@@ -39,7 +66,7 @@ static inline bool PHStageFloorPage(const PHStageState &s) {
 static inline bool PHStageReturnPage(const PHStageState &s) {
     // Native 0x100466B18 returns to the parent list when all floors clear.
     return PHStageFloorPage(s) || (s.valid && s.stable && s.scene == 0 && s.phase == 18 &&
-        s.floorsKnown && !s.blocked && ((s.category == 0 && s.menu == 23) || (s.category == 2 && s.menu == 81)));
+        s.floorsKnown && !s.blocked && PHStageDungeonMenu(s));
 }
 // Returns canonical first eligible floor, 0 for all clear, -1 for locked or
 // unsupported remaining floors. Available[] is the game's filtered list.

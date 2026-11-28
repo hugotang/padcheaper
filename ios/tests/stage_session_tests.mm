@@ -1,5 +1,6 @@
 #import "PHStageSession.h"
 #import "PHOrbProfiles.h"
+#import "PHFormationModel.h"
 #include "PHStagePolicy.h"
 #include <cstdio>
 #include <vector>
@@ -8,13 +9,17 @@ static unsigned failures;
 static void Check(bool value, const char *why) {
     if (!value) { ++failures; std::fprintf(stderr,"FAIL: %s\n",why); }
 }
-@interface StageFake : NSObject <PHStageEngine,PHStageBattleDriver> {
+@interface StageFake : NSObject <PHStageEngine,PHStageBattleDriver,PHBattleEntryTeamDriver> {
 @public
     PHStageState page;
     PHOrbSnapshot battle;
     std::vector<PHStageAction> actions;
     unsigned starts, stops, cancels, reads;
     bool automatic, busy, reject, deferred, unreadable, inputPending, inputStaged, failRelease, failRestore, rejectStrategy, battleInputFault;
+    bool rejectTeamConfig;
+    PHBattleEntryTeamStatus teamStatus;
+    PHBattleIdentity receipt;
+    unsigned teamChecks;
 }
 @end
 @implementation StageFake
@@ -45,6 +50,14 @@ static void Check(bool value, const char *why) {
     ++starts; automatic=true; return YES;
 }
 - (void)queueStop:(NSString *)reason { ++stops; automatic=busy=false; }
+- (BOOL)canUseAutomaticLoadouts:(const PHBattleLoadout *)loadouts mask:(uint8_t)mask frame:(PHBattleFrame)frame reason:(NSString **)reason {
+    return !rejectTeamConfig && mask && loadouts[0].bodyNumber;
+}
+- (PHBattleEntryTeamStatus)entryTeamStatus:(const PHBattleLoadout *)loadouts mask:(uint8_t)mask
+    identity:(const PHBattleIdentity *)identity reason:(NSString **)reason {
+    ++teamChecks;
+    return teamStatus == PHBattleEntryTeamReady && !PHBattleSameIdentity(&receipt,identity) ? PHBattleEntryTeamWaiting : teamStatus;
+}
 @end
 
 static PHBattleFrame Frame() {
@@ -54,6 +67,18 @@ static NSDictionary *Config() {
     return @{@"orbProfiles":@{@"schema":@1,@"selected":@"stage",@"autoSelect":@NO,@"profiles":@[
         @{@"id":@"stage",@"name":@"Stage fixture",@"dungeon":@700,@"floor":@0,
           @"team":@[@0,@0,@0,@0,@0,@0],@"settings":PHOrbCanonicalSettings(@{@"quality":@"balanced",@"mode":@"combo",@"goals":@[]})}]}};
+}
+static NSDictionary *AppliedConfig() {
+    NSMutableDictionary *c=[Config() mutableCopy];
+    c[@"features"]=@{@"battleSwap":@YES}; c[@"battle"]=@{@"autoApplyTeam":@YES};
+    NSMutableDictionary *team=[PHFormationLibraryFromTeam(nil)[@"teams"][0][@"team"] mutableCopy];
+    NSMutableArray *slots=[NSMutableArray array];
+    for (unsigned i=0;i<6;++i) {
+        NSMutableDictionary *slot=[team[@"slots"][i] mutableCopy], *body=[slot[@"body"] mutableCopy];
+        body[@"id"]=@(200+i); slot[@"body"]=body; [slots addObject:slot];
+    }
+    team[@"slots"]=slots; team[@"title"]=@"Applied fixture";
+    c[@"formations"]=PHFormationLibraryFromTeam(team); return c;
 }
 static StageFake *Fixture() {
     StageFake *f=[StageFake new]; auto &s=f->page;
@@ -75,13 +100,13 @@ static void Tick(PHStageSession *s, StageFake *f, double t) {
     if (f->inputPending) { [s beforeFrame:Frame() time:t+0.01]; [s finishNativeFrame]; }
 }
 static PHStageSession *Start(StageFake *f) {
-    auto *s=[[PHStageSession alloc] initWithEngine:f battle:f];
+    auto *s=[[PHStageSession alloc] initWithEngine:f battle:f teams:f];
     [s configure:Config()]; [s start:Frame() time:1]; Tick(s,f,1.3); return s;
 }
-static void Enter(PHStageSession *s, StageFake *f) {
-    f->page.floor=3; f->page.menu=f->page.requestedMenu=40; Tick(s,f,2);
-    f->page.menu=f->page.requestedMenu=77; Tick(s,f,3);
-    f->page.scene=f->page.requestedScene=1; Tick(s,f,4);
+static void Enter(PHStageSession *s, StageFake *f, double time=2) {
+    f->page.floor=3; f->page.menu=f->page.requestedMenu=40; Tick(s,f,time);
+    f->page.menu=f->page.requestedMenu=77; Tick(s,f,time+1);
+    f->page.scene=f->page.requestedScene=1; Tick(s,f,time+2);
 }
 static void Result(PHStageSession *s, StageFake *f, bool seenBattleClear=true) {
     if (seenBattleClear) { f->battle.phase=28; f->automatic=false; Tick(s,f,5); }
@@ -136,18 +161,18 @@ int main() { @autoreleasepool {
     f=Fixture(); s=Start(f); f->rejectStrategy=true; Enter(s,f);
     Check(!s.active && f->starts==0,"actual team mismatch blocks Auto despite a matching dungeon profile");
 
-    f=Fixture(); s=[[PHStageSession alloc] initWithEngine:f battle:f];
+    f=Fixture(); s=[[PHStageSession alloc] initWithEngine:f battle:f teams:f];
     [s configure:@{@"orbProfiles":PHOrbDefaultProfiles()}]; [s start:Frame() time:1]; Tick(s,f,2);
     Check(!s.active && f->actions.empty(),"no selected strategy blocks before spending stamina");
-    f=Fixture(); s=[[PHStageSession alloc] initWithEngine:f battle:f];
-    NSMutableDictionary *teamConfig=[Config() mutableCopy]; teamConfig[@"features"]=@{@"battleSwap":@YES};
-    teamConfig[@"battle"]=@{@"autoApplyTeam":@YES}; [s configure:teamConfig]; [s start:Frame() time:1]; Tick(s,f,2);
-    Check(!s.active && f->actions.empty(),"entry replacement conflict blocks before spending stamina");
+    f=Fixture(); s=[[PHStageSession alloc] initWithEngine:f battle:f teams:f];
+    NSMutableDictionary *teamConfig=[AppliedConfig() mutableCopy]; [teamConfig removeObjectForKey:@"formations"];
+    [s configure:teamConfig]; [s start:Frame() time:1]; Tick(s,f,2);
+    Check(!s.active && f->actions.empty(),"missing saved formation blocks before spending stamina");
     f=Fixture(); f->page.floors[1].available=false; s=Start(f);
     Check(!s.active && f->actions.empty(),"locked remaining floors do not enter or report all clear");
     f=Fixture(); f->page.floors[1].cleared=f->page.floors[2].cleared=true; s=Start(f);
     Check(!s.active && [[s snapshot][@"phase"] isEqual:@"complete"] && f->actions.empty(),"already clear performs no input");
-    for (uint16_t category : {1,4,5,7,8,9,10,11,12}) {
+    for (uint16_t category : {1,4,5,7,8,9,10,11,13}) {
         f=Fixture(); f->page.category=category; s=Start(f);
         Check(!s.active && f->actions.empty(),"unreviewed categories including all multiplayer remain ineligible");
     }
@@ -183,5 +208,6 @@ int main() { @autoreleasepool {
     Check(!s.active && s.inputStaged,"pointer restoration failure stops navigation while retaining the lease");
     [s start:Frame() time:2]; Check(!s.active,"an unresolved input lease prevents restarting progression");
     f->failRestore=false; [s finishNativeFrame]; Check(!s.inputStaged,"stopped run still retries restoration");
+    #include "stage_progression_followup_tests.inc"
     std::printf("stage session: %u failures\n",failures); return failures ? 1 : 0;
 } }

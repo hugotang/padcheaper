@@ -15,6 +15,7 @@ python3 ios/tools/generate_stage.py
 python3 ios/tools/generate_editor.py
 python3 ios/tools/generate_leaders.py
 python3 ios/tests/release_metadata_tests.py
+python3 ios/tests/package_coverage_tests.py
 python3 ios/tests/leader_catalog_tests.py
 python3 ios/tests/editor_supplement_tests.py
 node ios/tests/formation_tests.js
@@ -77,6 +78,9 @@ done
     -Wall -Wextra -Werror -Wno-unused-parameter -Wno-unused-const-variable -Iios/src -Iios/generated \
     ios/tests/stage_native_tests.mm "$build_dir/PHInputModel.o" \
     -lc++ -framework Foundation -framework CoreFoundation -o "$build_dir/stage-native-tests"
+"$clang_path" -isysroot "$sdk_path" -std=gnu11 -fobjc-arc -fblocks -Wall -Wextra -Werror -Iios/src \
+    ios/src/PHInputModel.c ios/src/PHBattleModel.c ios/src/PHBattleSession.m ios/tests/battle_session_tests.m \
+    -framework Foundation -o "$build_dir/battle-session-tests"
 "$build_dir/stage-native-tests"
 "$clang_path" -isysroot "$sdk_path" -std=c++17 -O2 -Wall -Wextra -Werror -Iios/src \
     -c ios/src/PHOrbSolver.cpp -o "$build_dir/PHOrbSolver.o"
@@ -190,9 +194,6 @@ done
     ios/tests/orb_eight_model_tests.c -o "$build_dir/orb-eight-model-tests"
 "$build_dir/orb-eight-model-tests"
 
-"$clang_path" -isysroot "$sdk_path" -std=gnu11 -fobjc-arc -fblocks -Wall -Wextra -Werror -Iios/src \
-    ios/src/PHInputModel.c ios/src/PHBattleModel.c ios/src/PHBattleSession.m ios/tests/battle_session_tests.m \
-    -framework Foundation -o "$build_dir/battle-session-tests"
 "$build_dir/battle-session-tests"
 "$clang_path" -isysroot "$sdk_path" -std=gnu11 -fobjc-arc -fblocks \
     -Wall -Wextra -Werror -Iios/src \

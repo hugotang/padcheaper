@@ -74,6 +74,15 @@ static BOOL MatchesLease(const PHBattleMember *expected, const PHBattleMember *m
         PHBattleSameSource(expected, m);
 }
 
+static BOOL SameEntryLoadouts(const PHBattleLoadout *a, const PHBattleLoadout *b, uint8_t mask) {
+    if (!a || !b || !mask || (mask & ~0x3fu)) return NO;
+    for (NSUInteger i = 0; i < 6; ++i) if (mask & (1u << i)) {
+        if (!a[i].bodyNumber || !a[i].parameters || !b[i].parameters ||
+            ![RecipeSnapshot(&a[i]) isEqual:RecipeSnapshot(&b[i])]) return NO;
+    }
+    return YES;
+}
+
 static NSInteger FindMember(const PHBattleState *state, const PHBattleMember *expected) {
     NSInteger result = -1;
     for (NSUInteger i = 0; i < 6; ++i) {
@@ -160,6 +169,64 @@ static NSInteger FindMember(const PHBattleState *state, const PHBattleMember *ex
     _automaticMask = loadouts && !(mask & ~0x3fu) ? mask : 0;
     if (_automaticMask) memcpy(_automaticLoadouts, loadouts, sizeof(_automaticLoadouts));
     else memset(_automaticLoadouts, 0, sizeof(_automaticLoadouts));
+}
+- (BOOL)canUseAutomaticLoadouts:(const PHBattleLoadout *)loadouts mask:(uint8_t)mask
+    frame:(PHBattleFrame)frame reason:(NSString **)reason {
+    if (!frame.ready || !frame.enabled || !frame.autoApplyTeam || !_frame.ready || !_frame.enabled || !_frame.autoApplyTeam ||
+        frame.header != _frame.header || frame.player != _frame.player || frame.epoch != _frame.epoch ||
+        _fault || _pending || [self restorePending]) {
+        if (reason) *reason = @"入場套隊尚未就緒，請確認開關並完成待處理的隊伍操作";
+        return NO;
+    }
+    if (mask != _automaticMask || !SameEntryLoadouts(loadouts, _automaticLoadouts, mask)) {
+        if (reason) *reason = @"已選隊伍與入場套隊設定不同，請先儲存隊伍再開始";
+        return NO;
+    }
+    if (reason) *reason = nil;
+    return YES;
+}
+- (PHBattleEntryTeamStatus)entryTeamStatus:(const PHBattleLoadout *)loadouts mask:(uint8_t)mask
+    identity:(const PHBattleIdentity *)identity reason:(NSString **)reason {
+    if (reason) *reason = @"等待本次入場套用隊伍的確認";
+    if (!identity || !PHBattleIsSinglePlayer(identity->entryMode, identity->multiplayer) || identity->sourceMode ||
+        !_frame.ready || !_frame.enabled || !_frame.autoApplyTeam || _fault || _pending || [self restorePending]) {
+        if (reason) *reason = @"本次入場套隊已取消或正在還原，未啟動 Auto";
+        return PHBattleEntryTeamRejected;
+    }
+    if (!_automaticHasIdentity || !PHBattleSameIdentity(&_automaticIdentity, identity)) {
+        // A receipt for another entry can never authorize this battle. The
+        // coordinator has a bounded wait for the first fresh battle read.
+        return PHBattleEntryTeamWaiting;
+    }
+    if (mask != _entryMask || mask != _automaticMask || !SameEntryLoadouts(loadouts, _entryLoadouts, mask) ||
+        !SameEntryLoadouts(loadouts, _automaticLoadouts, mask)) {
+        if (reason) *reason = @"本場套用的隊伍與推進開始時選用的隊伍不同";
+        return PHBattleEntryTeamRejected;
+    }
+    if (_autoWaiting) return PHBattleEntryTeamWaiting;
+    if (!_entryApplied || _entryLostMask) {
+        if (reason) *reason = _automaticMessage ?: @"本場未成功套用隊伍，未啟動 Auto";
+        return PHBattleEntryTeamRejected;
+    }
+    PHBattleState verified = {0};
+    if (![_engine readState:&verified frame:_frame reason:reason] || !verified.present ||
+        !PHBattleSameIdentity(&verified.identity, identity) || PHBattleStateGate(&verified) != PHBattleGateReady)
+        return PHBattleEntryTeamWaiting;
+    for (NSUInteger i = 0; i < 6; ++i) if (mask & (1u << i)) {
+        const PHBattleLease *lease = &_leases[i];
+        if (!lease->active || !lease->automatic || lease->restorePending || lease->restoreFailed ||
+            !PHBattleSameIdentity(&lease->identity, identity)) {
+            if (reason) *reason = @"本場套隊紀錄已被還原或失效，未啟動 Auto";
+            return PHBattleEntryTeamRejected;
+        }
+        if (FindUncertainProvider(&verified,&lease->applied) >= 0) return PHBattleEntryTeamWaiting;
+        if (FindMember(&verified,&lease->applied) < 0) {
+            if (reason) *reason = @"本場隊員來源與套隊紀錄不符，未啟動 Auto";
+            return PHBattleEntryTeamRejected;
+        }
+    }
+    if (reason) *reason = @"已確認本次入場套用選定隊伍";
+    return PHBattleEntryTeamReady;
 }
 - (void)onFrame:(PHBattleFrame)frame atTime:(NSTimeInterval)time {
     NSCAssert(NSThread.isMainThread, @"Battle commands require the game main thread");

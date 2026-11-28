@@ -1,0 +1,158 @@
+{
+  "schema": 1,
+  "date": "2026-11-28",
+  "status": "source-only-unbuilt",
+  "base_commit": "56c9b566a3de3c256a1ea8225946dc6309aa5a98",
+  "base_release": "0.5.65-orbs",
+  "target_id": "jp.gungho.pad-ios-23.6.1-107553",
+  "executable_sha256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
+  "compiled": false,
+  "test_suites_executed": false,
+  "ci_dispatched": false,
+  "packaged": false,
+  "device_tested": false,
+  "scope": [
+    "Direct start inside an uncleared Stage subfloor list, including native category12",
+    "Explicit parent-list start, progressing available uncleared dungeons in the same native category and filter",
+    "Selected saved automatic-entry team with per-entry immutable recipe and fresh successful-transaction receipt",
+    "Actionable failed-start observations, bounded finger-release wait and no repeated entry/navigation"
+  ],
+  "user_evidence": {
+    "log_attachment": "8a53a1b7-1710-44f1-a74f-02229dbc56d0",
+    "log_version": "0.5.65-orbs",
+    "user_clarification": "The log was collected after trying inside an uncleared subfloor list, not only the later parent-list screenshot.",
+    "start_message": "請在普通／技術地下城的單人樓層清單開始，並先停止其他操作",
+    "interpretation": "The old generic page gate failed before its separate automatic-team rejection. Native menu/phase zeroes were unrecorded defaults, not observed native values. The old policy excludes category12 and kind5 technical records. This is a confirmed source defect, but the missing page observations prevent uniquely attributing the original attempt.",
+    "auto_apply_team": true,
+    "login_and_frame_ready": true,
+    "pending_mask": 0,
+    "restore_pending": false,
+    "finger_release_race_observed": false
+  },
+  "native_evidence": [
+    {
+      "va": "0x10028379c",
+      "finding": "Available parents populate canonical lists at W+10190, total W+10188, category first/count W+42958/42960+8*category. Native kind0 IDs below6 enter category12, kind5 also enters category2, kind12 enters category12. Thus both parent and direct Stage floor paths need category12."
+    },
+    {
+      "va": "0x100299c48",
+      "finding": "Shared parent preflight redirects menu23 to289. Menus23,81,289 use handler RVA0x2ac9750 and vtable RVA0x11329c8."
+    },
+    {
+      "va": "0x100299dd0",
+      "finding": "Parent rows use handler+640 scrolling window, separate from generic menu-node title window. Handler+632 records its category."
+    },
+    {
+      "va": "0x100299fc4",
+      "finding": "Actions9626..10649 index canonical available-parent list. Parent+12 routes1/2 open menu288 and are excluded. Ordinary route opens menu30. Left filter changes saved selection and replaces the row window."
+    },
+    {
+      "va": "0x10029be98",
+      "finding": "Native renders filtered rows in reverse canonical order; button IDs retain original indices. Selection follows canonical order rather than display order or numeric dungeon ID."
+    },
+    {
+      "va": "0x10029ca18",
+      "finding": "Parent+10 bit1 hides a row. Filter save+5436252+2*category includes9999 ALL and native Stage selection. Reader uses actual rendered rows instead of reconstructing the filter."
+    },
+    {
+      "va": "0x10029c950",
+      "finding": "Parent row vtable RVA0x114cfc8, category DWORD at part+88, action+42 and owning window+64. Bounded complete traversal distinguishes filtered absence from duplicate/cyclic/unreadable lists."
+    },
+    {
+      "va": "0x1002a05b8",
+      "finding": "Floor initialization sets W+7713=20; this condition belongs to the floor/helper/entry path and must not be required on the parent page."
+    },
+    {
+      "va": "0x1002a0994",
+      "finding": "Floor Back uses signed16 centreX,centreY,width,height at handler+56 and flags+68 bit1. Without special confirmation, vtable slot16 selects return and0x1002a35a0 may refresh network state. Back is allowed only when retained floors are all Clear."
+    },
+    {
+      "va": "0x1000480d0",
+      "finding": "Native Back hit test takes centre coordinates, not a top-left rectangle."
+    },
+    {
+      "va": "0x100289fb8",
+      "finding": "Parent route category0=>23 (then possible289 redirect), category2=>81, category12=>289."
+    },
+    {
+      "va": "0x10028a820",
+      "finding": "Entry writes mode at save+0x5c90c8 from W+7756 if nonzero, otherwise saved category byte save+0x88be; argument4 becomes entry source save+0x5c8778. Caller0x10028a610 supplies W+43586. Stage checks actual planned mode/filter and source0 before Challenge."
+    },
+    {
+      "va": "0x100466b18",
+      "finding": "Native all-clear results may return straight to parent. Coordinator verifies current entry hash and fresh subfloor Clear first, then selects another eligible parent without another Back."
+    }
+  ],
+  "guard_manifest": "ios/targets/stage-23.6.1.json",
+  "guard_count": 45,
+  "tests_authored_not_run": [
+    "ios/tests/stage_progression_followup_tests.inc",
+    "ios/tests/stage_parent_native_fixtures.inc",
+    "ios/tests/battle_entry_receipt_tests.inc",
+    "ios/tests/stage_session_tests.mm",
+    "ios/tests/stage_native_tests.mm",
+    "ios/tests/overlay_probe.m"
+  ],
+  "static_checks": {
+    "status": "passed",
+    "method": "JSON/AST/lexical delimiters/local links/generator/guard fingerprints/shell syntax only; no product or test suite execution",
+    "json_files": [
+      "ios/release.json",
+      "ios/research/stage-progression-followup-20261128.json",
+      "ios/targets/stage-23.6.1.json"
+    ],
+    "python_files": [
+      "ios/tests/package_coverage_tests.py",
+      "ios/tools/generate_stage.py",
+      "ios/tools/package_delivery.py"
+    ],
+    "lexical_source_files": [
+      "ios/src/PHBattleSession.h",
+      "ios/src/PHBattleSession.m",
+      "ios/src/PHOrbController.m",
+      "ios/src/PHRuntime.m",
+      "ios/src/PHStageNative.mm",
+      "ios/src/PHStagePolicy.h",
+      "ios/src/PHStageSession.h",
+      "ios/src/PHStageSession.mm",
+      "ios/tests/battle_entry_receipt_tests.inc",
+      "ios/tests/battle_session_tests.m",
+      "ios/tests/overlay_probe.m",
+      "ios/tests/stage_native_tests.mm",
+      "ios/tests/stage_parent_native_fixtures.inc",
+      "ios/tests/stage_progression_followup_tests.inc",
+      "ios/tests/stage_session_tests.mm"
+    ],
+    "lexical_is_objective_c_compilation": false,
+    "document_links": 359,
+    "generated_header_consistent": true,
+    "original_guards_retained": 30,
+    "guards_matched_original_macho": 45,
+    "shell_syntax": "ios/build.sh",
+    "diff_whitespace": true,
+    "authored_includes_wired": true,
+    "log_sha256": "3e61475508d97d58611f396bb7ce9547750c7f216a58893ab3a84327e63db89f"
+  },
+  "pending": [
+    "Objective-C/Objective-C++ compilation and full existing suites after explicit build/test request",
+    "Real OrbSession integration, BattleSession receipt and native synthetic regression suites",
+    "Focused Stage GUI probe including new team/count/status wording; full matrix intentionally skipped",
+    "Device start from the user's uncleared Stage subfloor list and separately from parent list",
+    "Device two-parent progression, same ALL/Stage filter, fresh team application and required opening/transform",
+    "Device native Back/automatic return, rank-up, first-clear rewards, insufficient stamina, Stop and lifecycle interruption"
+  ],
+  "limitations": [
+    "Known profile constraints are checked before entry; actual opening/unchanged slots can still reject after native stamina consumption",
+    "A fixed dungeon攻略 plan is not automatically applicable to all Stage dungeons",
+    "Stop ends navigation and Auto; the separately enabled automatic-entry-team setting retains its existing semantics for an already accepted native entry",
+    "No new multiplayer, refill, rematch, timer, packet or Clear-record writes",
+    "Historical0.5.65 CI is not validation of this follow-up source"
+  ],
+  "verification_in_progress": {
+    "version": "0.5.66-orbs",
+    "authorized": true,
+    "ui_scope": "stage",
+    "browser": "skipped - unchanged",
+    "full_gui_matrix": "skipped - outside changed controls"
+  }
+}

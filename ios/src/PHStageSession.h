@@ -1,13 +1,18 @@
 #pragma once
 #import <Foundation/Foundation.h>
 #include "PHOrbModel.h"
+#import "PHBattleSession.h"
 
-enum { PHStageMaxFloors = 256 };
+enum { PHStageMaxFloors = 256, PHStageMaxDungeons = 1024 };
 typedef struct {
     uint16_t id, action;
     bool cleared, available, playable;
     int32_t stamina;
 } PHStageFloor;
+typedef struct {
+    uint16_t id, action, unclearedFloors;
+    bool eligible;
+} PHStageDungeon;
 typedef struct {
     PHBattleFrame frame;
     bool valid, stable, interactive, blocked, inputQuiet, floorsKnown;
@@ -15,15 +20,20 @@ typedef struct {
     uintptr_t impl, window, handler;
     uint32_t menu, requestedMenu;
     uint16_t phase, result, category, dungeon, floor, deck, stamina, maxStamina, floorCount;
+    uint16_t plannedEntryMode, entrySource;
     uint16_t resultDungeon, resultFloor;
     uint8_t resultEntryHash[32];
     uint32_t helper, selectedHelperPlayer, selectedHelper;
     int32_t entryStamina;
     uint8_t deckBytes[96];
     PHStageFloor floors[PHStageMaxFloors];
+    bool dungeonsKnown;
+    uint16_t dungeonCount, listFilter;
+    PHStageDungeon dungeons[PHStageMaxDungeons];
 } PHStageState;
 typedef NS_ENUM(NSInteger, PHStageAction) {
-    PHStageSelectFloor, PHStageSelectHelper, PHStageEnter, PHStageResult
+    PHStageSelectFloor, PHStageSelectHelper, PHStageEnter, PHStageResult,
+    PHStageSelectDungeon, PHStageReturnDungeons
 };
 typedef NS_ENUM(NSInteger, PHStageActionResult) {
     PHStageActionRejected, PHStageActionDeferred, PHStageActionSent
@@ -54,7 +64,8 @@ typedef NS_ENUM(NSInteger, PHStageActionResult) {
 @end
 
 @interface PHStageSession : NSObject
-- (instancetype)initWithEngine:(id<PHStageEngine>)engine battle:(id<PHStageBattleDriver>)battle;
+- (instancetype)initWithEngine:(id<PHStageEngine>)engine battle:(id<PHStageBattleDriver>)battle
+    teams:(id<PHBattleEntryTeamDriver>)teams;
 @property(nonatomic, readonly) BOOL active;
 @property(nonatomic, readonly) BOOL inputStaged;
 - (void)configure:(NSDictionary *)config;

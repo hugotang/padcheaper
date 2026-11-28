@@ -208,12 +208,21 @@ static void PHPublishFormationLibrary(NSDictionary *library) {
     if (changed) PHConfigureAutomaticTeam(selected);
 }
 
+static void PHConfigureStage(void) {
+    // Older installs may still use the verified saved formations.json library.
+    // Bind the same selected recipe used by automatic entry, never the draft.
+    NSMutableDictionary *config=[PHConfig mutableCopy];
+    if (!config[@"formations"] && PHFormationLibraryStored && PHFormationLibrary)
+        config[@"formations"]=PHFormationLibrary;
+    [PHStageTracker configure:config];
+}
+
 static void PHReloadConfig(void) {
     NSDictionary *next = PHReadJSON(@"config.json");
     PHConfigValid = PHConfigurationIsValid(next);
     PHConfig = PHConfigValid ? next : PHConfig ?: PHDefaultConfiguration();
-    [PHStageTracker configure:PHConfig];
     if (PHConfigValid && next[@"formations"]) PHPublishFormationLibrary(next[@"formations"]);
+    PHConfigureStage();
     [PHOrbTracker configureProfiles:PHConfigurationOrbProfiles(PHConfig)];
     [PHOrbTracker configureSettings:PHConfigurationOrbSettings(PHConfig)];
 }
@@ -281,6 +290,7 @@ static BOOL PHSaveFormationLibrary(NSDictionary *library) {
     // failed save must not silently change the next automatic entry team.
     PHConfig = [next copy]; PHConfigValid = YES;
     PHPublishFormationLibrary(next[@"formations"]);
+    PHConfigureStage();
     [PHOrbTracker configureProfiles:PHConfigurationOrbProfiles(PHConfig)];
     // Legacy files are backups. Config is the single commit point for the
     // library and profiles, so a partial backup cannot split a plan import.
@@ -317,6 +327,7 @@ static void PHPrepareStorage(void) {
             PHFormationLibraryStored = PHWriteJSON(PHFormationLibrary, @"formations.json");
     }
     PHConfigureAutomaticTeam(PHFormationDraft);
+    PHConfigureStage();
     if (!PHObservedEndpoint) {
         NSDictionary *endpoint = PHReadJSON(@"endpoint.json");
         if ([endpoint[@"host"] isKindOfClass:NSString.class] &&
@@ -559,8 +570,9 @@ static void PHDrawFrame(id self, SEL command) {
     [PHTimerTracker onFrame:PHTimerFrameContext() atTime:CFAbsoluteTimeGetCurrent() force:NO];
     PHParseObservation before = PHBeforeFrame();
     NSDictionary *stageBattle = PHStageTracker.active ? [PHBattleTracker snapshot] : nil;
-    if ([stageBattle[@"restorePending"] boolValue] || [stageBattle[@"pendingMask"] unsignedIntegerValue])
-        [PHStageTracker stop:@"隊伍正在套用或還原，推進已停止"];
+    if ([stageBattle[@"restorePending"] boolValue] || [stageBattle[@"pendingMask"] unsignedIntegerValue] ||
+        [stageBattle[@"fault"] boolValue] || [stageBattle[@"restoreFailedMask"] unsignedIntegerValue])
+        [PHStageTracker stop:@"隊伍有待處理的套用／還原或校驗失敗，推進已停止"];
     [PHStageTracker beforeFrame:PHOrbFrameContext() time:NSProcessInfo.processInfo.systemUptime];
     if (!PHStageTracker.inputStaged)
         [PHOrbTracker beforeFrame:PHOrbFrameContext() time:NSProcessInfo.processInfo.systemUptime];
@@ -1202,10 +1214,12 @@ static void PHSetActionNotice(NSString *action, NSString *notice) {
 static void PHHandleOverlayAction(NSString *action, id value) {
     if (PHStageTracker.inputStaged && ![@[@"orbsStop",@"copied",@"overlayVisible"] containsObject:action]) return;
     if ([action isEqual:@"orbsStageStart"]) {
-        NSDictionary *battle = [PHBattleTracker snapshot];
-        if ([battle[@"restorePending"] boolValue] || [battle[@"pendingMask"] unsignedIntegerValue]) return;
         PHReloadConfig();
         [PHStageTracker start:PHOrbFrameContext() time:NSProcessInfo.processInfo.systemUptime];
+        NSDictionary *battle = [PHBattleTracker snapshot];
+        if ([battle[@"restorePending"] boolValue] || [battle[@"pendingMask"] unsignedIntegerValue] ||
+            [battle[@"fault"] boolValue] || [battle[@"restoreFailedMask"] unsignedIntegerValue])
+            [PHStageTracker stop:@"請先完成待處理的套隊／還原，推進尚未送出操作"];
         PHLastStatus = 0; return;
     }
     if ([action isEqual:@"orbsStop"]) {
@@ -1605,7 +1619,7 @@ static void PADCheaperInitialize(void) {
         PHMusicTracker = [PHMusic new];
         PHTimerTracker = [PHTimer new];
         PHOrbTracker = [[PHOrbSession alloc] initWithEngine:PHCreateOrbEngine()];
-        PHStageTracker = [[PHStageSession alloc] initWithEngine:PHCreateStageEngine() battle:PHOrbTracker];
+        PHStageTracker = [[PHStageSession alloc] initWithEngine:PHCreateStageEngine() battle:PHOrbTracker teams:PHBattleTracker];
         PHFlagPatches = [NSMutableArray array];
         PHLastBanks = @{};
         PHConfig = PHDefaultConfiguration();

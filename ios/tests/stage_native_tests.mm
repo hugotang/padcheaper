@@ -87,6 +87,7 @@ static PHStageState ReadPage(id<PHStageEngine> engine) {
     PHStageState s{}; NSString *reason=nil;
     Check([engine read:&s frame:Frame() reason:&reason],"native fixture is readable"); return s;
 }
+#include "stage_parent_native_fixtures.inc"
 int main() { @autoreleasepool {
     Seed(); auto engine=PHCreateStageEngine(); PHStageState s=ReadPage(engine); NSString *reason=nil;
     Check(PHStageFloorPage(s) && s.floors[0].stamina==10 && !s.floors[0].cleared && costs==1,
@@ -167,6 +168,9 @@ int main() { @autoreleasepool {
     Put<uint32_t>(Menu+43600,42); Put<uint8_t>(Menu+7778,2); s=ReadPage(engine);
     Check(s.blocked && [engine perform:PHStageEnter floor:3 expected:&s reason:&reason]==PHStageActionRejected && !writes,
         "boosted stamina option is not toggled or accepted automatically");
+    Put<uint8_t>(Menu+7778,0); Put<uint16_t>(Menu+43586,1); s=ReadPage(engine);
+    Check(s.entrySource==1 && [engine perform:PHStageEnter floor:3 expected:&s reason:&reason]==PHStageActionRejected && !writes,
+        "nonordinary source refuses Challenge before stamina is consumed");
 
     Seed(); engine=PHCreateStageEngine(); Put<uint16_t>(Menu+3790,81); Put<uint16_t>(Menu+3792,40);
     Put<int16_t>(Menu+10038,-1); Put<uint16_t>(Header+PHSaveRVA+PHBattleDungeonOffset,700);
@@ -210,5 +214,6 @@ int main() { @autoreleasepool {
         "unreadable native server clock blocks the cost getter");
     Seed(); engine=PHCreateStageEngine(); Put<uint8_t>(Header+PHStageTextGuards[0].rva,0);
     Check(![engine read:&bad frame:Frame() reason:&reason] && !writes,"independent navigation fingerprint mismatch blocks feature");
+    StageParentNativeCases();
     std::printf("stage native: %u failures\n",failures); return failures ? 1 : 0;
 } }

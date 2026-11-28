@@ -24,7 +24,20 @@
     reason:(NSString **)reason;
 @end
 
-@interface PHBattleSession : NSObject
+typedef NS_ENUM(NSInteger, PHBattleEntryTeamStatus) {
+    PHBattleEntryTeamWaiting, PHBattleEntryTeamReady, PHBattleEntryTeamRejected
+};
+
+// Read-only bridge for callers that must wait for the existing entry
+// transaction. It never applies a team or initializes charges itself.
+@protocol PHBattleEntryTeamDriver <NSObject>
+- (BOOL)canUseAutomaticLoadouts:(const PHBattleLoadout *)loadouts mask:(uint8_t)mask
+    frame:(PHBattleFrame)frame reason:(NSString **)reason;
+- (PHBattleEntryTeamStatus)entryTeamStatus:(const PHBattleLoadout *)loadouts mask:(uint8_t)mask
+    identity:(const PHBattleIdentity *)identity reason:(NSString **)reason;
+@end
+
+@interface PHBattleSession : NSObject <PHBattleEntryTeamDriver>
 - (instancetype)initWithEngine:(id<PHBattleEngine>)engine;
 // Only called by the verified game's drawFrame on the main thread.
 - (void)onFrame:(PHBattleFrame)frame atTime:(NSTimeInterval)time;

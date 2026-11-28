@@ -588,6 +588,7 @@ int main(void) {
                 [session.snapshot[@"rollbackCount"] unsignedIntegerValue] == (scenario == 1 ? 1u : 0u) &&
                 [session.snapshot[@"fault"] boolValue] == (scenario == 2), "failed atomic entry is consumed once, counts confirmed rollback, and faults only on unconfirmed restoration");
         }
+        #include "battle_entry_receipt_tests.inc"
         printf("Battle session tests: %s\n", failures ? "FAILED" : "passed");
     }
     return failures ? 1 : 0;

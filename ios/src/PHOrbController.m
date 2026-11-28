@@ -442,7 +442,7 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     self.stageDescription = [self label:13 weight:UIFontWeightRegular];
     self.stageDescription.accessibilityIdentifier = @"padcheaper.orbsStageStatus";
     UILabel *stageHelp = [self label:13 weight:UIFontWeightRegular];
-    stageHelp.text = @"在普通／技術地下城的樓層清單開始，只推進目前地下城。先設定自用助人及適用策略，並關閉入場自動套用隊伍。進場後核對實際隊伍；不符就停止。全部 Clear、體力不足、BOX 滿、Auto 失敗或需手動確認時停止。浮動停止鍵會取消整個推進。";
+    stageHelp.text = @"可在 Stage／普通／技術地下城總清單開始，自動選未 Clear 地下城及子關卡；選 ALL 可涵蓋目前分類全部可選項目，選 Stage 則只處理該篩選。從子關卡清單開始則只完成該地下城。先設定自用助人及適用策略。要用編隊頁儲存的隊伍，開啟戰鬥隊員替換及入場自動套隊；每關套用確認後才啟動 Auto。體力不足、BOX 滿、策略或套隊失敗、未知視窗即停止。浮動停止鍵取消整個推進。";
     self.editRules = [self button:@"編輯自動技能規則" selector:@selector(editSkillRules) identifier:@"padcheaper.orbsRuleEdit"];
     self.ruleDescription = [self label:13 weight:UIFontWeightRegular];
     self.ruleDescription.accessibilityIdentifier = @"padcheaper.orbsRuleDescription";
@@ -677,7 +677,10 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     self.startButton.enabled = [state[@"canStart"] boolValue];
     self.stageButton.enabled = [state[@"canStartStage"] boolValue];
     NSDictionary *stage = state[@"stageProgression"];
-    self.stageDescription.text = [NSString stringWithFormat:@"%@\n本次完成 %@ 層",stage[@"message"] ?: @"尚未開始",stage[@"completed"] ?: @0];
+    NSString *stageTeam = [stage[@"teamMode"] isEqual:@"applied"] ?
+        [NSString stringWithFormat:@"套用隊伍：%@",stage[@"teamName"] ?: @""] : @"遊戲目前隊伍";
+    self.stageDescription.text = [NSString stringWithFormat:@"%@\n%@ · 本次完成 %@ 子關卡／%@ 地下城",
+        stage[@"message"] ?: @"尚未開始",stageTeam,stage[@"completed"] ?: @0,stage[@"completedDungeons"] ?: @0];
     self.editProfiles.enabled = [state[@"canSetProfiles"] boolValue] && ![state[@"busy"] boolValue] && ![state[@"inputFault"] boolValue];
     NSDictionary *profiles = state[@"profiles"] ?: PHOrbDefaultProfiles();
     self.eightAutoStart.enabled = self.editProfiles.enabled;

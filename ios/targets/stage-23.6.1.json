@@ -3,7 +3,7 @@
   "target_id": "jp.gungho.pad-ios-23.6.1-107553",
   "executable_sha256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
   "device_tested": false,
-  "scope": "explicit-current-single-player-dungeon-uncleared-only",
+  "scope": "explicit-single-player-stage-list-or-current-dungeon-uncleared-only",
   "symbols": {
     "PHStageMenuObjectRVA": 44815864,
     "PHStageMenuImplRVA": 44815952,
@@ -28,7 +28,10 @@
     "PHStageClockRVA": 44791376,
     "PHStageEventsOffset": 13073448,
     "PHStageEventBucketsOffset": 13071400,
-    "PHStageLayoutRVA": 28635052
+    "PHStageLayoutRVA": 28635052,
+    "PHStageDungeonsHandlerRVA": 44865360,
+    "PHStageDungeonsVtableRVA": 18033096,
+    "PHStageDungeonButtonVtableRVA": 18141128
   },
   "guards": [
     {
@@ -270,6 +273,126 @@
       "length_bytes": 64,
       "bytes_hex": "fa67bba9f85f01a9f65702a9f44f03a9fd7b04a9fd030191f50302aaf40301aaf30300aa160080d217008052f8ff9f527934019039432c91387b3678e00316aa",
       "sha256": "4991eb96d4a9f5798737251b56f233e7ffc655dde308cb5ca914f035efc0bdbc"
+    },
+    {
+      "id": "stage_100299c48",
+      "va": "0x100299c48",
+      "rva": "0x299c48",
+      "length_bytes": 64,
+      "bytes_hex": "f657bda9f44f01a9fd7b02a9fd830091f30301aa88c783523500088ba8ba4239d4c500b0944200911f050071a1000054889a7d9100c131914e4d0d94bfba0239",
+      "sha256": "d41d07a686b2f47e02ea445c12c83b958e64fc0fce132d57ac59ea083509b9c1"
+    },
+    {
+      "id": "stage_100299dd0",
+      "va": "0x100299dd0",
+      "rva": "0x299dd0",
+      "length_bytes": 64,
+      "bytes_hex": "f85fbca9f65701a9f44f02a9fd7b03a9fdc30091f60302aaf40301aaf30300aa28987c7908f004791ff40479e00301aa67a6ff97819afc79e00314aa15a8ff97",
+      "sha256": "98b8f2c4001e16bd3e897523aef3b967aa741abae905dda3425fb088cb69d435"
+    },
+    {
+      "id": "stage_100299fc4",
+      "va": "0x100299fc4",
+      "rva": "0x299fc4",
+      "length_bytes": 64,
+      "bytes_hex": "ffc302d1ef3b016ded33026deb2b036de923046dfc6f05a9fa6706a9f85f07a9f65708a9f44f09a9fd7b0aa9fd830291f80303aaf70302aaf30301aaf40300aa",
+      "sha256": "6128e267563ccf9b23fb407d52ced3f863e53c11d4c265983ac4c005785fe0cb"
+    },
+    {
+      "id": "stage_10029be98",
+      "va": "0x10029be98",
+      "rva": "0x29be98",
+      "length_bytes": 64,
+      "bytes_hex": "ff8302d1e923036dfc6f04a9fa6705a9f85f06a9f65707a9f44f08a9fd7b09a9fd430291f50303aaf30302aaf60301aaf70300aaa87300f008b142f9080140f9",
+      "sha256": "7d54ad91c08a2e34d0b4ccd147fb8108b78f1a9c49b81977f24c1634d7d2c677"
+    },
+    {
+      "id": "stage_10029ca18",
+      "va": "0x10029ca18",
+      "rva": "0x29ca18",
+      "length_bytes": 64,
+      "bytes_hex": "f657bda9f44f01a9fd7b02a9fd830091f30302aaf40300aaa8c500d00841009109c5228b8a6b9e524a0aa0723569ea78294c228bcaf994522969ea782901030b",
+      "sha256": "2fc0ab6a63ed350082cfee84e56492b066ec2cc499f0527e8de8f16d1216c048"
+    },
+    {
+      "id": "stage_10029c950",
+      "va": "0x10029c950",
+      "rva": "0x29c950",
+      "length_bytes": 64,
+      "bytes_hex": "ff4301d1f65702a9f44f03a9fd7b04a9fd030191f60303aaf30302aaf50301aa00198052bd1b2f94f40300aa8875009008e13e911f5000b908410091087c00a9",
+      "sha256": "8499438082d3aaa18af4d133f3844699c0d58ba1632836d23bc10a562d5f09e7"
+    },
+    {
+      "id": "stage_10028379c",
+      "va": "0x10028379c",
+      "rva": "0x28379c",
+      "length_bytes": 64,
+      "bytes_hex": "ffc303d1fc6f09a9fa670aa9f85f0ba9f6570ca9f44f0da9fd7b0ea9fd830391f30300aa687400f008b142f9080140f9a8831af876c600f0d6420091c8967d91",
+      "sha256": "91d56aaef914424640505ddbee4c45d8584d05e0213f9845ced15caef810389f"
+    },
+    {
+      "id": "stage_100283610",
+      "va": "0x100283610",
+      "rva": "0x283610",
+      "length_bytes": 64,
+      "bytes_hex": "5f3400712c0c0054fa67bba9f85f01a9f65702a9f44f03a9fd7b04a9fd030191f30303aa29d862f8613c407908cc228bcaf9945214010a8b880680790af17dd3",
+      "sha256": "c9f13b127163f2c91ea4b7d7f40b5cc08129d8e5a0af6359ec8e8a3472a428be"
+    },
+    {
+      "id": "stage_1002a1aec",
+      "va": "0x1002a1aec",
+      "rva": "0x2a1aec",
+      "length_bytes": 64,
+      "bytes_hex": "f44fbea9fd7b01a9fd430091f30301aa94c500b094420091889a7d9100c13191e42a0d9460000036000080122700001468aefc7989189152896a69b83f01086b",
+      "sha256": "9c46f5f6e1fe0371882f2d52874fbc2afef53cd17c28ed2e12cc6ddf459b1677"
+    },
+    {
+      "id": "stage_1002a35a0",
+      "va": "0x1002a35a0",
+      "rva": "0x2a35a0",
+      "length_bytes": 64,
+      "bytes_hex": "ff4301d1f65702a9f44f03a9fd7b04a9fd030191f40301aaf30300aa687300f008b142f9080140f9e80f00f975c500f0b5420091a8967d910001199151b50b94",
+      "sha256": "e9845aaf2c9f133c55fac970f5af51b4c0c0dec0e46f47032726e78b888e895b"
+    },
+    {
+      "id": "stage_1000480d0",
+      "va": "0x1000480d0",
+      "rva": "0x480d0",
+      "length_bytes": 64,
+      "bytes_hex": "06103c1e8208061f4428241e4020201e8494201ea00c061f0228251e02c4211e4494211e6c00005400008052c0035fd620008052c0035fd64428241e2020231e",
+      "sha256": "c6a71372d4cb36e6523989135cf42078814d7ac914b3886f632ed48d4822cd58"
+    },
+    {
+      "id": "stage_10028a820",
+      "va": "0x10028a820",
+      "rva": "0x28a820",
+      "length_bytes": 64,
+      "bytes_hex": "ff0302d1e923016dfc6f02a9fa6703a9f85f04a9f65705a9f44f06a9fd7b07a9fdc30191f60304aaf50303aaf30302aaf70301aa192c40f91a4a955258c60090",
+      "sha256": "ad32e6f92bb28ff6d60d16a26c0d52815fbb02f66f76923bcba129e8ec55dedf"
+    },
+    {
+      "id": "stage_10028a610",
+      "va": "0x10028a610",
+      "rva": "0x28a610",
+      "length_bytes": 64,
+      "bytes_hex": "f657bda9f44f01a9fd7b02a9fd830091f30300aa54c600909442009148008052881225b9152c40f928008052a8323b3908458e52e818a07209008012896a28b8",
+      "sha256": "f6586756ff6f71b143b0801834ba36329f5d3bfa363c2be88a1efdc3332d322b"
+    },
+    {
+      "id": "stage_100289fb8",
+      "va": "0x100289fb8",
+      "rva": "0x289fb8",
+      "length_bytes": 64,
+      "bytes_hex": "08987c79c00e80521f190071cd020054091e80528a2080521f3100712b2480526b01801a1f2d00714a018b1a1f29007129018a1aea1280522b1980521f250071",
+      "sha256": "643da01f10a91fc885a7b10e750167dcd78227f29c5d64865febff488d18a3ce"
+    },
+    {
+      "id": "stage_1002a05b8",
+      "va": "0x1002a05b8",
+      "rva": "0x2a05b8",
+      "length_bytes": 64,
+      "bytes_hex": "ff8301d1f85f02a9f65703a9f44f04a9fd7b05a9fd430191f50302aaf40301aaf30300aa887300d008b142f9080140f9e80f00f928c483523800088b48489552",
+      "sha256": "a5a44c0959b1d9e0f1a79d9469a1aa978d99820d267cfb65ff42e5815a2ce162"
     }
   ]
 }

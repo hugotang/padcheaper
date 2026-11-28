@@ -10,6 +10,9 @@ REQUIRED_GUARDS = {
     0x464520, 0x23b13c, 0x4ca894, 0x618fb0, 0x69cd0, 0x61fae8,
     0x2e63a8, 0x466b18, 0x45cb00, 0x45c394, 0x23bd6c, 0x23afb8,
     0x590b20, 0x4cb8, 0x48160, 0x42d4, 0x61b194, 0x45d1d8,
+    0x299c48, 0x299dd0, 0x299fc4, 0x29be98, 0x29ca18, 0x29c950,
+    0x28379c, 0x283610, 0x2a1aec, 0x2a35a0, 0x480d0,
+    0x28a820, 0x28a610, 0x289fb8, 0x2a05b8,
 }
 REQUIRED_SYMBOLS = {
     'PHStageMenuObjectRVA', 'PHStageMenuImplRVA', 'PHStageParentCountOffset',
@@ -21,6 +24,7 @@ REQUIRED_SYMBOLS = {
     'PHStageButtonVtableRVA', 'PHStageFriendButtonVtableRVA', 'PHStageClockRVA',
     'PHStageEventsOffset', 'PHStageEventBucketsOffset',
     'PHStageLayoutRVA',
+    'PHStageDungeonsHandlerRVA', 'PHStageDungeonsVtableRVA', 'PHStageDungeonButtonVtableRVA',
 }
 
 

@@ -82,27 +82,31 @@ bool StaminaInputs(uintptr_t header, uint16_t dungeon) {
     return Read(save+PHStageEventsOffset,check) && check == events &&
         Read(header+PHStageClockRVA,check) && check == clock;
 }
-bool Floors(PHStageState &s, bool availableList) {
-    uintptr_t save = s.frame.header + PHSaveRVA, parent = 0;
+uintptr_t Parent(uintptr_t save, uint16_t dungeon) {
+    if (!dungeon) return 0;
     uint32_t count = 0;
-    if (!Read(save+PHStageParentCountOffset,count) || !count || count > 16384) return false;
+    if (!Read(save+PHStageParentCountOffset,count) || !count || count > 16384) return 0;
     // Same parent hash as native lookup, without its rebuilding fallback.
     uint32_t index=0;
-    if (!Read(save+PHStageParentBucketsOffset+4u*(s.dungeon&511u),index)) return false;
+    if (!Read(save+PHStageParentBucketsOffset+4u*(dungeon&511u),index)) return 0;
     std::array<bool,16384> seen{};
     for (unsigned n=0; index != UINT32_MAX; ++n) {
-        if (index >= count || n >= count || seen[index]) return false;
+        if (index >= count || n >= count || seen[index]) return 0;
         seen[index]=true; uint16_t id=0; uintptr_t p=save+PHStageParentsOffset+84u*index;
-        if (!Read(p+30,id)) return false;
-        if (id == s.dungeon) { parent=p; break; }
-        if (!Read(p+20,index)) return false;
+        if (!Range(p,84) || !Read(p+30,id)) return 0;
+        if (id == dungeon) return p;
+        if (!Read(p+20,index)) return 0;
     }
+    return 0;
+}
+bool Floors(PHStageState &s, bool availableList) {
+    uintptr_t save = s.frame.header + PHSaveRVA, parent = Parent(save,s.dungeon);
     uint16_t first = 0, availableCount = 0; uint8_t kind = 0;
     if (!parent || !Range(parent,84) || !Read(parent+36,s.floorCount) || !s.floorCount || s.floorCount > PHStageMaxFloors ||
         !Read(parent+38,first) || unsigned(first)+s.floorCount > 20480 || !Read(parent+34,kind) ||
         // Normal and technical record kinds; ranking/story/special flows have
         // additional confirmation semantics and are not silently accepted.
-        (kind != 0 && kind != 1 && kind != 2)) return false;
+        !PHStageParentKind(s.category,kind,s.dungeon)) return false;
     if (availableList && (!Read(s.impl+43070,availableCount) || availableCount > s.floorCount)) return false;
     std::array<uint16_t,PHStageMaxFloors> available{};
     if (availableCount && !PHReadMemory(s.impl+43072,available.data(),availableCount*sizeof(uint16_t))) return false;
@@ -138,6 +142,80 @@ bool Floors(PHStageState &s, bool availableList) {
     }
     s.floorsKnown = true; return true;
 }
+// One complete traversal distinguishes a filtered-out action from malformed
+// native links. A broken list must never look like "everything is Clear".
+bool Buttons(uintptr_t window, uint16_t first, unsigned count, uintptr_t *parts) {
+    if (!parts || !count || count > PHStageMaxDungeons) return false;
+    std::fill_n(parts,count,uintptr_t(0));
+    uintptr_t part=0;
+    if (!Read(window+416,part)) return false;
+    std::array<uintptr_t,2048> seen{};
+    for (unsigned n=0;part;++n) {
+        if (n == seen.size() || !Range(part,112)) return false;
+        for (unsigned j=0;j<n;++j) if (seen[j] == part) return false;
+        seen[n]=part; uint16_t id=0; uintptr_t owner=0;
+        if (!Read(part+42,id) || !Read(part+64,owner) || owner != window) return false;
+        if (id >= first && unsigned(id-first) < count) {
+            int8_t bank=0; float geometry[4]{};
+            if (parts[id-first] || !Read(part+79,bank) || bank < -1 || bank > 7 ||
+                !PHReadMemory(part+24,geometry,sizeof(geometry))) return false;
+            for (float v : geometry) if (!std::isfinite(v) || std::fabs(v) > 1000000) return false;
+            // ALL can contain long offscreen lists. Bound dimensions tightly,
+            // but allow row centres beyond the viewport before native scroll.
+            if (geometry[0] < 0 || geometry[0] > 8192 || geometry[1] < 0 || geometry[1] > 8192) return false;
+            parts[id-first]=part;
+        }
+        if (!Read(part+8,part)) return false;
+    }
+    return true;
+}
+uintptr_t Button(uintptr_t window, uint16_t action) {
+    uintptr_t part=0; uint16_t flags=0;
+    return Buttons(window,action,1,&part) && part && Read(part+84,flags) && !(flags & 2u) ? part : 0;
+}
+bool Dungeons(PHStageState &s) {
+    const uintptr_t save=s.frame.header+PHSaveRVA;
+    uint16_t first=0, count=0, total=0;
+    if (!PHStageSoloCategory(s.category) || !Read(s.impl+42958+8u*s.category,first) ||
+        !Read(s.impl+42960+8u*s.category,count) || count > PHStageMaxDungeons ||
+        !Read(s.impl+10188,total) || total > 16384 || unsigned(first)+count > total ||
+        !Read(save+5436252+2u*s.category,s.listFilter)) return false;
+    std::array<uintptr_t,PHStageMaxDungeons> buttons{};
+    if (!Buttons(s.window,9626,PHStageMaxDungeons,buttons.data())) return false;
+    for (unsigned i=count;i<buttons.size();++i) if (buttons[i]) return false;
+    s.dungeonCount=count; unsigned inspectedFloors=0;
+    for (unsigned i=0;i<count;++i) {
+        auto &d=s.dungeons[i]; d.action=uint16_t(9626+i);
+        if (!Read(s.impl+10190+2u*(first+i),d.id) || !d.id) return false;
+        for (unsigned j=0;j<i;++j) if (s.dungeons[j].id == d.id) return false;
+        const uintptr_t parent=Parent(save,d.id);
+        uint16_t n=0, start=0; uint8_t kind=0, hidden=0; uint32_t route=0;
+        if (!parent || !Read(parent+36,n) || !n || n > PHStageMaxFloors ||
+            !Read(parent+38,start) || unsigned(start)+n > 20480 || !Read(parent+34,kind) ||
+            !Read(parent+10,hidden) || !Read(parent+12,route)) return false;
+        // The rendered window is the authority for the selected ALL/Stage
+        // filter. Hidden rows are never selected by inventing an action ID.
+        const uintptr_t part=buttons[i];
+        if (!part || (hidden & 1u)) continue;
+        uintptr_t vtable=0; uint16_t flags=0; uint32_t category=0;
+        if (!Read(part,vtable) || vtable != s.frame.header+PHStageDungeonButtonVtableRVA ||
+            !Read(part+84,flags) || !Read(part+88,category) || category != s.category) return false;
+        d.eligible=!(flags & 2u) && PHStageParentKind(s.category,kind,d.id) && route != 1 && route != 2;
+        if (!d.eligible) continue;
+        inspectedFloors+=n;
+        if (inspectedFloors > 20480) return false;
+        std::array<uint16_t,PHStageMaxFloors> ids{};
+        for (unsigned j=0;j<n;++j) {
+            uint16_t playable=0; bool cleared=false;
+            uintptr_t floor=save+PHStageFloorsOffset+220u*(start+j);
+            if (!Read(floor+18,ids[j]) || !ids[j] || !Read(floor+22,playable) ||
+                !PHReadClearRecord(save,d.id,ids[j],cleared)) return false;
+            for (unsigned k=0;k<j;++k) if (ids[k] == ids[j]) return false;
+            if (playable && !cleared) ++d.unclearedFloors;
+        }
+    }
+    s.dungeonsKnown=true; return true;
+}
 bool Capture(PHStageState &s, PHBattleFrame frame, NSString **reason) {
     s = {}; s.frame = frame; s.entryStamina=-1;
     if (reason) *reason = @"無法讀取原生樓層狀態";
@@ -156,6 +234,11 @@ bool Capture(PHStageState &s, PHBattleFrame frame, NSString **reason) {
         !Read(s.impl+7644,s.menu) || !Read(s.impl+7648,s.requestedMenu) ||
         !Read(s.impl+7756,s.category) || !Read(s.impl+7760,s.dungeon) || !Read(s.impl+7762,s.floor) ||
         !Read(save+PHStageStaminaOffset,s.stamina) || !Read(save+PHStageStaminaOffset+2,s.maxStamina)) return false;
+    // 0x10028A820 writes the battle mode from W+7756, falling back to
+    // the saved menu category only when W's category is zero.
+    uint8_t savedCategory=0;
+    if (!Read(save+0x88be,savedCategory)) return false;
+    s.plannedEntryMode=s.category ? s.category : savedCategory;
     uintptr_t modal = 0; int16_t overlay = 0; uint8_t inputBlock = 0;
     if (!Read(s.impl+10128,modal) || !Read(s.impl+10184,overlay) || !Read(s.impl+7908,inputBlock)) return false;
     s.blocked = modal || overlay >= 0;
@@ -167,21 +250,28 @@ bool Capture(PHStageState &s, PHBattleFrame frame, NSString **reason) {
         } else if (s.menu == 48 || s.requestedMenu == 48) {
             s.blocked = true; if (reason) *reason = @"BOX 已滿，請先手動整理";
         }
-        if (s.stable && !s.blocked && (s.menu == 30 || s.menu == 40 || s.menu == 77)) {
+        const bool parents=PHStageDungeonMenu(s);
+        if (s.stable && !s.blocked && (parents || s.menu == 30 || s.menu == 40 || s.menu == 77)) {
             uint8_t operation=0;
-            if (!Read(s.impl+7713,operation) || operation != 20) {
+            if (!parents && (!Read(s.impl+7713,operation) || operation != 20)) {
                 if (reason) *reason=@"目前清單不在普通單人入場模式"; return false;
             }
             uintptr_t node = 0;
             if (!Read(s.impl+3704,node) || !Range(node,32) || !Read(node+16,s.window) ||
                 !Read(node+24,s.handler)) return false;
-            const uintptr_t expected = frame.header + (s.menu == 30 ? PHStageFloorsHandlerRVA :
+            const uintptr_t expected = frame.header + (parents ? PHStageDungeonsHandlerRVA : s.menu == 30 ? PHStageFloorsHandlerRVA :
                 s.menu == 40 ? PHStageHelperHandlerRVA : PHStageEntryHandlerRVA);
             if (s.handler != expected) return false;
             uintptr_t vtable=0;
-            const uintptr_t expectedVtable=frame.header+(s.menu == 30 ? PHStageFloorsVtableRVA :
+            const uintptr_t expectedVtable=frame.header+(parents ? PHStageDungeonsVtableRVA : s.menu == 30 ? PHStageFloorsVtableRVA :
                 s.menu == 40 ? PHStageHelperVtableRVA : PHStageEntryVtableRVA);
             if (!Read(s.handler,vtable) || vtable != expectedVtable) return false;
+            // Parent rows live in the handler's separate scrolling window,
+            // not the title/category window in the generic menu node.
+            if (parents) {
+                uint16_t category=0;
+                if (!Read(s.handler+640,s.window) || !Read(s.handler+632,category) || category != s.category) return false;
+            }
             s.interactive = Window(s.window) && !inputBlock;
             if (s.menu == 40) {
                 uintptr_t data = 0; uint8_t filter = 0;
@@ -191,6 +281,7 @@ bool Capture(PHStageState &s, PHBattleFrame frame, NSString **reason) {
             } else if (s.menu == 77) {
                 uint8_t boost = 0;
                 if (!Read(s.handler+776,modal) || !Read(s.impl+7778,boost) ||
+                    !Read(s.impl+43586,s.entrySource) ||
                     !Read(s.impl+43600,s.selectedHelperPlayer) || !Read(s.impl+43912,s.selectedHelper)) return false;
                 s.blocked = modal || (boost & 2u);
                 if (s.blocked && reason) *reason = @"入場頁有確認視窗或體力加倍選項，請手動處理";
@@ -199,9 +290,15 @@ bool Capture(PHStageState &s, PHBattleFrame frame, NSString **reason) {
                 if (!Floors(s,true)) { if (reason) *reason = @"此樓層清單／Clear 資料尚不支援或無法確認"; return false; }
             }
             if (s.menu == 77 && s.interactive && !s.blocked && !Floors(s,false)) return false;
+            if (parents && s.interactive && !Dungeons(s)) {
+                if (reason) *reason=@"地下城總清單／Clear 資料無法確認"; return false;
+            }
         }
-        if (s.stable && !s.blocked && ((s.category == 0 && s.menu == 23) || (s.category == 2 && s.menu == 81))) {
-            if (!Floors(s,false)) return false;
+        if (s.stable && !s.blocked && parents && s.dungeon) {
+            // A result return retains its last dungeon, while a first visit
+            // to the parent list may have no selected dungeon at all.
+            const uintptr_t retained=Parent(save,s.dungeon); uint8_t kind=UINT8_MAX;
+            if (retained && Read(retained+34,kind) && PHStageParentKind(s.category,kind,s.dungeon) && !Floors(s,false)) return false;
         }
     } else if (s.phase == 81) {
         if (!Read(save+PHBattleDungeonOffset,s.resultDungeon) || !Read(save+PHBattleDungeonOffset+2,s.resultFloor) ||
@@ -214,37 +311,27 @@ bool Capture(PHStageState &s, PHBattleFrame frame, NSString **reason) {
     PHInputState input{};
     if (!PHReadGameInput(frame.header,&input)) return false;
     s.inputQuiet = PHInputIsQuiet(&input);
-    uint8_t scenes[2]; PHStageState finalDeck{}; uint16_t phase = 0, result = 0, dungeon = 0, floor = 0;
+    uint8_t scenes[2], finalSavedCategory=0; PHStageState finalDeck{}; uint16_t phase = 0, result = 0, dungeon = 0, floor = 0;
     uint32_t menu=0, requestedMenu=0; uint16_t category=0;
     if (!PHReadMemory(save,scenes,2) || scenes[0] != s.scene || scenes[1] != s.requestedScene ||
         !Read(save+PHPlayerIDOffset,player) || player != frame.player || !Deck(finalDeck,save) || !PHStageSameDeck(s,finalDeck) ||
         !Read(object+88,check) || check != s.impl || !Read(s.impl+3790,phase) || phase != s.phase ||
         !Read(s.impl+3792,result) || result != s.result || !Read(s.impl+7760,dungeon) || dungeon != s.dungeon ||
         !Read(s.impl+7762,floor) || floor != s.floor || !Read(s.impl+7644,menu) || menu != s.menu ||
-        !Read(s.impl+7648,requestedMenu) || requestedMenu != s.requestedMenu || !Read(s.impl+7756,category) || category != s.category) return false;
+        !Read(s.impl+7648,requestedMenu) || requestedMenu != s.requestedMenu || !Read(s.impl+7756,category) || category != s.category ||
+        !Read(save+0x88be,finalSavedCategory) || finalSavedCategory != savedCategory) return false;
+    if (s.phase == 18 && s.stable && !s.blocked) {
+        if (PHStageDungeonMenu(s) && s.interactive) {
+            uint16_t filter=0;
+            if (!Read(s.handler+640,check) || check != s.window ||
+                !Read(save+5436252+2u*s.category,filter) || filter != s.listFilter) return false;
+        } else if (s.menu == 77) {
+            uint16_t source=0;
+            if (!Read(s.impl+43586,source) || source != s.entrySource) return false;
+        }
+    }
     if (!s.blocked && reason) *reason = nil;
     return true;
-}
-uintptr_t Button(uintptr_t window, uint16_t action) {
-    uintptr_t part = 0, found = 0;
-    if (!Read(window+416,part)) return 0;
-    std::array<uintptr_t,1024> seen{};
-    for (unsigned n = 0; part; ++n) {
-        if (n == seen.size() || !Range(part,112)) return 0;
-        for (unsigned j = 0; j < n; ++j) if (seen[j] == part) return 0;
-        seen[n] = part; uint16_t id = 0, flags = 0; uintptr_t owner = 0;
-        if (!Read(part+42,id) || !Read(part+64,owner) || owner != window || !Read(part+84,flags)) return 0;
-        if (id == action) {
-            int8_t bank=0; float geometry[4]{};
-            if (found || (flags & 2u) || !Read(part+79,bank) || bank < -1 || bank > 7 ||
-                !PHReadMemory(part+24,geometry,sizeof(geometry))) return 0;
-            for (float v : geometry) if (!std::isfinite(v) || std::fabs(v) > 8192) return 0;
-            if (geometry[0] < 0 || geometry[1] < 0) return 0;
-            found = part;
-        }
-        if (!Read(part+8,part)) return 0;
-    }
-    return found;
 }
 bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     uint8_t enabled = 0;
@@ -295,6 +382,13 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
             _x < rect[0]+8 || _x > rect[0]+rect[2]-8 || _y < rect[1]+8 || _y > rect[1]+rect[3]-8) return NO;
     }
     if (_action == PHStageSelectFloor && PHStageNextFloor(final) != _actionFloor) return NO;
+    if (_action == PHStageSelectDungeon && PHStageNextDungeon(final) != _actionFloor) return NO;
+    if (_action == PHStageReturnDungeons) {
+        int16_t rect[4]{}; uint16_t flags=0;
+        if (!PHStageFloorPage(final) || PHStageNextFloor(final) != 0 ||
+            !PHReadMemory(final.handler+56,rect,sizeof(rect)) || !Read(final.handler+68,flags) || (flags & 1u) ||
+            rect[0] != _x || rect[1] != _y || rect[2] < 24 || rect[3] < 24) return NO;
+    }
     if (_action == PHStageSelectHelper && (!final.helper || final.floor != _actionFloor)) return NO;
     if (_action == PHStageEnter && (final.floor != _actionFloor || final.entryStamina < 0 ||
         final.entryStamina > final.stamina || final.entryStamina > final.maxStamina)) return NO;
@@ -338,13 +432,27 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
             }
             button=f.action;
         }
+    } else if (action == PHStageSelectDungeon) {
+        if (!PHStageDungeonPage(s) || PHStageNextDungeon(s) != floor) return PHStageActionRejected;
+        for (unsigned i=0;i<s.dungeonCount;++i) if (s.dungeons[i].id == floor) button=s.dungeons[i].action;
+        if (!button) return PHStageActionRejected;
+    } else if (action == PHStageReturnDungeons) {
+        if (!PHStageFloorPage(s) || PHStageNextFloor(s) != 0) return PHStageActionRejected;
+        int16_t rect[4]{}; uint16_t size[2]{}; uint16_t flags=0;
+        if (!PHReadMemory(s.handler+56,rect,sizeof(rect)) || !Read(s.handler+68,flags) || (flags & 1u) ||
+            !Viewport(s.frame.header,size) || rect[2] < 24 || rect[3] < 24) return PHStageActionRejected;
+        // Native back uses a dedicated rectangle and vtable slot16, not a
+        // cWP_BUTTON. Only an all-clear floor page may use this reviewed path.
+        _x=float(rect[0]); _y=float(rect[1]); // Native hit test uses centre, width and height.
+        if (_x < 8 || _y < 8 || _x > size[0]-8 || _y > size[1]-8) return PHStageActionRejected;
     } else if (action == PHStageSelectHelper) {
         if (s.menu != 40 || !s.interactive || s.floor != floor || !s.helper) {
             if (reason) *reason=@"目前隊伍沒有可選的自用助人，請手動設定"; return PHStageActionRejected;
         }
         button=6192;
     } else if (action == PHStageEnter) {
-        if (s.menu != 77 || !s.interactive || s.floor != floor) return PHStageActionRejected;
+        if (s.menu != 77 || !s.interactive || s.floor != floor || s.entrySource ||
+            !PHStageSoloCategory(s.plannedEntryMode)) return PHStageActionRejected;
         if (s.selectedHelperPlayer && (s.selectedHelperPlayer != s.frame.player || !s.helper || s.selectedHelper != s.helper)) {
             if (reason) *reason=@"入場頁的助人與目前隊伍自用助人不符"; return PHStageActionRejected;
         }
@@ -408,6 +516,7 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         if (!part) return PHStageActionRejected;
         uintptr_t vtable=0;
         if (!Read(part,vtable) || (vtable != s.frame.header+PHStageButtonVtableRVA &&
+            !(action == PHStageSelectDungeon && vtable == s.frame.header+PHStageDungeonButtonVtableRVA) &&
             !(action == PHStageSelectHelper && vtable == s.frame.header+PHStageFriendButtonVtableRVA))) return PHStageActionRejected;
         int16_t rect[4]{};
         auto rectangle=Calls(s.frame.header).rectangle;
@@ -419,7 +528,7 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         if (!visible || rect[2] < 32 || rect[3] < 24 || x < 8 || x > size[0]-8 || y < 8 || y > size[1]-8) {
             int8_t bank=-1; float height=0, y=0;
             if (!Read(part+79,bank) || bank < 0 || bank > 7 || !Read(part+28,height) || !Read(part+20,y) ||
-                !std::isfinite(height) || !std::isfinite(y) || height < 24 || height > 512 || std::fabs(y)>100000) return PHStageActionRejected;
+                !std::isfinite(height) || !std::isfinite(y) || height < 24 || height > 512 || std::fabs(y)>1000000) return PHStageActionRejected;
             Calls(s.frame.header).scroll(s.window,bank,int(height*0.5f-y));
             return PHStageActionDeferred;
         }
@@ -445,6 +554,9 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         _releasePending=false; return YES;
     }
     if (_action == PHStageSelectFloor && live.floorsKnown && PHStageNextFloor(live) != _actionFloor) {
+        _releasePending=false; return NO;
+    }
+    if (_action == PHStageSelectDungeon && PHStageNextDungeon(live) != _actionFloor) {
         _releasePending=false; return NO;
     }
     return [self stage:NO frame:frame reason:reason];

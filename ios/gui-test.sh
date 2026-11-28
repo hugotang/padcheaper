@@ -3,6 +3,8 @@ set -euxo pipefail
 
 repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_dir"
+gui_scope="${PH_GUI_SCOPE:-full}"
+case "$gui_scope" in full|stage) ;; *) echo "Unsupported GUI scope: $gui_scope" >&2; exit 1 ;; esac
 build_dir="$repo_dir/build/ios-ui-tests"
 app_dir="$build_dir/OverlayProbe.app"
 mkdir -p "$app_dir/Frameworks"
@@ -60,7 +62,7 @@ done
     -std=gnu11 -fobjc-arc -fblocks -Wall -Wextra -Werror -Wno-unused-parameter \
     -Iios/src -Iios/generated ios/tests/overlay_probe.m -framework Foundation -framework UIKit -framework CoreGraphics -framework WebKit -o "$app_dir/OverlayProbe"
 
-python3 - "$app_dir" <<'PY'
+python3 - "$app_dir" "$gui_scope" <<'PY'
 from pathlib import Path
 import json
 import plistlib
@@ -77,6 +79,7 @@ info = {
     "CFBundleVersion": target['ios_build'],
     "MinimumOSVersion": "16.0",
     "LSRequiresIPhoneOS": True,
+    "PHProbeScope": sys.argv[2],
     "UIDeviceFamily": [1, 2],
     "UILaunchScreen": {},
     "UISupportedInterfaceOrientations": ["UIInterfaceOrientationPortrait", "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"],
@@ -150,13 +153,13 @@ run_probe() {
                 cp "$report_path" "$build_dir/$prefix-probe.json"
                 cp "$container_dir/Library/Application Support/PADHelper/status.json" "$build_dir/$prefix-status.json"
                 cp "$container_dir"/Documents/*.png "$build_dir/"
-                python3 - "$report_path" <<'PY'
+                python3 - "$report_path" "$gui_scope" <<'PY'
 import json
 import sys
 report = json.load(open(sys.argv[1]))
-if not report["success"]:
+if not report["success"] or report.get('scope') != sys.argv[2]:
     raise SystemExit("Overlay probe failed:\n" + "\n".join(report["failures"]))
-print("Simulator overlay probe passed: target guards, floating controls, formation library, persisted entry option and input viewport")
+print("Simulator overlay probe passed; scope=" + sys.argv[2])
 PY
                 xcrun simctl terminate "$device_id" "$bundle_id"
                 return 0
@@ -171,7 +174,9 @@ PY
     return 1
 }
 
-run_probe "$app_dir" jp.gungho.pad overlay
+if [ "$gui_scope" = full ]; then
+    run_probe "$app_dir" jp.gungho.pad overlay
+fi
 
 restart_probe() {
     local probe_app="$1" bundle_id="$2" prefix="$3" container_dir
@@ -188,7 +193,9 @@ PY
     run_probe "$probe_app" "$bundle_id" "$prefix-restart"
 }
 
-restart_probe "$app_dir" jp.gungho.pad overlay
+if [ "$gui_scope" = full ]; then
+    restart_probe "$app_dir" jp.gungho.pad overlay
+fi
 
 # PAD itself uses the legacy AppDelegate window. A second install also models
 # LC's rewritten bundle ID, while still exercising the exact same runtime.
@@ -212,4 +219,6 @@ info["PHProbeLegacy"] = True
 PY
 codesign --force --sign - --timestamp=none "$legacy_app"
 run_probe "$legacy_app" com.example.PADCheaperLegacyProbe legacy
-restart_probe "$legacy_app" com.example.PADCheaperLegacyProbe legacy
+if [ "$gui_scope" = full ]; then
+    restart_probe "$legacy_app" com.example.PADCheaperLegacyProbe legacy
+fi

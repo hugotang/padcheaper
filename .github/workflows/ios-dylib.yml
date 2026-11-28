@@ -16,6 +16,14 @@ on:
         description: Compile the standalone arm64 solver and run the portable model tests
         type: boolean
         default: false
+      ui_tests:
+        description: UI coverage (full; stage controls only; none for changes without UI impact)
+        type: choice
+        default: full
+        options:
+          - full
+          - stage
+          - none
 
 permissions:
   contents: read
@@ -110,6 +118,18 @@ jobs:
       - name: Compile arm64 iPhoneOS dylib
         run: bash ios/build.sh
 
+      - name: Record selected UI coverage
+        env:
+          PH_UI_TEST_SCOPE: ${{ inputs.ui_tests || 'full' }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          scope = os.environ['PH_UI_TEST_SCOPE']
+          assert scope in ('full', 'stage', 'none')
+          Path('build/ios/ci-test-scope.json').write_text(json.dumps({'ui': scope}) + '\n')
+          PY
+
       - name: Preserve Coral search acceptance results
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -120,13 +140,14 @@ jobs:
           retention-days: 30
 
       - name: Verify editor save and mobile interactions
+        if: ${{ (inputs.ui_tests || 'full') == 'full' }}
         run: |
           npm install --prefix build/editor-ui-deps --no-audit --no-fund playwright@1.64.1
           node build/editor-ui-deps/node_modules/playwright/cli.js install chromium
           PH_PLAYWRIGHT_MODULE="$PWD/build/editor-ui-deps/node_modules/playwright" node ios/tests/editor_ui_tests.js
 
       - name: Upload editor browser diagnostics
-        if: always()
+        if: ${{ always() && (inputs.ui_tests || 'full') == 'full' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: PADCheaper-Editor-browser-${{ github.run_number }}
@@ -154,16 +175,19 @@ jobs:
           retention-days: 30
 
       - name: Verify floating GUI in iOS Simulator
+        if: ${{ (inputs.ui_tests || 'full') != 'none' }}
         # Four iPhone launches (~9 min). The iPad run was dropped on 2026-11-05
         # at the user's request after recurring failures; cause still unconfirmed.
         timeout-minutes: 20
+        env:
+          PH_GUI_SCOPE: ${{ inputs.ui_tests || 'full' }}
         run: |
           set -o pipefail
           mkdir -p build/ios-ui-tests
           bash ios/gui-test.sh 2>&1 | tee build/ios-ui-tests/gui-test.log
 
       - name: Upload GUI probe diagnostics
-        if: always()
+        if: ${{ always() && (inputs.ui_tests || 'full') != 'none' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: PADCheaper-GUI-probe-${{ github.run_number }}
@@ -175,4 +199,8 @@ jobs:
           retention-days: 30
 
       - name: Build summary
-        run: python3 ios/tools/release_metadata.py summary build/ios >> "$GITHUB_STEP_SUMMARY"
+        env:
+          PH_UI_TEST_SCOPE: ${{ inputs.ui_tests || 'full' }}
+        run: |
+          python3 ios/tools/release_metadata.py summary build/ios >> "$GITHUB_STEP_SUMMARY"
+          echo "UI test scope: $PH_UI_TEST_SCOPE (skipped coverage is not a pass)." >> "$GITHUB_STEP_SUMMARY"
