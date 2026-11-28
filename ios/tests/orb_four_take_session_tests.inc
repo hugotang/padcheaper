@@ -24,7 +24,30 @@ static PHOrbSession *FourTakeSession(FakeOrbEngine *engine) {
         @"goals":@[@{@"kind":@"four",@"colors":@32,@"count":@1}]}],"four-take fixture uses the public heart-four settings");
     return session;
 }
+#include "orb_four_heart_fixture.h"
+static void RecordedFourTakePreviewTests() {
+    for (unsigned run = 0; run < 3; ++run) {
+        FakeOrbEngine *engine = [FakeOrbEngine new]; auto &state = engine->live;
+        SetRecordedFourHeartLayout(state.board);
+        state.remainingFrames = 750; state.fps = 30; state.spinnerTurns = 1;
+        state.spinnerPeriodFrames = state.spinnerCountdown = 30;
+        state.orbMotionKnown = state.spinnerCountdownKnown = true;
+        PHOrbSession *session = [[PHOrbSession alloc] initWithEngine:engine];
+        Check([session configureSettings:@{@"quality":@"thorough",@"mode":@"manual",@"diagonal":@YES,@"rules":@[],
+            @"goals":@[@{@"kind":@"t",@"colors":@8,@"count":@1},@{@"kind":@"four",@"colors":@32,@"count":@1}]}],
+            "recorded B5 preview uses the original two shape requirements");
+        const bool ready = Preview(session,engine);
+        NSDictionary *snapshot = session.snapshot, *trace = snapshot[@"searchTrace"], *coverage = trace[@"multiFishingCoverage"];
+        Check(ready && [snapshot[@"canExecute"] boolValue] && [trace[@"multiFishingSelected"] boolValue] &&
+            [coverage[@"finalPassBudgetMS"] isEqual:@800] && ![coverage[@"soloRetry"] boolValue] &&
+            [trace[@"fishingExchanges"] count] == 4 && [snapshot[@"path"] count] >= 2 && [snapshot[@"path"] count] <= 40 &&
+            !engine->stages && !engine->releases,
+            "B5 must reach an executable preview with one shared 800ms budget for both sources, without starting a gesture");
+        [session queueStop:@"end recorded four-take preview"]; Tick(session,engine,Frame());
+    }
+}
 static void FourTakeSessionTests() {
+    RecordedFourTakePreviewTests();
     for (unsigned scenario = 0; scenario < 9; ++scenario) {
         FakeOrbEngine *engine = FourTakeSessionEngine(scenario % 6);
         PHOrbSession *session = FourTakeSession(engine);

@@ -381,6 +381,8 @@ NSDictionary *MultiFishingAttemptDetails(const PHOrbMultiFishingResult &result, 
         @"exactGeometryBound":@(result.exactGeometryBound),
         @"separatorMinimumExchanges":@(result.separatorMinimumExchanges),
         @"shapeDiversity":@(result.shapeDiversity),
+        @"fourTakeGuideCandidates":@(result.fourTakeGuideCandidates), @"fourTakeGuideChecks":@(result.fourTakeGuideChecks),
+        @"shapeRuleGoal":inventory.impossibleShape < PHOrbMaxGoals ? @(inventory.impossibleShape) : (id)NSNull.null,
         @"separatorPlansRejected":@(result.separatorPlansRejected),
         @"minimumExchangesLowerBound":@(result.minimumExchangesLowerBound),
         @"timeReservationKnown":@(result.reservation.valid),
@@ -1146,7 +1148,9 @@ struct EightPreparationState {
         }
         // Rank after the ordinary search fails. Combo can need an off-shape
         // colour; exclude impossible exchanges before the two-colour cap.
-        if (fishCell >= 0 && !cancel->load(std::memory_order_relaxed) &&
+        const bool incompatibleBase = result == PHOrbSolveStatus::IncompatibleGoals && !multiNeedsRecovery && !assistCandidates.count;
+        if (incompatibleBase && fishCell >= 0) singleNotAttempted = @"incompatible-match-rule";
+        if (fishCell >= 0 && !incompatibleBase && !cancel->load(std::memory_order_relaxed) &&
             !(result == PHOrbSolveStatus::Solved && route.goalsMet && route.hazardsSafe)) {
             auto trial = options; trial.fishCell = fishCell;
             fishingPlan = PHOrbPlanFishing(board, trial);
@@ -1177,10 +1181,11 @@ struct EightPreparationState {
         }
         if (multiEligible) multiCoverage = @{@"started":@NO,@"reason":
             cancel->load(std::memory_order_relaxed) ? @"cancelled" :
+            incompatibleBase ? @"incompatible-match-rule" :
             route.fishing ? @"single-take-route-satisfied" : @"ordinary-route-satisfied"};
         // All multi-take target cells, inventory plans and final checks share
         // one fallback budget. Never grant one whole budget per color/cell.
-        if (multiEligible && !cancel->load(std::memory_order_relaxed) &&
+        if (multiEligible && !incompatibleBase && !cancel->load(std::memory_order_relaxed) &&
             !(result == PHOrbSolveStatus::Solved && route.goalsMet && route.hazardsSafe)) {
             std::vector<unsigned> cells;
             for (unsigned i = 0; i < board.width * board.height; ++i)
@@ -1443,7 +1448,8 @@ struct EightPreparationState {
             trace[@"multiplayerSearchBudgetShared"] = @(!solo);
             trace[@"ordinaryStageBudgetMS"] = @(ordinaryStageMS);
             trace[@"fishingReservedBudgetMS"] = @(!solo ? options.milliseconds - ordinaryStageMS : 0);
-            trace[@"fishingNotAttemptedReason"] = anyFishingAttempt ? @"" : ![fishingEligibility isEqual:@"eligible"] ? fishingEligibility :
+            trace[@"fishingNotAttemptedReason"] = anyFishingAttempt ? @"" : incompatibleBase ? @"incompatible-match-rule" :
+                ![fishingEligibility isEqual:@"eligible"] ? fishingEligibility :
                 [attackQuality[@"started"] boolValue] ? attackQuality[@"reason"] :
                 result == PHOrbSolveStatus::Solved ? @"ordinary-route-satisfied" :
                 ![multiEligibility isEqual:@"eligible"] ? multiEligibility :

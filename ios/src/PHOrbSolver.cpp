@@ -11,6 +11,7 @@
 #include <cstring>
 #include <functional>
 #include <iterator>
+#include <optional>
 #include <unordered_set>
 #include <vector>
 
@@ -84,6 +85,7 @@ struct Context {
     Bits dynamicSpinners = 0;
     std::array<Cells, PHOrbTypes> spinnerStates{};
     unsigned shapeGoals = 0;
+    unsigned impossibleShape = PHOrbMaxGoals;
     // Ordinary multi-colour recovery may avoid spinner cells. It never opens
     // a spinner or changes exact goals; the primary objective/beam is retained.
     bool colorRecovery = false, colorGuidance = false, thornColorGuidance = false;
@@ -259,11 +261,12 @@ Context MakeContext(const PHOrbBoard &board, const PHOrbGoalSet &goals, bool gui
     // Its validity is invariant across candidates and spinner phases.
     for (unsigned g = 0; g < goals.count; ++g) {
         const auto kind = goals.items[g].kind;
-        if (!ShapeGoal(kind) || kind == PHOrbGoalRow || kind == PHOrbGoalColumn) continue;
+        if (!RemovedGroupShape(kind) && !(kind == PHOrbGoalColumn && goals.bonusFirstWave)) continue;
         auto &patterns = context.patterns[g];
         patterns.erase(std::remove_if(patterns.begin(), patterns.end(), [&](const Pattern &pattern) {
             return Count(pattern.cells) < context.minMatch || MarkedRuns(pattern.cells, context) != pattern.cells;
         }), patterns.end());
+        if (patterns.empty() && context.impossibleShape == PHOrbMaxGoals) context.impossibleShape = g;
     }
     // Guide toward one layout that can survive every shared phase. The old
     // per-phase minima could keep chasing different, incompatible layouts.
@@ -372,6 +375,8 @@ PHOrbInventoryIssue CheckInventory(const Inventory &inventory, const Context &co
     const auto fail = [&](PHOrbInventoryKind kind, unsigned goal, unsigned color, unsigned required, unsigned available) {
         return PHOrbInventoryIssue{kind, goal, color, required, available, phase, context.variants};
     };
+    if (context.impossibleShape < PHOrbMaxGoals)
+        return fail(PHOrbInventoryKind::ShapeMatchRule,context.impossibleShape,0,0,0);
     for (unsigned color = 0; color < PHOrbBasicTypes; ++color)
         if (PHOrbRequiredShapeOrbs(&context.goals, color) > inventory[color])
             return fail(PHOrbInventoryKind::ShapeOrbs, 0, color, PHOrbRequiredShapeOrbs(&context.goals, color), inventory[color]);
@@ -427,7 +432,7 @@ InventoryAnalysis InspectInventory(const Cells &cells, const Context &context) {
     if (context.fishColor >= 0) for (unsigned lost = 0; lost < PHOrbBasicTypes; ++lost)
         if (fixed[lost] && (context.fishColors & (1u << lost))) inspect(int(lost));
     if (possible) result.issue = {};
-    else if (context.fishColor >= 0) {
+    else if (context.fishColor >= 0 && result.issue.kind != PHOrbInventoryKind::ShapeMatchRule) {
         if (!sameFailure) result.issue = {PHOrbInventoryKind::FishingExchange, 0, 0, 0, 0, 0, context.variants};
         for (unsigned g = 0; g < context.goals.count; ++g) {
             const auto &goal = context.goals.items[g];
@@ -438,10 +443,6 @@ InventoryAnalysis InspectInventory(const Cells &cells, const Context &context) {
         }
     }
     return result; // Necessary inventory bounds, never a route/shape proof.
-}
-
-bool EnoughOrbs(const Cells &cells, const Context &context) {
-    return InspectInventory(cells, context).issue.kind == PHOrbInventoryKind::None;
 }
 
 bool FishingOptionsValid(const PHOrbBoard &board, int cell, unsigned color) {
@@ -1174,15 +1175,18 @@ public:
     void nextPass() { ++_pass; }
     // evaluate() must depend only on the color layout for the current pass.
     // Call nextPass() before the first lookup and whenever that changes.
-    template <typename Evaluator> Score score(const Cells &cells, unsigned size, Evaluator &&evaluate) {
+    template <typename Evaluator> Score scoreFor(uint32_t scope, const Cells &cells, unsigned size, Evaluator &&evaluate) {
         if (_entries.empty()) { ++calls; return evaluate(); }
         uint64_t hash = 14695981039346656037ULL;
         for (unsigned i = 0; i < size; ++i) { hash ^= cells[i]; hash *= 1099511628211ULL; }
-        Entry &entry = _entries[hash & (_entries.size() - 1)];
-        if (entry.pass == _pass && entry.cells == cells) { ++hits; return entry.score; }
+        Entry &entry = _entries[(hash + scope) & (_entries.size() - 1)];
+        if (entry.pass == scope && entry.cells == cells) { ++hits; return entry.score; }
         ++calls;
-        entry.cells = cells; entry.score = evaluate(); entry.pass = _pass;
+        entry.cells = cells; entry.score = evaluate(); entry.pass = scope;
         return entry.score;
+    }
+    template <typename Evaluator> Score score(const Cells &cells, unsigned size, Evaluator &&evaluate) {
+        return scoreFor(_pass,cells,size,evaluate);
     }
     Score score(const Cells &cells, const Context &context) {
         return score(cells, context.width * context.height, [&]() { return Evaluate(cells, context); });
@@ -1549,7 +1553,9 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         // Shape guidance and shared spinner phases cost more than combo-only
         // evaluation. Check the clock between each such candidate.
         const unsigned deadlineMask = context.variants > 1 || context.shapeGoals || context.colorRecovery ? 0u : options.goals.count ? 7u : 31u;
-        if (!EnoughOrbs(initial, context)) return PHOrbSolveStatus::InsufficientOrbs;
+        const auto inventory = InspectInventory(initial,context);
+        if (inventory.issue.kind == PHOrbInventoryKind::ShapeMatchRule) return PHOrbSolveStatus::IncompatibleGoals;
+        if (inventory.issue.kind != PHOrbInventoryKind::None) return PHOrbSolveStatus::InsufficientOrbs;
         std::vector<Node> starts, beam, next;
         starts.reserve(size); beam.reserve(std::max(size, options.beam)); next.reserve(options.beam * (options.diagonal ? 8 : 4));
         const unsigned startDepth = attackPrefix ? unsigned(attackPrefix->count - 1) : 0;
@@ -1614,11 +1620,10 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         const bool comboSearch = context.activity.firstWaveOnly && context.activity.comboPriority;
         const unsigned remainingSteps = options.steps - startDepth;
         const bool retain = (context.shapeGoals || context.colorRecovery || comboSearch) && options.backtrackLimit && remainingSteps >= 12;
-        unsigned comboUpper = 0, comboCounts[PHOrbTypes] = {0};
-        for (unsigned i = 0; i < size; ++i) if (!(context.unmatchable & (1u << initial[i]))) ++comboCounts[initial[i]];
-        const unsigned comboGroup = std::max(context.minErase,context.minMatch);
-        for (unsigned count : comboCounts) comboUpper += count / comboGroup;
-        if (context.variants > 1) comboUpper = size / comboGroup;
+        const bool ordinary = options.fishCell < 0 && !context.activity.firstWaveOnly &&
+            context.fixedBoard.mode == PHOrbFixedBoardMode::Normal;
+        const unsigned comboUpper = context.variants > 1 && !ordinary ?
+            size / std::max(context.minErase,context.minMatch) : inventory.comboUpper;
         bool stableShapeRecovery = context.variants > 1 && context.shapeGoals > 1;
         for (unsigned g = 0; g < options.goals.count; ++g)
             if (ShapeGoal(options.goals.items[g].kind) && !context.hasStableLayouts[g]) stableShapeRecovery = false;
@@ -1916,6 +1921,9 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             // the time reserved for the second; each pass gets an equal share
             // of what remains (a pass that finishes early leaves its time).
             unsigned rowColors[2], rowCount = 0;
+            Inventory comboCounts{};
+            for (unsigned cell = 0; cell < size; ++cell)
+                if (!(context.unmatchable & (1u << initial[cell]))) ++comboCounts[initial[cell]];
             for (unsigned color = 0; color < 6 && rowCount < 2; ++color)
                 if (context.activity.attackWeights[color] && context.activity.attackRowPercent[color] &&
                     (context.activity.colors & (1u << color)) && comboCounts[color] >= board.width &&

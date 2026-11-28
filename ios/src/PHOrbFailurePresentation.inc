@@ -90,8 +90,16 @@ NSString *ThornSearchRestrictionMessage(const PHOrbBoard &board, const PHOrbSolv
     return @"";
 }
 
+NSString *ShapeRuleFailureMessage(const PHOrbBoard &board, const PHOrbGoalSet &goals, unsigned goal) {
+    const unsigned run = board.minErase ? board.minErase : 3;
+    return [NSString stringWithFormat:@"%@與消珠規則不相容：直線至少 %u 顆、消除群至少 %u 顆，沒有符合規則的精確形狀；換珠色也無法達成。",
+        PHOrbGoalDescription(PHOrbGoalsJSON(&goals)[goal]),run,std::max(run,unsigned(board.minMatch))];
+}
 NSString *InventoryFailureMessage(const PHOrbBoard &board, const PHOrbSolveOptions &options) {
     const unsigned minimum = std::max(unsigned(board.minErase ? board.minErase : 3), unsigned(board.minMatch));
+    const auto issue = PHOrbInspectInventory(board, options);
+    if (issue.kind == PHOrbInventoryKind::ShapeMatchRule)
+        return ShapeRuleFailureMessage(board,options.goals,issue.goal);
     const unsigned capacity = unsigned(board.width) * board.height / minimum;
     for (unsigned g = 0; g < options.goals.count; ++g) {
         const auto &goal = options.goals.items[g];
@@ -101,7 +109,6 @@ NSString *InventoryFailureMessage(const PHOrbBoard &board, const PHOrbSolveOptio
                 options.goals.comboFirstWave || options.activity.firstWaveOnly ? @"首消" : @"盤內消除",
                 goal.count, board.width, board.height, minimum, capacity];
     }
-    const auto issue = PHOrbInspectInventory(board, options);
     NSString *detail;
     NSArray<NSDictionary *> *goals = PHOrbGoalsJSON(&options.goals);
     switch (issue.kind) {
@@ -157,8 +164,8 @@ NSString *SolveFailureMessage(PHOrbSolveStatus status, const PHOrbBoard &board,
         case PHOrbSolveStatus::Invalid: return @"求路輸入或設定未通過校驗，已停止；請保留診斷紀錄。";
         case PHOrbSolveStatus::Failed: return @"求路器執行或內部校驗失敗，已停止；請保留診斷紀錄。";
         case PHOrbSolveStatus::Cancelled: return @"本次求路已取消。";
-        case PHOrbSolveStatus::InsufficientOrbs: message = InventoryFailureMessage(board, options); break;
-        case PHOrbSolveStatus::IncompatibleGoals: message = @"目前目標組合未通過相容性檢查，已停止。"; break;
+        case PHOrbSolveStatus::InsufficientOrbs:
+        case PHOrbSolveStatus::IncompatibleGoals: message = InventoryFailureMessage(board, options); break;
         default: message = @"本次搜尋在步數、時間及移動限制內未取得可執行路徑，不代表盤面無解。"; break;
     }
     message = [message stringByAppendingString:FishingInventoryMessage(options.goals, fishingPlan)];
@@ -186,10 +193,14 @@ NSString *MonochromeGeometryFailureMessage(const PHOrbGoalSet &goals, unsigned m
 NSString *MultiFishingFailureMessage(NSString *base, const PHOrbBoard &board,
     const PHOrbGoalSet &goals, NSArray *multiAttempts) {
     if (!multiAttempts.count) return base;
-    for (NSDictionary *attempt in multiAttempts)
+    for (NSDictionary *attempt in multiAttempts) {
+        NSNumber *goal = attempt[@"shapeRuleGoal"];
+        if ([attempt[@"status"] isEqual:@"incompatible-goals"] && [goal isKindOfClass:NSNumber.class] && goal.unsignedIntValue < goals.count)
+            return [ShapeRuleFailureMessage(board,goals,goal.unsignedIntValue) stringByAppendingString:@"未開始轉珠。"];
         if ([attempt[@"exactGeometryBound"] boolValue] &&
             [attempt[@"minimumExchangesLowerBound"] unsignedIntValue] > PHOrbMultiFishingMaxExchanges)
             return MonochromeGeometryFailureMessage(goals,[attempt[@"minimumExchangesLowerBound"] unsignedIntValue]);
+    }
     NSMutableArray *missing = [NSMutableArray array];
     for (unsigned color = 0; color < PHOrbBasicTypes; ++color) {
         const unsigned required = PHOrbRequiredShapeOrbs(&goals,color);
@@ -204,6 +215,7 @@ NSString *MultiFishingFailureMessage(NSString *base, const PHOrbBoard &board,
         [missing componentsJoinedByString:@"；"]];
 
     NSUInteger searched = 0, timeRejected = 0, evaluated = 0, slicesExpired = 0, budgetSkipped = 0;
+    NSUInteger guideCandidates = 0, guideChecks = 0;
     NSUInteger geometryRequested = 0, geometrySearched = 0, geometrySelected = 0, geometryTimeRejected = 0;
     NSUInteger geometryBudgetSkipped = 0, separatorMinimum = 0, separatorRejected = 0;
     BOOL limited = NO, inventoryIncomplete = NO, anyValidInventory = NO, invalid = NO;
@@ -215,6 +227,8 @@ NSString *MultiFishingFailureMessage(NSString *base, const PHOrbBoard &board,
         searched += [attempt[@"plansSearched"] unsignedIntegerValue];
         timeRejected += [attempt[@"plansTimeRejected"] unsignedIntegerValue];
         evaluated += [attempt[@"evaluated"] unsignedIntegerValue];
+        guideCandidates += [attempt[@"fourTakeGuideCandidates"] unsignedIntegerValue];
+        guideChecks += [attempt[@"fourTakeGuideChecks"] unsignedIntegerValue];
         slicesExpired += [attempt[@"planSlicesExpired"] unsignedIntegerValue];
         budgetSkipped += [attempt[@"plansBudgetSkipped"] unsignedIntegerValue];
         limited |= [attempt[@"searchBudgetExhausted"] boolValue] || [attempt[@"deadline"] boolValue] ||
@@ -241,6 +255,8 @@ NSString *MultiFishingFailureMessage(NSString *base, const PHOrbBoard &board,
         @"已按完整目標嘗試連續撈珠（最多 %u 次），檢查 %lu 個轉轉入口，搜尋 %lu 個方案、評估 %lu 個候選；尚未取得同時符合形狀、取色與妨礙處理條件的可執行路徑。",
         PHOrbMultiFishingMaxExchanges,(unsigned long)(entryCells.count ?: multiAttempts.count),(unsigned long)searched,(unsigned long)evaluated] mutableCopy];
     if (retried) [message appendFormat:@"單人盤已因時間不足，以延長的 %u ms 重試全部入口一次；方案與候選數含兩輪。",PHOrbSoloRetryMilliseconds];
+    if (guideCandidates) [message appendFormat:@"四次取色引導為 %lu 個候選排序，其中 %lu 個在完成交換後核對了全部色相。",
+        (unsigned long)guideCandidates,(unsigned long)guideChecks];
     if (!searched && anyValidInventory) [message appendString:@"珠量／可用色表或時間預檢尚未留下可搜尋的方案。"];
     if (timeRejected) [message appendFormat:@"有 %lu 個方案的移動、逐次等待及放手預留超出操作時間。",(unsigned long)timeRejected];
     if (limited) [message appendString:@"本次搜尋／規劃時間額度已用盡。"];

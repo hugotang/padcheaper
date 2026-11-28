@@ -67,6 +67,15 @@ static void RouteOrderTests() {
         route.exploredDepth == 1 && !route.deadlineReached &&
         PHOrbEvaluateRoute(board,route,options,checked,damage,contacts) && checked.goalsMet && checked.hazardsSafe,
         "Combo upper bound stops deeper ordinary search once the best one-move route wins before erased count");
+    board.spinnerMask = Bits(1) << 19; board.spinnerColors = 3;
+    Check(PHOrbSolve(board,options,cancel,route) == PHOrbSolveStatus::Solved && route.count == 2 &&
+        route.combos == 1 && route.exploredDepth == 1 && !route.deadlineReached &&
+        PHOrbEvaluateRoute(board,route,options,checked,damage,contacts) && checked.goalsMet && checked.hazardsSafe,
+        "a spinner cannot force extra layers after the ordinary one-move route reaches the all-phase Combo bound");
+    std::fill_n(board.types,20,2); board.unmatchableColors = 4;
+    board.types[0] = board.types[1] = board.types[19] = 0; board.types[5] = board.types[6] = 1;
+    Check(InspectInventory(BoardCells(board),MakeContext(board,options.goals)).comboUpper == 1,
+        "the bound minimizes total capacity per phase, not the capacities of individual colors independently");
 }
 
 static void MultiFishingCacheTests() {
@@ -77,23 +86,23 @@ static void MultiFishingCacheTests() {
     const auto originalPhases = context.spinnerStates;
     const auto cells = BoardCells(board);
     const unsigned size = board.width * board.height;
-    EvaluationCache cache(true); cache.nextPass();
-    unsigned actualCalls = 0;
-    const auto score = [&](const Cells &layout) {
-        return cache.score(layout,size,[&]() {
-            ++actualCalls; return MultiFishingScore(layout,context,22,board.spinnerColors);
-        });
-    };
+    PHOrbSolveOptions options; options.fishCell = 22;
+    MultiFishingScoring scoring(board,options);
+    PHOrbAssistFishingPlan plan; plan.goals = goals; plan.take[1] = plan.leave[2] = 1;
+    scoring.select(plan.goals);
+    const auto score = [&](const Cells &layout) { return scoring.score(layout); };
     const auto direct = MultiFishingScore(cells,context,22,board.spinnerColors);
     auto incomplete = score(cells); incomplete.result.goalsMet = false;
+    auto otherDonor = plan; otherDonor.leave[2] = 0; otherDonor.leave[3] = 1;
+    scoring.select(otherDonor.goals);
     Check(direct.result.goalsMet && !incomplete.result.goalsMet && SameScore(score(cells),direct) &&
-        actualCalls == 1 && cache.calls == 1 && cache.hits == 1,
-        "incomplete exchange gating on a candidate copy cannot poison a later complete cache hit");
-    Check(context.spinnerStates == originalPhases, "multi-take evaluation restores the independent selected-spinner phases");
+        scoring.calls() == 1 && scoring.hits() == 1,
+        "different donor plans reuse the exact same score without inheriting an incomplete exchange gate");
+    Check(scoring.select(goals).spinnerStates == originalPhases, "multi-take evaluation restores the independent selected-spinner phases");
     // Equal colors preserve the evaluation, regardless of a different path or
     // pending donor/take counts. These remain in search nodes, not the cache.
     auto identical = cells; std::swap(identical[0],identical[6]);
-    Check(identical == cells && SameScore(score(identical),direct) && actualCalls == 1,
+    Check(identical == cells && SameScore(score(identical),direct) && scoring.calls() == 1,
         "equal-color swaps reuse the ungated layout score");
     // Find a different board in the same direct-mapped bucket. A collision
     // must compare cells; a hash-only lookup would incorrectly reuse direct.
@@ -110,16 +119,58 @@ static void MultiFishingCacheTests() {
     }
     Check(collided, "cache collision fixture has a different valid layout in the same bucket");
     if (collided) {
-        const unsigned before = actualCalls;
+        const unsigned before = scoring.calls();
         Check(SameScore(score(collision),MultiFishingScore(collision,context,22,board.spinnerColors)) &&
-            SameScore(score(cells),direct) && actualCalls == before + 2,
+            SameScore(score(cells),direct) && scoring.calls() == before + 2,
             "colliding layouts evict and recompute rather than sharing a score");
     }
     auto differentGoals = Goal(PHOrbGoalSquare);
-    context = MakeContext(board,differentGoals,true,false,false,{},22); cache.nextPass();
-    const unsigned before = actualCalls;
+    context = MakeContext(board,differentGoals,true,false,false,{},22); scoring.select(differentGoals);
+    const unsigned before = scoring.calls();
     const auto other = score(cells);
     Check(!other.result.goalsMet && SameScore(other,MultiFishingScore(cells,context,22,board.spinnerColors)) &&
-        actualCalls == before + 1 && cache.calls == actualCalls,
-        "a new inventory plan invalidates scores even for an identical layout");
+        scoring.calls() == before + 1,"different goals cannot borrow a score for the identical layout");
+    auto firstWave = goals; firstWave.comboFirstWave = true; scoring.select(firstWave); score(cells);
+    firstWave.bonusFirstWave = true; scoring.select(firstWave); score(cells);
+    scoring.select(goals);
+    Check(SameScore(score(cells),direct) && scoring.calls() == before + 3,
+        "both phase flags isolate scopes and revisiting the original preserved entry hits");
+    auto alternate = options; alternate.fishCell = 23; alternate.allowPoisonWithHeartFour = true;
+    MultiFishingScoring separate(board,alternate); separate.select(goals);
+    auto otherContext = MakeContext(board,goals,true,true,false,{},23);
+    Check(SameScore(separate.score(cells),MultiFishingScore(cells,otherContext,23,board.spinnerColors)) &&
+        separate.calls() == 1 && !separate.hits(),"a different call with another source and hazard policy cannot borrow any score");
+}
+
+static void FourTakeGuideTests() {
+    auto board = ShapeFixture(PHOrbGoalT);
+    for (unsigned cell = 24; cell <= 27; ++cell) board.types[cell] = 2;
+    board.spinnerMask = (Bits(1) << 28) | (Bits(1) << 16); board.spinnerColors = 63;
+    PHOrbSolveOptions options; options.fishCell = 28; options.diagonal = true;
+    options.goals = Goal(PHOrbGoalT); options.goals.items[options.goals.count++] = {PHOrbGoalFour,32,1,0};
+    Inventory fixed{};
+    for (unsigned cell = 0; cell < 30; ++cell) if (!(board.spinnerMask & (Bits(1) << cell))) ++fixed[board.types[cell]];
+    const auto four = FourTakeGoal(board,options,fixed);
+    Check(four == 1,"a zero-fixed four-color and independent neutral phase enable the guide");
+    if (four != 1) return;
+    auto context = MakeContext(board,options.goals,true,false,true,{},28);
+    FourTakeGuide guide(context,four,28);
+    AssistFishingNode aligned; aligned.drag.cells = BoardCells(board); aligned.drag.path[0] = 23;
+    aligned.takeLeft[5] = 1; aligned.entries = 3;
+    for (unsigned cell = 24; cell < 27; ++cell) aligned.drag.cells[cell] = 5;
+    auto scattered = aligned;
+    std::swap(scattered.drag.cells[24],scattered.drag.cells[6]); std::swap(scattered.drag.cells[26],scattered.drag.cells[17]);
+    auto distant = aligned; distant.drag.path[0] = 0;
+    Check(!guide.rank(scattered,context) && !guide.rank(distant,context) && !guide.rank(aligned,context) &&
+        aligned.drag.score.progress > scattered.drag.score.progress && aligned.drag.score.progress > distant.drag.score.progress &&
+        !aligned.drag.score.result.goalHits[four] && !aligned.drag.score.result.goalsMet,
+        "three aligned fixed orbs and a nearby return matter for ranking, never as a promised fourth orb");
+    auto finished = aligned; finished.drag.cells[27] = 5; finished.takeLeft[5] = 0; finished.entries = 4;
+    const auto exact = MultiFishingScore(finished.drag.cells,context,28,board.spinnerColors);
+    Check(guide.rank(finished,context) && !exact.result.goalHits[four] && !exact.result.goalsMet,
+        "a T and heart Four in the neutral phase still fail when another release phase joins a fifth heart");
+    fixed[5] = 1;
+    Check(FourTakeGoal(board,options,fixed) == PHOrbMaxGoals,"existing fixed supply preserves the baseline search");
+    fixed[5] = 0; board.flags[4] |= PHOrbFlagThorn; board.thornDamage[4] = 4;
+    Check(FourTakeGoal(board,options,fixed) == PHOrbMaxGoals,"a damaging board never uses the four-take guide");
 }

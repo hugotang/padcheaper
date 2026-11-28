@@ -87,6 +87,29 @@ bool AssistGoalsEqual(const PHOrbGoalSet &a, const PHOrbGoalSet &b) {
             a.items[g].count != b.items[g].count || a.items[g].length != b.items[g].length) return false;
     return true;
 }
+class MultiFishingScoring {
+    const PHOrbBoard &_board;
+    const PHOrbSolveOptions &_options;
+    EvaluationCache _cache{true};
+    std::vector<Context> _contexts;
+    size_t _active = 0;
+public:
+    MultiFishingScoring(const PHOrbBoard &board, const PHOrbSolveOptions &options) : _board(board), _options(options) {}
+    unsigned calls() const { return _cache.calls; }
+    unsigned hits() const { return _cache.hits; }
+    const Context &select(const PHOrbGoalSet &goals) {
+        for (_active = 0; _active < _contexts.size(); ++_active)
+            if (AssistGoalsEqual(_contexts[_active].goals,goals)) return _contexts[_active];
+        _contexts.push_back(MakeContext(_board,goals,true,_options.allowPoisonWithHeartFour,
+            _options.diagonal,{},_options.fishCell,0,_options.fixedBoard));
+        return _contexts.back();
+    }
+    Score score(const Cells &cells) {
+        return _cache.scoreFor(uint32_t(_active + 1),cells,_board.width * _board.height,[&]() {
+            return MultiFishingScore(cells,_contexts[_active],unsigned(_options.fishCell),_board.spinnerColors);
+        });
+    }
+};
 bool AssistBuildGoals(const PHOrbBoard &board, const PHOrbGoalSet &base,
     const PHOrbAssistRecoveryState &recovery, const uint8_t counts[5], PHOrbAssistFishingPlan &plan, bool &goalLimit) {
     plan = {}; plan.goals = base;
@@ -168,6 +191,10 @@ PHOrbAssistFishingInventory AssistInventoryPlans(const PHOrbBoard &board, const 
     for (unsigned i = 0; i < board.width * board.height; ++i)
         if (!(board.spinnerMask & (Bits(1) << i))) ++original[board.types[i]];
     for (unsigned c = 0; c < PHOrbBasicTypes; ++c) out.fixed[c] = uint8_t(original[c]);
+    if (board.minMatch > 3) {
+        out.impossibleShape = uint8_t(TimedFishingContext(board,options,false).impossibleShape);
+        if (out.impossibleShape < PHOrbMaxGoals) return out;
+    }
     unsigned existing[5]{}, capacity[5]{}; uint8_t counts[5]{};
     for (unsigned c = 0; c < 5; ++c) {
         existing[c] = AssistExistingL(options.goals,c);
@@ -491,6 +518,7 @@ struct AssistFishingNode {
     uint8_t entries = 0;
     PHOrbTimedFishingStep exchanges[PHOrbAssistFishingMaxExchanges]{};
 };
+#include "PHOrbFourTakeGuide.inc"
 uint64_t AssistFishingHash(const AssistFishingNode &node, unsigned size) {
     uint64_t key = Hash(node.drag,size);
     for (unsigned c = 0; c < PHOrbBasicTypes; ++c) {
@@ -672,14 +700,14 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
         const auto searchDeadline = deadline - reserve;
         // A score depends on the color layout and the plan's goals, not on the
         // drag endpoint, remaining takes or path. Each candidate costs one
-        // evaluation per selected color and shared phase, so reuse it within a
-        // plan. Complete-route gating is applied to a copy by the caller.
-        EvaluationCache scoreCache(true);
+        // evaluation per selected color and shared phase. Equal goals share
+        // that score; completion and route-specific gates stay outside the cache.
+        MultiFishingScoring scoring(board,options);
         const auto stamp = [&]() {
             const auto now = Clock::now();
             out.elapsedMS = uint32_t(std::chrono::duration_cast<std::chrono::milliseconds>(now - started).count());
             out.deadlineReached = now >= deadline;
-            out.evaluationCalls = scoreCache.calls; out.evaluationCacheHits = scoreCache.hits;
+            out.evaluationCalls = scoring.calls(); out.evaluationCacheHits = scoring.hits();
         };
         const auto cancelled = [&]() {
             if (!cancel.load(std::memory_order_relaxed)) return false;
@@ -689,6 +717,10 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
             started + std::chrono::milliseconds(std::min(100u,std::max(1u,options.milliseconds / 4))));
         const PHOrbAssistRecoveryState ordinary{};
         out.inventory = AssistInventoryPlans(board,options,recovery ? *recovery : ordinary,maxExchanges,&cancel,inventoryDeadline);
+        if (out.inventory.impossibleShape < PHOrbMaxGoals) {
+            if (cancelled()) return PHOrbSolveStatus::Cancelled;
+            stamp(); return PHOrbSolveStatus::IncompatibleGoals;
+        }
         const auto separators = FishingSeparatorMinimum(board,options,&cancel,inventoryDeadline);
         ExtendFishingGeometry(board,options,maxExchanges,geometryExtraExchanges,separators,out.inventory,&cancel,inventoryDeadline);
         if (cancelled()) return PHOrbSolveStatus::Cancelled;
@@ -732,6 +764,8 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
         // time to geometry. No alternatives means the original full budget.
         const auto baselineDeadline = geometryHasTime ? searchDeadline - remainingSearch / 3 : searchDeadline;
         AssistFishingNode best; PHOrbAssistFishingPlan bestPlan; bool found = false, solved = false;
+        const unsigned fourGoal = recovery ? unsigned(PHOrbMaxGoals) : FourTakeGoal(board,options,original);
+        std::optional<FourTakeGuide> fourGuide;
         for (unsigned p = 0; p < out.inventory.count && !solved; ++p) {
             if (cancelled()) return PHOrbSolveStatus::Cancelled;
             const auto now = Clock::now();
@@ -759,9 +793,10 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
             for (unsigned next = p; next < (geometry ? out.inventory.count : baselinePlans); ++next)
                 remainingWeight += searchWeights[next];
             const auto planDeadline = planStart + (stageDeadline - planStart) * searchWeights[p] / remainingWeight;
-            auto trial = options; trial.goals = plan.goals;
-            auto context = MakeContext(board,trial.goals,true,trial.allowPoisonWithHeartFour,trial.diagonal,{},trial.fishCell,0,trial.fixedBoard);
-            scoreCache.nextPass(); // Plans differ in goals; never share their scores.
+            const auto &context = scoring.select(plan.goals);
+            const bool tryGuide = fourGoal < PHOrbMaxGoals && plan.exchangeCount == 4 &&
+                plan.take[unsigned(__builtin_ctz(plan.goals.items[fourGoal].colors))] == 4;
+            if (tryGuide && !fourGuide) fourGuide.emplace(context,fourGoal,fish);
             std::vector<AssistFishingNode> beam, next;
             beam.reserve(std::max(options.beam,size)); next.reserve(options.beam * (options.diagonal ? 8 : 4) * PHOrbBasicTypes);
             for (unsigned cell = 0; cell < size; ++cell) if (PHOrbCanStartAt(&board,cell) &&
@@ -772,74 +807,88 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
                 std::copy(plan.leave,plan.leave + PHOrbBasicTypes,node.leaveLeft.begin());
                 node.drag.path[0] = uint8_t(cell); beam.push_back(node);
             }
+            const auto starts = tryGuide ? beam : std::vector<AssistFishingNode>{};
             VisitedSet visited(size_t(std::max(options.beam,size)) * (options.diagonal ? 8 : 4) * PHOrbBasicTypes);
-            bool ended = false;
-            for (unsigned depth = 0; depth < steps && !beam.empty() && !ended && !solved; ++depth) {
-                next.clear(); visited.clear();
-                for (const auto &parent : beam) {
-                    const unsigned current = parent.drag.path[parent.drag.length - 1];
-                    Bits neighbors = MoveNeighbours(Bits(1) << current,context) &
-                        ~(board.tapeMask | (board.spinnerMask & ~(Bits(1) << fish)));
-                    while (neighbors && !ended && !solved) {
-                        const unsigned target = unsigned(__builtin_ctzll(neighbors)); neighbors &= neighbors - 1;
-                        const bool entry = target == fish, leaving = current == fish;
-                        if (parent.drag.length > 1 && target == parent.drag.path[parent.drag.length - 2] && !entry && !leaving) continue;
-                        if (entry && (parent.entries == plan.exchangeCount ||
-                            !(board.spinnerColors & (1u << parent.drag.cells[current])))) continue;
-                        const unsigned sacrifice = parent.drag.cells[target];
-                        if (leaving && (!parent.entries || sacrifice >= PHOrbBasicTypes || !parent.leaveLeft[sacrifice])) continue;
-                        for (unsigned take = 0; take < (entry ? unsigned(PHOrbBasicTypes) : 1u); ++take) {
-                            if (entry && !parent.takeLeft[take]) continue;
-                            if (cancelled()) return PHOrbSolveStatus::Cancelled;
-                            const auto candidateTime = Clock::now();
-                            if (candidateTime >= planDeadline) {
-                                ended = true; ++out.planSlicesExpired;
-                                out.geometryPlanSlicesExpired += geometry;
-                                out.searchBudgetExhausted |= candidateTime >= searchDeadline; break;
-                            }
-                            AssistFishingNode child = parent;
-                            if (child.drag.thorns[target]) {
-                                const uint32_t damage = damageTable[child.drag.thorns[target]];
-                                if (!budgetKnown || uint64_t(child.drag.thornDamage) + damage > thornBudget) continue;
-                                child.drag.thornDamage += damage; ++child.drag.thornContacts;
-                            }
-                            if (entry) {
-                                auto &exchange = child.exchanges[child.entries++];
-                                exchange.entry = child.drag.length; exchange.exit = child.drag.length + 1; exchange.take = uint8_t(take);
-                                --child.takeLeft[take]; child.drag.cells[fish] = uint8_t(take); child.drag.fished = true;
-                            }
-                            if (leaving) {
-                                child.exchanges[child.entries - 1].leave = uint8_t(sacrifice); --child.leaveLeft[sacrifice];
-                            }
-                            child.drag.path[child.drag.length++] = uint8_t(target);
-                            std::swap(child.drag.cells[current],child.drag.cells[target]);
-                            std::swap(child.drag.thorns[current],child.drag.thorns[target]);
-                            const unsigned stillNeeded = 2u * (plan.exchangeCount - child.entries) + unsigned(entry);
-                            if (depth + 1 + stillNeeded > steps || !visited.insert(AssistFishingHash(child,size))) continue;
-                            child.drag.score = scoreCache.score(child.drag.cells,size,[&]() {
-                                return MultiFishingScore(child.drag.cells,context,fish,board.spinnerColors); });
-                            ++out.evaluated; out.exploredDepth = uint8_t(std::max(unsigned(out.exploredDepth),depth + 1));
-                            const bool complete = child.entries == plan.exchangeCount && !entry;
-                            child.drag.score.result.goalsMet &= complete;
-                            const bool heartPending = child.drag.thornContacts && !PHOrbThornRecoverySatisfied(child.drag.score.result,options);
-                            if (heartPending) child.drag.score.result.hazardsSafe = false;
-                            if (complete && (!found || Better(child.drag,best.drag,options.thornComboPriority,options.allowPoisonWithHeartFour,{},true,options.fixedBoard))) {
-                                best = child; bestPlan = plan; found = true;
-                                solved = child.drag.score.result.goalsMet && child.drag.score.result.hazardsSafe;
-                            }
-                            // Intermediate layouts may repair their hearts later.
-                            // The cache holds only color/phase results, never this path's gate.
-                            if (heartPending) child.drag.score.result.hazardsSafe =
-                                ReleaseHazardsSafe(child.drag.score.result,options.allowPoisonWithHeartFour,false);
-                            next.push_back(std::move(child));
-                            if (solved) break;
-                        }
-                    }
-                    if (ended || solved) break;
+            const auto scoreCandidate = [&](AssistFishingNode &child, bool complete) {
+                child.drag.score = scoring.score(child.drag.cells); ++out.evaluated;
+                child.drag.score.result.goalsMet &= complete;
+                const bool heartPending = child.drag.thornContacts && !PHOrbThornRecoverySatisfied(child.drag.score.result,options);
+                if (heartPending) child.drag.score.result.hazardsSafe = false;
+                if (complete && (!found || Better(child.drag,best.drag,options.thornComboPriority,
+                        options.allowPoisonWithHeartFour,{},true,options.fixedBoard))) {
+                    best = child; bestPlan = plan; found = true;
+                    solved = child.drag.score.result.goalsMet && child.drag.score.result.hazardsSafe;
                 }
-                if (!next.empty() && !ended && !solved && depth + 1 < steps)
-                    SelectAssistFishingBeam(next,beam,options.beam,fish,options,context,out.shapeDiversity);
-                else break;
+                if (heartPending) child.drag.score.result.hazardsSafe =
+                    ReleaseHazardsSafe(child.drag.score.result,options.allowPoisonWithHeartFour,false);
+            };
+            for (unsigned pass = tryGuide ? 0u : 1u; pass < 2 && !solved; ++pass) {
+                const bool guided = pass == 0;
+                const auto sliceDeadline = guided ? planStart + (planDeadline - planStart) * 2 / 3 : planDeadline;
+                if (!guided && tryGuide) beam = starts;
+                bool ended = false;
+                for (unsigned depth = 0; depth < steps && !beam.empty() && !ended && !solved; ++depth) {
+                    next.clear(); visited.clear();
+                    for (const auto &parent : beam) {
+                        const unsigned current = parent.drag.path[parent.drag.length - 1];
+                        Bits neighbors = MoveNeighbours(Bits(1) << current,context) &
+                            ~(board.tapeMask | (board.spinnerMask & ~(Bits(1) << fish)));
+                        while (neighbors && !ended && !solved) {
+                            const unsigned target = unsigned(__builtin_ctzll(neighbors)); neighbors &= neighbors - 1;
+                            const bool entry = target == fish, leaving = current == fish;
+                            if (parent.drag.length > 1 && target == parent.drag.path[parent.drag.length - 2] && !entry && !leaving) continue;
+                            if (entry && (parent.entries == plan.exchangeCount ||
+                                !(board.spinnerColors & (1u << parent.drag.cells[current])))) continue;
+                            const unsigned sacrifice = parent.drag.cells[target];
+                            if (leaving && (!parent.entries || sacrifice >= PHOrbBasicTypes || !parent.leaveLeft[sacrifice])) continue;
+                            for (unsigned take = 0; take < (entry ? unsigned(PHOrbBasicTypes) : 1u); ++take) {
+                                if (entry && !parent.takeLeft[take]) continue;
+                                if (cancelled()) return PHOrbSolveStatus::Cancelled;
+                                const auto candidateTime = Clock::now();
+                                if (candidateTime >= sliceDeadline) {
+                                    ended = true;
+                                    if (!guided) { ++out.planSlicesExpired; out.geometryPlanSlicesExpired += geometry; }
+                                    out.searchBudgetExhausted |= candidateTime >= searchDeadline; break;
+                                }
+                                AssistFishingNode child = parent;
+                                if (child.drag.thorns[target]) {
+                                    const uint32_t damage = damageTable[child.drag.thorns[target]];
+                                    if (!budgetKnown || uint64_t(child.drag.thornDamage) + damage > thornBudget) continue;
+                                    child.drag.thornDamage += damage; ++child.drag.thornContacts;
+                                }
+                                if (entry) {
+                                    auto &exchange = child.exchanges[child.entries++];
+                                    exchange.entry = child.drag.length; exchange.exit = child.drag.length + 1; exchange.take = uint8_t(take);
+                                    --child.takeLeft[take]; child.drag.cells[fish] = uint8_t(take); child.drag.fished = true;
+                                }
+                                if (leaving) {
+                                    child.exchanges[child.entries - 1].leave = uint8_t(sacrifice); --child.leaveLeft[sacrifice];
+                                }
+                                child.drag.path[child.drag.length++] = uint8_t(target);
+                                std::swap(child.drag.cells[current],child.drag.cells[target]);
+                                std::swap(child.drag.thorns[current],child.drag.thorns[target]);
+                                const unsigned stillNeeded = 2u * (plan.exchangeCount - child.entries) + unsigned(entry);
+                                if (depth + 1 + stillNeeded > steps || !visited.insert(AssistFishingHash(child,size))) continue;
+                                const bool complete = child.entries == plan.exchangeCount && !entry;
+                                out.exploredDepth = uint8_t(std::max(unsigned(out.exploredDepth),depth + 1));
+                                if (guided) {
+                                    ++out.fourTakeGuideCandidates;
+                                    if (fourGuide->rank(child,context) && complete) {
+                                        ++out.fourTakeGuideChecks;
+                                        auto terminal = child; scoreCandidate(terminal,true);
+                                    }
+                                } else scoreCandidate(child,complete);
+                                next.push_back(std::move(child));
+                                if (solved) break;
+                            }
+                        }
+                        if (ended || solved) break;
+                    }
+                    if (!next.empty() && !ended && !solved && depth + 1 < steps)
+                        SelectAssistFishingBeam(next,beam,guided ? std::min(128u,options.beam) : options.beam,
+                            fish,options,context,guided || out.shapeDiversity);
+                    else break;
+                }
             }
         }
         if (cancelled()) return PHOrbSolveStatus::Cancelled;

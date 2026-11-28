@@ -42,6 +42,32 @@ static void InventoryDiagnosticTests() {
     board.width = 0;
     Check(PHOrbInspectInventory(board,options.goals).kind == PHOrbInventoryKind::Invalid,
         "unreadable input is not reported as a known orb shortage");
+    board = ShapeBoard(6,5,{0,1,2,7,13}); board.minErase = 4;
+    Check(PHOrbInspectInventory(board,options).kind == PHOrbInventoryKind::ShapeMatchRule &&
+        PHOrbSolve(board,options,cancel,route) == PHOrbSolveStatus::IncompatibleGoals && !route.count && !route.evaluated,
+        "five available orbs cannot make an exact T under minimum run four; no beam is needed");
+    board.spinnerMask = UINT64_C(1) << 29; board.spinnerColors = 63; options.fishCell = 29;
+    options.goals.items[options.goals.count++] = {PHOrbGoalCombo,0,8,0};
+    Check(PHOrbInspectInventory(board,options).kind == PHOrbInventoryKind::ShapeMatchRule &&
+        PHOrbPlanFishing(board,options).selectedCount == 0,"even an exchange or a separate Combo shortage cannot repair an empty T template set");
+    board.minErase = 3; board.minMatch = 5; options.goals = Goals(PHOrbGoalFour);
+    const PHOrbTimedFishingTiming timing{750,2,6,12,30,6}; PHOrbMultiFishingResult result;
+    Check(PHOrbSolveMultiFishing(board,options,nullptr,timing,6,cancel,result,2) == PHOrbSolveStatus::IncompatibleGoals &&
+        result.inventory.impossibleShape == 0 && !result.plansSearched && !result.evaluated && !result.route.count,
+        "a minimum connected group of five excludes every exact Four before any multi-take beam");
+    board = ShapeBoard(6,5,{0,1,2,3,4,5,6,7,8}); board.minMatch = 7; options.fishCell = -1;
+    Check(PHOrbInspectInventory(board,Goals(PHOrbGoalRow)).kind == PHOrbInventoryKind::None &&
+        PHOrbInspectInventory(board,Goals(PHOrbGoalPureColumn)).kind == PHOrbInventoryKind::ShapeMatchRule,
+        "ordinary rows may include marked side branches while a pure column cannot grow to seven");
+    auto column = Goals(PHOrbGoalColumn);
+    Check(PHOrbInspectInventory(board,column).kind == PHOrbInventoryKind::None,"ordinary columns may also branch");
+    column.bonusFirstWave = true;
+    Check(PHOrbInspectInventory(board,column).kind == PHOrbInventoryKind::ShapeMatchRule,
+        "a first-wave awakening column cannot use a side branch to meet the group minimum");
+    board.minMatch = 3; board.spinnerMask = (UINT64_C(1) << 30) - 1; board.spinnerColors = 3;
+    for (unsigned cell = 0; cell < 30; ++cell) board.types[cell] = uint8_t(cell % 2);
+    Check(PHOrbInspectInventory(board,Goals(PHOrbGoalT)).kind == PHOrbInventoryKind::None,
+        "absence of a single spinner-independent T placement is not a native match-rule conflict");
 }
 
 static void FishingInventoryTests() {

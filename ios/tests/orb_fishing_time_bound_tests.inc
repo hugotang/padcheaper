@@ -38,18 +38,16 @@ static void FishingTimeBoundTests() {
     Check(!PHOrbFishingReservation(63,8,4,timing).valid,"tightened wait bounds retain overflow rejection");
 }
 
+#include "orb_four_heart_fixture.h"
 static PHOrbBoard RecordedFourHeartFishingBoard() {
     auto board = ShapeBoard(6,5,{});
-    const uint8_t cells[] = {3,3,3,3,3,3,2,5,1,3,2,3,3,1,3,1,2,4,0,3,3,2,4,3,2,3,0,0,3,4};
-    std::copy(std::begin(cells),std::end(cells),board.types);
-    board.spinnerMask = (UINT64_C(1) << 7) | (UINT64_C(1) << 20); board.spinnerColors = 63;
-    board.minErase = 3;
-    std::fill(board.enhancement,board.enhancement + 30,1031127695u);
+    SetRecordedFourHeartLayout(board);
     return board;
 }
 static void RecordedFourHeartFishingTests() {
     const auto board = RecordedFourHeartFishingBoard();
     const PHOrbTimedFishingTiming timing{750,2,6,12,30,PHOrbFishingMinimumCountdown};
+    unsigned solvedSources = 0;
     for (int cell : {7,20}) {
         auto options = PHOrbOptionsForQuality(PHOrbSearchQuality::Thorough);
         options.fishCell = cell; options.diagonal = true;
@@ -59,11 +57,13 @@ static void RecordedFourHeartFishingTests() {
         options.thornComboPriority = true;
         std::atomic_bool cancel{false}; PHOrbMultiFishingResult result{};
         const auto status = PHOrbSolveMultiFishing(board,options,nullptr,timing,6,cancel,result,PHOrbMultiFishingMaxGeometryExtra);
-        Check(result.inventory.valid && result.inventory.minimumExchanges == 4 && result.plansSearched > 0 && result.evaluated > 0,
+        Check(result.inventory.valid && result.inventory.minimumExchanges == 4 && result.plansSearched > 0 &&
+            result.fourTakeGuideCandidates && result.evaluated == result.evaluationCalls + result.evaluationCacheHits,
             "each recorded source now reaches route search instead of rejecting every inventory on time");
         if (status == PHOrbSolveStatus::Solved) {
+            ++solvedSources;
             PHOrbBoard replay{}; PHOrbEvaluation evaluated{};
-            Check(result.route.exchangeCount == 4 && result.reservation.fits &&
+            Check(result.route.count >= 2 && result.route.count <= 40 && result.route.exchangeCount == 4 && result.reservation.fits &&
                 PHOrbReplayMultiFishing(board,result.route,result.route.count - 1,replay) &&
                 PHOrbEvaluateMultiFishing(board,result.route,options,nullptr,evaluated) && evaluated.goalsMet && evaluated.hazardsSafe,
                 "a successful recorded route still replays the complete original goals and clock");
@@ -75,7 +75,9 @@ static void RecordedFourHeartFishingTests() {
                 Check(hits.first && hits.second,"independent group oracle verifies all 36 recorded release states");
             }
         }
-        std::printf("Recorded B5 four-heart cell=%d status=%u plans=%u evaluated=%u steps=%u ms=%u\n",
-            cell,unsigned(status),result.plansSearched,result.evaluated,result.route.count ? result.route.count - 1 : 0,result.elapsedMS);
+        std::printf("Recorded B5 four-heart cell=%d status=%u plans=%u evaluated=%u steps=%u ms=%u guide=%u checks=%u\n",
+            cell,unsigned(status),result.plansSearched,result.evaluated,result.route.count ? result.route.count - 1 : 0,
+            result.elapsedMS,result.fourTakeGuideCandidates,result.fourTakeGuideChecks);
     }
+    Check(solvedSources > 0,"at least one recorded B5 source solves within the original four-take clock and search budget");
 }

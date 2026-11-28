@@ -422,6 +422,7 @@ int main() {
     BeamBucketTests();
     RouteOrderTests();
     MultiFishingCacheTests();
+    FourTakeGuideTests();
     SquareHintPolicyTests();
     std::printf("Private shape guidance tests: %s\n", failures ? "FAILED" : "passed");
     return failures ? 1 : 0;

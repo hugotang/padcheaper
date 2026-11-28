@@ -65,7 +65,7 @@ enum class PHOrbSolveStatus { Solved, GoalsUnmet, Unsafe, InsufficientOrbs, Canc
 // Explains the necessary inventory check used by search. None does not prove
 // a route exists. Fishing includes the unchanged board and one exchange of a
 // fixed orb for fishColor; the same exchange must pass every spinner phase.
-enum class PHOrbInventoryKind { None, Invalid, ShapeOrbs, MatchRule, GoalCapacity, FishingExchange };
+enum class PHOrbInventoryKind { None, Invalid, ShapeOrbs, MatchRule, GoalCapacity, FishingExchange, ShapeMatchRule };
 struct PHOrbInventoryIssue {
     PHOrbInventoryKind kind = PHOrbInventoryKind::None;
     // phase identifies the first ordinary failure. Fishing may combine
@@ -123,8 +123,8 @@ bool PHOrbEvaluateRoute(const PHOrbBoard &board, const PHOrbRoute &route, const 
 // returned candidate still applies the complete release/survival policy.
 // Spinner shape searches reuse color-layout scores in a bounded per-pass
 // cache; contact damage and final uncached release checks remain route-specific.
-// IncompatibleGoals is retained for API compatibility; exact shapes follow the
-// native removed-group rule, so no border-separator bound produces it now.
+// IncompatibleGoals identifies an exact shape with no legal removed-group
+// template under the native match rules, not a lack of stable spinner layouts.
 // Single-color exact shape goals still reserve distinct orb counts
 // (InsufficientOrbs). Other failures never imply infeasibility.
 // Ordinary quality budgets stay at or below 800 ms. Solo boards may retry a
