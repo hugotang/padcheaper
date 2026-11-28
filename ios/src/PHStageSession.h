@@ -30,10 +30,17 @@ typedef struct {
     bool dungeonsKnown;
     uint16_t dungeonCount, listFilter;
     PHStageDungeon dungeons[PHStageMaxDungeons];
+    // Battle-scene acknowledgements use their own entry and page identity;
+    // menu phase81 is not active while Dungeon Clear still shows TIPS.
+    PHBattleIdentity battleIdentity;
+    uint32_t battlePhase;
+    uint16_t clearWindowSerial;
+    uint8_t battleResult;
+    bool battleKnown, clearTips;
 } PHStageState;
 typedef NS_ENUM(NSInteger, PHStageAction) {
     PHStageSelectFloor, PHStageSelectHelper, PHStageEnter, PHStageResult,
-    PHStageSelectDungeon, PHStageReturnDungeons
+    PHStageSelectDungeon, PHStageReturnDungeons, PHStageClearTips
 };
 typedef NS_ENUM(NSInteger, PHStageActionResult) {
     PHStageActionRejected, PHStageActionDeferred, PHStageActionSent

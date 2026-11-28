@@ -76,7 +76,7 @@ done
 "$build_dir/stage-session-tests"
 "$clang_path" -isysroot "$sdk_path" -std=c++17 -fobjc-arc -fblocks -fexceptions \
     -Wall -Wextra -Werror -Wno-unused-parameter -Wno-unused-const-variable -Iios/src -Iios/generated \
-    ios/tests/stage_native_tests.mm "$build_dir/PHInputModel.o" \
+    ios/tests/stage_native_tests.mm "$build_dir/PHInputModel.o" "$build_dir/PHBattleModel.o" \
     -lc++ -framework Foundation -framework CoreFoundation -o "$build_dir/stage-native-tests"
 "$clang_path" -isysroot "$sdk_path" -std=gnu11 -fobjc-arc -fblocks -Wall -Wextra -Werror -Iios/src \
     ios/src/PHInputModel.c ios/src/PHBattleModel.c ios/src/PHBattleSession.m ios/tests/battle_session_tests.m \

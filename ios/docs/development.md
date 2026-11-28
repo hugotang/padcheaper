@@ -1,5 +1,20 @@
 # 分批開發與待驗證清單
 
+## 2026-11-29 0.5.68：通關 TIPS OK，編譯測試中
+
+- 使用者明確要求「編譯測試」，將下方 TIPS 修正升為 0.5.68-orbs。執行完整非 UI 原生／Stage／Session、求解器、ASan/UBSan 及 iPhoneOS 編譯／簽章；通過後交付新的版本目錄。
+- 本批沒有 overlay 控制或版面變更，手動 CI 使用 `ui_tests=none`；網頁與 GUI 略過，不列為通過。0.5.67 交付保持原樣。
+- 手機仍須驗證「CLEAR → TIPS OK → 結算 → Clear 更新 → 下一關」及手動停止不續點；下方來源階段的未驗狀態保留為歷史紀錄。
+
+## 2026-11-29 通關 TIPS「OK」推進：來源已改，待編譯測試
+
+- `668c5393` 的 0.5.67 真機 log 與截圖確認總清單 → 地下城 3100／子關卡 1 → 自用助人 → 挑戰 → 本場套隊確認 → Auto → Dungeon CLEAR。`taps=4`、`clearSeen=true`、`completed=0`；TIPS「覚醒」仍在戰鬥 phase29。貼出的診斷在手動停止後取得，尚未觀察離場、Clear 更新或下一關。
+- 舊 Stage 在 scene1 看到通關便等待離場，只對 scene0／phase81 結算提交點擊；IDA 確認 TIPS 在 phase29／子階段14 等原生按鈕9669，按完才進 phase30，因此少了戰鬥內這個確認。舊 log 的 `nativePhase=0` 是選單欄位預設值；子階段14與視窗定義來自本版原生分析，並非舊 log 已直接記錄。見 [本次研究](../research/stage-clear-tips-20261129.json)。
+- 補上明確的 TIPS 動作，核對本場完整入場身分、單人模式、受保護 phase、子階段、視窗定義／callback／pool serial與實際 OK 按鈕。等待視窗動畫及戰鬥輸入清理；按下／放開前重讀，放開須看到原生已接受9669按下。沿用既有私有輸入租用／恢復，不呼叫結算 handler。
+- 每場只確認一次；TIPS 單頁限30秒，沿用結算總限180秒，不因暫候重設。未知提示、視窗／身分改變、手動觸碰／Stop 或背景中斷撤銷；已關閉但保留的原生延遲視窗不誤作阻擋。OK 後仍須走結算並重新讀到 Clear，才計入完成或進下一關。
+- 診斷增加戰鬥 phase／子階段、TIPS 識別與確認旗標。新增 [原生案例](../tests/stage_clear_tips_native_fixtures.inc)及 [session 案例](../tests/stage_clear_tips_session_tests.inc)，涵蓋兩次入場、Clear 延遲、動畫／清理等待、取消、視窗回收、身分改變、逾時與輸入恢復；接入既有測試目標並補上所需 model 連結。Stage target 新增8個原生 guard，共60個。
+- **僅完成來源 review 與靜態檢查；未編譯、未執行測試套件、未派 CI、未升版或打包，本批未經手機驗證。** 0.5.67 CI 不代表這批來源通過。下一次明確「編譯測試」再跑原生／Stage／Session 等非 UI 回歸、sanitizer及 iPhoneOS 編譯／簽章；本批沒有 overlay 控制或版面變更，可採 `ui_tests=none`。手機重點是「CLEAR → TIPS OK → 結算 → Clear 更新 → 下一關」，以及手動停止不續點。
+
 ## 2026-11-29 0.5.67：潛入確認原生挑戰點擊，編譯測試及交付完成
 
 - [CI 206](https://github.com/hugotang/padcheaper/actions/runs/46165823115)、attempt 1 在 `76bee3929f4f317f4f0957f63d4dc05a5a42c94b` 通過完整非 UI 原生／Stage／BattleSession／OrbSession、求解器、ASan/UBSan、arm64 iPhoneOS 編譯與簽章。

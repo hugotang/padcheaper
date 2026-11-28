@@ -15,7 +15,15 @@ static inline bool PHStageSamePage(const PHStageState &a, const PHStageState &b)
         a.menu == b.menu && a.window == b.window && a.handler == b.handler &&
         a.category == b.category && a.dungeon == b.dungeon && a.floor == b.floor &&
         a.plannedEntryMode == b.plannedEntryMode && a.entrySource == b.entrySource &&
-        a.listFilter == b.listFilter && PHStageSameDeck(a,b);
+        a.listFilter == b.listFilter && PHStageSameDeck(a,b) &&
+        (a.scene != 1 || (a.battleKnown && b.battleKnown && a.battlePhase == b.battlePhase &&
+            a.battleResult == b.battleResult && a.clearTips == b.clearTips &&
+            a.clearWindowSerial == b.clearWindowSerial && PHBattleSameIdentity(&a.battleIdentity,&b.battleIdentity)));
+}
+static inline bool PHStageClearTipsPage(const PHStageState &s) {
+    return s.valid && s.stable && s.scene == 1 && s.battleKnown && s.battlePhase == 29 &&
+        s.battleResult == 14 && s.clearTips && s.window && !s.blocked &&
+        !s.battleIdentity.sourceMode && PHBattleIsSinglePlayer(s.battleIdentity.entryMode,s.battleIdentity.multiplayer);
 }
 static inline bool PHStageSameActionInputs(const PHStageState &a, const PHStageState &b) {
     if (!PHStageSamePage(a,b) || a.interactive != b.interactive || a.stamina != b.stamina ||

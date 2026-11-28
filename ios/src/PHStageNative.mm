@@ -255,6 +255,82 @@ bool Dungeons(PHStageState &s) {
     }
     s.dungeonsKnown=true; return true;
 }
+bool BattleClear(PHStageState &s) {
+    const uintptr_t header=s.frame.header, save=header+PHSaveRVA, game=header+PHGameMainRVA;
+    uintptr_t object=0, impl=0, active=0; uint32_t key1=0, key2=0, raw[4]{};
+    uint16_t mode=0;
+    auto &id=s.battleIdentity;
+    id.header=header; id.game=game; id.player=s.frame.player; id.epoch=s.frame.epoch;
+    if (!Read(header+PHSceneTableRVA+24,object) || object != game || !Read(game+0x70,impl) ||
+        !impl || (impl & 7u) || impl > UINTPTR_MAX-0xc4000 ||
+        !Read(header+PHBattleImplRVA,active) || active != impl || !Range(impl+0x92000,0x2c000) ||
+        !Read(header+PHBattleModeRVA,mode) || !Read(header+PHBattleMultiplayerRVA,id.multiplayer) ||
+        !Read(save+PHBattleSourceModeOffset,id.sourceMode) ||
+        !Read(save+PHBattleDungeonOffset,id.dungeon) || !id.dungeon ||
+        !Read(save+PHBattleDungeonOffset+2,id.floor) || !id.floor ||
+        !PHReadMemory(header+PHBattleEntryHashRVA,id.entryHash,sizeof(id.entryHash)) ||
+        !Read(header+PHBattleKey1RVA,key1) || !Read(header+PHBattleKey2RVA,key2) ||
+        !PHReadMemory(impl+PHBattlePhaseOffset,raw,sizeof(raw)) ||
+        !PHBattleDecodeProtected(raw,key1,key2,0x766cfc6du,&s.battlePhase) || s.battlePhase > 75 ||
+        !Read(impl+PHStageClearSubphaseOffset,s.battleResult)) return false;
+    bool hashPresent=false;
+    for (uint8_t byte : id.entryHash) hashPresent |= byte != 0;
+    if (!hashPresent) return false;
+    id.impl=impl; id.entryMode=int16_t(mode); s.impl=impl;
+    uintptr_t definition=0, callback=0, other=0; float target=0;
+    uint32_t otherFlags=0; float otherAlpha=0;
+    if (s.battlePhase == 29 && s.battleResult == 14) {
+        if (!Range(impl+PHOrbDialogOffset,16) || !Read(impl+PHOrbDialogOffset,s.window) ||
+            !Read(impl+PHOrbMultiDialogOffset,other)) return false;
+        // The native delay prompt closes without clearing its slot. A closed
+        // retained window is not a second active modal over TIPS.
+        if (other && (!Range(other,488) || !Read(other+344,otherFlags) ||
+            !Read(other+364,otherAlpha) || !std::isfinite(otherAlpha))) return false;
+        const bool otherVisible=other && other != s.window && (otherFlags & 1u) && otherAlpha > 0;
+        // The same dialog slot and action9669 also serve unrelated prompts.
+        // Only the exact TIPS definition created by 0x10057D4BC is eligible.
+        if (s.window) {
+            if (!Range(s.window,488) || !Read(s.window+152,definition) || !Read(s.window+480,callback) ||
+                !Read(s.window+338,s.clearWindowSerial) || !Read(s.window+368,target) || !std::isfinite(target)) return false;
+            s.clearTips=definition == header+PHStageClearTipsDefinitionRVA &&
+                callback == header+PHStageClearTipsCallbackRVA;
+            s.blocked=otherVisible || !s.clearTips;
+            s.interactive=s.clearTips && !s.blocked && Window(s.window) && target == 1;
+        } else s.blocked=otherVisible; // Native creates TIPS on its next frame.
+    }
+    // Recheck the entry and protected phase without touching retired actors,
+    // board tokens, or native result handlers.
+    uint8_t scenes[2]{}, hash[32]{}; uint16_t dungeon=0, floor=0, source=0, finalMode=0;
+    uint32_t player=0, multi=0, finalKey1=0, finalKey2=0, finalRaw[4]{}; uint8_t result=0;
+    PHStageState deck{};
+    if (!PHReadMemory(save,scenes,2) || scenes[0] != 1 || scenes[1] != 1 ||
+        !Read(save+PHPlayerIDOffset,player) || player != id.player || !Deck(deck,save) || !PHStageSameDeck(s,deck) ||
+        !Read(header+PHSceneTableRVA+24,object) || object != game || !Read(game+0x70,object) || object != impl ||
+        !Read(header+PHBattleImplRVA,object) || object != impl ||
+        !Read(header+PHBattleModeRVA,finalMode) || finalMode != mode ||
+        !Read(header+PHBattleMultiplayerRVA,multi) || multi != id.multiplayer ||
+        !Read(save+PHBattleSourceModeOffset,source) || source != id.sourceMode ||
+        !Read(save+PHBattleDungeonOffset,dungeon) || dungeon != id.dungeon ||
+        !Read(save+PHBattleDungeonOffset+2,floor) || floor != id.floor ||
+        !PHReadMemory(header+PHBattleEntryHashRVA,hash,sizeof(hash)) || std::memcmp(hash,id.entryHash,sizeof(hash)) ||
+        !Read(header+PHBattleKey1RVA,finalKey1) || finalKey1 != key1 ||
+        !Read(header+PHBattleKey2RVA,finalKey2) || finalKey2 != key2 ||
+        !PHReadMemory(impl+PHBattlePhaseOffset,finalRaw,sizeof(finalRaw)) || std::memcmp(raw,finalRaw,sizeof(raw)) ||
+        !Read(impl+PHStageClearSubphaseOffset,result) || result != s.battleResult) return false;
+    if (s.battlePhase == 29 && s.battleResult == 14) {
+        uintptr_t pointer=0; uint16_t serial=0; float finalTarget=0, finalOtherAlpha=0; uint32_t finalOtherFlags=0;
+        if (!Read(impl+PHOrbDialogOffset,pointer) || pointer != s.window ||
+            !Read(impl+PHOrbMultiDialogOffset,pointer) || pointer != other) return false;
+        if (other && (!Read(other+344,finalOtherFlags) || finalOtherFlags != otherFlags ||
+            !Read(other+364,finalOtherAlpha) || finalOtherAlpha != otherAlpha)) return false;
+        if (s.window && (!Read(s.window+152,pointer) || pointer != definition ||
+            !Read(s.window+480,pointer) || pointer != callback || !Read(s.window+338,serial) || serial != s.clearWindowSerial ||
+            !Read(s.window+368,finalTarget) || finalTarget != target ||
+            s.interactive != (s.clearTips && !s.blocked && Window(s.window) && target == 1))) return false;
+    }
+    s.battleKnown=true;
+    return true;
+}
 bool Capture(PHStageState &s, PHBattleFrame frame, NSString **reason) {
     s = {}; s.frame = frame; s.entryStamina=-1;
     if (reason) *reason = @"無法讀取原生樓層狀態";
@@ -264,7 +340,19 @@ bool Capture(PHStageState &s, PHBattleFrame frame, NSString **reason) {
         !Read(save,s.scene) || !Read(save+1,s.requestedScene) || s.scene > 3 || s.requestedScene > 3 ||
         !Deck(s,save)) return false;
     s.valid = true; s.stable = s.scene == s.requestedScene;
-    if (!s.stable || s.scene != 0) { if (reason) *reason = nil; return true; }
+    if (!s.stable) { if (reason) *reason = nil; return true; }
+    if (s.scene == 1) {
+        PHStageState battle=s;
+        // Loading may precede valid battle metadata. Preserve the existing
+        // battle-driver wait, but never grant input from a partial capture.
+        if (BattleClear(battle)) s=battle;
+        PHInputState input{};
+        if (!PHReadGameInput(frame.header,&input)) return false;
+        s.inputQuiet=PHInputIsQuiet(&input);
+        if (reason) *reason=s.blocked ? @"通關時出現未支援的原生視窗，請手動處理" : nil;
+        return true;
+    }
+    if (s.scene != 0) { if (reason) *reason = nil; return true; }
     uintptr_t object = frame.header+PHStageMenuObjectRVA, check = 0, back = 0;
     if (!Read(frame.header+PHSceneTableRVA+8,check) || check != object ||
         !Read(object+88,s.impl) || !Range(s.impl,3169336) || !Read(s.impl,back) || back != object ||
@@ -446,6 +534,12 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         if (!Read(final.window,tracking) || (begin ? tracking >= 0 : tracking != 16390)) return NO;
     }
     if (_action == PHStageResult && (final.resultDungeon != _page.dungeon || final.resultFloor != _actionFloor)) return NO;
+    if (_action == PHStageClearTips) {
+        int32_t tracking=0;
+        if (reason) *reason=@"通關 TIPS 的視窗或原生按下狀態已改變";
+        if (!PHStageClearTipsPage(final) || !final.interactive || final.battleIdentity.floor != _actionFloor ||
+            !Read(final.window,tracking) || (begin ? tracking >= 0 : tracking != 9669)) return NO;
+    }
     uintptr_t current=0;
     PHInputState input{};
     if (reason) *reason=@"送出手勢前的原生輸入管理器或觸控狀態已改變";
@@ -476,8 +570,9 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     PHStageState s{};
     if (!expected || _staged || _releasePending || ![self read:&s frame:expected->frame reason:reason]) return PHStageActionRejected;
     if (reason) *reason=@"操作前的原生頁面、隊伍或輸入條件已改變";
-    if (!PHStageSameActionInputs(*expected,s) || !s.frame.enabled || s.scene != 0 || s.blocked || !s.inputQuiet ||
-        !PHStageSoloCategory(s.category)) return PHStageActionRejected;
+    if (!PHStageSameActionInputs(*expected,s) || !s.frame.enabled || s.blocked || !s.inputQuiet ||
+        (action == PHStageClearTips ? !PHStageClearTipsPage(s) : (s.scene != 0 || !PHStageSoloCategory(s.category))))
+        return PHStageActionRejected;
     uint16_t button = 0;
     _buttonID=0; _buttonPart=0;
     _action=action; _actionFloor=floor;
@@ -523,6 +618,10 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         if (geometry != EntryLayout::Ready) return PHStageActionRejected;
         _x=float(_entryRect[0])+float(_entryRect[2])*0.5f;
         _y=float(_entryRect[1])+float(_entryRect[3])*0.5f;
+    } else if (action == PHStageClearTips) {
+        if (s.battleIdentity.floor != floor) return PHStageActionRejected;
+        if (!s.interactive) return PHStageActionDeferred;
+        button=9669;
     } else if (action == PHStageResult) {
         if (s.phase != 81 || !PHStageResultTap(s.result)) return PHStageActionRejected;
         uint16_t resultDungeon=0, resultFloor=0;
@@ -575,7 +674,8 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     } else return PHStageActionRejected;
     if (button) {
         if (reason) *reason=@"原生按鈕所屬頁面尚不可操作";
-        if ((s.phase != 18 && !(s.phase == 81 && s.result == 20)) || !s.interactive) return PHStageActionRejected;
+        if ((!PHStageClearTipsPage(s) && s.phase != 18 && !(s.phase == 81 && s.result == 20)) || !s.interactive)
+            return PHStageActionRejected;
         uintptr_t part=Button(s.window,button);
         if (reason) *reason=[NSString stringWithFormat:@"找不到可操作的原生按鈕 %u",unsigned(button)];
         if (!part) return PHStageActionRejected;
@@ -593,6 +693,7 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         float x=float(rect[0])+float(rect[2])*(action == PHStageSelectHelper ? 0.35f : 0.5f);
         float y=float(rect[1])+float(rect[3])*0.5f;
         if (!visible || rect[2] < 32 || rect[3] < 24 || x < 8 || x > size[0]-8 || y < 8 || y > size[1]-8) {
+            if (action == PHStageClearTips) return PHStageActionRejected; // Never scroll a completion dialog.
             int8_t bank=-1; float height=0, y=0;
             if (!Read(part+79,bank) || bank < 0 || bank > 7 || !Read(part+28,height) || !Read(part+20,y) ||
                 !std::isfinite(height) || !std::isfinite(y) || height < 24 || height > 512 || std::fabs(y)>1000000) return PHStageActionRejected;

@@ -1,0 +1,153 @@
+{
+  "schema": 1,
+  "date": "2026-11-29",
+  "status": "build-verification-in-progress",
+  "base_commit": "466875a586638f94835069c0fc52dee2cfe68faa",
+  "base_release": "0.5.67-orbs",
+  "target_id": "jp.gungho.pad-ios-23.6.1-107553",
+  "executable_sha256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
+  "compiled": false,
+  "test_suites_executed": false,
+  "ci_dispatched": false,
+  "packaged": false,
+  "device_tested": false,
+  "method": "Read-only IDA decompilation of the current 23.6.1 binary, original instruction fingerprints, supplied device diagnostic and screenshot. No native handler calls or device input were performed.",
+  "user_evidence": {
+    "log_attachment": "668c5393-d46b-4cbe-a1ea-4ba4912073c4",
+    "log_sha256": "29b0c93a052b2c671855f27fd99f40e66cfdc8eef6c7d69c9e06569181e1a5f6",
+    "screenshot_sha256": "1df20ab62a674b32a62635950ad1ac78305ad1a6f03f934021e19c8e70a659f3",
+    "log_version": "0.5.67-orbs",
+    "dungeon": 3100,
+    "floor": 1,
+    "battle_phase": 29,
+    "battle_mode": 12,
+    "battle_source": 0,
+    "multiplayer": 0,
+    "taps": 4,
+    "clear_seen": true,
+    "entry_team_confirmed": true,
+    "completed_floors": 0,
+    "observed_path": [
+      "parent-list",
+      "subfloor-list",
+      "own-helper",
+      "challenge",
+      "applied-team",
+      "auto",
+      "battle-clear",
+      "manual-stop"
+    ],
+    "screenshot": "Dungeon CLEAR with the awakening TIPS dialog and a single OK; Stage status still waits for native results and Clear refresh.",
+    "interpretation": "The report establishes one entry, applied team, Auto and the native clear display. It does not establish departure from battle, refreshed Clear records or next-floor entry. The pasted diagnostic was captured after manual Stop. The old Stage nativePhase/nativeResult values are menu-only defaults while scene=1; they are not the battle phase or result subphase. The log did not capture subphase14, the TIPS definition pointer or its geometry. Those are mapped from the native branch, not claimed as separately observed device fields."
+  },
+  "cause": "PHStageSession returns after observing PHOrbBattleEnded in scene1. PHStageNative previously captured no battle-scene acknowledgement state and allowed result taps only in menu scene0/phase81. The native TIPS OK must finish before phase29 advances to30 and exits the battle, so waiting for phase81 cannot dismiss it.",
+  "native_evidence": [
+    {
+      "va": "0x1005b56cc",
+      "finding": "Dispatcher decodes protected impl+600440 and routes phase29 to0x1005862A0. Existing protected-value decoder is reused for unanimous read validation."
+    },
+    {
+      "va": "0x1005862a0",
+      "finding": "Result byte impl+603308 drives the battle-clear substates. Substate14 creates TIPS when impl+780760 is null, otherwise polls its cWINDOW for action9669. On acknowledgement it closes and clears that dialog and sets protected phase30. Substate13 and advertising/reward substates also use9669 and are deliberately excluded."
+    },
+    {
+      "va": "0x10057d4bc",
+      "finding": "Called with argument2 by clear substate14. Selects tips content then constructs exact definition0x10131E588 with callback object0x10131E578 and stores the window at impl+780760."
+    },
+    {
+      "va": "0x10131e588",
+      "finding": "Definition has window type2, title/body text, type17 part9668 and type31 cWP_BUTTON9669 with native OK label3106. The existing bounded linked-list/button-rectangle path locates the actual rendered button."
+    },
+    {
+      "va": "0x10057d6bc",
+      "finding": "Sets window+480 callback, initializes definition via0x10061B504, positions using current viewport/layout and opens with native animation; no screenshot coordinate is used."
+    },
+    {
+      "va": "0x10061b504",
+      "finding": "Stores exact layout definition at window+152. Type31 uses cWP_BUTTON vtable0x10114CFC8, already the Stage target's button vtable; title/body elements are ordinary linked parts."
+    },
+    {
+      "va": "0x10061cd90",
+      "finding": "Native pooled-window creation assigns a new uint16 serial at window+338. Bind pointer plus serial across observations and down/up so pool reuse revokes the action."
+    },
+    {
+      "va": "0x10061c7e4",
+      "finding": "Open sets visible flags and animates window+364 toward target1 at+368. Wait for interactive flags and settled visibility before acknowledging."
+    },
+    {
+      "va": "0x10061c998",
+      "finding": "Close marks flags2/4 and animates alpha to0. Clear substate2 calls this for impl+780768 without clearing that pointer. A closed retained or same recycled window must not be mistaken for a separate active modal."
+    },
+    {
+      "va": "0x100618d9c",
+      "finding": "Non-scroll cWP_BUTTON binds window+0 to its action on down and accepts matching up. Revalidate button identity/rectangle plus tracking9669 before releasing; only private input-pointer leases are written."
+    }
+  ],
+  "implementation": [
+    "Read battle entry identity, protected phase, result byte, exact TIPS definition/callback and pool serial independently of retired actors or orb tokens.",
+    "Allow PHStageClearTips only for the bound single-player clear phase29/sub14 window and real button9669. Other dialogs and multiplayer cannot use this action.",
+    "Wait for animation and battle input cleanup. Send at most one gesture per entry, with a 30-second page deadline inside the existing 180-second result deadline.",
+    "Revalidate identity, definition, serial, button and native tracking for down/up; preserve private-input restoration and manual stop/lifecycle cancellation.",
+    "Keep result acknowledgements and fresh native Clear verification before counting completion or selecting another floor.",
+    "Expose nativeBattleKnown/nativeBattlePhase/nativeBattleResult/nativeClearTips/clearTipsTapped in diagnostics and retain the successful TIPS submission in history."
+  ],
+  "authored_regressions": {
+    "status": "written-not-executed",
+    "files": [
+      "ios/tests/stage_clear_tips_native_fixtures.inc",
+      "ios/tests/stage_clear_tips_session_tests.inc"
+    ],
+    "coverage": [
+      "Scene1 phase29/sub14 TIPS with native text parts and cWP_BUTTON9669",
+      "Entrance animation, exact definition/callback, closed retained window and recycled pool window",
+      "Protected phase disagreement, wrong phase/subphase/source, multiplayer and mismatched entry",
+      "Button disabled/missing/cyclic/wrong-owner/offscreen, no dialog scrolling",
+      "Down/up with native tracking, window serial changes, identity changes, manual touch/Stop and restoration failure",
+      "One submission, timeout without retry, cleanup deferral, result handoff, fresh Clear and second independent entry"
+    ]
+  },
+  "pending_verification": [
+    "Authorized current release: Stage native/session, existing non-UI regression suites, sanitizer and iPhoneOS compile/signature. No overlay controls/layout changed; ui_tests=none.",
+    "Device: same Stage path through Challenge, applied team, Auto, CLEAR/TIPS OK, results, refreshed Clear and next floor; test animation/network delay and manual Stop."
+  ],
+  "privacy": "Only necessary workflow facts and attachment digests are recorded; no raw private log, account IDs or container paths are copied.",
+  "static_checks": {
+    "status": "passed",
+    "method": "JSON/AST/lexical delimiters/local links/generator/guard fingerprints/shell syntax only; no product or test suite execution",
+    "json_files": [
+      "ios/release.json",
+      "ios/research/stage-clear-tips-20261129.json",
+      "ios/targets/stage-23.6.1.json"
+    ],
+    "python_files": [
+      "ios/tools/generate_stage.py"
+    ],
+    "lexical_source_files": [
+      "ios/src/PHStageNative.mm",
+      "ios/src/PHStagePolicy.h",
+      "ios/src/PHStageSession.h",
+      "ios/src/PHStageSession.mm",
+      "ios/tests/stage_clear_tips_native_fixtures.inc",
+      "ios/tests/stage_clear_tips_session_tests.inc",
+      "ios/tests/stage_native_tests.mm",
+      "ios/tests/stage_session_tests.mm"
+    ],
+    "lexical_is_objective_c_compilation": false,
+    "document_links": 368,
+    "generated_header_consistent": true,
+    "original_guards_retained": 52,
+    "guards_matched_original_macho": 60,
+    "shell_syntax": [
+      "ios/build.sh",
+      "ios/test.sh"
+    ],
+    "diff_whitespace": true,
+    "authored_includes_wired": true,
+    "log_sha256": "29b0c93a052b2c671855f27fd99f40e66cfdc8eef6c7d69c9e06569181e1a5f6"
+  },
+  "verification_in_progress": {
+    "version": "0.5.68-orbs",
+    "ui_scope": "none",
+    "device_verified": false
+  }
+}

@@ -83,13 +83,16 @@ NSString *StartPageMessage(const PHStageState &s) {
     uint8_t _teamMask;
     NSString *_message;
     NSMutableArray *_history;
-    NSTimeInterval _now, _phaseAt, _nextRead, _pageAt;
+    NSTimeInterval _now, _phaseAt, _nextRead, _pageAt, _clearTipsAt;
+    uintptr_t _clearTipsWindow;
+    uint16_t _clearTipsSerial;
     uint16_t _floor, _resultPage;
     uint16_t _dungeonTarget, _listFilter;
     NSUInteger _completed, _taps, _completedDungeons;
     bool _startedAuto, _clearSeen, _resultTapped, _useAppliedTeam, _entryTeamConfirmed, _startRead;
     bool _fromDungeons;
     bool _returnTapped;
+    bool _clearTipsTapped;
     NSMutableSet *_finishedDungeons;
 }
 - (instancetype)initWithEngine:(id<PHStageEngine>)engine battle:(id<PHStageBattleDriver>)battle
@@ -127,6 +130,7 @@ NSString *StartPageMessage(const PHStageState &s) {
     _floor=_dungeonTarget=_listFilter=0; _resultPage=UINT16_MAX;
     _completed=_taps=_completedDungeons=0;
     _startedAuto=_clearSeen=_resultTapped=_returnTapped=_entryTeamConfirmed=false;
+    _clearTipsAt=0; _clearTipsWindow=0; _clearTipsSerial=0; _clearTipsTapped=false;
     memset(_loadouts,0,sizeof(_loadouts)); [_history removeAllObjects];
     _finishedDungeons=[NSMutableSet set];
     if (!std::isfinite(time) || !frame.ready || !frame.enabled) {
@@ -282,6 +286,33 @@ NSString *StartPageMessage(const PHStageState &s) {
                 _clearSeen = true; _resultPage = UINT16_MAX; _resultTapped = false;
                 [self transition:Run::Results message:@"已看到 Dungeon Clear，等待原生結算及 Clear 更新"];
             }
+            if (battle.phase == 29 && state.battleKnown && state.battleResult == 14) {
+                if (state.battlePhase != battle.phase || !PHBattleSameIdentity(&_entry,&state.battleIdentity)) {
+                    [self stop:@"通關提示與本次戰鬥入場不符，推進已停止"]; return;
+                }
+                if (!_clearTipsAt) _clearTipsAt=time;
+                if (time-_clearTipsAt > 30) {
+                    [self stop:@"通關 TIPS 未繼續，請手動處理；未重複點擊 OK"]; return;
+                }
+                if (!state.window) return; // Native has not created the dialog yet.
+                if (!PHStageClearTipsPage(state)) {
+                    [self stop:@"此通關視窗尚未支援，請手動處理"]; return;
+                }
+                if (_clearTipsWindow && (_clearTipsWindow != state.window || _clearTipsSerial != state.clearWindowSerial)) {
+                    [self stop:@"通關 TIPS 視窗已更換，未重複點擊 OK"]; return;
+                }
+                _clearTipsWindow=state.window; _clearTipsSerial=state.clearWindowSerial;
+                if (!_clearTipsTapped && state.interactive && time-_clearTipsAt >= 1.0 && ![_battle stageBusy]) {
+                    PHStageActionResult r=[_engine perform:PHStageClearTips floor:_floor expected:&state reason:&reason];
+                    if (r == PHStageActionRejected) { [self stop:reason ?: @"通關 TIPS 的 OK 無法確認"]; return; }
+                    if (r == PHStageActionSent) {
+                        _clearTipsTapped=true; ++_taps;
+                        _message=@"已按通關 TIPS 的 OK，等待原生結算及 Clear 更新";
+                        [_history addObject:@{@"phase":Name(_run),@"dungeon":@(_origin.dungeon),@"floor":@(_floor),@"message":_message}];
+                        if (_history.count > 24) [_history removeObjectAtIndex:0];
+                    }
+                }
+            }
             return;
         }
         if (_clearSeen) { [self stop:@"通關後戰鬥狀態倒退，推進已停止"]; return; }
@@ -348,6 +379,7 @@ NSString *StartPageMessage(const PHStageState &s) {
         if (!done || !done->cleared) return;
         if ([_battle stageBusy]) return; // Finish any battle-owned input cleanup before another entry.
         ++_completed; _startedAuto = _clearSeen = _entryTeamConfirmed = false; _entry = {};
+        _clearTipsAt=0; _clearTipsWindow=0; _clearTipsSerial=0; _clearTipsTapped=false;
         if (PHStageNextFloor(state) == 0) { [self completeDungeon:&state]; return; }
         if (!PHStageFloorPage(state)) { [self stop:@"原生已返回地下城清單，但仍有未通關樓層；請手動確認"]; return; }
         [self transition:Run::Floors message:@"Clear 已更新，尋找下一個未通關樓層"];
@@ -403,6 +435,8 @@ NSString *StartPageMessage(const PHStageState &s) {
         @"dungeonsKnown":@(_last.dungeonsKnown),@"dungeonCount":@(_last.dungeonCount),@"listFilter":@(_last.listFilter),
         @"dungeon":@(_origin.dungeon),@"floor":@(_floor),@"completed":@(_completed),@"taps":@(_taps),
         @"nativeMenu":@(_last.menu),@"nativePhase":@(_last.phase),@"nativeResult":@(_last.result),
+        @"nativeBattleKnown":@(_last.battleKnown),@"nativeBattlePhase":@(_last.battlePhase),@"nativeBattleResult":@(_last.battleResult),
+        @"nativeClearTips":@(_last.clearTips),@"clearTipsTapped":@(_clearTipsTapped),
         @"clearSeen":@(_clearSeen),@"history":[_history copy]};
 }
 @end
