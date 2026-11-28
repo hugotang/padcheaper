@@ -1,10 +1,10 @@
 # PADCheaper iOS 版本紀錄
 
-## 0.5.67-orbs（2026-11-29，編譯測試中）
+## 0.5.67-orbs（2026-11-29，非 UI CI 通過並交付）
 
 - 潛入確認改用原生繪製的挑戰區域，移除不存在的普通按鈕物件假設；動畫等待保留原期限。
 - 按下／放開重新核對原生版面、接收狀態及原有入場條件；補上具體拒絕原因和體力診斷。
-- 本版執行完整非 UI 回歸、sanitizer、iPhoneOS 編譯／簽章；沒有 UI 變更，網頁與 GUI 略過。詳見 [版本說明](docs/release-0.5.67.md)。
+- [CI 206](https://github.com/hugotang/padcheaper/actions/runs/46165823115) 完整非 UI 回歸、sanitizer、iPhoneOS 編譯／簽章通過並交付；沒有 UI 變更，網頁與 GUI 略過。手機入場及後續流程待驗。詳見 [版本說明](docs/release-0.5.67.md)。
 
 ## 0.5.66-orbs（2026-11-29，選定範圍 CI 通過並交付）
 

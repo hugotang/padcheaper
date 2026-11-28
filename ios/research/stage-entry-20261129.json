@@ -1,15 +1,15 @@
 {
   "schema": 1,
   "date": "2026-11-29",
-  "status": "build-verification-in-progress",
+  "status": "build-verified-delivered-device-pending",
   "base_commit": "3eb72979a5448f86e42c358910c3ef8d52da6d2f",
   "base_release": "0.5.66-orbs",
   "target_id": "jp.gungho.pad-ios-23.6.1-107553",
   "executable_sha256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
-  "compiled": false,
-  "test_suites_executed": false,
-  "ci_dispatched": false,
-  "packaged": false,
+  "compiled": true,
+  "test_suites_executed": true,
+  "ci_dispatched": true,
+  "packaged": true,
   "device_tested": false,
   "user_evidence": {
     "log_attachment": "9cc5276f-8a31-41a4-a19d-a1bd31aae9fa",
@@ -117,14 +117,53 @@
     "log_sha256": "02fcb91fd8cec769f4cadae5f2323cd41606dd728b71bfd511296bb2d6c9d7ad"
   },
   "pending_validation": [
-    "Execute Stage native and session regression suites",
-    "Build and validate a new iPhoneOS dylib on explicit build/test request",
-    "No overlay UI change; ui_tests=none is appropriate for this batch",
-    "On device confirm Challenge, applied-team receipt and Auto, then results and subsequent floors"
+    "Device confirm native Challenge, fresh applied-team receipt and Auto/opening from the original uncleared Stage list",
+    "Device same-filter progression across two dungeons, fresh applied teams and required opening/transform",
+    "Device native return/result/rank-up/first-clear pages, Stop, stamina and BOX exhaustion, background interruption",
+    "Device skill effects, cooldown/haste, spinner timing, damage, healing, survival and full clear"
   ],
-  "verification_in_progress": {
+  "tests_executed": [
+    "Actual menu77 decorative-only layout, Stage category12 and one down/up gesture",
+    "Legacy, tall override and wide native layouts",
+    "Undrawn/animating layout defers then becomes ready; no scroll or duplicate entry",
+    "Invalid resource pointers, dimensions, viewport, handler owner, tracking or stamina",
+    "Geometry change during coordinate conversion and between down/up",
+    "Missing native down acknowledgement and stamina change before release",
+    "Session waits for layout within the existing deadline and submits entry once"
+  ],
+  "verification": {
+    "status": "build-verified-delivered-device-pending",
     "version": "0.5.67-orbs",
+    "commit": "76bee3929f4f317f4f0957f63d4dc05a5a42c94b",
+    "ci": {
+      "number": 206,
+      "attempt": 1,
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46165823115",
+      "conclusion": "success",
+      "steps": {
+        "Set up job": "success",
+        "Checkout": "success",
+        "Show iOS SDK toolchain": "success",
+        "Validate target and run protocol tests": "success",
+        "Compile arm64 iPhoneOS dylib": "success",
+        "Record selected UI coverage": "success",
+        "Preserve Coral search acceptance results": "success",
+        "Verify editor save and mobile interactions": "skipped",
+        "Upload editor browser diagnostics": "skipped",
+        "Inspect Mach-O and signature": "success",
+        "Upload dylib and installation notes": "success",
+        "Verify floating GUI in iOS Simulator": "skipped",
+        "Upload GUI probe diagnostics": "skipped",
+        "Build summary": "success",
+        "Post Checkout": "success",
+        "Complete job": "success"
+      },
+      "logSHA256": "a99eeaf588aabf92855762d0e6337e383e82a73d8b343a6857faf4c89b4ca1ac"
+    },
+    "receipt": "verification-0.5.67.json",
     "ui_scope": "none",
+    "gui": "skipped",
+    "browser": "skipped",
     "device_verified": false
   }
 }

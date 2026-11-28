@@ -1,5 +1,14 @@
 # 分批開發與待驗證清單
 
+## 2026-11-29 0.5.67：潛入確認原生挑戰點擊，編譯測試及交付完成
+
+- [CI 206](https://github.com/hugotang/padcheaper/actions/runs/46165823115)、attempt 1 在 `76bee3929f4f317f4f0957f63d4dc05a5a42c94b` 通過完整非 UI 原生／Stage／BattleSession／OrbSession、求解器、ASan/UBSan、arm64 iPhoneOS 編譯與簽章。
+- 與原生一致的無普通挑戰按鈕版面、不同畫面尺寸、未繪製／動畫等待、壞資源／越界、版面及體力變更、原生按下確認、成對釋放、不重送及原 60 秒期限全部通過。52 個函式 guard 與原始 Mach-O 一致；真正套隊交易與 OrbSession 綁定／開場回歸亦通過。
+- 本批沒有 UI 變更，明確採 `ui_tests=none`；編隊網頁與全部 GUI 略過，不列為通過。必要原生／編譯／簽章 gate 全數成功，來源、attempt、artifact 建立時間與 GitHub ZIP digest 均一致。
+- 歷史 Coral B4／B5 本次 macOS 各 24/24，合計 48 路線／288 色相，獨立重播核對通過；B5 共享 800ms 真正 Session 預覽回歸通過。Windows 求解器未重跑；本機 7 項版本 metadata 及 3 項打包 coverage 測試通過。
+- 已交付 `E:\ipa\PADCheaper-0.5.67-orbs` 及 ZIP，核對 363 項檔案雜湊、364 項 ZIP 內容及 13 個當前文件連結；見 [驗證收據](../research/verification-0.5.67.json)。0.5.66 交付未改寫。
+- 手機尚未驗證。由原先未 Clear Stage 清單重試「潛入確認 → 挑戰 → 本場套隊成功 → Auto／變身」，再驗結算與下一關。0.5.66 log 只證明已到潛入確認；模擬資料不證明手機計時、技能、傷害或通關。
+
 ## 2026-11-29 0.5.67：潛入確認原生挑戰點擊，編譯測試中
 
 - 使用者明確要求「編譯測試」，將下方入場修正升為 0.5.67-orbs；待完整非 UI 回歸、Stage 原生／session、求解器、ASan/UBSan 及 iPhoneOS 編譯／簽章通過後，交付到新的版本目錄。

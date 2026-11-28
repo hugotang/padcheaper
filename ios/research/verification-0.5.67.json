@@ -1,0 +1,147 @@
+{
+  "version": "0.5.67-orbs",
+  "checkedOn": "2026-11-29",
+  "status": "build-verified-delivered-device-pending",
+  "commit": "76bee3929f4f317f4f0957f63d4dc05a5a42c94b",
+  "ci": {
+    "number": 206,
+    "attempt": 1,
+    "url": "https://github.com/hugotang/padcheaper/actions/runs/46165823115",
+    "conclusion": "success",
+    "steps": {
+      "Set up job": "success",
+      "Checkout": "success",
+      "Show iOS SDK toolchain": "success",
+      "Validate target and run protocol tests": "success",
+      "Compile arm64 iPhoneOS dylib": "success",
+      "Record selected UI coverage": "success",
+      "Preserve Coral search acceptance results": "success",
+      "Verify editor save and mobile interactions": "skipped",
+      "Upload editor browser diagnostics": "skipped",
+      "Inspect Mach-O and signature": "success",
+      "Upload dylib and installation notes": "success",
+      "Verify floating GUI in iOS Simulator": "skipped",
+      "Upload GUI probe diagnostics": "skipped",
+      "Build summary": "success",
+      "Post Checkout": "success",
+      "Complete job": "success"
+    },
+    "logSHA256": "a99eeaf588aabf92855762d0e6337e383e82a73d8b343a6857faf4c89b4ca1ac"
+  },
+  "buildVerified": true,
+  "testSuitesExecuted": true,
+  "delivered": true,
+  "deviceVerified": false,
+  "uiCoverage": {
+    "selected": "none",
+    "stageControls": "skipped",
+    "fullGUIMatrix": "skipped",
+    "editorBrowser": "skipped",
+    "intentionallySkippedSteps": [
+      "Upload GUI probe diagnostics",
+      "Upload editor browser diagnostics",
+      "Verify editor save and mobile interactions",
+      "Verify floating GUI in iOS Simulator"
+    ],
+    "reason": "Only Stage native input and diagnostics changed; no overlay/browser UI changes. User requested skipping unaffected UI tests."
+  },
+  "verifiedArtifacts": [
+    {
+      "name": "PADCheaper-iOS-arm64-206",
+      "id": 15272293142,
+      "createdAt": "2026-11-28T16:57:40Z",
+      "archiveSHA256": "3e2afd424e96bd727eff4efd1ee0da8a4c7098289eb9df2a83cd5af886a4fe3e",
+      "files": 351,
+      "attempt": 1
+    },
+    {
+      "name": "PADCheaper-Coral-acceptance-206",
+      "id": 15272298033,
+      "createdAt": "2026-11-28T16:57:37Z",
+      "archiveSHA256": "09ec440e5ab8730c37eb49b8b3168daf805d7c25161c38da4e9858e5b429e241",
+      "files": 4,
+      "attempt": 1
+    }
+  ],
+  "artifact": {
+    "path": "E:\\padcheaper\\build\\verify-0.5.67\\ci206\\artifact",
+    "sha256": "a5183c7b9096e577f3346d7e95933ef97ad944d8153f0c0f1afb20959ce47932",
+    "sizeBytes": 12486240,
+    "architecture": "arm64",
+    "platform": "iPhoneOS",
+    "minimumIOS": "15.0",
+    "signatureVerifiedByCI": true
+  },
+  "stageProgression": {
+    "sessionTestsPassed": true,
+    "nativeMemoryTestsPassed": true,
+    "realOrbSessionBridgePassed": true,
+    "battleEntryReceiptTestsPassed": true,
+    "focusedGUIControls": "skipped",
+    "nativeChallengeTestsPassed": true,
+    "singlePlayerOnly": true,
+    "scope": "Stage/normal/technical parent list within same ALL/Stage filter, or one dungeon from subfloor; saved applied teams require exact current entry receipt",
+    "deviceAcceptancePassed": false
+  },
+  "guiReports": {},
+  "historicalCoralOracles": {
+    "macOS-CI": {
+      "B4": {
+        "floor": 4,
+        "routes": 24,
+        "phases": 144,
+        "passed": true,
+        "scope": "legal paths and exact first-removal groups; no damage or native timing",
+        "sha256": "a282701136081f3c24cbb516674f1874706ce5fa85c08d53b8b9375478e666ba"
+      },
+      "B5": {
+        "floor": 5,
+        "routes": 24,
+        "phases": 144,
+        "passed": true,
+        "scope": "legal paths and exact first-removal groups; no damage or native timing",
+        "sha256": "f58f75c9e5c1cca35fd765722b3a693a43be05be321b1a6b73dec298507841ac"
+      }
+    }
+  },
+  "localTests": {
+    "sourceCommit": "76bee3929f4f317f4f0957f63d4dc05a5a42c94b",
+    "tests": [
+      {
+        "command": "python ios/tests/release_metadata_tests.py",
+        "tests": 7,
+        "exitCode": 0,
+        "scope": "metadata mock tests, not iOS compilation"
+      },
+      {
+        "command": "python ios/tests/package_coverage_tests.py",
+        "tests": 3,
+        "exitCode": 0,
+        "scope": "selected CI gates reject missing/failing/unexpected skips"
+      }
+    ],
+    "staticChecks": "static-results.json",
+    "portableWindowsSuites": "not rerun; solver unchanged, full current macOS suites required",
+    "deviceVerified": false
+  },
+  "earlierFailedCI": [],
+  "pendingVerification": [
+    "Device confirm native Challenge, fresh applied-team receipt and Auto/opening from the original uncleared Stage list",
+    "Device same-filter progression across two dungeons, fresh applied teams and required opening/transform",
+    "Device native return/result/rank-up/first-clear pages, Stop, stamina and BOX exhaustion, background interruption",
+    "Device skill effects, cooldown/haste, spinner timing, damage, healing, survival and full clear"
+  ],
+  "limitations": [
+    "Synthetic Session/native memory fixtures do not establish successful phone gameplay.",
+    "All browser and GUI tests intentionally skipped because no UI changed; skipped is not passed.",
+    "Known team/profile constraints are checked before entry; actual opening/unchanged slots can still reject after native stamina consumption."
+  ],
+  "delivery": {
+    "directory": "E:\\ipa\\PADCheaper-0.5.67-orbs",
+    "zip": "E:\\ipa\\PADCheaper-0.5.67-orbs.zip",
+    "zipSHA256": "d03a3a258cf6b8643d0413b47bdd611a9f80f858d5ef518b6661a229edc8c71f",
+    "packageFileHashesVerified": 363,
+    "zipEntriesVerified": 364,
+    "relativeLinksChecked": 13
+  }
+}

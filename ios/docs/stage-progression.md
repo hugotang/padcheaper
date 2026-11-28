@@ -1,8 +1,10 @@
 # 單人未通關推進
 
+目前交付 **0.5.67-orbs** 已完成潛入確認原生挑戰點擊修正，[CI 206](https://github.com/hugotang/padcheaper/actions/runs/46165823115)、attempt 1 通過完整非 UI 回歸、iPhoneOS 編譯與簽章；本批沒有 UI 變更，網頁與 GUI 略過。完成證據見 [0.5.67 收據](../research/verification-0.5.67.json)，手機挑戰、套隊及 Auto／後續推進仍待驗證。
+
 0.5.66-orbs 已完成 Stage 分類、總清單及套用隊伍修正，[CI 205](https://github.com/hugotang/padcheaper/actions/runs/46160535795)、attempt 1 通過原生／Session／Stage／套隊、sanitizer、iPhoneOS 編譯／簽章與 Stage 專項 UI，並已交付。編隊網頁及完整四輪 GUI 本次略過；手機仍待驗證。完成證據見 [0.5.66 收據](../research/verification-0.5.66.json)。舊版 0.5.65 只支援普通／技術子關卡及原生隊伍，需更換新版引擎。
 
-2026-11-29 真機回報已從總清單到達潛入確認，尚未按下挑戰。來源另已修正普通挑戰按鈕物件不存在的錯誤假設，改用遊戲原生繪製的點擊區域，詳見 [入場證據](../research/stage-entry-20261129.json)。**此後續修正正在以 0.5.67-orbs 編譯測試，不在已交付 0.5.66 內；本批未改 UI，網頁與 GUI 略過。套隊、Auto 與通關尚未由這份 log 驗證。**
+2026-11-29 真機回報已從總清單到達潛入確認，尚未按下挑戰。來源另已修正普通挑戰按鈕物件不存在的錯誤假設，改用遊戲原生繪製的點擊區域，詳見 [入場證據](../research/stage-entry-20261129.json)。**此後續修正已隨 0.5.67-orbs 編譯測試及交付；本批未改 UI，網頁與 GUI 略過。套隊、Auto 與通關尚未由這份 log 驗證。**
 
 ## 使用範圍與開始方式
 
@@ -46,7 +48,7 @@ Clear 使用 [共用唯讀 reader](../src/PHClearRecord.h)，沿用原 BGM 選�
 
 ## 驗證狀態與手機待驗
 
-0.5.66 的 [總清單／套隊 session](../tests/stage_progression_followup_tests.inc)、[原生清單與直接 Stage 子關卡](../tests/stage_parent_native_fixtures.inc)、[真正套隊交易成功紀錄](../tests/battle_entry_receipt_tests.inc)及 Stage 專項 GUI 已由 [CI 205](https://github.com/hugotang/padcheaper/actions/runs/46160535795) 執行通過；完整原生／OrbSession 套件亦通過。新增 [挑戰實際版面案例](../tests/stage_entry_native_fixtures.inc)與 session 暫候／逾時案例尚未執行。手機已觀察到一次總清單至潛入確認；其餘仍須驗證跨兩個地城、套隊、變身開場、ALL／Stage 篩選、停止／返回與首次獎勵。
+0.5.66 的 [總清單／套隊 session](../tests/stage_progression_followup_tests.inc)、[原生清單與直接 Stage 子關卡](../tests/stage_parent_native_fixtures.inc)、[真正套隊交易成功紀錄](../tests/battle_entry_receipt_tests.inc)及 Stage 專項 GUI 已由 [CI 205](https://github.com/hugotang/padcheaper/actions/runs/46160535795) 執行通過；完整原生／OrbSession 套件亦通過。新增 [挑戰實際版面案例](../tests/stage_entry_native_fixtures.inc)與 session 暫候／逾時案例已由 [CI 206](https://github.com/hugotang/padcheaper/actions/runs/46165823115) 執行通過，既有完整非 UI 套件亦通過。手機已觀察到一次總清單至潛入確認；其餘仍須驗證跨兩個地城、套隊、變身開場、ALL／Stage 篩選、停止／返回與首次獎勵。
 
 下列是 0.5.65 當時來源的歷史驗證範圍，不涵蓋本批修改：
 
