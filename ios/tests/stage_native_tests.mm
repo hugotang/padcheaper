@@ -8,7 +8,7 @@ static std::vector<uint8_t> guest(0x3000000), menu(3169336), objects(40000), inp
 static const uintptr_t Header=reinterpret_cast<uintptr_t>(guest.data()), Menu=reinterpret_cast<uintptr_t>(menu.data()),
     Objects=reinterpret_cast<uintptr_t>(objects.data()), Input=reinterpret_cast<uintptr_t>(input.data());
 static unsigned failures, writes, scrolls, costs;
-static bool failWrite, invisible, changeDeckOnTransform, codeValid=true;
+static bool failWrite, invisible, changeDeckOnTransform, changeEntryOnTransform, codeValid=true;
 static void Check(bool condition,const char *why) {
     if (!condition) { ++failures; std::fprintf(stderr,"FAIL: %s\n",why); }
 }
@@ -25,6 +25,9 @@ BOOL PHReadMemory(uintptr_t p,void *out,size_t length) {
     std::memcpy(out,reinterpret_cast<void *>(p),length);
     if (changeDeckOnTransform && p == Header+PHOrbTransformEnabledRVA) {
         changeDeckOnTransform=false; Put<uint8_t>(Header+PHSaveRVA+PHPrimaryDecksOffset+10,1);
+    }
+    if (changeEntryOnTransform && p == Header+PHOrbTransformEnabledRVA) {
+        changeEntryOnTransform=false; Put<int16_t>(Header+PHStageEntryHandlerRVA+56,600);
     }
     return YES;
 }
@@ -52,7 +55,7 @@ static PHBattleFrame Frame() {
 }
 static void Seed() {
     for (auto *v : {&guest,&menu,&objects,&input}) std::fill(v->begin(),v->end(),0);
-    writes=scrolls=costs=0; failWrite=invisible=changeDeckOnTransform=false; codeValid=true;
+    writes=scrolls=costs=0; failWrite=invisible=changeDeckOnTransform=changeEntryOnTransform=false; codeValid=true;
     StageTestCalls={Cost,StageTestRectangle,Scroll};
     const uintptr_t save=Header+PHSaveRVA, parent=save+PHStageParentsOffset;
     Put<uint32_t>(save+PHPlayerIDOffset,42); Put<uint16_t>(save+PHMaxDecksOffset,1);
@@ -88,6 +91,7 @@ static PHStageState ReadPage(id<PHStageEngine> engine) {
     Check([engine read:&s frame:Frame() reason:&reason],"native fixture is readable"); return s;
 }
 #include "stage_parent_native_fixtures.inc"
+#include "stage_entry_native_fixtures.inc"
 int main() { @autoreleasepool {
     Seed(); auto engine=PHCreateStageEngine(); PHStageState s=ReadPage(engine); NSString *reason=nil;
     Check(PHStageFloorPage(s) && s.floors[0].stamina==10 && !s.floors[0].cleared && costs==1,
@@ -152,13 +156,9 @@ int main() { @autoreleasepool {
     Check([engine perform:PHStageSelectHelper floor:3 expected:&s reason:&reason]==PHStageActionRejected && !writes,
         "missing saved helper does not open helper editing or choose a random friend");
 
-    Seed(); engine=PHCreateStageEngine();
-    Put<uint32_t>(Menu+7644,77); Put<uint32_t>(Menu+7648,77); Put<uint16_t>(Menu+7762,3);
-    Put<uintptr_t>(Objects+24,Header+PHStageEntryHandlerRVA);
-    Put<uintptr_t>(Header+PHStageEntryHandlerRVA,Header+PHStageEntryVtableRVA);
+    StageEntrySeed(); engine=PHCreateStageEngine();
     Put<uint16_t>(Header+PHStageEntryHandlerRVA+700,999); // Optional boost cost can be stale.
-    Put<uint32_t>(Menu+43600,42); Put<uint32_t>(Menu+43912,7001);
-    Put<uint16_t>(Objects+1024+42,16390); s=ReadPage(engine);
+    s=ReadPage(engine);
     Check(s.entryStamina==10 && [engine perform:PHStageEnter floor:3 expected:&s reason:&reason]==PHStageActionSent,
         "entry rechecks effective ordinary cost instead of stale optional boosted cost");
     [engine finishInput:&reason]; [engine cancelInput]; writes=0;
@@ -215,5 +215,6 @@ int main() { @autoreleasepool {
     Seed(); engine=PHCreateStageEngine(); Put<uint8_t>(Header+PHStageTextGuards[0].rva,0);
     Check(![engine read:&bad frame:Frame() reason:&reason] && !writes,"independent navigation fingerprint mismatch blocks feature");
     StageParentNativeCases();
+    StageEntryNativeCases();
     std::printf("stage native: %u failures\n",failures); return failures ? 1 : 0;
 } }

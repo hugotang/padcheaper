@@ -1,5 +1,19 @@
 # 分批開發與待驗證清單
 
+## 2026-11-29 0.5.67：潛入確認原生挑戰點擊，編譯測試中
+
+- 使用者明確要求「編譯測試」，將下方入場修正升為 0.5.67-orbs；待完整非 UI 回歸、Stage 原生／session、求解器、ASan/UBSan 及 iPhoneOS 編譯／簽章通過後，交付到新的版本目錄。
+- 這批沒有 overlay UI 變更，手動 CI 使用 `ui_tests=none`；編隊網頁與 GUI 略過，不列為通過。原有必要檢查、手動 CI 及舊交付不可改寫規則保留。
+- 手機須確認挑戰、每次入場的套隊成功紀錄及 Auto／變身，再驗結算與下一關；0.5.66 的 log 尚未建立這些結果。
+
+## 2026-11-29 潛入確認「挑戰」原生點擊修正：來源已改，待編譯測試
+
+- `9cc5276f` 的 0.5.66 真機 log 確認總清單 → 地下城 3100 → 子關卡 1 → 自用助人 → menu77 潛入確認；`taps=3`，尚未送出挑戰、套隊或啟動 Auto。停止訊息為「原生操作條件已改變，推進已停止」，最後觀察到的頁面 stable／interactive／inputQuiet 均為 true、blocked 為 false。舊 log 沒有逐項拒絕原因，不能唯一認定當次第一個失敗條件。
+- IDA 確認 menu77 的版面定義只有裝飾元件 16389；挑戰 16390 由原生繪製程式與直接 hit-test 處理。舊實作錯誤要求存在 `cWP_BUTTON16390`；舊 fixture 人造了此物件，所以 CI 未抓到真實版面的缺陷。已依原生 sprite 尺寸、已繪製 anchor、螢幕與 layout 計算挑戰區域，未繪製／入場動畫暫候，沿用原 60 秒期限。
+- 按下與放開前重新核對版面、原生 tracking、頁面、樓層、體力與原有隊伍／助人限制；放開還須看到原生收到 16390 按下。只提交原生觸控，不直接呼叫入場 handler。補上具體拒絕原因及體力診斷欄位。詳見 [本次 log 與原生證據](../research/stage-entry-20261129.json)。
+- 已改寫 [原生入場 fixture](../tests/stage_entry_native_fixtures.inc)，覆蓋沒有普通挑戰物件、不同原生版面、未繪製／動畫、壞資源／超界、按下及放開前版面／體力變更、未收到原生按下、成對釋放及不重送；session 補寫暫候後單次入場與逾時。新增 7 個原生 guard，保留原 45 個。
+- **尚未編譯、未執行測試套件、未派 CI、未升版或交付；本批修正未經手機驗證。** 靜態檢查結果記於研究檔，0.5.66 CI 不能作為這批來源的測試通過證據。下次明確「編譯測試」須驗 Stage 原生／session 與 iPhoneOS 建置；本批未改 overlay UI，可選 `ui_tests=none`。手機仍需驗「挑戰 → 套隊 → Auto」及後續結算／推進。
+
 ## 2026-11-29 0.5.66：Stage 推進與套用隊伍，編譯測試及交付完成
 
 - [CI 205](https://github.com/hugotang/padcheaper/actions/runs/46160535795)、attempt 1 在 `783ec91d5e8de751ad5c1052863ae3c97e3a62c3` 通過完整原生／Stage／BattleSession／OrbSession、求解器、ASan/UBSan、arm64 iPhoneOS 編譯與簽章，以及 Stage 專項 GUI。

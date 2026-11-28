@@ -200,6 +200,18 @@ int main() { @autoreleasepool {
     Check(!s.active && f->actions.size()==1,"clock rollback cancels instead of retaining a future observation deadline");
     f=Fixture(); f->deferred=true; s=Start(f); Tick(s,f,65);
     Check(!s.active && f->actions.empty(),"scroll deferral is bounded and cannot reset deadline");
+    f=Fixture(); s=Start(f); f->page.floor=3; f->page.menu=f->page.requestedMenu=40; Tick(s,f,2);
+    f->page.menu=f->page.requestedMenu=77; f->page.entryStamina=10; f->deferred=true;
+    Tick(s,f,3); Tick(s,f,3.4);
+    Check(s.active && f->actions.size()==2 && [[s snapshot][@"phase"] isEqual:@"entry"] &&
+        [[s snapshot][@"nativeStamina"] intValue]==100 && [[s snapshot][@"entryStamina"] intValue]==10,
+        "deferred Challenge layout stays at entry with no tap and retains cost diagnostics");
+    f->deferred=false; Tick(s,f,3.8); Tick(s,f,4.2);
+    Check(s.active && f->actions.size()==3 && f->actions.back()==PHStageEnter && [[s snapshot][@"phase"] isEqual:@"loading"],
+        "ready Challenge layout submits one entry and waits without resending");
+    f=Fixture(); s=Start(f); f->page.floor=3; f->page.menu=f->page.requestedMenu=40; Tick(s,f,2);
+    f->page.menu=f->page.requestedMenu=77; f->deferred=true; Tick(s,f,3); Tick(s,f,63);
+    Check(!s.active && f->actions.size()==2,"unfinished Challenge layout cannot keep entry armed beyond its original deadline");
     f=Fixture(); s=Start(f); Enter(s,f); Result(s,f); f->page.result=81; Tick(s,f,8); Tick(s,f,39);
     Check(!s.active && f->actions.size()==4,"sell dialog is never tapped and eventually stops");
     f=Fixture(); s=Start(f); f->failRelease=true; Tick(s,f,2);

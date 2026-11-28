@@ -54,6 +54,45 @@ bool Window(uintptr_t window) {
 bool Viewport(uintptr_t header, uint16_t *size) {
     return PHReadMemory(header+PHStageViewportRVA,size,4) && size[0]>=320 && size[0]<=2048 && size[1]>=640 && size[1]<=4096;
 }
+enum class EntryLayout { Invalid, Waiting, Ready };
+EntryLayout EntryRectangle(const PHStageState &s, int16_t *rect, NSString **reason) {
+    // Menu77 defines only decorative part16389. The draw callback writes
+    // handler+56, then 0x1002E6CC4 hit-tests action16390 directly using sprite167
+    // and 0x1002EA09C's layout. There is no cWP_BUTTON16390 to find or scroll.
+    uintptr_t impl=0, sprites=0, table=0; uint16_t size[2]{};
+    int16_t anchor=0, button[2]{}, label[2]{}; float alpha=0, target=0;
+    uint32_t layout=0; uint8_t tall=0;
+    if (reason) *reason=@"無法讀取挑戰按鈕的原生版面";
+    if (s.phase != 18 || s.menu != 77 || !s.interactive || !Read(s.handler+48,impl) || impl != s.impl ||
+        !Read(s.handler+56,anchor) || !Read(s.handler+24,alpha) || !Read(s.handler+28,target) ||
+        !std::isfinite(alpha) || !std::isfinite(target) || alpha < 0 || alpha > 1 || target != 1 ||
+        !Viewport(s.frame.header,size) || !Read(s.frame.header+PHStageLayoutRVA,layout) ||
+        !Read(s.frame.header+PHStageTallLayoutRVA,tall) || tall > 1) return EntryLayout::Invalid;
+    if (anchor <= 0 || alpha != 1) {
+        if (reason) *reason=@"等待潛入確認頁完成挑戰按鈕版面";
+        return EntryLayout::Waiting;
+    }
+    if (!Read(s.frame.header+PHStageSpriteManagerRVA,sprites) || !Range(sprites,24) ||
+        !Read(sprites+16,table) || !table || table > UINTPTR_MAX-(16u*1758u+12u) ||
+        !PHReadMemory(table+16u*167u+8u,button,sizeof(button)) ||
+        !PHReadMemory(table+16u*1758u+8u,label,sizeof(label))) return EntryLayout::Invalid;
+    if (button[0] < 32 || button[0] > 1024 || button[1] < 24 || button[1] > 512 ||
+        label[1] <= 0 || label[1] > 512 || anchor >= size[1]) {
+        if (reason) *reason=@"挑戰按鈕的原生尺寸或版面座標無效";
+        return EntryLayout::Invalid;
+    }
+    // Mirror the native float arithmetic and truncation; no fixed screen tap.
+    const int bottom=tall || (layout == 2 && size[1] > 960) ? int(size[1])-124 : 836;
+    const float base=float(bottom-4);
+    const int y=int(base-(base-(float(anchor)+float(label[1])*0.5f))*0.5f);
+    rect[0]=int16_t(int(size[0]/2)-button[0]/2); rect[1]=int16_t(y-button[1]/2);
+    rect[2]=button[0]; rect[3]=button[1];
+    if (rect[0] < 0 || rect[1] < 0 || rect[0]+rect[2] > size[0] || rect[1]+rect[3] > size[1]) {
+        if (reason) *reason=@"挑戰按鈕的原生點擊區域超出畫面";
+        return EntryLayout::Invalid;
+    }
+    return EntryLayout::Ready;
+}
 bool Deck(PHStageState &s, uintptr_t save) {
     uint16_t count = 0;
     return Read(save+PHMusicSelectedDeckOffset,s.deck) && Read(save+PHMaxDecksOffset,count) &&
@@ -357,6 +396,7 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     PHStageState _page;
     uintptr_t _buttonPart;
     uint16_t _buttonID, _actionFloor;
+    int16_t _entryRect[4];
     PHStageAction _action;
     float _x, _y;
     bool _staged, _releasePending;
@@ -368,14 +408,18 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
 }
 - (BOOL)stage:(BOOL)begin frame:(PHBattleFrame)frame reason:(NSString **)reason {
     PHStageState live{};
-    if (_staged || !frame.enabled || ![self read:&live frame:frame reason:reason] ||
-        !PHStageSameActionInputs(_page,live) || live.blocked || !live.inputQuiet) return NO;
+    if (reason) *reason=@"原生輸入尚未釋放或操作權限已改變";
+    if (_staged || !frame.enabled || ![self read:&live frame:frame reason:reason]) return NO;
+    if (reason) *reason=@"送出手勢前的原生頁面、隊伍或輸入條件已改變";
+    if (!PHStageSameActionInputs(_page,live) || live.blocked || !live.inputQuiet) return NO;
     uintptr_t real = 0; float raw[2];
     if (!Read(frame.header+PHBattleInputRVA,real) || !Range(real,PHOrbInputBytes) ||
         (!begin && real != _real) || !RawPoint(frame.header,_x,_y,raw)) return NO;
     // Revalidate after the only native coordinate conversion call.
     PHStageState final{};
-    if (!Capture(final,frame,reason) || !PHStageSameActionInputs(live,final) || final.blocked || !final.inputQuiet) return NO;
+    if (!Capture(final,frame,reason)) return NO;
+    if (reason) *reason=@"座標轉換後的原生頁面、隊伍或輸入條件已改變";
+    if (!PHStageSameActionInputs(live,final) || final.blocked || !final.inputQuiet) return NO;
     if (_buttonID) {
         int16_t rect[4]{};
         if (Button(final.window,_buttonID) != _buttonPart || !Calls(frame.header).rectangle(final.window,_buttonPart,rect,0) ||
@@ -390,11 +434,21 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
             rect[0] != _x || rect[1] != _y || rect[2] < 24 || rect[3] < 24) return NO;
     }
     if (_action == PHStageSelectHelper && (!final.helper || final.floor != _actionFloor)) return NO;
-    if (_action == PHStageEnter && (final.floor != _actionFloor || final.entryStamina < 0 ||
-        final.entryStamina > final.stamina || final.entryStamina > final.maxStamina)) return NO;
+    if (_action == PHStageEnter) {
+        if (reason) *reason=@"送出挑戰前的樓層或體力條件已改變";
+        if (final.floor != _actionFloor || final.entryStamina < 0 ||
+            final.entryStamina > final.stamina || final.entryStamina > final.maxStamina) return NO;
+        int16_t rect[4]{}; int32_t tracking=0;
+        if (EntryRectangle(final,rect,reason) != EntryLayout::Ready) return NO;
+        if (reason) *reason=@"挑戰按鈕版面已改變，已取消本次手勢";
+        if (std::memcmp(rect,_entryRect,sizeof(rect))) return NO;
+        if (reason) *reason=@"原生挑戰按鈕的按下／放開狀態不符，已取消本次手勢";
+        if (!Read(final.window,tracking) || (begin ? tracking >= 0 : tracking != 16390)) return NO;
+    }
     if (_action == PHStageResult && (final.resultDungeon != _page.dungeon || final.resultFloor != _actionFloor)) return NO;
     uintptr_t current=0;
     PHInputState input{};
+    if (reason) *reason=@"送出手勢前的原生輸入管理器或觸控狀態已改變";
     if (!Read(frame.header+PHBattleInputRVA,current) || current != real ||
         !PHReadGameInput(frame.header,&input) || !PHInputIsQuiet(&input)) return NO;
     if (begin) {
@@ -411,14 +465,18 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     Store<float>(_manager.data()+4,raw[0]); Store<float>(_manager.data()+8,raw[1]);
     _manager[213]=begin; _manager[214]=begin; _manager[215]=!begin; _manager[216]=0; _manager[2640]=begin;
     _header=frame.header; _real=real; uintptr_t privateManager=reinterpret_cast<uintptr_t>(_manager.data());
+    if (reason) *reason=@"無法暫存本次原生輸入手勢";
     if (!PHWriteData(_header+PHBattleInputRVA,&privateManager,sizeof(privateManager))) return NO;
-    _staged=true; _releasePending=begin; return YES;
+    _staged=true; _releasePending=begin;
+    if (reason) *reason=nil;
+    return YES;
 }
 - (PHStageActionResult)perform:(PHStageAction)action floor:(uint16_t)floor expected:(const PHStageState *)expected reason:(NSString **)reason {
     if (reason) *reason = @"原生按鈕或操作條件無法確認";
     PHStageState s{};
-    if (!expected || _staged || _releasePending || ![self read:&s frame:expected->frame reason:reason] ||
-        !PHStageSameActionInputs(*expected,s) || !s.frame.enabled || s.scene != 0 || s.blocked || !s.inputQuiet ||
+    if (!expected || _staged || _releasePending || ![self read:&s frame:expected->frame reason:reason]) return PHStageActionRejected;
+    if (reason) *reason=@"操作前的原生頁面、隊伍或輸入條件已改變";
+    if (!PHStageSameActionInputs(*expected,s) || !s.frame.enabled || s.scene != 0 || s.blocked || !s.inputQuiet ||
         !PHStageSoloCategory(s.category)) return PHStageActionRejected;
     uint16_t button = 0;
     _buttonID=0; _buttonPart=0;
@@ -451,6 +509,7 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         }
         button=6192;
     } else if (action == PHStageEnter) {
+        if (reason) *reason=@"挑戰入場頁的樓層、入口或單人模式不符";
         if (s.menu != 77 || !s.interactive || s.floor != floor || s.entrySource ||
             !PHStageSoloCategory(s.plannedEntryMode)) return PHStageActionRejected;
         if (s.selectedHelperPlayer && (s.selectedHelperPlayer != s.frame.player || !s.helper || s.selectedHelper != s.helper)) {
@@ -459,7 +518,11 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         if (s.entryStamina < 0 || s.entryStamina > s.stamina || s.entryStamina > s.maxStamina) {
             if (reason) *reason=@"入場時體力不足，未按挑戰"; return PHStageActionRejected;
         }
-        button=16390;
+        const auto geometry=EntryRectangle(s,_entryRect,reason);
+        if (geometry == EntryLayout::Waiting) return PHStageActionDeferred;
+        if (geometry != EntryLayout::Ready) return PHStageActionRejected;
+        _x=float(_entryRect[0])+float(_entryRect[2])*0.5f;
+        _y=float(_entryRect[1])+float(_entryRect[3])*0.5f;
     } else if (action == PHStageResult) {
         if (s.phase != 81 || !PHStageResultTap(s.result)) return PHStageActionRejected;
         uint16_t resultDungeon=0, resultFloor=0;
@@ -511,16 +574,20 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         }
     } else return PHStageActionRejected;
     if (button) {
+        if (reason) *reason=@"原生按鈕所屬頁面尚不可操作";
         if ((s.phase != 18 && !(s.phase == 81 && s.result == 20)) || !s.interactive) return PHStageActionRejected;
         uintptr_t part=Button(s.window,button);
+        if (reason) *reason=[NSString stringWithFormat:@"找不到可操作的原生按鈕 %u",unsigned(button)];
         if (!part) return PHStageActionRejected;
         uintptr_t vtable=0;
+        if (reason) *reason=[NSString stringWithFormat:@"原生按鈕 %u 的類型不符",unsigned(button)];
         if (!Read(part,vtable) || (vtable != s.frame.header+PHStageButtonVtableRVA &&
             !(action == PHStageSelectDungeon && vtable == s.frame.header+PHStageDungeonButtonVtableRVA) &&
             !(action == PHStageSelectHelper && vtable == s.frame.header+PHStageFriendButtonVtableRVA))) return PHStageActionRejected;
         int16_t rect[4]{};
         auto rectangle=Calls(s.frame.header).rectangle;
         uint16_t size[2]{};
+        if (reason) *reason=[NSString stringWithFormat:@"原生按鈕 %u 的尺寸或可見範圍無法確認",unsigned(button)];
         if (!Viewport(s.frame.header,size)) return PHStageActionRejected;
         const bool visible=rectangle(s.window,part,rect,0);
         float x=float(rect[0])+float(rect[2])*(action == PHStageSelectHelper ? 0.35f : 0.5f);

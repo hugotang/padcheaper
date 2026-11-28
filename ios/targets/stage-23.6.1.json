@@ -31,7 +31,9 @@
     "PHStageLayoutRVA": 28635052,
     "PHStageDungeonsHandlerRVA": 44865360,
     "PHStageDungeonsVtableRVA": 18033096,
-    "PHStageDungeonButtonVtableRVA": 18141128
+    "PHStageDungeonButtonVtableRVA": 18141128,
+    "PHStageSpriteManagerRVA": 46759688,
+    "PHStageTallLayoutRVA": 28635038
   },
   "guards": [
     {
@@ -393,6 +395,62 @@
       "length_bytes": 64,
       "bytes_hex": "ff8301d1f85f02a9f65703a9f44f04a9fd7b05a9fd430191f50302aaf40301aaf30300aa887300d008b142f9080140f9e80f00f928c483523800088b48489552",
       "sha256": "a5a44c0959b1d9e0f1a79d9469a1aa978d99820d267cfb65ff42e5815a2ce162"
+    },
+    {
+      "id": "stage_1002ea09c",
+      "va": "0x1002ea09c",
+      "rva": "0x2ea09c",
+      "length_bytes": 64,
+      "bytes_hex": "f44fbea9fd7b01a9fd430091f30300aac0db80529af20f9428c3009008713e91090940393f0500718100005408a5407908f1015109000014091140b908a54079",
+      "sha256": "81410722072dc14785af13e0a306e55d203b5e55dba236551128d9bbf58bf613"
+    },
+    {
+      "id": "stage_1002e8c40",
+      "va": "0x1002e8c40",
+      "rva": "0x2e8c40",
+      "length_bytes": 64,
+      "bytes_hex": "ff8304d1ef3b086ded33096deb2b0a6de9230b6dfc6f0ca9fa670da9f85f0ea9f6570fa9f44f10a9fd7b11a9fd4304912b40201e0940201efa0304aaf90303aa",
+      "sha256": "2212654c1e0f33c15a5f2e2b5414b3551b5a08aacf89f7718a20b9b72cf4d449"
+    },
+    {
+      "id": "stage_1002ecad8",
+      "va": "0x1002ecad8",
+      "rva": "0x2ecad8",
+      "length_bytes": 64,
+      "bytes_hex": "ff0302d1eb2b016de923026dfa6703a9f85f04a9f65705a9f44f06a9fd7b07a9fdc30191f60304aa2840201e0940201ef50303aaf80302aaf70301aaf40300aa",
+      "sha256": "9b9eb2e2c0bf6ff6817b7ab2af93821fb7c8bedd22da310b562f2a16b5b5d62d"
+    },
+    {
+      "id": "stage_1006e6b18",
+      "va": "0x1006e6b18",
+      "rva": "0x6e6b18",
+      "length_bytes": 64,
+      "bytes_hex": "882d01b0088547f91f184071cb000054081940f90851208b087d41d100e13fd1c0035fd6080940f908d1208b00210091c0035fd6882d01b0088547f91f184071",
+      "sha256": "377845d2bf37134671b67a03793b04eaa7b368a3c971f9417aec802f93d375ba"
+    },
+    {
+      "id": "stage_100618d9c",
+      "va": "0x100618d9c",
+      "rva": "0x618d9c",
+      "length_bytes": 64,
+      "bytes_hex": "fa67bba9f85f01a9f65702a9f44f03a9fd7b04a9fd030191f40306aaf50305aaf60304aaf70303aaf80302aafa0301aaf30300aac043e997f90300aad40300b4",
+      "sha256": "0351aba49919f9623ce4ac71d40978f1a40e308058496c9b766e806c871a0bda"
+    },
+    {
+      "id": "stage_1000695f4",
+      "va": "0x1000695f4",
+      "rva": "0x695f4",
+      "length_bytes": 64,
+      "bytes_hex": "085443391f050071a1010054000c40bd2100221e0020211e240100546800010b0101221e0020211eac000054001040bd4100221e0020211e6500005400008052",
+      "sha256": "364a9b3e6978d8e2f1083095086d171c971f512508e69a278ce409cef907e89b"
+    },
+    {
+      "id": "stage_100069a28",
+      "va": "0x100069a28",
+      "rva": "0x69a28",
+      "length_bytes": 64,
+      "bytes_hex": "085c43391f050071a1010054000c40bd2100221e0020211e240100546800010b0101221e0020211eac000054001040bd4100221e0020211e6500005400008052",
+      "sha256": "471e446d84fd7ce2b8216ecdf208ec85ad55c9931c6407c0b18b78233d4bdcdf"
     }
   ]
 }

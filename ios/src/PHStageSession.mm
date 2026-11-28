@@ -397,6 +397,7 @@ NSString *StartPageMessage(const PHStageState &s) {
         @"startRead":@(_startRead),@"nativeScene":@(_last.scene),@"nativeRequestedScene":@(_last.requestedScene),
         @"nativeCategory":@(_last.category),@"nativeDungeon":@(_last.dungeon),@"nativeFloor":@(_last.floor),
         @"plannedEntryMode":@(_last.plannedEntryMode),@"entrySource":@(_last.entrySource),
+        @"nativeStamina":@(_last.stamina),@"nativeMaxStamina":@(_last.maxStamina),@"entryStamina":@(_last.entryStamina),
         @"nativeValid":@(_last.valid),@"nativeStable":@(_last.stable),@"nativeInteractive":@(_last.interactive),
         @"nativeBlocked":@(_last.blocked),@"nativeInputQuiet":@(_last.inputQuiet),@"floorsKnown":@(_last.floorsKnown),
         @"dungeonsKnown":@(_last.dungeonsKnown),@"dungeonCount":@(_last.dungeonCount),@"listFilter":@(_last.listFilter),

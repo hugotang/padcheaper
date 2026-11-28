@@ -1,0 +1,130 @@
+{
+  "schema": 1,
+  "date": "2026-11-29",
+  "status": "build-verification-in-progress",
+  "base_commit": "3eb72979a5448f86e42c358910c3ef8d52da6d2f",
+  "base_release": "0.5.66-orbs",
+  "target_id": "jp.gungho.pad-ios-23.6.1-107553",
+  "executable_sha256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
+  "compiled": false,
+  "test_suites_executed": false,
+  "ci_dispatched": false,
+  "packaged": false,
+  "device_tested": false,
+  "user_evidence": {
+    "log_attachment": "9cc5276f-8a31-41a4-a19d-a1bd31aae9fa",
+    "log_version": "0.5.66-orbs",
+    "dungeon": 3100,
+    "floor": 1,
+    "menu": 77,
+    "category": 12,
+    "planned_entry_mode": 12,
+    "entry_source": 0,
+    "taps": 3,
+    "observed_path": [
+      "parent-list",
+      "subfloor-list",
+      "own-helper",
+      "entry-confirmation",
+      "stopped"
+    ],
+    "message": "原生操作條件已改變，推進已停止",
+    "interpretation": "Parent, floor and own-helper selection reached entry confirmation. No Challenge tap, battle, applied-team receipt or Auto start was recorded. The log lacks the individual native rejection guard, so it cannot uniquely establish which guard failed first."
+  },
+  "native_evidence": [
+    {
+      "va": "0x1012c1418",
+      "finding": "Menu77 window layout consists of type4 header, type42 decorative part16389, then terminator. It contains no generic button16390."
+    },
+    {
+      "va": "0x1002e63a8",
+      "finding": "Initialization loads the above layout, binds handler+48 to W and initializes handler+56=-1. Its optional lookup of part16390 does not create one."
+    },
+    {
+      "va": "0x1002e8c40",
+      "finding": "Rendering part16389 writes handler+56 from native layout and sprite1758, then draws Challenge through0x1002ECAD8 using0x1002EA09C for its Y centre."
+    },
+    {
+      "va": "0x1002e6cc4",
+      "finding": "When handler+56 is positive, input invokes0x100618D9C with action16390, no part pointer, horizontal viewport centre, native Y centre and sprite167 width/height. Return2 selects the existing native Challenge path."
+    },
+    {
+      "va": "0x1002ea09c",
+      "finding": "Native Y uses bottom=viewportHeight-124 when tall byte0x101B4EF9E is1 or layout0x101B4EFAC is2 and height>960, otherwise836. It truncates float(bottom-4)-(float(bottom-4)-(float(handlerAnchor)+float(sprite1758Height)*0.5))*0.5."
+    },
+    {
+      "va": "0x1006e6b18",
+      "finding": "Sprite metadata for IDs167/1758 is manager[+16]+16*ID+8 from manager pointer0x102C97F08; dimensions are signed16 words. The implementation uses bounded reads rather than a native getter with unchecked pointers."
+    },
+    {
+      "va": "0x100618d9c",
+      "finding": "With no part pointer, a down inside the rectangle binds window+0 to16390; a matching release returns2 and resets tracking.0x1000695F4/0x100069A28 use top-left x,y,width,height. The implementation requires the native down acknowledgement before submitting up."
+    }
+  ],
+  "fix": [
+    "Replace nonexistent ordinary Challenge button lookup with the native dynamic hit box.",
+    "Defer undrawn or entering layout without tapping or scrolling and retain the session deadline.",
+    "Recheck exact hit box and native tracking at down/up, alongside existing page, deck, helper, mode, source and stamina conditions.",
+    "Retain single-player and one-entry-only rules; do not call the entry handler directly.",
+    "Preserve rejection reasons after successful Capture clears its read status; expose native stamina and effective entry cost."
+  ],
+  "guard_manifest": "ios/targets/stage-23.6.1.json",
+  "guard_count": 52,
+  "new_guards": [
+    "0x2ea09c",
+    "0x2e8c40",
+    "0x2ecad8",
+    "0x6e6b18",
+    "0x618d9c",
+    "0x695f4",
+    "0x69a28"
+  ],
+  "authored_tests": [
+    "Actual menu77 decorative-only layout, Stage category12 and one down/up gesture",
+    "Legacy, tall override and wide native layouts",
+    "Undrawn/animating layout defers then becomes ready; no scroll or duplicate entry",
+    "Invalid resource pointers, dimensions, viewport, handler owner, tracking or stamina",
+    "Geometry change during coordinate conversion and between down/up",
+    "Missing native down acknowledgement and stamina change before release",
+    "Session waits for layout within the existing deadline and submits entry once"
+  ],
+  "static_checks": {
+    "status": "passed",
+    "method": "JSON/AST/lexical delimiters/local links/generator/guard fingerprints/shell syntax only; no product or test suite execution",
+    "json_files": [
+      "ios/release.json",
+      "ios/research/stage-entry-20261129.json",
+      "ios/targets/stage-23.6.1.json"
+    ],
+    "python_files": [
+      "ios/tools/generate_stage.py"
+    ],
+    "lexical_source_files": [
+      "ios/src/PHStageNative.mm",
+      "ios/src/PHStageSession.mm",
+      "ios/tests/stage_entry_native_fixtures.inc",
+      "ios/tests/stage_native_tests.mm",
+      "ios/tests/stage_session_tests.mm"
+    ],
+    "lexical_is_objective_c_compilation": false,
+    "document_links": 360,
+    "generated_header_consistent": true,
+    "original_guards_retained": 45,
+    "guards_matched_original_macho": 52,
+    "shell_syntax": "ios/build.sh",
+    "diff_whitespace": true,
+    "authored_includes_wired": true,
+    "log_sha256": "02fcb91fd8cec769f4cadae5f2323cd41606dd728b71bfd511296bb2d6c9d7ad"
+  },
+  "pending_validation": [
+    "Execute Stage native and session regression suites",
+    "Build and validate a new iPhoneOS dylib on explicit build/test request",
+    "No overlay UI change; ui_tests=none is appropriate for this batch",
+    "On device confirm Challenge, applied-team receipt and Auto, then results and subsequent floors"
+  ],
+  "verification_in_progress": {
+    "version": "0.5.67-orbs",
+    "ui_scope": "none",
+    "device_verified": false
+  }
+}
