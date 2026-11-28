@@ -6,6 +6,7 @@
 #import "PHOrbSkillWindow.h"
 #include "PHOrbSolver.h"
 #include "PHOrbMultiFishing.h"
+#include "PHOrbFishingTiming.h"
 #include "PHOrbMonochromeTemplate.h"
 #include "PHOrbSearchAttempt.h"
 #include "PHOrbAttackQuality.h"
@@ -47,11 +48,23 @@ bool SamePosition(const PHOrbSnapshot &a, const PHOrbSnapshot &b) {
 // Fishing takes one colour out of a spinner cell mid-gesture (see PHOrbRoute).
 // Spinners keep cycling during a drag, so the step into the cell waits until
 // that colour shows with frames left. The orb is already moving by then, so the
-// route must afford a full colour cycle before it starts.
-constexpr unsigned FishMinCountdown = 6, FishMinPeriod = 10;
+// legacy single-take route reserves a full cycle. Multi-take uses the shared
+// all-phase safe-window bound, without relying on the preview's phase.
+constexpr unsigned FishMinCountdown = PHOrbFishingMinimumCountdown, FishMinPeriod = 10;
 double FishWaitSeconds(const PHOrbSnapshot &state) {
     return state.fps >= 15 && state.fps <= 120 ?
         double(PHOrbSpinnerVariants(&state.board)) * state.spinnerPeriodFrames / state.fps : 30;
+}
+double MultiFishWaitSeconds(const PHOrbSnapshot &state) {
+    PHOrbTimedFishingTiming timing{};
+    timing.spinnerPeriodFrames = state.spinnerPeriodFrames;
+    timing.minimumTakeCountdown = FishMinCountdown;
+    const auto frames = PHOrbFishingWaitUpperFrames(state.board.spinnerColors,timing);
+    return frames && state.fps >= 15 && state.fps <= 120 ? double(frames) / state.fps : 30;
+}
+double RouteFishingWaitSeconds(const PHOrbSnapshot &state, const PHOrbRoute &route) {
+    return route.fishing ? std::max(1u,unsigned(route.fishingExchangeCount)) *
+        (route.fishingExchangeCount ? MultiFishWaitSeconds(state) : FishWaitSeconds(state)) : 0;
 }
 double TimeAvailable(const PHOrbSnapshot &state) {
     const double move = state.fps >= 15 && state.fps <= 120 && state.remainingFrames <= 30000 ?
@@ -64,13 +77,10 @@ double TimeAvailable(const PHOrbSnapshot &state) {
 double StepDuration(const PHOrbSnapshot &state) {
     return state.fps >= 15 && state.fps <= 120 ? std::ceil(StepSeconds * state.fps) / state.fps : StepSeconds;
 }
-unsigned FishingTakes(const PHOrbRoute &route) {
-    return route.fishing ? std::max(1u,unsigned(route.fishingExchangeCount)) : 0;
-}
 double RouteExecutionLimit(const PHOrbSnapshot &state, const PHOrbRoute &route) {
     const double settle = route.fishingExchangeCount && state.fps ?
         (route.fishingExchangeCount + 1) * std::max(2.0,std::ceil(0.20 * state.fps)) / state.fps : 0;
-    return ExecutionLimit + FishingTakes(route) * FishWaitSeconds(state) + settle;
+    return ExecutionLimit + RouteFishingWaitSeconds(state,route) + settle;
 }
 PHOrbTimedFishingTiming MultiFishingTiming(const PHOrbSnapshot &state) {
     PHOrbTimedFishingTiming timing;
@@ -83,10 +93,11 @@ PHOrbTimedFishingTiming MultiFishingTiming(const PHOrbSnapshot &state) {
             unsigned(std::floor(state.multiplayer.remainingSeconds * state.fps)));
     }
     timing.framesPerMove = unsigned(std::ceil(StepSeconds * state.fps));
-    // Wait for a displaced token to settle before watching a complete cycle.
+    // Wait for a displaced token to settle before applying the color bound.
     timing.settleFramesPerWait = std::max(2u,unsigned(std::ceil(0.20 * state.fps)));
     timing.inputAndCaptureFrames = std::max(2u,unsigned(std::ceil(TimeMargin * state.fps)));
     timing.spinnerPeriodFrames = state.spinnerPeriodFrames;
+    timing.minimumTakeCountdown = FishMinCountdown;
     return timing;
 }
 NSString *FishingEligibilityReason(const PHOrbSnapshot &state, bool boundManualOnce, bool automatic) {
@@ -120,10 +131,17 @@ NSString *MultiFishingEligibilityReason(const PHOrbSnapshot &state, bool boundMa
 }
 bool HasRouteTime(const PHOrbSnapshot &state, const PHOrbRoute &route, double delay = 0) {
     if (route.count < 2) return false;
-    const double wait = FishingTakes(route) * FishWaitSeconds(state);
-    const double settle = route.fishingExchangeCount ?
-        double(MultiFishingTiming(state).settleFramesPerWait * (route.fishingExchangeCount + 1)) / state.fps : 0;
-    const double required = (route.count - 1) * StepDuration(state) + wait + settle + TimeMargin;
+    if (route.fishingExchangeCount) {
+        const auto reserved = PHOrbFishingReservation(state.board.spinnerColors,route.count - 1,
+            route.fishingExchangeCount,MultiFishingTiming(state));
+        if (!reserved.valid || !reserved.fits) return false;
+        const double required = double(reserved.requiredFrames) / state.fps;
+        if (required > RouteExecutionLimit(state,route)) return false;
+        return PHBattleIsSinglePlayer(state.identity.entryMode,state.identity.multiplayer) ||
+            state.multiplayer.kind == PHOrbMultiplayerThreeSolo || required + delay <= state.multiplayer.remainingSeconds;
+    }
+    const double wait = RouteFishingWaitSeconds(state,route);
+    const double required = (route.count - 1) * StepDuration(state) + wait + TimeMargin;
     if (required > std::min(TimeAvailable(state), RouteExecutionLimit(state,route))) return false;
     return PHBattleIsSinglePlayer(state.identity.entryMode, state.identity.multiplayer) ||
         state.multiplayer.kind == PHOrbMultiplayerThreeSolo ||
@@ -173,7 +191,7 @@ bool MultiFishingReadyToRelease(const PHOrbSnapshot &state) {
     return true;
 }
 bool HasRemainingFishingTime(const PHOrbSnapshot &state, const PHOrbRoute &route, unsigned confirmed,
-    double elapsed, double executionLimit) {
+    double elapsed, double executionLimit, bool readyForNextStep) {
     if (!route.fishing || confirmed >= route.count || !state.orbMotionKnown || !state.spinnerCountdownKnown ||
         state.fps < 15 || state.fps > 120 || state.spinnerPeriodFrames < FishMinPeriod ||
         state.spinnerCountdown > state.spinnerPeriodFrames) return false;
@@ -201,25 +219,24 @@ bool HasRemainingFishingTime(const PHOrbSnapshot &state, const PHOrbRoute &route
     unsigned first = 0;
     while (first < route.fishingExchangeCount && route.fishingExchanges[first].entry <= confirmed) ++first;
     const bool nextIsTake = first < route.fishingExchangeCount && route.fishingExchanges[first].entry == confirmed + 1;
-    const unsigned future = route.fishingExchangeCount - first - unsigned(nextIsTake);
+    const unsigned pending = route.fishingExchangeCount - first;
+    const unsigned future = pending - unsigned(nextIsTake);
     double wait = 0;
-    if (nextIsTake && !MultiFishingReadyToEnter(state,route,confirmed + 1)) {
-        if (state.orbMotion[route.fishCell] != 0) {
-            wait = FishWaitSeconds(state) + double(timing.settleFramesPerWait) / state.fps;
+    const bool observedWait = nextIsTake && readyForNextStep && state.orbMotion[route.fishCell] == 0;
+    if (nextIsTake && (!observedWait || !MultiFishingReadyToEnter(state,route,confirmed + 1))) {
+        if (!observedWait) {
+            wait = MultiFishWaitSeconds(state);
         } else {
-            const unsigned variants = PHOrbSpinnerVariants(&state.board);
-            unsigned ticks = 1;
-            for (; ticks <= variants; ++ticks)
-                if (PHOrbSpinnerType(&state.board,route.fishCell,ticks) == route.fishingExchanges[first].take) break;
-            if (ticks > variants) return false;
-            // Use the observed phase while waiting, rather than reserving a
-            // new full cycle on every frame. One frame covers the tick edge.
-            wait = double(state.spinnerCountdown + 1 + (ticks - 1) * state.spinnerPeriodFrames) / state.fps;
+            const auto frames = PHOrbFishingObservedWaitFrames(state.board.spinnerColors,
+                state.board.types[route.fishCell],route.fishingExchanges[first].take,state.spinnerCountdown,timing);
+            if (frames == UINT32_MAX) return false;
+            wait = double(frames) / state.fps;
         }
     }
-    const unsigned settleWaits = confirmed + 1 == route.count && MultiFishingReadyToRelease(state) ? 0 : future + 1;
+    const unsigned settleWaits = confirmed + 1 == route.count && MultiFishingReadyToRelease(state) ? 0 :
+        pending + 1 - unsigned(observedWait);
     const double required = (route.count - 1 - confirmed) * StepDuration(state) + wait +
-        future * FishWaitSeconds(state) + double(settleWaits * timing.settleFramesPerWait) / state.fps + TimeMargin;
+        future * MultiFishWaitSeconds(state) + double(settleWaits * timing.settleFramesPerWait) / state.fps + TimeMargin;
     return required <= std::min(TimeAvailable(state),std::max(0.0,executionLimit - elapsed));
 }
 PHOrbSolveOptions OptionsForQuality(NSString *quality) {
@@ -346,7 +363,8 @@ PHOrbRoute ExecutableMultiFishing(const PHOrbMultiFishingResult &result) {
     route.deadlineReached = result.deadlineReached;
     return route;
 }
-NSDictionary *MultiFishingAttemptDetails(const PHOrbMultiFishingResult &result, int cell) {
+NSDictionary *MultiFishingAttemptDetails(const PHOrbMultiFishingResult &result, int cell,
+    const PHOrbBoard &board, const PHOrbTimedFishingTiming &timing) {
     NSMutableArray *take = [NSMutableArray array], *leave = [NSMutableArray array];
     for (unsigned c = 0; c < PHOrbBasicTypes; ++c) {
         [take addObject:@(result.route.plan.take[c])]; [leave addObject:@(result.route.plan.leave[c])];
@@ -356,9 +374,14 @@ NSDictionary *MultiFishingAttemptDetails(const PHOrbMultiFishingResult &result, 
         inventory.minimumExchanges <= PHOrbMultiFishingMaxExchanges;
     const bool minimumKnown = minimumFound && inventory.enumerationComplete && !inventory.goalLimit &&
         !inventory.stateLimitReached && !inventory.deadlineReached;
+    const auto minimumTime = minimumFound ? PHOrbFishingReservation(board.spinnerColors,
+        2 * inventory.minimumExchanges,inventory.minimumExchanges,timing) : PHOrbTimedFishingReservation{};
     return @{@"multiFishing":@YES, @"fishCell":@(cell), @"scope":@"target-independent-other-shared-phases",
         @"exchangeCount":@(result.route.exchangeCount), @"take":take, @"leave":leave,
         @"exactGeometryBound":@(result.exactGeometryBound),
+        @"separatorMinimumExchanges":@(result.separatorMinimumExchanges),
+        @"shapeDiversity":@(result.shapeDiversity),
+        @"separatorPlansRejected":@(result.separatorPlansRejected),
         @"minimumExchangesLowerBound":@(result.minimumExchangesLowerBound),
         @"timeReservationKnown":@(result.reservation.valid),
         @"geometryExtraExchanges":@(result.route.plan.geometryExtraExchanges),
@@ -376,6 +399,7 @@ NSDictionary *MultiFishingAttemptDetails(const PHOrbMultiFishingResult &result, 
         @"geometryRequestedExtra":@(inventory.geometryRequestedExtra),
         @"geometryVisitedStates":@(inventory.geometryVisitedStates),
         @"geometryFeasiblePlans":@(inventory.geometryFeasiblePlans), @"geometrySelectedPlans":@(inventory.geometrySelectedPlans),
+        @"geometrySeparatorPlans":@(inventory.geometrySeparatorPlans),
         @"geometrySelectionTruncated":@(inventory.geometrySelectionTruncated),
         @"geometryStateLimitReached":@(inventory.geometryStateLimitReached),
         @"geometryDeadlineReached":@(inventory.geometryDeadlineReached),
@@ -384,7 +408,16 @@ NSDictionary *MultiFishingAttemptDetails(const PHOrbMultiFishingResult &result, 
         @"geometryPlansTimeRejected":@(result.geometryPlansTimeRejected),
         @"geometryPlanSlicesExpired":@(result.geometryPlanSlicesExpired),
         @"geometryPlansBudgetSkipped":@(result.geometryPlansBudgetSkipped),
-        @"requiredFrames":@(result.reservation.requiredFrames)};
+        @"requiredFrames":@(result.reservation.requiredFrames),
+        @"takeWaitFrames":@(result.reservation.takeWaitFrames),
+        @"moveFrames":@(result.reservation.moveFrames),
+        @"settleFrames":@(result.reservation.settleFrames),
+        @"waitModel":@"stable-source-safe-window",
+        @"minimumTakeCountdown":@(timing.minimumTakeCountdown),
+        @"availableFrames":@(timing.remainingFrames),
+        @"waitPerTakeFrames":@(PHOrbFishingWaitUpperFrames(board.spinnerColors,timing)),
+        @"minimumRequiredFrames":minimumTime.valid ? @(minimumTime.requiredFrames) : (id)NSNull.null,
+        @"minimumTimeFits":@(minimumTime.valid && minimumTime.fits)};
 }
 
 }
@@ -425,6 +458,7 @@ struct EightPreparationState {
     PHOrbSessionPhase _phase;
     NSString *_message, *_quality, *_goalMode;
     bool _thornComboPriority, _allowThornsWithHeartMatch, _allowThornFishing, _allowPoisonWithHeartFour, _diagonal, _assistRecoveryL, _ignoreComboAbsorb;
+    NSUInteger _minimumTotalCombo;
     bool _assistAwaitingResult;
     double _assistCheckedAt, _enemyComboCheckedAt, _unmatchableCheckedAt;
     PHOrbSnapshot _assistReleased;
@@ -436,6 +470,12 @@ struct EightPreparationState {
     NSMutableDictionary<NSNumber *, NSString *> *_unavailableReasons;
     NSMutableDictionary<NSNumber *, NSDictionary *> *_skillAttemptContexts;
     NSMutableArray<NSDictionary *> *_decisionContexts;
+    NSMutableArray<NSDictionary *> *_skillUseHistory;
+    NSMutableDictionary<NSNumber *, NSDictionary *> *_lastConfirmedSkillUses;
+    NSDictionary *_requiredSkillStop;
+    PHBattleIdentity _skillEvidenceIdentity;
+    bool _skillEvidenceBound;
+    NSUInteger _skillEvidenceBattle, _skillEvidenceTimingEpoch;
     NSDictionary *_goalPlan, *_recovery;
     NSDictionary *_profileLibrary, *_activeProfile;
     NSDictionary *_openingProfile;
@@ -525,6 +565,9 @@ struct EightPreparationState {
         _recovery = PHOrbDefaultRecovery();
         _ruleDecisions = [NSMutableArray array]; _unavailableReasons = [NSMutableDictionary dictionary]; _decisionRules = @[];
         _skillAttemptContexts = [NSMutableDictionary dictionary];
+        _skillUseHistory = [NSMutableArray array];
+        _lastConfirmedSkillUses = [NSMutableDictionary dictionary];
+        _requiredSkillStop = @{};
         _decisionContexts = [NSMutableArray array];
         _profileLibrary = PHOrbDefaultProfiles(); _activeProfile = @{};
         _openingLog = [NSMutableArray array];
@@ -592,6 +635,7 @@ struct EightPreparationState {
     _executionElapsed = 0;
     _recordingExecution = false;
 }
+#include "PHOrbSkillEvidence.inc"
 #include "PHOrbSessionDiagnostics.inc"
 #include "PHOrbAssistSession.inc"
 #include "PHOrbEnemyComboSession.inc"
@@ -604,7 +648,7 @@ struct EightPreparationState {
         @"recovery":_recovery, @"thornComboPriority":@(_thornComboPriority),
         @"allowThornsWithHeartMatch":@(_allowThornsWithHeartMatch), @"allowThornFishing":@(_allowThornFishing),
         @"allowPoisonWithHeartFour":@(_allowPoisonWithHeartFour), @"diagonal":@(_diagonal),
-        @"assistRecoveryL":@(_assistRecoveryL), @"ignoreComboAbsorb":@(_ignoreComboAbsorb)}];
+        @"assistRecoveryL":@(_assistRecoveryL), @"ignoreComboAbsorb":@(_ignoreComboAbsorb), @"minimumTotalCombo":@(_minimumTotalCombo)}];
 }
 - (BOOL)configureSettings:(NSDictionary *)settings {
     NSDictionary *canonical = PHOrbCanonicalSettings(settings);
@@ -616,7 +660,8 @@ struct EightPreparationState {
         _allowThornFishing == [canonical[@"allowThornFishing"] boolValue] &&
         _allowPoisonWithHeartFour == [canonical[@"allowPoisonWithHeartFour"] boolValue] &&
         _diagonal == [canonical[@"diagonal"] boolValue] && _assistRecoveryL == [canonical[@"assistRecoveryL"] boolValue] &&
-        _ignoreComboAbsorb == [canonical[@"ignoreComboAbsorb"] boolValue]) return YES;
+        _ignoreComboAbsorb == [canonical[@"ignoreComboAbsorb"] boolValue] &&
+        _minimumTotalCombo == [canonical[@"minimumTotalCombo"] unsignedIntegerValue]) return YES;
     [self cancelWorker];
     [self loadSettings:canonical];
     _readQueued = _hasStable = false;
@@ -639,6 +684,7 @@ struct EightPreparationState {
     _solveOptions.diagonal = _diagonal;
     _assistRecoveryL = [settings[@"assistRecoveryL"] boolValue];
     _ignoreComboAbsorb = [settings[@"ignoreComboAbsorb"] boolValue];
+    _minimumTotalCombo = [settings[@"minimumTotalCombo"] unsignedIntegerValue];
     _skillRules = settings[@"rules"];
     _recovery = settings[@"recovery"];
     // Keep the last run's decisions with their captured rules. Idle runtime
@@ -820,23 +866,41 @@ struct EightPreparationState {
         NSMutableDictionary *plan = [_goalPlan mutableCopy]; plan[@"enemyComboFirstWave"] = @YES;
         _goalPlan = [plan copy];
     }
+    if (!_auto.eight()) _preview.enemyCombo = {}; // Only this planning pass may provide fresh Combo evidence.
     if (_auto.active() && !_auto.eight() && (!_activeProfile[@"fixedPlan"] || [self fixedAttackBoard])) {
         const bool ignore = _ignoreComboAbsorb && !_activeProfile[@"fixedPlan"] &&
             !_activeProfile[@"activity"] && _preview.multiplayer.kind == PHOrbMultiplayerNone &&
             _preview.identity.sourceMode == 0 && PHBattleIsSinglePlayer(_preview.identity.entryMode,_preview.identity.multiplayer);
         if (ignore) {
-            // No Combo evidence is used to authorize this route. Leaving the
-            // captured state empty also avoids later Combo-only race checks.
+            // A separate total-Combo target, if present, still captures and
+            // revalidates its own bonus/debit evidence below.
             _goalPlan = PHOrbPlanIgnoringEnemyCombo(_goalPlan);
         } else if (![self captureEnemyCombo:&_preview]) {
             NSMutableDictionary *plan = [_goalPlan mutableCopy];
             plan[@"available"] = @NO; plan[@"message"] = _message;
             plan[@"enemyCounterMessage"] = _message; plan[@"enemyCounterBlocker"] = @"state-unavailable";
+            if (_minimumTotalCombo) {
+                plan[@"totalComboTarget"] = @(_minimumTotalCombo); plan[@"totalComboMessage"] = _message;
+                plan[@"totalComboBlocker"] = @"total-combo-state-unavailable";
+            }
             _goalPlan = [plan copy];
             [self recordPlanningStatus:@"enemy-counter-unavailable" reason:_message]; return;
         } else {
             _goalPlan = PHOrbPlanWithEnemyCombo(_goalPlan, &_preview, YES);
         }
+    }
+    if (_minimumTotalCombo && [_goalPlan[@"available"] boolValue]) {
+        const bool supported = !_auto.eight() && !_activeProfile[@"activity"] && !_activeProfile[@"fixedPlan"] &&
+            _preview.multiplayer.kind == PHOrbMultiplayerNone && _preview.identity.sourceMode == 0 &&
+            PHBattleIsSinglePlayer(_preview.identity.entryMode,_preview.identity.multiplayer);
+        if (supported && !_preview.enemyCombo.valid && ![self captureEnemyCombo:&_preview]) {
+            NSMutableDictionary *plan = [_goalPlan mutableCopy]; plan[@"available"] = @NO;
+            plan[@"message"] = _message; plan[@"totalComboTarget"] = @(_minimumTotalCombo);
+            plan[@"totalComboMessage"] = _message;
+            plan[@"totalComboBlocker"] = @"total-combo-state-unavailable"; _goalPlan = [plan copy];
+            [self recordPlanningStatus:@"total-combo-unavailable" reason:_message]; return;
+        }
+        _goalPlan = PHOrbPlanWithTotalCombo(_goalPlan,supported ? &_preview : nullptr,_minimumTotalCombo);
     }
     if (_auto.active() && !_auto.eight() && _assistRecoveryL) {
         if (![self captureAssistRecovery:&_preview]) {
@@ -1152,7 +1216,7 @@ struct EightPreparationState {
                     auto described = trial; described.goals = candidate.route.count ? candidate.route.plan.goals : trial.goals;
                     described.fishColor = candidateRoute.fishColor;
                     NSMutableDictionary *attempt = SearchAttemptTrace(described,status,candidateRoute,uint64_t(wallMS));
-                    [attempt addEntriesFromDictionary:MultiFishingAttemptDetails(candidate,trial.fishCell)];
+                    [attempt addEntriesFromDictionary:MultiFishingAttemptDetails(candidate,trial.fishCell,board,multiTiming)];
                     attempt[@"exchanges"] = FishingExchangesTrace(candidateRoute);
                     // Multi-take planning requests an inventory, not the default
                     // single-take colour zero. Name a colour only after a real
@@ -1279,7 +1343,7 @@ struct EightPreparationState {
                         auto described=trial; described.fishColor=candidate.fishColor;
                         const auto wall=std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-now).count();
                         attempt=SearchAttemptTrace(described,status,candidate,uint64_t(wall));
-                        [attempt addEntriesFromDictionary:MultiFishingAttemptDetails(multiCandidate,trial.fishCell)];
+                        [attempt addEntriesFromDictionary:MultiFishingAttemptDetails(multiCandidate,trial.fishCell,board,multiTiming)];
                         attempt[@"exchanges"]=FishingExchangesTrace(candidate); attempt[@"attackQuality"]=@YES;
                         if (!candidate.fishingExchangeCount) [attempt removeObjectForKey:@"fishColor"];
                         attempt[@"evaluationBreakdownKnown"]=@(status!=PHOrbSolveStatus::Invalid && status!=PHOrbSolveStatus::Failed);
@@ -1525,7 +1589,7 @@ struct EightPreparationState {
                 for (unsigned i = 0; i < route.fishingExchangeCount; ++i)
                     [takes addObject:@[@"火",@"水",@"木",@"光",@"闇",@"心"][route.fishingExchanges[i].take]];
                 summary = [summary stringByAppendingFormat:@"\n連續撈珠 %u 次：%@；每次等指定色並確認交換，預留等待共 %.1f 秒。",
-                    route.fishingExchangeCount,[takes componentsJoinedByString:@" → "],FishingTakes(route) * FishWaitSeconds(session->_preview)];
+                    route.fishingExchangeCount,[takes componentsJoinedByString:@" → "],RouteFishingWaitSeconds(session->_preview,route)];
             } else if (route.fishing) summary = [summary stringByAppendingFormat:
                 @"\n路徑會從轉轉格撈出%@珠：走到旁邊後等該色出現才進入，最多多等 %.1f 秒。",
                 @[@"火",@"水",@"木",@"光",@"闇",@"心"][route.fishColor], FishWaitSeconds(session->_preview)];
@@ -1606,7 +1670,7 @@ struct EightPreparationState {
     if (_inputFault || ![self executing]) return;
     NSString *reason = nil;
     PHOrbSnapshot current{};
-    BOOL read = (_auto.active() || _openingInFlight || _openingPuzzlePending ||
+    BOOL read = (_auto.active() || _minimumTotalCombo || _openingInFlight || _openingPuzzlePending ||
         (_historyBound && AcceptedSkillTiming(_historyRules))) ?
         [_engine readAutomation:&current frame:frame reason:&reason] : [_engine read:&current frame:frame reason:&reason];
     if (read && PHOrbBattleEnded(&current)) {
@@ -1641,8 +1705,9 @@ struct EightPreparationState {
         if (observed && current.automation.busy) [self queueStop:@"轉珠前技能或動畫狀態已改變，已停止"];
         // Fall through to the existing owned-orb release path when needed.
     }
-    if (_auto.active() && !_auto.eight() && ((_phase == PHOrbSessionPhase::Arming) || (_phase == PHOrbSessionPhase::Running)) &&
-        (![self validateAssistRecovery:&current] || ![self validateUnmatchableRecovery:&current] || ![self validateEnemyCombo:&current])) {
+    if (!_auto.eight() && ((_phase == PHOrbSessionPhase::Arming) || (_phase == PHOrbSessionPhase::Running)) &&
+        ((_auto.active() && (![self validateAssistRecovery:&current] || ![self validateUnmatchableRecovery:&current])) ||
+         ((_auto.active() || _minimumTotalCombo) && ![self validateEnemyCombo:&current]))) {
         // A failure revokes holds, while retaining the existing owned release.
         if (_phase != PHOrbSessionPhase::Releasing) return;
     }
@@ -1670,7 +1735,10 @@ struct EightPreparationState {
         if (time - _requestedAt < ArmDelay) return;
         if (_auto.active() && _activeProfile[@"fixedPlan"]) {
             const unsigned ms=[_fixedStage[@"board"][@"maxGestureMS"] unsignedIntValue];
-            const double needed=(_route.count-1)*StepDuration(current)+FishingTakes(_route)*FishWaitSeconds(current)+TimeMargin;
+            const auto reserved = _route.fishingExchangeCount ? PHOrbFishingReservation(current.board.spinnerColors,
+                _route.count - 1,_route.fishingExchangeCount,MultiFishingTiming(current)) : PHOrbTimedFishingReservation{};
+            const double needed = _route.fishingExchangeCount ? (reserved.valid ? double(reserved.requiredFrames)/current.fps : 1e9) :
+                (_route.count-1)*StepDuration(current)+RouteFishingWaitSeconds(current,_route)+TimeMargin;
             if (ms && needed>double(ms)/1000) { [self queueStop:@"固定計畫路徑超過此步操作時間，未開始拖珠"]; return; }
             _fixedConsumed=true;
         }
@@ -1689,7 +1757,8 @@ struct EightPreparationState {
                 !_oneShot || !_oneShotBound || !PHOrbSameTurn(&_oneShotOrigin,&current)) ? @"本次 3 人／單人續玩手動撈珠授權已改變，已停止" :
             _route.fishing && !FishingTimingUnchanged(current,_preview) ? @"轉轉色表、速度或讀取狀態已改變，已停止撈珠" :
             _route.fishing && (!_awaitingStart && !HasRemainingFishingTime(current,_route,unsigned(_confirmed),
-                _executionElapsed,executionLimit)) ? @"剩餘時間不足以完成後續取色與路徑，已停止並放開" :
+                _executionElapsed,executionLimit,_target == _confirmed && time - _stepAt >= StepSeconds)) ?
+                @"剩餘時間不足以完成後續取色與路徑，已停止並放開" :
             multiplayer && TimeAvailable(current) <= TimeMargin ? @"多人剩餘時間不足，已停止並放開" :
             time < _startedAt ? @"執行時鐘異常，已停止" :
             time - _startedAt > executionLimit ? [NSString stringWithFormat:@"轉珠執行超過 %.1f 秒上限（已確認 %lu／%u 步），已停止",
@@ -1734,7 +1803,7 @@ struct EightPreparationState {
                     _phase = PHOrbSessionPhase::Releasing; _releaseComplete = true; _message = @"路徑完成，正在放開…";
                 }
             } else if (_route.fishingExchangeCount && _route.cells[_confirmed + 1] == _route.fishCell &&
-                !HasRemainingFishingTime(current,_route,unsigned(_confirmed),_executionElapsed,executionLimit)) {
+                !HasRemainingFishingTime(current,_route,unsigned(_confirmed),_executionElapsed,executionLimit,true)) {
                 [self queueStop:@"剩餘時間不足以完成後續取色與路徑，已停止並放開"];
             } else if (_route.fishingExchangeCount && _route.cells[_confirmed + 1] == _route.fishCell &&
                 !MultiFishingReadyToEnter(current,_route,unsigned(_confirmed + 1))) {
@@ -1839,7 +1908,9 @@ struct EightPreparationState {
         _eightSkillPending && _eightSkillStarted && (!_eightSkillAcknowledged || !_eightSkillSettled) &&
         [_engine respondsToSelector:@selector(readEightProgress:expected:frame:reason:)];
     BOOL read = eightProgress ? [_engine readEightProgress:&current expected:&_eightHistory frame:frame reason:&reason] :
-        (_auto.active() || _openingInFlight || _openingPuzzlePending ||
+        (_auto.active() || (_minimumTotalCombo && (active || _readQueued || _oneShot ||
+            _phase == PHOrbSessionPhase::Solving || _phase == PHOrbSessionPhase::Preview)) ||
+        _openingInFlight || _openingPuzzlePending ||
         (_historyBound && AcceptedSkillTiming(_historyRules))) ?
         [_engine readAutomation:&current frame:frame reason:&reason] : [_engine read:&current frame:frame reason:&reason];
     if (!_auto.active() && read && PHOrbSameEightMatch(&_eightHistory,&current)) {
@@ -2030,6 +2101,9 @@ struct EightPreparationState {
             ((_phase == PHOrbSessionPhase::Preview) && time - _previewAt > PreviewLifetime)) {
             [self queueStop:(!read || !PHOrbCanPreview(&current)) ? (reason ?: @"盤面已無法讀取，請重新讀盤") :
                 @"盤面、回合或預覽有效期已改變，請重新讀盤"];
+        } else if (!_auto.active() && _minimumTotalCombo && _preview.enemyCombo.valid &&
+            (_now < _enemyComboCheckedAt || _now - _enemyComboCheckedAt >= 0.25) && ![self validateEnemyCombo:&current]) {
+            return;
         }
     }
     if (_readQueued) {

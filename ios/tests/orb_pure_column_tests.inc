@@ -1,5 +1,24 @@
 // Source-only regressions until the next explicitly requested build/test run.
 static void PureColumnTests() {
+    {
+        auto board = ShapeBoard(6,5,{});
+        const uint8_t cells[] = {4,5,5,2,5,4,4,2,4,2,5,4,4,2,5,2,4,4,4,2,2,4,4,4,4,5,2,4,2,2};
+        std::copy(std::begin(cells),std::end(cells),board.types);
+        for (unsigned i : {18u,28u,29u}) board.enhancement[i] = 1031127695u;
+        PHOrbGoalSet goals{}; goals.count = 5;
+        goals.items[0] = {PHOrbGoalPureColumn,4,1,0}; goals.items[1] = {PHOrbGoalPureColumn,16,2,0};
+        goals.items[2] = {PHOrbGoalFour,32,1,0}; goals.items[3] = {PHOrbGoalMatch,4,1,5};
+        goals.items[4] = {PHOrbGoalCombo,0,7,0};
+        PHOrbRoute witness{}; const uint8_t path[] = {29,22,15,16,9,8,1,7,13,19,20,25};
+        witness.count = sizeof(path); witness.diagonal = true; std::copy(std::begin(path),std::end(path),witness.cells);
+        PHOrbBoard replay{}; PHOrbEvaluation evaluated{};
+        Check(PHOrbReplay(&board,&witness,witness.count-1,&replay) && PHOrbEvaluate(replay,goals,evaluated) &&
+            !evaluated.goalsMet && evaluated.combos == 6 && evaluated.goalHits[0] == 1 && evaluated.goalHits[1] == 2 && evaluated.goalHits[2] == 1,
+            "recorded Maomao route meets every original shape but cannot satisfy the old actual-seven goal");
+        goals.items[4].count = 5; goals.comboFirstWave = goals.bonusFirstWave = true;
+        Check(PHOrbEvaluate(replay,goals,evaluated) && evaluated.goalsMet && evaluated.firstWaveCombos == 6,
+            "the exact device route satisfies the full shapes plus five actual Combos after ten independently proven bonus Combos");
+    }
     for (auto dimensions : {std::pair<unsigned,unsigned>{5,4},{6,5},{7,6}}) {
         const unsigned w = dimensions.first, h = dimensions.second;
         std::vector<unsigned> column;

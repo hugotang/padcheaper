@@ -200,8 +200,8 @@ static void FishingGeometryTests() {
             (FishingGeometryHasHeartPlan(capped,2) == (limit == 2)),
             "the total exchange cap bounds geometry expansion without removing its zero baseline");
     }
-    Check(!PHOrbPlanMultiFishing(board,options,nullptr,6,3).valid,
-        "geometry depth above the supported two-extra limit is rejected");
+    Check(!PHOrbPlanMultiFishing(board,options,nullptr,6,PHOrbMultiFishingMaxGeometryExtra + 1).valid,
+        "geometry depth above the supported total exchange limit is rejected");
 
     auto restricted = board; restricted.spinnerColors = 5; // Fire/wood only.
     const auto absent = PHOrbPlanMultiFishing(restricted,options,nullptr,6,2);
@@ -272,7 +272,7 @@ static void FishingGeometryTests() {
             Check(FishingGeometryHeartFour(concrete),"the searched geometry route passes the independent terminal-group oracle");
         }
     }
-    Check(PHOrbSolveMultiFishing(board,options,nullptr,timing,6,cancel,result,3) == PHOrbSolveStatus::Invalid &&
+    Check(PHOrbSolveMultiFishing(board,options,nullptr,timing,6,cancel,result,PHOrbMultiFishingMaxGeometryExtra + 1) == PHOrbSolveStatus::Invalid &&
         !result.route.count,"invalid geometry depth cannot publish a stale or executable solver result");
     result.route = FishingGeometryWitness(); result.evaluation.goalsMet = true;
     cancel.store(true,std::memory_order_relaxed);

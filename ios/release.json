@@ -1,12 +1,15 @@
 {
   "schema": 1,
-  "dylib_version": "0.5.63-orbs",
+  "dylib_version": "0.5.64-orbs",
   "minimum_ios": "15.0",
   "architecture": "arm64",
   "platform": "iPhoneOS",
   "signing": "ad-hoc; use the existing Dopamine rootless injection setup, or re-sign in LiveContainer",
   "mode": "diagnostic by default; experimental writes opt in",
   "summary_features": {
+    "雨龍分隔珠與 B4 小盤搜尋": "exact_pair_separator_search",
+    "猫猫總 Combo 目標": "minimum_total_combo",
+    "四次取色時間與救援證據": "fishing_window_and_skill_evidence",
     "双色覺醒 Combo 加算": "paired_awakening_combo",
     "無視 Combo 吸收選項": "ignore_combo_absorb",
     "猫猫雙模板與自動開場": "maomao_automatic_opening",
@@ -182,6 +185,9 @@
     "ignore_combo_absorb": "Default-off saved Boolean skips enemy Combo countermeasure constraints only in ordinary single-player Auto; original goals, custom Combo goals, skill rules and other input checks remain. Fixed plans and multiplayer do not opt out; enemies retain their actual absorption. Profile/config/plan persistence and diagnostics preserve the selected policy.",
     "maomao_automatic_opening": "GameWith 584352 recommended Maomao/Nosferatu and alternate Maomao/duo include six-slot formations, shares, complete nine/eleven-step openings and manual-opening profiles. Exact evolving child IDs and required receipts precede the first puzzle; supply 66001 and buff 66006 use different pair slots from puzzle two. Manual badge selection and native skill/cooldown/device verification remain required.",
     "pure_column_region_rules": "pure_column requires exactly one full-height first-removal group without removed branches or merged adjacent columns, retaining legacy column semantics. Optional boardSize and excludeLeftColumn predicates restrict Jinshi to a settled 6x5 board with a guaranteed retained heart outside the left column across every spinner phase.",
-    "catalog_20261128": "Pinned Japanese PADDashFormation a453f90 supplies 14,411 enabled cards through #14464, 28 additions and no removals; all 89 former public-only supplements now have full stat curves, exact skill IDs and parameters. Editor, numerical team model and ordinary/fixed leader catalogs share source hashes; public facts do not authorize battle mutations."
+    "catalog_20261128": "Pinned Japanese PADDashFormation a453f90 supplies 14,411 enabled cards through #14464, 28 additions and no removals; all 89 former public-only supplements now have full stat curves, exact skill IDs and parameters. Editor, numerical team model and ordinary/fixed leader catalogs share source hashes; public facts do not authorize battle mutations.",
+    "exact_pair_separator_search": "Exact T plus a different-color four uses a conservative separator lower bound on 6x5 and 5x4 boards. Proven shortages may expand geometry inventories within the six-take cap; ordinary small-board search retains neutral-color inventories and distinct layouts within the original deadline, beam and move limits. Every route still requires full phase, thorn, clock and replay validation; device timing and clears remain unverified.",
+    "minimum_total_combo": "Ordinary single-player profiles/config/complete plans support minimumTotalCombo 0..100, translated through fresh proven leader/helper/badge/skill bonuses and debits into a first-removal goal without weakening stronger requirements. Manual preview/once captures and revalidates the same evidence. Recommended Maomao r2 requests total 15 instead of impossible actual 7 on the reported board; unproven bonuses still stop.",
+    "fishing_window_and_skill_evidence": "Planner and native execution share the minimum countdown and phase-independent safe-window waiting bound; legacy callers retain full-cycle reservations. The recorded 25-second four-take B5 can enter search, but this alone does not establish a solution. Confirmed ordinary solo skill receipts and frozen required-skill stops retain bounded history and battle/turn identity. Replacement failures report pre-rollback field differences. No B9 safe-stall or skill-reservation policy is added."
   }
 }

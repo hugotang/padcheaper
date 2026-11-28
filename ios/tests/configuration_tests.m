@@ -62,6 +62,13 @@ int main(void) {
         Check([PHConfigurationOrbSettings(defaults)[@"diagonal"] isEqual:@NO], "diagonal movement defaults off in new and legacy settings");
         Check([PHConfigurationOrbSettings(defaults)[@"assistRecoveryL"] isEqual:@NO], "assist recovery defaults off in new and legacy settings");
         Check([PHConfigurationOrbSettings(defaults)[@"ignoreComboAbsorb"] isEqual:@NO], "enemy Combo opt-out defaults off");
+        Check([PHConfigurationOrbSettings(defaults)[@"minimumTotalCombo"] isEqual:@0],"legacy configs have no total-Combo threshold");
+        for (id value in @[@0,@15,@100,@YES,@(-1),@101,@1.5,@"15",NSNull.null]) {
+            NSMutableDictionary *candidate = [defaults mutableCopy]; candidate[@"orbs"] = @{@"minimumTotalCombo":value};
+            const BOOL valid = [@[@0,@15,@100] containsObject:value] && value != (id)kCFBooleanTrue;
+            Check(PHConfigurationIsValid(candidate) == valid,"config rejects malformed total-Combo fields instead of discarding them");
+            if (valid) Check([PHConfigurationOrbSettings(candidate)[@"minimumTotalCombo"] isEqual:value],"config extraction retains the threshold");
+        }
         for (id value in @[@YES, @NO, @1, @"true", NSNull.null]) {
             NSMutableDictionary *thornConfig = [defaults mutableCopy]; thornConfig[@"orbs"] = @{@"thornComboPriority":value};
             NSData *json = [NSJSONSerialization dataWithJSONObject:thornConfig options:0 error:NULL];

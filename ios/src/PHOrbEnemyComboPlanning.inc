@@ -104,3 +104,54 @@ NSDictionary *PHOrbPlanIgnoringEnemyCombo(NSDictionary *plan) {
     result[@"enemyCounterMessage"] = @"已開啟「無視 Combo 吸收」：保留原目標，不追加敵人 Combo 條件；傷害仍可能被吸收。";
     return [result copy];
 }
+
+NSDictionary *PHOrbPlanWithTotalCombo(NSDictionary *plan, const PHOrbSnapshot *state, NSUInteger minimum) {
+    if (!minimum || ![plan[@"available"] boolValue]) return plan;
+    NSMutableDictionary *result = [plan mutableCopy];
+    PHOrbGoalSet goals = {0};
+    NSString *blocker = nil, *message = nil;
+    result[@"totalComboTarget"] = @(minimum);
+    if (minimum > 100 || !state || !PHOrbCanPreview(state) || !state->automation.valid || state->automation.busy ||
+        state->multiplayer.kind != PHOrbMultiplayerNone || state->identity.sourceMode != 0 ||
+        !PHBattleIsSinglePlayer(state->identity.entryMode,state->identity.multiplayer) ||
+        !state->automation.enemiesKnown || !state->enemyCombo.valid || !state->enemyCombo.bonus.valid ||
+        !PHOrbReadGoals(plan[@"goals"],&goals)) {
+        blocker = @"total-combo-state-unavailable";
+        message = @"總 Combo 目標：目前隊長、徽章或加減 Combo 資料未確認，未開始轉珠";
+    } else {
+        const PHOrbEnemyComboState *combo = &state->enemyCombo;
+        unsigned sources[3] = {0}, credits[PHOrbMaxComboEffects] = {0};
+        const unsigned proven = PHOrbGuaranteedComboBonusProof(&combo->bonus,&goals,
+            state->board.width,state->board.height,sources,credits);
+        const BOOL adjustmentActive = (int16_t)(uint16_t)(combo->adjustmentTurns << 6) > 0;
+        const unsigned active = adjustmentActive && combo->adjustment > 0 ? (unsigned)combo->adjustment : 0;
+        const unsigned debit = (adjustmentActive && combo->adjustment < 0 ? (unsigned)-(int)combo->adjustment : 0) +
+            ((int16_t)(uint16_t)(combo->subtractTurns << 6) > 0 ? combo->subtract : 0);
+        const unsigned before = (unsigned)minimum + debit, bonus = proven + active;
+        const unsigned needed = before > bonus ? before - bonus : 1;
+        result[@"totalComboRequired"] = @(needed); result[@"totalComboDebit"] = @(debit);
+        result[@"totalComboBonusSources"] = @[@(sources[0]),@(sources[1]),@(sources[2]),@(active)];
+        result[@"totalComboBonusEvidence"] = ComboBonusEvidence(&combo->bonus,&goals,state->board.width,state->board.height,credits);
+        unsigned index = goals.count;
+        for (unsigned i = 0; i < goals.count; ++i) if (goals.items[i].kind == PHOrbGoalCombo) { index = i; break; }
+        if (needed > 14) {
+            blocker = @"total-combo-limit";
+            message = [NSString stringWithFormat:@"總 %@ Combo 扣除已確認加算及預留減算後，仍需首消 %u Combo，超過目前支援上限",@(minimum),needed];
+        } else if (index == PHOrbMaxGoals) {
+            blocker = @"total-combo-goal-limit"; message = @"總 Combo 與原目標超過 6 項，請調整目標";
+        } else {
+            if (index == goals.count) goals.items[goals.count++] = (PHOrbGoal){PHOrbGoalCombo,0,(uint8_t)needed,0};
+            else goals.items[index].count = (uint8_t)MAX(needed,goals.items[index].count);
+            result[@"totalComboRequired"] = @(goals.items[index].count);
+            result[@"goals"] = PHOrbGoalsJSON(&goals);
+            result[@"enemyComboFirstWave"] = @YES;
+            result[@"enemyComboBonusFirstWave"] = @([plan[@"enemyComboBonusFirstWave"] boolValue] || proven > 0);
+            result[@"message"] = PHOrbGoalsDescription(result[@"goals"]);
+            message = [NSString stringWithFormat:@"總 %@ Combo：首消至少 %u；隊長 +%u／助人 +%u／徽章 +%u／技能 +%u，預留減算 %u。加算條件須首消達成。",
+                @(minimum),goals.items[index].count,sources[0],sources[1],sources[2],active,debit];
+        }
+    }
+    result[@"totalComboMessage"] = message ?: @"";
+    if (blocker) { result[@"available"] = @NO; result[@"message"] = message; result[@"totalComboBlocker"] = blocker; }
+    return [result copy];
+}

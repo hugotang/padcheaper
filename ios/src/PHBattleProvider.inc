@@ -356,6 +356,42 @@ static BOOL ProfileMatchesMember(const PHBattleProfile &profile, const PHBattleM
         PHBattleEffectiveAssistMatches(member.assist, profile.bytes + 14, &rules);
 }
 
+// Capture differences before rollback replaces the failed member. Use the
+// same effective-assist normalization as the gate, including dungeon bans;
+// native padding and an unused no-assist skill word are never false alarms.
+static NSString *ProfileMismatchDescription(const PHBattleProfile &profile, const PHBattleMember &member,
+    const PHBattleDungeonMemberRules &rules, NSUInteger slot) {
+    NSMutableArray<NSString *> *details = [NSMutableArray array];
+    if (member.level != Profile16(profile,6)) [details addObject:[NSString stringWithFormat:
+        @"等級 %u→%u",Profile16(profile,6),member.level]];
+    if (member.skillLevel != Profile16(profile,8)) [details addObject:[NSString stringWithFormat:
+        @"技能等級 %u→%u",Profile16(profile,8),member.skillLevel]];
+    const auto differences = [&](const uint8_t *expected, const uint8_t *actual, unsigned start,
+        unsigned end, NSString *label) {
+        NSMutableArray<NSString *> *bytes = [NSMutableArray array];
+        for (unsigned i = start; i < end; ++i) if (expected[i] != actual[i])
+            [bytes addObject:[NSString stringWithFormat:@"%u:%02x→%02x",i,expected[i],actual[i]]];
+        if (bytes.count) [details addObject:[NSString stringWithFormat:@"%@ [%@]",label,[bytes componentsJoinedByString:@","]]];
+    };
+    differences(profile.bytes + 24,member.extra,0,3,@"加值");
+    differences(profile.bytes + 24,member.extra,3,4,@"覺醒");
+    differences(profile.bytes + 24,member.extra,4,12,@"潛覺");
+    differences(profile.bytes + 24,member.extra,12,16,@"培養保留欄位");
+    differences(profile.bytes + 24,member.extra,16,20,@"超覺醒／同步覺醒");
+    uint8_t expected[PHBattleAssistDescriptorSize]{}, actual[PHBattleAssistDescriptorSize];
+    std::memcpy(actual,member.assist,sizeof(actual));
+    if (PHBattleDungeonDisables(&rules,PHBattleDungeonAssistsDisabled)) expected[PHBattleAssistLevelByte] = 1;
+    else std::memcpy(expected,profile.bytes + 14,sizeof(expected));
+    PHBattleNormalizeAssistDescriptor(expected); PHBattleNormalizeAssistDescriptor(actual);
+    differences(expected,actual,0,2,@"有效武裝編號");
+    differences(expected,actual,2,3,@"有效武裝覺醒／加值");
+    differences(expected,actual,3,4,@"有效武裝等級");
+    differences(expected,actual,4,6,@"有效武裝技能等級");
+    differences(expected,actual,6,7,@"有效武裝變體");
+    return [NSString stringWithFormat:@"套用後的培養或有效武裝欄位不符：位置 %lu（預期→實際）；%@；關卡限制 0x%02x",
+        (unsigned long)slot + 1,[details componentsJoinedByString:@"；"],rules.flags];
+}
+
 static PHBattleMutationResult MutateProfile(BattleProvider *provider, uint64_t *nextToken,
     const PHBattleState *expected, NSUInteger slot, const PHBattleLoadout *loadout,
     const PHBattleMember *original, PHBattleMember *output, NSString **reason, BOOL entry = NO) {
@@ -458,7 +494,7 @@ static PHBattleMutationResult MutateProfile(BattleProvider *provider, uint64_t *
                  !std::memcmp(after.members[slot].extra, original->extra, sizeof(original->extra)) &&
                  !std::memcmp(after.members[slot].assist, original->assist, 7))) {
                 const PHBattleMember &m = after.members[slot];
-                failure = loadout ? @"套用後的培養或有效武裝欄位不符" : [NSString stringWithFormat:
+                failure = loadout ? ProfileMismatchDescription(profile,m,dungeonRules,slot) : [NSString stringWithFormat:
                     @"還原培養不符：Lv %u→%u、技能等級 %u→%u、加值／覺醒／潛覺 %@、武裝 %@",
                     original->level, m.level, original->skillLevel, m.skillLevel,
                     std::memcmp(m.extra, original->extra, sizeof(m.extra)) ? @"不同" : @"相同",

@@ -19,6 +19,7 @@
 #include "PHEnemyDispatch.h"
 #include "PHEnemyDamage.h"
 #include "PHEnemyThreat.h"
+#include "PHOrbFishingTiming.h"
 
 namespace {
 static_assert(PHOrbSkillDungeonRulesOffset == PHBattleDungeonPointerOffset, "shared dungeon rule pointer");
@@ -991,7 +992,8 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
                 (!state.multiplayer.clockKnown || state.multiplayer.remainingSeconds <= 0.40)))) return false;
         const bool taking = (_allowedSpinnerCell & (UINT64_C(1) << cell)) &&
             state.dragged && state.board.tokens[cell] != state.dragged;
-        return !taking || (state.orbMotionKnown && state.orbMotion[cell] == 0 && state.spinnerCountdown >= 6 &&
+        return !taking || (state.orbMotionKnown && state.orbMotion[cell] == 0 &&
+            state.spinnerCountdown >= PHOrbFishingMinimumCountdown &&
             state.board.types[cell] == expected->board.types[cell] && state.board.types[cell] < 6 &&
             (state.board.spinnerColors & (1u << state.board.types[cell])));
     };

@@ -33,6 +33,7 @@ static NSDictionary *MaomaoSessionProfile(NSString *variant) {
     NSMutableDictionary *settings = [profile[@"settings"] mutableCopy];
     // Isolate scheduling from the separate shape-search regressions.
     settings[@"quality"] = @"fast"; settings[@"mode"] = @"combo"; settings[@"goals"] = @[];
+    settings[@"minimumTotalCombo"] = @0;
     profile[@"settings"] = settings; return profile;
 }
 static void MaomaoSessionTests() {
@@ -103,5 +104,56 @@ static void MaomaoSessionTests() {
         for (unsigned i = 0; i < 40; ++i) Tick(manual,manualEngine,Frame());
         Check(![manual.snapshot[@"automatic"] boolValue] && manualEngine->skillOrder.empty() && !manualEngine->stages,
             "an unrecorded manual opening skill prevents replay even with unchanged body forms");
+    }
+    // Complete imported r2 settings, including all shapes and total 15. These
+    // are synthetic acknowledgements/bonuses plus the exact device board;
+    // they do not claim native skill effects, badge identity or damage.
+    NSData *data = [NSData dataWithContentsOfFile:@"ios/templates/maomao-gamewith-584352/recommended.team-plan.json"];
+    NSDictionary *plan = [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
+    for (unsigned scenario = 0; scenario < 5; ++scenario) {
+        NSMutableDictionary *profile = [PHOrbProfileFromPlan(plan,NULL) mutableCopy];
+        if (scenario == 3) {
+            NSMutableDictionary *settings = [profile[@"settings"] mutableCopy]; settings[@"ignoreComboAbsorb"] = @YES;
+            profile[@"settings"] = settings;
+        }
+        MaomaoSessionEngine *engine = [MaomaoSessionEngine new];
+        PHOrbSession *session = PlanSession(engine,profile);
+        for (unsigned tick = 0; tick < 2400 && [session.snapshot[@"automatic"] boolValue]; ++tick) {
+            NSUInteger completed = [session.snapshot[@"opening"][@"completed"] unsignedIntegerValue];
+            if (completed == [profile[@"opening"] count]) break;
+            NSDictionary *step = profile[@"opening"][completed]; unsigned slot = [step[@"slot"] unsignedIntValue]-1;
+            engine->chosenSource[slot] = [step[@"source"] isEqual:@"body"] ? PHOrbSkillBody : PHOrbSkillAssist;
+            engine->chosenSkill[slot] = [step[@"skill"] unsignedIntValue];
+            engine->transformAfterSkill[slot] = [step[@"afterMonster"] unsignedIntValue];
+            Tick(session,engine,Frame());
+        }
+        const uint8_t cells[] = {4,5,5,2,5,4,4,2,4,2,5,4,4,2,5,2,4,4,4,2,2,4,4,4,4,5,2,4,2,2};
+        std::copy(std::begin(cells),std::end(cells),engine->live.board.types);
+        for (unsigned i : {18u,28u,29u}) engine->live.board.enhancement[i] = 1031127695u;
+        engine->live.fps = 30; engine->live.remainingFrames = 360;
+        for (unsigned slot = 0; slot < 6; ++slot) engine->unavailableSkills[slot] = YES;
+        auto &bonus = engine->live.enemyCombo.bonus;
+        bonus.valid = scenario != 2; bonus.count = 3; bonus.attackColors = bonus.columnColors = 20;
+        bonus.effects[0] = PHOrbComboEffect{20,3,PHOrbComboLink,0,5,{}};
+        bonus.effects[1] = PHOrbComboEffect{16,5,PHOrbComboColumns,1,1,{}};
+        bonus.effects[2] = PHOrbComboEffect{4,uint16_t(scenario == 1 || scenario == 3 ? 0 : 2),PHOrbComboColumns,2,1,{}};
+        Check([session.snapshot[@"opening"][@"completed"] isEqual:@9] && !engine->stages,
+            "full Maomao regression reaches nine confirmed skills before any gesture");
+        if (scenario == 4) {
+            Check(UntilPhase(session,engine,@"arming"),"full-goal Maomao route reaches fresh input validation");
+            bonus.effects[2].combos = 0;
+            for (unsigned i = 0; i < 60; ++i) Tick(session,engine,Frame());
+            Check(!engine->stages && ![session.snapshot[@"automatic"] boolValue],"badge bonus change before touch revokes the total-Combo route");
+        } else {
+            Check(UntilPhase(session,engine,scenario ? @"stopped" : @"turnWaiting"),"full Maomao regression resolves its board policy");
+            Check(engine->releases == (scenario ? 0u : 1u),"only the proven total permits the complete recorded Maomao board to execute");
+            NSDictionary *trace = session.snapshot[@"searchTrace"];
+            if (!scenario) Check([trace[@"totalCombo"][@"minimumActual"] isEqual:@5] &&
+                [trace[@"evaluation"][@"goalsMet"] boolValue] && [trace[@"evaluation"][@"firstWaveCombos"] unsignedIntValue] >= 5 &&
+                [[session.snapshot[@"executionHistory"] lastObject][@"releaseConfirmed"] boolValue],
+                "full imported shapes plus live total-Combo proof survive search and release");
+            else Check(!engine->stages,"missing/unknown badge evidence cannot authorize the recorded six-Combo maximum");
+        }
+        [session queueStop:@"complete recorded Maomao fixture"];
     }
 }

@@ -1082,6 +1082,11 @@ static NSDictionary *PHRuntimeSnapshot(void) {
     NSData *timingData = [NSJSONSerialization dataWithJSONObject:orbs[@"ruleTiming"] ?: @{} options:NSJSONWritingSortedKeys error:NULL];
     diagnostics = [diagnostics stringByAppendingFormat:@"\nRetained rule timing: %@",
         timingData ? [[NSString alloc] initWithData:timingData encoding:NSUTF8StringEncoding] : @"null"];
+    for (NSString *key in @[@"skillEvidenceContext",@"skillUseHistory",@"requiredSkillStop"]) {
+        NSData *data = [NSJSONSerialization dataWithJSONObject:orbs[key] ?: @{} options:NSJSONWritingSortedKeys error:NULL];
+        diagnostics = [diagnostics stringByAppendingFormat:@"\nOrb %@: %@",key,
+            data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : @"null"];
+    }
     diagnostics = [diagnostics stringByAppendingFormat:@"\nSkill window reason: %@", orbs[@"decisionSkillWindowReason"]];
     diagnostics = [diagnostics stringByAppendingFormat:@"\nCaptured skill decisions: dungeon %@ / floor %@ / wave %@ / leaders %@ / belongs to current readable battle %@",
         orbs[@"decisionDungeon"], orbs[@"decisionFloor"], orbs[@"decisionWave"], orbs[@"decisionLeaderNumbers"], orbs[@"decisionContextCurrent"]];

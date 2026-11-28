@@ -33,6 +33,8 @@ struct Fixture {
     bool unstableAssistPadding = false;
     bool forceAssistDisabled = false;
     int corruptAppliedAssistByte = -1;
+    int corruptAppliedExtraByte = -1;
+    bool corruptAppliedLevel = false, corruptAppliedSkillLevel = false;
     int corruptRestoredAssistByte = -1;
     unsigned advances = 0, memberAdvances = 0, failAdvanceTick = 0, closeWindowAtTick = 0;
     uint16_t chargeCaps[6] = {6,6,6,6,6,6};
@@ -277,6 +279,12 @@ struct Fixture {
             std::memcpy((void *)(m + 0x510), (void *)(p + 6), 4);
             std::memcpy((void *)(m + 0x4f0), (void *)(p + 24), 20);
             std::memcpy((void *)(m + 0x59e), (void *)(p + 14), 8);
+            if (f.corruptAppliedLevel) { put<uint16_t>(m + 0x510,98); f.corruptAppliedLevel = false; }
+            if (f.corruptAppliedSkillLevel) { put<uint16_t>(m + 0x512,2); f.corruptAppliedSkillLevel = false; }
+            if (f.corruptAppliedExtraByte >= 0) {
+                const uintptr_t field = m + 0x4f0 + f.corruptAppliedExtraByte;
+                put<uint8_t>(field,uint8_t(get<uint8_t>(field) ^ 1u)); f.corruptAppliedExtraByte = -1;
+            }
         } else {
             uintptr_t saved = f.bankedTeams ? (uintptr_t)f.bankOriginals[sourceTeam][source] : (uintptr_t)f.originals[source];
             base = get<uint16_t>(saved + PHBattleBaseIDOffset); assist = get<uint16_t>(saved + PHBattleAssistIDOffset);

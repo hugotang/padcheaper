@@ -3,8 +3,8 @@
   "schema": 1,
   "target": "jp.gungho.pad-ios-23.6.1-107553",
   "profile": {
-    "id": "maomao-gw584352-recommended-post-r1",
-    "name": "猫猫 × ノスフェラード｜手動開場後・首盤未轉",
+    "id": "maomao-gw584352-recommended-post-r2",
+    "name": "猫猫 × ノスフェラード｜手動開場後・首盤未轉・總15C",
     "team": [
       14238,
       14372,
@@ -42,12 +42,6 @@
           "colors": 4,
           "count": 1,
           "length": 5
-        },
-        {
-          "kind": "combo",
-          "colors": 0,
-          "count": 7,
-          "length": 0
         }
       ],
       "recovery": {
@@ -316,7 +310,8 @@
           "intervalMode": "accepted",
           "startAfter": 1
         }
-      ]
+      ],
+      "minimumTotalCombo": 15
     }
   }
 }

@@ -43,6 +43,7 @@ static void Check(bool ok, const char *message) { if (!ok) { std::fprintf(stderr
     unsigned eightBoardColorRun;
     NSUInteger multiplayerArms;
     BOOL unavailableSkills[6], hangSkill, failSkillAck, hasteFirst, changeBoardWithSkill, clearObstaclesWithSkill;
+    uint16_t minimumSkillCharge[6]; // Opt-in native readiness fixture; zero preserves existing tests.
     BOOL healWithSkill, clearPlayerStatusWithSkill, dropHPOnStart, dropHPOnMove, rejectStartedSkill, makeHeartsWithSkill;
     BOOL tickSpinners, createSpinnerWithSkill, removeSpinnerWithSkill;
     // Opt-in native-order fixture for the new multi-take executor cases.
@@ -209,6 +210,10 @@ static void Check(bool ok, const char *message) { if (!ok) { std::fprintf(stderr
     if (!PHOrbSameAutomation(&live, expected)) return PHOrbSkillRejected;
     ++skillAttempts;
     const PHOrbSkillMember &member = live.automation.members[slot];
+    if (minimumSkillCharge[slot] && member.charge < minimumSkillCharge[slot]) {
+        if (reason) *reason = [NSString stringWithFormat:@"冷卻尚未完成（充能 %u；本體 CD %u）",member.charge,minimumSkillCharge[slot]];
+        return PHOrbSkillUnavailable;
+    }
     if (unavailableSkills[slot] || live.automation.busy || !member.active ||
         member.bound || member.state) return PHOrbSkillUnavailable;
     if (requireNineLight && slot == 0) {
@@ -512,6 +517,7 @@ static void UntilDragging(PHOrbSession *session, FakeOrbEngine *engine) {
 #include "orb_timing_session_tests.inc"
 #include "orb_assist_fallback_session_tests.inc"
 #include "orb_survival_session_tests.inc"
+#include "orb_skill_evidence_session_tests.inc"
 #include "orb_recovery_session_tests.inc"
 #include "orb_effect_session_tests.inc"
 #include "orb_failure_session_tests.inc"
@@ -538,9 +544,11 @@ static void UntilDragging(PHOrbSession *session, FakeOrbEngine *engine) {
 #include "orb_enemy_dispatch_session_tests.inc"
 #include "orb_enemy_damage_session_tests.inc"
 #include "orb_assist_session_tests.inc"
+#include "orb_total_combo_session_tests.inc"
 #include "orb_enemy_combo_session_tests.inc"
 #include "orb_dungeon_session_tests.inc"
 #include "orb_multi_fishing_session_tests.inc"
+#include "orb_four_take_session_tests.inc"
 #include "orb_three_fishing_session_tests.inc"
 #include "orb_thorn_fishing_session_tests.inc"
 #include "orb_color_phase_session_tests.inc"
@@ -567,6 +575,7 @@ int main() {
         ReadinessStopSessionTests();
         if (failures) return 1;
         MultiFishingSessionTests();
+        FourTakeSessionTests();
         ThreeFishingSessionTests();
         ThornFishingSessionTests();
         ColorPhaseDiagnosticSessionTests();
@@ -575,6 +584,7 @@ int main() {
         if (failures) return 1;
         AssistSessionTests();
         EnemyComboSessionTests();
+        TotalComboManualSessionTests();
         DungeonSessionTests();
         if (failures) return 1;
         ObservationSessionTests();
@@ -880,6 +890,7 @@ int main() {
         SkillTimingSessionTests();
         AssistFallbackSessionTests();
         SurvivalSessionTests();
+        SkillEvidenceSessionTests();
         RecoverySessionTests();
         OrbEffectSessionTests();
         FailureMessageSessionTests();

@@ -29,6 +29,7 @@ struct PHOrbAssistFishingInventory {
     // Combined counts include geometry; enumerationComplete and the earlier
     // goal/state/deadline flags describe baseline enumeration only.
     unsigned geometryRequestedExtra = 0, geometryVisitedStates = 0, geometryFeasiblePlans = 0, geometrySelectedPlans = 0;
+    unsigned geometrySeparatorPlans = 0; // Selected plans taking only colors outside the exact T/Four goals.
     bool geometrySelectionTruncated = false, geometryStateLimitReached = false;
     bool geometryDeadlineReached = false, geometrySlotLimitReached = false;
 };
@@ -55,6 +56,9 @@ struct PHOrbAssistFishingResult {
     bool searchBudgetExhausted = false, deadlineReached = false;
     uint8_t geometryPlansSearched = 0, geometryPlansTimeRejected = 0, geometryPlanSlicesExpired = 0;
     uint8_t plansBudgetSkipped = 0, geometryPlansBudgetSkipped = 0;
+    uint8_t separatorPlansRejected = 0;
+    unsigned separatorMinimumExchanges = 0; // Necessary, never sufficient.
+    bool shapeDiversity = false; // Small exact-shape beam keeps distinct layouts within each exchange stage.
     // A proven release-layout bound, separate from discovered inventories.
     // It does not claim this number of exchanges is sufficient or permitted.
     bool exactGeometryBound = false;

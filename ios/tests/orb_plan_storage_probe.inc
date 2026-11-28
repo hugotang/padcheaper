@@ -22,7 +22,9 @@ static void PHProbePlanStorage(UIWindow *overlay) {
     snapshot();
     NSString *planPath = [NSBundle.mainBundle pathForResource:@"team-plan" ofType:@"json"];
     NSData *data = [NSData dataWithContentsOfFile:planPath];
-    NSDictionary *plan = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL] : nil;
+    NSMutableDictionary *plan = data ? [[NSJSONSerialization JSONObjectWithData:data options:0 error:NULL] mutableCopy] : nil;
+    NSMutableDictionary *boardPolicy = [plan[@"board"] mutableCopy]; boardPolicy[@"minimumTotalCombo"] = @15;
+    plan[@"board"] = boardPolicy;
     NSDictionary *library = importPlan(configProfiles(baseline), plan, NULL);
     NSDictionary *profile = profileNamed(library, library[@"selected"]);
     PHProbeCheck(profile != nil, @"Real storage test loads the executable Uryu plan");
@@ -55,6 +57,7 @@ static void PHProbePlanStorage(UIWindow *overlay) {
     NSDictionary *linkedProfile = profileNamed(configProfiles(disk), library[@"selected"]);
     NSMutableDictionary *portableProfile = [linkedProfile mutableCopy]; [portableProfile removeObjectForKey:@"formationID"];
     PHProbeCheck([portableProfile isEqual:profile] &&
+        [disk[@"orbs"][@"minimumTotalCombo"] isEqual:@15] && [committed[@"orbState"][@"minimumTotalCombo"] isEqual:@15] &&
         [linkedProfile[@"formationID"] isEqual:disk[@"formations"][@"selected"]] && [disk[@"orbs"] isEqual:profile[@"settings"]] &&
         [disk[@"formations"][@"teams"] count] == [baseline[@"formations"][@"teams"] count] + 1 &&
         [team isEqual:plan[@"formation"]] && [committed[@"formationDraft"] isEqual:team] &&
@@ -299,6 +302,8 @@ static void PHProbePlanStorage(UIWindow *overlay) {
         action(@"orbsQuality",@"fast");
         PHProbeCheck([PHProbeJSON(@"config.json")[@"orbs"][@"ignoreComboAbsorb"] isEqual:newCombo],
             @"Quality changes preserve the independent combo policy");
+        PHProbeCheck([PHProbeJSON(@"config.json")[@"orbs"][@"minimumTotalCombo"] isEqual:@15] &&
+            [snapshot()[@"orbState"][@"minimumTotalCombo"] isEqual:@15],@"Quality and absorption switches preserve the selected total-Combo target");
         action(@"orbsIgnoreComboAbsorb",oldCombo);
         NSDictionary *comboRestoredDisk = PHProbeJSON(@"config.json"), *comboRestoredState = snapshot();
         NSDictionary *comboRestoredProfile = profileNamed(configProfiles(comboRestoredDisk),library[@"selected"]);

@@ -98,6 +98,11 @@ int main(void) {
         Check([PHOrbCanonicalSettings(Settings())[@"diagonal"] isEqual:@NO], "legacy profiles retain orthogonal-only movement");
         Check([PHOrbCanonicalSettings(Settings())[@"assistRecoveryL"] isEqual:@NO], "legacy profiles default to no conditional L recovery");
         Check([PHOrbCanonicalSettings(Settings())[@"ignoreComboAbsorb"] isEqual:@NO], "legacy profiles retain enemy Combo checks");
+        Check([PHOrbCanonicalSettings(Settings())[@"minimumTotalCombo"] isEqual:@0],"legacy profiles do not acquire a total-Combo goal");
+        for (id invalid in @[@YES,@(-1),@101,@1.5,@"15",NSNull.null]) {
+            NSMutableDictionary *bad = [Settings() mutableCopy]; bad[@"minimumTotalCombo"] = invalid;
+            Check(!PHOrbCanonicalSettings(bad),"total Combo requires an integer from zero to 100, never a Boolean or string");
+        }
         for (id invalid in @[@1, @0, @"true", NSNull.null]) {
             NSMutableDictionary *settings = [Settings() mutableCopy]; settings[@"thornComboPriority"] = invalid;
             Check(!PHOrbCanonicalSettings(settings), "thorn priority requires a real JSON Boolean");
@@ -131,6 +136,8 @@ int main(void) {
             NSMutableDictionary *bad = [restricted mutableCopy], *settings = [restricted[@"settings"] mutableCopy];
             settings[@"ignoreComboAbsorb"] = @YES; bad[@"settings"] = settings;
             Check(!PHOrbProfilesValid(Library(@[bad],bad[@"id"],NO)), "fixed and activity profiles cannot opt out of their Combo policy");
+            settings[@"ignoreComboAbsorb"] = @NO; settings[@"minimumTotalCombo"] = @15;
+            Check(!PHOrbProfilesValid(Library(@[bad],bad[@"id"],NO)),"fixed and activity profiles cannot acquire ordinary total-Combo policy");
         }
         NSMutableDictionary *generic = Profile(@"generic"), *team = Profile(@"team"), *stage = Profile(@"stage");
         team[@"team"] = @[@100,@101,@102,@103,@104,@0];

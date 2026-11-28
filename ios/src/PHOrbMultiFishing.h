@@ -11,7 +11,7 @@ using PHOrbMultiFishingInventory = PHOrbAssistFishingInventory;
 using PHOrbMultiFishingRoute = PHOrbAssistFishingRoute;
 using PHOrbMultiFishingResult = PHOrbAssistFishingResult;
 constexpr unsigned PHOrbMultiFishingMaxExchanges = PHOrbAssistFishingMaxExchanges;
-constexpr unsigned PHOrbMultiFishingMaxGeometryExtra = 2, PHOrbMultiFishingMaxGeometryPlans = 4;
+constexpr unsigned PHOrbMultiFishingMaxGeometryExtra = 6, PHOrbMultiFishingMaxGeometryPlans = 4;
 constexpr unsigned PHOrbMultiFishingMaxGeometryStates = 512;
 
 // nullptr keeps the complete ordinary goal set; a non-null recovery must be
@@ -22,9 +22,13 @@ constexpr unsigned PHOrbMultiFishingMaxGeometryStates = 512;
 // including basic-color spinner changes. Every target contact consumes the
 // current HP budget; all terminal phases must satisfy the chosen heart policy.
 // Session authorizes this opt-in only in ordinary single-player.
-// Optional geometry expansion adds up to two exchanges per selected passing
-// inventory, within the original total cap. Baseline order/slots stay intact;
-// extras share the original state/time limits and use at most four free slots.
+// Optional geometry expansion normally adds up to two exchanges per selected
+// passing inventory. A proven exact-T/Four separator shortage may use the wider
+// allowance, still within six total. Baseline order/slots stay intact; extras
+// share the original state/time limits and use at most four free slots.
+// 5x4 exact T + other-color Four reserves lanes for goal-only and neutral-only
+// takes, and keeps distinct shape layouts within exchange-stage beam lanes.
+// Neither heuristic proves reachability; final replay/all-phase checks decide.
 PHOrbMultiFishingInventory PHOrbPlanMultiFishing(const PHOrbBoard &board, const PHOrbSolveOptions &options,
     const PHOrbAssistRecoveryState *recovery = nullptr,
     unsigned maxExchanges = PHOrbMultiFishingMaxExchanges, unsigned geometryExtraExchanges = 0) noexcept;
@@ -39,6 +43,9 @@ bool PHOrbEvaluateMultiFishing(const PHOrbBoard &board, const PHOrbMultiFishingR
 // This is route verification, not proof of live settling or input permission.
 bool PHOrbEvaluateMultiFishingBoard(const PHOrbBoard &board, unsigned fishCell,
     const PHOrbSolveOptions &options, PHOrbEvaluation &result) noexcept;
+// minimumTakeCountdown > 0 uses the all-phase stable-source wait bound shared
+// with Session. Settling and input margins remain separate; zero retains the
+// legacy full-cycle assumption for offline callers.
 PHOrbTimedFishingReservation PHOrbReserveMultiFishing(const PHOrbBoard &board,
     const PHOrbMultiFishingRoute &route, const PHOrbTimedFishingTiming &timing) noexcept;
 // Time-feasible retained geometry plans reserve one third of the remaining

@@ -67,6 +67,8 @@ r6 待建置來源的 `board.requireSixColorFours` 必須是真正 Boolean，只
 | board | quality、mode、goals、recovery，以及可選 Boolean `thornComboPriority`、`allowPoisonWithHeartFour`；0.5.12另支援 `diagonal`；待建置來源新增 `allowThornsWithHeartMatch` |
 | dungeon / floor | 地下城／子關卡，0 表示不限；不是樓層 wave |
 
+2026-11-28 未建置來源新增可選 `board.minimumTotalCombo`：0–100 整數，缺省／0 關閉；與普通策略 `settings`、頂層 `orbs` 同名。按當前原生隊長、助人、徽章及技能的可證明加減算，換算本盤首消門檻，保留原形狀與較強的實際 Combo／敵人條件。UI 顯示匯入值，品質切換及保存／匯出都保留；詳見 [加 Combo 證明](combo-bonus.md)。固定樓層與活動策略不接受非零值，0.5.63 不能匯入含此欄位的新完整計畫。
+
 `afterMonster: 0` 表示施放後本體不變；變身步驟填預期圖鑑編號。之後若同一位置還有開場技能，`monster` 必須接續變身後編號。
 
 0.5.62 新增開場 Boolean `bindBodySkill: true`。只允許 `source: "body"`、`skill: 0`、`afterMonster: 0`，不能消耗武裝；其他開場步驟仍必須填非零技能 ID。用於新角色確定形態的普通本體技能：先按完整開場核對固定位置、本體、武裝與原生操作窗口，再以新鮮原生表格雙重讀取綁定非零本體 ID，最後送入既有精確 ID／來源施放器。只接受原生與快取階段均為 0、非暫時變身、非進化／循環技能；不從可選診斷資料取得授權，也不改用武裝。0.5.61 不接受此新欄位。

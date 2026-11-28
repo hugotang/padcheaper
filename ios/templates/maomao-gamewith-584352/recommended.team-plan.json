@@ -2,8 +2,8 @@
   "format": "padcheaper-team-plan",
   "schema": 1,
   "target": "jp.gungho.pad-ios-23.6.1-107553",
-  "id": "maomao-gw584352-recommended-r1",
-  "name": "猫猫 × ノスフェラード｜9步開場＋雙階段循環",
+  "id": "maomao-gw584352-recommended-r2",
+  "name": "猫猫 × ノスフェラード｜9步開場＋雙階段循環・總15C",
   "formation": {
     "schema": 1,
     "title": "猫猫 × ノスフェラード｜GameWith 584352",
@@ -539,12 +539,6 @@
         "colors": 4,
         "count": 1,
         "length": 5
-      },
-      {
-        "kind": "combo",
-        "colors": 0,
-        "count": 7,
-        "length": 0
       }
     ],
     "recovery": {
@@ -556,7 +550,8 @@
     "allowPoisonWithHeartFour": false,
     "diagonal": true,
     "assistRecoveryL": true,
-    "ignoreComboAbsorb": false
+    "ignoreComboAbsorb": false,
+    "minimumTotalCombo": 15
   },
   "dungeon": 0,
   "floor": 0,

@@ -30,7 +30,7 @@
 
 - (void)rememberFailedSearch {
     if (![@[@"planning-blocked", @"assist-unavailable", @"enemy-counter-unavailable", @"window-closed",
-        @"unmatchable-recovery-unavailable", @"unmatchable-recovery-bonus-unsupported",
+        @"unmatchable-recovery-unavailable", @"unmatchable-recovery-bonus-unsupported", @"total-combo-unavailable",
         @"insufficient-orbs", @"incompatible-goals", @"goals-unmet", @"unsafe", @"no-route", @"invalid", @"failed",
         @"replay-failed"] containsObject:_searchTrace[@"status"]]) return;
     // Diagnostic evidence only. Later successful searches and config reloads
@@ -60,6 +60,10 @@
     trace[@"colorRecoveryEligibilityReason"] = @(PHOrbColorRecoveryEligibilityReason(_preview.board,colorOptions));
     trace[@"colorRecoveryConfiguredPasses"] = @(colorOptions.recoveryPasses);
     trace[@"baseGoals"] = _goalPlan[@"enemyCounterBaseGoals"] ?: _goalPlan[@"assistRecoveryBaseGoals"] ?: trace[@"goals"];
+    trace[@"totalCombo"] = @{ @"target":_goalPlan[@"totalComboTarget"] ?: @(_minimumTotalCombo),
+        @"minimumActual":_goalPlan[@"totalComboRequired"] ?: @0, @"debit":_goalPlan[@"totalComboDebit"] ?: @0,
+        @"bonusSources":_goalPlan[@"totalComboBonusSources"] ?: @[], @"bonusEvidence":_goalPlan[@"totalComboBonusEvidence"] ?: @{},
+        @"message":_goalPlan[@"totalComboMessage"] ?: @"", @"blocker":_goalPlan[@"totalComboBlocker"] ?: @""};
     trace[@"enemyCountermeasure"] = @{@"comboActive":_goalPlan[@"enemyComboActive"] ?: @NO,
         @"ignoredBySetting":_goalPlan[@"enemyComboIgnored"] ?: @NO,
         @"minimumCombo":_goalPlan[@"enemyComboRequired"] ?: @0,
@@ -142,6 +146,7 @@
             @"spinnerCountdown":@(_preview.spinnerCountdown),
             @"executionLimitMS":@(_fixedGestureMS ? std::min(_fixedGestureMS,unsigned(RouteExecutionLimit(_preview,_route) * 1000)) : unsigned(RouteExecutionLimit(_preview,_route) * 1000))},
         @"search":@{@"quality":_quality, @"elapsedMS":@(_route.elapsedMS), @"budgetMS":@(_solveOptions.milliseconds),
+            @"totalCombo":_searchTrace[@"totalCombo"] ?: @{},
             @"ignoreComboAbsorb":_searchTrace[@"ignoreComboAbsorb"] ?: @NO,
             @"enemyCountermeasure":_searchTrace[@"enemyCountermeasure"] ?: @{},
             @"selectedBudgetMS":_searchTrace[@"selectedBudgetMS"] ?: (id)NSNull.null,
@@ -166,6 +171,17 @@
     NSMutableDictionary *withMechanic = [record mutableCopy];
     withMechanic[@"assistRecovery"] = _assistTrace;
     withMechanic[@"unmatchableRecovery"] = _unmatchableTrace;
+    if (_route.fishingExchangeCount) {
+        const auto timing = MultiFishingTiming(*state);
+        const auto reserved = PHOrbFishingReservation(state->board.spinnerColors,_route.count - 1,
+            _route.fishingExchangeCount,timing);
+        withMechanic[@"fishingTiming"] = @{@"model":@"stable-source-safe-window",
+            @"minimumTakeCountdown":@(timing.minimumTakeCountdown),@"availableFrames":@(timing.remainingFrames),
+            @"waitPerTakeFrames":@(PHOrbFishingWaitUpperFrames(state->board.spinnerColors,timing)),
+            @"reservationKnown":@(reserved.valid),@"requiredFrames":@(reserved.requiredFrames),
+            @"takeWaitFrames":@(reserved.takeWaitFrames),@"moveFrames":@(reserved.moveFrames),
+            @"settleFrames":@(reserved.settleFrames)};
+    }
     if (_auto.active() && _activeProfile[@"fixedPlan"])
         withMechanic[@"fixedPlanBeforeMove"]=FixedEffectTrace(_preview,_fixedStage[@"id"],@"settled-before-search");
     record = [withMechanic copy];
@@ -346,6 +362,12 @@
         @"ruleTiming":@{@"observedTurn":@(_observedTurn), @"profileID":_historyTimingProfile[@"id"] ?: @"",
             @"ruleLastUseTurns":ruleUses, @"groupLastUseTurns":groupUses},
         @"ruleDecisionDetails":decisionDetails, @"decisionPhase":@(_decisionState.phase),
+        @"skillUseHistory":[_skillUseHistory copy],@"requiredSkillStop":_requiredSkillStop ?: @{},
+        @"skillEvidenceContext":@{@"battle":@(_skillEvidenceBattle),@"timingEpoch":@(_skillEvidenceTimingEpoch),
+            @"current":@(_skillEvidenceBound && liveReadable && PHBattleSameIdentity(&_skillEvidenceIdentity,&_live.identity)),
+            @"lastStopMatchesBattle":@(_skillEvidenceBound && liveReadable &&
+                PHBattleSameIdentity(&_skillEvidenceIdentity,&_live.identity) &&
+                [_requiredSkillStop[@"battle"] isEqual:@(_skillEvidenceBattle)])},
         @"executionElapsedMS":@(unsigned(_executionElapsed * 1000)),
         @"executionLimitMS":@(_fixedGestureMS ? std::min(_fixedGestureMS,unsigned(RouteExecutionLimit(_preview,_route) * 1000)) : unsigned(RouteExecutionLimit(_preview,_route) * 1000)),
         @"decisionSkillWindow":@(_decisionState.automation.window), @"decisionSkillBusy":@(_decisionState.automation.busy),
@@ -381,6 +403,7 @@
         @"diagonal":@(_diagonal), @"routeDiagonal":@(_route.diagonal),
         @"assistRecoveryL":@(_assistRecoveryL), @"assistRecoveryTrace":_assistTrace, @"unmatchableRecoveryTrace":_unmatchableTrace,
         @"ignoreComboAbsorb":@(_ignoreComboAbsorb),
+        @"minimumTotalCombo":@(_minimumTotalCombo),
         @"assistRecoveryStatus":_goalPlan[@"assistRecoveryMessage"] ?: @"",
         @"enemyCounterStatus":_goalPlan[@"enemyCounterMessage"] ?: @"",
         @"recovery":_recovery, @"recoveryActive":_goalPlan[@"recoveryActive"] ?: @NO,

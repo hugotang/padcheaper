@@ -1,6 +1,7 @@
 // Single-player Auto: bind, observe, choose, then dispatch on the native frame.
 // Engine arming, source validation and gesture ownership remain explicit.
 - (void)resetRuleTiming {
+    ++_skillEvidenceTimingEpoch;
     _observedTurn = 0;
     _historyPuzzleStarted = false;
     std::fill(std::begin(_ruleLastUseTurns), std::end(_ruleLastUseTurns), 0);
@@ -82,6 +83,7 @@
 - (void)observeRuleHistory:(const PHOrbSnapshot *)state read:(BOOL)read {
     if (!read) { _historyPuzzleStarted = false; return; }
     if (!state->present) {
+        _skillEvidenceBound = false;
         _openingProfile = nil; _openingStep = 0; _openingBoundSkill = 0; _temporaryMask = 0; _openingManual = false;
         _openingInFlight = _openingAcknowledged = _openingStarted = _openingPuzzlePending = false;
         [_openingLog removeAllObjects];
@@ -99,6 +101,7 @@
         _historyPuzzleStarted = false; return;
     }
     if (!_historyBound || !PHBattleSameIdentity(&_historyIdentity, &state->identity)) {
+        [self bindSkillEvidence:state];
         _openingProfile = nil; _openingStep = 0; _openingBoundSkill = 0; _temporaryMask = 0; _openingManual = false;
         _openingInFlight = _openingAcknowledged = _openingStarted = _openingPuzzlePending = false;
         [_openingLog removeAllObjects];
@@ -387,6 +390,7 @@
         [self waitForAutomationBoard]; return;
     }
     if (_phase == PHOrbSessionPhase::SkillWaiting) {
+        [self recordConfirmedRuleSkill];
         ++_auto.skills; _unavailableRules = 0; // Haste may make a formerly unavailable member ready.
         [_unavailableReasons removeAllObjects];
         if (_assistFallbackRules & (1u << _skillRule)) {
@@ -514,6 +518,7 @@
     // had their chance to heal, cleanse or haste, then reevaluate the trigger.
     if (unmetRequired) {
         for (NSUInteger i = 0; i < _skillRules.count; ++i) if (unmetRequired & (1u << i)) {
+            [self recordRequiredSkillStop:i];
             [self queueStop:[NSString stringWithFormat:@"必要規則 %lu 未完成：%@；已停止轉珠",
                 (unsigned long)i + 1, _ruleDecisions[i]]]; return;
         }

@@ -165,6 +165,7 @@ NSString *SolveFailureMessage(PHOrbSolveStatus status, const PHOrbBoard &board,
     if (assistCandidates) message = [@"本次武裝回復 L 多候選搜尋未取得完整路徑；最後候選的結果：\n" stringByAppendingString:message];
     if ([plan[@"enemyComboActive"] boolValue]) message = [message stringByAppendingFormat:@"\n%@",
         plan[@"enemyCounterMessage"] ?: @"本回合另有敵人 Combo 吸收條件。"];
+    if ([plan[@"totalComboMessage"] length]) message = [message stringByAppendingFormat:@"\n%@",plan[@"totalComboMessage"]];
     if ([plan[@"recoveryActive"] boolValue]) message = [message stringByAppendingFormat:@"\n%@", plan[@"recoveryMessage"] ?: @"本回合另有補心條件。"];
     return [message stringByAppendingString:@"\n未開始轉珠；請調整目標、使用對應技能或手動處理。"];
 }
@@ -204,7 +205,7 @@ NSString *MultiFishingFailureMessage(NSString *base, const PHOrbBoard &board,
 
     NSUInteger searched = 0, timeRejected = 0, evaluated = 0, slicesExpired = 0, budgetSkipped = 0;
     NSUInteger geometryRequested = 0, geometrySearched = 0, geometrySelected = 0, geometryTimeRejected = 0;
-    NSUInteger geometryBudgetSkipped = 0;
+    NSUInteger geometryBudgetSkipped = 0, separatorMinimum = 0, separatorRejected = 0;
     BOOL limited = NO, inventoryIncomplete = NO, anyValidInventory = NO, invalid = NO;
     BOOL geometryLimited = NO, geometryTruncated = NO, geometrySlotsFull = NO, retried = NO;
     NSMutableSet *entryCells = [NSMutableSet set];
@@ -231,6 +232,8 @@ NSString *MultiFishingFailureMessage(NSString *base, const PHOrbBoard &board,
             [attempt[@"geometryStateLimitReached"] boolValue];
         geometryTruncated |= [attempt[@"geometrySelectionTruncated"] boolValue];
         geometrySlotsFull |= [attempt[@"geometrySlotLimitReached"] boolValue];
+        separatorMinimum = std::max(separatorMinimum,[attempt[@"separatorMinimumExchanges"] unsignedIntegerValue]);
+        separatorRejected += [attempt[@"separatorPlansRejected"] unsignedIntegerValue];
     }
     // Replace the earlier single-take explanation after multi-take attempts;
     // neither a capped inventory enumeration nor beam failure proves no route.
@@ -244,6 +247,9 @@ NSString *MultiFishingFailureMessage(NSString *base, const PHOrbBoard &board,
     if (slicesExpired) [message appendFormat:@"有 %lu 個方案用完分配的搜尋時間；單一方案逾時並不代表整體無解。",(unsigned long)slicesExpired];
     if (budgetSkipped) [message appendFormat:@"有 %lu 個方案因分配的時間已用盡而略過，沒有進入路徑搜尋。",(unsigned long)budgetSkipped];
     if (inventoryIncomplete) [message appendString:@"候選保留或狀態上限有截斷，並非窮盡所有可能。"];
+    if (separatorMinimum) [message appendFormat:
+        @"為隔開指定形狀，至少需 %lu 次換色；這只是必要下限，不保證有可執行路線。已略過 %lu 個分隔珠不足的方案。",
+        (unsigned long)separatorMinimum,(unsigned long)separatorRejected];
     if (geometryRequested) {
         if (geometrySearched) [message appendFormat:
             @"也搜尋了 %lu 個以額外取色改善珠子位置的方案（比原補珠方案最多多 %lu 次，總取色仍最多 %u 次），未找到完整路徑。",

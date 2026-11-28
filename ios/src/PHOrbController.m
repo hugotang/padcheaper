@@ -842,6 +842,9 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
         }
     }
     if ([state[@"enemyCounterStatus"] length]) [goalLines addObject:state[@"enemyCounterStatus"]];
+    if ([plan[@"totalComboMessage"] length]) [goalLines addObject:plan[@"totalComboMessage"]];
+    else if ([state[@"minimumTotalCombo"] unsignedIntValue]) [goalLines addObject:[NSString stringWithFormat:
+        @"總 Combo 至少 %@（讀盤後核對隊長、徽章及技能加減算）",state[@"minimumTotalCombo"]]];
     if ([plan[@"warning"] length]) [goalLines addObject:plan[@"warning"]];
     else if (leaderMode) [goalLines addObject:@"僅規劃珠型與最低門檻，不代表完整隊長技已發動。"];
     NSString *goalMessage = state[@"goalMessage"];
@@ -1090,7 +1093,7 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
         @"allowThornFishing":state[@"allowThornFishing"] ?: @NO,
         @"allowPoisonWithHeartFour":state[@"allowPoisonWithHeartFour"] ?: @NO,
         @"diagonal":state[@"diagonal"] ?: @NO, @"assistRecoveryL":state[@"assistRecoveryL"] ?: @NO,
-        @"ignoreComboAbsorb":state[@"ignoreComboAbsorb"] ?: @NO};
+        @"ignoreComboAbsorb":state[@"ignoreComboAbsorb"] ?: @NO, @"minimumTotalCombo":state[@"minimumTotalCombo"] ?: @0};
     __weak PHOrbController *weakSelf = self;
     NSDictionary *baseProfiles = state[@"profiles"] ?: PHOrbDefaultProfiles();
     PHOrbProfileEditor *editor = [[PHOrbProfileEditor alloc] initWithLibrary:baseProfiles
@@ -1113,7 +1116,7 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
                 @"allowThornFishing":saved[@"allowThornFishing"] ?: @NO,
                 @"allowPoisonWithHeartFour":saved[@"allowPoisonWithHeartFour"] ?: @NO,
                 @"diagonal":saved[@"diagonal"] ?: @NO, @"assistRecoveryL":saved[@"assistRecoveryL"] ?: @NO,
-                @"ignoreComboAbsorb":saved[@"ignoreComboAbsorb"] ?: @NO});
+                @"ignoreComboAbsorb":saved[@"ignoreComboAbsorb"] ?: @NO, @"minimumTotalCombo":saved[@"minimumTotalCombo"] ?: @0});
             NSString *message = saved[@"profileMessage"];
             const BOOL formationSaved = !selected[@"formation"] ||
                 ([snapshot[@"formationDraft"] isEqual:selected[@"formation"]] &&

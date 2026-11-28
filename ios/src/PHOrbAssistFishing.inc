@@ -2,8 +2,10 @@
 // restricted to their original input contract; native submission is separate.
 #include "PHOrbMultiFishing.h"
 #include "PHOrbMonochromeTemplate.h"
+#include "PHOrbFishingTiming.h"
 namespace {
 using AssistCounts = std::array<uint8_t, PHOrbBasicTypes>;
+#include "PHOrbFishingSeparators.inc"
 bool MultiFishingBoardValid(const PHOrbBoard &board, int fish, bool allowThornFishing = false) {
     if (!PHOrbBoardValid(&board) || fish < 0 || unsigned(fish) >= unsigned(board.width) * board.height ||
         !(board.spinnerMask & (Bits(1) << fish)) || (board.spinnerColors & ~63u) ||
@@ -312,11 +314,20 @@ PHOrbAssistFishingInventory AssistInventoryPlans(const PHOrbBoard &board, const 
 // and its selected order are untouched; geometry consumes leftover slots and
 // states, and never licenses a route on inventory alone.
 void ExtendFishingGeometry(const PHOrbBoard &board, const PHOrbSolveOptions &options, unsigned limit,
-    unsigned extraLimit, PHOrbAssistFishingInventory &out, const std::atomic_bool *cancel = nullptr,
+    unsigned extraLimit, const std::array<unsigned,PHOrbBasicTypes> &separators,
+    PHOrbAssistFishingInventory &out, const std::atomic_bool *cancel = nullptr,
     Clock::time_point deadline = Clock::time_point::max()) {
     out.geometryRequestedExtra = extraLimit;
     if (!extraLimit || !out.valid || !out.count) return;
     const unsigned baselineCount = out.count;
+    Inventory original{};
+    for (unsigned i = 0; i < board.width * board.height; ++i)
+        if (!(board.spinnerMask & (Bits(1) << i))) ++original[board.types[i]];
+    // Existing geometry-only callers still explore at most two extra takes.
+    // The wider allowance is for a proven exact-shape separator shortage.
+    if (!FishingSeparatorDeficit(original,board,unsigned(options.fishCell),separators))
+        extraLimit = std::min(extraLimit,2u);
+    out.geometryRequestedExtra = extraLimit;
     const unsigned slots = std::min(PHOrbMultiFishingMaxGeometryPlans,PHOrbAssistFishingMaxPlans - baselineCount);
     if (!slots) { out.geometrySlotLimitReached = true; return; }
     const unsigned allowance = std::min(PHOrbMultiFishingMaxGeometryStates,
@@ -326,9 +337,7 @@ void ExtendFishingGeometry(const PHOrbBoard &board, const PHOrbSolveOptions &opt
         out.geometryDeadlineReached |= Clock::now() >= deadline;
         return out.geometryDeadlineReached || (cancel && cancel->load(std::memory_order_relaxed));
     };
-    Inventory original{};
-    for (unsigned i = 0; i < board.width * board.height; ++i)
-        if (!(board.spinnerMask & (Bits(1) << i))) ++original[board.types[i]];
+    if (interrupted()) return;
     const auto fixedFor = [&](const PHOrbAssistFishingPlan &plan) {
         auto fixed = original;
         for (unsigned c = 0; c < PHOrbBasicTypes; ++c) fixed[c] = fixed[c] + plan.take[c] - plan.leave[c];
@@ -337,27 +346,33 @@ void ExtendFishingGeometry(const PHOrbBoard &board, const PHOrbSolveOptions &opt
     const auto keyFor = [&](const PHOrbAssistFishingPlan &plan, const Inventory &fixed) {
         return AssistInventoryKey(fixed) | (uint64_t(AssistAllocationKey(plan)) << 36);
     };
-    struct Extension { PHOrbAssistFishingPlan plan; Inventory fixed; };
+    struct Extension { PHOrbAssistFishingPlan plan; Inventory fixed; unsigned seed; };
     std::vector<Extension> pending;
+    std::vector<Context> contexts;
+    std::vector<std::array<unsigned,PHOrbBasicTypes>> requiredBySeed;
     std::unordered_set<uint64_t> visited;
     // Every seed is inserted before its children so a baseline always wins
     // over an identical extension reached from another seed.
     for (unsigned p = 0; p < baselineCount; ++p) {
+        if (interrupted()) return;
         const auto &plan = out.plans[p]; const auto fixed = fixedFor(plan);
-        visited.insert(keyFor(plan,fixed)); pending.push_back({plan,fixed});
-    }
-    std::vector<PHOrbAssistFishingPlan> feasible;
-    for (size_t cursor = 0; cursor < pending.size() && !interrupted(); ++cursor) {
-        const auto parent = pending[cursor];
-        if (parent.plan.geometryExtraExchanges >= extraLimit || parent.plan.exchangeCount >= limit) continue;
-        auto trial = options; trial.goals = parent.plan.goals;
-        const auto context = TimedFishingContext(board,trial,false);
-        unsigned required[PHOrbBasicTypes]{};
+        auto trial = options; trial.goals = plan.goals;
+        contexts.push_back(TimedFishingContext(board,trial,false));
+        std::array<unsigned,PHOrbBasicTypes> required{};
         for (unsigned c = 0; c < PHOrbBasicTypes; ++c) {
             const unsigned shape = PHOrbRequiredShapeOrbs(&trial.goals,c);
             const unsigned supply = MultiMinimumSpinnerSupply(board,unsigned(options.fishCell),c);
             required[c] = shape > supply ? shape - supply : 0;
         }
+        requiredBySeed.push_back(required);
+        visited.insert(keyFor(plan,fixed)); pending.push_back({plan,fixed,p});
+    }
+    std::vector<PHOrbAssistFishingPlan> feasible;
+    for (size_t cursor = 0; cursor < pending.size() && !interrupted(); ++cursor) {
+        const auto parent = pending[cursor];
+        if (parent.plan.geometryExtraExchanges >= extraLimit || parent.plan.exchangeCount >= limit) continue;
+        const auto &context = contexts[parent.seed];
+        const auto &required = requiredBySeed[parent.seed];
         for (unsigned take = 0; take < PHOrbBasicTypes && !interrupted(); ++take) {
             if (!(board.spinnerColors & (1u << take)) || parent.plan.leave[take]) continue;
             for (unsigned leave = 0; leave < PHOrbBasicTypes && !interrupted(); ++leave) {
@@ -372,12 +387,14 @@ void ExtendFishingGeometry(const PHOrbBoard &board, const PHOrbSolveOptions &opt
                 if (out.geometryVisitedStates >= allowance) { out.geometryStateLimitReached = true; continue; }
                 visited.insert(key); ++out.geometryVisitedStates; ++out.visitedStates;
                 unsigned comboUpper = 0;
-                if (AssistInventoryPasses(child.fixed,board,context,unsigned(options.fishCell),comboUpper)) {
+                const unsigned deficit = FishingSeparatorDeficit(child.fixed,board,unsigned(options.fishCell),separators);
+                if (!deficit && AssistInventoryPasses(child.fixed,board,context,unsigned(options.fishCell),comboUpper)) {
                     child.plan.comboUpper = comboUpper; feasible.push_back(child.plan);
                 }
-                // A passing +1 inventory can still be geometrically unusable.
-                // A nonpassing intermediate can also recover at +2.
-                pending.push_back(std::move(child));
+                // Keep deficient intermediate inventories only if the remaining
+                // exchange allowance can still supply their missing separators.
+                if (deficit <= std::min(extraLimit - child.plan.geometryExtraExchanges,limit - child.plan.exchangeCount))
+                    pending.push_back(std::move(child));
             }
         }
     }
@@ -409,17 +426,37 @@ void ExtendFishingGeometry(const PHOrbBoard &board, const PHOrbSolveOptions &opt
         return a.exchangeCount < b.exchangeCount;
     });
     out.geometryFeasiblePlans = unsigned(feasible.size());
-    std::array<std::vector<size_t>,PHOrbMultiFishingMaxGeometryExtra> depths;
-    for (size_t p = 0; p < feasible.size(); ++p) depths[feasible[p].geometryExtraExchanges - 1].push_back(p);
-    // Alternate +1/+2 lanes so a crowd of cheap +1 inventories cannot hide
-    // the two-take layout rescue. With just one slot, prefer +2 if available.
+    const unsigned pairColors = board.width == 5 && !out.plans[0].predictedTurns ? FishingExactPairColors(board,options) : 0;
+    // On a small exact-shape board, more hearts can merge the required Four.
+    // Reserve separate lanes for taking goal colors, only separator colors,
+    // and mixtures. In particular, two neutral takes must not lose their slot
+    // to a one-neutral/one-heart plan solely because hearts are a goal color.
+    std::array<std::array<std::vector<size_t>,3>,PHOrbMultiFishingMaxGeometryExtra> depths;
+    const auto category = [&](const PHOrbAssistFishingPlan &plan) {
+        if (!pairColors) return 0u;
+        unsigned colors = 0;
+        for (unsigned c = 0; c < PHOrbBasicTypes; ++c) if (plan.take[c]) colors |= 1u << c;
+        return !(colors & ~pairColors) ? 0u : !(colors & pairColors) ? 1u : 2u;
+    };
+    for (size_t p = 0; p < feasible.size(); ++p)
+        depths[feasible[p].geometryExtraExchanges - 1][category(feasible[p])].push_back(p);
+    // Retain different useful depths. Proven separator shortages have already
+    // removed impossible inventories; cheap +1 plans cannot hide +3..+6.
     for (size_t row = 0; out.geometrySelectedPlans < slots; ++row) {
         bool added = false;
-        for (unsigned lane = 0; lane < extraLimit && out.geometrySelectedPlans < slots; ++lane) {
-            const unsigned depth = slots == 1 && extraLimit == 2 ? 1 - lane : lane;
-            if (row >= depths[depth].size()) continue;
-            out.plans[out.count++] = feasible[depths[depth][row]]; ++out.geometrySelectedPlans; added = true;
-        }
+        // Goal-only and separator-only lanes alternate by depth first;
+        // mixed inventories use remaining slots. Existing non-pair ordering
+        // and the single-free-slot preference for two takes are unchanged.
+        for (unsigned pass = 0; pass < (pairColors ? 2u : 1u); ++pass)
+            for (unsigned lane = 0; lane < extraLimit && out.geometrySelectedPlans < slots; ++lane) {
+                const unsigned depth = slots == 1 && extraLimit == 2 ? 1 - lane : lane;
+                for (unsigned kind = pass ? 2u : 0u; kind < (pass ? 3u : pairColors ? 2u : 1u) &&
+                    out.geometrySelectedPlans < slots; ++kind) {
+                    if (row >= depths[depth][kind].size()) continue;
+                    out.plans[out.count++] = feasible[depths[depth][kind][row]];
+                    ++out.geometrySelectedPlans; out.geometrySeparatorPlans += kind == 1; added = true;
+                }
+            }
         if (!added) break;
     }
     out.geometrySelectionTruncated = out.geometrySelectedPlans < out.geometryFeasiblePlans;
@@ -429,17 +466,13 @@ void ExtendFishingGeometry(const PHOrbBoard &board, const PHOrbSolveOptions &opt
 }
 bool AssistTimingValid(const PHOrbTimedFishingTiming &timing) {
     return timing.remainingFrames && timing.framesPerMove && timing.settleFramesPerWait &&
-        timing.inputAndCaptureFrames && timing.spinnerPeriodFrames;
+        timing.inputAndCaptureFrames && timing.spinnerPeriodFrames &&
+        timing.minimumTakeCountdown <= timing.spinnerPeriodFrames;
 }
 PHOrbTimedFishingReservation AssistReserve(const PHOrbBoard &board, unsigned moves, unsigned exchanges,
     const PHOrbTimedFishingTiming &timing) {
     if (!AssistTimingValid(timing) || exchanges > PHOrbAssistFishingMaxExchanges) return {};
-    const uint64_t move = uint64_t(moves) * timing.framesPerMove;
-    const uint64_t wait = uint64_t(exchanges) * PHOrbSpinnerVariants(&board) * timing.spinnerPeriodFrames;
-    const uint64_t settle = uint64_t(exchanges + 1) * timing.settleFramesPerWait;
-    const uint64_t required = move + wait + settle + timing.inputAndCaptureFrames;
-    if (required > UINT32_MAX) return {};
-    return {true,required < timing.remainingFrames,uint32_t(move),uint32_t(wait),0,uint32_t(settle),uint32_t(required)};
+    return PHOrbFishingReservation(board.spinnerColors,moves,exchanges,timing);
 }
 bool AssistPlanInventoryValid(const PHOrbBoard &board, const PHOrbAssistFishingRoute &route) {
     unsigned takes = 0, leaves = 0; unsigned fixed[PHOrbBasicTypes]{};
@@ -466,26 +499,46 @@ uint64_t AssistFishingHash(const AssistFishingNode &node, unsigned size) {
     return (key ^ node.entries) * UINT64_C(1099511628211);
 }
 void SelectAssistFishingBeam(std::vector<AssistFishingNode> &next, std::vector<AssistFishingNode> &beam,
-    unsigned limit, unsigned fish, const PHOrbSolveOptions &options) {
+    unsigned limit, unsigned fish, const PHOrbSolveOptions &options, const Context &context, bool shapeDiversity) {
     const size_t keep = std::min(size_t(limit),next.size());
     std::stable_sort(next.begin(),next.end(),[&](const auto &a, const auto &b) {
         return Better(a.drag,b.drag,options.thornComboPriority,options.allowPoisonWithHeartFour,{},false,options.fixedBoard);
     });
     if (keep < 4 || keep == next.size()) { next.resize(keep); beam.swap(next); return; }
     beam.clear(); const size_t elite = keep / 2;
-    for (size_t p = 0; p < elite; ++p) beam.push_back(next[p]);
+    std::vector<bool> selected(shapeDiversity ? next.size() : 0);
+    std::unordered_set<uint64_t> layouts;
+    const auto layoutKey = [&](const AssistFishingNode &node) {
+        return LayoutKey(node.drag,context) * 31 + 2 * node.entries + (node.drag.path[node.drag.length - 1] == fish);
+    };
+    for (size_t p = 0; p < elite; ++p) {
+        beam.push_back(next[p]);
+        if (shapeDiversity) { selected[p] = true; layouts.insert(layoutKey(next[p])); }
+    }
     std::array<std::vector<size_t>,2 * (PHOrbAssistFishingMaxExchanges + 1)> lanes;
     for (size_t p = elite; p < next.size(); ++p) {
         const auto &node = next[p];
         lanes[2 * node.entries + (node.drag.path[node.drag.length - 1] == fish)].push_back(p);
     }
+    std::array<size_t,2 * (PHOrbAssistFishingMaxExchanges + 1)> cursors{};
     for (size_t row = 0; beam.size() < keep; ++row) {
         bool added = false;
-        for (const auto &lane : lanes) if (row < lane.size() && beam.size() < keep) {
-            beam.push_back(next[lane[row]]); added = true;
+        for (size_t l = 0; l < lanes.size() && beam.size() < keep; ++l) {
+            const auto &lane = lanes[l];
+            if (!shapeDiversity) {
+                if (row < lane.size()) { beam.push_back(next[lane[row]]); added = true; }
+                continue;
+            }
+            while (cursors[l] < lane.size()) {
+                const size_t index = lane[cursors[l]++];
+                if (!layouts.insert(layoutKey(next[index])).second) continue;
+                beam.push_back(next[index]); selected[index] = true; added = true; break;
+            }
         }
         if (!added) break;
     }
+    if (shapeDiversity) for (size_t p = elite; p < next.size() && beam.size() < keep; ++p)
+        if (!selected[p]) beam.push_back(next[p]);
 }
 PHOrbAssistFishingRoute AssistRoute(const AssistFishingNode &node, const PHOrbAssistFishingPlan &plan,
     unsigned fish, const PHOrbSolveOptions &options) {
@@ -507,7 +560,9 @@ PHOrbMultiFishingInventory PHOrbPlanMultiFishing(const PHOrbBoard &board, const 
     try {
         const PHOrbAssistRecoveryState ordinary{};
         auto inventory = AssistInventoryPlans(board,options,recovery ? *recovery : ordinary,maxExchanges);
-        ExtendFishingGeometry(board,options,maxExchanges,geometryExtraExchanges,inventory);
+        const auto separators = geometryExtraExchanges ? FishingSeparatorMinimum(board,options) :
+            std::array<unsigned,PHOrbBasicTypes>{};
+        ExtendFishingGeometry(board,options,maxExchanges,geometryExtraExchanges,separators,inventory);
         return inventory;
     }
     catch (...) { return {}; }
@@ -634,12 +689,17 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
             started + std::chrono::milliseconds(std::min(100u,std::max(1u,options.milliseconds / 4))));
         const PHOrbAssistRecoveryState ordinary{};
         out.inventory = AssistInventoryPlans(board,options,recovery ? *recovery : ordinary,maxExchanges,&cancel,inventoryDeadline);
-        ExtendFishingGeometry(board,options,maxExchanges,geometryExtraExchanges,out.inventory,&cancel,inventoryDeadline);
+        const auto separators = FishingSeparatorMinimum(board,options,&cancel,inventoryDeadline);
+        ExtendFishingGeometry(board,options,maxExchanges,geometryExtraExchanges,separators,out.inventory,&cancel,inventoryDeadline);
         if (cancelled()) return PHOrbSolveStatus::Cancelled;
         if (!out.inventory.count || Clock::now() >= searchDeadline) {
             out.searchBudgetExhausted = Clock::now() >= searchDeadline; stamp(); return PHOrbSolveStatus::NoRoute;
         }
         const unsigned size = board.width * board.height, fish = unsigned(options.fishCell);
+        out.shapeDiversity = !recovery && board.width == 5 && FishingExactPairColors(board,options);
+        Inventory original{};
+        for (unsigned i = 0; i < size; ++i) if (!(board.spinnerMask & (Bits(1) << i))) ++original[board.types[i]];
+        out.separatorMinimumExchanges = FishingSeparatorDeficit(original,board,fish,separators);
         Cells initialThorns{};
         for (unsigned i = 0; i < size; ++i)
             initialThorns[i] = board.flags[i] & PHOrbFlagThorn ? board.thornDamage[i] : 0;
@@ -650,12 +710,21 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
         for (unsigned percent = 1; percent < damageTable.size(); ++percent)
             damageTable[percent] = PHOrbThornDamage(percent,t.maximumHP);
         const unsigned baselinePlans = out.inventory.count - out.inventory.geometrySelectedPlans;
-        const auto searchWeights = FishingSearchWeights(out.inventory);
+        auto searchWeights = FishingSearchWeights(out.inventory);
+        std::array<unsigned,PHOrbAssistFishingMaxPlans> planSteps{};
+        std::array<bool,PHOrbAssistFishingMaxPlans> separatorRejected{};
         bool geometryHasTime = false;
-        for (unsigned p = baselinePlans; p < out.inventory.count; ++p) {
-            const unsigned minimumMoves = 2u * out.inventory.plans[p].exchangeCount;
-            geometryHasTime |= minimumMoves <= options.steps &&
-                AssistReserve(board,minimumMoves,out.inventory.plans[p].exchangeCount,timing).fits;
+        for (unsigned p = 0; p < out.inventory.count; ++p) {
+            const auto &plan = out.inventory.plans[p]; auto fixed = original;
+            for (unsigned c = 0; c < PHOrbBasicTypes; ++c) fixed[c] = fixed[c] + plan.take[c] - plan.leave[c];
+            separatorRejected[p] = FishingSeparatorDeficit(fixed,board,fish,separators) != 0;
+            unsigned steps = options.steps;
+            while (steps && !AssistReserve(board,steps,plan.exchangeCount,timing).fits) --steps;
+            if (steps >= std::max(1u,2u * plan.exchangeCount)) planSteps[p] = steps;
+            // Impossible inventories and native-time failures consume no beam
+            // share; deeper useful plans stay within the same total deadline.
+            if (separatorRejected[p] || !planSteps[p]) searchWeights[p] = 0;
+            geometryHasTime |= p >= baselinePlans && searchWeights[p] != 0;
         }
         const auto remainingSearch = searchDeadline - Clock::now();
         // A single fixed boundary reserves one third for retained layout
@@ -676,11 +745,11 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
             }
             const auto &plan = out.inventory.plans[p];
             const bool geometry = plan.geometryExtraExchanges != 0;
+            if (separatorRejected[p]) { ++out.separatorPlansRejected; continue; }
             const auto stageDeadline = geometry ? searchDeadline : baselineDeadline;
             if (now >= stageDeadline) { ++out.plansBudgetSkipped; out.geometryPlansBudgetSkipped += geometry; continue; }
-            unsigned steps = options.steps;
-            while (steps && !AssistReserve(board,steps,plan.exchangeCount,timing).fits) --steps;
-            if (steps < std::max(1u,2u * plan.exchangeCount)) {
+            const unsigned steps = planSteps[p];
+            if (!steps) {
                 ++out.plansTimeRejected; out.geometryPlansTimeRejected += geometry; continue;
             }
             const auto planStart = Clock::now();
@@ -769,7 +838,7 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
                     if (ended || solved) break;
                 }
                 if (!next.empty() && !ended && !solved && depth + 1 < steps)
-                    SelectAssistFishingBeam(next,beam,options.beam,fish,options);
+                    SelectAssistFishingBeam(next,beam,options.beam,fish,options,context,out.shapeDiversity);
                 else break;
             }
         }

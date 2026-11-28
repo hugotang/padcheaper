@@ -61,6 +61,9 @@ struct PHOrbTimedFishingTiming {
     uint32_t remainingFrames = 0, framesPerMove = 0;
     uint32_t settleFramesPerWait = 0, inputAndCaptureFrames = 0;
     uint16_t spinnerPeriodFrames = 0;
+    // Multi-take only: zero retains the legacy full-cycle offline model.
+    // A caller using the tighter wait bound must enforce this live window too.
+    uint16_t minimumTakeCountdown = 0;
 };
 struct PHOrbTimedFishingReservation {
     bool valid = false, fits = false; // fits is never a live execution gate.

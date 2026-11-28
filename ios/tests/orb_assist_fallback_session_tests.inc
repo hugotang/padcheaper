@@ -20,6 +20,10 @@ static void AssistFallbackSessionTests() {
         [session.snapshot[@"ruleDecisionDetails"][0][@"assistFallback"] boolValue] &&
         [session.snapshot[@"ruleDecisionDetails"][0][@"skillStartReason"] containsString:@"61891"],
         "only the actual body starts the shared interval; fallback source remains in diagnostics");
+    NSArray *history = session.snapshot[@"skillUseHistory"];
+    Check(history.count == 2 && [history[0][@"assistFallback"] boolValue] &&
+        [history[0][@"requestedSkill"] isEqual:@64914] && ![history[1][@"assistFallback"] boolValue],
+        "confirmed-use evidence labels assist fallback separately from the requested body and the actual body substitute");
     [session queueStop:@"end assist grouped fallback"];
 
     a[@"group"] = @0; a[@"once"] = @YES;

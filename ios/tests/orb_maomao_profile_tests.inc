@@ -25,6 +25,7 @@ static void MaomaoProfileTests(void) {
             "manual opening handoff has identical first-puzzle timing and an independent profile ID");
         PHOrbGoalSet goals = {0};
         Check(PHOrbReadGoals(profile[@"settings"][@"goals"],&goals) &&
+            goals.count == 4 && [profile[@"settings"][@"minimumTotalCombo"] isEqual:recommended ? @15 : @0] &&
             goals.items[0].kind == PHOrbGoalPureColumn && goals.items[0].colors == 4 &&
             goals.items[1].kind == PHOrbGoalPureColumn && goals.items[1].colors == 16 && goals.items[1].count == 2 &&
             goals.items[2].kind == PHOrbGoalFour && goals.items[2].colors == 32 &&

@@ -216,6 +216,9 @@
         [self.rows addArrangedSubview:[self section:@"目前策略" content:basic key:nil]];
         UIStackView *binding = [UIStackView new];
         UIStackView *details = [UIStackView new];
+        if ([record[@"settings"][@"minimumTotalCombo"] unsignedIntValue]) [details addArrangedSubview:[self label:
+            [NSString stringWithFormat:@"總 Combo 至少 %@；依當前隊長、徽章與技能加減算換算首消門檻。無視 Combo 吸收不會取消此目標。",
+                record[@"settings"][@"minimumTotalCombo"]]]];
         UIStackView *management = [UIStackView new];
         NSMutableArray *numbers = [NSMutableArray array]; BOOL any = NO;
         for (NSNumber *number in record[@"team"]) { [numbers addObject:number.unsignedIntValue ? number.stringValue : @"不限"]; any |= number.unsignedIntValue != 0; }

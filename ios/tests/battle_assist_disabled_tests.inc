@@ -78,11 +78,33 @@ static void TestAssistDisabledProfiles() {
         Fixture f; ConfigureDisabledAssists(f); f.corruptAppliedAssistByte = byte;
         id<PHBattleEngine> engine = PHCreateBattleEngine(); PHBattleState before = f.state(engine);
         PHBattleLoadout loadout = Loadout(); PHBattleMember output = {};
-        Check([engine applyLoadout:&loadout state:&before slot:0 member:&output reason:nullptr] == PHBattleMutationRolledBack,
+        NSString *reason = nil;
+        Check([engine applyLoadout:&loadout state:&before slot:0 member:&output reason:&reason] == PHBattleMutationRolledBack,
               "disabled assists do not exempt meaningful effective descriptor bytes from verification");
+        Check([reason containsString:@"位置 1"] && [reason containsString:@"預期→實際"] &&
+            [reason containsString:@"有效武裝"] && [reason containsString:@"關卡限制 0x08"],
+            "rollback retains the effective descriptor difference and the captured dungeon rule");
         PHBattleState after = f.state(engine);
         Check(PHBattleSameSource(&before.members[0], &after.members[0]) && f.allocated == f.released,
               "invalid effective descriptor restores the original source and releases ownership");
+    }
+    for (unsigned field = 0; field < 7; ++field) {
+        Fixture f;
+        const int bytes[] = {0,3,4,12,16};
+        NSArray<NSString *> *labels = @[@"等級",@"技能等級",@"加值",@"覺醒",@"潛覺",@"培養保留欄位",@"超覺醒／同步覺醒"];
+        f.corruptAppliedLevel = field == 0; f.corruptAppliedSkillLevel = field == 1;
+        if (field >= 2) f.corruptAppliedExtraByte = bytes[field - 2];
+        id<PHBattleEngine> engine = PHCreateBattleEngine(); PHBattleState before = f.state(engine);
+        PHBattleLoadout loadout = Loadout(); loadout.skillLevel = 1;
+        PHBattleMember output = {}; NSString *reason = nil;
+        Check([engine applyLoadout:&loadout state:&before slot:0 member:&output reason:&reason] == PHBattleMutationRolledBack &&
+            [reason containsString:labels[field]] && [reason containsString:@"位置 1"],
+            "each cultivation mismatch is diagnosed before its rejected transaction rolls back");
+        const auto after = f.state(engine);
+        Check(PHBattleSameSource(&before.members[0],&after.members[0]) &&
+            before.members[0].level == after.members[0].level && before.members[0].skillLevel == after.members[0].skillLevel &&
+            !std::memcmp(before.members[0].extra,after.members[0].extra,sizeof(before.members[0].extra)) &&
+            f.allocated == f.released,"diagnostic detail never changes rollback ownership or cultivation restoration");
     }
     {
         Fixture f; f.forceAssistDisabled = true;

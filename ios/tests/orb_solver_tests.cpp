@@ -3,6 +3,7 @@
 #include "PHOrbTimedFishing.h"
 #include "PHOrbAssistFishing.h"
 #include "PHOrbMultiFishing.h"
+#include "PHOrbFishingTiming.h"
 #include "PHOrbSearchAttempt.h"
 #include "PHEnemyActions.h"
 #include "PHEnemySelector.h"
@@ -192,6 +193,9 @@ static void ShapeTests() {
 #include "orb_fishing_geometry_tests.inc"
 #include "orb_thorn_fishing_tests.inc"
 #include "orb_monochrome_template_tests.inc"
+#include "orb_recorded_separator_tests.inc"
+#include "orb_small_pair_fishing_tests.inc"
+#include "orb_fishing_time_bound_tests.inc"
 #include "orb_enemy_combo_solver_tests.inc"
 #include "orb_shape_solver_tests.inc"
 #include "orb_exact_solver_tests.inc"
@@ -235,6 +239,10 @@ int main() {
     FishingGeometryTests();
     ThornFishingTests();
     MonochromeTemplateTests();
+    RecordedSeparatorTests();
+    SmallPairFishingTests();
+    FishingTimeBoundTests();
+    RecordedFourHeartFishingTests();
     EnemyActionModelTests();
     EnemySelectorModelTests();
     EnemyDispatchModelTests();

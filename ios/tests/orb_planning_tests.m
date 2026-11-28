@@ -11,6 +11,7 @@ static NSDictionary *Profile(NSArray *goals) { return @{@"goals":goals, @"warnin
 #include "orb_recovery_planning_tests.inc"
 #include "orb_assist_planning_tests.inc"
 #include "orb_enemy_combo_planning_tests.inc"
+#include "orb_total_combo_planning_tests.inc"
 #include "orb_leader_fixture.h"
 
 static void MultiplayerLeaderPlanningTests(void) {
@@ -168,6 +169,7 @@ int main(void) {
         RecoveryPlanningTests();
         AssistPlanningTests();
         EnemyComboPlanningTests();
+        TotalComboPlanningTests();
         MultiplayerLeaderPlanningTests();
     }
     printf("Orb planning tests: %s\n", failures ? "FAILED" : "passed");
