@@ -3,6 +3,7 @@
 ## 2026-11-29 0.5.71：推進快捷面板、素材保留與延遲抗性，編譯測試中
 
 - 新增兩份0.5.70診斷的固定傷害續開修正：Stage2-10／dungeon3119及Stage3-1／dungeon3120，第5子關卡B5均是第5格已確認施放、wave4→4，第6格充能仍6；後者最新只讀觀察仍有一敵HP27,070,000。舊流程要求每技都換層而提早停止，並非第6格技能未就緒。來源改為確認原生使用記錄、演出完成及穩定一般操作後，同層可接下一個未使用且就緒的本體；保留跨層已用位置，每格最多一次，沒有剩餘技能或身分／隊伍／輸入／使用記錄不符即停，仍不轉珠。詳見 [診斷與修正](../research/stage-breath-followup-20261129.json)。
+- [CI214](https://github.com/hugotang/padcheaper/actions/runs/46238543006)／attempt1在`0304ee3`通過完整非UI、Coral B4／B5各24/24、iPhoneOS編譯／簽章與瀏覽器，scene GUI的8P非同步開技／Stop／續跑及標題可見已通過。僅兩個Stage開關尺寸斷言失敗：實際frame63×28、intrinsic61×28，外框右側比44pt高的排版列多2pt，仍unclipped／ownsHit均true。修正probe改以UIKit alignment rect核對列內排版，保留實際frame完整可見、祖先裁切、點擊歸屬及原生intrinsic／44pt列要求，新增alignment／insets診斷。未跑legacy及重啟，未交付；原始失敗log／4份artifact保存。下一輪同時驗補刀來源與此probe修正。
 - 已撰寫真OrbSession的4次清層→第5技同層→第6技清層案例，以及六格用盡、充能仍就緒也不重複、缺少／多餘記錄、跳層／倒退、冷卻不足／錯技能、手動Stop／觸控／入場／隊員／輸入owner變更、忙碌／改盤／窗口等待與終局停止。尚待包含本次來源的完整CI；CI214來源`0304ee3`不含補刀修正，不能作為最終版本驗證。
 - [CI213](https://github.com/hugotang/padcheaper/actions/runs/46236484167)／attempt1（`0304ee398fc61324d0dab42d766188dd86a8d5db`）Stage原生／Session、其餘原生／Session、求解器基礎及sanitizer通過，但Coral B4普通路徑驗收23/24：0.5.59 fixture的turn12／800ms／trial0於804ms停止，僅五色四消；同fixture後兩次800ms分別785／703ms通過，2000ms三次均通過。求解器及驗收來源相對CI212未改，保留原始失敗與artifact，按同來源／同預算／同門檻重跑完整CI；本次未編譯dylib及未進GUI，不能算通過。
 - 首輪 [CI212](https://github.com/hugotang/padcheaper/actions/runs/46233475710)／attempt1（`297a6fc429f59447127ea2a668542d6f13430e25`）通過完整非UI、sanitizer、iPhoneOS編譯／簽章與瀏覽器；首次scene GUI失敗，未驗legacy／重啟，未交付。原始log與四份artifact ZIP按GitHub digest保存。
