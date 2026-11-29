@@ -1,0 +1,157 @@
+{
+  "version": "0.5.70-orbs",
+  "checkedOn": "2026-11-29",
+  "status": "build-verified-delivered-device-pending",
+  "commit": "7a38f19db91bf6a131466bfbfd0a89d7ea4bc72c",
+  "ci": {
+    "number": 211,
+    "attempt": 1,
+    "url": "https://github.com/hugotang/padcheaper/actions/runs/46226511015",
+    "conclusion": "success",
+    "steps": {
+      "Set up job": "success",
+      "Checkout": "success",
+      "Show iOS SDK toolchain": "success",
+      "Validate target and run protocol tests": "success",
+      "Compile arm64 iPhoneOS dylib": "success",
+      "Record selected UI coverage": "success",
+      "Preserve Coral search acceptance results": "success",
+      "Verify editor save and mobile interactions": "skipped",
+      "Upload editor browser diagnostics": "skipped",
+      "Inspect Mach-O and signature": "success",
+      "Upload dylib and installation notes": "success",
+      "Verify floating GUI in iOS Simulator": "skipped",
+      "Upload GUI probe diagnostics": "skipped",
+      "Build summary": "success",
+      "Post Checkout": "success",
+      "Complete job": "success"
+    },
+    "logSHA256": "dc594bc15611e531c4000e06214326d416b974733eb822f18b8c21ce9f31bcde"
+  },
+  "buildVerified": true,
+  "testSuitesExecuted": true,
+  "delivered": true,
+  "deviceVerified": false,
+  "uiCoverage": {
+    "selected": "none",
+    "stageControls": "skipped",
+    "fullGUIMatrix": "skipped",
+    "editorBrowser": "skipped",
+    "intentionallySkippedSteps": [
+      "Upload GUI probe diagnostics",
+      "Upload editor browser diagnostics",
+      "Verify editor save and mobile interactions",
+      "Verify floating GUI in iOS Simulator"
+    ],
+    "reason": "Only native result presentation, Stage progression state, tests and diagnostics changed; no overlay or browser layout/control changes."
+  },
+  "verifiedArtifacts": [
+    {
+      "name": "PADCheaper-iOS-arm64-211",
+      "id": 15296666646,
+      "createdAt": "2026-11-29T05:14:56Z",
+      "archiveSHA256": "13181d2efe63890d00b68ea8dd7fcf7842adfd6d4efbb9e8b0fdd8024774bbf3",
+      "files": 359,
+      "attempt": 1
+    },
+    {
+      "name": "PADCheaper-Coral-acceptance-211",
+      "id": 15296666637,
+      "createdAt": "2026-11-29T05:14:49Z",
+      "archiveSHA256": "5d6a338444b1b20554b6a789853d08ea4b9a9dc23b3c554c06f8beff769738e4",
+      "files": 4,
+      "attempt": 1
+    }
+  ],
+  "artifact": {
+    "path": "E:\\padcheaper\\build\\verify-0.5.70\\ci211\\artifact",
+    "sha256": "ddc4064c00aeadcfc47d718ed818e3f0be143198bab92c3d1017d0801dcdd1e6",
+    "sizeBytes": 12541232,
+    "architecture": "arm64",
+    "platform": "iPhoneOS",
+    "minimumIOS": "15.0",
+    "signatureVerifiedByCI": true
+  },
+  "stageProgression": {
+    "sessionTestsPassed": true,
+    "nativeMemoryTestsPassed": true,
+    "realOrbSessionBridgePassed": true,
+    "battleEntryReceiptTestsPassed": true,
+    "focusedGUIControls": "skipped",
+    "nativeChallengeTestsPassed": true,
+    "clearTipsNativeTestsPassed": true,
+    "clearTipsSessionTestsPassed": true,
+    "resultAnimationNativeTestsPassed": true,
+    "resultAnimationSessionTestsPassed": true,
+    "rankSkipReceiptTestsPassed": true,
+    "firstAcquisitionTestsPassed": true,
+    "presentationSaleNextClearTestsPassed": true,
+    "singlePlayerOnly": true,
+    "scope": "Stage/normal/technical parent list within same ALL/Stage filter, or one dungeon from subfloor; saved applied teams require exact current entry receipt",
+    "deviceAcceptancePassed": false
+  },
+  "guiReports": {},
+  "historicalCoralOracles": {
+    "macOS-CI": {
+      "B4": {
+        "floor": 4,
+        "routes": 24,
+        "phases": 144,
+        "passed": true,
+        "scope": "legal paths and exact first-removal groups; no damage or native timing",
+        "sha256": "84939b68aef92335dfe0974ffa24966bb77b76d450956568a3b77cc1035f0c21"
+      },
+      "B5": {
+        "floor": 5,
+        "routes": 24,
+        "phases": 144,
+        "passed": true,
+        "scope": "legal paths and exact first-removal groups; no damage or native timing",
+        "sha256": "5f204c7f8280418785c18354f99987e015e8428fda9a5163f8d8ad5bcedcefad"
+      }
+    }
+  },
+  "localTests": {
+    "tests": [
+      {
+        "command": "python ios/tests/release_metadata_tests.py",
+        "tests": 7,
+        "exitCode": 0,
+        "scope": "metadata fixtures only"
+      },
+      {
+        "command": "python ios/tests/package_coverage_tests.py",
+        "tests": 3,
+        "exitCode": 0,
+        "scope": "required gate coverage validation"
+      }
+    ],
+    "staticChecks": "static-results.json",
+    "portableWindowsSuites": "not rerun; full macOS suites required",
+    "deviceVerified": false,
+    "metadataCheckSource": "7a38f19db91bf6a131466bfbfd0a89d7ea4bc72c",
+    "sourceCommit": "7a38f19db91bf6a131466bfbfd0a89d7ea4bc72c",
+    "metadataCheckInputsUnchanged": true
+  },
+  "earlierFailedCI": [],
+  "buildFindings": [],
+  "pendingVerification": [
+    "Device confirm TIPS OK to rank Skip to first acquisition to detail close to optional sale to Next to fresh Clear to next floor, including multiple new drops, native timing and manual Stop",
+    "Device same-filter progression across two dungeons, fresh applied teams and required opening/transform",
+    "Device ordinary/rare first-acquisition and rank Skip receipt timing, native return/result/special reward pages, Stop, stamina and BOX exhaustion, background interruption",
+    "Device skill effects, cooldown/haste, spinner timing, damage, healing, survival and full clear"
+  ],
+  "limitations": [
+    "Synthetic Session/native memory fixtures do not establish successful phone gameplay.",
+    "All browser and GUI tests intentionally skipped because no UI changed; skipped is not passed.",
+    "Known team/profile constraints are checked before entry; actual opening/unchanged slots can still reject after native stamina consumption."
+  ],
+  "delivery": {
+    "directory": "E:\\ipa\\PADCheaper-0.5.70-orbs",
+    "zip": "E:\\ipa\\PADCheaper-0.5.70-orbs.zip",
+    "zipSHA256": "53e39ae8c79746bc83d7afee8579f47d261b9de2b96e9c905db685442b261c01",
+    "packageFileHashesVerified": 374,
+    "zipEntriesVerified": 375,
+    "relativeLinksChecked": 27
+  }
+}

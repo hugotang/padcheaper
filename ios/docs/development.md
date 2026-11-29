@@ -1,5 +1,14 @@
 # 分批開發與待驗證清單
 
+## 2026-11-29 0.5.70：升級 Skip 與首次獲得演出，編譯測試及交付完成
+
+- [CI 211](https://github.com/hugotang/padcheaper/actions/runs/46226511015)、attempt 1 在 `7a38f19db91bf6a131466bfbfd0a89d7ea4bc72c` 通過完整非 UI 原生／Stage／BattleSession／OrbSession、求解器、ASan/UBSan、iPhoneOS arm64編譯及簽章。
+- 新增原生與Session案例已執行通過，涵蓋Skip顯示／按下／放開與原生成功旗標、不重送、一般與稀有演出、兩隻新怪物、展示就緒／關閉、來源／版面／掉落變更、Stop與期限，以及「Skip→首次獲得→出售→Next→Clear→下一關」。原有出售與套隊回歸亦通過。
+- 沒有overlay版面變更，`ui_tests=none`；瀏覽器及全部GUI略過，不列為通過。來源、attempt、artifact建立時間及GitHub ZIP digest一致；111個Stage guard與原始Mach-O一致。
+- 歷史Coral B4／B5本次macOS各24/24，合計48路線／288色相由獨立重播核對通過；共享800ms B5真正Session預覽回歸亦通過。本機7項版本資料及3項打包coverage測試通過，Windows求解器未重跑。
+- 已交付 `E:\ipa\PADCheaper-0.5.70-orbs` 及ZIP，核對374項檔案雜湊、375項ZIP內容及27個當前文件連結。0.5.69交付保持原樣；見 [驗證收據](../research/verification-0.5.70.json)。
+- 手機仍須驗證「TIPS OK→升級 Skip→首次獲得→展示關閉→出售→Next→Clear→下一關」、連續多隻新怪物與手動停止。0.5.69影片／診斷沒有驗證新版手勢、展示關閉或出售成功；自動測試不證明手機原生計時、技能、傷害或通關。
+
 ## 2026-11-29 0.5.70：升級 Skip 與首次獲得演出，編譯測試中
 
 - 使用者明確要求「編譯測試」，本批升為0.5.70-orbs。來源審查後執行完整原生／Stage／BattleSession／OrbSession、求解器、ASan/UBSan、iPhoneOS編譯與簽章。

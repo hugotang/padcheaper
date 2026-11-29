@@ -2,7 +2,7 @@
 
 來源版本與功能描述以 [release.json](release.json) 為準；各版變更、驗證與交付紀錄見 [CHANGELOG](CHANGELOG.md)，待驗證的改動見 [開發紀錄](docs/development.md)。
 
-目前來源 **0.5.70-orbs** 正在編譯測試，補上未通關推進中的升級 Skip 與首次獲得 Monster 演出／展示關閉。對應日服 PAD **23.6.1／107553**、arm64。執行完整非 UI、sanitizer、iPhoneOS編譯／簽章；本次沒有版面變更，瀏覽器與 GUI 略過。手機連續推進仍待驗。見 [推進說明](docs/stage-progression.md)、[開發紀錄](docs/development.md)及 [版本說明](docs/release-0.5.70.md)。
+目前交付 **0.5.70-orbs** 已通過 [CI 211](https://github.com/hugotang/padcheaper/actions/runs/46226511015) 完整非 UI 回歸與iPhoneOS編譯／簽章，補上未通關推進中的升級 Skip 與首次獲得 Monster 演出／展示關閉。對應日服 PAD **23.6.1／107553**、arm64。完整非 UI、sanitizer、iPhoneOS編譯／簽章均通過；本次沒有版面變更，瀏覽器與 GUI 略過。手機連續推進仍待驗。見 [推進說明](docs/stage-progression.md)、[開發紀錄](docs/development.md)及 [版本說明](docs/release-0.5.70.md)。
 
 [未通關推進](docs/stage-progression.md)可從 Stage／普通／技術總清單啟動，完成目前篩選內的未 Clear 地下城；從子關卡清單啟動則只完成該地下城。使用已儲存隊伍時，開啟戰鬥隊員替換及入場自動套隊，每關確認成功後才啟動適用策略與開場。
 

@@ -1,17 +1,17 @@
 {
   "schema": 1,
   "date": "2026-11-29",
-  "status": "build-verification-in-progress",
+  "status": "build-verified-delivered-device-pending",
   "base_release": "0.5.69-orbs",
   "base_commit": "4ccffe3593ad99f6fc06ca7e1ac4481658698111",
   "target_id": "jp.gungho.pad-ios-23.6.1-107553",
   "executable_sha256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
-  "compiled": false,
-  "test_suites_executed": false,
-  "ci_dispatched": false,
-  "packaged": false,
+  "compiled": true,
+  "test_suites_executed": true,
+  "ci_dispatched": true,
+  "packaged": true,
   "device_tested": false,
-  "method": "Read-only IDA decompilation/disassembly, original binary fingerprints, user-provided video frames and selective device diagnostic parsing. No native handler invocation or device input.",
+  "method": "Read-only IDA analysis, original binary fingerprints, user video and diagnostic parsing, followed by exact-source manual CI native/Session/solver regression, sanitizer and iPhoneOS build/signature. No native handler invocation or live device input; browser and GUI intentionally skipped.",
   "user_evidence": {
     "diagnostics": [
       {
@@ -116,7 +116,7 @@
     "Unknown return routes, special acquisition reward menus, short/expanded detail layouts, manual input, Stop, foreground/account/entry/deck changes and missing receipts stop or defer without blind taps."
   ],
   "authored_regressions": {
-    "status": "written-not-executed",
+    "status": "executed-passed",
     "files": [
       "ios/tests/stage_result_animation_native_fixtures.inc",
       "ios/tests/stage_result_animation_session_tests.inc"
@@ -133,10 +133,10 @@
     ]
   },
   "pending_verification": [
-    "Explicitly authorized Stage native and Stage Session suites plus existing native/model/solver/sanitizer regressions",
-    "iPhoneOS arm64 compilation and signature; no overlay layout changes, UI scope none is appropriate",
-    "Device original video path with several rank-ups, ordinary and rare first acquisitions, multiple new drops, optional sale, Next and fresh Clear",
-    "Device Stop/background/manual input, missing receipt and additional reward-menu refusal"
+    "Device confirm TIPS OK to rank Skip to first acquisition to detail close to optional sale to Next to fresh Clear to next floor, including multiple new drops, native timing and manual Stop",
+    "Device same-filter progression across two dungeons, fresh applied teams and required opening/transform",
+    "Device ordinary/rare first-acquisition and rank Skip receipt timing, native return/result/special reward pages, Stop, stamina and BOX exhaustion, background interruption",
+    "Device skill effects, cooldown/haste, spinner timing, damage, healing, survival and full clear"
   ],
   "privacy": "Only necessary state and hashes are retained. Raw private diagnostics and video frames are not copied into source or release artifacts.",
   "static_checks": {
@@ -178,9 +178,39 @@
     "workflow_unchanged": true,
     "authorized_release_version": "0.5.70-orbs"
   },
-  "verification_in_progress": {
+  "verification": {
+    "status": "build-verified-delivered-device-pending",
     "version": "0.5.70-orbs",
+    "commit": "7a38f19db91bf6a131466bfbfd0a89d7ea4bc72c",
+    "ci": {
+      "number": 211,
+      "attempt": 1,
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46226511015",
+      "conclusion": "success",
+      "steps": {
+        "Set up job": "success",
+        "Checkout": "success",
+        "Show iOS SDK toolchain": "success",
+        "Validate target and run protocol tests": "success",
+        "Compile arm64 iPhoneOS dylib": "success",
+        "Record selected UI coverage": "success",
+        "Preserve Coral search acceptance results": "success",
+        "Verify editor save and mobile interactions": "skipped",
+        "Upload editor browser diagnostics": "skipped",
+        "Inspect Mach-O and signature": "success",
+        "Upload dylib and installation notes": "success",
+        "Verify floating GUI in iOS Simulator": "skipped",
+        "Upload GUI probe diagnostics": "skipped",
+        "Build summary": "success",
+        "Post Checkout": "success",
+        "Complete job": "success"
+      },
+      "logSHA256": "dc594bc15611e531c4000e06214326d416b974733eb822f18b8c21ce9f31bcde"
+    },
+    "receipt": "verification-0.5.70.json",
     "ui_scope": "none",
+    "gui": "skipped",
+    "browser": "skipped",
     "device_verified": false
   }
 }
