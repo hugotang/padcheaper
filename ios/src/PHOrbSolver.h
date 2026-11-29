@@ -51,6 +51,10 @@ struct PHOrbSolveOptions {
     // fishColor. fishCell < 0 keeps every spinner cell closed.
     int fishCell = -1;
     unsigned fishColor = 0;
+    // Ordinary explicit goals only: finish on the first safe complete route,
+    // without spending the remaining search on extra Combo. All release
+    // goals/hazards still apply; this is not a globally shortest-path proof.
+    bool stopAtFirstSolution = false;
 };
 
 enum class PHOrbSearchQuality { Fast, Balanced, Thorough };

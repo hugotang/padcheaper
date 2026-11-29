@@ -2,7 +2,9 @@
 
 來源版本與功能描述以 [release.json](release.json) 為準；各版變更、驗證與交付紀錄見 [CHANGELOG](CHANGELOG.md)，待驗證的改動見 [開發紀錄](docs/development.md)。
 
-目前交付 **0.5.71-orbs** 已通過 [CI 216](https://github.com/hugotang/padcheaper/actions/runs/46241968731) 完整編譯測試與四輪GUI：新增浮動推進面板，結算保留進化素材及可堆疊怪物，Stage內建隊伍補六個技能延遲耐性。對應日服 PAD **23.6.1／107553**、arm64。本輪完整非UI、sanitizer、iPhoneOS／簽章、瀏覽器及四輪GUI均通過；手機待驗。見 [版本說明](docs/release-0.5.71.md)及 [開發紀錄](docs/development.md)。
+本次 **0.5.72-orbs正在編譯測試**：內建Stage光L快速搜尋與EXP／稀有蛋長按，詳見 [版本說明](docs/release-0.5.72.md)。Stage5-2-5解吸收冷卻空檔仍待處理，不能當作已修復。
+
+前次交付 **0.5.71-orbs** 已通過 [CI 216](https://github.com/hugotang/padcheaper/actions/runs/46241968731) 完整編譯測試與四輪GUI：新增浮動推進面板，結算保留進化素材及可堆疊怪物，Stage內建隊伍補六個技能延遲耐性。對應日服 PAD **23.6.1／107553**、arm64。本輪完整非UI、sanitizer、iPhoneOS／簽章、瀏覽器及四輪GUI均通過；手機待驗。見 [版本說明](docs/release-0.5.71.md)及 [開發紀錄](docs/development.md)。
 
 [未通關推進](docs/stage-progression.md)可從 Stage／普通／技術總清單啟動，完成目前篩選內的未 Clear 地下城；從子關卡清單啟動則只完成該地下城。使用已儲存隊伍時，開啟戰鬥隊員替換及入場自動套隊，每關確認成功後才啟動適用策略與開場。
 

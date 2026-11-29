@@ -13,7 +13,7 @@
 }
 - (BOOL)startStageBattle:(const PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
     if (!state || [self stageBusy] || !frame.ready || !frame.enabled) return NO;
-    _stageSkillsOnly=false;
+    _stageSkillsOnly=_stageLightQuick=false;
     PHOrbSnapshot live{};
     if (![_engine readAutomation:&live frame:frame reason:reason] || !live.automation.valid ||
         !PHBattleSameIdentity(&state->identity,&live.identity) || !PHOrbCanPreview(&live) ||
@@ -55,7 +55,10 @@
     } @finally { _profileLibrary=saved; }
     // The existing resolver has bound the immutable profile and settings.
     // Saved profile selection and ordinary manual Auto stay unchanged.
-    if (started) _stageSkillsOnly=skillsOnly;
+    if (started) {
+        _stageSkillsOnly=skillsOnly;
+        _stageLightQuick=!skillsOnly && [profile isEqual:PHStageGuideProfile(NO)];
+    }
     return started;
 }
 - (void)stopForLifecycle:(NSString *)reason {
@@ -65,7 +68,7 @@
     // original error; the next native frame will complete the release.
 }
 - (void)queueStop:(NSString *)reason {
-    _stageSkillsOnly=false;
+    _stageSkillsOnly=_stageLightQuick=false;
     const bool wasAutomatic = _auto.active();
     const bool wasEightAutomatic = _auto.eight();
     const bool pendingStart = [self executing] && _awaitingStart && _startSent;
@@ -142,7 +145,7 @@
     [self beginSoloAutomatic];
 }
 - (void)beginSoloAutomatic {
-    _stageSkillsOnly=false;
+    _stageSkillsOnly=_stageLightQuick=false;
     [self cancelWorker];
     _auto.beginSolo(_now); _monitoring = true; _hasStable = _readQueued = false;
     _unavailableRules = 0; [self clearRoute]; _goalPlan = @{};

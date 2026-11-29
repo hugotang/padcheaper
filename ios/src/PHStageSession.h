@@ -25,6 +25,7 @@ typedef struct {
     uint32_t instance;
     uintptr_t actor;
     uint8_t detailPhase;
+    bool revealHoldReady;
 } PHStagePresentation;
 typedef struct {
     uint16_t id, action;
@@ -68,7 +69,8 @@ typedef NS_ENUM(NSInteger, PHStageAction) {
     PHStageSelectFloor, PHStageSelectHelper, PHStageEnter, PHStageResult,
     PHStageSelectDungeon, PHStageReturnDungeons, PHStageClearTips,
     PHStageSaleOpen, PHStageSaleSelect, PHStageSaleConfirm,
-    PHStageRankSkip, PHStageMonsterReveal, PHStageMonsterDismiss
+    PHStageRankSkip, PHStageMonsterReveal, PHStageMonsterDismiss,
+    PHStageRewardHold, PHStageMonsterHold
 };
 typedef NS_ENUM(NSInteger, PHStageActionResult) {
     PHStageActionRejected, PHStageActionDeferred, PHStageActionSent
@@ -78,12 +80,13 @@ typedef NS_ENUM(NSInteger, PHStageActionResult) {
 - (BOOL)read:(PHStageState *)state frame:(PHBattleFrame)frame reason:(NSString **)reason;
 // Opt-in sale basket capture. Ordinary progression never scans BOX for sale.
 - (BOOL)readSale:(PHStageState *)state reason:(NSString **)reason;
-// A Sent result is one tap lease, not a receipt. Deferred may scroll the
-// existing native list; neither result authorizes resending an entry tap.
+// A Sent result is one input lease, not a receipt. Hold actions are bounded to
+// one counting subpage or acquisition actor; other actions are taps. Deferred
+// may scroll the existing native list; neither result authorizes resending an entry tap.
 - (PHStageActionResult)perform:(PHStageAction)action floor:(uint16_t)floor
     expected:(const PHStageState *)state reason:(NSString **)reason;
 // Check real user input every frame, including frames between observations;
-// when a down lease is pending, release only into its still-bound page.
+// continue or release a pending lease only into its still-bound page/actor.
 - (BOOL)continueInput:(PHBattleFrame)frame reason:(NSString **)reason;
 - (BOOL)finishInput:(NSString **)reason;
 - (BOOL)inputStaged;

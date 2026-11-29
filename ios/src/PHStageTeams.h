@@ -4,6 +4,8 @@
 
 // Recipes reviewed against GameWith 549596 and the pinned JP catalog.
 // r2 fills the empty body latent sets with six one-slot skill-delay resists.
+// Light r3 requires cleansing only the attack/recovery colours. Other blocked
+// colours remain native board restrictions, without requiring an idle cleanse.
 // Kept independent of the user's selected formation and saved profile library.
 static inline NSDictionary *PHStageGuideTeam(BOOL breath) {
     const unsigned numbers[6]={12960,10436,12909,831,12930,12930};
@@ -35,7 +37,7 @@ static inline NSDictionary *PHStageGuideProfile(BOOL breath) {
         [rules addObject:PHStageGuideRule(2,10436,38610,@{@"enemy":@"damage_absorb",@"required":@YES,@"group":@2})];
         [rules addObject:PHStageGuideRule(2,10436,38610,@{@"enemy":@"attribute_absorb",@"required":@YES,@"group":@2})];
         [rules addObject:PHStageGuideRule(3,12909,56846,@{@"enemy":@"damage_void",@"required":@YES})];
-        [rules addObject:PHStageGuideRule(3,12909,56846,@{@"obstacle":@"unmatchable",@"required":@YES})];
+        [rules addObject:PHStageGuideRule(3,12909,56846,@{@"obstacle":@"unmatchable",@"unmatchableColors":@40,@"required":@YES})];
         [rules addObject:PHStageGuideRule(1,12960,56814,@{@"status":@"awoken_bind",@"required":@YES,@"group":@3})];
         [rules addObject:PHStageGuideRule(3,12909,56846,@{@"status":@"awoken_bind",@"required":@YES,@"group":@3})];
         [rules addObject:PHStageGuideRule(1,12960,56814,@{})];
@@ -47,7 +49,7 @@ static inline NSDictionary *PHStageGuideProfile(BOOL breath) {
     NSDictionary *settings=PHOrbCanonicalSettings(@{@"quality":@"balanced",@"mode":breath ? @"combo" : @"manual",
         @"goals":breath ? @[] : @[@{@"kind":@"l",@"colors":@8,@"count":@1,@"length":@0}],@"rules":rules});
     if (!settings) return nil;
-    return @{@"id":breath ? @"stage-gw549596-breath-r2" : @"stage-gw549596-light-r2",
+    return @{@"id":breath ? @"stage-gw549596-breath-r2" : @"stage-gw549596-light-r3",
         @"name":formation[@"title"],@"formation":formation,@"team":team,@"dungeon":@0,@"floor":@0,
         @"source":@"https://xn--0ck4aw2h.gamewith.jp/article/show/549596",@"settings":settings,
         @"opening":breath ? @[] : @[@{@"slot":@3,@"source":@"body",@"monster":@12909,@"assist":@0,

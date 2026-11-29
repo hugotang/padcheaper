@@ -14,6 +14,14 @@ namespace {
 struct alignas(8) StageManager : std::array<uint8_t,PHOrbInputBytes> {};
 template<class T> bool Read(uintptr_t p, T &v) { return PHReadMemory(p,&v,sizeof(v)); }
 template<class T> void Store(uint8_t *p, T v) { std::memcpy(p,&v,sizeof(v)); }
+void ClearStageTouches(StageManager &manager) {
+    // Native draws may continue while pointer restoration is retried. Clear
+    // BOTH private banks, including the previous-held latch at frame+219,
+    // so neither stale held nor a derived release reaches a later page.
+    // The native manager's configuration at2664 remains intact.
+    std::fill_n(manager.data(),2664,0);
+    Store<float>(manager.data()+2648,-1); Store<float>(manager.data()+2652,-1);
+}
 struct StageCalls {
     int (*stamina)(uintptr_t,uintptr_t,uintptr_t);
     int (*rectangle)(uintptr_t,uintptr_t,int16_t *,int);
@@ -21,7 +29,15 @@ struct StageCalls {
 };
 #if PH_STAGE_TESTS
 StageCalls StageTestCalls{};
+double StageTestInputTime=0;
 #endif
+double StageInputTime() {
+#if PH_STAGE_TESTS
+    return StageTestInputTime;
+#else
+    return NSProcessInfo.processInfo.systemUptime;
+#endif
+}
 StageCalls Calls(uintptr_t header) {
 #if PH_STAGE_TESTS
     (void)header; return StageTestCalls;
@@ -523,6 +539,8 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     PHStageAction _action;
     float _x, _y;
     bool _staged, _releasePending;
+    double _holdAt;
+    unsigned _holdFrames;
 }
 - (BOOL)inputStaged { return _staged; }
 - (BOOL)read:(PHStageState *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
@@ -536,7 +554,7 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     if (!Capture(fresh,state->frame,reason) || !PHStageSameActionInputs(expected,fresh) || !SaleRead(fresh)) return NO;
     *state=fresh; if (reason) *reason=nil; return YES;
 }
-- (BOOL)stage:(BOOL)begin frame:(PHBattleFrame)frame reason:(NSString **)reason {
+- (BOOL)stage:(BOOL)begin down:(BOOL)down frame:(PHBattleFrame)frame reason:(NSString **)reason {
     PHStageState live{};
     if (reason) *reason=@"原生輸入尚未釋放或操作權限已改變";
     if (_staged || !frame.enabled || ![self read:&live frame:frame reason:reason]) return NO;
@@ -581,8 +599,20 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         if (reason) *reason=@"原生挑戰按鈕的按下／放開狀態不符，已取消本次手勢";
         if (!Read(final.window,tracking) || (begin ? tracking >= 0 : tracking != 16390)) return NO;
     }
-    if ((_action == PHStageResult || PHStagePresentationAction(_action)) &&
+    if ((_action == PHStageResult || PHStageHoldAction(_action) || PHStagePresentationAction(_action)) &&
         (final.resultDungeon != _page.dungeon || final.resultFloor != _actionFloor)) return NO;
+    double holdNow=0;
+    if (PHStageHoldAction(_action)) {
+        uint16_t size[2]{};
+        const bool egg=_action == PHStageMonsterHold;
+        if (!(egg ? PHStageMonsterHoldPage(final) : PHStageRewardHoldPage(final)) || !Viewport(frame.header,size) ||
+            _x != float(size[0])*0.5f || _y != (egg ? float(size[1])*0.5f : float(size[1])-48)) return NO;
+        holdNow=StageInputTime();
+        if (!std::isfinite(holdNow) || (!begin && holdNow < _holdAt)) return NO;
+        // A limit crossed during coordinate revalidation becomes the paired
+        // release, rather than extending the hold or reporting a page fault.
+        if (!begin && (holdNow-_holdAt >= (egg ? 4.0 : 1.25) || _holdFrames >= (egg ? 240u : 90u))) down=NO;
+    }
     if (PHStagePresentationAction(_action)) {
         float point[2]{};
         if (PresentationPoint(final,_action,begin,point) != EntryLayout::Ready || point[0] != _x || point[1] != _y) return NO;
@@ -628,13 +658,18 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         Store<float>(_manager.data()+36,_x); Store<float>(_manager.data()+40,_y);
         Store<float>(_manager.data()+176,_x); Store<float>(_manager.data()+180,_y);
         Store<uint32_t>(_manager.data()+208,4);
+        _holdAt=holdNow; _holdFrames=0;
     }
     Store<float>(_manager.data()+4,raw[0]); Store<float>(_manager.data()+8,raw[1]);
-    _manager[213]=begin; _manager[214]=begin; _manager[215]=!begin; _manager[216]=0; _manager[2640]=begin;
+    _manager[213]=begin; _manager[214]=down; _manager[215]=!down; _manager[216]=0; _manager[2640]=down;
+    // Preserve both touch banks between frames. Native 0x100069D14 calls
+    // 0x10006A124 to derive held duration from the original down timestamp;
+    // no synthetic duration or reward/animation counter is written here.
     _header=frame.header; _real=real; uintptr_t privateManager=reinterpret_cast<uintptr_t>(_manager.data());
     if (reason) *reason=@"無法暫存本次原生輸入手勢";
     if (!PHWriteData(_header+PHBattleInputRVA,&privateManager,sizeof(privateManager))) return NO;
-    _staged=true; _releasePending=begin;
+    _staged=true; _releasePending=down;
+    if (down) ++_holdFrames;
     if (reason) *reason=nil;
     return YES;
 }
@@ -731,6 +766,12 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         if (layout == EntryLayout::Waiting) return PHStageActionDeferred;
         if (layout != EntryLayout::Ready) return PHStageActionRejected;
         _x=point[0]; _y=point[1];
+    } else if (PHStageHoldAction(action)) {
+        uint16_t size[2]{};
+        const bool egg=action == PHStageMonsterHold;
+        if (!(egg ? PHStageMonsterHoldPage(s) : PHStageRewardHoldPage(s)) || s.resultDungeon != s.dungeon || s.resultFloor != floor ||
+            !Viewport(s.frame.header,size)) return PHStageActionRejected;
+        _x=float(size[0])*0.5f; _y=egg ? float(size[1])*0.5f : float(size[1])-48;
     } else if (action == PHStageResult) {
         if (s.phase != 81 || !PHStageResultTap(s.result)) return PHStageActionRejected;
         uint16_t resultDungeon=0, resultFloor=0;
@@ -815,7 +856,7 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         _buttonID=button; _buttonPart=part;
     }
     _page=s;
-    return [self stage:YES frame:s.frame reason:reason] ? PHStageActionSent : PHStageActionRejected;
+    return [self stage:YES down:YES frame:s.frame reason:reason] ? PHStageActionSent : PHStageActionRejected;
 }
 - (BOOL)continueInput:(PHBattleFrame)frame reason:(NSString **)reason {
     PHInputState input{};
@@ -831,9 +872,11 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         // gesture instead of releasing it into the new page.
         _releasePending=false; return YES;
     }
-    if (_action == PHStageMonsterReveal && live.presentation.revealStarted) {
-        // The reveal consumes began immediately and animates within the same
-        // subphase. It has no button tracking/up handler; retire this lease.
+    if ((_action == PHStageMonsterReveal && live.presentation.revealStarted) ||
+        (_action == PHStageMonsterHold && !live.presentation.revealHoldReady)) {
+        // Revealing, or finishing the held cinematic, retires this lease.
+        // A finished cinematic receives its separate began only after a
+        // fresh session observation; never release into that later control.
         // Require the same result identity before treating this as a receipt.
         if (live.resultDungeon != _page.resultDungeon || live.resultFloor != _page.resultFloor ||
             std::memcmp(live.resultEntryHash,_page.resultEntryHash,sizeof(live.resultEntryHash))) return NO;
@@ -845,19 +888,23 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     if (_action == PHStageSelectDungeon && PHStageNextDungeon(live) != _actionFloor) {
         _releasePending=false; return NO;
     }
-    return [self stage:NO frame:frame reason:reason];
+    return [self stage:NO down:PHStageHoldAction(_action) frame:frame reason:reason];
 }
-- (void)cancelInput { _releasePending=false; }
+- (void)cancelInput { _releasePending=false; ClearStageTouches(_manager); }
 - (BOOL)finishInput:(NSString **)reason {
     if (!_staged) return YES;
     uintptr_t current=0;
-    if (!Read(_header+PHBattleInputRVA,current)) return NO;
+    if (!Read(_header+PHBattleInputRVA,current)) {
+        [self cancelInput];
+        if (reason) *reason=@"無法確認原生輸入指標，已清除私有觸控並停止推進";
+        return NO;
+    }
     if (current != reinterpret_cast<uintptr_t>(_manager.data())) {
         _staged=_releasePending=false;
         if (reason) *reason=@"原生輸入管理器已更換，推進已停止"; return NO;
     }
     if (!PHWriteData(_header+PHBattleInputRVA,&_real,sizeof(_real))) {
-        _manager[213]=_manager[214]=0; _manager[215]=1; _manager[2640]=0;
+        [self cancelInput];
         if (reason) *reason=@"等待恢復原生輸入指標，推進已停止"; return NO;
     }
     _staged=false; return YES;

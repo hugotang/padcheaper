@@ -10,7 +10,7 @@ static const uintptr_t Header=reinterpret_cast<uintptr_t>(guest.data()), Menu=re
 static unsigned failures, writes, scrolls, costs;
 static bool failWrite, invisible, changeDeckOnTransform, changeEntryOnTransform, changeTipsOnTransform, changeSaleOnTransform, codeValid=true;
 static bool saleGeometry, changeStageOnTransform, changeSaleTypeOnTransform;
-static uintptr_t unreadableSaleByte;
+static uintptr_t unreadableSaleByte, unreadableInputByte;
 static unsigned presentationChangeOnTransform;
 static void Check(bool condition,const char *why) {
     if (!condition) { ++failures; std::fprintf(stderr,"FAIL: %s\n",why); }
@@ -25,6 +25,7 @@ static bool Mapped(uintptr_t p,size_t length) {
 template<class T> static void Put(uintptr_t p,T value) { std::memcpy(reinterpret_cast<void *>(p),&value,sizeof(value)); }
 BOOL PHReadMemory(uintptr_t p,void *out,size_t length) {
     if (unreadableSaleByte && p <= unreadableSaleByte && unreadableSaleByte-p < length) return NO;
+    if (unreadableInputByte && p <= unreadableInputByte && unreadableInputByte-p < length) return NO;
     if (!Mapped(p,length)) return NO;
     std::memcpy(out,reinterpret_cast<void *>(p),length);
     if (changeDeckOnTransform && p == Header+PHOrbTransformEnabledRVA) {
@@ -51,6 +52,8 @@ BOOL PHReadMemory(uintptr_t p,void *out,size_t length) {
         if (change == 2) Put<uint32_t>(Menu+9964,0x1007);
         if (change == 3) Put<float>(Menu+3035856+620,1);
         if (change == 4) Put<uint8_t>(Header+PHBattleEntryHashRVA,2);
+        if (change == 5) StageTestInputTime=101.25;
+        if (change == 6) Put<uintptr_t>(Header+PHStageRevealOwnerRVA,Objects+8100);
     }
     return YES;
 }
@@ -92,8 +95,9 @@ static void Seed() {
     for (auto *v : {&guest,&menu,&objects,&input}) std::fill(v->begin(),v->end(),0);
     writes=scrolls=costs=0; failWrite=invisible=changeDeckOnTransform=changeEntryOnTransform=changeTipsOnTransform=false; codeValid=true;
     changeSaleOnTransform=saleGeometry=changeStageOnTransform=changeSaleTypeOnTransform=false;
-    unreadableSaleByte=0;
+    unreadableSaleByte=unreadableInputByte=0;
     presentationChangeOnTransform=0;
+    StageTestInputTime=100;
     StageTestCalls={Cost,StageTestRectangle,Scroll};
     const uintptr_t save=Header+PHSaveRVA, parent=save+PHStageParentsOffset;
     Put<uint32_t>(save+PHPlayerIDOffset,42); Put<uint16_t>(save+PHMaxDecksOffset,1);
@@ -134,6 +138,8 @@ static PHStageState ReadPage(id<PHStageEngine> engine) {
 #include "stage_sale_native_fixtures.inc"
 #include "stage_team_native_fixtures.inc"
 #include "stage_result_animation_native_fixtures.inc"
+#include "stage_reward_hold_native_fixtures.inc"
+#include "stage_egg_hold_native_fixtures.inc"
 int main() { @autoreleasepool {
     Seed(); auto engine=PHCreateStageEngine(); PHStageState s=ReadPage(engine); NSString *reason=nil;
     Check(PHStageFloorPage(s) && s.floors[0].stamina==10 && !s.floors[0].cleared && costs==1,
@@ -262,5 +268,8 @@ int main() { @autoreleasepool {
     StageSaleNativeCases();
     StageTeamNativeCases();
     StageResultAnimationNativeCases();
+    StageRewardHoldNativeCases();
+    StageEggHoldNativeCases();
+    std::printf("Stage reward/egg hold native cases exercised: bounded input, readiness, identity, cancellation and restore faults\n");
     std::printf("stage native: %u failures\n",failures); return failures ? 1 : 0;
 } }

@@ -947,6 +947,22 @@
       "length_bytes": 64,
       "bytes_hex": "ff8301d1e923016df85f02a9f65703a9f44f04a9fd7b05a9fd430191f30301aaf40300aa08f845b989ba00b029713e91291d40b91f0900712409437ac0000054",
       "sha256": "142a48ea818d0e15a9a11c609c5b4bac02d270a2a5cf0d21431bfdd9deb46eb3"
+    },
+    {
+      "id": "stage_100069d14",
+      "va": "0x100069d14",
+      "rva": "0x69d14",
+      "length_bytes": 64,
+      "bytes_hex": "ff0302d1e923026dfa6703a9f85f04a9f65705a9f44f06a9fd7b07a9fdc3019142e437940840601ef55201d0b32e44f96842693968462939b40080527ff61739",
+      "sha256": "ac415dc44f97aaff18f0416a79e1d3cafdbad9b3ef8681f9203867f10abd2399"
+    },
+    {
+      "id": "stage_10006a124",
+      "va": "0x10006a124",
+      "rva": "0x6a124",
+      "length_bytes": 64,
+      "bytes_hex": "ffc300d1f44f01a9fd7b02a9fd830091f30300aa017440fd0038611e0040621e00c000bd0084402d020c5c2d0438221e2238231e0488022d8340211e8820201e",
+      "sha256": "2f32dac13711afda4014f25d32dee7f0e150ee5d40df7ea025f5bf4bd4341ddf"
     }
   ]
 }

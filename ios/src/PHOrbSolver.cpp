@@ -1622,6 +1622,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         const bool retain = (context.shapeGoals || context.colorRecovery || comboSearch) && options.backtrackLimit && remainingSteps >= 12;
         const bool ordinary = options.fishCell < 0 && !context.activity.firstWaveOnly &&
             context.fixedBoard.mode == PHOrbFixedBoardMode::Normal;
+        const bool firstSolution = options.stopAtFirstSolution && ordinary && options.goals.count && !attackPrefix;
         const unsigned comboUpper = context.variants > 1 && !ordinary ?
             size / std::max(context.minErase,context.minMatch) : inventory.comboUpper;
         bool stableShapeRecovery = context.variants > 1 && context.shapeGoals > 1;
@@ -1744,6 +1745,16 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                         const bool heartPending = (child.thornContacts && !PHOrbThornRecoverySatisfied(child.score.result,options)) ||
                             (options.allowPoisonWithHeartFour && child.score.result.poisonErased && !child.score.result.heartFours);
                         if (heartPending) child.score.result.hazardsSafe = false;
+                        if (firstSolution && child.score.result.goalsMet && child.score.result.hazardsSafe) {
+                            // Exact goals and release hazards are already checked. Do not
+                            // stretch this solved gesture merely to collect extra Combo.
+                            if (scoring.alternateShapeHints && !canonicalScore) {
+                                child.score = Evaluate(child.cells,context); ++evaluationCache.calls;
+                            }
+                            if (child.score.result.goalsMet && child.score.result.hazardsSafe) {
+                                best = child; found = true; return;
+                            }
+                        }
                         if (!found || Better(child, best, options.thornComboPriority, options.allowPoisonWithHeartFour, options.activity, true, options.fixedBoard)) {
                             if (scoring.alternateShapeHints && !canonicalScore) {
                                 child.score = Evaluate(child.cells,context); ++evaluationCache.calls;
@@ -1950,7 +1961,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         // Keep the selected final ordering and the unchanged survival gates.
         // Skip the duplicate pass if blocked or unaffordable thorns never
         // admitted a contact candidate into any of the preceding beams.
-        if (hadContactCandidates && !starts.front().thornContacts && !timedOut && !cancel.load(std::memory_order_relaxed) && Clock::now() < deadline) {
+        if (!(firstSolution && met()) && hadContactCandidates && !starts.front().thornContacts && !timedOut && !cancel.load(std::memory_order_relaxed) && Clock::now() < deadline) {
             beam = starts;
             search(context, startDepth, PHOrbMaxGoals, deadline, false, true);
         }

@@ -1,12 +1,15 @@
 {
   "schema": 1,
-  "dylib_version": "0.5.71-orbs",
+  "dylib_version": "0.5.72-orbs",
   "minimum_ios": "15.0",
   "architecture": "arm64",
   "platform": "iPhoneOS",
   "signing": "ad-hoc; use the existing Dopamine rootless injection setup, or re-sign in LiveContainer",
   "mode": "diagnostic by default; experimental writes opt in",
   "summary_features": {
+    "Stage 光 L 快速推進": "stage_light_first_solution",
+    "報酬數字長按加速": "stage_reward_hold",
+    "首次稀有蛋長按加速": "stage_egg_hold",
     "推進快捷面板": "stage_quick_panel",
     "保留素材及堆疊掉落": "stage_material_preservation",
     "Stage 延遲抗性": "stage_delay_resistance",
@@ -210,6 +213,9 @@
     "stage_quick_panel": "Dedicated single-player progression panel opened from the floating Stage shortcut or existing settings route. Pinned explicit Start/Stop, independent persisted team/sale switches, collapsed help, fresh read-only scope and prerequisite inspection with return navigation. Start revalidates native state; active progress is visible in the floating status. No automatic start, permission expansion or multiplayer navigation. Device acceptance pending.",
     "stage_material_preservation": "Current-result sale always preserves native evolution type0, native stackable types0/12/14/15 without exclusion flag8, and native stack instance keys. Bound masks are rechecked through down/up and receipts; unknown classification stops. All-kept results continue via Next with no sale submission. Ordinary eligible drops retain the existing sale setting and native locks/prohibitions; no BOX-wide cleanup.",
     "stage_delay_resistance": "Built-in Stage r2 recipes supply six skill delay resistance latents (ID11) to every body, including six Parlan and Droidragon that previously had empty slots. Saved teams/plans remain unchanged; native skill readiness and exact entry receipts remain mandatory. Device resistance and clear unverified.",
-    "stage_breath_followup": "The scoped single-player Stage breath guide continues to the next unused native-ready body after a confirmed, settled same-floor skill receipt. Retains used slots/rules across skill-cleared waves, with at most six bodies once each; no invented orb turn, replay, cooldown write or puzzle fallback. Missing/extra same-floor receipts, invalid wave/mode/team/input, manual interruption and exhausted sources stop. Device B5 follow-up and clear pending."
+    "stage_breath_followup": "The scoped single-player Stage breath guide continues to the next unused native-ready body after a confirmed, settled same-floor skill receipt. Retains used slots/rules across skill-cleared waves, with at most six bodies once each; no invented orb turn, replay, cooldown write or puzzle fallback. Missing/extra same-floor receipts, invalid wave/mode/team/input, manual interruption and exhausted sources stop. Device B5 follow-up and clear pending.",
+    "stage_light_first_solution": "Only the exact built-in scoped single-player Stage light r3 guide stops ordinary search at the first exact safe complete light-L solution when fresh enemy planning requires at most one actual Combo and no spinner/thorn tiles are present. Extra Combo requirements retain ordinary search. Required unmatchable cleansing is limited to light/heart while all native board restrictions, replay, cancellation and gesture-time checks remain. Not exactly one Combo, global shortest-path or damage/survival proof. The two-turn absorb bypass with CD3 can still stop at Stage5-2-5 B4; no cooldown-gap remedy is included. Device validation pending.",
+    "stage_reward_hold": "Single-player current-result counting subpages6/8/9/10 receive one began followed by native held frames, up to1.25s/90frames once per observed page. Native touch duration accelerates counting; no game clock/EXP/rank edits. Entry/input/deck/hash/page/layout are rechecked every frame. Page changes retire the lease; Stop and restore faults clear both private touch banks and the previous-held latch. Existing Skip/sale/Next/fresh-Clear flow and30s page/180s total bounds remain. Device validation pending.",
+    "stage_egg_hold": "Current-result rare-egg cinematic117/1 with bound return87, drop/instance/catalog, actor and singleton owner receives one native hold after positive progress, up to4s/240frames per drop. Completion retires the hold, then native final delay and a separate began acknowledge the reveal before detail dismissal. Ordinary eggs keep the ready tap. No animation-clock/inventory writes or held input into later controls. Native3x progress is static branch evidence, not measured whole-animation speedup. Device validation pending."
   }
 }

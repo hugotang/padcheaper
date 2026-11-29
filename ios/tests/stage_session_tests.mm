@@ -250,6 +250,9 @@ int main() { @autoreleasepool {
     }
     {
         #include "stage_result_animation_session_tests.inc"
+        #include "stage_reward_hold_session_tests.inc"
+        #include "stage_egg_hold_session_tests.inc"
+        std::printf("Stage reward/egg hold session cases exercised: consecutive results, separate acknowledgement, Next/Clear and timeout\n");
     }
     std::printf("stage session: %u failures\n",failures); return failures ? 1 : 0;
 } }

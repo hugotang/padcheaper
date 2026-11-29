@@ -4,6 +4,7 @@
 #import "PHOrbProfiles.h"
 #import "PHOrbEight.h"
 #import "PHOrbSkillWindow.h"
+#import "PHStageTeams.h"
 #include "PHOrbSolver.h"
 #include "PHOrbMultiFishing.h"
 #include "PHOrbFishingTiming.h"
@@ -291,6 +292,7 @@ NSMutableDictionary *SearchAttemptTrace(const PHOrbSolveOptions &options, PHOrbS
         @"budgetMS":@(options.milliseconds), @"elapsedMS":@(route.elapsedMS), @"wallElapsedMS":@(wallElapsedMS),
         @"statisticsAvailable":@(statisticsAvailable), @"deadlineKnown":@(statisticsAvailable),
         @"evaluationBreakdownKnown":@(statisticsAvailable),
+        @"stopAtFirstSolution":@(options.stopAtFirstSolution),
         @"deadline":@(route.deadlineReached), @"evaluated":@(route.evaluated),
         @"evaluationCalls":@(route.evaluationCalls), @"evaluationCacheHits":@(route.evaluationCacheHits),
         @"fishingRequested":@(options.fishCell >= 0), @"fishing":@(route.fishing),
@@ -480,7 +482,7 @@ struct EightPreparationState {
     NSUInteger _skillEvidenceBattle, _skillEvidenceTimingEpoch;
     NSDictionary *_goalPlan, *_recovery;
     NSDictionary *_profileLibrary, *_activeProfile;
-    bool _stageSkillsOnly;
+    bool _stageSkillsOnly, _stageLightQuick;
     NSDictionary *_openingProfile;
     NSDictionary *_fixedProfile, *_fixedStage, *_fixedPending, *_fixedLastStop, *_fixedPreflight;
     NSString *_fixedVariant;
@@ -951,6 +953,21 @@ struct EightPreparationState {
     const double available = TimeAvailable(_live);
     options.goals.comboFirstWave = [_goalPlan[@"enemyComboFirstWave"] boolValue];
     options.goals.bonusFirstWave = [_goalPlan[@"enemyComboBonusFirstWave"] boolValue];
+    // Only the exact built-in Stage light recipe opts into this search. Fresh
+    // enemy planning above retains all absorption/bonus/debit requirements.
+    bool lightOnly = options.goals.count >= 1 && options.goals.count <= 2;
+    unsigned lightGoals = 0;
+    for (unsigned i=0;i<options.goals.count;++i) {
+        const auto &goal=options.goals.items[i];
+        if (goal.kind==PHOrbGoalL && goal.colors==8 && goal.count==1) ++lightGoals;
+        else if (goal.kind!=PHOrbGoalCombo || goal.count!=1) lightOnly=false;
+    }
+    bool thorns=false;
+    for (unsigned i=0;i<unsigned(_preview.board.width)*_preview.board.height;++i)
+        thorns |= (_preview.board.flags[i]&PHOrbFlagThorn)!=0;
+    options.stopAtFirstSolution = _stageLightQuick && _auto.active() && !_auto.eight() &&
+        _preview.enemyCombo.valid && ![_goalPlan[@"enemyComboIgnored"] boolValue] &&
+        lightOnly && lightGoals==1 && !_preview.board.spinnerMask && !thorns;
     if (options.fixedBoard.unmatchableRecoveryColors && options.goals.bonusFirstWave) {
         _solveOptions=options;
         NSMutableDictionary *plan=[_goalPlan mutableCopy]; plan[@"available"]=@NO; _goalPlan=[plan copy];

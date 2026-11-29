@@ -77,6 +77,8 @@
         @"message":_goalPlan[@"enemyCounterMessage"] ?: @"", @"blocker":_goalPlan[@"enemyCounterBlocker"] ?: @"",
         @"stateKnown":@(_preview.enemyCombo.valid), @"survivalKnown":@NO};
     trace[@"stepLimit"] = @(_solveOptions.steps); trace[@"budgetMS"] = @(_solveOptions.milliseconds);
+    trace[@"stageLightSearch"] = @{@"scoped":@(_stageLightQuick),
+        @"stopAtFirstSolution":@(_solveOptions.stopAtFirstSolution)};
     if (_auto.eight()) trace[@"eightPolicy"] = @{@"guideSkills":@(PHOrbEightGuideEnabled(_activeProfile[@"activity"])),
         @"comboPriority":@(_solveOptions.activity.comboPriority),@"firstRemovalOnly":@YES,
         @"leaderAddedCombos":_goalPlan[@"leaderAddedCombos"] ?: @0,@"damageKnown":@NO,
@@ -149,6 +151,7 @@
             @"totalCombo":_searchTrace[@"totalCombo"] ?: @{},
             @"ignoreComboAbsorb":_searchTrace[@"ignoreComboAbsorb"] ?: @NO,
             @"enemyCountermeasure":_searchTrace[@"enemyCountermeasure"] ?: @{},
+            @"stageLightSearch":_searchTrace[@"stageLightSearch"] ?: @{},
             @"selectedBudgetMS":_searchTrace[@"selectedBudgetMS"] ?: (id)NSNull.null,
             @"thornComboPriority":@(_solveOptions.thornComboPriority),
             @"allowThornsWithHeartMatch":@(_solveOptions.allowThornsWithHeartMatch), @"allowThornFishing":@(_solveOptions.allowThornFishing), @"thorns":ThornBudgetTrace(_solveOptions),

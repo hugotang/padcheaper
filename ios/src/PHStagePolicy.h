@@ -24,6 +24,21 @@ static inline bool PHStageRankSkipPhase(uint16_t result) {
     // of the same top-right rectangle (including sale) are separate actions.
     return result == 15 || result == 16 || result == 17 || result == 21 || result == 24;
 }
+static inline bool PHStageRewardHoldPage(const PHStageState &s) {
+    // 0x10045D86C: reward count6, count entrance8, reward count9 and EXP10.
+    // These consume held input without a button/item hit test. Rank Skip,
+    // acquisition details, sale and Next have independent input leases.
+    return s.valid && s.stable && s.scene == 0 && s.phase == 81 && !s.blocked &&
+        (s.result == 6 || s.result == 8 || s.result == 9 || s.result == 10);
+}
+static inline bool PHStageMonsterHoldPage(const PHStageState &s) {
+    const auto &p=s.presentation;
+    return s.valid && s.stable && s.scene == 0 && s.phase == 117 && s.result == 1 && !s.blocked &&
+        p.known && p.returnPhase == 87 && p.actor && p.revealHoldReady && !p.revealStarted;
+}
+static inline bool PHStageHoldAction(PHStageAction action) {
+    return action == PHStageRewardHold || action == PHStageMonsterHold;
+}
 static inline bool PHStagePresentationAction(PHStageAction action) {
     return action == PHStageRankSkip || action == PHStageMonsterReveal || action == PHStageMonsterDismiss;
 }
@@ -79,6 +94,7 @@ static inline bool PHStageSameActionInputs(const PHStageState &a, const PHStageS
         a.presentation.rankSkipVisible != b.presentation.rankSkipVisible ||
         a.presentation.rankSkipDone != b.presentation.rankSkipDone ||
         a.presentation.revealReady != b.presentation.revealReady ||
+        a.presentation.revealHoldReady != b.presentation.revealHoldReady ||
         a.presentation.revealStarted != b.presentation.revealStarted ||
         a.presentation.detailReady != b.presentation.detailReady ||
         a.presentation.detailPhase != b.presentation.detailPhase ||
@@ -143,8 +159,8 @@ static inline unsigned PHStageFloorOrdinal(const PHStageState &s, uint16_t floor
     return 0;
 }
 static inline bool PHStageResultTap(uint16_t subphase) {
-    // Result page branches inspected in native 0x10045D86C. Other animation
-    // states are waited out; sale has its own explicitly enabled transaction.
+    // Result page branches inspected in native 0x10045D86C. Reward counting
+    // has a separate bounded hold; sale has its explicitly enabled transaction.
     switch (subphase) {
         case 16: case 20: case 21: case 24: case 33: case 40: case 85: case 88: return true;
         default: return false;

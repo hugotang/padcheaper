@@ -1,0 +1,349 @@
+{
+  "schema": 1,
+  "date": "2026-11-29",
+  "status": "source-reviewed-unbuilt",
+  "base_release": "0.5.71-orbs",
+  "base_commit": "472043a089c924e9f51007ecf362340a15a3475f",
+  "target_id": "jp.gungho.pad-ios-23.6.1-107553",
+  "executable_sha256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
+  "compiled": false,
+  "test_suites_executed": false,
+  "ci_dispatched": false,
+  "packaged": false,
+  "device_tested": false,
+  "user_evidence": {
+    "attachment": "d2fc9ca7-5c0c-4b21-8e25-176ddbccd133",
+    "sha256": "2ada912f8494eaaf18466b23dfb7ffe1c38085614efb7b2dea70558b3fe592e1",
+    "progression": {
+      "completed": 11,
+      "completedDungeons": 2,
+      "soldDrops": 9,
+      "stageProfile": "stage-gw549596-light-r2",
+      "stageGroup": 4,
+      "stageIndex": 5,
+      "stageOrdinal": 2,
+      "dungeon": 3134,
+      "floor": 2
+    },
+    "stop": {
+      "wave": 2,
+      "profile": "stage-gw549596-light-r2",
+      "rule": 4,
+      "slot": 3,
+      "reason": "任意珠色不可消 · 冷卻尚未完成（充能 2；本體技能 56846／CD 4，武裝技能 0／合計 CD 4；階段 1／0，快取 1／0）",
+      "trigger_unmatchable_colors": 0,
+      "observed_unmatchable_colors": 1,
+      "light_orbs": 11,
+      "charge": 2,
+      "body_skill": 56846,
+      "body_cooldown": 4
+    },
+    "previous_search": {
+      "wave": 1,
+      "elapsed_ms": 37,
+      "path_cells": 25,
+      "swaps": 24,
+      "is_current_stop_search": false
+    },
+    "badge": "User reports manually reselecting the badge fixed the prior opening. This batch does not change native badge selection.",
+    "reward_hold": "User reports long press accelerates the reward EXP number animation. Native input path reviewed; current changes not device-tested.",
+    "egg_hold": "User additionally requested long press acceleration for egg animation; source implementation remains unbuilt and not device-tested."
+  },
+  "changes": {
+    "light_profile": "stage-gw549596-light-r3",
+    "breath_profile": "stage-gw549596-breath-r2",
+    "required_unmatchable_mask": 40,
+    "fast_scope": "Exact full built-in Stage light profile started by the scoped bridge; live enemy evidence; one light L and at most one actual Combo; no spinners or thorn tiles.",
+    "solver": "First exact safe complete candidate stops the ordinary search. Final replay, cancellation, native unmatchable, extra Combo and hazard gates remain. Not exactly-one-Combo or globally shortest-path proof.",
+    "reward_subphases": [
+      6,
+      8,
+      9,
+      10
+    ],
+    "native_phase": 81,
+    "maximum_hold_seconds": 1.25,
+    "maximum_hold_frames": 90,
+    "reward_input": "One began then held frames with original timestamp and retained native banks. Native update computes touch duration; no counter, timer, EXP, rank or inventory edits.",
+    "reward_binding": "Same account, original input owner, deck, result entry/hash, subpage, window and coordinates revalidated before every frame. Page changes discard the old lease without releasing into new UI. Manual touch, Stop, background or faults revoke input.",
+    "repeat_policy": "Once per observed counting subpage; expiry releases on the same subpage and waits without resending. Existing 30s page and 180s result deadlines retained; total deadline checked before held frames.",
+    "diagnostics": [
+      "stageLightSearch",
+      "candidateAttempts[].stopAtFirstSolution",
+      "rewardHeld",
+      "rewardHolds",
+      "heldEggs",
+      "eggHolds",
+      "nativeRevealHoldReady"
+    ],
+    "egg_hold": {
+      "phase": 117,
+      "subphase": 1,
+      "return_phase": 87,
+      "maximum_seconds": 4,
+      "maximum_frames": 240,
+      "scope": "One hold per current-result rare egg after positive native cinematic progress, before final reveal readiness; bound index/instance/catalog/actor and singleton owner.",
+      "completion": "Retire at cinematic completion, wait for native final delay, then send a separate began acknowledgement. Ordinary eggs retain their ready tap.",
+      "native_rate": "Three native progress increments while held versus one ordinarily; not an end-to-end device speedup measurement."
+    },
+    "restore_fault": "Stop and restore read/write failure clear both private touch banks and previous-held latch before any later native draw. The private allocation remains alive for restoration; real input records are unchanged."
+  },
+  "native_analysis": {
+    "method": "Read-only IDA decompilation and byte comparison with original Mach-O; no native handler invocation or database edits.",
+    "functions": [
+      {
+        "va": "0x100069cd0",
+        "rva": "0x69cd0",
+        "end": "0x100069d04",
+        "length_bytes": 52,
+        "sha256": "ae505a9784208aa6b59c12283a7a5c9b310e4b918c1a16ebf97d478de970e419",
+        "guard_hex": "e85201d0082d44f90945a9393f0900f1eb00005400a114910a544339aa00003700200491290500f181ffff5400a11491c0035fd6e85201d0082d44f9004d2939",
+        "guard_sha256": "c0f72a65bb6acdbf1cbf3cb72bd9b5260642dc0a17d5e8df4d6ae7556c2ec8fc"
+      },
+      {
+        "va": "0x100069d14",
+        "rva": "0x69d14",
+        "end": "0x10006a124",
+        "length_bytes": 1040,
+        "sha256": "3ac9ceb6da2f2537f88e575706337e1a789b906b170f813d6e09f37dc8140388",
+        "guard_hex": "ff0302d1e923026dfa6703a9f85f04a9f65705a9f44f06a9fd7b07a9fdc3019142e437940840601ef55201d0b32e44f96842693968462939b40080527ff61739",
+        "guard_sha256": "ac415dc44f97aaff18f0416a79e1d3cafdbad9b3ef8681f9203867f10abd2399"
+      },
+      {
+        "va": "0x10006a124",
+        "rva": "0x6a124",
+        "end": "0x10006a274",
+        "length_bytes": 336,
+        "sha256": "8155bda18f2d955c682bc41f4a42c52c0fb3492752502399ee7a1e5edfcf5d08",
+        "guard_hex": "ffc300d1f44f01a9fd7b02a9fd830091f30300aa017440fd0038611e0040621e00c000bd0084402d020c5c2d0438221e2238231e0488022d8340211e8820201e",
+        "guard_sha256": "2f32dac13711afda4014f25d32dee7f0e150ee5d40df7ea025f5bf4bd4341ddf"
+      },
+      {
+        "va": "0x10045d86c",
+        "rva": "0x45d86c",
+        "end": "0x100463554",
+        "length_bytes": 23784,
+        "sha256": "c47289fc878ff18b87bcf45f0c51cf8eaacac4ce2dde9eecc509368013240e0c",
+        "guard_hex": "ffc303d1ef3b056ded33066deb2b076de923086dfc6f09a9fa670aa9f85f0ba9f6570ca9f44f0da9fd7b0ea9fd830391f40300aaa86500b008b142f9080140f9",
+        "guard_sha256": "3aea66d379e9a974b0c1a111b0570da76b415af463e2956aae2cb98d2c59e05c"
+      }
+    ],
+    "claims": [
+      {
+        "va": "0x100069cd0",
+        "claim": "Returns selected frame touch from manager+1320; source is the current manager pointer."
+      },
+      {
+        "va": "0x100069d14",
+        "claim": "Retains raw/frame banks, derives release from previous held state and invokes 0x10006A124 before copying raw touch to frame bank."
+      },
+      {
+        "va": "0x10006a124",
+        "claim": "Writes touch+192 from CFAbsoluteTime minus touch+232, the original began timestamp."
+      },
+      {
+        "va": "0x10045d86c",
+        "claim": "Phase81 subphases6/9 consume held+214 after duration+192 >=0.25 and set their own fast-count flags/countdowns. Subphase8 consumes held to finish the entrance fade. EXP subphase10 accepts began or held>=0.25; game computes final displayed EXP/rank transition. Rank, monster and sale branches excluded from holds."
+      },
+      {
+        "va": "0x1003de734",
+        "claim": "Rarity>=7 and the native cinematic option forward began/held to 0x1003DE99C. Ordinary eggs use began only after readiness. Native owner and final animation readiness remain required."
+      },
+      {
+        "va": "0x1003de99c",
+        "claim": "During cinematic progress, held adds two 1/30 increments before the normal 1/30 increment. Completion still waits for the native delay; final reveal requires a fresh began."
+      },
+      {
+        "va": "0x10022d040",
+        "claim": "117/1 updates the actor until actor+60>=1, then117/2 destroys it and117/3 opens owned detail. A cinematic hold is never carried into detail."
+      }
+    ],
+    "stage_guard_count": 114,
+    "new_stage_guards": [
+      "0x100069d14",
+      "0x10006a124"
+    ],
+    "all_stage_guards_match_original": true,
+    "four_function_hashes_match_original": true,
+    "egg_functions": [
+      {
+        "va": "0x10022d040",
+        "rva": "0x22d040",
+        "end": "0x10022d31c",
+        "length_bytes": 732,
+        "sha256": "b660846a059dd8bff34a5403cc7695550768c816c7d2d82925e3f4e7939aa5b4",
+        "guard_hex": "fa67bba9f85f01a9f65702a9f44f03a9fd7b04a9fd030191132c40f978964b9168a25d791f0900718c030054480400341f050071800e00541f09007181120054",
+        "guard_sha256": "977ca7c2f9d6f078b80eff251c0593029f67d1796fc1f0e32e45a0436a057681"
+      },
+      {
+        "va": "0x1003de734",
+        "rva": "0x3de734",
+        "end": "0x1003de99c",
+        "length_bytes": 616,
+        "sha256": "8ba419de17ad4416795c21614504e581a95c478f896ee2f61295f8681b8a894f",
+        "guard_hex": "e923bb6df85f01a9f65702a9f44f03a9fd7b04a9fd030191f30300aa140080d2180040f90003148bb432f197945200919f4201f181ffff54680240f90959c139",
+        "guard_sha256": "baa46378b20586687651bc56f287cd450160547e83b7e17cf0cd965d9c90daf3"
+      },
+      {
+        "va": "0x1003de99c",
+        "rva": "0x3de99c",
+        "end": "0x1003deb5c",
+        "length_bytes": 448,
+        "sha256": "6a36bd9e507d36d2ef1cfbea6cb7ebb6bb6c5d98d0188a3a3bf43378e91ce75d",
+        "guard_hex": "e923bb6df85f01a9f65702a9f44f03a9fd7b04a9fd030191f80302aaf50301aaf70300aa47060094f30300aa28060094f60300aa680a40b9090500110a1447b9",
+        "guard_sha256": "4782cf91e93da2fa09655614aa860c90e4ec8db92e77226135f8d9e6b49d279b"
+      },
+      {
+        "va": "0x1003dffb0",
+        "rva": "0x3dffb0",
+        "end": "0x1003e00ec",
+        "length_bytes": 316,
+        "sha256": "0a12543a6599cdd3eccef5f8e051f59ffc0a9a51d4f789d2a663c27f21926907",
+        "guard_hex": "ffc301d1fc6f01a9fa6702a9f85f03a9f65704a9f44f05a9fd7b06a9fd830191f60306aaf30305aaf40304aaf70303aaf80302aaf90301aafa0300aa9b008052",
+        "guard_sha256": "00efbf0b5363af9a1f32f0e72f2135fd6e5bdcfa1a093235bd9647ba4829fbbe"
+      },
+      {
+        "va": "0x1003de6a0",
+        "rva": "0x3de6a0",
+        "end": "0x1003de734",
+        "length_bytes": 148,
+        "sha256": "91684a8c0f20fadae10ec55d36b4a6a0119dbb750f0ad7ebf38149d224e1d7bd",
+        "guard_hex": "e923bd6df44f01a9fd7b02a9fd8300910840201e130040f9a85700d0001949bd0009201e606600bd685ac1391f1d00716b01005461b24079a0bb009000400091",
+        "guard_sha256": "43cd906fb22e9dcf74ae30d6b1366f6c20c3147b4c7d1bdaa573849bf0c61322"
+      },
+      {
+        "va": "0x1003e02dc",
+        "rva": "0x3e02dc",
+        "end": "0x1003e0338",
+        "length_bytes": 92,
+        "sha256": "9d98148f70c7ad33810808d794a2d7a836169a139c6a918bafb5bc3f5eab3772",
+        "guard_hex": "f44fbea9fd7b01a9fd430091c877009008813d9108fddf08c8000036c077009000203c91fd7b41a9f44fc2a8c0035fd6c077009000803d91760d2a9400ffff34",
+        "guard_sha256": "b770f5748a853f302d8803ec85378ce99293d6268d8f8793759c5004d3d048fd"
+      },
+      {
+        "va": "0x1003e00ec",
+        "rva": "0x3e00ec",
+        "end": "0x1003e0158",
+        "length_bytes": 108,
+        "sha256": "ddc0440e6dcfbae02d5984d459ad1798ca7a6737fc917c5d9c5812be56eddcc9",
+        "guard_hex": "f44fbea9fd7b01a9fd430091f40300aa78000094f30300aa5900009454010034007843fd01f846bd02d8307e4228211e2004146e40041c6e08e3805289df8052",
+        "guard_sha256": "8116e1af8f25855fc81d7e1c74e5832899497cf119f93970211da99f16e07da7"
+      },
+      {
+        "va": "0x1003e0158",
+        "rva": "0x3e0158",
+        "end": "0x1003e01b8",
+        "length_bytes": 96,
+        "sha256": "4a5433b228f8495396f963a530a18b0dd1804a4818760a7ddda7023ccd9fd4b2",
+        "guard_hex": "f44fbea9fd7b01a9fd4300915e000094f30300aa1f7c00a9c000805257970294f40300aac0008052549702940840142a68220229c000805250970294f40300aa",
+        "guard_sha256": "895bc8155fbe8011a72fc990822ef06562e8c4a1ae4da7d0db651efcd8fc1bcb"
+      }
+    ],
+    "egg_function_hashes_match_original": true
+  },
+  "static_checks": {
+    "cpp_syntax_only": [
+      "ios/src/PHOrbSolver.cpp",
+      "ios/tests/orb_solver_tests.cpp"
+    ],
+    "stage_target_structure": "generator validated symbols, exact required guard set, hashes and target identity; regenerated ignored header",
+    "python_syntax": "generate_stage.py parsed without running suites",
+    "json": "research and target parsed",
+    "followup_source_review": {
+      "status": "passed",
+      "compilation": false,
+      "test_suites_executed": false,
+      "lexical_is_objective_c_compilation": false,
+      "json_files": [
+        "ios/research/stage-light-result-20261129.json",
+        "ios/targets/stage-23.6.1.json"
+      ],
+      "python_files": [
+        "ios/tools/generate_stage.py"
+      ],
+      "lexical_source_files": [
+        "ios/src/PHOrbAutoLifecycle.inc",
+        "ios/src/PHOrbSession.mm",
+        "ios/src/PHOrbSessionDiagnostics.inc",
+        "ios/src/PHOrbSolver.cpp",
+        "ios/src/PHOrbSolver.h",
+        "ios/src/PHStageNative.mm",
+        "ios/src/PHStagePolicy.h",
+        "ios/src/PHStageResultNative.inc",
+        "ios/src/PHStageSession.h",
+        "ios/src/PHStageSession.mm",
+        "ios/src/PHStageTeams.h",
+        "ios/tests/orb_first_solution_tests.inc",
+        "ios/tests/orb_session_tests.mm",
+        "ios/tests/orb_solver_tests.cpp",
+        "ios/tests/orb_stage_light_session_tests.inc",
+        "ios/tests/stage_egg_hold_native_fixtures.inc",
+        "ios/tests/stage_egg_hold_session_tests.inc",
+        "ios/tests/stage_native_tests.mm",
+        "ios/tests/stage_reward_hold_native_fixtures.inc",
+        "ios/tests/stage_reward_hold_session_tests.inc",
+        "ios/tests/stage_session_tests.mm"
+      ],
+      "document_links": 277,
+      "generated_header_consistent": true,
+      "original_guards_retained": 112,
+      "guards_matched_original_macho": 114,
+      "full_function_hashes_matched": 12,
+      "authored_includes_wired": true,
+      "workflow_dispatch_only": true,
+      "workflow_and_release_version_unchanged": true,
+      "diff_whitespace": true,
+      "build_script_syntax": true,
+      "research_packaging_wired": true
+    }
+  },
+  "authored_not_executed": [
+    "ios/tests/orb_first_solution_tests.inc",
+    "ios/tests/orb_stage_light_session_tests.inc",
+    "ios/tests/stage_reward_hold_native_fixtures.inc",
+    "ios/tests/stage_reward_hold_session_tests.inc",
+    "ios/tests/stage_egg_hold_native_fixtures.inc",
+    "ios/tests/stage_egg_hold_session_tests.inc"
+  ],
+  "pending": [
+    "C++ solver regressions and sanitizer",
+    "OrbSession/Stage native and session suites",
+    "iPhoneOS compilation and signature",
+    "Device: Stage4-5-2 fire unmatchable, actual L route length and duration, high Combo absorption",
+    "Device: EXP hold -> rank Skip -> new monster -> optional sale -> Next -> fresh Clear; Stop/manual touch",
+    "Device: consecutive rare-egg holds -> final acknowledgement -> detail dismissal; ordinary eggs; Stop and pointer-restore failure"
+  ],
+  "limitations": [
+    "Syntax and original-byte checks are not runtime validation.",
+    "No damage or survival guarantee.",
+    "Saved custom/high-stage plans do not inherit built-in fast scope.",
+    "Delivered 0.5.71 and E:/ipa historical artifacts are unchanged."
+  ],
+  "build_milestone": {
+    "version": "0.5.72-orbs",
+    "authorization": "是時候編譯測試還是？",
+    "status": "verification-in-progress",
+    "ui_scope": "none",
+    "device_tested": false
+  },
+  "known_limitations": [
+    {
+      "attachment": "7c35e2fc-8b5a-4729-a91f-0c21180a10e2",
+      "sha256": "1f876d5c4e63f26f575c28666fa3b43cfe355a9aa4e5fe1ccb84dc10910dcc42",
+      "reported_version": "0.5.71-orbs",
+      "stage": "5-2-5",
+      "dungeon": 3141,
+      "floor": 5,
+      "wave": 3,
+      "rule": 2,
+      "slot": 2,
+      "skill": 38610,
+      "charge": 2,
+      "cooldown": 3,
+      "last_use_wave": 1,
+      "bypass_duration_turns": 2,
+      "attribute_absorb_colors_recorded": false,
+      "fixed_in_this_batch": false
+    }
+  ]
+}

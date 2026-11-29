@@ -58,6 +58,13 @@ bool PresentationRead(PHStageState &s) {
                 if (!std::isfinite(duration) || duration < 0 || duration > 120) return false;
                 total+=duration;
             }
+            // 0x1003DE734 forwards held to 0x1003DE99C. The rare
+            // cinematic advances three native increments while held;
+            // its final acknowledgement still needs a fresh began event.
+            // Constructor/reset leaves elapsed0 for ordinary animation, even
+            // for rare cards whose cinematic option is disabled. Require
+            // positive native progress before granting the cinematic hold.
+            p.revealHoldReady=total > 0 && elapsed > 0 && elapsed < total && !started && current == 0 && target == 0;
             readyForTap=total > 0 && elapsed >= total && delay >= wait;
         }
         p.revealReady=readyForTap && !started && current == 0 && target == 0;

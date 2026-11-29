@@ -573,10 +573,12 @@ static void UntilDragging(PHOrbSession *session, FakeOrbEngine *engine) {
 #include "orb_unmatchable_session_tests.inc"
 #include "orb_attack_quality_session_tests.inc"
 #include "orb_stage_start_tests.inc"
+#include "orb_stage_light_session_tests.inc"
 
 int main() {
     @autoreleasepool {
         StageBattleStartTests();
+        StageLightSearchTests();
         FixedSessionTests();
         FixedConstraintDiagnosticSessionTests();
         FixedUnmatchableDiagnosticSessionTests();

@@ -160,6 +160,7 @@ cp ios/research/stage-result-sale-20261129.json ios/research/stage-teams-2026112
 cp ios/research/stage-sale-preservation-20261129.json "$build_dir/research/"
 cp ios/research/stage-breath-followup-20261129.json "$build_dir/research/"
 cp ios/research/stage-result-animations-20261129.json "$build_dir/research/"
+cp ios/research/stage-light-result-20261129.json "$build_dir/research/"
 cp ios/research/address-update-23.6.1.json ios/research/orb-combo-badge-20261115.json "$build_dir/research/"
 cp ios/research/fixed-plan-23.6.1.json ios/research/coral-fixed-variants-20261117.json "$build_dir/research/"
 cp ios/research/coral-b2-unmatchable-20261119.json ios/research/unmatchable-recovery-20261119.json "$build_dir/research/"

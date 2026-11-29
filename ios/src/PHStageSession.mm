@@ -113,6 +113,10 @@ NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, ui
     uint32_t _presentationInstances[PHStageMaxDrops];
     uint16_t _presentationCatalogs[PHStageMaxDrops];
     bool _rankSkipTapped, _rankSkipConfirmed;
+    bool _rewardHeld;
+    NSUInteger _rewardHolds;
+    uint32_t _heldEggs;
+    NSUInteger _eggHolds;
     NSTimeInterval _rankSkipAt;
     uint16_t _dungeonTarget, _listFilter;
     NSUInteger _completed, _taps, _completedDungeons;
@@ -175,6 +179,8 @@ NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, ui
     _resultPhase=_presentationIndex=UINT16_MAX; _presentationDetailPhase=UINT8_MAX;
     _presentationCount=0;
     _revealedDrops=_dismissedDrops=0; _rankSkipTapped=_rankSkipConfirmed=false; _rankSkipAt=0;
+    _rewardHeld=false; _rewardHolds=0;
+    _heldEggs=0; _eggHolds=0;
     std::memset(_presentationInstances,0,sizeof(_presentationInstances));
     std::memset(_presentationCatalogs,0,sizeof(_presentationCatalogs));
     _completed=_taps=_completedDungeons=0;
@@ -380,12 +386,12 @@ NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, ui
         [self transition:_fromDungeons ? Run::Dungeons : Run::Floors message:@"已放開觸控，核對未通關清單"];
         _nextRead = time + 0.20; return;
     }
-    if (![_engine continueInput:frame reason:&reason]) { [self stop:reason ?: @"頁面輸入已取消"]; return; }
-    if (self.inputStaged) return; // The release frame must first run natively.
-    if (time < _nextRead) return;
-    _nextRead = time + 0.20;
     const double limit = _run == Run::Battle ? 1800 : _run == Run::Results ? 180 : 60;
     if (time - _phaseAt > limit) { [self stop:@"等待原生回報逾時，未重送入場或重試關卡"]; return; }
+    if (![_engine continueInput:frame reason:&reason]) { [self stop:reason ?: @"頁面輸入已取消"]; return; }
+    if (self.inputStaged) return; // Held/release frames must first run natively.
+    if (time < _nextRead) return;
+    _nextRead = time + 0.20;
     PHStageState state{};
     if (![_engine read:&state frame:frame reason:&reason]) {
         [self stop:reason ?: @"無法確認原生頁面，推進已停止"]; return;
@@ -544,7 +550,7 @@ NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, ui
                 _presentationDetailPhase != presentation.detailPhase) {
                 _resultPhase=state.phase; _resultPage=state.result; _presentationIndex=index;
                 _presentationDetailPhase=presentation.detailPhase;
-                _resultTapped=false; _pageAt=time;
+                _resultTapped=_rewardHeld=false; _pageAt=time;
             }
             if (time-_pageAt > 30) { [self stop:@"結算頁未繼續，請手動完成；未重複點擊"]; return; }
             if (_rankSkipTapped && !_rankSkipConfirmed) {
@@ -569,8 +575,19 @@ NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, ui
                     [self stop:@"首次獲得的掉落資料已改變，推進已停止"]; return;
                 }
                 _presentationInstances[i]=presentation.instance; _presentationCatalogs[i]=presentation.catalog;
-                if (state.phase != 117 || time-_pageAt < 0.5) return;
+                if (state.phase != 117) return;
                 const uint32_t bit=uint32_t(1)<<i;
+                if (PHStageMonsterHoldPage(state)) {
+                    if (_heldEggs&bit) return;
+                    const auto result=[_engine perform:PHStageMonsterHold floor:_floor expected:&state reason:&reason];
+                    if (result == PHStageActionRejected) { [self stop:reason ?: @"蛋演出的長按條件已改變"]; return; }
+                    if (result == PHStageActionSent) {
+                        _heldEggs|=bit; ++_eggHolds; ++_taps;
+                        [self note:@"已長按加速本場新怪物的蛋演出，等待原生展示就緒"];
+                    }
+                    return;
+                }
+                if (time-_pageAt < 0.5) return;
                 PHStageAction action=PHStageMonsterReveal;
                 if (state.result == 1) {
                     if (presentation.revealStarted) { _revealedDrops|=bit; return; }
@@ -595,6 +612,16 @@ NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, ui
                 if (result == PHStageActionSent) {
                     _rankSkipTapped=true; _rankSkipAt=time; ++_taps;
                     [self note:@"已按升級 Skip，等待遊戲確認；不重送"];
+                }
+                return;
+            }
+            if (PHStageRewardHoldPage(state)) {
+                if (_rewardHeld) return;
+                const auto result=[_engine perform:PHStageRewardHold floor:_floor expected:&state reason:&reason];
+                if (result == PHStageActionRejected) { [self stop:reason ?: @"報酬計數的長按條件已改變"]; return; }
+                if (result == PHStageActionSent) {
+                    _rewardHeld=true; ++_rewardHolds; ++_taps;
+                    [self note:@"已長按加速報酬數字滾動，等待原生畫面繼續"];
                 }
                 return;
             }
@@ -628,6 +655,7 @@ NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, ui
         _resultPhase=_presentationIndex=UINT16_MAX; _presentationDetailPhase=UINT8_MAX;
         _presentationCount=0;
         _revealedDrops=_dismissedDrops=0; _rankSkipTapped=_rankSkipConfirmed=false; _rankSkipAt=0;
+        _rewardHeld=false; _heldEggs=0;
         std::memset(_presentationInstances,0,sizeof(_presentationInstances));
         std::memset(_presentationCatalogs,0,sizeof(_presentationCatalogs));
         if (PHStageNextFloor(state) == 0) { [self completeDungeon:&state]; return; }
@@ -763,9 +791,12 @@ NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, ui
         @"nativeBattleKnown":@(_last.battleKnown),@"nativeBattlePhase":@(_last.battlePhase),@"nativeBattleResult":@(_last.battleResult),
         @"nativeClearTips":@(_last.clearTips),@"clearTipsTapped":@(_clearTipsTapped),
         @"rankSkipTapped":@(_rankSkipTapped),@"rankSkipConfirmed":@(_rankSkipConfirmed),
+        @"rewardHeld":@(_rewardHeld),@"rewardHolds":@(_rewardHolds),
+        @"heldEggs":@(_heldEggs),@"eggHolds":@(_eggHolds),
         @"nativeRankSkipVisible":@(_last.presentation.rankSkipVisible),
         @"nativeRankSkipDone":@(_last.presentation.rankSkipDone),
         @"nativeRevealKnown":@(_last.presentation.known),@"nativeRevealReady":@(_last.presentation.revealReady),
+        @"nativeRevealHoldReady":@(_last.presentation.revealHoldReady),
         @"nativeRevealStarted":@(_last.presentation.revealStarted),@"nativeDetailReady":@(_last.presentation.detailReady),
         @"nativeDetailPhase":@(_last.presentation.detailPhase),@"nativeRevealReturn":@(_last.presentation.returnPhase),
         @"nativeRevealDrop":@(_last.presentation.known ? int(_last.presentation.dropIndex) : -1),
