@@ -1,5 +1,13 @@
 # 分批開發與待驗證清單
 
+## 2026-11-29 0.5.69：Stage 自動選隊與結算出售，編譯測試及交付完成
+
+- [CI 210](https://github.com/hugotang/padcheaper/actions/runs/46219758073)、attempt 1 在 `ecb3ac8e49deea1d9298c756a86a85ceb750b3ea` 通過完整原生／Stage／BattleSession／OrbSession、求解器、ASan/UBSan、iPhoneOS arm64編譯及簽章、編隊瀏覽器及scene／legacy首次啟動與重啟四輪GUI。
+- 新增出售原生／Session、Stage映射與隊伍取消、實際套隊回報、真正OrbSession固定傷害跨層及光L開場案例已執行通過。兩個開關的GUI可達性、保存回報、失敗回復及執行中禁止修改通過；設定序列化另由配置測試覆蓋。
+- 同一來源、attempt、artifact建立時間與GitHub ZIP digest一致；81個Stage guard維持原始Mach-O指紋。歷史Coral B4／B5各24/24、合計48路線／288色相由本次macOS測試及獨立重播通過。
+- 已交付 `E:\ipa\PADCheaper-0.5.69-orbs` 及ZIP，核對502項檔案雜湊、503項ZIP內容及22個當前文件連結。0.5.68交付未改寫；見 [驗證收據](../research/verification-0.5.69.json)。失敗CI與修正另保留於下方建置紀錄及收據。
+- 手機仍須驗證兩關出售／Next／Clear、跨Stage換隊、4-2-5十層、徽章與初始技能充能、原生入場限制及中斷。自動測試不證明手機技能效果、傷害、生存或全關卡通關。
+
 ## 2026-11-29 0.5.69：Stage 自動選隊與結算出售，編譯測試中
 
 - [CI209](https://github.com/hugotang/padcheaper/actions/runs/46219616313) 首輪在新Stage測試編譯時因 `teamConfig` 與既有案例同名而失敗，未產生dylib。已將兩組新include放入各自區塊，避免局部變數外洩；失敗log及原始artifact已保留，待完整重驗。

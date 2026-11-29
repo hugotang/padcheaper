@@ -1,6 +1,6 @@
 # Stage 自動選隊與結算出售
 
-2026-11-29 **0.5.69-orbs 編譯測試中；0.5.68 不含這兩個開關**。手機效果仍待驗證。範圍與證據見 [推進說明](stage-progression.md)、[選隊研究](../research/stage-teams-20261129.json)及 [出售研究](../research/stage-result-sale-20261129.json)。
+2026-11-29 **0.5.69-orbs 已通過 [CI 210](https://github.com/hugotang/padcheaper/actions/runs/46219758073) 完整編譯測試與四輪GUI並交付；0.5.68 不含這兩個開關**。完成證據見 [驗證收據](../research/verification-0.5.69.json)。手機效果仍待驗證。範圍與證據見 [推進說明](stage-progression.md)、[選隊研究](../research/stage-teams-20261129.json)及 [出售研究](../research/stage-result-sale-20261129.json)。
 
 ## 使用方式
 
@@ -45,4 +45,4 @@
 
 無掉落或全部不可出售時直接繼續結算。清單／鎖定改變、超過32列、取消、失敗、逾時或其他視窗均停止；BOX已滿而無法入場時不會去清理舊怪物。即使出售成功，也要回到清單重新讀到 Clear 才會進入下一關。
 
-已撰寫而尚未執行的案例涵蓋 Stage 邊界、原生編號、暫用隊伍及停止、真正 OrbSession 的開場／跨層技能確認、出售選取／堆疊／保護／捲動／成功記錄、兩個開關的儲存與 GUI 可達性。下一次編譯測試應執行完整非 UI 套件、sanitizer、iPhoneOS 編譯／簽章及 GUI；手機需驗證跨兩關及跨 Stage 換隊、徽章／初始技能充能、4-2-5、限制關卡、真實出售及中斷。
+本版已通過的案例涵蓋 Stage 邊界、原生編號、暫用隊伍及停止、真正 OrbSession 的開場／跨層技能確認、出售選取／堆疊／保護／捲動／成功記錄、兩個開關的儲存與 GUI 可達性。完整非 UI 套件、sanitizer、iPhoneOS 編譯／簽章、瀏覽器及四輪 GUI 均通過；手機需驗證跨兩關及跨 Stage 換隊、徽章／初始技能充能、4-2-5、限制關卡、真實出售及中斷。

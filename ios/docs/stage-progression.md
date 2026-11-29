@@ -1,8 +1,8 @@
 # 單人未通關推進
 
-**0.5.69-orbs 編譯測試中：** 2026-11-29 已加入「按 Stage 自動選隊」及「推進時出售本場掉落」兩個預設關閉的開關，詳見 [使用方式、隊伍配方與限制](stage-teams.md)。下列 0.5.68 CI 結果不涵蓋這批來源。
+**目前交付0.5.69-orbs：** [CI 210](https://github.com/hugotang/padcheaper/actions/runs/46219758073)完整非UI、sanitizer、iPhoneOS、瀏覽器及四輪GUI通過並交付，見 [0.5.69收據](../research/verification-0.5.69.json)。 2026-11-29 已加入「按 Stage 自動選隊」及「推進時出售本場掉落」兩個預設關閉的開關，詳見 [使用方式、隊伍配方與限制](stage-teams.md)。下列0.5.68紀錄保留為歷史證據；新開關需0.5.69引擎。
 
-**目前交付 0.5.68-orbs：** [CI 208](https://github.com/hugotang/padcheaper/actions/runs/46171767471)、attempt 1 完整非 UI 回歸及 iPhoneOS 編譯／簽章通過，完成證據見 [0.5.68 收據](../research/verification-0.5.68.json)。 0.5.67 真機已觀察到「挑戰 → 套隊 → Auto → Dungeon CLEAR」，隨後停在戰鬥內 TIPS「OK」。來源已補上這個原生確認，等待動畫後只點一次，再交回既有結算及 Clear 核對；見 [TIPS 研究與待驗](../research/stage-clear-tips-20261129.json)。此修正已隨 0.5.68 編譯測試並交付，沒有 UI 變更而略過網頁與 GUI；手機 TIPS 至下一關完整推進仍待驗證。
+**前版0.5.68-orbs：** [CI 208](https://github.com/hugotang/padcheaper/actions/runs/46171767471)、attempt 1 完整非 UI 回歸及 iPhoneOS 編譯／簽章通過，完成證據見 [0.5.68 收據](../research/verification-0.5.68.json)。 0.5.67 真機已觀察到「挑戰 → 套隊 → Auto → Dungeon CLEAR」，隨後停在戰鬥內 TIPS「OK」。來源已補上這個原生確認，等待動畫後只點一次，再交回既有結算及 Clear 核對；見 [TIPS 研究與待驗](../research/stage-clear-tips-20261129.json)。此修正已隨 0.5.68 編譯測試並交付，沒有 UI 變更而略過網頁與 GUI；手機 TIPS 至下一關完整推進仍待驗證。
 
 前版 **0.5.67-orbs** 已完成潛入確認原生挑戰點擊修正，[CI 206](https://github.com/hugotang/padcheaper/actions/runs/46165823115)、attempt 1 通過完整非 UI 回歸、iPhoneOS 編譯與簽章；本批沒有 UI 變更，網頁與 GUI 略過。完成證據見 [0.5.67 收據](../research/verification-0.5.67.json)，後續0.5.67真機回報已確認挑戰、套隊、Auto及CLEAR；TIPS之後的推進待本版驗證。
 

@@ -1,11 +1,11 @@
 # PADCheaper iOS 版本紀錄
 
-## 0.5.69-orbs（2026-11-29，編譯測試中）
+## 0.5.69-orbs（2026-11-29，完整 CI 通過並交付）
 
 - 新增「按 Stage 自動選隊」及「推進時出售本場掉落」，預設關閉、獨立保存。
 - 至4-2-4使用固定傷害隊，4-2-5至5-10使用光 L 隊；其他 Stage 需指定地城的完整 plan，暫用隊伍與策略依每次入場核對。
 - 本場原生可出售掉落一次提交，精確核對成功後才 Next；鎖定／禁止項目保留，停止與失敗不重送。
-- 正在執行完整非 UI、sanitizer、iPhoneOS、瀏覽器及四輪 GUI；手機待驗。見 [版本說明](docs/release-0.5.69.md)。
+- [CI 210](https://github.com/hugotang/padcheaper/actions/runs/46219758073) 完整非 UI、sanitizer、iPhoneOS、瀏覽器及四輪 GUI 通過並交付；手機待驗。見 [版本說明](docs/release-0.5.69.md)。
 
 ## 0.5.68-orbs（2026-11-29，非 UI CI 通過並交付）
 

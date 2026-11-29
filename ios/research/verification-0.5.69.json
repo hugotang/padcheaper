@@ -1,0 +1,226 @@
+{
+  "version": "0.5.69-orbs",
+  "checkedOn": "2026-11-29",
+  "status": "build-verified-delivered-device-pending",
+  "commit": "ecb3ac8e49deea1d9298c756a86a85ceb750b3ea",
+  "ci": {
+    "number": 210,
+    "attempt": 1,
+    "url": "https://github.com/hugotang/padcheaper/actions/runs/46219758073",
+    "conclusion": "success",
+    "steps": {
+      "Set up job": "success",
+      "Checkout": "success",
+      "Show iOS SDK toolchain": "success",
+      "Validate target and run protocol tests": "success",
+      "Compile arm64 iPhoneOS dylib": "success",
+      "Record selected UI coverage": "success",
+      "Preserve Coral search acceptance results": "success",
+      "Verify editor save and mobile interactions": "success",
+      "Upload editor browser diagnostics": "success",
+      "Inspect Mach-O and signature": "success",
+      "Upload dylib and installation notes": "success",
+      "Verify floating GUI in iOS Simulator": "success",
+      "Upload GUI probe diagnostics": "success",
+      "Build summary": "success",
+      "Post Checkout": "success",
+      "Complete job": "success"
+    },
+    "logSHA256": "a994f4bc7fe5e5d925967a83ced48e85cf3c2f90d5348b26f60b932b79dfe37b"
+  },
+  "buildVerified": true,
+  "testSuitesExecuted": true,
+  "delivered": true,
+  "deviceVerified": false,
+  "uiCoverage": {
+    "selected": "full",
+    "stageControls": "passed",
+    "fullGUIMatrix": "passed",
+    "editorBrowser": "passed",
+    "intentionallySkippedSteps": [],
+    "reason": "New persisted native Stage switches require full UI regression including browser and four native GUI launches."
+  },
+  "verifiedArtifacts": [
+    {
+      "name": "PADCheaper-iOS-arm64-210",
+      "id": 15293654061,
+      "createdAt": "2026-11-29T03:43:33Z",
+      "archiveSHA256": "83ecfa5d8ca846f0b6013a7253e614a66bc9f5810340a7a6b97fd3496eba5847",
+      "files": 357,
+      "attempt": 1
+    },
+    {
+      "name": "PADCheaper-Coral-acceptance-210",
+      "id": 15293657546,
+      "createdAt": "2026-11-29T03:42:40Z",
+      "archiveSHA256": "9afdae83c8d97ea54ea0fc697f03ea4788f7bbae47f4646b14561adbcb428da5",
+      "files": 4,
+      "attempt": 1
+    },
+    {
+      "name": "PADCheaper-GUI-probe-210",
+      "id": 15294835334,
+      "createdAt": "2026-11-29T03:53:45Z",
+      "archiveSHA256": "e906504c58be6f80913a8e3272bfda980cb58efcf638b1a2ca87b7fd975f5699",
+      "files": 110,
+      "attempt": 1
+    },
+    {
+      "name": "PADCheaper-Editor-browser-210",
+      "id": 15294580144,
+      "createdAt": "2026-11-29T03:43:25Z",
+      "archiveSHA256": "aee78f9b4c50975b99efda92479d37bbfcb1ce59c53795c6dbdb3b77808f646c",
+      "files": 18,
+      "attempt": 1
+    }
+  ],
+  "artifact": {
+    "path": "E:\\padcheaper\\build\\verify-0.5.69\\ci210\\artifact",
+    "sha256": "125b261827b0f42afa7372cf18e746a7847399d05bb84f8f009aff05f1ba0f99",
+    "sizeBytes": 12523728,
+    "architecture": "arm64",
+    "platform": "iPhoneOS",
+    "minimumIOS": "15.0",
+    "signatureVerifiedByCI": true
+  },
+  "stageProgression": {
+    "sessionTestsPassed": true,
+    "nativeMemoryTestsPassed": true,
+    "realOrbSessionBridgePassed": true,
+    "battleEntryReceiptTestsPassed": true,
+    "focusedGUIControls": "passed",
+    "singlePlayerOnly": true,
+    "saleNativeAndSessionPassed": true,
+    "teamMappingAndCancellationPassed": true,
+    "lightOpeningReceiptPassed": true,
+    "scope": "Explicit single-player Stage progression with default-off native result sale and scoped automatic teams",
+    "deviceAcceptancePassed": false
+  },
+  "guiReports": {
+    "overlay-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full",
+      "dylibVersion": "0.5.69-orbs",
+      "loaded": true,
+      "overlayVisible": true
+    },
+    "overlay-restart-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full",
+      "dylibVersion": "0.5.69-orbs",
+      "loaded": true,
+      "overlayVisible": true
+    },
+    "legacy-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full",
+      "dylibVersion": "0.5.69-orbs",
+      "loaded": true,
+      "overlayVisible": true
+    },
+    "legacy-restart-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full",
+      "dylibVersion": "0.5.69-orbs",
+      "loaded": true,
+      "overlayVisible": true
+    }
+  },
+  "historicalCoralOracles": {
+    "macOS-CI": {
+      "B4": {
+        "floor": 4,
+        "routes": 24,
+        "phases": 144,
+        "passed": true,
+        "scope": "legal paths and exact first-removal groups; no damage or native timing",
+        "sha256": "279b16db665e8457634a3bade0ce9f3f66e121b347de2795b32d590c7720dd42"
+      },
+      "B5": {
+        "floor": 5,
+        "routes": 24,
+        "phases": 144,
+        "passed": true,
+        "scope": "legal paths and exact first-removal groups; no damage or native timing",
+        "sha256": "b64ad375134d1ecb6a5bf9cbfbd2ed203fecc4424fa759cbc38873991545d4b8"
+      }
+    }
+  },
+  "localTests": {
+    "tests": [
+      {
+        "command": "python ios/tests/release_metadata_tests.py",
+        "tests": 7,
+        "exitCode": 0,
+        "scope": "metadata fixtures only"
+      },
+      {
+        "command": "python ios/tests/package_coverage_tests.py",
+        "tests": 3,
+        "exitCode": 0,
+        "scope": "required gate coverage validation"
+      }
+    ],
+    "staticChecks": "static-results.json",
+    "portableWindowsSuites": "not rerun; full macOS suites required",
+    "deviceVerified": false,
+    "sourceCommit": "ecb3ac8e49deea1d9298c756a86a85ceb750b3ea",
+    "metadataCheckSource": "c0fbe9a51c9b29c2de38300fe4f125b373ebc16f",
+    "metadataCheckInputsUnchanged": true
+  },
+  "earlierFailedCI": [
+    {
+      "number": 209,
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46219616313",
+      "attempt": 1,
+      "commit": "c0fbe9a51c9b29c2de38300fe4f125b373ebc16f",
+      "conclusion": "failure",
+      "log": "ci209-attempt1-failed.log",
+      "artifacts": 1
+    }
+  ],
+  "buildFindings": [
+    {
+      "ci": 209,
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46219616313",
+      "source": "c0fbe9a51c9b29c2de38300fe4f125b373ebc16f",
+      "classification": "fixture-compilation",
+      "finding": "New include shared the main scope with an existing teamConfig variable.",
+      "fix": "Place the sale and team fixture includes in independent local blocks.",
+      "full_ci_retest": {
+        "number": 210,
+        "url": "https://github.com/hugotang/padcheaper/actions/runs/46219758073",
+        "attempt": 1,
+        "conclusion": "success",
+        "commit": "ecb3ac8e49deea1d9298c756a86a85ceb750b3ea"
+      }
+    }
+  ],
+  "pendingVerification": [
+    "Device two consecutive result sales, exact native receipts and Next/Clear refresh",
+    "Device Stage transitions and 4-2-5 ten-wave light-L entry, badge and initial skill charge",
+    "Device native entry restrictions, helpers, Stop during pending entry/sale and interrupted app lifecycle",
+    "Device skill effects, cooldown/haste, spinner timing, damage, healing, survival and full clear"
+  ],
+  "limitations": [
+    "Synthetic Session/native memory fixtures and simulator GUI do not establish successful phone gameplay.",
+    "GUI persistence acknowledgements use the real controller with a fixture snapshot; configuration serialization is tested separately.",
+    "Native entry restrictions still apply; actual opening can reject after native stamina consumption."
+  ],
+  "delivery": {
+    "directory": "E:\\ipa\\PADCheaper-0.5.69-orbs",
+    "zip": "E:\\ipa\\PADCheaper-0.5.69-orbs.zip",
+    "zipSHA256": "cc54d867eaa0daf8234116e79d1b2a196de65f8b5e65364466ae1e16bd3fcae4",
+    "packageFileHashesVerified": 502,
+    "zipEntriesVerified": 503,
+    "relativeLinksChecked": 22
+  }
+}

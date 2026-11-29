@@ -1,18 +1,18 @@
 {
   "schema": 1,
   "date": "2026-11-29",
-  "status": "build-verification-in-progress",
+  "status": "build-verified-delivered-device-pending",
   "base_commit": "42234209df0160c23e5ad84f1d3766d284b599c9",
   "base_release": "0.5.68-orbs",
   "target_id": "jp.gungho.pad-ios-23.6.1-107553",
   "executable_sha256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
-  "compiled": false,
-  "test_suites_executed": false,
-  "ci_dispatched": false,
-  "packaged": false,
+  "compiled": true,
+  "test_suites_executed": true,
+  "ci_dispatched": true,
+  "packaged": true,
   "device_tested": false,
   "request": "One persisted switch sells all native-eligible drops from the just-completed dungeon during explicit single-player progression. Default off.",
-  "method": "Read-only IDA analysis, source review and static checks; no live sales, device inputs, account mutations or test suite execution.",
+  "method": "Read-only native analysis and static source review, followed by exact-source manual CI regression, iPhoneOS build/signature, browser and four simulator GUI launches. No live game sales or device account mutations.",
   "native_evidence": [
     {
       "va": "0x10045d86c",
@@ -51,15 +51,6 @@
     "completion": "Exact native sold bits, then Next, then a fresh Clear read",
     "scope": "Current explicit single-player Auto progression entry only"
   },
-  "authored_unrun_cases": [
-    "native open/select/confirm paired input; exact callback owner serial",
-    "fresh coordinates and manual cancellation",
-    "locked/prohibited flags and IDs; zero drops; duplicate ordinary IDs and stackable rows",
-    "scroll and confirm overlap, including disabled-button geometry without bypassing disabled confirmation",
-    "changed entry/source/multiplayer/basket/lock/cyclic parts; count33 rejection",
-    "two independent entries, no retry, server failure, timeout, default off",
-    "persisted switches and GUI hit testing"
-  ],
   "device_pending": [
     "real result dialog geometry and scroll",
     "stackable/native merged drops",
@@ -257,8 +248,44 @@
     "workflow_unchanged": true,
     "authorized_release": "0.5.69-orbs"
   },
-  "verification_in_progress": {
+  "executed_passed_cases": [
+    "native open/select/confirm paired input; exact callback owner serial",
+    "fresh coordinates and manual cancellation",
+    "locked/prohibited flags and IDs; zero drops; duplicate ordinary IDs and stackable rows",
+    "scroll and confirm overlap, including disabled-button geometry without bypassing disabled confirmation",
+    "changed entry/source/multiplayer/basket/lock/cyclic parts; count33 rejection",
+    "two independent entries, no retry, server failure, timeout, default off",
+    "persisted switches and GUI hit testing"
+  ],
+  "verification": {
     "version": "0.5.69-orbs",
+    "commit": "ecb3ac8e49deea1d9298c756a86a85ceb750b3ea",
+    "ci": {
+      "number": 210,
+      "attempt": 1,
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46219758073",
+      "conclusion": "success",
+      "steps": {
+        "Set up job": "success",
+        "Checkout": "success",
+        "Show iOS SDK toolchain": "success",
+        "Validate target and run protocol tests": "success",
+        "Compile arm64 iPhoneOS dylib": "success",
+        "Record selected UI coverage": "success",
+        "Preserve Coral search acceptance results": "success",
+        "Verify editor save and mobile interactions": "success",
+        "Upload editor browser diagnostics": "success",
+        "Inspect Mach-O and signature": "success",
+        "Upload dylib and installation notes": "success",
+        "Verify floating GUI in iOS Simulator": "success",
+        "Upload GUI probe diagnostics": "success",
+        "Build summary": "success",
+        "Post Checkout": "success",
+        "Complete job": "success"
+      },
+      "logSHA256": "a994f4bc7fe5e5d925967a83ced48e85cf3c2f90d5348b26f60b932b79dfe37b"
+    },
+    "receipt": "verification-0.5.69.json",
     "ui_scope": "full",
     "device_verified": false
   }

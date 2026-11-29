@@ -2,7 +2,7 @@
 
 來源版本與功能描述以 [release.json](release.json) 為準；各版變更、驗證與交付紀錄見 [CHANGELOG](CHANGELOG.md)，待驗證的改動見 [開發紀錄](docs/development.md)。
 
-目前來源 **0.5.69-orbs** 正在編譯測試，新增預設關閉的 Stage 自動選隊與本場掉落出售。對應日服 PAD **23.6.1／107553**、arm64。執行完整非 UI、sanitizer、iPhoneOS、編隊瀏覽器及四輪 GUI；手機效果與連續通關待驗。使用方式見 [Stage 選隊與出售](docs/stage-teams.md)，進度見 [開發紀錄](docs/development.md)及 [版本說明](docs/release-0.5.69.md)。
+目前交付 **0.5.69-orbs** 已通過 [CI 210](https://github.com/hugotang/padcheaper/actions/runs/46219758073) 完整編譯測試及四輪GUI，新增預設關閉的 Stage 自動選隊與本場掉落出售。對應日服 PAD **23.6.1／107553**、arm64。完整非 UI、sanitizer、iPhoneOS、編隊瀏覽器及四輪 GUI 均通過；手機效果與連續通關待驗。使用方式見 [Stage 選隊與出售](docs/stage-teams.md)，進度見 [開發紀錄](docs/development.md)及 [版本說明](docs/release-0.5.69.md)。
 
 [未通關推進](docs/stage-progression.md)可從 Stage／普通／技術總清單啟動，完成目前篩選內的未 Clear 地下城；從子關卡清單啟動則只完成該地下城。使用已儲存隊伍時，開啟戰鬥隊員替換及入場自動套隊，每關確認成功後才啟動適用策略與開場。
 

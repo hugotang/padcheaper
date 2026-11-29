@@ -1,15 +1,15 @@
 {
   "schema": 1,
   "date": "2026-11-29",
-  "status": "build-verification-in-progress",
+  "status": "build-verified-delivered-device-pending",
   "base_commit": "42234209df0160c23e5ad84f1d3766d284b599c9",
   "base_release": "0.5.68-orbs",
   "target_id": "jp.gungho.pad-ios-23.6.1-107553",
   "executable_sha256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
-  "compiled": false,
-  "test_suites_executed": false,
-  "ci_dispatched": false,
-  "packaged": false,
+  "compiled": true,
+  "test_suites_executed": true,
+  "ci_dispatched": true,
+  "packaged": true,
   "device_tested": false,
   "request": "Select a suitable team and strategy for each Stage during explicit single-player progression, following the supplied GameWith guide.",
   "guide": {
@@ -231,15 +231,6 @@
     "breath": "One native skill and acknowledged next-wave transition, recheck actual native readiness; never fabricate cooldown or orb turns",
     "native_entry_restrictions": "Native selected deck, helper and badge remain prerequisites; no bypass"
   },
-  "authored_unrun_cases": [
-    "all Stage1..5 mapping and4-2 ordinal4/5 boundary",
-    "unreadable metadata and changed native string inputs",
-    "plan specificity, ambiguity, missing plan and changed target while scrolling",
-    "real entry transaction and cancellation including stale prior receipt/account change",
-    "real OrbSession library restoration; six skill clears, missing receipt, missing clear, skipped wave, no ready skill",
-    "light opening skill evolution acknowledgement",
-    "config strict Booleans and GUI reachability/persistence failure"
-  ],
   "device_pending": [
     "actual Stage metadata for starter kind0 and kind12 parents",
     "badge and initial skill charge",
@@ -411,11 +402,6 @@
     "workflow_unchanged": true,
     "authorized_release": "0.5.69-orbs"
   },
-  "verification_in_progress": {
-    "version": "0.5.69-orbs",
-    "ui_scope": "full",
-    "device_verified": false
-  },
   "build_findings": [
     {
       "ci": 209,
@@ -424,7 +410,54 @@
       "classification": "fixture-compilation",
       "finding": "New include shared the main scope with an existing teamConfig variable.",
       "fix": "Place the sale and team fixture includes in independent local blocks.",
-      "full_ci_retest": "pending"
+      "full_ci_retest": {
+        "number": 210,
+        "url": "https://github.com/hugotang/padcheaper/actions/runs/46219758073",
+        "attempt": 1,
+        "conclusion": "success",
+        "commit": "ecb3ac8e49deea1d9298c756a86a85ceb750b3ea"
+      }
     }
-  ]
+  ],
+  "executed_passed_cases": [
+    "all Stage1..5 mapping and4-2 ordinal4/5 boundary",
+    "unreadable metadata and changed native string inputs",
+    "plan specificity, ambiguity, missing plan and changed target while scrolling",
+    "real entry transaction and cancellation including stale prior receipt/account change",
+    "real OrbSession library restoration; six skill clears, missing receipt, missing clear, skipped wave, no ready skill",
+    "light opening skill evolution acknowledgement",
+    "config strict Booleans and GUI reachability/persistence failure"
+  ],
+  "verification": {
+    "version": "0.5.69-orbs",
+    "commit": "ecb3ac8e49deea1d9298c756a86a85ceb750b3ea",
+    "ci": {
+      "number": 210,
+      "attempt": 1,
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46219758073",
+      "conclusion": "success",
+      "steps": {
+        "Set up job": "success",
+        "Checkout": "success",
+        "Show iOS SDK toolchain": "success",
+        "Validate target and run protocol tests": "success",
+        "Compile arm64 iPhoneOS dylib": "success",
+        "Record selected UI coverage": "success",
+        "Preserve Coral search acceptance results": "success",
+        "Verify editor save and mobile interactions": "success",
+        "Upload editor browser diagnostics": "success",
+        "Inspect Mach-O and signature": "success",
+        "Upload dylib and installation notes": "success",
+        "Verify floating GUI in iOS Simulator": "success",
+        "Upload GUI probe diagnostics": "success",
+        "Build summary": "success",
+        "Post Checkout": "success",
+        "Complete job": "success"
+      },
+      "logSHA256": "a994f4bc7fe5e5d925967a83ced48e85cf3c2f90d5348b26f60b932b79dfe37b"
+    },
+    "receipt": "verification-0.5.69.json",
+    "ui_scope": "full",
+    "device_verified": false
+  }
 }
