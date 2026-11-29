@@ -88,8 +88,8 @@ static CGFloat PHClamp(CGFloat value, CGFloat minimum, CGFloat maximum) {
 
 @implementation PHOverlayController
 
-- (UIButton *)button:(NSString *)title action:(SEL)selector identifier:(NSString *)identifier {
-    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+- (UIButton *)button:(NSString *)title type:(UIButtonType)type action:(SEL)selector identifier:(NSString *)identifier {
+    UIButton *button = [UIButton buttonWithType:type];
     [button setTitle:title forState:UIControlStateNormal];
     [button setTitleColor:UIColor.systemBlueColor forState:UIControlStateNormal];
     [button setTitleColor:[UIColor colorWithWhite:1 alpha:0.30] forState:UIControlStateDisabled];
@@ -101,6 +101,10 @@ static CGFloat PHClamp(CGFloat value, CGFloat minimum, CGFloat maximum) {
     [button.heightAnchor constraintGreaterThanOrEqualToConstant:44].active = YES;
     [button addTarget:self action:selector forControlEvents:UIControlEventTouchUpInside];
     return button;
+}
+
+- (UIButton *)button:(NSString *)title action:(SEL)selector identifier:(NSString *)identifier {
+    return [self button:title type:UIButtonTypeSystem action:selector identifier:identifier];
 }
 
 // A translucent rounded section with a small heading. Rows keep their own
@@ -179,7 +183,9 @@ static CGFloat PHClamp(CGFloat value, CGFloat minimum, CGFloat maximum) {
     [self.view addSubview:self.bubble];
 
     self.orbOnceShortcut = [self button:@"轉一次" action:@selector(runOrbsOnce) identifier:@"padcheaper.orbsOnceShortcut"];
-    self.orbAutoShortcut = [self button:@"自動" action:@selector(runOrbsAutomatically) identifier:@"padcheaper.orbsAutoShortcut"];
+    // Auto/Stop is an immediate cancellation control. Avoid the system button's
+    // title crossfade leaving its label blank during a readiness/state update.
+    self.orbAutoShortcut = [self button:@"自動" type:UIButtonTypeCustom action:@selector(runOrbsAutomatically) identifier:@"padcheaper.orbsAutoShortcut"];
     self.stageShortcut = [self button:@"推進" action:@selector(openStage) identifier:@"padcheaper.stageShortcut"];
     self.collapseShortcut = [self button:@"" action:@selector(collapseShortcuts) identifier:@"padcheaper.collapseShortcuts"];
     self.settingsShortcut = [self button:@"" action:@selector(openSettingsShortcut) identifier:@"padcheaper.settingsShortcut"];
@@ -755,7 +761,9 @@ static CGFloat PHClamp(CGFloat value, CGFloat minimum, CGFloat maximum) {
     self.orbAutoShortcut.accessibilityLabel = orbBusy ? stopLabel : @"開始自動轉珠，沿用目前策略";
     self.orbAutoShortcut.backgroundColor = orbBusy ? [UIColor.systemRedColor colorWithAlphaComponent:0.9] :
         [UIColor colorWithWhite:1 alpha:0.12];
-    [self.orbAutoShortcut setTitle:orbBusy ? @"停止" : @"自動" forState:UIControlStateNormal];
+    NSString *autoTitle = orbBusy ? @"停止" : @"自動";
+    if (![self.orbAutoShortcut.currentTitle isEqual:autoTitle])
+        [self.orbAutoShortcut setTitle:autoTitle forState:UIControlStateNormal];
     self.orbOnceShortcut.backgroundColor = self.orbOnceShortcut.enabled ?
         [UIColor.systemBlueColor colorWithAlphaComponent:0.9] : [UIColor colorWithWhite:1 alpha:0.10];
     NSString *orbMessage = [orbs[@"message"] isKindOfClass:NSString.class] ? orbs[@"message"] : @"";

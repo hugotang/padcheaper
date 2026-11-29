@@ -2,9 +2,28 @@ static void PHProbeStageTarget(UIWindow *window, UIView *view) {
     [window layoutIfNeeded];
     CGRect rect=[view convertRect:view.bounds toView:window];
     UIView *hit=[window hitTest:CGPointMake(CGRectGetMidX(rect),CGRectGetMidY(rect)) withEvent:nil];
+    BOOL isSwitch=[view isKindOfClass:UISwitch.class];
+    CGSize intrinsic=view.intrinsicContentSize;
+    CGRect row=[view.superview convertRect:view.superview.bounds toView:window];
+    BOOL sizeOK=CGRectGetWidth(rect)>=44 && CGRectGetHeight(rect)>=44;
+    if (isSwitch) {
+        // UISwitch uses the current SDK's native size (28pt high on iOS 26).
+        // Its containing row still reserves a full 44pt control interval.
+        sizeOK=intrinsic.width>0 && intrinsic.height>0 && CGRectGetWidth(rect)>=44 &&
+            CGRectGetWidth(rect)+0.5>=intrinsic.width && CGRectGetHeight(rect)+0.5>=intrinsic.height &&
+            CGRectGetHeight(row)>=44 && CGRectContainsRect(row,rect) && CGRectContainsRect(window.bounds,row);
+    }
+    BOOL unclipped=YES;
+    for (UIView *parent=view.superview; parent && parent!=window; parent=parent.superview)
+        if (parent.clipsToBounds && !CGRectContainsRect([parent convertRect:parent.bounds toView:window],rect)) unclipped=NO;
+    BOOL ownsHit=hit && (hit==view || [hit isDescendantOfView:view]);
+    if (!PHProbeStageHits) PHProbeStageHits=[NSMutableArray array];
+    [PHProbeStageHits addObject:@{@"control":view.accessibilityIdentifier ?: @"missing",@"frame":NSStringFromCGRect(rect),
+        @"intrinsic":NSStringFromCGSize(intrinsic),@"row":NSStringFromCGRect(row),@"sizeOK":@(sizeOK),
+        @"unclipped":@(unclipped),@"hit":hit.accessibilityIdentifier ?: NSStringFromClass(hit.class) ?: @"nil",
+        @"ownsHit":@(ownsHit)}];
     PHProbeCheck(view && !view.hidden && CGRectContainsRect(window.bounds,rect) &&
-        CGRectGetWidth(rect)>=44 && CGRectGetHeight(rect)>=([view isKindOfClass:UISwitch.class] ? 31 : 44) &&
-        (hit==view || [hit isDescendantOfView:view]),
+        sizeOK && unclipped && ownsHit,
         [NSString stringWithFormat:@"Stage target %@ stays fully visible and hittable",view.accessibilityIdentifier]);
 }
 

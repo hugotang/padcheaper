@@ -70,6 +70,21 @@
     "Device mixed ordinary/material result retains materials, sells only ordinary rows and continues",
     "Device all-material result skips the sale dialog and proceeds to the next uncleared quest"
   ],
+  "build_findings": [
+    {
+      "run": 212,
+      "attempt": 1,
+      "source": "297a6fc429f59447127ea2a668542d6f13430e25",
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46233475710",
+      "result": "Full non-UI, sanitizer, arm64 build/signature and browser checks passed; first scene GUI failed. No release delivered.",
+      "corrections_pending_verification": [
+        "Stage UISwitch targets check native intrinsic size and 44pt row, clipping and actual hit ownership, with geometry evidence instead of an assumed 31pt height",
+        "8P GUI resume probe yields through asynchronous bounded steps so main-queue solver completion can execute after the Stage callback; retains all skill/stop/resume assertions and state diagnostics",
+        "Floating Auto/Stop uses a custom button without system title crossfades, with immediate title visibility assertions"
+      ],
+      "evidence": "Original failure log and four digest-verified artifact ZIPs retained in build/verify-0.5.71"
+    }
+  ],
   "local_analysis_files": [
     {
       "path": "build/stage-sale-preservation-20261129/10000679c.c",

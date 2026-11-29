@@ -23,6 +23,8 @@ static NSHashTable<UIWindow *> *PHProbeLegacyWindows;
 static NSDictionary *PHProbeRestartLibrary;
 static NSMutableArray<NSDictionary *> *PHProbeGeometry;
 static NSMutableArray<NSDictionary *> *PHProbeFloatingHits;
+static NSMutableArray<NSDictionary *> *PHProbeStageHits;
+static NSMutableDictionary *PHProbeEightResumeStates;
 static void *PHProbeDylib;
 
 @interface UIViewController (PHProbeOverlayState)
@@ -91,7 +93,8 @@ static BOOL PHProbeHasAwakeningArtwork(UIImage *image) {
 static void PHProbeReport(NSString *phase) {
     NSDictionary *report = @{@"phase": phase, @"success": @(PHProbeFailures.count == 0), @"failures": PHProbeFailures,
         @"scope":PHProbeScope(),
-        @"geometry":PHProbeGeometry ?: @[], @"floatingHitTests":PHProbeFloatingHits ?: @[]};
+        @"geometry":PHProbeGeometry ?: @[], @"floatingHitTests":PHProbeFloatingHits ?: @[],
+        @"stageHitTests":PHProbeStageHits ?: @[], @"eightResume":PHProbeEightResumeStates ?: @{}};
     NSData *data = [NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted error:NULL];
     [data writeToFile:[NSHomeDirectory() stringByAppendingPathComponent:@"Documents/overlay-probe.json"] atomically:YES];
 }
@@ -241,7 +244,6 @@ static void PHProbeRender(UIWindow *guest, UIWindow *overlay, NSString *name) {
 
 typedef BOOL (^PHProbeCondition)(void);
 
-#include "orb_readiness_probe.inc"
 #include "orb_fixed_plan_probe.inc"
 
 static NSDictionary *PHProbeStep(NSString *name, PHProbeCondition ready, dispatch_block_t action) {
@@ -288,6 +290,7 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
     }
 }
 
+#include "orb_readiness_probe.inc"
 #include "stage_panel_probe.inc"
 
 @interface PHProbeController : UIViewController
@@ -318,6 +321,7 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
 - (void)startWithWindowScene:(UIWindowScene * _Nullable)scene;
 - (void)exerciseOverlay;
 - (void)exerciseStagePanel:(UIWindow *)overlay;
+- (void)finishFloatingChecks:(UIWindow *)overlay;
 - (void)finishPanelChecks;
 - (void)verifyRejectedTarget;
 - (void)verifyLandscape;
@@ -539,7 +543,15 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
     PHProbeCheck(!onceShortcut.enabled && !autoShortcut.enabled,
         @"An unvalidated guest keeps both input shortcuts disabled after unfolding");
     PHProbeColdEightAuto(self.window,overlay);
-    PHProbeEightResume(self.window,overlay);
+    PHProbeEightResume(self.window,overlay,^{ [self finishFloatingChecks:overlay]; });
+}
+
+- (void)finishFloatingChecks:(UIWindow *)overlay {
+    UIButton *onceShortcut=(UIButton *)PHProbeFind(overlay,@"padcheaper.orbsOnceShortcut");
+    UIButton *autoShortcut=(UIButton *)PHProbeFind(overlay,@"padcheaper.orbsAutoShortcut");
+    UIButton *collapseShortcut=(UIButton *)PHProbeFind(overlay,@"padcheaper.collapseShortcuts");
+    UIButton *bubble=(UIButton *)PHProbeFind(overlay,@"padcheaper.bubble");
+    UIView *panel=PHProbeFind(overlay,@"padcheaper.panel");
     PHProbeFloatingTargets(overlay);
     CGPoint oldShortcutCenter = [onceShortcut convertPoint:CGPointMake(CGRectGetMidX(onceShortcut.bounds), CGRectGetMidY(onceShortcut.bounds)) toView:overlay];
     [collapseShortcut sendActionsForControlEvents:UIControlEventTouchUpInside];
@@ -560,7 +572,7 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
     UIButton *adopt = (UIButton *)PHProbeFind(overlay, @"padcheaper.adoptEndpoint");
     PHProbeCheck(adopt.enabled, @"Observed endpoint must be available in diagnostic mode");
     [adopt sendActionsForControlEvents:UIControlEventTouchUpInside];
-    config = PHProbeJSON(@"config.json");
+    NSDictionary *config = PHProbeJSON(@"config.json");
     PHProbeCheck([config[@"experimentalWrites"] isEqual:@YES] && [config[@"features"][@"skin"] isEqual:@YES] &&
                  [config[@"features"][@"bgm"] isEqual:@YES] && [config[@"features"][@"timerFix"] isEqual:@YES] &&
                  [config[@"features"][@"bgmUncleared"] isEqual:@YES] &&

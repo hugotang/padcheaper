@@ -65,7 +65,30 @@ static void PHProbeReadinessTick(PHOrbSession *session, NSTimeInterval time);
 }
 @end
 
-static void PHProbeEightResume(UIWindow *guest, UIWindow *overlay) {
+static void PHProbeEightResumeRecord(NSString *step, PHOrbSession *session, PHProbeEightResumeEngine *engine, UIButton *start) {
+    if (!PHProbeEightResumeStates) PHProbeEightResumeStates=[NSMutableDictionary dictionary];
+    NSMutableDictionary *state=[NSMutableDictionary dictionary];
+    NSDictionary *snapshot=session.snapshot;
+    for (NSString *key in @[@"phase",@"message",@"automatic",@"busy",@"autoSkills",@"eightSkillPending",@"eightProgress",@"searchTrace"])
+        if (snapshot[key]) state[key]=snapshot[key];
+    state[@"engine"]=@{@"skills":@(engine->skills),@"armed":@(engine->armed),@"progressReads":@(engine->progressReads),
+        @"inputCalls":@(engine->inputCalls),@"phase":@(engine->live.phase)};
+    [start layoutIfNeeded];
+    state[@"button"]=@{@"title":start.currentTitle ?: @"",@"label":start.titleLabel.text ?: @"",@"enabled":@(start.enabled),
+        @"frame":NSStringFromCGRect(start.titleLabel.frame),@"alpha":@(start.titleLabel.alpha),
+        @"animations":start.titleLabel.layer.animationKeys ?: @[]};
+    PHProbeEightResumeStates[step]=state;
+}
+
+static void PHProbeEightResumeTitle(UIButton *start, NSString *title) {
+    [start layoutIfNeeded];
+    PHProbeCheck([start.currentTitle isEqual:title] && [start.titleLabel.text isEqual:title] &&
+        !start.titleLabel.hidden && start.titleLabel.alpha>0.9 && !start.titleLabel.layer.animationKeys.count &&
+        CGRectGetWidth(start.titleLabel.bounds)>0 && CGRectContainsRect(start.bounds,start.titleLabel.frame),
+        [NSString stringWithFormat:@"Floating %@ label remains visible immediately after a state change",title]);
+}
+
+static void PHProbeEightResume(UIWindow *guest, UIWindow *overlay, dispatch_block_t completion) {
     PHOverlaySnapshot originalSnapshot = [overlay.rootViewController valueForKey:@"snapshot"];
     PHOverlayAction originalAction = [overlay.rootViewController valueForKey:@"action"];
     NSNumber *expanded = [overlay.rootViewController valueForKey:@"expanded"];
@@ -87,40 +110,61 @@ static void PHProbeEightResume(UIWindow *guest, UIWindow *overlay) {
     } copy] forKey:@"action"];
     [overlay.rootViewController setValue:@NO forKey:@"expanded"];
     [overlay.rootViewController setValue:@NO forKey:@"shortcutsCollapsed"];
-    [session monitorReadiness]; NSTimeInterval time = 200;
+    [session monitorReadiness]; __block NSTimeInterval time = 200;
     PHProbeReadinessTick(session,time); [overlay.rootViewController updateWithSnapshot:snapshot()];
     UIButton *start = (UIButton *)PHProbeFind(overlay,@"padcheaper.orbsAutoShortcut");
     [start sendActionsForControlEvents:UIControlEventTouchUpInside];
-    for (unsigned i = 0; i < 200 && !engine->skills && [session.snapshot[@"automatic"] boolValue]; ++i) {
-        time += 0.05; PHProbeReadinessTick(session,time);
-        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.005]];
-    }
-    [overlay.rootViewController updateWithSnapshot:snapshot()];
-    PHProbeCheck(engine->skills == 1 && [session.snapshot[@"eightSkillPending"] boolValue] && [start.currentTitle isEqual:@"停止"],
-        @"8P board shortage starts exactly one native fixed skill and leaves Stop available");
-    [start sendActionsForControlEvents:UIControlEventTouchUpInside];
-    [engine completeSkill]; time += 0.3; PHProbeReadinessTick(session,time);
-    [overlay.rootViewController updateWithSnapshot:snapshot()];
-    PHProbeCheck(!engine->armed && engine->progressReads && !engine->inputCalls && start.enabled &&
-        [session.snapshot[@"eightProgress"][@"skillAcknowledged"] boolValue] && !engine->live.automation.members[1].skillUses[0],
-        @"Skill completes after UI Stop with zero limited uses, no input authority and Auto available again");
-    PHProbeRender(guest,overlay,@"orbs-eight-skill-paused");
-    [start sendActionsForControlEvents:UIControlEventTouchUpInside];
-    for (unsigned i = 0; i < 25 && ![session.snapshot[@"autoSkills"] isEqual:@1]; ++i) {
-        time += 0.05; PHProbeReadinessTick(session,time);
-    }
-    [overlay.rootViewController updateWithSnapshot:snapshot()];
-    PHProbeCheck(engine->armed && engine->skills == 1 && !engine->inputCalls &&
-        [session.snapshot[@"autoSkills"] isEqual:@1] && [session.snapshot[@"eightProgress"][@"resumes"] isEqual:@1] &&
-        [session.snapshot[@"eightProgress"][@"lastStop"] count] && [start.currentTitle isEqual:@"停止"],
-        @"UI Auto resumes the same match with one confirmed skill, retained stop reason and no duplicate cast");
-    PHProbeRender(guest,overlay,@"orbs-eight-skill-resumed");
-    [session queueStop:@"GUI resume probe done"];
-    [overlay.rootViewController setValue:originalSnapshot forKey:@"snapshot"];
-    [overlay.rootViewController setValue:originalAction forKey:@"action"];
-    [overlay.rootViewController setValue:expanded forKey:@"expanded"];
-    [overlay.rootViewController setValue:collapsed forKey:@"shortcutsCollapsed"];
-    [overlay.rootViewController updateWithSnapshot:originalSnapshot()];
+    // A nested NSRunLoop cannot service main-queue solver completions when
+    // called from another main-queue block. Yield to UIKit between each tick.
+    // Refresh the isolated fixture after the real host's periodic snapshots.
+    NSArray *steps=@[
+        PHProbeStep(@"eight-resume-skill-started", ^BOOL {
+            time+=0.05; PHProbeReadinessTick(session,time);
+            [overlay.rootViewController updateWithSnapshot:snapshot()];
+            PHProbeEightResumeRecord(@"started",session,engine,start);
+            return engine->skills || ![session.snapshot[@"automatic"] boolValue];
+        }, ^{
+            PHProbeCheck(engine->skills==1 && [session.snapshot[@"eightSkillPending"] boolValue] && [start.currentTitle isEqual:@"停止"],
+                @"8P board shortage starts exactly one native fixed skill and leaves Stop available");
+            PHProbeEightResumeTitle(start,@"停止");
+            [start sendActionsForControlEvents:UIControlEventTouchUpInside];
+            if (engine->skills==1) [engine completeSkill];
+            time+=0.3;
+        }),
+        PHProbeStep(@"eight-resume-paused-receipt", ^BOOL {
+            time+=0.05; PHProbeReadinessTick(session,time);
+            [overlay.rootViewController updateWithSnapshot:snapshot()];
+            PHProbeEightResumeRecord(@"paused",session,engine,start);
+            return !engine->skills || [session.snapshot[@"eightProgress"][@"skillAcknowledged"] boolValue];
+        }, ^{
+            PHProbeCheck(!engine->armed && engine->progressReads && !engine->inputCalls && start.enabled &&
+                [session.snapshot[@"eightProgress"][@"skillAcknowledged"] boolValue] && !engine->live.automation.members[1].skillUses[0],
+                @"Skill completes after UI Stop with zero limited uses, no input authority and Auto available again");
+            PHProbeEightResumeTitle(start,@"自動");
+            PHProbeRender(guest,overlay,@"orbs-eight-skill-paused");
+            [start sendActionsForControlEvents:UIControlEventTouchUpInside];
+        }),
+        PHProbeStep(@"eight-resume-confirmed", ^BOOL {
+            time+=0.05; PHProbeReadinessTick(session,time);
+            [overlay.rootViewController updateWithSnapshot:snapshot()];
+            PHProbeEightResumeRecord(@"resumed",session,engine,start);
+            return [session.snapshot[@"autoSkills"] isEqual:@1] || ![session.snapshot[@"automatic"] boolValue];
+        }, ^{
+            PHProbeCheck(engine->armed && engine->skills==1 && !engine->inputCalls &&
+                [session.snapshot[@"autoSkills"] isEqual:@1] && [session.snapshot[@"eightProgress"][@"resumes"] isEqual:@1] &&
+                [session.snapshot[@"eightProgress"][@"lastStop"] count] && [start.currentTitle isEqual:@"停止"],
+                @"UI Auto resumes the same match with one confirmed skill, retained stop reason and no duplicate cast");
+            PHProbeEightResumeTitle(start,@"停止");
+            PHProbeRender(guest,overlay,@"orbs-eight-skill-resumed");
+            [session queueStop:@"GUI resume probe done"];
+            [overlay.rootViewController setValue:originalSnapshot forKey:@"snapshot"];
+            [overlay.rootViewController setValue:originalAction forKey:@"action"];
+            [overlay.rootViewController setValue:expanded forKey:@"expanded"];
+            [overlay.rootViewController setValue:collapsed forKey:@"shortcutsCollapsed"];
+            [overlay.rootViewController updateWithSnapshot:originalSnapshot()];
+            completion();
+        })];
+    PHProbeRunSteps(steps,0,NSProcessInfo.processInfo.systemUptime+10,guest,overlay);
 }
 @implementation PHProbeReadinessEngine
 - (instancetype)init {
