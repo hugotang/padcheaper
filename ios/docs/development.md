@@ -1,5 +1,14 @@
 # 分批開發與待驗證清單
 
+## 2026-11-29 0.5.72：光 L 快速推進與報酬／蛋長按，編譯測試及交付完成
+
+- [CI 217](https://github.com/hugotang/padcheaper/actions/runs/46256035550)、attempt 1在`6b59c981ad0ce4501e7b1d70bc37babf2d6fcaa2`通過完整非UI原生／Stage／BattleSession／OrbSession、求解器、ASan/UBSan、iPhoneOS arm64編譯與簽章。瀏覽器及全部GUI按`ui_tests=none`略過，不列為通過。
+- 新增首解求路與真OrbSession的10個光L案例已執行，核對原生不可消、額外Combo、內建scope、觸控前狀態突變及Stop；報酬／稀有蛋原生與Session案例已執行，涵蓋時間／幀上限、獨立確認、連續兩顆蛋、Next／Clear、輸入owner、換頁及還原故障清理。完整結果及本輪失敗紀錄（若有）見 [驗證收據](../research/verification-0.5.72.json)。
+- 另以附件7c35e2fc保留的非轉轉B1／B3盤面，在同份Windows求解器比較首解開／關：交換數30→2、16→1，完整光L、危險珠與獨立Combo重播通過。B3首解為2Combo，非嚴格恰好1Combo；B2有轉轉故未套快速模式。結果只驗路徑，不推論手機耗時、傷害或必殺。
+- 114個Stage guards與原始Mach-O一致，12個完整函式hash相符；來源、attempt、artifact時間與GitHub ZIP digest一致。歷史Coral B4／B5各24/24，合計48路線／288色相由本輪macOS及獨立重播核對。本機7項版本資料、3項打包coverage及新增首解求路定向案例通過；Windows完整求解器套件未重跑。
+- 已交付`E:\ipa\PADCheaper-0.5.72-orbs`及ZIP，核對385項檔案雜湊、386項ZIP內容及40個目前文件連結。0.5.71交付保留。
+- **已知限制仍在：** Stage5-2-5 B4的38610解吸收充能2／CD3，B2使用後的2回合效果不足以連續覆蓋；吸收顏色未保留，本版不聲稱修復。手機仍須驗短光L、火不可消、Combo吸收及EXP／連續蛋長按到Next／Clear與停止；套件成功不證明手機動畫、技能、傷害、生存或通關。
+
 ## 2026-11-29 0.5.72：光 L 快速推進與報酬／蛋長按，編譯測試中
 
 - 使用者詢問「是時候編譯測試還是？」；本輪按編譯測試里程碑執行，版本升為0.5.72-orbs。範圍為下方已審查的光L r3、報酬長按、稀有蛋長按與Stop／還原故障清理。

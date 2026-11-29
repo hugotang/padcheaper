@@ -1,6 +1,6 @@
 # PADCheaper 0.5.72-orbs
 
-日服 PAD 23.6.1／107553、arm64、最低 iOS 15.0。本批已獲編譯測試授權，完整非 UI 回歸、sanitizer、iPhoneOS編譯與簽章正在驗證；沒有新增面板或按鈕，瀏覽器及GUI明確略過。完成狀態見 [開發紀錄](development.md)。手機尚未驗證。
+日服 PAD 23.6.1／107553、arm64、最低 iOS 15.0。[CI 217](https://github.com/hugotang/padcheaper/actions/runs/46256035550)、attempt 1已通過完整非UI、sanitizer、iPhoneOS編譯及簽章並交付，來源`6b59c981ad0ce4501e7b1d70bc37babf2d6fcaa2`。瀏覽器及GUI因無介面變更而略過；手機尚未驗證。見 [驗證收據](../research/verification-0.5.72.json)及 [開發紀錄](development.md)。
 
 內建Stage光 L配方更新為r3。只需一個實際Combo、且盤面沒有轉轉或荊棘時，找到符合完整目標及危險珠條件的光L路線便結束搜尋。有額外Combo吸收需求仍走原有搜尋；原生加Combo可降低實際需要的Combo數。這不要求恰好1Combo，也不保證全域最短、必殺或生存。只在光／心不可消時要求解除技能，其餘不可消顏色仍按原生限制處理。
 

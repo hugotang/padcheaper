@@ -1,0 +1,222 @@
+{
+  "version": "0.5.72-orbs",
+  "checkedOn": "2026-11-29",
+  "status": "build-verified-delivered-device-pending",
+  "commit": "6b59c981ad0ce4501e7b1d70bc37babf2d6fcaa2",
+  "ci": {
+    "number": 217,
+    "attempt": 1,
+    "url": "https://github.com/hugotang/padcheaper/actions/runs/46256035550",
+    "conclusion": "success",
+    "steps": {
+      "Set up job": "success",
+      "Checkout": "success",
+      "Show iOS SDK toolchain": "success",
+      "Validate target and run protocol tests": "success",
+      "Compile arm64 iPhoneOS dylib": "success",
+      "Record selected UI coverage": "success",
+      "Preserve Coral search acceptance results": "success",
+      "Verify editor save and mobile interactions": "skipped",
+      "Upload editor browser diagnostics": "skipped",
+      "Inspect Mach-O and signature": "success",
+      "Upload dylib and installation notes": "success",
+      "Verify floating GUI in iOS Simulator": "skipped",
+      "Upload GUI probe diagnostics": "skipped",
+      "Build summary": "success",
+      "Post Checkout": "success",
+      "Complete job": "success"
+    },
+    "logSHA256": "48e4e6d8a26c23a0d5d0090cad73f753fe2acbcba2365624f320e383ad3fc6ee"
+  },
+  "buildVerified": true,
+  "testSuitesExecuted": true,
+  "delivered": true,
+  "deviceVerified": false,
+  "uiCoverage": {
+    "selected": "none",
+    "stageControls": "skipped",
+    "fullGUIMatrix": "skipped",
+    "editorBrowser": "skipped",
+    "intentionallySkippedSteps": [
+      "Upload GUI probe diagnostics",
+      "Upload editor browser diagnostics",
+      "Verify editor save and mobile interactions",
+      "Verify floating GUI in iOS Simulator"
+    ],
+    "reason": "Scoped Stage light solver search, native result holds, cancellation, tests and diagnostics changed; no overlay or editor layout/control changes."
+  },
+  "verifiedArtifacts": [
+    {
+      "name": "PADCheaper-iOS-arm64-217",
+      "id": 15308626592,
+      "createdAt": "2026-11-29T11:35:59Z",
+      "archiveSHA256": "5d872983c0098158df9fc81249e2020d4998c7507c1f9b2b8f17de407d52509c",
+      "files": 364,
+      "attempt": 1
+    },
+    {
+      "name": "PADCheaper-Coral-acceptance-217",
+      "id": 15309300361,
+      "createdAt": "2026-11-29T11:35:56Z",
+      "archiveSHA256": "a9a8dab62593fdf2a4e32b920cace26e67348035c7abeab312b3210f5bb3b3d3",
+      "files": 4,
+      "attempt": 1
+    }
+  ],
+  "artifact": {
+    "path": "E:\\padcheaper\\build\\verify-0.5.72\\ci217\\artifact",
+    "sha256": "4970aa9cc524312633bedf3346950eb252cce08c963392e8ea8bfa769651a387",
+    "sizeBytes": 12597792,
+    "architecture": "arm64",
+    "platform": "iPhoneOS",
+    "minimumIOS": "15.0",
+    "signatureVerifiedByCI": true
+  },
+  "stageProgression": {
+    "sessionTestsPassed": true,
+    "nativeMemoryTestsPassed": true,
+    "realOrbSessionBridgePassed": true,
+    "battleEntryReceiptTestsPassed": true,
+    "focusedGUIControls": "skipped",
+    "nativeChallengeTestsPassed": true,
+    "clearTipsNativeTestsPassed": true,
+    "clearTipsSessionTestsPassed": true,
+    "resultAnimationNativeTestsPassed": true,
+    "resultAnimationSessionTestsPassed": true,
+    "rankSkipReceiptTestsPassed": true,
+    "firstAcquisitionTestsPassed": true,
+    "presentationSaleNextClearTestsPassed": true,
+    "singlePlayerOnly": true,
+    "scope": "Exact built-in light r3 quick search and required light/heart cleanse; bounded reward/rare-egg holds, separate acknowledgement and restoration cleanup",
+    "firstSolutionSolverTestsPassed": true,
+    "scopedLightSessionTestsPassed": true,
+    "rewardHoldNativeAndSessionPassed": true,
+    "eggHoldNativeAndSessionPassed": true,
+    "holdRestoreFailureTestsPassed": true,
+    "deviceAcceptancePassed": false
+  },
+  "guiReports": {},
+  "historicalCoralOracles": {
+    "macOS-CI": {
+      "B4": {
+        "floor": 4,
+        "routes": 24,
+        "phases": 144,
+        "passed": true,
+        "scope": "legal paths and exact first-removal groups; no damage or native timing",
+        "sha256": "5dec1fa312c12a842462938dd4fb89fa225f8491e63cde15d37debc7c8dd2d40"
+      },
+      "B5": {
+        "floor": 5,
+        "routes": 24,
+        "phases": 144,
+        "passed": true,
+        "scope": "legal paths and exact first-removal groups; no damage or native timing",
+        "sha256": "19e7b62da113fcf764db12b9e2ea7fa44455a78f8cc3dde2ef7282d9c70bf272"
+      }
+    }
+  },
+  "localTests": {
+    "tests": [
+      {
+        "command": [
+          "C:\\Users\\tangk\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+          "ios/tests/release_metadata_tests.py"
+        ],
+        "exitCode": 0,
+        "log": "release_metadata_tests.log"
+      },
+      {
+        "command": [
+          "C:\\Users\\tangk\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+          "ios/tests/package_coverage_tests.py"
+        ],
+        "exitCode": 0,
+        "log": "package_coverage_tests.log"
+      },
+      {
+        "command": "MinGW GCC/g++ -O2 focused wrapper invoking FirstSolutionTests from the actual solver suite",
+        "exitCode": 0,
+        "log": "first-solution-focused.log",
+        "scope": "new first-solution exact replay, extra Combo, unmatchable, poison and cancellation; not full Windows suite",
+        "logSHA256": "21f93d8040d1e0d933b3c255ea334da81800221136c8013406ba39f496acfdf9"
+      },
+      {
+        "command": "MinGW GCC/g++ -O2 current solver with stopAtFirstSolution false/true on recorded 0.5.71 wave0/2 boards",
+        "exitCode": 0,
+        "scope": "exact complete L, hazards and independent combo replay; no game damage/native time inference",
+        "sourceAttachment": "7c35e2fc-8b5a-4729-a91f-0c21180a10e2",
+        "sourceAttachmentSHA256": "1f876d5c4e63f26f575c28666fa3b43cfe355a9aa4e5fe1ccb84dc10910dcc42",
+        "results": [
+          {
+            "wave": 0,
+            "fast": false,
+            "steps": 30,
+            "elapsedMS": 17,
+            "combos": 8,
+            "valid": true
+          },
+          {
+            "wave": 0,
+            "fast": true,
+            "steps": 2,
+            "elapsedMS": 0,
+            "combos": 1,
+            "valid": true
+          },
+          {
+            "wave": 2,
+            "fast": false,
+            "steps": 16,
+            "elapsedMS": 16,
+            "combos": 7,
+            "valid": true
+          },
+          {
+            "wave": 2,
+            "fast": true,
+            "steps": 1,
+            "elapsedMS": 0,
+            "combos": 2,
+            "valid": true
+          }
+        ],
+        "spinnerWaveSkipped": 1
+      }
+    ],
+    "testInputs": {
+      "ios/release.json": "d506fb473cbb793e4175eea5bf6710a48e88fe38674d0a116ce0c2ad2466791a",
+      "ios/tests/release_metadata_tests.py": "e357d33789d64a32a729cbe08b15bbf067c5066f24c7e3fae178d9239f61d4b5",
+      "ios/tools/release_metadata.py": "db97d0fc30c7f97c16390d0ab3f2ba3f07fceff9fd6e73d919d6ede3b7039292",
+      "ios/tests/package_coverage_tests.py": "03620ae4ac5526a62cfa7f91d34e70526d94f22c1f34072a74c22d0dbf513209",
+      "ios/tools/package_delivery.py": "c442de63a2ace5278194b57261131c39237324da12a9a75cde42817774bc7e08"
+    },
+    "portableWindowsSuites": "focused FirstSolutionTests passed; full Windows suites not rerun; full macOS suites required",
+    "deviceVerified": false,
+    "sourceCommit": "6b59c981ad0ce4501e7b1d70bc37babf2d6fcaa2"
+  },
+  "earlierFailedCI": [],
+  "buildFindings": [],
+  "pendingVerification": [
+    "Device light L quick gesture with fire-only unmatchable; extra Combo absorption and fresh pre-touch changes",
+    "Device EXP hold -> rank Skip -> consecutive rare eggs hold -> separate ready acknowledgement -> detail dismissal -> optional sale -> Next -> fresh Clear; Stop and restore fault",
+    "Device same-filter progression across two dungeons, fresh applied teams and required opening/transform",
+    "Device ordinary/rare first-acquisition and rank Skip receipt timing, native return/result/special reward pages, Stop, stamina and BOX exhaustion, background interruption",
+    "Device skill effects, cooldown/haste, spinner timing, damage, healing, survival and full clear"
+  ],
+  "limitations": [
+    "Synthetic Session/native memory fixtures do not establish successful phone gameplay.",
+    "Stage5-2 subquest5 B4 absorb counter can still stop: skill38610 used at B2 has2-turn bypass and3-turn cooldown, charge2/3 at B4. Absorb colours were not retained. This release does not fix the cooldown gap.",
+    "Native rare-egg held progress multiplier is static code evidence, not a measured whole-animation speedup.",
+    "All browser and GUI tests intentionally skipped because no UI changed; skipped is not passed.",
+    "Known team/profile constraints are checked before entry; actual opening/unchanged slots can still reject after native stamina consumption."
+  ],
+  "delivery": {
+    "directory": "E:\\ipa\\PADCheaper-0.5.72-orbs",
+    "zip": "E:\\ipa\\PADCheaper-0.5.72-orbs.zip",
+    "zipSHA256": "6dba4bc704c3dde2436a5bf4c534f1d8dae2e42323f933398854666b7b088c46",
+    "packageFileHashesVerified": 385,
+    "zipEntriesVerified": 386,
+    "relativeLinksChecked": 40
+  }
+}

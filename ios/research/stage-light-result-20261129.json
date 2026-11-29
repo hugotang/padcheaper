@@ -1,15 +1,15 @@
 {
   "schema": 1,
   "date": "2026-11-29",
-  "status": "source-reviewed-unbuilt",
+  "status": "build-verified-delivered-device-pending",
   "base_release": "0.5.71-orbs",
   "base_commit": "472043a089c924e9f51007ecf362340a15a3475f",
   "target_id": "jp.gungho.pad-ios-23.6.1-107553",
   "executable_sha256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
-  "compiled": false,
-  "test_suites_executed": false,
-  "ci_dispatched": false,
-  "packaged": false,
+  "compiled": true,
+  "test_suites_executed": true,
+  "ci_dispatched": true,
+  "packaged": true,
   "device_tested": false,
   "user_evidence": {
     "attachment": "d2fc9ca7-5c0c-4b21-8e25-176ddbccd133",
@@ -297,18 +297,7 @@
       "research_packaging_wired": true
     }
   },
-  "authored_not_executed": [
-    "ios/tests/orb_first_solution_tests.inc",
-    "ios/tests/orb_stage_light_session_tests.inc",
-    "ios/tests/stage_reward_hold_native_fixtures.inc",
-    "ios/tests/stage_reward_hold_session_tests.inc",
-    "ios/tests/stage_egg_hold_native_fixtures.inc",
-    "ios/tests/stage_egg_hold_session_tests.inc"
-  ],
   "pending": [
-    "C++ solver regressions and sanitizer",
-    "OrbSession/Stage native and session suites",
-    "iPhoneOS compilation and signature",
     "Device: Stage4-5-2 fire unmatchable, actual L route length and duration, high Combo absorption",
     "Device: EXP hold -> rank Skip -> new monster -> optional sale -> Next -> fresh Clear; Stop/manual touch",
     "Device: consecutive rare-egg holds -> final acknowledgement -> detail dismissal; ordinary eggs; Stop and pointer-restore failure"
@@ -322,9 +311,36 @@
   "build_milestone": {
     "version": "0.5.72-orbs",
     "authorization": "是時候編譯測試還是？",
-    "status": "verification-in-progress",
+    "status": "delivered-device-pending",
     "ui_scope": "none",
-    "device_tested": false
+    "device_tested": false,
+    "source_commit": "6b59c981ad0ce4501e7b1d70bc37babf2d6fcaa2",
+    "ci": {
+      "number": 217,
+      "attempt": 1,
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46256035550",
+      "conclusion": "success",
+      "steps": {
+        "Set up job": "success",
+        "Checkout": "success",
+        "Show iOS SDK toolchain": "success",
+        "Validate target and run protocol tests": "success",
+        "Compile arm64 iPhoneOS dylib": "success",
+        "Record selected UI coverage": "success",
+        "Preserve Coral search acceptance results": "success",
+        "Verify editor save and mobile interactions": "skipped",
+        "Upload editor browser diagnostics": "skipped",
+        "Inspect Mach-O and signature": "success",
+        "Upload dylib and installation notes": "success",
+        "Verify floating GUI in iOS Simulator": "skipped",
+        "Upload GUI probe diagnostics": "skipped",
+        "Build summary": "success",
+        "Post Checkout": "success",
+        "Complete job": "success"
+      },
+      "logSHA256": "48e4e6d8a26c23a0d5d0090cad73f753fe2acbcba2365624f320e383ad3fc6ee"
+    },
+    "verification": "verification-0.5.72.json"
   },
   "known_limitations": [
     {
@@ -345,5 +361,21 @@
       "attribute_absorb_colors_recorded": false,
       "fixed_in_this_batch": false
     }
-  ]
+  ],
+  "test_sources_previously_unexecuted": [
+    "ios/tests/orb_first_solution_tests.inc",
+    "ios/tests/orb_stage_light_session_tests.inc",
+    "ios/tests/stage_reward_hold_native_fixtures.inc",
+    "ios/tests/stage_reward_hold_session_tests.inc",
+    "ios/tests/stage_egg_hold_native_fixtures.inc",
+    "ios/tests/stage_egg_hold_session_tests.inc"
+  ],
+  "execution_evidence": {
+    "ci": 217,
+    "attempt": 1,
+    "source_commit": "6b59c981ad0ce4501e7b1d70bc37babf2d6fcaa2",
+    "all_new_suites_executed": true,
+    "test_markers_verified": true,
+    "device_tested": false
+  }
 }

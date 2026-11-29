@@ -1,10 +1,10 @@
 # PADCheaper iOS 版本紀錄
 
-## 0.5.72-orbs（2026-11-29，編譯測試中）
+## 0.5.72-orbs（2026-11-29，非 UI CI 通過並交付）
 
 - 內建Stage光L r3在完整目標只需至多1個實際Combo、無轉轉／荊棘時找到安全解即結束搜尋；必要不可消解除限定光／心。
 - 報酬數字及首次稀有蛋演出加入原生長按；另行確認、展示關閉、Next及Clear流程保留，Stop／還原故障清除殘留私有觸控。
-- 完整非UI／sanitizer／iPhoneOS編譯與簽章待本輪結果；瀏覽器與GUI略過。Stage5-2-5解吸收CD空檔仍是已知限制。見 [版本說明](docs/release-0.5.72.md)。
+- [CI 217](https://github.com/hugotang/padcheaper/actions/runs/46256035550)完整非UI／sanitizer／iPhoneOS編譯與簽章通過並交付；瀏覽器與GUI略過。Stage5-2-5解吸收CD空檔仍是已知限制。見 [版本說明](docs/release-0.5.72.md)。
 
 ## 0.5.71-orbs（2026-11-29，完整 CI 通過並交付）
 

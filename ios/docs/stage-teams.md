@@ -1,8 +1,8 @@
 # Stage 自動選隊與結算出售
 
-目前來源新增 **光 L r3（0.5.72編譯測試中）**：只在光／心不可消時要求解除技；本次Combo對策無須多Combo、且沒有轉轉／荊棘時，找到符合目標的安全光L路線便結束搜尋。仍核對敵方Combo吸收與完整釋放條件，不限制只能1Combo，也不代表必殺。只由內建Stage自動選隊啟動時生效，自訂策略保持原設定；見 [本批研究](../research/stage-light-result-20261129.json)。
+已交付 **光 L r3（0.5.72編譯測試通過，手機待驗）**：只在光／心不可消時要求解除技；本次Combo對策無須多Combo、且沒有轉轉／荊棘時，找到符合目標的安全光L路線便結束搜尋。仍核對敵方Combo吸收與完整釋放條件，不限制只能1Combo，也不代表必殺。只由內建Stage自動選隊啟動時生效，自訂策略保持原設定；見 [本批研究](../research/stage-light-result-20261129.json)。
 
-已交付 **0.5.71-orbs 的 r2**：原本空白的本體潛在補上 6 個技能延遲耐性；結算出售**一律保留進化素材及可堆疊怪物**。已通過 [CI 216](https://github.com/hugotang/padcheaper/actions/runs/46241968731) 完整編譯測試及交付，0.5.70-orbs均不包含；前段固定傷害配方仍是r2，診斷與待驗事項見 [開發紀錄](development.md)。
+前版已交付 **0.5.71-orbs 的 r2**：原本空白的本體潛在補上 6 個技能延遲耐性；結算出售**一律保留進化素材及可堆疊怪物**。已通過 [CI 216](https://github.com/hugotang/padcheaper/actions/runs/46241968731) 完整編譯測試及交付，0.5.70-orbs均不包含；前段固定傷害配方仍是r2，診斷與待驗事項見 [開發紀錄](development.md)。
 
 2026-11-29 **0.5.69-orbs 已通過 [CI 210](https://github.com/hugotang/padcheaper/actions/runs/46219758073) 完整編譯測試與四輪GUI並交付；0.5.68 不含這兩個開關**。完成證據見 [驗證收據](../research/verification-0.5.69.json)，這份既有收據不驗證 r2。範圍與原始配方證據見 [推進說明](stage-progression.md)、[選隊研究](../research/stage-teams-20261129.json)及 [出售研究](../research/stage-result-sale-20261129.json)。
 
