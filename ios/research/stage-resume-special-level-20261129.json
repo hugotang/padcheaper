@@ -295,6 +295,21 @@
       "fix": "Single L stable recovery raises marked-border repair weight from1 to4; supply-distance2, original primary pass, deadline, beam, steps and exact evaluation unchanged.",
       "initial_failure_log_sha256": "a93143d1f02fd95a7e87795189f4165af0dfe3dbb7aaf18a331ccef24f5a0af7",
       "retest": "Full Windows portable suite passed; recorded board solved in145ms,32steps,2passes,independent6-phase replay passed. macOS/native/UI pending."
+    },
+    {
+      "kind": "invalid-test-fixture",
+      "ci": 218,
+      "attempt": 1,
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46266021814",
+      "source_commit": "c895ce4029c93f829aee82d78b2fa217e1152355",
+      "failure": "16 Stage resume common-settings assertions failed because fixture omitted mandatory quality/goals; canonicalizer correctly returned nil.",
+      "fix": "Use complete ordinary balanced/combo/empty-goals/empty-rules settings; actual reload and all resume/rotation assertions retained. No production relaxation.",
+      "unexecuted": [
+        "native Battle tests",
+        "dylib build",
+        "Stage UI"
+      ],
+      "retest": "pending full CI"
     }
   ]
 }

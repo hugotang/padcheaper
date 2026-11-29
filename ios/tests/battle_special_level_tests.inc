@@ -1,5 +1,5 @@
 // Native type 11 rebuilds effective levels from battle EXP, independently of
-// the configured profile cap. These cases are pending an authorized test run.
+// the configured profile cap. Exercise the real native provider transaction.
 static void ConfigureSpecialLevels(Fixture &f) {
     Fixture::put<uint16_t>((uintptr_t)f.dungeon.data() + PHBattleDungeonTypeOffset,11);
     for (unsigned i=0;i<6;++i) {

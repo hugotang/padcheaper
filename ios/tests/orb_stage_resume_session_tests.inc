@@ -25,7 +25,7 @@ static void StageBattleResumeTests() {
             [session.snapshot[@"opening"][@"completed"] unsignedIntValue]==1,
             "opening and first light-supply cycle are acknowledged before the stop");
         [session queueStop:@"recorded spinner search stopped"];
-        Check([session configureSettings:PHOrbCanonicalSettings(@{@"mode":@"combo",@"rules":@[]})],
+        Check([session configureSettings:@{@"quality":@"balanced",@"mode":@"combo",@"goals":@[],@"rules":@[]}],
             "idle common-settings reload is accepted without replacing Stage history");
         engine->live.phase=3; engine->live.moves=2; engine->live.settled=false;
         Tick(session,engine,Frame(),0.2);

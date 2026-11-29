@@ -2,6 +2,7 @@
 
 ## 2026-11-29 0.5.73：手動過層續跑、雙轉轉光 L 與特殊等級入場，編譯測試中
 
+- [CI218](https://github.com/hugotang/padcheaper/actions/runs/46266021814)／attempt1在`c895ce4`通過Stage原生／外層Session、完整求解器與sanitizer，真OrbSession新增案例的設定重載斷言失敗：fixture漏給必填`quality`與`goals`，canonicalizer正確拒絕無效設定。改用完整一般設定，保留實際重載、手動回合、技能輪替及所有拒絕斷言；產品邏輯未為此放寬。原始log及artifact保留；後續原生Battle、dylib與UI尚未執行，需新來源完整重跑。
 - 使用者明確要求「編譯測試」，本輪升為0.5.73-orbs。執行完整非UI／sanitizer／iPhoneOS編譯及簽章，並選`ui_tests=stage`驗證新增接續按鈕文字及操作；瀏覽器與完整GUI矩陣略過，不算通過。
 - 本機首次執行抓到附件雙轉轉盤仍未解出：原有低邊界修復權重會追逐仍會合併的片段。僅單一L穩定布局的既有修復改為強調已標記邊珠分離，保留350ms／32步／256beam與完整驗收；失敗log保留，全部必要回歸重新執行。
 - 新案例涵蓋真OrbSession開場／手動回合／技能輪替／明確接續、外層Stage結果與原範圍續關、特殊等級預檢／嚴格欄位／回復及面板標籤。通過才建立新版本`E:\ipa\PADCheaper-0.5.73-orbs`與ZIP；0.5.72交付保持原樣。
