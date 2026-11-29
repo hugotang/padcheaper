@@ -390,18 +390,27 @@
         [self waitForAutomationBoard]; return;
     }
     if (_phase == PHOrbSessionPhase::SkillWaiting) {
+        if (_stageSkillsOnly && (!_live.ordinary || _live.moves ||
+            _live.wave < _skillBefore.wave || _live.wave > _skillBefore.wave+1 ||
+            (_live.wave == _skillBefore.wave &&
+             _live.automation.skillUses != _skillBefore.automation.skillUses+1))) {
+            [self queueStop:@"固定傷害後的樓層、操作或技能使用記錄不符，已停止推進"]; return;
+        }
         [self recordConfirmedRuleSkill];
         ++_auto.skills; _unavailableRules = 0; // Haste may make a formerly unavailable member ready.
         [_unavailableReasons removeAllObjects];
         if (_stageSkillsOnly) {
-            if (_live.wave != _skillBefore.wave+1) {
-                [self queueStop:@"固定傷害技能未確認清掉本層，已停止；請改用此關適用的攻略隊"]; return;
-            }
-            // A confirmed skill clear opens a new wave, not a completed orb
-            // turn. Recheck native cooldown without advancing interval clocks.
-            _usedRules=_confirmedRules=_usedSlots=_usedGroups=_confirmedGroups=0;
-            _assistFallbackRules=_confirmedAssistFallbackRules=0;
-            [self logAutomation:@"固定傷害已清層，核對下一層可用技能"];
+            // One breath may leave enemies alive. A confirmed, settled receipt
+            // releases only the group's gate; each used body/rule stays consumed
+            // across skill-cleared waves in this orb turn, bounding the six-body
+            // guide even if a native cooldown appears ready again. Never invent
+            // an orb turn or reset the interval/once history to continue.
+            _confirmedRules |= 1u << _skillRule;
+            _usedGroups=_confirmedGroups=0;
+            _ruleDecisions[_skillRule]=@"本回合已確認完成";
+            [self logAutomation:_live.wave == _skillBefore.wave ?
+                @"固定傷害已施放，本層尚未清除；核對下一個未使用且就緒的技能" :
+                @"固定傷害已清層，核對下一層可用技能"];
             [self waitForAutomationBoard]; return;
         }
         if (_assistFallbackRules & (1u << _skillRule)) {
@@ -535,7 +544,7 @@
         }
     }
     if (_stageSkillsOnly) {
-        [self queueStop:@"此層沒有原生就緒的固定傷害技能，已停止推進"]; return;
+        [self queueStop:@"此層沒有尚未使用且原生就緒的固定傷害技能，已停止推進"]; return;
     }
     if (!PHOrbCanPreview(&_live)) {
         NSString *obstacles = PHOrbObstacleDescription(&_live);

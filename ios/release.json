@@ -10,6 +10,7 @@
     "推進快捷面板": "stage_quick_panel",
     "保留素材及堆疊掉落": "stage_material_preservation",
     "Stage 延遲抗性": "stage_delay_resistance",
+    "Stage 固定傷害續開": "stage_breath_followup",
     "結算升級 Skip 與首次獲得演出": "stage_result_animations",
     "Stage 對應隊伍與打法": "stage_automatic_teams",
     "推進時出售本場掉落": "stage_result_sale",
@@ -208,6 +209,7 @@
     "stage_result_animations": "Single-player Stage progression acknowledges the current-result first-acquisition route116/117/87 with stable drop index/count/instance/catalog and entry identity. Ordinary/rare reveal waits for native actor readiness and bound clocks; owned collapsed detail closes once from its reviewed artwork area. Visible rank Skip in result15/16/17/21/24 uses native geometry and paired tracking, requires flag0x1000 within5s and is never resent; rank summary remains. Per-drop leases support successive new monsters, retain30s page/180s total deadlines, Stop/input/background cancellation, opt-in sale receipts and fresh Clear. No new setting or animation/inventory writes; special reward menus remain manual. Device sequence pending.",
     "stage_quick_panel": "Dedicated single-player progression panel opened from the floating Stage shortcut or existing settings route. Pinned explicit Start/Stop, independent persisted team/sale switches, collapsed help, fresh read-only scope and prerequisite inspection with return navigation. Start revalidates native state; active progress is visible in the floating status. No automatic start, permission expansion or multiplayer navigation. Device acceptance pending.",
     "stage_material_preservation": "Current-result sale always preserves native evolution type0, native stackable types0/12/14/15 without exclusion flag8, and native stack instance keys. Bound masks are rechecked through down/up and receipts; unknown classification stops. All-kept results continue via Next with no sale submission. Ordinary eligible drops retain the existing sale setting and native locks/prohibitions; no BOX-wide cleanup.",
-    "stage_delay_resistance": "Built-in Stage r2 recipes supply six skill delay resistance latents (ID11) to every body, including six Parlan and Droidragon that previously had empty slots. Saved teams/plans remain unchanged; native skill readiness and exact entry receipts remain mandatory. Device resistance and clear unverified."
+    "stage_delay_resistance": "Built-in Stage r2 recipes supply six skill delay resistance latents (ID11) to every body, including six Parlan and Droidragon that previously had empty slots. Saved teams/plans remain unchanged; native skill readiness and exact entry receipts remain mandatory. Device resistance and clear unverified.",
+    "stage_breath_followup": "The scoped single-player Stage breath guide continues to the next unused native-ready body after a confirmed, settled same-floor skill receipt. Retains used slots/rules across skill-cleared waves, with at most six bodies once each; no invented orb turn, replay, cooldown write or puzzle fallback. Missing/extra same-floor receipts, invalid wave/mode/team/input, manual interruption and exhausted sources stop. Device B5 follow-up and clear pending."
   }
 }

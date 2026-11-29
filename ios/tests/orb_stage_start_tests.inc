@@ -58,7 +58,7 @@ static void StageBattleStartTests() {
         Check(!engine->stages && engine->skillOrder.empty(),"stage binding cannot cast or drag before team evidence is accepted");
         [session queueStop:@"end stage retained-weapon fixture"];
     }
-    for (unsigned scenario=0;scenario<5;++scenario) {
+    for (unsigned scenario=0;scenario<7;++scenario) {
         engine=[FakeOrbEngine new]; session=[[PHOrbSession alloc] initWithEngine:engine];
         NSDictionary *guide=PHStageGuideProfile(YES);
         Check(PHOrbProfilesValid(@{@"schema":@1,@"selected":guide[@"id"],@"autoSelect":@NO,@"profiles":@[guide]}),
@@ -68,8 +68,8 @@ static void StageBattleStartTests() {
             engine->live.automation.members[slot].number=4070;
             engine->chosenSource[slot]=PHOrbSkillBody; engine->chosenSkill[slot]=9533;
         }
-        engine->stageSkillConsumes=YES;
-        engine->stageSkillWaveAdvance=scenario==1 ? 0 : scenario==2 ? 2 : 1;
+        engine->stageSkillConsumes=scenario<5;
+        engine->stageSkillWaveAdvance=(scenario==1 || scenario==5) ? 0 : scenario==2 ? 2 : 1;
         engine->failSkillAck=scenario==3;
         if (scenario==4) for (unsigned slot=0;slot<6;++slot) engine->unavailableSkills[slot]=YES;
         state=engine->live;
@@ -82,12 +82,91 @@ static void StageBattleStartTests() {
         for (unsigned tick=0;tick<900 && [session stageAutomatic];++tick) Tick(session,engine,frame);
         Check(![session stageAutomatic] && !engine->stages && !engine->live.moves,
             "skill-only Stage run never falls through to a puzzle after failure or exhausted native-ready skills");
-        if (!scenario) Check(engine->skillOrder==std::vector<NSUInteger>({0,1,2,3,4,5}) && engine->live.wave==6,
+        if (!scenario || scenario==6) Check(engine->skillOrder==std::vector<NSUInteger>({0,1,2,3,4,5}) && engine->live.wave==6,
             "each acknowledged skill clear rotates once to a fresh next-wave source without replay");
+        else if (scenario==1 || scenario==5) Check(engine->skillOrder==std::vector<NSUInteger>({0,1,2,3,4,5}) && !engine->live.wave,
+            "same-floor confirmed breaths use each body once then stop even if native cooldowns stay ready");
         else Check(engine->skillOrder.size()==(scenario==4 ? 0u : 1u),
-            "missing clear, skipped wave, missing use receipt and unavailable skills stop before another cast");
+            "skipped wave, missing use receipt and unavailable skills stop before another cast");
         Check([[session valueForKey:@"profileLibrary"] isEqual:library],"Stop retains the unchanged ordinary profile library");
     }
+    // Replay the supplied Stage 2-10-5 / 3-1-5 traces: four clears, then a confirmed
+    // fifth cast on B5 with the sixth body still at native CD6. Source/receipt
+    // faults after that cast must never grant authority to the remaining body.
+    for (unsigned scenario=0;scenario<16;++scenario) {
+        engine=[FakeOrbEngine new]; session=[[PHOrbSession alloc] initWithEngine:engine];
+        engine->live.identity.dungeon=scenario%2 ? 3120 : 3119; engine->live.identity.floor=5;
+        for (unsigned slot=0;slot<6;++slot) {
+            engine->live.automation.members[slot].number=4070;
+            engine->live.automation.members[slot].charge=6; engine->minimumSkillCharge[slot]=6;
+            engine->chosenSource[slot]=PHOrbSkillBody; engine->chosenSkill[slot]=9533;
+        }
+        engine->stageSkillConsumes=YES; engine->stageSkillWaveSequence={1,2,3,4,4,5};
+        if (scenario==12) engine->stageSkillWaveSequence[4]=3;
+        state=engine->live;
+        Check([session startStageBattle:&state frame:frame profile:PHStageGuideProfile(YES) skillsOnly:YES reason:&reason],
+            "recorded Stage B5 remainder binds the complete guide");
+        now=NSProcessInfo.processInfo.systemUptime;
+        BOOL changed=NO; unsigned heldTicks=0;
+        for (unsigned tick=0;tick<900;++tick) {
+            Tick(session,engine,frame);
+            if (!changed && engine->skillOrder.size()==5 && engine->skillFrames &&
+                (scenario==1 || scenario==3)) {
+                changed=YES;
+                if (scenario==1) engine->failSkillAck=YES;
+                else [session queueStop:@"manual Stop during fifth breath"];
+            }
+            if (!changed && engine->skillOrder.size()==5 && !engine->skillFrames && engine->live.phase==2 && scenario!=13) {
+                changed=YES;
+                if (scenario==2) engine->live.automation.members[5].charge=5;
+                if (scenario==4) engine->live.identity.entryHash[0]^=1;
+                if (scenario==5) engine->live.automation.members[5].number=999;
+                if (scenario==6) engine->live.input.rawFlags=1;
+                if (scenario==7) engine->live.automation.busy=true;
+                if (scenario==8) engine->live.boardTransition=true;
+                if (scenario==9) {
+                    engine->live.automation.window=false;
+                    engine->live.automation.windowBlocks=PHOrbSkillWindowInput;
+                }
+                if (scenario==10) engine->chosenSkill[5]=999;
+                if (scenario==11) ++engine->live.automation.skillUses;
+                if (scenario==14) engine->live.ordinary=false;
+                if (scenario==15) engine->live.phase=29;
+            }
+            if (scenario==13 && !changed && engine->skillOrder.size()==5 &&
+                [[session snapshot][@"phase"] isEqual:@"skillArming"]) {
+                // A fresh arming snapshot does not authorize a later frame
+                // whose bound input owner has already changed.
+                changed=YES; ++engine->live.inputManager;
+            }
+            if (changed && scenario>=7 && scenario<=9 && heldTicks<20) {
+                Check(engine->skillOrder.size()==5 && [session stageAutomatic],
+                    "follow-up breath waits through busy, board transition and transient closed window");
+                if (++heldTicks==20) {
+                    engine->live.automation.busy=false; engine->live.boardTransition=false;
+                    engine->live.automation.window=true; engine->live.automation.windowBlocks=0;
+                }
+            }
+            if (changed && ![session stageAutomatic] && !engine->skillFrames) break;
+        }
+        const bool follows=scenario==0 || (scenario>=7 && scenario<=9);
+        Check(changed && ![session stageAutomatic] && !engine->stages && !engine->live.moves,
+            "recorded remainder completes or stops without any orb gesture");
+        Check(engine->skillOrder==(follows ? std::vector<NSUInteger>({0,1,2,3,4,5}) :
+            std::vector<NSUInteger>({0,1,2,3,4})),
+            "sixth breath requires a confirmed fifth receipt and fresh valid native source/window");
+        if (follows) {
+            NSArray *history=[session snapshot][@"skillUseHistory"];
+            Check(history.count==6 && [history[4][@"before"][@"wave"] unsignedIntValue]==4 &&
+                [history[4][@"after"][@"wave"] unsignedIntValue]==4 &&
+                [history[5][@"before"][@"wave"] unsignedIntValue]==4 &&
+                [history[5][@"after"][@"wave"] unsignedIntValue]==5,
+                "B5 sixth-skill continuation records the same-floor receipt then its confirmed clear");
+            Check([[session snapshot][@"ruleTiming"][@"observedTurn"] unsignedIntValue]==1,
+                "skill-only follow-up never invents an orb turn");
+        }
+    }
+    std::printf("Stage breath follow-up regressions exercised: recorded B5, receipts, bounded sources, window and cancellation\n");
     for (BOOL missingReceipt : {NO,YES}) {
         engine=[FakeOrbEngine new]; session=[[PHOrbSession alloc] initWithEngine:engine];
         NSDictionary *light=PHStageGuideProfile(NO);

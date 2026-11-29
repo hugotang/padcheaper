@@ -1,0 +1,290 @@
+{
+  "schema": 1,
+  "date": "2026-11-29",
+  "version": "0.5.71-orbs",
+  "status": "source-reviewed-pending-build",
+  "compiled": false,
+  "test_suites_executed": false,
+  "device_tested": false,
+  "target_id": "jp.gungho.pad-ios-23.6.1-107553",
+  "evidence": [
+    {
+      "attachment": "f9ecc8dc-655a-48c0-ac13-36864343a6b6",
+      "sha256": "2de8dc6513897e13bafbc828f6ef64072de6112612ca33520d1aa039ddb9f26b",
+      "version": "PADCheaper 0.5.70-orbs",
+      "stage": {
+        "stageGroup": 2,
+        "stageIndex": 10,
+        "stageOrdinal": 5,
+        "dungeon": 3119,
+        "floor": 5,
+        "phase": "stopped",
+        "message": "本場 Auto 已停止；請查看轉珠診斷後手動處理",
+        "completed": 14,
+        "completedDungeons": 2,
+        "sold": null,
+        "clearSeen": false,
+        "skillsOnly": true
+      },
+      "stop": "連續模式停止：固定傷害技能未確認清掉本層，已停止；請改用此關適用的攻略隊；已啟動的技能由遊戲完成",
+      "confirmed_skills": [
+        {
+          "slot": 1,
+          "status": "confirmed",
+          "skill": 9533,
+          "wave_before": 0,
+          "wave_after": 1,
+          "uses_before": 0,
+          "uses_after": 1,
+          "charges_after": [
+            0,
+            6,
+            6,
+            6,
+            6,
+            6
+          ]
+        },
+        {
+          "slot": 2,
+          "status": "confirmed",
+          "skill": 9533,
+          "wave_before": 1,
+          "wave_after": 2,
+          "uses_before": 1,
+          "uses_after": 2,
+          "charges_after": [
+            0,
+            0,
+            6,
+            6,
+            6,
+            6
+          ]
+        },
+        {
+          "slot": 3,
+          "status": "confirmed",
+          "skill": 9533,
+          "wave_before": 2,
+          "wave_after": 3,
+          "uses_before": 2,
+          "uses_after": 3,
+          "charges_after": [
+            0,
+            0,
+            0,
+            6,
+            6,
+            6
+          ]
+        },
+        {
+          "slot": 4,
+          "status": "confirmed",
+          "skill": 9533,
+          "wave_before": 3,
+          "wave_after": 4,
+          "uses_before": 3,
+          "uses_after": 4,
+          "charges_after": [
+            0,
+            0,
+            0,
+            0,
+            6,
+            6
+          ]
+        },
+        {
+          "slot": 5,
+          "status": "confirmed",
+          "skill": 9533,
+          "wave_before": 4,
+          "wave_after": 4,
+          "uses_before": 4,
+          "uses_after": 5,
+          "charges_after": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            6
+          ]
+        }
+      ],
+      "latest_observation": {
+        "current": false,
+        "dungeon": null,
+        "floor": null,
+        "wave": null,
+        "activeEnemies": null,
+        "enemies": null
+      }
+    },
+    {
+      "attachment": "749022b9-e18d-4157-97a0-713bebe3de90",
+      "sha256": "6be582ddd6a64e6669086a827b69d2f6237ad4f4e4d4114c1ba781c4b64bfc9d",
+      "version": "PADCheaper 0.5.70-orbs",
+      "stage": {
+        "stageGroup": 3,
+        "stageIndex": 1,
+        "stageOrdinal": 5,
+        "dungeon": 3120,
+        "floor": 5,
+        "phase": "stopped",
+        "message": "本場 Auto 已停止；請查看轉珠診斷後手動處理",
+        "completed": 4,
+        "completedDungeons": 0,
+        "sold": null,
+        "clearSeen": false,
+        "skillsOnly": true
+      },
+      "stop": "連續模式停止：固定傷害技能未確認清掉本層，已停止；請改用此關適用的攻略隊；已啟動的技能由遊戲完成",
+      "confirmed_skills": [
+        {
+          "slot": 1,
+          "status": "confirmed",
+          "skill": 9533,
+          "wave_before": 0,
+          "wave_after": 1,
+          "uses_before": 0,
+          "uses_after": 1,
+          "charges_after": [
+            0,
+            6,
+            6,
+            6,
+            6,
+            6
+          ]
+        },
+        {
+          "slot": 2,
+          "status": "confirmed",
+          "skill": 9533,
+          "wave_before": 1,
+          "wave_after": 2,
+          "uses_before": 1,
+          "uses_after": 2,
+          "charges_after": [
+            0,
+            0,
+            6,
+            6,
+            6,
+            6
+          ]
+        },
+        {
+          "slot": 3,
+          "status": "confirmed",
+          "skill": 9533,
+          "wave_before": 2,
+          "wave_after": 3,
+          "uses_before": 2,
+          "uses_after": 3,
+          "charges_after": [
+            0,
+            0,
+            0,
+            6,
+            6,
+            6
+          ]
+        },
+        {
+          "slot": 4,
+          "status": "confirmed",
+          "skill": 9533,
+          "wave_before": 3,
+          "wave_after": 4,
+          "uses_before": 3,
+          "uses_after": 4,
+          "charges_after": [
+            0,
+            0,
+            0,
+            0,
+            6,
+            6
+          ]
+        },
+        {
+          "slot": 5,
+          "status": "confirmed",
+          "skill": 9533,
+          "wave_before": 4,
+          "wave_after": 4,
+          "uses_before": 4,
+          "uses_after": 5,
+          "charges_after": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            6
+          ]
+        }
+      ],
+      "latest_observation": {
+        "current": true,
+        "dungeon": 3120,
+        "floor": 5,
+        "wave": 4,
+        "activeEnemies": 1,
+        "enemies": [
+          {
+            "actionBusy": false,
+            "effectMasks": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "effects": 0,
+            "effectsKnown": true,
+            "effectTurns": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "hp": 27070000,
+            "hpKnown": true,
+            "partAlive": null,
+            "partIndex": null,
+            "partKnown": false,
+            "partMode": null,
+            "partOwnerSlot": null,
+            "partRawHP": null,
+            "parts": false,
+            "slot": 1
+          }
+        ]
+      }
+    }
+  ],
+  "diagnosis": "The fifth body cast is confirmed at wave4 -> wave4 with body6 still charge6. The Stage skills-only path incorrectly required every skill to advance exactly one wave and stopped before checking body6.",
+  "source_change": "After a confirmed stable ordinary receipt, allow same-wave follow-up or exactly next-wave continuation. Release only group gating, preserve used slots/rules across skill-cleared waves and all turn/once clocks. Recheck native source/window on every attempt. No remaining native-ready unused body stops, with no orb fallback.",
+  "authored_pending_cases": [
+    "Recorded four clears + same-wave fifth + sixth clear",
+    "Same-wave exhaustion and cooldown-still-ready bounded to six distinct bodies",
+    "Cross-wave cooldown-still-ready bounded to six distinct bodies",
+    "Missing/extra same-wave receipt, skipped/backward wave, unavailable or wrong skill source",
+    "Stop during fifth, identity/member/input owner changes and manual touch",
+    "Busy/board transition/transient window waits then follow-up",
+    "Nonordinary or terminal battle stops without another cast"
+  ],
+  "pending_verification": [
+    "Full exact-source CI including real OrbSession regressions and four GUI reports",
+    "Device Stage2-10 subquest5 B5 and Stage3-1 subquest5 B5 follow-up, native receipt and clear"
+  ],
+  "limitations": [
+    "User diagnostics are old-version stop evidence, not new-version verification.",
+    "The first diagnostic later observed a terminal state; no cause is inferred.",
+    "No native enemy action/HP prediction or cooldown mutation is introduced."
+  ]
+}

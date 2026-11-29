@@ -56,6 +56,7 @@ static void Check(bool ok, const char *message) { if (!ok) { std::fprintf(stderr
     BOOL resizeWithSkill, hangResize;
     unsigned stageSkillWaveAdvance;
     BOOL stageSkillConsumes;
+    std::vector<unsigned> stageSkillWaveSequence;
     uint32_t stageEvolvedSkill[6];
     PHOrbSkillSource chosenSource[6];
     uint32_t chosenSkill[6];
@@ -343,8 +344,13 @@ static void Check(bool ok, const char *message) { if (!ok) { std::fprintf(stderr
         chosenSource[activeSkill] = PHOrbSkillBody;
         if (!failSkillAck) ++live.automation.skillUses;
         if (stageEvolvedSkill[activeSkill]) chosenSkill[activeSkill]=stageEvolvedSkill[activeSkill];
-        if (stageSkillConsumes) unavailableSkills[activeSkill]=YES;
-        if (stageSkillWaveAdvance) live.wave+=stageSkillWaveAdvance;
+        if (stageSkillConsumes) {
+            unavailableSkills[activeSkill]=YES;
+            live.automation.members[activeSkill].charge=0;
+        }
+        if (!stageSkillWaveSequence.empty() && skillOrder.size() <= stageSkillWaveSequence.size())
+            live.wave=stageSkillWaveSequence[skillOrder.size()-1];
+        else if (stageSkillWaveAdvance) live.wave+=stageSkillWaveAdvance;
         if (eightSkillInFlight) {
             // Native effects finish after Stop. Ordinary effects never touch
             // the separate type-268 limited-use member counters.
