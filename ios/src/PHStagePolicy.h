@@ -9,6 +9,24 @@ static inline bool PHStageSameDeck(const PHStageState &a, const PHStageState &b)
     return a.deck == b.deck && a.helper == b.helper &&
         !std::memcmp(a.deckBytes,b.deckBytes,sizeof(a.deckBytes));
 }
+static inline bool PHStageSamePresentationItem(const PHStagePresentation &a, const PHStagePresentation &b) {
+    return a.known == b.known && a.returnPhase == b.returnPhase && a.dropCount == b.dropCount &&
+        a.dropIndex == b.dropIndex && a.instance == b.instance && a.catalog == b.catalog && a.actor == b.actor;
+}
+static inline bool PHStagePresentationPhase(uint16_t phase) {
+    return phase == 116 || phase == 117 || phase == 87;
+}
+static inline bool PHStageBoundResultPhase(uint16_t phase) {
+    return phase == 81 || phase == 83 || PHStagePresentationPhase(phase);
+}
+static inline bool PHStageRankSkipPhase(uint16_t result) {
+    // Only the ordinary rank sequence calls 0x1004640F0 here. Other users
+    // of the same top-right rectangle (including sale) are separate actions.
+    return result == 15 || result == 16 || result == 17 || result == 21 || result == 24;
+}
+static inline bool PHStagePresentationAction(PHStageAction action) {
+    return action == PHStageRankSkip || action == PHStageMonsterReveal || action == PHStageMonsterDismiss;
+}
 static inline bool PHStageSamePage(const PHStageState &a, const PHStageState &b) {
     return a.valid && b.valid && a.stable && b.stable && PHStageSameAccount(a.frame,b.frame) &&
         a.scene == b.scene && a.impl == b.impl && a.phase == b.phase && a.result == b.result &&
@@ -16,6 +34,7 @@ static inline bool PHStageSamePage(const PHStageState &a, const PHStageState &b)
         a.category == b.category && a.dungeon == b.dungeon && a.floor == b.floor &&
         a.plannedEntryMode == b.plannedEntryMode && a.entrySource == b.entrySource &&
         a.listFilter == b.listFilter && PHStageSameDeck(a,b) &&
+        PHStageSamePresentationItem(a.presentation,b.presentation) &&
         (a.scene != 1 || (a.battleKnown && b.battleKnown && a.battlePhase == b.battlePhase &&
             a.battleResult == b.battleResult && a.clearTips == b.clearTips &&
             a.clearWindowSerial == b.clearWindowSerial && PHBattleSameIdentity(&a.battleIdentity,&b.battleIdentity)));
@@ -56,6 +75,12 @@ static inline bool PHStageSameActionInputs(const PHStageState &a, const PHStageS
         a.dungeonsKnown != b.dungeonsKnown || a.dungeonCount != b.dungeonCount || a.dungeonCount > PHStageMaxDungeons ||
         a.resultDungeon != b.resultDungeon || a.resultFloor != b.resultFloor ||
         std::memcmp(a.resultEntryHash,b.resultEntryHash,sizeof(a.resultEntryHash)) ||
+        a.presentation.rankSkipVisible != b.presentation.rankSkipVisible ||
+        a.presentation.rankSkipDone != b.presentation.rankSkipDone ||
+        a.presentation.revealReady != b.presentation.revealReady ||
+        a.presentation.revealStarted != b.presentation.revealStarted ||
+        a.presentation.detailReady != b.presentation.detailReady ||
+        a.presentation.detailPhase != b.presentation.detailPhase ||
         !PHStageSameSale(a.sale,b.sale)) return false;
     for (unsigned i=0;i<a.floorCount;++i) {
         const auto &x=a.floors[i], &y=b.floors[i];

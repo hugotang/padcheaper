@@ -1,5 +1,7 @@
 # 單人未通關推進
 
+**0.5.70-orbs 編譯測試中：** 已按0.5.69手機影片補上多次升級的右上Skip與本場首次獲得Monster演出／展示頁。這些處理沿用「開始未通關推進」，無須新增開關；詳見 [動畫研究與待驗](../research/stage-result-animations-20261129.json)。目前交付的0.5.69尚未包含本批修正。
+
 **目前交付0.5.69-orbs：** [CI 210](https://github.com/hugotang/padcheaper/actions/runs/46219758073)完整非UI、sanitizer、iPhoneOS、瀏覽器及四輪GUI通過並交付，見 [0.5.69收據](../research/verification-0.5.69.json)。 2026-11-29 已加入「按 Stage 自動選隊」及「推進時出售本場掉落」兩個預設關閉的開關，詳見 [使用方式、隊伍配方與限制](stage-teams.md)。下列0.5.68紀錄保留為歷史證據；新開關需0.5.69引擎。
 
 **前版0.5.68-orbs：** [CI 208](https://github.com/hugotang/padcheaper/actions/runs/46171767471)、attempt 1 完整非 UI 回歸及 iPhoneOS 編譯／簽章通過，完成證據見 [0.5.68 收據](../research/verification-0.5.68.json)。 0.5.67 真機已觀察到「挑戰 → 套隊 → Auto → Dungeon CLEAR」，隨後停在戰鬥內 TIPS「OK」。來源已補上這個原生確認，等待動畫後只點一次，再交回既有結算及 Clear 核對；見 [TIPS 研究與待驗](../research/stage-clear-tips-20261129.json)。此修正已隨 0.5.68 編譯測試並交付，沒有 UI 變更而略過網頁與 GUI；手機 TIPS 至下一關完整推進仍待驗證。
@@ -48,13 +50,15 @@ Clear 使用 [共用唯讀 reader](../src/PHClearRecord.h)，沿用原 BGM 選�
 
 原生結算只對子階段 `16/20/21/24/33/40/85/88` 使用已分析的確認位置或按鈕；其中 rank-up 使用結果視窗的 `8193`，最終 Next 避開出售／再戰與掉落物圖示。其他動畫暫候，未知互動頁逾時停止。結算還要符合本次完整入場識別，回到清單後必須重新讀到該樓層 Clear 才計入完成。
 
+後續來源在升級子階段15／16／17／21／24看見完整顯示的Skip時，優先使用原生右上區域，綁定按下／放開與遊戲的Skip成功旗標。每場只提交一次，5秒未確認即停止；完成後仍處理升級總結。首次獲得演出則必須是本場drop index／instance／catalog、完整入場識別及return87相符的phase116／117；等待演出就緒後確認，並關閉已開啟的原生展示頁，再回結算。每隻怪物分別只處理一次。這些操作不修改Rank、首次獲得標記或物品資料。額外獎勵頁、非本場取得、短版面或變更的詳細頁仍停止供手動處理。
+
 0.5.68 已編譯測試及交付的 TIPS 修正另涵蓋戰鬥 scene1／phase29／子階段14：只接受本場原生 TIPS 定義的 `9669` OK，沿用實際按鈕區域；同 ID 的其他獎勵／確認視窗不納入。等待動畫與戰鬥輸入清理，按下及放開均重新核對身分、視窗 serial及原生按下回報。單頁30秒、不重送，OK 本身不算 Clear。
 
-日服 23.6.1／107553 的 [獨立 target](../targets/stage-23.6.1.json) 來源現含81個函式 guards；0.5.68已交付60個，後續來源新增17個出售及4個 Stage 標籤函式。總清單另核對 handler 的專用捲動視窗、分類、原生列與 ALL／Stage 篩選。循環／重複／失效列不當作空清單或 Clear。來源依據見 [原有研究](../research/stage-progression-20261128.json)、[總清單補充](../research/stage-progression-followup-20261128.json)、[挑戰入場補充](../research/stage-entry-20261129.json)及 [TIPS 補充](../research/stage-clear-tips-20261129.json)。按鈕動畫、網路延遲與首次通關額外視窗仍需手機驗證，IDA 靜態分析及模擬記憶體不能證明這些流程已成功。
+日服 23.6.1／107553 的 [獨立 target](../targets/stage-23.6.1.json) 來源現含111個函式 guards；保留0.5.69的81個，新增30個升級／首次獲得函式。總清單另核對 handler 的專用捲動視窗、分類、原生列與 ALL／Stage 篩選。循環／重複／失效列不當作空清單或 Clear。來源依據見 [原有研究](../research/stage-progression-20261128.json)、[總清單補充](../research/stage-progression-followup-20261128.json)、[挑戰入場補充](../research/stage-entry-20261129.json)及 [TIPS 補充](../research/stage-clear-tips-20261129.json)。按鈕動畫、網路延遲與首次通關額外視窗仍需手機驗證，IDA 靜態分析及模擬記憶體不能證明這些流程已成功。
 
 ## 驗證狀態與手機待驗
 
-後續出售與自動選隊來源僅完成靜態核對及測試撰寫；套件未執行，手機未驗證，見 [本批詳細待驗](stage-teams.md)。以下為已交付版本的歷史結果。
+出售與自動選隊已隨0.5.69編譯測試交付，見 [詳細狀態](stage-teams.md)。本次升級Skip與首次獲得修正僅完成來源／靜態核對及案例撰寫，套件未執行、手機未驗證，見 [開發紀錄](development.md)。以下為已交付版本的歷史結果。
 
 本版 [TIPS 原生案例](../tests/stage_clear_tips_native_fixtures.inc)及 [TIPS session 案例](../tests/stage_clear_tips_session_tests.inc)已由 [CI 208](https://github.com/hugotang/padcheaper/actions/runs/46171767471) 執行通過，完整非 UI 套件及 iPhoneOS 編譯／簽章亦通過。CI207 首輪因測試 phase 編碼未使用實際 key2 而失敗；修正 fixture 後重新完整驗證，原生一致性條件未放寬。本版沒有 UI 變更，網頁與 GUI 略過。手機仍須確認 TIPS OK 後的結算、Clear 更新及下一關，並驗手動停止不續點。
 

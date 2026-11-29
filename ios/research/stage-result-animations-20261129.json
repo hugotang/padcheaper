@@ -1,0 +1,186 @@
+{
+  "schema": 1,
+  "date": "2026-11-29",
+  "status": "build-verification-in-progress",
+  "base_release": "0.5.69-orbs",
+  "base_commit": "4ccffe3593ad99f6fc06ca7e1ac4481658698111",
+  "target_id": "jp.gungho.pad-ios-23.6.1-107553",
+  "executable_sha256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
+  "compiled": false,
+  "test_suites_executed": false,
+  "ci_dispatched": false,
+  "packaged": false,
+  "device_tested": false,
+  "method": "Read-only IDA decompilation/disassembly, original binary fingerprints, user-provided video frames and selective device diagnostic parsing. No native handler invocation or device input.",
+  "user_evidence": {
+    "diagnostics": [
+      {
+        "attachment": "92919ff1-f176-4fd1-90b3-8397d7c9a063",
+        "sha256": "82b81d00aaa712712af4787c021e9cf476432ed90fc542f5d0255163d4e408a6",
+        "version": "0.5.69-orbs",
+        "dungeon": 3101,
+        "floor": 3,
+        "native_scene": 0,
+        "native_phase": 117,
+        "native_result": 1,
+        "clear_seen": true,
+        "clear_tips_tapped": true,
+        "completed": 0,
+        "stop_message": "偵測到手動操作或無法確認原生輸入，推進已停止",
+        "sale_step": "unchecked"
+      },
+      {
+        "attachment": "a6d9e63e-837e-4d0e-aadc-a04ee493104e",
+        "sha256": "4b674f2b6eac2d65ef2721360a3629cc9e983a4dff07357805ef3c62bdc2cdb0",
+        "version": "0.5.69-orbs",
+        "dungeon": 3102,
+        "floor": 1,
+        "native_scene": 0,
+        "native_phase": 117,
+        "native_result": 1,
+        "clear_seen": true,
+        "clear_tips_tapped": true,
+        "completed": 0,
+        "stop_message": "遊戲離開前景，推進已停止",
+        "sale_step": "unchecked"
+      }
+    ],
+    "video": {
+      "name": "level_up&new_mon.mp4",
+      "sha256": "4cae16cac216072fc4f536e86e6d337963b88c237012349a970bf7be203ff418",
+      "duration_seconds": 30.671666666666667,
+      "width": 1206,
+      "height": 2622,
+      "observations": [
+        {
+          "seconds": "0-4",
+          "finding": "Dungeon CLEAR and TIPS OK, followed by native result page."
+        },
+        {
+          "seconds": "8-24",
+          "finding": "Repeated rank-up animations while a top-right Skip remains visible; this establishes the user-requested shortcut."
+        },
+        {
+          "seconds": "25-30",
+          "finding": "Drop list proceeds into first acquisition; egg hatches, then the monster remains in the acquisition room. No detail dismissal, sale or next-stage entry is shown."
+        }
+      ]
+    },
+    "interpretation": "Both diagnostic captures end at scene0/phase117/subphase1. Stop reasons are manual/native input and application background respectively, not successful or failed new presentation gestures. The old engine has no phase117 action. The video and logs establish the missing workflow, not device validation of this patch."
+  },
+  "native_evidence": [
+    {
+      "va": "0x10045d86c",
+      "finding": "Result subphase36 finds the first-time acquisition in result drops, passes its instance to 0x10022CF68 with return87, and stores its result index at impl+10036. Rank branches15/16/17/21/24 call 0x1004640F0. A single native result is still bound to the saved dungeon/floor and entry hash."
+    },
+    {
+      "va": "0x1004640f0",
+      "finding": "Skip uses a 104x80 rectangle centred at (588,190), or (viewportWidth-52,190) for layout2. It requires animation target>=1 and not-yet-skipped flag. Down changes low bits7 to1; up with native tracking sets flags0x1000. Readiness in this patch additionally waits until displayed alpha1."
+    },
+    {
+      "va": "0x100466380",
+      "finding": "Native rank operation returns to81/14, or81/19 after Skip; the normal rank summary8193 remains required. No rank or animation values are patched."
+    },
+    {
+      "va": "0x10022cf68",
+      "finding": "Stores acquired instance at impl+3035848, caller return phase at+8012 and moves into116. 0x10022CF8C then sets117/0. Only caller return87/current-result drop is accepted."
+    },
+    {
+      "va": "0x10022d040",
+      "finding": "117/1 updates the acquisition actor at impl+3038192 and waits for actor+60>=1;117/2 destroys it and opens owned detail at impl+3035856;117/3 updates detail with mode3. When detail finishes it returns87, except special orb-skin/extra reward paths which remain unsupported."
+    },
+    {
+      "va": "0x1003de734",
+      "finding": "Ordinary acquisition accepts began after actor+108 readiness and initial animation completion, then sets actor+109 and animates+60. Rare cinematics wait on their acquisition singleton time0 and delay12 against durations40/44/48 and wait56. The singleton owner at0x102AE93E8 must match the actor."
+    },
+    {
+      "va": "0x1003fbdc8",
+      "finding": "Disassembly confirms instance and owned flag are copied into detail, with caller fourth argument1 forwarded to detail+1528 via0x1003FBCE4. Its native constructor resets action tracking, stack depth, highlight and secondary pages."
+    },
+    {
+      "va": "0x1003fef68",
+      "finding": "Owned detail state1 accepts release in its plain artwork region belowY144. Native lock/level controls occupy the top right nearY188, awakenings and skills use lower layout-relative rows. Use centreX/Y256 only for collapsed mode1 and viewportHeight>=960, no nested windows, depth, tracking or highlight. Native close sets detail state2 and finishes at4. Additional menus are excluded."
+    },
+    {
+      "va": "0x100465f4c",
+      "finding": "Return87 restores81/37, refreshes the result drop display and advances current drop index; the next first-time monster can therefore be acknowledged independently."
+    }
+  ],
+  "implementation": [
+    "Three narrowly scoped native input actions: rank Skip, acquisition acknowledgement and owned-detail dismissal. No new user-facing switch.",
+    "Presentation identity and result entry hash are read again before input and after coordinate conversion; single-player/source and real-input checks remain.",
+    "Per-entry rank Skip latch with exact native confirmation and five-second receipt limit; no retransmission. Existing rank summary remains.",
+    "Per-result-index reveal and detail masks and stable instance/catalog binding allow successive new monsters without repeating the same action.",
+    "Native reveal began receipt retires its private gesture without sending up into the transition; rank Skip and detail close retain paired up and restoration.",
+    "Existing sale transaction and fresh Clear evidence remain required before selecting another floor. Original180-second result limit is not restarted by presentation notes.",
+    "Unknown return routes, special acquisition reward menus, short/expanded detail layouts, manual input, Stop, foreground/account/entry/deck changes and missing receipts stop or defer without blind taps."
+  ],
+  "authored_regressions": {
+    "status": "written-not-executed",
+    "files": [
+      "ios/tests/stage_result_animation_native_fixtures.inc",
+      "ios/tests/stage_result_animation_session_tests.inc"
+    ],
+    "coverage": [
+      "Ordinary acquisition readiness and native began receipt",
+      "Rare actor identity and two native clocks",
+      "Native Skip visibility, layout, down/up tracking and exact receipt",
+      "Changed entry/drop/actor/viewport/control after observation and coordinate transform",
+      "Unknown return, multiplayer/source, nested detail, short/expanded layout and entrance waits",
+      "Two first-time monsters and missed intermediate subpages",
+      "No resend, Stop, manual input, page and overall result deadlines",
+      "Skip to acquisition to result sale receipt to Next to fresh Clear to next floor"
+    ]
+  },
+  "pending_verification": [
+    "Explicitly authorized Stage native and Stage Session suites plus existing native/model/solver/sanitizer regressions",
+    "iPhoneOS arm64 compilation and signature; no overlay layout changes, UI scope none is appropriate",
+    "Device original video path with several rank-ups, ordinary and rare first acquisitions, multiple new drops, optional sale, Next and fresh Clear",
+    "Device Stop/background/manual input, missing receipt and additional reward-menu refusal"
+  ],
+  "privacy": "Only necessary state and hashes are retained. Raw private diagnostics and video frames are not copied into source or release artifacts.",
+  "static_checks": {
+    "status": "passed",
+    "method": "Source JSON/AST/lexical delimiters/generator/local links/shell syntax/original binary guard inspection only",
+    "compilation": false,
+    "test_suites_executed": false,
+    "lexical_is_objective_c_compilation": false,
+    "json_files": [
+      "ios/release.json",
+      "ios/research/stage-result-animations-20261129.json",
+      "ios/targets/stage-23.6.1.json"
+    ],
+    "python_files": [
+      "ios/tools/generate_stage.py"
+    ],
+    "lexical_source_files": [
+      "ios/src/PHStageNative.mm",
+      "ios/src/PHStagePolicy.h",
+      "ios/src/PHStageResultNative.inc",
+      "ios/src/PHStageSession.h",
+      "ios/src/PHStageSession.mm",
+      "ios/tests/stage_native_tests.mm",
+      "ios/tests/stage_result_animation_native_fixtures.inc",
+      "ios/tests/stage_result_animation_session_tests.inc",
+      "ios/tests/stage_session_tests.mm"
+    ],
+    "document_links": 387,
+    "generated_header_consistent": true,
+    "original_guards_retained": 81,
+    "guards_matched_original_macho": 111,
+    "shell_syntax": [
+      "ios/build.sh",
+      "ios/test.sh"
+    ],
+    "diff_whitespace": true,
+    "authored_includes_wired": true,
+    "workflow_dispatch_only": true,
+    "workflow_unchanged": true,
+    "authorized_release_version": "0.5.70-orbs"
+  },
+  "verification_in_progress": {
+    "version": "0.5.70-orbs",
+    "ui_scope": "none",
+    "device_verified": false
+  }
+}

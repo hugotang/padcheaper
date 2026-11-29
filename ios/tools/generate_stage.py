@@ -19,6 +19,12 @@ REQUIRED_GUARDS = {
     0x466298, 0x46633c, 0x621e68, 0x621fc4, 0x69864, 0x69940,
     0x4636cc, 0x531974, 0x44fc24, 0x28776c,
     0x23dd68, 0x23df24, 0x23d8ac, 0x29c6b0,
+    0x28f940, 0x22cf68, 0x22cf8c, 0x22d040, 0x465f4c,
+    0x3dffb0, 0x3de6a0, 0x3de734, 0x3e01b8, 0x3fef68,
+    0x3fbdc8, 0x3fc834, 0x3fc864, 0x3faf64, 0x3de99c,
+    0x3e00ec, 0x3e02dc, 0x3e0158, 0x3fcfa4, 0x3fd29c,
+    0x3fa720, 0x3fa9a8, 0x3fab08, 0x4640f0, 0x466380, 0x69794,
+    0x3fbce4, 0x3fbe50, 0x3fd0cc, 0x3fd170,
 }
 REQUIRED_SYMBOLS = {
     'PHStageMenuObjectRVA', 'PHStageMenuImplRVA', 'PHStageParentCountOffset',
@@ -38,6 +44,7 @@ REQUIRED_SYMBOLS = {
     'PHStageOwnedCountOffset', 'PHStageOwnedBucketsOffset', 'PHStageOwnedRecordsOffset',
     'PHStageOwnedHashStateOffset',
     'PHStageStringsOffset',
+    'PHStageRevealClockRVA', 'PHStageRevealOwnerRVA',
 }
 
 

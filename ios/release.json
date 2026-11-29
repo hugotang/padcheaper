@@ -1,12 +1,13 @@
 {
   "schema": 1,
-  "dylib_version": "0.5.69-orbs",
+  "dylib_version": "0.5.70-orbs",
   "minimum_ios": "15.0",
   "architecture": "arm64",
   "platform": "iPhoneOS",
   "signing": "ad-hoc; use the existing Dopamine rootless injection setup, or re-sign in LiveContainer",
   "mode": "diagnostic by default; experimental writes opt in",
   "summary_features": {
+    "結算升級 Skip 與首次獲得演出": "stage_result_animations",
     "Stage 對應隊伍與打法": "stage_automatic_teams",
     "推進時出售本場掉落": "stage_result_sale",
     "通關 TIPS 原生 OK 推進": "stage_clear_tips",
@@ -200,6 +201,7 @@
     "stage_native_challenge": "Stage menu77 Challenge uses its drawn native anchor, sprite dimensions and viewport/layout instead of a nonexistent generic button. Undrawn or animating layouts defer within the existing deadline. Down/up recheck the exact hit box, native tracking, entry identity, helper, single-player mode and stamina. Specific rejection reasons and stamina diagnostics are retained. Device entry, applied-team receipt, Auto and subsequent progression remain unverified.",
     "stage_clear_tips": "Stage acknowledges the exact native battle-clear TIPS window at scene1/phase29/subphase14 before menu results. Requires the bound single-player entry, protected phase, exact definition/callback/pool serial and real button9669. Waits for animation and battle input cleanup, revalidates native down/up, submits once per entry with a 30-second page deadline, and still requires results plus fresh Clear before advancing. Diagnostics distinguish battle and menu state. Device TIPS-to-results-to-next-floor progression remains unverified.",
     "stage_automatic_teams": "Default-off Stage category12 team selection binds native group/index and canonical subfloor ordinal. Six Parlan breath skills through4-2-4; light-L team with acknowledged opening evolution from4-2-5 through5-10. Other stages require an unambiguous dungeon-scoped saved full team plan. Temporary complete recipes reuse the single-player entry transaction and exact receipt; Stop revokes pending recipes without changing saved formations/profiles. Native entry restrictions, helper and manually selected badge remain required. Device effects and continuous clears pending.",
-    "stage_result_sale": "Default-off single-player progression sells only native-eligible current-result rows before Next. At most32 drops; locked/prohibited rows preserved, no rarity filter. Native dialog geometry, ownership, serial, entry, basket and source revalidated for paired input; submit once and require exact sold-bit receipt. Cancellation, changes, failure and timeout stop without retry. Fresh Clear still required before next entry. No BOX-wide cleanup; device sale pending."
+    "stage_result_sale": "Default-off single-player progression sells only native-eligible current-result rows before Next. At most32 drops; locked/prohibited rows preserved, no rarity filter. Native dialog geometry, ownership, serial, entry, basket and source revalidated for paired input; submit once and require exact sold-bit receipt. Cancellation, changes, failure and timeout stop without retry. Fresh Clear still required before next entry. No BOX-wide cleanup; device sale pending.",
+    "stage_result_animations": "Single-player Stage progression acknowledges the current-result first-acquisition route116/117/87 with stable drop index/count/instance/catalog and entry identity. Ordinary/rare reveal waits for native actor readiness and bound clocks; owned collapsed detail closes once from its reviewed artwork area. Visible rank Skip in result15/16/17/21/24 uses native geometry and paired tracking, requires flag0x1000 within5s and is never resent; rank summary remains. Per-drop leases support successive new monsters, retain30s page/180s total deadlines, Stop/input/background cancellation, opt-in sale receipts and fresh Clear. No new setting or animation/inventory writes; special reward menus remain manual. Device sequence pending."
   }
 }

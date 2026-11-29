@@ -247,5 +247,8 @@ int main() { @autoreleasepool {
     {
         #include "stage_team_session_tests.inc"
     }
+    {
+        #include "stage_result_animation_session_tests.inc"
+    }
     std::printf("stage session: %u failures\n",failures); return failures ? 1 : 0;
 } }

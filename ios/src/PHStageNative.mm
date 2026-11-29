@@ -233,6 +233,7 @@ uintptr_t Button(uintptr_t window, uint16_t action) {
     return Buttons(window,action,1,&part) && part && Read(part+84,flags) && !(flags & 2u) ? part : 0;
 }
 #include "PHStageSaleNative.inc"
+#include "PHStageResultNative.inc"
 bool Dungeons(PHStageState &s) {
     const uintptr_t save=s.frame.header+PHSaveRVA;
     uint16_t first=0, count=0, total=0;
@@ -448,13 +449,18 @@ bool Capture(PHStageState &s, PHBattleFrame frame, NSString **reason) {
             const uintptr_t retained=Parent(save,s.dungeon); uint8_t kind=UINT8_MAX;
             if (retained && Read(retained+34,kind) && PHStageParentKind(s.category,kind,s.dungeon) && !Floors(s,false)) return false;
         }
-    } else if (s.phase == 81) {
+    } else if (PHStageBoundResultPhase(s.phase)) {
         if (!Read(save+PHBattleDungeonOffset,s.resultDungeon) || !Read(save+PHBattleDungeonOffset+2,s.resultFloor) ||
             !PHReadMemory(frame.header+PHBattleEntryHashRVA,s.resultEntryHash,sizeof(s.resultEntryHash))) return false;
-        if ((s.result == 20 || s.result == 81) && !s.blocked) {
+        if (s.phase == 81 && (s.result == 20 || s.result == 81) && !s.blocked) {
             if (!Read(s.impl+8264,s.window)) return false;
             s.interactive = Window(s.window);
         }
+        if (!s.blocked && !PresentationRead(s)) {
+            if (reason) *reason=@"無法確認本場升級或首次獲得演出的來源";
+            return false;
+        }
+        if (s.blocked && reason) *reason=@"首次獲得後出現其他控制或獎勵頁，請手動處理";
     }
     PHInputState input{};
     if (!PHReadGameInput(frame.header,&input)) return false;
@@ -477,6 +483,13 @@ bool Capture(PHStageState &s, PHBattleFrame frame, NSString **reason) {
             uint16_t source=0;
             if (!Read(s.impl+43586,source) || source != s.entrySource) return false;
         }
+    }
+    if (PHStageBoundResultPhase(s.phase) && !s.blocked) {
+        PHStageState final=s;
+        if (!Read(save+PHBattleDungeonOffset,final.resultDungeon) ||
+            !Read(save+PHBattleDungeonOffset+2,final.resultFloor) ||
+            !PHReadMemory(frame.header+PHBattleEntryHashRVA,final.resultEntryHash,sizeof(final.resultEntryHash)) ||
+            !PresentationRead(final) || final.blocked || !PHStageSameActionInputs(s,final)) return false;
     }
     if (!s.blocked && reason) *reason = nil;
     return true;
@@ -568,7 +581,12 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         if (reason) *reason=@"原生挑戰按鈕的按下／放開狀態不符，已取消本次手勢";
         if (!Read(final.window,tracking) || (begin ? tracking >= 0 : tracking != 16390)) return NO;
     }
-    if (_action == PHStageResult && (final.resultDungeon != _page.dungeon || final.resultFloor != _actionFloor)) return NO;
+    if ((_action == PHStageResult || PHStagePresentationAction(_action)) &&
+        (final.resultDungeon != _page.dungeon || final.resultFloor != _actionFloor)) return NO;
+    if (PHStagePresentationAction(_action)) {
+        float point[2]{};
+        if (PresentationPoint(final,_action,begin,point) != EntryLayout::Ready || point[0] != _x || point[1] != _y) return NO;
+    }
     if (PHStageSaleAction(_action)) {
         if (!final.sale.known || final.resultDungeon != _page.dungeon || final.resultFloor != _actionFloor) return NO;
         if (_action == PHStageSaleOpen) {
@@ -706,6 +724,13 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
                 _x=point[0]; _y=point[1];
             }
         }
+    } else if (PHStagePresentationAction(action)) {
+        if (s.resultDungeon != s.dungeon || s.resultFloor != floor) return PHStageActionRejected;
+        float point[2]{};
+        const auto layout=PresentationPoint(s,action,true,point);
+        if (layout == EntryLayout::Waiting) return PHStageActionDeferred;
+        if (layout != EntryLayout::Ready) return PHStageActionRejected;
+        _x=point[0]; _y=point[1];
     } else if (action == PHStageResult) {
         if (s.phase != 81 || !PHStageResultTap(s.result)) return PHStageActionRejected;
         uint16_t resultDungeon=0, resultFloor=0;
@@ -804,6 +829,14 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     if (!PHStageSamePage(_page,live)) {
         // A down-driven result page already advanced. Discard the private
         // gesture instead of releasing it into the new page.
+        _releasePending=false; return YES;
+    }
+    if (_action == PHStageMonsterReveal && live.presentation.revealStarted) {
+        // The reveal consumes began immediately and animates within the same
+        // subphase. It has no button tracking/up handler; retire this lease.
+        // Require the same result identity before treating this as a receipt.
+        if (live.resultDungeon != _page.resultDungeon || live.resultFloor != _page.resultFloor ||
+            std::memcmp(live.resultEntryHash,_page.resultEntryHash,sizeof(live.resultEntryHash))) return NO;
         _releasePending=false; return YES;
     }
     if (_action == PHStageSelectFloor && live.floorsKnown && PHStageNextFloor(live) != _actionFloor) {

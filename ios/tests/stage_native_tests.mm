@@ -10,6 +10,7 @@ static const uintptr_t Header=reinterpret_cast<uintptr_t>(guest.data()), Menu=re
 static unsigned failures, writes, scrolls, costs;
 static bool failWrite, invisible, changeDeckOnTransform, changeEntryOnTransform, changeTipsOnTransform, changeSaleOnTransform, codeValid=true;
 static bool saleGeometry, changeStageOnTransform;
+static unsigned presentationChangeOnTransform;
 static void Check(bool condition,const char *why) {
     if (!condition) { ++failures; std::fprintf(stderr,"FAIL: %s\n",why); }
 }
@@ -38,6 +39,13 @@ BOOL PHReadMemory(uintptr_t p,void *out,size_t length) {
     }
     if (changeStageOnTransform && p == Header+PHOrbTransformEnabledRVA) {
         changeStageOnTransform=false; Put<uint16_t>(Header+PHSaveRVA+PHStageParentsOffset+54,5);
+    }
+    if (presentationChangeOnTransform && p == Header+PHOrbTransformEnabledRVA) {
+        const unsigned change=presentationChangeOnTransform; presentationChangeOnTransform=0;
+        if (change == 1) Put<uint32_t>(Menu+3035848,9002);
+        if (change == 2) Put<uint32_t>(Menu+9964,0x1007);
+        if (change == 3) Put<float>(Menu+3035856+620,1);
+        if (change == 4) Put<uint8_t>(Header+PHBattleEntryHashRVA,2);
     }
     return YES;
 }
@@ -79,6 +87,7 @@ static void Seed() {
     for (auto *v : {&guest,&menu,&objects,&input}) std::fill(v->begin(),v->end(),0);
     writes=scrolls=costs=0; failWrite=invisible=changeDeckOnTransform=changeEntryOnTransform=changeTipsOnTransform=false; codeValid=true;
     changeSaleOnTransform=saleGeometry=changeStageOnTransform=false;
+    presentationChangeOnTransform=0;
     StageTestCalls={Cost,StageTestRectangle,Scroll};
     const uintptr_t save=Header+PHSaveRVA, parent=save+PHStageParentsOffset;
     Put<uint32_t>(save+PHPlayerIDOffset,42); Put<uint16_t>(save+PHMaxDecksOffset,1);
@@ -118,6 +127,7 @@ static PHStageState ReadPage(id<PHStageEngine> engine) {
 #include "stage_clear_tips_native_fixtures.inc"
 #include "stage_sale_native_fixtures.inc"
 #include "stage_team_native_fixtures.inc"
+#include "stage_result_animation_native_fixtures.inc"
 int main() { @autoreleasepool {
     Seed(); auto engine=PHCreateStageEngine(); PHStageState s=ReadPage(engine); NSString *reason=nil;
     Check(PHStageFloorPage(s) && s.floors[0].stamina==10 && !s.floors[0].cleared && costs==1,
@@ -245,5 +255,6 @@ int main() { @autoreleasepool {
     StageClearTipsNativeCases();
     StageSaleNativeCases();
     StageTeamNativeCases();
+    StageResultAnimationNativeCases();
     std::printf("stage native: %u failures\n",failures); return failures ? 1 : 0;
 } }

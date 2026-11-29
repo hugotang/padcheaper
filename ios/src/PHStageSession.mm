@@ -100,6 +100,13 @@ NSString *StartPageMessage(const PHStageState &s) {
     uintptr_t _clearTipsWindow;
     uint16_t _clearTipsSerial;
     uint16_t _floor, _resultPage;
+    uint16_t _resultPhase, _presentationIndex, _presentationCount;
+    uint8_t _presentationDetailPhase;
+    uint32_t _revealedDrops, _dismissedDrops;
+    uint32_t _presentationInstances[PHStageMaxDrops];
+    uint16_t _presentationCatalogs[PHStageMaxDrops];
+    bool _rankSkipTapped, _rankSkipConfirmed;
+    NSTimeInterval _rankSkipAt;
     uint16_t _dungeonTarget, _listFilter;
     NSUInteger _completed, _taps, _completedDungeons;
     bool _startedAuto, _clearSeen, _resultTapped, _useAppliedTeam, _entryTeamConfirmed, _startRead;
@@ -132,10 +139,13 @@ NSString *StartPageMessage(const PHStageState &s) {
     NSData *data = config ? [NSJSONSerialization dataWithJSONObject:config options:0 error:NULL] : nil;
     _config = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL] : nil;
 }
-- (void)transition:(Run)run message:(NSString *)message {
-    _run = run; _phaseAt = _now; _message = message;
-    [_history addObject:@{@"phase":Name(run),@"dungeon":@(_origin.dungeon),@"floor":@(_floor),@"message":message}];
+- (void)note:(NSString *)message {
+    _message = message;
+    [_history addObject:@{@"phase":Name(_run),@"dungeon":@(_origin.dungeon),@"floor":@(_floor),@"message":message}];
     if (_history.count > 24) [_history removeObjectAtIndex:0];
+}
+- (void)transition:(Run)run message:(NSString *)message {
+    _run = run; _phaseAt = _now; [self note:message];
 }
 - (void)stop:(NSString *)reason {
     if (!self.active) return;
@@ -155,6 +165,11 @@ NSString *StartPageMessage(const PHStageState &s) {
     _formation=nil; _teamMask=0; _useAppliedTeam=_fromDungeons=false;
     _stageProfile=nil; _autoTeams=_stageSkillsOnly=_stagePrepared=false; _stageGroup=_stageIndex=_stageOrdinal=_stageTargetFloor=0;
     _floor=_dungeonTarget=_listFilter=0; _resultPage=UINT16_MAX;
+    _resultPhase=_presentationIndex=UINT16_MAX; _presentationDetailPhase=UINT8_MAX;
+    _presentationCount=0;
+    _revealedDrops=_dismissedDrops=0; _rankSkipTapped=_rankSkipConfirmed=false; _rankSkipAt=0;
+    std::memset(_presentationInstances,0,sizeof(_presentationInstances));
+    std::memset(_presentationCatalogs,0,sizeof(_presentationCatalogs));
     _completed=_taps=_completedDungeons=0;
     _startedAuto=_clearSeen=_resultTapped=_returnTapped=_entryTeamConfirmed=false;
     _clearTipsAt=0; _clearTipsWindow=0; _clearTipsSerial=0; _clearTipsTapped=false;
@@ -501,7 +516,7 @@ NSString *StartPageMessage(const PHStageState &s) {
         // A scene transition can hide the last battle frame. The successful
         // native result phase is independent evidence; still require a later
         // fresh Clear flag before any new entry.
-        if (state.phase == 81 && (state.resultDungeon != _origin.dungeon || state.resultFloor != _floor ||
+        if (PHStageBoundResultPhase(state.phase) && (state.resultDungeon != _origin.dungeon || state.resultFloor != _floor ||
             std::memcmp(state.resultEntryHash,_entry.entryHash,sizeof(_entry.entryHash)))) {
             [self stop:@"原生結算的關卡與本次入場不符"]; return;
         }
@@ -515,11 +530,69 @@ NSString *StartPageMessage(const PHStageState &s) {
         if (state.phase != 81 && _sellDrops && _saleStep != Sale::Unchecked && _saleStep != Sale::Done) {
             [self handleSale:&state]; return;
         }
-        if (state.phase == 81) {
-            if (_resultPage != state.result) {
-                _resultPage = state.result; _resultTapped = false; _pageAt = time;
+        if (PHStageBoundResultPhase(state.phase)) {
+            const auto &presentation=state.presentation;
+            const uint16_t index=presentation.known ? presentation.dropIndex : UINT16_MAX;
+            if (_resultPhase != state.phase || _resultPage != state.result || _presentationIndex != index ||
+                _presentationDetailPhase != presentation.detailPhase) {
+                _resultPhase=state.phase; _resultPage=state.result; _presentationIndex=index;
+                _presentationDetailPhase=presentation.detailPhase;
+                _resultTapped=false; _pageAt=time;
             }
-            if (time - _pageAt > 30) { [self stop:@"結算頁未繼續，請手動完成；未重複點擊"]; return; }
+            if (time-_pageAt > 30) { [self stop:@"結算頁未繼續，請手動完成；未重複點擊"]; return; }
+            if (_rankSkipTapped && !_rankSkipConfirmed) {
+                if (presentation.rankSkipDone) {
+                    _rankSkipConfirmed=true;
+                    [self note:@"遊戲已確認 Skip，等待升級總結及掉落"];
+                } else if (time-_rankSkipAt > 5) {
+                    [self stop:@"未收到升級 Skip 的原生確認，未重複點擊"]; return;
+                } else return;
+            }
+            if (PHStagePresentationPhase(state.phase)) {
+                if (!presentation.known || presentation.returnPhase != 87 ||
+                    !presentation.instance || !presentation.catalog || !presentation.dropCount ||
+                    presentation.dropCount > PHStageMaxDrops || presentation.dropIndex >= presentation.dropCount ||
+                    (_presentationCount && _presentationCount != presentation.dropCount)) {
+                    [self stop:@"首次獲得演出不屬於本場掉落，推進已停止"]; return;
+                }
+                _presentationCount=presentation.dropCount;
+                const unsigned i=presentation.dropIndex;
+                if (_presentationInstances[i] && (_presentationInstances[i] != presentation.instance ||
+                    _presentationCatalogs[i] != presentation.catalog)) {
+                    [self stop:@"首次獲得的掉落資料已改變，推進已停止"]; return;
+                }
+                _presentationInstances[i]=presentation.instance; _presentationCatalogs[i]=presentation.catalog;
+                if (state.phase != 117 || time-_pageAt < 0.5) return;
+                const uint32_t bit=uint32_t(1)<<i;
+                PHStageAction action=PHStageMonsterReveal;
+                if (state.result == 1) {
+                    if (presentation.revealStarted) { _revealedDrops|=bit; return; }
+                    if (!presentation.revealReady || (_revealedDrops&bit)) return;
+                } else if (state.result == 3) {
+                    if (!presentation.detailReady || (_dismissedDrops&bit)) return;
+                    action=PHStageMonsterDismiss;
+                } else return;
+                const auto result=[_engine perform:action floor:_floor expected:&state reason:&reason];
+                if (result == PHStageActionRejected) { [self stop:reason ?: @"首次獲得演出條件已改變"]; return; }
+                if (result == PHStageActionSent) {
+                    ++_taps;
+                    if (action == PHStageMonsterReveal) _revealedDrops|=bit; else _dismissedDrops|=bit;
+                    [self note:action == PHStageMonsterReveal ? @"已確認本場首次獲得，等待怪物展示" : @"已送出關閉怪物展示，等待結算"];
+                }
+                return;
+            }
+            if (state.phase == 81 && PHStageRankSkipPhase(state.result) &&
+                presentation.rankSkipVisible && !presentation.rankSkipDone && !_rankSkipTapped && time-_pageAt >= 0.5) {
+                const auto result=[_engine perform:PHStageRankSkip floor:_floor expected:&state reason:&reason];
+                if (result == PHStageActionRejected) { [self stop:reason ?: @"升級 Skip 的原生條件已改變"]; return; }
+                if (result == PHStageActionSent) {
+                    _rankSkipTapped=true; _rankSkipAt=time; ++_taps;
+                    [self note:@"已按升級 Skip，等待遊戲確認；不重送"];
+                }
+                return;
+            }
+        }
+        if (state.phase == 81) {
             if ([self handleSale:&state]) return;
             if (!_resultTapped && time - _pageAt >= 1.0 && PHStageResultTap(state.result)) {
                 PHStageActionResult r = [_engine perform:PHStageResult floor:_floor expected:&state reason:&reason];
@@ -545,6 +618,11 @@ NSString *StartPageMessage(const PHStageState &s) {
         ++_completed; _startedAuto = _clearSeen = _entryTeamConfirmed = false; _entry = {};
         if (_stagePrepared) { [_teams clearStageLoadouts:NO]; _stagePrepared=false; }
         _clearTipsAt=0; _clearTipsWindow=0; _clearTipsSerial=0; _clearTipsTapped=false;
+        _resultPhase=_presentationIndex=UINT16_MAX; _presentationDetailPhase=UINT8_MAX;
+        _presentationCount=0;
+        _revealedDrops=_dismissedDrops=0; _rankSkipTapped=_rankSkipConfirmed=false; _rankSkipAt=0;
+        std::memset(_presentationInstances,0,sizeof(_presentationInstances));
+        std::memset(_presentationCatalogs,0,sizeof(_presentationCatalogs));
         if (PHStageNextFloor(state) == 0) { [self completeDungeon:&state]; return; }
         if (!PHStageFloorPage(state)) { [self stop:@"原生已返回地下城清單，但仍有未通關樓層；請手動確認"]; return; }
         [self transition:Run::Floors message:@"Clear 已更新，尋找下一個未通關樓層"];
@@ -611,6 +689,15 @@ NSString *StartPageMessage(const PHStageState &s) {
         @"nativeMenu":@(_last.menu),@"nativePhase":@(_last.phase),@"nativeResult":@(_last.result),
         @"nativeBattleKnown":@(_last.battleKnown),@"nativeBattlePhase":@(_last.battlePhase),@"nativeBattleResult":@(_last.battleResult),
         @"nativeClearTips":@(_last.clearTips),@"clearTipsTapped":@(_clearTipsTapped),
+        @"rankSkipTapped":@(_rankSkipTapped),@"rankSkipConfirmed":@(_rankSkipConfirmed),
+        @"nativeRankSkipVisible":@(_last.presentation.rankSkipVisible),
+        @"nativeRankSkipDone":@(_last.presentation.rankSkipDone),
+        @"nativeRevealKnown":@(_last.presentation.known),@"nativeRevealReady":@(_last.presentation.revealReady),
+        @"nativeRevealStarted":@(_last.presentation.revealStarted),@"nativeDetailReady":@(_last.presentation.detailReady),
+        @"nativeDetailPhase":@(_last.presentation.detailPhase),@"nativeRevealReturn":@(_last.presentation.returnPhase),
+        @"nativeRevealDrop":@(_last.presentation.known ? int(_last.presentation.dropIndex) : -1),
+        @"nativeRevealMonster":@(_last.presentation.catalog),
+        @"revealedDrops":@(_revealedDrops),@"dismissedDrops":@(_dismissedDrops),
         @"sellDrops":@(_sellDrops),@"saleStep":SaleName(_saleStep),@"soldDrops":@(_soldDrops),
         @"saleDropCount":@(_last.sale.count),@"saleEligible":@(_last.sale.eligible),
         @"saleSelected":@(_last.sale.selected),@"saleSold":@(_last.sale.sold),

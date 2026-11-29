@@ -18,6 +18,14 @@ typedef struct {
     PHStageDrop drops[PHStageMaxDrops];
 } PHStageSale;
 typedef struct {
+    bool known, rankSkipVisible, rankSkipDone;
+    bool revealReady, revealStarted, detailReady;
+    uint16_t returnPhase, dropCount, dropIndex, catalog;
+    uint32_t instance;
+    uintptr_t actor;
+    uint8_t detailPhase;
+} PHStagePresentation;
+typedef struct {
     uint16_t id, action;
     bool cleared, available, playable;
     int32_t stamina;
@@ -51,13 +59,15 @@ typedef struct {
     uint8_t battleResult;
     bool battleKnown, clearTips;
     PHStageSale sale;
+    PHStagePresentation presentation;
     bool stageRouteKnown;
     uint16_t stageGroup, stageIndex;
 } PHStageState;
 typedef NS_ENUM(NSInteger, PHStageAction) {
     PHStageSelectFloor, PHStageSelectHelper, PHStageEnter, PHStageResult,
     PHStageSelectDungeon, PHStageReturnDungeons, PHStageClearTips,
-    PHStageSaleOpen, PHStageSaleSelect, PHStageSaleConfirm
+    PHStageSaleOpen, PHStageSaleSelect, PHStageSaleConfirm,
+    PHStageRankSkip, PHStageMonsterReveal, PHStageMonsterDismiss
 };
 typedef NS_ENUM(NSInteger, PHStageActionResult) {
     PHStageActionRejected, PHStageActionDeferred, PHStageActionSent
@@ -65,7 +75,7 @@ typedef NS_ENUM(NSInteger, PHStageActionResult) {
 
 @protocol PHStageEngine <NSObject>
 - (BOOL)read:(PHStageState *)state frame:(PHBattleFrame)frame reason:(NSString **)reason;
-// Opt-in result-only capture. Ordinary progression does not inspect BOX data.
+// Opt-in sale basket capture. Ordinary progression never scans BOX for sale.
 - (BOOL)readSale:(PHStageState *)state reason:(NSString **)reason;
 // A Sent result is one tap lease, not a receipt. Deferred may scroll the
 // existing native list; neither result authorizes resending an entry tap.

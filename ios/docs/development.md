@@ -1,5 +1,20 @@
 # 分批開發與待驗證清單
 
+## 2026-11-29 0.5.70：升級 Skip 與首次獲得演出，編譯測試中
+
+- 使用者明確要求「編譯測試」，本批升為0.5.70-orbs。來源審查後執行完整原生／Stage／BattleSession／OrbSession、求解器、ASan/UBSan、iPhoneOS編譯與簽章。
+- 本批沒有 overlay 控制或版面變更，手動 CI 使用 `ui_tests=none`；瀏覽器及 GUI 略過，不列為通過。保留0.5.69交付目錄與ZIP，驗證通過後才建立新交付。
+- 手機待驗「TIPS OK→升級 Skip→首次獲得→展示關閉→出售→Next→Clear→下一關」及停止。下方來源階段的未編譯狀態保留為歷史紀錄。
+
+## 2026-11-29 結算升級 Skip 與首次獲得怪物：來源已改，待編譯測試
+
+- 使用者提供兩份0.5.69診斷與 `level_up&new_mon.mp4`。影片約8–24秒可見多次Rank Up與右上Skip，約26–30秒停在首次獲得演出；兩份診斷均記錄scene0／phase117／subphase1。停止原因分別為手動輸入、離開前景，不能稱為已在真機重現自動點擊失敗；影片也沒有展示首次獲得後的詳細頁關閉或出售成功。
+- 原生IDA確認phase117為首次獲得流程，結算呼叫時return phase為87，完成後回到81／37並繼續掉落清單。新增本場drop index／instance／catalog與完整入場識別的綁定；等待一般／稀有演出原生時鐘就緒後單次確認，再對已完成開啟的原生怪物展示頁送出單次關閉手勢。新獲得的第二隻怪物即使略過中間頁也分別處理；額外獎勵／換珠外觀或其他子頁停止供手動處理。
+- 原生升級子階段15／16／17／21／24優先按已完整顯示的右上Skip。座標沿用遊戲viewport／layout的104×80原生區域，按下與放開核對flags7→1，之後只以0x1000標記確認成功；5秒未確認即停止，不重送，也不把相同位置的出售按鈕當Skip。沒有Skip時保留原有逐頁確認。
+- 手動輸入、停止、背景、帳號／隊伍／入場或掉落變更仍撤銷。保留單頁30秒與整場結算180秒期限；新增展示頁不延長總期限。接回原有本場出售、Next與新鮮Clear核對，Clear之前不計完成或選下一關。診斷新增Skip提交／確認、演出來源與就緒、詳細頁狀態及已處理掉落mask。
+- 已撰寫 [原生記憶體案例](../tests/stage_result_animation_native_fixtures.inc)與 [Session案例](../tests/stage_result_animation_session_tests.inc)，含影片所示低稀有度演出、稀有演出等待、按下確認／釋放、兩隻新怪物、身份／版面變更、未知控制、逾時、停止、出售與下一關。**案例尚未執行；本批尚未編譯、派CI、升版或產生交付包，手機未驗證。** 上一批「編譯測試」已完成於0.5.69，該版CI210不涵蓋本批修正。
+- 本批僅做來源審查、JSON／Python／詞法／生成器／連結／shell語法與原始Mach-O guard靜態核對；保留0.5.69全部81個guard，新增30個，共111個。詳見 [研究與待驗](../research/stage-result-animations-20261129.json)。下次明確「編譯測試」須執行原生／Stage Session與既有套件、sanitizer、iPhoneOS編譯／簽章；本批未改overlay版面，可採 `ui_tests=none`。手機仍須驗「TIPS OK→升級Skip→首次獲得→展示關閉→出售→Next→Clear→下一關」。
+
 ## 2026-11-29 0.5.69：Stage 自動選隊與結算出售，編譯測試及交付完成
 
 - [CI 210](https://github.com/hugotang/padcheaper/actions/runs/46219758073)、attempt 1 在 `ecb3ac8e49deea1d9298c756a86a85ceb750b3ea` 通過完整原生／Stage／BattleSession／OrbSession、求解器、ASan/UBSan、iPhoneOS arm64編譯及簽章、編隊瀏覽器及scene／legacy首次啟動與重啟四輪GUI。
