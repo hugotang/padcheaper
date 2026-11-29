@@ -121,7 +121,10 @@ static void StageBattleStartTests() {
                 if (scenario==2) engine->live.automation.members[5].charge=5;
                 if (scenario==4) engine->live.identity.entryHash[0]^=1;
                 if (scenario==5) engine->live.automation.members[5].number=999;
-                if (scenario==6) engine->live.input.rawFlags=1;
+                if (scenario==6) {
+                    engine->live.input.rawFlags=1;
+                    engine->live.input.rawActiveMask=1; // Native decoder marks a began/held slot active.
+                }
                 if (scenario==7) engine->live.automation.busy=true;
                 if (scenario==8) engine->live.boardTransition=true;
                 if (scenario==9) {
@@ -150,10 +153,14 @@ static void StageBattleStartTests() {
             if (changed && ![session stageAutomatic] && !engine->skillFrames) break;
         }
         const bool follows=scenario==0 || (scenario>=7 && scenario<=9);
+        const bool expectedOrder=engine->skillOrder==(follows ? std::vector<NSUInteger>({0,1,2,3,4,5}) :
+            std::vector<NSUInteger>({0,1,2,3,4}));
+        std::printf("Stage B5 case %u: expected=%u actual=%lu order=%s message=%s\n",scenario,follows ? 6u : 5u,
+            (unsigned long)engine->skillOrder.size(),expectedOrder ? "matched" : "MISMATCH",
+            [[session snapshot][@"message"] UTF8String]);
         Check(changed && ![session stageAutomatic] && !engine->stages && !engine->live.moves,
             "recorded remainder completes or stops without any orb gesture");
-        Check(engine->skillOrder==(follows ? std::vector<NSUInteger>({0,1,2,3,4,5}) :
-            std::vector<NSUInteger>({0,1,2,3,4})),
+        Check(expectedOrder,
             "sixth breath requires a confirmed fifth receipt and fresh valid native source/window");
         if (follows) {
             NSArray *history=[session snapshot][@"skillUseHistory"];
