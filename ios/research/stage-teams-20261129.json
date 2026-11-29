@@ -415,5 +415,16 @@
     "version": "0.5.69-orbs",
     "ui_scope": "full",
     "device_verified": false
-  }
+  },
+  "build_findings": [
+    {
+      "ci": 209,
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46219616313",
+      "source": "c0fbe9a51c9b29c2de38300fe4f125b373ebc16f",
+      "classification": "fixture-compilation",
+      "finding": "New include shared the main scope with an existing teamConfig variable.",
+      "fix": "Place the sale and team fixture includes in independent local blocks.",
+      "full_ci_retest": "pending"
+    }
+  ]
 }

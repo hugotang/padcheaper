@@ -2,6 +2,7 @@
 
 ## 2026-11-29 0.5.69：Stage 自動選隊與結算出售，編譯測試中
 
+- [CI209](https://github.com/hugotang/padcheaper/actions/runs/46219616313) 首輪在新Stage測試編譯時因 `teamConfig` 與既有案例同名而失敗，未產生dylib。已將兩組新include放入各自區塊，避免局部變數外洩；失敗log及原始artifact已保留，待完整重驗。
 - 使用者明確要求「編譯測試」，本批升為0.5.69-orbs；兩個開關預設關閉，沿用單人限制與本場出售範圍。
 - 執行完整原生／Stage／BattleSession／OrbSession、求解器、ASan/UBSan、iPhoneOS編譯／簽章及 `ui_tests=full`：編隊瀏覽器、scene／legacy 首次啟動與重啟四輪 GUI。
 - 通過後才交付新的版本目錄；既有0.5.68目錄及ZIP保持原樣。下方來源階段紀錄保留為歷史狀態，手機仍待驗證連續出售、跨Stage換隊、徽章／技能、原生限制與停止。
