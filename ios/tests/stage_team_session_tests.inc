@@ -12,6 +12,12 @@ for (unsigned group=1;group<=5;++group) for (unsigned index : {1u,2u,3u,10u}) {
     const bool breath=group<4 || (group==4 && index<=2);
     Check(s.active && f->teamPreparations==1 && f->stageLoadouts[0].bodyNumber==(breath ? 4070 : 12960),
         "Stage metadata selects the correct built-in complete recipe before floor selection");
+    for (unsigned slot=0;slot<6;++slot) {
+        const auto &body=f->stageLoadouts[slot];
+        Check(body.latentCount==6,"Stage r2 fills all six body latent slots before the entry transaction");
+        for (unsigned latent=0;latent<6;++latent)
+            Check(body.latents[latent]==11,"Stage r2 passes skill delay resistance through the complete loadout");
+    }
     f->teamStatus=PHBattleEntryTeamReady; f->receipt=f->battle.identity; Enter(s,f);
     Check(f->starts==1 && f->skillsOnly==breath && f->stageProfile &&
         PHOrbProfilesValid(@{@"schema":@1,@"selected":f->stageProfile[@"id"],@"autoSelect":@NO,@"profiles":@[f->stageProfile]}),

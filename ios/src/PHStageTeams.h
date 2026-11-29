@@ -3,6 +3,7 @@
 #import "PHOrbRules.h"
 
 // Recipes reviewed against GameWith 549596 and the pinned JP catalog.
+// r2 fills the empty body latent sets with six one-slot skill-delay resists.
 // Kept independent of the user's selected formation and saved profile library.
 static inline NSDictionary *PHStageGuideTeam(BOOL breath) {
     const unsigned numbers[6]={12960,10436,12909,831,12930,12930};
@@ -15,7 +16,7 @@ static inline NSDictionary *PHStageGuideTeam(BOOL breath) {
         NSDictionary *body=@{@"id":@(breath ? 4070 : numbers[i]),@"level":@(breath ? 110 : levels[i]),
             @"skill":@(breath ? 11 : skills[i]),@"awakenings":@(breath ? 4 : awakenings[i]),
             @"superAwakening":@(breath ? (i<3 ? 56 : 0) : supers[i]),@"plus":@[@99,@99,@99],
-            @"latents":breath || i==3 ? @[] : @[@11,@11,@11,@11,@11,@11]};
+            @"latents":@[@11,@11,@11,@11,@11,@11]};
         [slots addObject:@{@"body":body,@"assist":@{@"id":@0,@"level":@0,@"skill":@0,@"awakenings":@0,
             @"superAwakening":@0,@"plus":@[@0,@0,@0],@"latents":@[]}}];
     }
@@ -46,7 +47,7 @@ static inline NSDictionary *PHStageGuideProfile(BOOL breath) {
     NSDictionary *settings=PHOrbCanonicalSettings(@{@"quality":@"balanced",@"mode":breath ? @"combo" : @"manual",
         @"goals":breath ? @[] : @[@{@"kind":@"l",@"colors":@8,@"count":@1,@"length":@0}],@"rules":rules});
     if (!settings) return nil;
-    return @{@"id":breath ? @"stage-gw549596-breath-r1" : @"stage-gw549596-light-r1",
+    return @{@"id":breath ? @"stage-gw549596-breath-r2" : @"stage-gw549596-light-r2",
         @"name":formation[@"title"],@"formation":formation,@"team":team,@"dungeon":@0,@"floor":@0,
         @"source":@"https://xn--0ck4aw2h.gamewith.jp/article/show/549596",@"settings":settings,
         @"opening":breath ? @[] : @[@{@"slot":@3,@"source":@"body",@"monster":@12909,@"assist":@0,

@@ -48,7 +48,8 @@ static inline bool PHStageSaleAction(PHStageAction action) {
     return action == PHStageSaleOpen || action == PHStageSaleSelect || action == PHStageSaleConfirm;
 }
 static inline bool PHStageSameDrops(const PHStageSale &a, const PHStageSale &b, bool receipt = false) {
-    if (!a.known || !b.known || a.count != b.count || a.count > PHStageMaxDrops) return false;
+    if (!a.known || !b.known || a.count != b.count || a.count > PHStageMaxDrops ||
+        a.keptEvolution != b.keptEvolution || a.keptStackable != b.keptStackable) return false;
     for (unsigned i=0;i<a.count;++i) {
         const auto &x=a.drops[i], &y=b.drops[i];
         if (x.instance != y.instance || x.catalog != y.catalog ||

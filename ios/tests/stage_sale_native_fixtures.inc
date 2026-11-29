@@ -12,6 +12,9 @@ static void SeedSale(bool dialog=false) {
         Put<uint32_t>(save+PHStageDropInstancesOffset+4*i,1001+i);
         Put<uint16_t>(Menu+8444+40*i,100+i);
         Put<uint32_t>(Header+0x1000000+840*(100+i),100+i);
+        Put<uint8_t>(Header+0x1000000+840*(100+i)+80,1);
+        Put<uint8_t>(Header+0x1000000+840*(100+i)+81,UINT8_MAX);
+        Put<uint8_t>(Header+0x1000000+840*(100+i)+178,UINT8_MAX);
         Put<uint32_t>(save+PHStageOwnedBucketsOffset+4*((1001+i)&255),i);
         Put<uint32_t>(save+PHStageOwnedRecordsOffset+72*i+8,1001+i);
         Put<uint16_t>(save+PHStageOwnedRecordsOffset+72*i+16,100+i);
@@ -56,14 +59,19 @@ static void StageSaleNativeCases() {
     SeedSale(); engine=PHCreateStageEngine(); Put<float>(Menu+3035196,0.5); s=ReadSalePage(engine);
     Check([engine perform:PHStageSaleOpen floor:3 expected:&s reason:&reason]==PHStageActionDeferred && !writes,"sale waits for native button animation");
 
-    SeedSale(true); engine=PHCreateStageEngine(); s=ReadSalePage(engine);
+    SeedSale(true); engine=PHCreateStageEngine();
+    Put<uint8_t>(Header+0x1000000+840*101+80,0);
+    Put<uint16_t>(Header+PHSaveRVA+PHStageOwnedRecordsOffset+72+36,0);
+    s=ReadSalePage(engine); const PHStageSale mixedBefore=s.sale;
+    Check(s.sale.eligible==5 && s.sale.keptEvolution==2 && s.sale.keptStackable==2,
+        "mixed result retains unlocked evolution material while ordinary drops remain eligible");
     Check(s.sale.dialog && s.sale.serial==7 && s.interactive,"sale dialog binds definition callback owner and pool serial");
     Check([engine perform:PHStageSaleSelect floor:3 expected:&s reason:&reason]==PHStageActionSent,"sale selects the first eligible native grid cell");
     [engine finishInput:&reason]; SelectSale(1); Put<int8_t>(Header+PHStageSaleCallbackRVA+8,0);
     Check([engine continueInput:Frame() reason:&reason],"selection up accepts exactly the item selected by down");
     [engine finishInput:&reason]; Put<int8_t>(Header+PHStageSaleCallbackRVA+8,-1);
     s=ReadSalePage(engine);
-    Check([engine perform:PHStageSaleSelect floor:3 expected:&s reason:&reason]==PHStageActionSent,"selection skips native locked item");
+    Check([engine perform:PHStageSaleSelect floor:3 expected:&s reason:&reason]==PHStageActionSent,"selection skips retained evolution material");
     [engine finishInput:&reason]; SelectSale(5); Put<int8_t>(Header+PHStageSaleCallbackRVA+8,2);
     Check([engine continueInput:Frame() reason:&reason],"second selection receives its bound release");
     [engine finishInput:&reason]; Put<int8_t>(Header+PHStageSaleCallbackRVA+8,-1); s=ReadSalePage(engine);
@@ -73,9 +81,12 @@ static void StageSaleNativeCases() {
     [engine finishInput:&reason];
     Put<uint16_t>(Menu+3792,40); Put<uintptr_t>(Menu+8264,0);
     Put<uint8_t>(Header+PHSaveRVA+PHStageDropFlagsOffset,1); Put<uint8_t>(Header+PHSaveRVA+PHStageDropFlagsOffset+2,1);
-    s=ReadSalePage(engine); Check(s.sale.sold==5 && !s.sale.eligible,"native response sold bits are independently read");
+    s=ReadSalePage(engine);
+    Check(s.sale.sold==5 && !s.sale.eligible && s.sale.keptEvolution==2 && s.sale.keptStackable==2 &&
+        PHStageSameDrops(mixedBefore,s.sale,true),
+        "native sold receipts cover only selected ordinary drops and preserve the bound material masks");
 
-    for (int scenario=0;scenario<11;++scenario) {
+    for (int scenario=0;scenario<14;++scenario) {
         SeedSale(true); engine=PHCreateStageEngine(); SelectSale(5); s=ReadSalePage(engine); writes=0;
         switch (scenario) {
             case 0: Put<uintptr_t>(Objects+256+152,Header+PHStageClearTipsDefinitionRVA); break;
@@ -89,10 +100,21 @@ static void StageSaleNativeCases() {
             case 8: changeSaleOnTransform=true; break;
             case 9: Put<uintptr_t>(Objects+1536+8,Objects+1024); break;
             case 10: Put<uint16_t>(Header+PHSaveRVA+PHBattleSourceModeOffset,1); break;
+            case 11: Put<uint8_t>(Header+0x1000000+840*100+80,0); break;
+            case 12: Put<uint8_t>(Header+0x1000000+840*100+178,14); break;
+            case 13: changeSaleTypeOnTransform=true; break;
         }
         Check([engine perform:PHStageSaleConfirm floor:3 expected:&s reason:&reason]==PHStageActionRejected && !writes,
-            "changed dialog, lock, basket, entry, mode, transformation or cyclic parts revoke sale before input");
+            "changed dialog, lock, basket, entry, mode, material type, transformation or cyclic parts revoke sale before input");
     }
+    SeedSale(true); engine=PHCreateStageEngine(); s=ReadSalePage(engine);
+    Check([engine perform:PHStageSaleSelect floor:3 expected:&s reason:&reason]==PHStageActionSent,
+        "ordinary drop selection is staged before a classification change");
+    [engine finishInput:&reason]; SelectSale(1); Put<int8_t>(Header+PHStageSaleCallbackRVA+8,0);
+    Put<uint8_t>(Header+0x1000000+840*100+80,0); const unsigned beforeTypeChange=writes;
+    Check(![engine continueInput:Frame() reason:&reason] && writes==beforeTypeChange,
+        "a selected drop becoming evolution material revokes the pending release");
+    [engine cancelInput];
     SeedSale(true); engine=PHCreateStageEngine(); s=ReadSalePage(engine);
     Check([engine perform:PHStageSaleSelect floor:3 expected:&s reason:&reason]==PHStageActionSent,"selection down staged for missing receipt case");
     [engine finishInput:&reason]; const unsigned before=writes;
@@ -120,18 +142,53 @@ static void StageSaleNativeCases() {
         Put<uint16_t>(Menu+8444+80,100); Put<uint32_t>(save+PHStageOwnedRecordsOffset+8,instance);
         Put<uint32_t>(save+PHStageOwnedBucketsOffset+4u*(instance&255u),0);
         s=ReadPage(engine); const BOOL readable=[engine readSale:&s reason:&reason];
-        Check(readable==BOOL(scenario) && (!readable || s.sale.eligible==5),
-            "duplicate ordinary instance rejects while two stackable result rows remain separate quantities");
+        Check(readable==BOOL(scenario) && (!readable || (!s.sale.eligible && s.sale.keptStackable==5)),
+            "duplicate ordinary instance rejects while every row sharing a native stack key is retained");
         if (scenario) {
             Put<uint8_t>(Menu+8442,2); Put<uint32_t>(Menu+9724,instance); Put<uint32_t>(Menu+9728,instance);
-            Put<int8_t>(Menu+9852,0); Put<int8_t>(Menu+9853,2); s=ReadSalePage(engine);
-            Check(s.sale.selected==5,"same stack key is acknowledged by distinct native result indices");
+            Put<int8_t>(Menu+9852,0); Put<int8_t>(Menu+9853,2); s=ReadPage(engine);
+            Check(![engine readSale:&s reason:&reason] && !writes,
+                "a native basket containing protected stack rows is rejected");
         }
+    }
+    // Every type position participates. Flag8 excludes native stacking but
+    // never disables the separate evolution-material preservation policy.
+    for (unsigned offset : {80u,81u,178u}) for (uint8_t type : {0,12,14,15}) for (bool excluded : {false,true}) {
+        SeedSale(); engine=PHCreateStageEngine(); const uintptr_t card=Header+0x1000000+840*100;
+        Put<uint8_t>(card+offset,type); Put<uint16_t>(card+826,excluded ? 8 : 0); s=ReadSalePage(engine);
+        const bool keep=type==0 || !excluded;
+        Check(s.sale.eligible==(keep ? 4u : 5u) && s.sale.keptEvolution==(type==0 ? 1u : 0u) &&
+            s.sale.keptStackable==(excluded ? 0u : 1u),
+            "evolution and native stackable types are retained, including secondary and tertiary types");
+    }
+    SeedSale(); engine=PHCreateStageEngine(); const uintptr_t save=Header+PHSaveRVA;
+    Put<uint16_t>(save+PHStageOwnedCountOffset,0);
+    Put<uint8_t>(Header+0x1000000+840*100+80,0);
+    Put<uint8_t>(Header+0x1000000+840*101+80,12);
+    Put<uint8_t>(Header+0x1000000+840*102+80,14); s=ReadSalePage(engine);
+    Check(!s.sale.eligible && s.sale.keptEvolution==1 && s.sale.keptStackable==7 && !writes,
+        "all-material result has no sale candidates and needs no owned-record sale lookup");
+    SeedSale(); engine=PHCreateStageEngine();
+    Put<uint32_t>(save+PHStageDropInstancesOffset,0xffff0064u);
+    Put<uint8_t>(save+PHStageDropFlagsOffset,0x46); s=ReadSalePage(engine);
+    Check(s.sale.eligible==4 && s.sale.keptStackable==1,
+        "native merged stack row is retained without depending on merged quantity flags");
+    for (unsigned offset : {80u,81u,178u}) {
+        SeedSale(); engine=PHCreateStageEngine(); Put<uint8_t>(Header+0x1000000+840*100+offset,16);
+        s=ReadPage(engine); Check(![engine readSale:&s reason:&reason] && !writes,
+            "unknown material classification never falls back to an ordinary sale candidate");
+    }
+    for (unsigned offset : {80u,81u,178u,826u}) {
+        SeedSale(); engine=PHCreateStageEngine(); unreadableSaleByte=Header+0x1000000+840*100+offset;
+        s=ReadPage(engine); Check(![engine readSale:&s reason:&reason] && !writes,
+            "unreadable material type or stacking flag cannot become an ordinary sale candidate");
     }
     for (uint16_t number : {797,3973,1547,1548,1549,1550,1551,3891,5739,11565}) {
         SeedSale(); engine=PHCreateStageEngine(); const uintptr_t save=Header+PHSaveRVA;
         Put<uint32_t>(save+PHBattleCatalogCountOffset,12000); Put<uint16_t>(Menu+8444,number);
-        Put<uint32_t>(Header+0x1000000+840u*number,number); s=ReadSalePage(engine);
+        const uintptr_t card=Header+0x1000000+840u*number;
+        Put<uint32_t>(card,number); Put<uint8_t>(card+80,1);
+        Put<uint8_t>(card+81,UINT8_MAX); Put<uint8_t>(card+178,UINT8_MAX); s=ReadSalePage(engine);
         Check(s.sale.eligible==4,"native excluded material IDs are never selected");
     }
     for (uint8_t flag : {4,8,16,32}) {

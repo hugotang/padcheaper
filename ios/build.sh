@@ -33,7 +33,7 @@ done
     -dynamiclib -install_name @rpath/PADCheaper.dylib \
     -Iios/src -Iios/generated \
     ios/src/PHCodec.m ios/src/PHSaveState.m ios/src/PHDeckPersistence.m ios/src/PHUnlockRestoration.m ios/src/PHMemory.m ios/src/PHIdentity.m ios/src/PHConfiguration.m \
-    ios/src/PHTarget.m ios/src/PHOverlay.m ios/src/PHRuntime.m ios/src/PHFormationController.m ios/src/PHFormationModel.m \
+    ios/src/PHTarget.m ios/src/PHOverlay.m ios/src/PHStageController.m ios/src/PHRuntime.m ios/src/PHFormationController.m ios/src/PHFormationModel.m \
     ios/src/PHInputModel.c ios/src/PHBattleModel.c ios/src/PHBattlePreset.c ios/src/PHBattleSession.m ios/src/PHBadgeModel.c ios/src/PHBadges.m \
     ios/src/PHTimerModel.c ios/src/PHOrbModel.c ios/src/PHOrbController.m ios/src/PHOrbPlanning.m ios/src/PHOrbRules.m ios/src/PHOrbRuleEditor.m ios/src/PHOrbRecoveryEditor.m ios/src/PHOrbProfiles.m ios/src/PHOrbEight.m ios/src/PHOrbProfileEditor.m ios/src/PHOrbDungeonReport.m \
     "$build_dir/PHOrbNative.o" "$build_dir/PHOrbSession.o" "$build_dir/PHOrbSolver.o" \
@@ -157,6 +157,7 @@ cp ios/research/stage-progression-followup-20261128.json "$build_dir/research/"
 cp ios/research/stage-entry-20261129.json "$build_dir/research/"
 cp ios/research/stage-clear-tips-20261129.json "$build_dir/research/"
 cp ios/research/stage-result-sale-20261129.json ios/research/stage-teams-20261129.json "$build_dir/research/"
+cp ios/research/stage-sale-preservation-20261129.json "$build_dir/research/"
 cp ios/research/stage-result-animations-20261129.json "$build_dir/research/"
 cp ios/research/address-update-23.6.1.json ios/research/orb-combo-badge-20261115.json "$build_dir/research/"
 cp ios/research/fixed-plan-23.6.1.json ios/research/coral-fixed-variants-20261117.json "$build_dir/research/"

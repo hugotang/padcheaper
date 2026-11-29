@@ -1,5 +1,5 @@
 // Source-only cases until the next explicitly requested build/test run.
-auto saleStart = [](StageFake *fake) {
+auto saleStart = [](StageFake *fake, bool materials=false) {
     PHStageSession *session=[[PHStageSession alloc] initWithEngine:fake battle:fake teams:fake];
     NSMutableDictionary *config=[Config() mutableCopy];
     config[@"stageProgression"]=@{@"sellDrops":@YES};
@@ -7,7 +7,8 @@ auto saleStart = [](StageFake *fake) {
     fake->page.sale.known=true; fake->page.sale.openReady=true;
     fake->page.sale.count=3; fake->page.sale.eligible=5;
     fake->page.sale.drops[0]={1001,100,0,false};
-    fake->page.sale.drops[1]={1002,101,0,true};
+    fake->page.sale.drops[1]={1002,101,0,!materials};
+    if (materials) fake->page.sale.keptEvolution=fake->page.sale.keptStackable=2;
     fake->page.sale.drops[2]={1003,102,0,false};
     Enter(session,fake); Result(session,fake); return session;
 };
@@ -20,12 +21,12 @@ auto saleSubmit = [&](PHStageSession *session, StageFake *fake) {
     fake->page.sale.selected=1; Tick(session,fake,9.6);
     fake->page.sale.selected=5; Tick(session,fake,10);
 };
-f=Fixture(); s=saleStart(f);
+f=Fixture(); s=saleStart(f,true);
 Check(f->actions.back()==PHStageSaleOpen && f->actions.size()==4,"enabled sale intercepts final Next once");
 Tick(s,f,7.6); Check(f->actions.size()==4,"opening sale cannot resend the open tap");
 saleDialog(s,f); Check(f->actions.back()==PHStageSaleSelect,"native dialog selects first eligible drop");
 f->page.sale.selected=1; Tick(s,f,9.6);
-Check(f->actions.back()==PHStageSaleSelect && f->actions.size()==6,"selection receipt advances over protected drop");
+Check(f->actions.back()==PHStageSaleSelect && f->actions.size()==6,"selection receipt advances over retained material");
 f->page.sale.selected=5; Tick(s,f,10);
 Check(f->actions.back()==PHStageSaleConfirm && f->actions.size()==7,"exact eligible basket permits one native submission");
 Tick(s,f,10.4); Check(f->actions.size()==7,"pending server reply never resubmits sale");
@@ -33,7 +34,9 @@ f->page.phase=25; Tick(s,f,11); Check(s.active && f->actions.size()==7,"sale wai
 f->page.phase=81; f->page.result=40; f->page.sale.dialog=false; f->page.sale.serial=0;
 f->page.sale.selected=0; f->page.sale.eligible=0; f->page.sale.sold=5;
 f->page.sale.drops[0].flags=f->page.sale.drops[2].flags=1; Tick(s,f,12);
-Check(s.active && f->actions.size()==7 && [[s snapshot][@"soldDrops"] intValue]==2,"only exact native sold bits establish completion");
+Check(s.active && f->actions.size()==7 && [[s snapshot][@"soldDrops"] intValue]==2 &&
+    [[s snapshot][@"saleKeptEvolution"] unsignedIntValue]==2 && [[s snapshot][@"saleKeptStackable"] unsignedIntValue]==2,
+    "only ordinary drops need sold receipts; retained materials are diagnosed without being counted as sold");
 Tick(s,f,13.2); Check(f->actions.back()==PHStageResult,"successful sale hands back to native Next");
 f->page.phase=18; f->page.menu=f->page.requestedMenu=30; Tick(s,f,14);
 Check(f->actions.size()==8 && [[s snapshot][@"completed"] intValue]==0,"sale success still waits for fresh Clear");
@@ -72,13 +75,23 @@ for (int scenario=0;scenario<9;++scenario) {
     const auto count=f->actions.size(); Tick(s,f,70);
     Check(!s.active && f->actions.size()==count,"sale identity, basket, missing receipt, timeout and stop failures never retry");
 }
-for (bool noDrops : {false,true}) {
+for (unsigned scenario=0;scenario<4;++scenario) {
     f=Fixture(); s=[[PHStageSession alloc] initWithEngine:f battle:f teams:f];
     NSMutableDictionary *config=[Config() mutableCopy]; config[@"stageProgression"]=@{@"sellDrops":@YES};
     [s configure:config]; [s start:Frame() time:1]; Tick(s,f,1.3); Enter(s,f);
-    f->page.sale.known=true; f->page.sale.count=noDrops ? 0 : 1;
-    f->page.sale.drops[0]={1001,100,0,true}; Result(s,f);
-    Check(s.active && f->actions.back()==PHStageResult && f->actions.size()==4,"zero or all protected drops skip sale and retain ordinary Next");
+    f->page.sale.known=true; f->page.sale.count=scenario==0 ? 0 : 1;
+    f->page.sale.drops[0]={1001,100,0,scenario==1};
+    if (scenario==2) f->page.sale.keptEvolution=1;
+    if (scenario==3) f->page.sale.keptStackable=1;
+    Result(s,f);
+    Check(s.active && f->actions.back()==PHStageResult && f->actions.size()==4 && ![[s snapshot][@"soldDrops"] unsignedIntValue],
+        "zero, locked, evolution-only and stackable-only results go directly to Next without a sale");
+}
+for (bool stackable : {false,true}) {
+    f=Fixture(); s=saleStart(f,true);
+    if (stackable) f->page.sale.keptStackable=0; else f->page.sale.keptEvolution=0;
+    Tick(s,f,8);
+    Check(!s.active && f->actions.size()==4,"changed preservation classification cancels an open transaction");
 }
 f=Fixture(); s=Start(f); Enter(s,f); Result(s,f);
 Check(![[s snapshot][@"sellDrops"] boolValue] && f->actions.back()==PHStageResult,"legacy/default-off run never reads or sells drops");

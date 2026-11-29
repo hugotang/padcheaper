@@ -2,6 +2,7 @@
 #import <WebKit/WebKit.h>
 #import "PHOverlay.h"
 #import "PHOrbController.h"
+#import "PHStageController.h"
 #import "PHOrbModel.h"
 #import "PHOrbPlanning.h"
 #import "PHOrbProfiles.h"
@@ -122,7 +123,7 @@ static void PHProbeOpenPanel(UIWindow *overlay) {
 static void PHProbeFloatingTargets(UIWindow *overlay) {
     NSMutableArray<UIView *> *controls = [NSMutableArray array];
     for (NSString *identifier in @[@"padcheaper.bubble", @"padcheaper.orbsOnceShortcut",
-                                   @"padcheaper.orbsAutoShortcut", @"padcheaper.settingsShortcut",
+                                   @"padcheaper.orbsAutoShortcut", @"padcheaper.stageShortcut", @"padcheaper.settingsShortcut",
                                    @"padcheaper.collapseShortcuts"]) {
         UIView *control = PHProbeFind(overlay, identifier);
         PHProbeCheck(control && !control.hidden && CGRectContainsRect(overlay.bounds, control.frame) &&
@@ -287,84 +288,7 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
     }
 }
 
-// Shared by the full UI matrix and the narrow Stage-only launch. Keeping the
-// same assertions makes the scope switch select coverage, not weaken it.
-static void PHProbeStageControls(UIWindow *guest, UIWindow *overlay, UIWindow *orbWindow,
-                                 PHOrbController *orbController) {
-    PHOverlaySnapshot originalSnapshot = [orbController valueForKey:@"snapshot"];
-    PHOverlayAction originalAction = [orbController valueForKey:@"action"];
-    NSMutableDictionary *stageFixture = [originalSnapshot()[@"orbState"] mutableCopy] ?: [NSMutableDictionary dictionary];
-    stageFixture[@"canStartStage"] = @YES;
-    stageFixture[@"canSetQuality"] = @YES; stageFixture[@"busy"] = @NO; stageFixture[@"inputFault"] = @NO;
-    stageFixture[@"stageSellDrops"] = @NO;
-    stageFixture[@"stageAutoTeams"] = @NO;
-    stageFixture[@"stageProgression"] = @{@"active":@NO,@"completed":@2,@"completedDungeons":@1,
-        @"teamMode":@"applied",@"teamName":@"測試套用隊伍",@"message":@"等待 Clear 更新"};
-    __block NSString *stageAction = nil;
-    [orbController setValue:[^{ return @{@"orbState":stageFixture}; } copy] forKey:@"snapshot"];
-    [orbController setValue:[^(NSString *action, id value) {
-        stageAction = action;
-        if ([action isEqual:@"orbsStageSellDrops"]) stageFixture[@"stageSellDrops"] = value;
-        if ([action isEqual:@"orbsStageAutoTeams"]) stageFixture[@"stageAutoTeams"] = value;
-    } copy] forKey:@"action"];
-    [orbController refresh];
-    UIButton *stageStart = (UIButton *)PHProbeFind(orbWindow,@"padcheaper.orbsStageStart");
-    UILabel *stageStatus = (UILabel *)PHProbeFind(orbWindow,@"padcheaper.orbsStageStatus");
-    PHProbeCheck(stageStart.enabled && [stageStatus.text containsString:@"本次完成 2 子關卡／1 地下城"] &&
-        [stageStatus.text containsString:@"套用隊伍：測試套用隊伍"],
-        @"Stage progression exposes explicit start and retained completion status");
-    [orbWindow layoutIfNeeded];
-    UIScrollView *stageScroll = PHProbeScrollParent(stageStart);
-    [stageScroll scrollRectToVisible:[stageStart convertRect:stageStart.bounds toView:stageScroll] animated:NO];
-    [orbWindow layoutIfNeeded];
-    CGPoint stagePoint = [stageStart convertPoint:CGPointMake(CGRectGetMidX(stageStart.bounds),CGRectGetMidY(stageStart.bounds)) toView:orbWindow];
-    UIView *stageHit = [orbWindow hitTest:stagePoint withEvent:nil];
-    PHProbeCheck(stageStart && stageScroll && (stageHit == stageStart || [stageHit isDescendantOfView:stageStart]),
-        @"Stage start can be reached and hit in the real scroll layout");
-    PHProbeRender(guest,orbWindow,@"orbs-stage-progression");
-    [stageStart sendActionsForControlEvents:UIControlEventTouchUpInside];
-    PHProbeCheck([stageAction isEqual:@"orbsStageStart"] && [overlay.rootViewController valueForKey:@"orbWindow"] == orbWindow,
-        @"Unacknowledged stage start stays open to show native refusal");
-    UISwitch *stageSale=(UISwitch *)PHProbeFind(orbWindow,@"padcheaper.orbsStageSellDrops");
-    UILabel *saleNotice=(UILabel *)PHProbeFind(orbWindow,@"padcheaper.orbsStageSaleNotice");
-    PHProbeCheck(stageSale && stageSale.enabled && !stageSale.on, @"Stage sale switch is off until explicitly enabled");
-    [stageScroll scrollRectToVisible:[stageSale convertRect:stageSale.bounds toView:stageScroll] animated:NO];
-    [orbWindow layoutIfNeeded];
-    CGPoint salePoint=[stageSale convertPoint:CGPointMake(CGRectGetMidX(stageSale.bounds),CGRectGetMidY(stageSale.bounds)) toView:orbWindow];
-    UIView *saleHit=[orbWindow hitTest:salePoint withEvent:nil];
-    PHProbeCheck(saleHit==stageSale || [saleHit isDescendantOfView:stageSale], @"Stage sale switch is reachable in the real scroll layout");
-    stageSale.on=YES; [stageSale sendActionsForControlEvents:UIControlEventValueChanged];
-    PHProbeCheck([stageAction isEqual:@"orbsStageSellDrops"] && stageSale.on && saleNotice.hidden,
-        @"Stage sale switch waits for the persisted snapshot");
-    UISwitch *stageTeam=(UISwitch *)PHProbeFind(orbWindow,@"padcheaper.orbsStageAutoTeams");
-    UILabel *teamNotice=(UILabel *)PHProbeFind(orbWindow,@"padcheaper.orbsStageTeamNotice");
-    PHProbeCheck(stageTeam && stageTeam.enabled && !stageTeam.on,@"Stage team switch defaults off");
-    [stageScroll scrollRectToVisible:[stageTeam convertRect:stageTeam.bounds toView:stageScroll] animated:NO];
-    [orbWindow layoutIfNeeded];
-    CGPoint teamPoint=[stageTeam convertPoint:CGPointMake(CGRectGetMidX(stageTeam.bounds),CGRectGetMidY(stageTeam.bounds)) toView:orbWindow];
-    UIView *teamHit=[orbWindow hitTest:teamPoint withEvent:nil];
-    PHProbeCheck(teamHit==stageTeam || [teamHit isDescendantOfView:stageTeam],@"Stage team switch is reachable in the actual scroll layout");
-    stageTeam.on=YES; [stageTeam sendActionsForControlEvents:UIControlEventValueChanged];
-    PHProbeCheck([stageAction isEqual:@"orbsStageAutoTeams"] && stageTeam.on && teamNotice.hidden && stageSale.on,
-        @"Enabling team selection preserves the independent sale preference");
-    PHProbeRender(guest,orbWindow,@"orbs-stage-team");
-    [orbController setValue:[^(NSString *action,id value) { stageAction=action; } copy] forKey:@"action"];
-    stageTeam.on=NO; [stageTeam sendActionsForControlEvents:UIControlEventValueChanged];
-    PHProbeCheck(stageTeam.on && !teamNotice.hidden,@"Unacknowledged team change reverts and reports saving failure");
-    stageSale.on=NO; [stageSale sendActionsForControlEvents:UIControlEventValueChanged];
-    PHProbeCheck(stageSale.on && !saleNotice.hidden, @"Unacknowledged sale change reverts and reports saving failure");
-    PHProbeRender(guest,orbWindow,@"orbs-stage-sale");
-    stageFixture[@"canStartStage"] = @NO; stageFixture[@"canStop"] = @YES;
-    stageFixture[@"stageProgression"] = @{@"active":@YES,@"completed":@2,@"message":@"結算中"};
-    [orbController refresh];
-    PHProbeCheck(!stageStart.enabled && !stageSale.enabled && !stageTeam.enabled && [stageStatus.text containsString:@"遊戲目前隊伍"],
-        @"Active progression cannot be started twice and native team status is explicit");
-    [(UIButton *)PHProbeFind(orbWindow,@"padcheaper.orbsStop") sendActionsForControlEvents:UIControlEventTouchUpInside];
-    PHProbeCheck([stageAction isEqual:@"orbsStop"], @"Stage progression shares the global Stop action");
-    [orbController setValue:originalSnapshot forKey:@"snapshot"];
-    [orbController setValue:originalAction forKey:@"action"];
-    [orbController refresh];
-}
+#include "stage_panel_probe.inc"
 
 @interface PHProbeController : UIViewController
 @end
@@ -385,6 +309,7 @@ static void PHProbeStageControls(UIWindow *guest, UIWindow *overlay, UIWindow *o
 @interface PHProbeSceneDelegate : UIResponder <UIWindowSceneDelegate>
 @property(nonatomic, strong) UIWindow *window;
 @property(nonatomic) NSUInteger landscapeAttempts;
+@property(nonatomic) BOOL stageChecked;
 @property(nonatomic, copy) NSString *landscapeError;
 @property(nonatomic) NSTimeInterval targetDeadline;
 @property(nonatomic) NSTimeInterval overlayDeadline;
@@ -392,6 +317,7 @@ static void PHProbeStageControls(UIWindow *guest, UIWindow *overlay, UIWindow *o
 @property(nonatomic, strong) WKWebView *formationWeb;
 - (void)startWithWindowScene:(UIWindowScene * _Nullable)scene;
 - (void)exerciseOverlay;
+- (void)exerciseStagePanel:(UIWindow *)overlay;
 - (void)finishPanelChecks;
 - (void)verifyRejectedTarget;
 - (void)verifyLandscape;
@@ -452,6 +378,90 @@ static void PHProbeStageControls(UIWindow *guest, UIWindow *overlay, UIWindow *o
     [self performSelector:@selector(exerciseOverlay) withObject:nil afterDelay:0.1];
 }
 
+- (void)exerciseStagePanel:(UIWindow *)overlay {
+    PHOverlaySnapshot originalSnapshot=[overlay.rootViewController valueForKey:@"snapshot"];
+    PHOverlayAction originalAction=[overlay.rootViewController valueForKey:@"action"];
+    NSNumber *expanded=[overlay.rootViewController valueForKey:@"expanded"];
+    NSNumber *collapsed=[overlay.rootViewController valueForKey:@"shortcutsCollapsed"];
+    NSMutableDictionary *fixture=[originalSnapshot() mutableCopy];
+    NSMutableDictionary *orbs=[@{@"canStartStage":@YES,@"canSetQuality":@YES,@"busy":@NO,@"inputFault":@NO,
+        @"stageSellDrops":@NO,@"stageAutoTeams":@NO,@"phase":@"idle",
+        @"stagePreview":@{@"canStart":@YES,@"scope":@"Stage總清單 · ALL",@"message":@"可從目前清單開始",@"destination":@""},
+        @"stageProgression":@{@"active":@NO,@"phase":@"stopped",@"completed":@2,@"completedDungeons":@1,
+            @"teamMode":@"applied",@"teamName":@"測試套用隊伍",@"message":@"等待 Clear 更新"}} mutableCopy];
+    fixture[@"orbState"]=orbs;
+    __block BOOL allowSave=YES, acceptStart=NO;
+    NSMutableArray *actions=[NSMutableArray array];
+    [overlay.rootViewController setValue:[^{ return fixture; } copy] forKey:@"snapshot"];
+    [overlay.rootViewController setValue:[^(NSString *action,id value) {
+        if ([action isEqual:@"orbsStageInspect"]) return;
+        [actions addObject:action];
+        if (allowSave && [action isEqual:@"orbsStageSellDrops"]) orbs[@"stageSellDrops"]=value;
+        if (allowSave && [action isEqual:@"orbsStageAutoTeams"]) orbs[@"stageAutoTeams"]=value;
+        if (acceptStart && [action isEqual:@"orbsStageStart"]) {
+            orbs[@"stageProgression"]=@{@"active":@YES,@"scope":@"Stage總清單 · ALL",@"stageGroup":@2,
+                @"stageIndex":@3,@"stageOrdinal":@2,@"completed":@26,@"message":@"結算中"};
+            orbs[@"busy"]=@YES; orbs[@"canStop"]=@YES;
+        }
+        if ([action isEqual:@"orbsStop"]) { orbs[@"busy"]=@NO; orbs[@"stageProgression"]=@{@"active":@NO}; }
+    } copy] forKey:@"action"];
+    [overlay.rootViewController setValue:@NO forKey:@"expanded"];
+    [overlay.rootViewController setValue:@NO forKey:@"shortcutsCollapsed"];
+    [overlay.rootViewController updateWithSnapshot:fixture];
+    [overlay.rootViewController.view setNeedsLayout]; [overlay layoutIfNeeded];
+    PHProbeFloatingLayout(overlay);
+    UIButton *entry=(UIButton *)PHProbeFind(overlay,@"padcheaper.stageShortcut");
+    PHProbeCheck(entry && !entry.hidden,@"Stage has a direct floating shortcut");
+    [entry sendActionsForControlEvents:UIControlEventTouchUpInside];
+    NSArray *steps=@[
+        PHProbeStep(@"stage-shortcut-ready", ^BOOL {
+            UIWindow *window=[overlay.rootViewController valueForKey:@"stageWindow"];
+            return window && !window.hidden && CGRectGetWidth(PHProbeFind(window,@"padcheaper.orbsStageStart").bounds)>=44;
+        }, ^{
+            UIWindow *window=[overlay.rootViewController valueForKey:@"stageWindow"];
+            PHStageController *controller=[overlay.rootViewController valueForKey:@"stageController"];
+            PHProbeStageControls(self.window,overlay,window,controller,orbs,actions,&allowSave);
+            orbs[@"stagePreview"]=@{@"canStart":@NO,@"scope":@"僅本地下城 #3112",@"message":@"請啟用戰鬥隊員替換",@"destination":@"settings"};
+            [controller refresh];
+            [(UIButton *)PHProbeFind(window,@"padcheaper.stageSettings") sendActionsForControlEvents:UIControlEventTouchUpInside];
+        }),
+        PHProbeStep(@"stage-settings-open", ^BOOL {
+            return ![overlay.rootViewController valueForKey:@"stageWindow"] && !PHProbeFind(overlay,@"padcheaper.panel").hidden;
+        }, ^{
+            PHProbeCheck(self.window.isKeyWindow,@"Stage settings navigation leaves the game key");
+            [(UIButton *)PHProbeFind(overlay,@"padcheaper.close") sendActionsForControlEvents:UIControlEventTouchUpInside];
+        }),
+        PHProbeStep(@"stage-settings-return", ^BOOL {
+            UIWindow *window=[overlay.rootViewController valueForKey:@"stageWindow"];
+            return window && CGRectGetWidth(PHProbeFind(window,@"padcheaper.orbsStageStart").bounds)>=44;
+        }, ^{
+            UIWindow *window=[overlay.rootViewController valueForKey:@"stageWindow"];
+            PHStageController *controller=[overlay.rootViewController valueForKey:@"stageController"];
+            PHProbeCheck([((UILabel *)PHProbeFind(window,@"padcheaper.stageScope")).text containsString:@"3112"] &&
+                ![(UIButton *)PHProbeFind(window,@"padcheaper.orbsStageStart") isEnabled],@"Returning from settings refreshes scope and missing prerequisites");
+            orbs[@"stagePreview"]=@{@"canStart":@YES,@"scope":@"Stage總清單 · ALL",@"message":@"可開始"};
+            acceptStart=YES; [controller refresh];
+            [(UIButton *)PHProbeFind(window,@"padcheaper.orbsStageStart") sendActionsForControlEvents:UIControlEventTouchUpInside];
+        }),
+        PHProbeStep(@"stage-accepted-start-closed", ^BOOL { return ![overlay.rootViewController valueForKey:@"stageWindow"]; }, ^{
+            [overlay.rootViewController updateWithSnapshot:fixture];
+            UILabel *status=(UILabel *)PHProbeFind(overlay,@"padcheaper.orbsShortcutStatus");
+            UIButton *bubble=(UIButton *)PHProbeFind(overlay,@"padcheaper.bubble");
+            PHProbeCheck(!status.hidden && [status.text containsString:@"Stage 2-3"] && [status.text containsString:@"完成26關"] &&
+                [bubble.accessibilityLabel containsString:@"停止未通關推進"],@"Active Stage exposes progress even while the orb engine is idle");
+            [actions removeAllObjects]; [bubble sendActionsForControlEvents:UIControlEventTouchUpInside];
+            PHProbeCheck([actions isEqual:@[@"orbsStop"]],@"Floating Stop cancels the entire progression once");
+            [overlay.rootViewController setValue:originalSnapshot forKey:@"snapshot"];
+            [overlay.rootViewController setValue:originalAction forKey:@"action"];
+            [overlay.rootViewController setValue:expanded forKey:@"expanded"];
+            [overlay.rootViewController setValue:collapsed forKey:@"shortcutsCollapsed"];
+            [overlay.rootViewController updateWithSnapshot:originalSnapshot()];
+            [overlay.rootViewController.view setNeedsLayout]; [overlay layoutIfNeeded];
+            self.stageChecked=YES; [self exerciseOverlay];
+        })];
+    PHProbeRunSteps(steps,0,NSProcessInfo.processInfo.systemUptime+10,self.window,overlay);
+}
+
 - (void)exerciseOverlay {
     UIWindow *overlay = PHProbeOverlay(self.window.windowScene);
     [self.window layoutIfNeeded];
@@ -469,21 +479,8 @@ static void PHProbeStageControls(UIWindow *guest, UIWindow *overlay, UIWindow *o
         }
         return;
     }
-    if ([PHProbeScope() isEqual:@"stage"]) {
-        PHProbeCheck(self.window.isKeyWindow, @"Stage probe preserves the guest key window");
-        PHProbeOpenPanel(overlay);
-        [(UIButton *)PHProbeFind(overlay,@"padcheaper.orbsOpen") sendActionsForControlEvents:UIControlEventTouchUpInside];
-        NSArray *steps = @[PHProbeStep(@"stage-panel-ready", ^BOOL {
-            UIWindow *orbs = [overlay.rootViewController valueForKey:@"orbWindow"];
-            return orbs && !orbs.hidden && CGRectGetWidth(PHProbeFind(orbs,@"padcheaper.orbsStageStart").bounds) >= 44;
-        }, ^{
-            PHProbeStageControls(self.window,overlay,[overlay.rootViewController valueForKey:@"orbWindow"],
-                [overlay.rootViewController valueForKey:@"orbController"]);
-            PHProbeReport(@"done");
-        })];
-        PHProbeRunSteps(steps,0,NSProcessInfo.processInfo.systemUptime + 10,self.window,overlay);
-        return;
-    }
+    if (!self.stageChecked) { [self exerciseStagePanel:overlay]; return; }
+    if ([PHProbeScope() isEqual:@"stage"]) { PHProbeReport(@"done"); return; }
     if (PHProbeRestartLibrary) {
         PHProbeCheck([PHProbeJSON(@"formations.json") isEqual:PHProbeRestartLibrary], @"Restart keeps the saved library file intact");
         PHProbeCheck([PHProbeJSON(@"config.json")[@"battle"][@"autoApplyTeam"] isEqual:@YES], @"Automatic entry option survives a process restart");
@@ -1637,7 +1634,12 @@ static void PHProbeStageControls(UIWindow *guest, UIWindow *overlay, UIWindow *o
             [(UIButton *)PHProbeFind(orbWindow, @"padcheaper.orbsStart") sendActionsForControlEvents:UIControlEventTouchUpInside];
             PHProbeCheck([orbAction isEqual:@"orbsStart"] && [overlay.rootViewController valueForKey:@"orbWindow"] == orbWindow,
                 @"Unacknowledged continuous start leaves the page open to show its status");
-            PHProbeStageControls(self.window,overlay,orbWindow,orbController);
+            __block BOOL openedStage=NO;
+            void (^savedStageEntry)(void)=orbController.openStage;
+            orbController.openStage=^{ openedStage=YES; };
+            [(UIButton *)PHProbeFind(orbWindow,@"padcheaper.orbsStageOpen") sendActionsForControlEvents:UIControlEventTouchUpInside];
+            PHProbeCheck(openedStage,@"The original orb settings route opens the shared Stage panel");
+            orbController.openStage=savedStageEntry;
             PHOverlaySnapshot originalSnapshot = [overlay.rootViewController valueForKey:@"snapshot"];
             PHOverlayAction originalAction = [overlay.rootViewController valueForKey:@"action"];
             NSNumber *originalExpanded = [overlay.rootViewController valueForKey:@"expanded"];
@@ -1827,7 +1829,7 @@ static void PHProbeStageControls(UIWindow *guest, UIWindow *overlay, UIWindow *o
             NSString *stoppedMessage = shortcutStatus.text;
             NSMutableArray<NSValue *> *oldShortcutCenters = [NSMutableArray array];
             UIButton *settingsShortcut = (UIButton *)PHProbeFind(overlay, @"padcheaper.settingsShortcut");
-            for (UIView *control in @[onceShortcut, autoShortcut, settingsShortcut, collapseShortcut, shortcutStatus])
+            for (UIView *control in @[onceShortcut, autoShortcut, PHProbeFind(overlay,@"padcheaper.stageShortcut"), settingsShortcut, collapseShortcut, shortcutStatus])
                 [oldShortcutCenters addObject:[NSValue valueWithCGPoint:[control convertPoint:
                     CGPointMake(CGRectGetMidX(control.bounds), CGRectGetMidY(control.bounds)) toView:overlay]]];
             shortcutAction = nil; shortcutActionCount = 0;
@@ -2476,6 +2478,29 @@ static void PHProbeStageControls(UIWindow *guest, UIWindow *overlay, UIWindow *o
             [overlay.rootViewController setValue:originalCollapsed forKey:@"shortcutsCollapsed"];
             [overlay.rootViewController updateWithSnapshot:originalSnapshot()];
             [overlay.rootViewController.view setNeedsLayout]; [overlay.rootViewController.view layoutIfNeeded];
+            [overlay.rootViewController setValue:@NO forKey:@"expanded"];
+            [overlay.rootViewController setValue:@NO forKey:@"shortcutsCollapsed"];
+            [overlay.rootViewController updateWithSnapshot:floatingState];
+            [(UIButton *)PHProbeFind(overlay,@"padcheaper.stageShortcut") sendActionsForControlEvents:UIControlEventTouchUpInside];
+        }), PHProbeStep(@"stage-landscape-ready", ^BOOL {
+            UIWindow *window=[overlay.rootViewController valueForKey:@"stageWindow"];
+            return window && CGRectGetWidth(window.rootViewController.view.bounds)>CGRectGetHeight(window.rootViewController.view.bounds) &&
+                CGRectGetWidth(PHProbeFind(window,@"padcheaper.orbsStageStart").bounds)>=44;
+        }, ^{
+            UIWindow *window=[overlay.rootViewController valueForKey:@"stageWindow"];
+            PHStageController *controller=[overlay.rootViewController valueForKey:@"stageController"];
+            [controller setValue:[^{ return @{@"orbState":@{@"canStartStage":@YES,@"canSetQuality":@YES,
+                @"stagePreview":@{@"canStart":@YES,@"scope":@"Stage總清單 · ALL",@"message":@"可開始"}}}; } copy] forKey:@"snapshot"];
+            [controller setValue:[^(NSString *action,id value) {} copy] forKey:@"action"];
+            [controller refresh]; [window layoutIfNeeded];
+            PHProbeStageTarget(window,PHProbeFind(window,@"padcheaper.orbsStageStart"));
+            PHProbeStageTarget(window,PHProbeFind(window,@"padcheaper.stageClose"));
+            PHProbeCheck(self.window.isKeyWindow,@"Landscape Stage panel leaves game focus intact");
+            PHProbeRender(self.window,window,@"stage-panel-landscape");
+            [(UIButton *)PHProbeFind(window,@"padcheaper.stageClose") sendActionsForControlEvents:UIControlEventTouchUpInside];
+            [overlay.rootViewController setValue:originalExpanded forKey:@"expanded"];
+            [overlay.rootViewController setValue:originalCollapsed forKey:@"shortcutsCollapsed"];
+            [overlay.rootViewController updateWithSnapshot:originalSnapshot()];
             PHProbeReport(@"landscape");
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 6 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ PHProbeReport(@"done"); });
         })];

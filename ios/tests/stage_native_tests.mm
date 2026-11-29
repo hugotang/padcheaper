@@ -9,7 +9,8 @@ static const uintptr_t Header=reinterpret_cast<uintptr_t>(guest.data()), Menu=re
     Objects=reinterpret_cast<uintptr_t>(objects.data()), Input=reinterpret_cast<uintptr_t>(input.data());
 static unsigned failures, writes, scrolls, costs;
 static bool failWrite, invisible, changeDeckOnTransform, changeEntryOnTransform, changeTipsOnTransform, changeSaleOnTransform, codeValid=true;
-static bool saleGeometry, changeStageOnTransform;
+static bool saleGeometry, changeStageOnTransform, changeSaleTypeOnTransform;
+static uintptr_t unreadableSaleByte;
 static unsigned presentationChangeOnTransform;
 static void Check(bool condition,const char *why) {
     if (!condition) { ++failures; std::fprintf(stderr,"FAIL: %s\n",why); }
@@ -23,6 +24,7 @@ static bool Mapped(uintptr_t p,size_t length) {
 }
 template<class T> static void Put(uintptr_t p,T value) { std::memcpy(reinterpret_cast<void *>(p),&value,sizeof(value)); }
 BOOL PHReadMemory(uintptr_t p,void *out,size_t length) {
+    if (unreadableSaleByte && p <= unreadableSaleByte && unreadableSaleByte-p < length) return NO;
     if (!Mapped(p,length)) return NO;
     std::memcpy(out,reinterpret_cast<void *>(p),length);
     if (changeDeckOnTransform && p == Header+PHOrbTransformEnabledRVA) {
@@ -36,6 +38,9 @@ BOOL PHReadMemory(uintptr_t p,void *out,size_t length) {
     }
     if (changeSaleOnTransform && p == Header+PHOrbTransformEnabledRVA) {
         changeSaleOnTransform=false; Put<uint32_t>(Header+PHSaveRVA+PHStageDropInstancesOffset,9999);
+    }
+    if (changeSaleTypeOnTransform && p == Header+PHOrbTransformEnabledRVA) {
+        changeSaleTypeOnTransform=false; Put<uint8_t>(Header+0x1000000+840*100+80,0);
     }
     if (changeStageOnTransform && p == Header+PHOrbTransformEnabledRVA) {
         changeStageOnTransform=false; Put<uint16_t>(Header+PHSaveRVA+PHStageParentsOffset+54,5);
@@ -86,7 +91,8 @@ static PHBattleFrame Frame() {
 static void Seed() {
     for (auto *v : {&guest,&menu,&objects,&input}) std::fill(v->begin(),v->end(),0);
     writes=scrolls=costs=0; failWrite=invisible=changeDeckOnTransform=changeEntryOnTransform=changeTipsOnTransform=false; codeValid=true;
-    changeSaleOnTransform=saleGeometry=changeStageOnTransform=false;
+    changeSaleOnTransform=saleGeometry=changeStageOnTransform=changeSaleTypeOnTransform=false;
+    unreadableSaleByte=0;
     presentationChangeOnTransform=0;
     StageTestCalls={Cost,StageTestRectangle,Scroll};
     const uintptr_t save=Header+PHSaveRVA, parent=save+PHStageParentsOffset;

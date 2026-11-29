@@ -44,16 +44,33 @@ bool SaleRead(PHStageState &s) {
         if (!Read(save+PHStageDropInstancesOffset+4u*i,drop.instance) ||
             !Read(save+PHStageDropFlagsOffset+i,drop.flags) ||
             !Read(s.impl+8444+40u*i,drop.catalog)) return false;
-        // Stackable materials share an instance key. Native sends quantity 1
-        // per selected result row; never infer sale quantity from BOX totals.
+        // Stackable drops can share an instance key; preserve every such row,
+        // including merged rows, without using the BOX's total stack quantity.
         for (unsigned j=0;j<i;++j) if (drop.instance && drop.instance < 0xffff0000u &&
             drop.instance == sale.drops[j].instance) return false;
         if (drop.flags&1u) { sale.sold |= uint32_t(1)<<i; continue; }
-        if (!drop.catalog || !drop.instance || (drop.flags&0x3du)) continue;
+        if (!drop.catalog || !drop.instance) continue;
         if (!catalog && (!Read(save+PHBattleCatalogCountOffset,catalogCount) || !catalogCount || catalogCount > 100000 ||
             !Read(save+PHBattleCatalogPointerOffset,catalog) || !catalog || catalog > UINTPTR_MAX-840u*catalogCount)) return false;
         uint32_t number=0;
         if (drop.catalog >= catalogCount || !Read(catalog+840u*drop.catalog,number) || number != drop.catalog) return false;
+        const uintptr_t card=catalog+840u*drop.catalog;
+        uint8_t types[3]{}; uint16_t cardFlags=0;
+        if (!Read(card+80,types[0]) || !Read(card+81,types[1]) || !Read(card+178,types[2]) ||
+            !Read(card+826,cardFlags) || types[0] > 15) return false;
+        bool evolution=false, material=false;
+        for (uint8_t type : types) {
+            if (type != UINT8_MAX && type > 15) return false;
+            evolution |= type == 0;
+            material |= type == 0 || type == 12 || type == 14 || type == 15;
+        }
+        // Native 0x10000679C: those material types stack unless card flag8
+        // excludes stacking. An existing native stack key is also protected.
+        // Evolution materials remain protected even with the exclusion flag.
+        const uint32_t bit=uint32_t(1)<<i;
+        if (evolution) sale.keptEvolution |= bit;
+        if (drop.instance >= 0xffff0000u || (material && !(cardFlags&8u))) sale.keptStackable |= bit;
+        if (((sale.keptEvolution|sale.keptStackable)&bit) || (drop.flags&0x3du)) continue;
         if (number == 797 || number == 3973 || (number >= 1547 && number <= 1551) ||
             number == 3891 || number == 5739 || number == 11565) continue;
         if (!SaleOwned(save,drop.instance,drop.catalog,drop.locked)) return false;

@@ -1,0 +1,127 @@
+{
+  "schema": 1,
+  "date": "2026-11-29",
+  "status": "source-changed-build-test-device-pending",
+  "base_commit": "bedd20b700bc655fe4f2bad1fe57cc154ca9ee1f",
+  "base_release": "0.5.70-orbs",
+  "target_id": "jp.gungho.pad-ios-23.6.1-107553",
+  "executable_sha256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
+  "compiled": false,
+  "test_suites_executed": false,
+  "ci_dispatched": false,
+  "packaged": false,
+  "device_tested": false,
+  "request": "Keep evolution materials or stackable monsters during the existing explicit single-player progression result sale.",
+  "method": "Read-only IDA analysis of the pinned original executable, public catalog metadata comparison and source-only review. No live game sale or account mutation.",
+  "native_evidence": [
+    {
+      "va": "0x10000679c",
+      "finding": "Stackability reads the three uint8 catalog types at +80/+81/+178. Any type 0, 12, 14 or 15 is stackable unless the uint16 flags at +826 contain bit8. The implementation mirrors this predicate without invoking native code; a new 64-byte guard pins its version."
+    },
+    {
+      "va": "0x10000660c",
+      "finding": "Uses the stackability predicate before native quantity handling; stack instance IDs above 0xfffeffff resolve to catalog IDs by adding 0x10000 modulo uint32."
+    },
+    {
+      "va": "0x1005307d4",
+      "finding": "Native removal decrements owned quantity for IDs >=0xffff0000. Our code never calls this function or reads that quantity for sale selection."
+    },
+    {
+      "va": "0x1004636cc",
+      "finding": "Large result lists can merge repeated stack IDs into one result row. All such rows remain protected regardless of native merge flags."
+    }
+  ],
+  "policy": {
+    "existing_sale_switch": "stageProgression.sellDrops",
+    "sale_default_enabled": false,
+    "preservation_always_applies_when_sale_enabled": true,
+    "evolution_material": "Any native type equals 0, including cards excluded from stacking.",
+    "stackable": "Native material-type predicate with flag8 exclusion, or an existing result instance ID >=0xffff0000.",
+    "unknown_classification": "Stop before any selection or confirmation; do not treat unreadable or invalid types as ordinary drops.",
+    "remaining_sale_candidates": "Only the current result's ordinary drops allowed by existing native lock, prohibited ID and result-flag checks; no rarity filter.",
+    "all_retained": "Skip opening the sale dialog, continue Next and require the existing fresh Clear receipt.",
+    "revalidation": "Preserved masks join the bound result identity; reread at selection, coordinate conversion and release. Reject baskets containing any protected row.",
+    "completion": "Only selected ordinary result rows require native sold bits; protected rows are excluded from the sold count.",
+    "diagnostics": "saleKeptEvolution and saleKeptStackable are masks of current result row indices, may overlap, and are not inventory quantities.",
+    "scope": "No new toggle, no BOX cleanup, no change to the existing single-player restriction. Does not classify every ordinary monster ever used in an evolution recipe as evolution material."
+  },
+  "catalog_corroboration": {
+    "source": "https://github.com/Mapaler/PADDashFormation",
+    "revision": "a453f90b6565cb2a314975459d6cc7a9fe75285d",
+    "local_file": "build/template-584352/mon_ja.json",
+    "sha256": "1cfbc6d76fd84f3d4cb3ee1c7bbe6a5c4d13ccb3a895fd862aa09e3f8be6c042",
+    "enabled_records_compared": 14411,
+    "stackable_predicate_mismatches": 0,
+    "evolution_material_records": 532,
+    "stackable_records": 1350,
+    "examples": "Dragon Seed #152 type0; Ruby Lit #155 type0; King Metal Dragon #178 type14; TAMADRA #797 type12. Public data corroborates semantics; runtime classification uses the game's live catalog."
+  },
+  "authored_pending_cases": [
+    "Evolution and stackable types in each of the three type positions, with and without stacking exclusion flag8",
+    "Repeated native stack keys and merged result rows are retained; ordinary duplicate instance IDs still reject",
+    "All-material results need no owned-record sale lookup; mixed results sell only ordinary drops",
+    "Zero, locked-only, evolution-only and stackable-only results go directly to Next",
+    "Unknown or unreadable type and flags stop; preservation classification changes before confirm, during coordinate conversion or before release cancel input",
+    "Protected masks remain bound through native sold receipt, Next, fresh Clear and subsequent entry"
+  ],
+  "pending_verification": [
+    "Existing native, Stage Session and related regression suites, sanitizers and iPhoneOS build/signature",
+    "Stage GUI text wrapping and control reachability after the sale-help wording change",
+    "Device mixed ordinary/material result retains materials, sells only ordinary rows and continues",
+    "Device all-material result skips the sale dialog and proceeds to the next uncleared quest"
+  ],
+  "local_analysis_files": [
+    {
+      "path": "build/stage-sale-preservation-20261129/10000679c.c",
+      "sha256": "424ea610fb0cc67e9ec8d7ddaa3ee7034989a9384ffe7ce51a1d10ded3076839"
+    },
+    {
+      "path": "build/stage-sale-preservation-20261129/10000660c.c",
+      "sha256": "2609d8a32e6ac52d2805340025b1b4293866313fe659f4227ced2aa56808fd78"
+    },
+    {
+      "path": "build/stage-sale-preservation-20261129/1005307d4.c",
+      "sha256": "cadf787b709da29776af2f3ac370d8c94d6041b93b8fde10f0af907bb0a60caa"
+    },
+    {
+      "path": "build/stage-sale-preservation-20261129/1004636cc.c",
+      "sha256": "41868c238d285dd42f22b2d30ca972fdf232cf4deb7c80df6c8a1e336a36b98d"
+    }
+  ],
+  "static_checks": {
+    "status": "passed",
+    "scope": "Static source review only; no compiler, product, test suite, GUI, CI or package execution",
+    "json_files": [
+      "ios/research/stage-sale-preservation-20261129.json",
+      "ios/targets/stage-23.6.1.json"
+    ],
+    "python_ast_files": [
+      "ios/tools/generate_stage.py"
+    ],
+    "lexical_source_files": [
+      "ios/src/PHOrbController.m",
+      "ios/src/PHStagePolicy.h",
+      "ios/src/PHStageSaleNative.inc",
+      "ios/src/PHStageSession.h",
+      "ios/src/PHStageSession.mm",
+      "ios/src/PHStageTeams.h",
+      "ios/tests/stage_native_tests.mm",
+      "ios/tests/stage_sale_native_fixtures.inc",
+      "ios/tests/stage_sale_session_tests.inc"
+    ],
+    "lexical_is_compilation": false,
+    "document_links": 268,
+    "generated_header_consistent": true,
+    "original_guards_retained": 111,
+    "original_ida_bytes_matched": 112,
+    "evidence_hashes_matched": 4,
+    "shell_syntax": [
+      "ios/build.sh",
+      "ios/test.sh",
+      "ios/gui-test.sh"
+    ],
+    "authored_cases_wired": true,
+    "workflow_dispatch_only": true,
+    "workflow_release_and_historical_sale_record_unchanged": true
+  }
+}

@@ -78,6 +78,13 @@ NSString *StartPageMessage(const PHStageState &s) {
     }
     return @"請到 Stage／普通／技術地下城總清單，或點進一個地下城的子關卡清單再開始";
 }
+NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, uint16_t dungeon) {
+    NSString *name = category == 12 ? @"Stage" : category == 2 ? @"技術" : @"普通";
+    if (!fromDungeons) return [NSString stringWithFormat:@"僅本地下城 #%u 的未通關子關卡",dungeon];
+    NSString *selection = filter == 9999 ? @"ALL" :
+        [NSString stringWithFormat:category == 12 ? @"Stage %u" : @"篩選 %u",filter];
+    return [NSString stringWithFormat:@"%@總清單 · %@\n完成一個地下城後，繼續目前篩選內的下一個",name,selection];
+}
 }
 
 @implementation PHStageSession {
@@ -179,7 +186,7 @@ NSString *StartPageMessage(const PHStageState &s) {
     if (!std::isfinite(time) || !frame.ready || !frame.enabled) {
         _message = @"請確認總開關與自動轉珠已啟用，並等待遊戲載入及登入完成"; return;
     }
-    if (self.inputStaged || [_battle stageBusy]) { _message = @"請先停止其他操作，等待輸入恢復後再開始推進"; return; }
+    if (self.inputStaged || [_battle stageBusy] || [_battle stageInputFault]) { _message = @"請先停止其他操作，等待輸入恢復後再開始推進"; return; }
     _startRead = [_engine read:&state frame:frame reason:&reason];
     _last = state; // Retain failed-start evidence instead of reporting zeroes from an unstarted run.
     if (!_startRead || (!PHStageFloorPage(state) && !PHStageDungeonPage(state))) {
@@ -305,7 +312,7 @@ NSString *StartPageMessage(const PHStageState &s) {
     auto &sale=state->sale;
     if (_saleStep == Sale::Unchecked) {
         _saleBound=sale; _saleAt=_now;
-        if (!sale.eligible) { _saleStep=Sale::Done; _message=@"本場沒有可出售的掉落，繼續結算"; return NO; }
+        if (!sale.eligible) { _saleStep=Sale::Done; _message=@"本場沒有需出售的掉落，繼續結算"; return NO; }
         _saleStep=Sale::Ready;
     } else if (_saleStep == Sale::Submitted) {
         if (state->result == 81) {
@@ -318,7 +325,7 @@ NSString *StartPageMessage(const PHStageState &s) {
         }
         for (uint32_t bits=_saleBound.eligible;bits;bits &= bits-1) ++_soldDrops;
         _saleStep=Sale::Done; _resultTapped=false; _pageAt=_now;
-        _message=@"本場掉落已出售，繼續結算及核對 Clear"; return NO;
+        _message=@"本場選定掉落已出售，繼續結算及核對 Clear"; return NO;
     } else if (!PHStageSameDrops(_saleBound,sale)) {
         [self stop:@"本場掉落、鎖定或可出售清單已改變，未送出出售"]; return YES;
     }
@@ -348,7 +355,7 @@ NSString *StartPageMessage(const PHStageState &s) {
     ++_taps;
     if (action == PHStageSaleOpen) { _saleStep=Sale::Opening; _message=@"開啟本場掉落的出售視窗"; }
     else if (action == PHStageSaleSelect) {
-        _saleExpected |= PHStageNextSaleBit(sale); _message=@"選取本場原生允許出售的怪物";
+        _saleExpected |= PHStageNextSaleBit(sale); _message=@"選取本場可出售怪物，保留進化素材及可堆疊怪物";
     } else { _saleStep=Sale::Submitted; _message=@"已送出本場出售，等待遊戲確認；不重送"; }
     return YES;
 }
@@ -669,8 +676,74 @@ NSString *StartPageMessage(const PHStageState &s) {
     NSString *reason = nil;
     if (![_engine finishInput:&reason]) [self stop:reason ?: @"無法恢復原生輸入"];
 }
+- (NSDictionary *)preview:(PHBattleFrame)frame {
+    NSMutableDictionary *result = [@{@"canStart":@NO,@"scope":@"尚未確認目前遊戲清單",@"destination":@""} mutableCopy];
+    if (self.active || self.inputStaged || [_battle stageBusy] || [_battle stageInputFault]) {
+        result[@"message"]=@"請先停止目前操作，等待輸入恢復";
+        return result;
+    }
+    if (!frame.enabled) {
+        result[@"message"]=@"請啟用功能總開關，並確認設定可正常儲存";
+        result[@"destination"]=@"settings"; return result;
+    }
+    if (!frame.ready) { result[@"message"]=@"等待遊戲載入、登入及目前玩家資料就緒"; return result; }
+    PHStageState state{}; NSString *reason=nil;
+    if (![_engine read:&state frame:frame reason:&reason] || (!PHStageFloorPage(state) && !PHStageDungeonPage(state))) {
+        result[@"message"]=reason ?: StartPageMessage(state); return result;
+    }
+    const bool fromDungeons=PHStageDungeonPage(state);
+    result[@"scope"]=ScopeMessage(fromDungeons,state.category,state.listFilter,state.dungeon);
+    const bool autoTeams=[_config[@"stageProgression"][@"autoTeams"] boolValue];
+    const bool applied=[_config[@"battle"][@"autoApplyTeam"] boolValue];
+    if (autoTeams && state.category != 12) {
+        result[@"message"]=@"按 Stage 自動選隊只適用 Stage 分類；請切回 Stage 清單或關閉此選項"; return result;
+    }
+    if ((autoTeams || applied) && (!applied || ![_config[@"features"][@"battleSwap"] boolValue] || !_teams)) {
+        result[@"message"]=@"請啟用「戰鬥隊員替換」與「入場自動套用隊伍」";
+        result[@"destination"]=@"settings"; return result;
+    }
+    if (applied && !PHBattlePolicyAllows(&frame.policy,int16_t(state.plannedEntryMode),0,0)) {
+        result[@"message"]=@"目前分類不在套隊入口允許清單內，請調整單人入場條件";
+        result[@"destination"]=@"settings"; return result;
+    }
+    const int next=fromDungeons ? PHStageNextDungeon(state) : PHStageNextFloor(state);
+    if (next <= 0) {
+        result[@"message"]=next == 0 ? @"目前範圍已沒有可進入的未通關關卡" : @"剩餘關卡尚未開放或資料未就緒";
+        return result;
+    }
+    PHBattleLoadout loadouts[6]{}; uint8_t mask=0;
+    NSDictionary *library=_config[@"orbProfiles"];
+    if (!autoTeams && (!PHOrbProfilesValid(library) || ![library[@"profiles"] count] ||
+        (![library[@"autoSelect"] boolValue] && !PHOrbProfileNamed(library,library[@"selected"])))) {
+        result[@"message"]=@"請先儲存並選用適用的隊伍／關卡策略";
+        result[@"destination"]=@"orbs"; return result;
+    }
+    if (applied && !autoTeams) {
+        NSDictionary *formation=nil;
+        if (!PHFormationReadLibrary(_config[@"formations"],&formation,&reason) ||
+            !PHFormationReadTeam(formation,loadouts,&reason)) {
+            result[@"message"]=reason ?: @"請先儲存並選用隊伍"; result[@"destination"]=@"formation"; return result;
+        }
+        for (unsigned i=0;i<6;++i) if (loadouts[i].bodyNumber) mask |= uint8_t(1u<<i);
+        if (!mask || ![_teams canUseAutomaticLoadouts:loadouts mask:mask frame:frame reason:&reason]) {
+            result[@"message"]=reason ?: @"請先編好並儲存隊伍，等待入場套隊就緒";
+            result[@"destination"]=@"formation"; return result;
+        }
+    }
+    if (!autoTeams && !fromDungeons && !HasStrategy(_config[@"orbProfiles"],state.dungeon,uint16_t(next),loadouts,mask)) {
+        result[@"message"]=@"下一子關卡沒有適用的已選策略，請先選用隊伍／關卡策略";
+        result[@"destination"]=@"orbs"; return result;
+    }
+    if (autoTeams && !fromDungeons && !state.stageRouteKnown) {
+        result[@"message"]=@"無法確認目前地下城的 Stage 編號，請等待資料就緒"; return result;
+    }
+    result[@"canStart"]=@YES;
+    result[@"message"]=@"可從目前清單開始；每次選關及入場仍會核對隊伍與策略";
+    return result;
+}
 - (NSDictionary *)snapshot {
     return @{@"active":@(self.active),@"phase":Name(_run),@"message":_message ?: @"",
+        @"scope":_boundConfig ? ScopeMessage(_fromDungeons,_origin.category,_listFilter,_origin.dungeon) : @"",
         @"inputStaged":@(self.inputStaged),
         @"teamMode":_useAppliedTeam ? @"applied" : @"native",@"teamName":_formation[@"title"] ?: @"",
         @"autoTeams":@(_autoTeams),@"stageGroup":@(_stageGroup),@"stageIndex":@(_stageIndex),
@@ -701,6 +774,7 @@ NSString *StartPageMessage(const PHStageState &s) {
         @"sellDrops":@(_sellDrops),@"saleStep":SaleName(_saleStep),@"soldDrops":@(_soldDrops),
         @"saleDropCount":@(_last.sale.count),@"saleEligible":@(_last.sale.eligible),
         @"saleSelected":@(_last.sale.selected),@"saleSold":@(_last.sale.sold),
+        @"saleKeptEvolution":@(_last.sale.keptEvolution),@"saleKeptStackable":@(_last.sale.keptStackable),
         @"clearSeen":@(_clearSeen),@"history":[_history copy]};
 }
 @end

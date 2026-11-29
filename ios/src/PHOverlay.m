@@ -1,6 +1,7 @@
 #import "PHOverlay.h"
 #import "PHFormationController.h"
 #import "PHOrbController.h"
+#import "PHStageController.h"
 #import "PHConfiguration.h"
 #import <UIKit/UIKit.h>
 #include "PHBattleModel.h"
@@ -27,6 +28,7 @@
 @property(nonatomic, strong) UIButton *orbAutoShortcut;
 @property(nonatomic, strong) UIButton *collapseShortcut;
 @property(nonatomic, strong) UIButton *settingsShortcut;
+@property(nonatomic, strong) UIButton *stageShortcut;
 @property(nonatomic, strong) UIView *shortcutBar;
 @property(nonatomic, strong) UILabel *orbShortcutStatus;
 @property(nonatomic, strong) UIView *panel;
@@ -54,6 +56,9 @@
 @property(nonatomic, strong) PHFormationController *formationController;
 @property(nonatomic, strong) UIWindow *orbWindow;
 @property(nonatomic, strong) PHOrbController *orbController;
+@property(nonatomic, strong) UIWindow *stageWindow;
+@property(nonatomic, strong) PHStageController *stageController;
+@property(nonatomic) BOOL returnToStage;
 @property(nonatomic, strong) UIStackView *filterSettings;
 @property(nonatomic, strong) UIButton *filterToggle;
 @property(nonatomic, strong) NSMutableDictionary<NSString *, UIButton *> *filterButtons;
@@ -175,6 +180,7 @@ static CGFloat PHClamp(CGFloat value, CGFloat minimum, CGFloat maximum) {
 
     self.orbOnceShortcut = [self button:@"轉一次" action:@selector(runOrbsOnce) identifier:@"padcheaper.orbsOnceShortcut"];
     self.orbAutoShortcut = [self button:@"自動" action:@selector(runOrbsAutomatically) identifier:@"padcheaper.orbsAutoShortcut"];
+    self.stageShortcut = [self button:@"推進" action:@selector(openStage) identifier:@"padcheaper.stageShortcut"];
     self.collapseShortcut = [self button:@"" action:@selector(collapseShortcuts) identifier:@"padcheaper.collapseShortcuts"];
     self.settingsShortcut = [self button:@"" action:@selector(openSettingsShortcut) identifier:@"padcheaper.settingsShortcut"];
     // The capsule is decoration only: it never takes touches, so the gaps
@@ -190,7 +196,7 @@ static CGFloat PHClamp(CGFloat value, CGFloat minimum, CGFloat maximum) {
     [self.view insertSubview:self.shortcutBar belowSubview:self.bubble];
     [self.settingsShortcut setImage:[UIImage systemImageNamed:@"gearshape.fill"] forState:UIControlStateNormal];
     [self.collapseShortcut setImage:[UIImage systemImageNamed:@"chevron.down"] forState:UIControlStateNormal];
-    for (UIButton *shortcut in @[self.orbOnceShortcut, self.orbAutoShortcut, self.settingsShortcut, self.collapseShortcut]) {
+    for (UIButton *shortcut in @[self.orbOnceShortcut, self.orbAutoShortcut, self.stageShortcut, self.settingsShortcut, self.collapseShortcut]) {
         shortcut.hidden = YES;
         shortcut.backgroundColor = [UIColor colorWithWhite:1 alpha:0.10];
         shortcut.layer.cornerRadius = 22;
@@ -204,6 +210,7 @@ static CGFloat PHClamp(CGFloat value, CGFloat minimum, CGFloat maximum) {
     }
     self.orbOnceShortcut.accessibilityLabel = @"自動轉一次，使用目前盤面目標";
     self.orbAutoShortcut.accessibilityLabel = @"開始自動轉珠，沿用目前技能規則";
+    self.stageShortcut.accessibilityLabel = @"開啟單人未通關推進";
     self.orbOnceShortcut.backgroundColor = [UIColor.systemBlueColor colorWithAlphaComponent:0.9];
     self.settingsShortcut.backgroundColor = self.collapseShortcut.backgroundColor = UIColor.clearColor;
     self.settingsShortcut.accessibilityLabel = @"開啟 PADCheaper 設定";
@@ -318,12 +325,13 @@ static CGFloat PHClamp(CGFloat value, CGFloat minimum, CGFloat maximum) {
     self.feedbackLabel = PHLabel(12, UIFontWeightMedium);
     self.feedbackLabel.textColor = UIColor.systemGreenColor;
     UILabel *note = PHLabel(11, UIFontWeightRegular);
-    note.text = @"浮動「轉珠」按鈕代表 dylib 已載入，外圈顏色是狀態（綠色：功能已通過啟用條件）。點它展開轉一次／自動／設定；執行中點它停止。Skin／BGM 仍需遊戲已有資源。";
+    note.text = @"浮動「轉珠」按鈕代表 dylib 已載入，外圈顏色是狀態（綠色：功能已通過啟用條件）。點它展開轉一次／自動／推進／設定；執行中點它停止。Skin／BGM 仍需遊戲已有資源。";
     note.textColor = [UIColor colorWithWhite:1 alpha:0.55];
     UIStackView *body = [[UIStackView alloc] initWithArrangedSubviews:@[
         self.statusLabel,
         [self card:@"常用" rows:@[
             [self switchRow:@"功能總開關" key:@"experimentalWrites"],
+            [self button:@"單人未通關推進" action:@selector(openStage) identifier:@"padcheaper.stageOpen"],
             [self button:@"隊伍編成" action:@selector(openFormation) identifier:@"padcheaper.formationOpen"],
             [self button:@"自動轉珠與技能" action:@selector(openOrbs) identifier:@"padcheaper.orbsOpen"]]],
         [self card:@"隊伍與入場（單人）" rows:@[
@@ -375,16 +383,16 @@ static CGFloat PHClamp(CGFloat value, CGFloat minimum, CGFloat maximum) {
     [super viewDidLayoutSubviews];
     CGRect safe = [self usableBounds];
     CGFloat width = CGRectGetWidth(safe), height = CGRectGetHeight(safe);
-    // Bubble 48 pt; capsule = 4 pt padding + Once 72 + Auto 84 + Settings 44 +
-    // Collapse 44 with 4 pt gaps, 44 pt tall. Fixed order keeps Stop in place.
-    const CGFloat half = 24, gap = 6, barWidth = 260, barHeight = 52;
+    // Five 44pt-or-larger targets fit a 320pt phone. On narrow views the
+    // capsule goes above/below the bubble, preserving its immediate Stop.
+    const CGFloat half = 24, gap = 6, barWidth = 300, barHeight = 52;
     CGFloat x = CGRectGetMinX(safe) + half + MAX(0, width - 2 * half) * self.position.x;
     CGFloat y = CGRectGetMinY(safe) + half + MAX(0, height - 2 * half) * self.position.y;
     const BOOL onRight = x >= CGRectGetMidX(safe);
     const CGFloat sideRoom = onRight ? x - half - CGRectGetMinX(safe) : CGRectGetMaxX(safe) - x - half;
     CGFloat barX = onRight ? x - half - gap - barWidth : x + half + gap;
     barX = PHClamp(barX, CGRectGetMinX(safe), CGRectGetMaxX(safe) - barWidth);
-    CGFloat barY = y - barHeight / 2;
+    CGFloat barY = PHClamp(y - barHeight / 2, CGRectGetMinY(safe), CGRectGetMaxY(safe) - barHeight);
     if (!self.shortcutsCollapsed && !self.expanded && sideRoom < barWidth + gap) {
         // Near the middle, place the capsule above/below the bubble instead of
         // clamping it across the bubble's stop/drag target.
@@ -400,9 +408,10 @@ static CGFloat PHClamp(CGFloat value, CGFloat minimum, CGFloat maximum) {
     self.shortcutBar.layer.shadowPath = [UIBezierPath bezierPathWithRoundedRect:self.shortcutBar.bounds cornerRadius:26].CGPath;
     const CGFloat rowX = barX + 4, rowY = barY + 4;
     self.orbOnceShortcut.frame = CGRectMake(rowX, rowY, 72, 44);
-    self.orbAutoShortcut.frame = CGRectMake(rowX + 76, rowY, 84, 44);
-    self.settingsShortcut.frame = CGRectMake(rowX + 164, rowY, 44, 44);
-    self.collapseShortcut.frame = CGRectMake(rowX + 212, rowY, 44, 44);
+    self.orbAutoShortcut.frame = CGRectMake(rowX + 76, rowY, 58, 44);
+    self.stageShortcut.frame = CGRectMake(rowX + 138, rowY, 58, 44);
+    self.settingsShortcut.frame = CGRectMake(rowX + 200, rowY, 44, 44);
+    self.collapseShortcut.frame = CGRectMake(rowX + 248, rowY, 44, 44);
     CGRect controls = CGRectUnion(self.bubble.frame, self.shortcutBar.frame);
     CGFloat statusY = CGRectGetMaxY(controls) + 25 <= CGRectGetMaxY(safe) ?
         CGRectGetMaxY(controls) + 3 : CGRectGetMinY(controls) - 25;
@@ -491,6 +500,9 @@ static CGFloat PHClamp(CGFloat value, CGFloat minimum, CGFloat maximum) {
     self.bubble.hidden = NO;
     [self updateWithSnapshot:self.snapshot()];
     [self.view setNeedsLayout];
+    if (self.returnToStage && !self.formationWindow && !self.orbWindow) {
+        self.returnToStage = NO; [self openStage];
+    }
 }
 
 - (void)runOrbsOnce {
@@ -634,10 +646,11 @@ static CGFloat PHClamp(CGFloat value, CGFloat minimum, CGFloat maximum) {
     if (self.guestWindow && !self.guestWindow.hidden) [self.guestWindow makeKeyWindow];
     self.guestWindow = nil;
     [self updateWithSnapshot:self.snapshot()];
+    if (self.returnToStage) [self closePanel];
 }
 
 - (void)openOrbs {
-    if (self.orbWindow || self.formationWindow || self.filterWindow) return;
+    if (self.orbWindow || self.formationWindow || self.filterWindow || self.stageWindow) return;
     self.action(@"orbsObserve", nil);
     UIWindowScene *scene = self.view.window.windowScene;
     __weak PHOverlayController *weakSelf = self;
@@ -645,14 +658,55 @@ static CGFloat PHClamp(CGFloat value, CGFloat minimum, CGFloat maximum) {
         [weakSelf closeOrbs];
     }];
     self.orbController.compareDungeon = ^(NSDictionary *report) {
+        weakSelf.returnToStage = NO;
         [weakSelf closeOrbs];
         [weakSelf openFormation];
         [weakSelf.formationController showDungeonComparison:report];
+    };
+    self.orbController.openStage = ^{
+        weakSelf.returnToStage = NO;
+        [weakSelf closeOrbs]; [weakSelf openStage];
     };
     self.orbWindow = scene ? [[UIWindow alloc] initWithWindowScene:scene] : [[UIWindow alloc] initWithFrame:self.view.window.bounds];
     self.orbWindow.windowLevel = UIWindowLevelAlert + 2;
     self.orbWindow.rootViewController = self.orbController;
     self.orbWindow.hidden = NO;
+}
+
+- (void)openStage {
+    if (self.stageWindow || self.orbWindow || self.formationWindow || self.filterWindow) return;
+    self.returnToStage = NO;
+    // Opening the panel is read-only, including during an active run.
+    UIWindowScene *scene = self.view.window.windowScene;
+    __weak PHOverlayController *weakSelf = self;
+    self.stageController = [[PHStageController alloc] initWithSnapshot:self.snapshot action:self.action close:^{
+        [weakSelf closeStage];
+    }];
+    self.stageController.openSettings = ^(NSString *destination) {
+        [weakSelf closeStage];
+        weakSelf.returnToStage = YES;
+        if ([destination isEqual:@"formation"]) [weakSelf openFormation];
+        else if ([destination isEqual:@"orbs"]) {
+            [weakSelf openOrbs]; [weakSelf.orbController showStrategySelection];
+        }
+        else {
+            [weakSelf openPanel];
+            if ([weakSelf.state[@"config"][@"experimentalWrites"] boolValue]) {
+                UISwitch *toggle=weakSelf.switches[@"battleSwap"];
+                [weakSelf.scroll scrollRectToVisible:[toggle.superview convertRect:toggle.superview.bounds toView:weakSelf.scroll] animated:NO];
+            }
+        }
+    };
+    self.stageWindow = scene ? [[UIWindow alloc] initWithWindowScene:scene] : [[UIWindow alloc] initWithFrame:self.view.window.bounds];
+    self.stageWindow.windowLevel = UIWindowLevelAlert + 2;
+    self.stageWindow.rootViewController = self.stageController;
+    self.stageWindow.hidden = NO;
+}
+
+- (void)closeStage {
+    self.stageWindow.hidden = YES; self.stageWindow.rootViewController = nil;
+    self.stageWindow = nil; self.stageController = nil;
+    [self closePanel];
 }
 
 - (void)closeOrbs {
@@ -691,10 +745,13 @@ static CGFloat PHClamp(CGFloat value, CGFloat minimum, CGFloat maximum) {
     const BOOL shortcutsHidden = self.expanded || self.shortcutsCollapsed;
     self.orbOnceShortcut.hidden = self.orbAutoShortcut.hidden = self.collapseShortcut.hidden = shortcutsHidden;
     self.settingsShortcut.hidden = self.shortcutBar.hidden = shortcutsHidden;
+    self.stageShortcut.hidden = shortcutsHidden;
     self.settingsShortcut.enabled = !orbBusy;
     self.orbOnceShortcut.enabled = [orbs[@"canOnce"] boolValue];
     self.orbAutoShortcut.enabled = orbBusy || [orbs[@"canStart"] boolValue];
-    NSString *stopLabel = [orbs[@"automatic"] boolValue] ? @"停止自動轉珠" : @"停止本次轉珠";
+    NSDictionary *stage = orbs[@"stageProgression"];
+    const BOOL stageActive = [stage[@"active"] boolValue];
+    NSString *stopLabel = stageActive ? @"停止未通關推進" : [orbs[@"automatic"] boolValue] ? @"停止自動轉珠" : @"停止本次轉珠";
     self.orbAutoShortcut.accessibilityLabel = orbBusy ? stopLabel : @"開始自動轉珠，沿用目前策略";
     self.orbAutoShortcut.backgroundColor = orbBusy ? [UIColor.systemRedColor colorWithAlphaComponent:0.9] :
         [UIColor colorWithWhite:1 alpha:0.12];
@@ -702,6 +759,12 @@ static CGFloat PHClamp(CGFloat value, CGFloat minimum, CGFloat maximum) {
     self.orbOnceShortcut.backgroundColor = self.orbOnceShortcut.enabled ?
         [UIColor.systemBlueColor colorWithAlphaComponent:0.9] : [UIColor colorWithWhite:1 alpha:0.10];
     NSString *orbMessage = [orbs[@"message"] isKindOfClass:NSString.class] ? orbs[@"message"] : @"";
+    if (stageActive) {
+        NSString *place = [stage[@"stageGroup"] unsignedIntegerValue] ? [NSString stringWithFormat:@"Stage %@-%@ · 關%@",
+            stage[@"stageGroup"],stage[@"stageIndex"] ?: @0,stage[@"stageOrdinal"] ?: @0] :
+            [NSString stringWithFormat:@"地城%@ · 關%@",stage[@"dungeon"] ?: @0,stage[@"floor"] ?: @0];
+        orbMessage = [NSString stringWithFormat:@"%@ · 完成%@關 · %@",place,stage[@"completed"] ?: @0,stage[@"message"] ?: @""];
+    }
     NSString *lastMessage = orbMessage;
     if (!orbBusy && [orbs[@"multiplayerMessage"] length])
         orbMessage = orbs[@"multiplayerMessage"];
@@ -714,7 +777,7 @@ static CGFloat PHClamp(CGFloat value, CGFloat minimum, CGFloat maximum) {
     self.orbAutoShortcut.accessibilityHint = !orbBusy && [orbs[@"multiplayerActive"] boolValue] ?
         ([orbs[@"eightAutoAvailable"] boolValue] ? @"8 人 Auto 連續處理本場，結算時停止" : @"請查看目前多人操作狀態") : @"";
     self.orbShortcutStatus.hidden = shortcutsHidden || !orbMessage.length ||
-        ([orbs[@"phase"] isEqual:@"idle"] && ![orbs[@"multiplayerActive"] boolValue]);
+        (!stageActive && [orbs[@"phase"] isEqual:@"idle"] && ![orbs[@"multiplayerActive"] boolValue]);
     if (orbBusy) {
         [self.bubble setTitle:@"停止" forState:UIControlStateNormal];
         [self.bubble setTitleColor:UIColor.systemRedColor forState:UIControlStateNormal];

@@ -72,6 +72,7 @@ static NSString *PHOrbProfileNotice;
 static NSString *PHOrbAutoStartNotice;
 static NSString *PHStageSaleNotice;
 static NSString *PHStageTeamNotice;
+static NSDictionary *PHStagePreview;
 static NSDictionary *PHConfig;
 static NSDictionary *PHFormationDraft;
 static NSDictionary *PHFormationLibrary;
@@ -833,8 +834,9 @@ static NSDictionary *PHRuntimeSnapshot(void) {
     NSDictionary *music = [PHMusicTracker snapshot];
     NSMutableDictionary *orbs = [[PHOrbTracker snapshot] mutableCopy];
     orbs[@"stageProgression"] = [PHStageTracker snapshot] ?: @{};
+    orbs[@"stagePreview"] = PHStagePreview ?: @{};
     orbs[@"canStartStage"] = @(PHOrbFrameContext().ready && PHOrbFrameContext().enabled &&
-        !PHStageTracker.active && !PHStageTracker.inputStaged && ![PHOrbTracker stageBusy]);
+        !PHStageTracker.active && !PHStageTracker.inputStaged && ![PHOrbTracker stageBusy] && ![PHOrbTracker stageInputFault]);
     if (PHStageTracker.active || PHStageTracker.inputStaged) {
         orbs[@"busy"] = @YES; orbs[@"canStop"] = @YES;
         orbs[@"canRead"] = @NO; orbs[@"canStart"] = @NO; orbs[@"canOnce"] = @NO; orbs[@"canExecute"] = @NO;
@@ -1220,6 +1222,19 @@ static void PHSetActionNotice(NSString *action, NSString *notice) {
 }
 
 static void PHHandleOverlayAction(NSString *action, id value) {
+    if ([action isEqual:@"orbsStageInspect"]) {
+        // Only the visible progression panel requests this read. It does not
+        // arm a run, and its result never substitutes for Start's fresh gates.
+        PHReloadConfig();
+        NSMutableDictionary *preview=[[PHStageTracker preview:PHOrbFrameContext()] mutableCopy];
+        NSDictionary *battle=[PHBattleTracker snapshot];
+        if ([battle[@"restorePending"] boolValue] || [battle[@"pendingMask"] unsignedIntegerValue] ||
+            [battle[@"fault"] boolValue] || [battle[@"restoreFailedMask"] unsignedIntegerValue]) {
+            preview[@"canStart"]=@NO; preview[@"message"]=@"請先完成待處理的套隊／還原";
+            preview[@"destination"]=@"settings";
+        }
+        PHStagePreview=preview ?: @{}; return;
+    }
     if (PHStageTracker.inputStaged && ![@[@"orbsStop",@"copied",@"overlayVisible"] containsObject:action]) return;
     if ([action isEqual:@"orbsStageStart"]) {
         PHReloadConfig();

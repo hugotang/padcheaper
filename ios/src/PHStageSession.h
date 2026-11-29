@@ -15,6 +15,7 @@ typedef struct {
     bool known, openReady, dialog;
     uint16_t count, serial;
     uint32_t eligible, selected, sold;
+    uint32_t keptEvolution, keptStackable;
     PHStageDrop drops[PHStageMaxDrops];
 } PHStageSale;
 typedef struct {
@@ -111,6 +112,9 @@ typedef NS_ENUM(NSInteger, PHStageActionResult) {
 - (void)stop:(NSString *)reason;
 - (void)beforeFrame:(PHBattleFrame)frame time:(NSTimeInterval)time;
 - (void)finishNativeFrame;
+// Read-only, uncached inspection for the progression panel. Never prepares a
+// team, captures a sale basket, sends input or changes the current run.
+- (NSDictionary *)preview:(PHBattleFrame)frame;
 - (NSDictionary *)snapshot;
 @end
 

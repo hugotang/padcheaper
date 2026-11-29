@@ -240,6 +240,7 @@ int main() { @autoreleasepool {
     [s start:Frame() time:2]; Check(!s.active,"an unresolved input lease prevents restarting progression");
     f->failRestore=false; [s finishNativeFrame]; Check(!s.inputStaged,"stopped run still retries restoration");
     #include "stage_progression_followup_tests.inc"
+    #include "stage_preview_tests.inc"
     #include "stage_clear_tips_session_tests.inc"
     {
         #include "stage_sale_session_tests.inc"
