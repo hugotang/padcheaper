@@ -8,7 +8,8 @@ static std::vector<uint8_t> guest(0x3000000), menu(3169336), objects(40000), inp
 static const uintptr_t Header=reinterpret_cast<uintptr_t>(guest.data()), Menu=reinterpret_cast<uintptr_t>(menu.data()),
     Objects=reinterpret_cast<uintptr_t>(objects.data()), Input=reinterpret_cast<uintptr_t>(input.data());
 static unsigned failures, writes, scrolls, costs;
-static bool failWrite, invisible, changeDeckOnTransform, changeEntryOnTransform, changeTipsOnTransform, codeValid=true;
+static bool failWrite, invisible, changeDeckOnTransform, changeEntryOnTransform, changeTipsOnTransform, changeSaleOnTransform, codeValid=true;
+static bool saleGeometry, changeStageOnTransform;
 static void Check(bool condition,const char *why) {
     if (!condition) { ++failures; std::fprintf(stderr,"FAIL: %s\n",why); }
 }
@@ -32,6 +33,12 @@ BOOL PHReadMemory(uintptr_t p,void *out,size_t length) {
     if (changeTipsOnTransform && p == Header+PHOrbTransformEnabledRVA) {
         changeTipsOnTransform=false; Put<uint16_t>(Objects+256+338,8);
     }
+    if (changeSaleOnTransform && p == Header+PHOrbTransformEnabledRVA) {
+        changeSaleOnTransform=false; Put<uint32_t>(Header+PHSaveRVA+PHStageDropInstancesOffset,9999);
+    }
+    if (changeStageOnTransform && p == Header+PHOrbTransformEnabledRVA) {
+        changeStageOnTransform=false; Put<uint16_t>(Header+PHSaveRVA+PHStageParentsOffset+54,5);
+    }
     return YES;
 }
 BOOL PHMemoryHasProtection(uintptr_t p,size_t length,vm_prot_t required,vm_prot_t forbidden) {
@@ -50,15 +57,28 @@ static int Cost(uintptr_t save,uintptr_t parent,uintptr_t floor) {
 }
 static int StageTestRectangle(uintptr_t window,uintptr_t part,int16_t *rect,int margin) {
     if (invisible) return 0;
+    if (saleGeometry) {
+        float geometry[4]{}; std::memcpy(geometry,reinterpret_cast<void *>(part+24),sizeof(geometry));
+        rect[0]=int16_t(geometry[2]-geometry[0]*0.5f); rect[1]=int16_t(geometry[3]-geometry[1]*0.5f);
+        rect[2]=int16_t(geometry[0]); rect[3]=int16_t(geometry[1]); return 1;
+    }
     int16_t bounds[]={48,400,540,80}; std::memcpy(rect,bounds,sizeof(bounds)); return 1;
 }
-static void Scroll(uintptr_t window,int bank,int y) { ++scrolls; invisible=false; }
+static void Scroll(uintptr_t window,int bank,int y) {
+    ++scrolls; invisible=false;
+    if (saleGeometry) {
+        int32_t offset=0; float centre=0;
+        Read(window+28+32u*unsigned(bank),offset); Read(Objects+1024+36,centre);
+        Put<float>(Objects+1024+36,centre+float(y-offset)); Put<int32_t>(window+28+32u*unsigned(bank),y);
+    }
+}
 static PHBattleFrame Frame() {
     PHBattleFrame f{}; f.header=Header; f.player=42; f.epoch=7; f.ready=f.enabled=true; return f;
 }
 static void Seed() {
     for (auto *v : {&guest,&menu,&objects,&input}) std::fill(v->begin(),v->end(),0);
     writes=scrolls=costs=0; failWrite=invisible=changeDeckOnTransform=changeEntryOnTransform=changeTipsOnTransform=false; codeValid=true;
+    changeSaleOnTransform=saleGeometry=changeStageOnTransform=false;
     StageTestCalls={Cost,StageTestRectangle,Scroll};
     const uintptr_t save=Header+PHSaveRVA, parent=save+PHStageParentsOffset;
     Put<uint32_t>(save+PHPlayerIDOffset,42); Put<uint16_t>(save+PHMaxDecksOffset,1);
@@ -96,6 +116,8 @@ static PHStageState ReadPage(id<PHStageEngine> engine) {
 #include "stage_parent_native_fixtures.inc"
 #include "stage_entry_native_fixtures.inc"
 #include "stage_clear_tips_native_fixtures.inc"
+#include "stage_sale_native_fixtures.inc"
+#include "stage_team_native_fixtures.inc"
 int main() { @autoreleasepool {
     Seed(); auto engine=PHCreateStageEngine(); PHStageState s=ReadPage(engine); NSString *reason=nil;
     Check(PHStageFloorPage(s) && s.floors[0].stamina==10 && !s.floors[0].cleared && costs==1,
@@ -221,5 +243,7 @@ int main() { @autoreleasepool {
     StageParentNativeCases();
     StageEntryNativeCases();
     StageClearTipsNativeCases();
+    StageSaleNativeCases();
+    StageTeamNativeCases();
     std::printf("stage native: %u failures\n",failures); return failures ? 1 : 0;
 } }

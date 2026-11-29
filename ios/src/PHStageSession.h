@@ -4,6 +4,19 @@
 #import "PHBattleSession.h"
 
 enum { PHStageMaxFloors = 256, PHStageMaxDungeons = 1024 };
+enum { PHStageMaxDrops = 32 };
+typedef struct {
+    uint32_t instance;
+    uint16_t catalog;
+    uint8_t flags;
+    bool locked;
+} PHStageDrop;
+typedef struct {
+    bool known, openReady, dialog;
+    uint16_t count, serial;
+    uint32_t eligible, selected, sold;
+    PHStageDrop drops[PHStageMaxDrops];
+} PHStageSale;
 typedef struct {
     uint16_t id, action;
     bool cleared, available, playable;
@@ -37,10 +50,14 @@ typedef struct {
     uint16_t clearWindowSerial;
     uint8_t battleResult;
     bool battleKnown, clearTips;
+    PHStageSale sale;
+    bool stageRouteKnown;
+    uint16_t stageGroup, stageIndex;
 } PHStageState;
 typedef NS_ENUM(NSInteger, PHStageAction) {
     PHStageSelectFloor, PHStageSelectHelper, PHStageEnter, PHStageResult,
-    PHStageSelectDungeon, PHStageReturnDungeons, PHStageClearTips
+    PHStageSelectDungeon, PHStageReturnDungeons, PHStageClearTips,
+    PHStageSaleOpen, PHStageSaleSelect, PHStageSaleConfirm
 };
 typedef NS_ENUM(NSInteger, PHStageActionResult) {
     PHStageActionRejected, PHStageActionDeferred, PHStageActionSent
@@ -48,6 +65,8 @@ typedef NS_ENUM(NSInteger, PHStageActionResult) {
 
 @protocol PHStageEngine <NSObject>
 - (BOOL)read:(PHStageState *)state frame:(PHBattleFrame)frame reason:(NSString **)reason;
+// Opt-in result-only capture. Ordinary progression does not inspect BOX data.
+- (BOOL)readSale:(PHStageState *)state reason:(NSString **)reason;
 // A Sent result is one tap lease, not a receipt. Deferred may scroll the
 // existing native list; neither result authorizes resending an entry tap.
 - (PHStageActionResult)perform:(PHStageAction)action floor:(uint16_t)floor
@@ -67,6 +86,8 @@ typedef NS_ENUM(NSInteger, PHStageActionResult) {
 - (BOOL)stageInputFault;
 - (BOOL)readStageBattle:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason;
 - (BOOL)startStageBattle:(const PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason;
+- (BOOL)startStageBattle:(const PHOrbSnapshot *)state frame:(PHBattleFrame)frame
+    profile:(NSDictionary *)profile skillsOnly:(BOOL)skillsOnly reason:(NSString **)reason;
 - (void)queueStop:(NSString *)reason;
 @end
 

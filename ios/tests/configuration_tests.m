@@ -51,6 +51,27 @@ int main(void) {
         NSDictionary *defaults = PHDefaultConfiguration();
         Check(PHConfigurationIsValid(defaults) && ![defaults[@"experimentalWrites"] boolValue], "defaults are diagnostic");
         Check([PHConfigurationBattleFilters(defaults)[@"autoApplyTeam"] isEqual:@NO], "entry auto-apply defaults off");
+        Check([defaults[@"stageProgression"][@"sellDrops"] isEqual:@NO], "result sale defaults off");
+        Check([defaults[@"stageProgression"][@"autoTeams"] isEqual:@NO], "Stage team selection defaults off");
+        NSMutableDictionary *saleConfig=[defaults mutableCopy];
+        [saleConfig removeObjectForKey:@"stageProgression"];
+        Check(PHConfigurationIsValid(saleConfig) && ![saleConfig[@"stageProgression"][@"sellDrops"] boolValue],
+            "legacy configuration never implicitly enables sale");
+        for (id invalid in @[@1,@0,@"true",NSNull.null,@[]]) {
+            saleConfig[@"stageProgression"]=@{@"sellDrops":invalid};
+            Check(!PHConfigurationIsValid(saleConfig), "sale requires a strict JSON Boolean");
+            saleConfig[@"stageProgression"]=@{@"autoTeams":invalid};
+            Check(!PHConfigurationIsValid(saleConfig), "Stage selection requires a strict JSON Boolean");
+        }
+        saleConfig[@"stageProgression"]=@[];
+        Check(!PHConfigurationIsValid(saleConfig), "malformed sale settings are rejected");
+        saleConfig[@"stageProgression"]=@{@"sellDrops":@YES,@"autoTeams":@YES};
+        NSData *saleJSON=[NSJSONSerialization dataWithJSONObject:saleConfig options:0 error:NULL];
+        NSDictionary *saleReload=[NSJSONSerialization JSONObjectWithData:saleJSON options:0 error:NULL];
+        Check(PHConfigurationIsValid(saleReload) && [saleReload[@"stageProgression"][@"sellDrops"] isEqual:@YES] &&
+            [saleReload[@"stageProgression"][@"autoTeams"] isEqual:@YES] &&
+            [saleReload[@"orbProfiles"] isEqual:defaults[@"orbProfiles"]] && [saleReload[@"orbs"] isEqual:defaults[@"orbs"]],
+            "sale switch round trips without altering profiles or puzzle settings");
         Check([PHConfigurationOrbSettings(defaults)[@"quality"] isEqual:@"balanced"], "orb quality defaults to the proven balanced profile");
         Check([PHConfigurationOrbSettings(defaults)[@"thornComboPriority"] isEqual:@NO],
             "new and legacy configurations default to lower thorn damage");

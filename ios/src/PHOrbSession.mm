@@ -480,6 +480,7 @@ struct EightPreparationState {
     NSUInteger _skillEvidenceBattle, _skillEvidenceTimingEpoch;
     NSDictionary *_goalPlan, *_recovery;
     NSDictionary *_profileLibrary, *_activeProfile;
+    bool _stageSkillsOnly;
     NSDictionary *_openingProfile;
     NSDictionary *_fixedProfile, *_fixedStage, *_fixedPending, *_fixedLastStop, *_fixedPreflight;
     NSString *_fixedVariant;

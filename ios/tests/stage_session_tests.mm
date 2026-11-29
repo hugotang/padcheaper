@@ -1,6 +1,7 @@
 #import "PHStageSession.h"
 #import "PHOrbProfiles.h"
 #import "PHFormationModel.h"
+#import "PHStageTeams.h"
 #include "PHStagePolicy.h"
 #include <cstdio>
 #include <vector>
@@ -20,11 +21,18 @@ static void Check(bool value, const char *why) {
     PHBattleEntryTeamStatus teamStatus;
     PHBattleIdentity receipt;
     unsigned teamChecks;
+    NSDictionary *stageProfile;
+    PHBattleLoadout stageLoadouts[6];
+    unsigned teamPreparations, teamClears;
+    bool skillsOnly, clearedPendingEntry;
 }
 @end
 @implementation StageFake
 - (BOOL)read:(PHStageState *)s frame:(PHBattleFrame)f reason:(NSString **)reason {
     ++reads; if (unreadable) return NO; *s=page; s->frame=f; return YES;
+}
+- (BOOL)readSale:(PHStageState *)s reason:(NSString **)reason {
+    if (unreadable) return NO; s->sale=page.sale; return s->sale.known;
 }
 - (PHStageActionResult)perform:(PHStageAction)a floor:(uint16_t)floor expected:(const PHStageState *)s reason:(NSString **)reason {
     if (reject) return PHStageActionRejected;
@@ -50,6 +58,17 @@ static void Check(bool value, const char *why) {
     ++starts; automatic=true; return YES;
 }
 - (void)queueStop:(NSString *)reason { ++stops; automatic=busy=false; }
+- (BOOL)startStageBattle:(const PHOrbSnapshot *)s frame:(PHBattleFrame)f profile:(NSDictionary *)profile
+    skillsOnly:(BOOL)only reason:(NSString **)reason {
+    stageProfile=profile; skillsOnly=only;
+    return [self startStageBattle:s frame:f reason:reason];
+}
+- (BOOL)prepareStageLoadouts:(const PHBattleLoadout *)loadouts mask:(uint8_t)mask dungeon:(uint16_t)dungeon
+    floor:(uint16_t)floor frame:(PHBattleFrame)frame reason:(NSString **)reason {
+    if (rejectTeamConfig) return NO;
+    ++teamPreparations; std::memcpy(stageLoadouts,loadouts,sizeof(stageLoadouts)); return mask==63;
+}
+- (void)clearStageLoadouts:(BOOL)pending { ++teamClears; clearedPendingEntry=pending; }
 - (BOOL)canUseAutomaticLoadouts:(const PHBattleLoadout *)loadouts mask:(uint8_t)mask frame:(PHBattleFrame)frame reason:(NSString **)reason {
     return !rejectTeamConfig && mask && loadouts[0].bodyNumber;
 }
@@ -222,5 +241,7 @@ int main() { @autoreleasepool {
     f->failRestore=false; [s finishNativeFrame]; Check(!s.inputStaged,"stopped run still retries restoration");
     #include "stage_progression_followup_tests.inc"
     #include "stage_clear_tips_session_tests.inc"
+    #include "stage_sale_session_tests.inc"
+#include "stage_team_session_tests.inc"
     std::printf("stage session: %u failures\n",failures); return failures ? 1 : 0;
 } }

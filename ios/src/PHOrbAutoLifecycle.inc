@@ -13,6 +13,7 @@
 }
 - (BOOL)startStageBattle:(const PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
     if (!state || [self stageBusy] || !frame.ready || !frame.enabled) return NO;
+    _stageSkillsOnly=false;
     PHOrbSnapshot live{};
     if (![_engine readAutomation:&live frame:frame reason:reason] || !live.automation.valid ||
         !PHBattleSameIdentity(&state->identity,&live.identity) || !PHOrbCanPreview(&live) ||
@@ -41,6 +42,22 @@
     }
     return YES;
 }
+- (BOOL)startStageBattle:(const PHOrbSnapshot *)state frame:(PHBattleFrame)frame
+    profile:(NSDictionary *)profile skillsOnly:(BOOL)skillsOnly reason:(NSString **)reason {
+    if (!profile || [self stageBusy]) return NO;
+    NSDictionary *library=@{@"schema":@1,@"selected":profile[@"id"] ?: @"",@"autoSelect":@NO,@"profiles":@[profile]};
+    if (!PHOrbProfilesValid(library) || !profile[@"formation"] || profile[@"activity"] || profile[@"fixedPlan"]) return NO;
+    NSDictionary *saved=_profileLibrary;
+    BOOL started=NO;
+    @try {
+        _profileLibrary=library;
+        started=[self startStageBattle:state frame:frame reason:reason];
+    } @finally { _profileLibrary=saved; }
+    // The existing resolver has bound the immutable profile and settings.
+    // Saved profile selection and ordinary manual Auto stay unchanged.
+    if (started) _stageSkillsOnly=skillsOnly;
+    return started;
+}
 - (void)stopForLifecycle:(NSString *)reason {
     const bool intent = _auto.active() || _oneShot || PHOrbSessionPendingIntent(_phase, _readQueued, _releaseComplete);
     if (intent) [self queueStop:reason];
@@ -48,6 +65,7 @@
     // original error; the next native frame will complete the release.
 }
 - (void)queueStop:(NSString *)reason {
+    _stageSkillsOnly=false;
     const bool wasAutomatic = _auto.active();
     const bool wasEightAutomatic = _auto.eight();
     const bool pendingStart = [self executing] && _awaitingStart && _startSent;
@@ -124,6 +142,7 @@
     [self beginSoloAutomatic];
 }
 - (void)beginSoloAutomatic {
+    _stageSkillsOnly=false;
     [self cancelWorker];
     _auto.beginSolo(_now); _monitoring = true; _hasStable = _readQueued = false;
     _unavailableRules = 0; [self clearRoute]; _goalPlan = @{};

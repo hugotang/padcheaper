@@ -393,6 +393,17 @@
         [self recordConfirmedRuleSkill];
         ++_auto.skills; _unavailableRules = 0; // Haste may make a formerly unavailable member ready.
         [_unavailableReasons removeAllObjects];
+        if (_stageSkillsOnly) {
+            if (_live.wave != _skillBefore.wave+1) {
+                [self queueStop:@"固定傷害技能未確認清掉本層，已停止；請改用此關適用的攻略隊"]; return;
+            }
+            // A confirmed skill clear opens a new wave, not a completed orb
+            // turn. Recheck native cooldown without advancing interval clocks.
+            _usedRules=_confirmedRules=_usedSlots=_usedGroups=_confirmedGroups=0;
+            _assistFallbackRules=_confirmedAssistFallbackRules=0;
+            [self logAutomation:@"固定傷害已清層，核對下一層可用技能"];
+            [self waitForAutomationBoard]; return;
+        }
         if (_assistFallbackRules & (1u << _skillRule)) {
             // The assist may have an entirely different effect. Reread and
             // allow a grouped body substitute; never satisfy a required body
@@ -522,6 +533,9 @@
             [self queueStop:[NSString stringWithFormat:@"必要規則 %lu 未完成：%@；已停止轉珠",
                 (unsigned long)i + 1, _ruleDecisions[i]]]; return;
         }
+    }
+    if (_stageSkillsOnly) {
+        [self queueStop:@"此層沒有原生就緒的固定傷害技能，已停止推進"]; return;
     }
     if (!PHOrbCanPreview(&_live)) {
         NSString *obstacles = PHOrbObstacleDescription(&_live);

@@ -295,11 +295,18 @@ static void PHProbeStageControls(UIWindow *guest, UIWindow *overlay, UIWindow *o
     PHOverlayAction originalAction = [orbController valueForKey:@"action"];
     NSMutableDictionary *stageFixture = [originalSnapshot()[@"orbState"] mutableCopy] ?: [NSMutableDictionary dictionary];
     stageFixture[@"canStartStage"] = @YES;
+    stageFixture[@"canSetQuality"] = @YES; stageFixture[@"busy"] = @NO; stageFixture[@"inputFault"] = @NO;
+    stageFixture[@"stageSellDrops"] = @NO;
+    stageFixture[@"stageAutoTeams"] = @NO;
     stageFixture[@"stageProgression"] = @{@"active":@NO,@"completed":@2,@"completedDungeons":@1,
         @"teamMode":@"applied",@"teamName":@"測試套用隊伍",@"message":@"等待 Clear 更新"};
     __block NSString *stageAction = nil;
     [orbController setValue:[^{ return @{@"orbState":stageFixture}; } copy] forKey:@"snapshot"];
-    [orbController setValue:[^(NSString *action, id value) { stageAction = action; } copy] forKey:@"action"];
+    [orbController setValue:[^(NSString *action, id value) {
+        stageAction = action;
+        if ([action isEqual:@"orbsStageSellDrops"]) stageFixture[@"stageSellDrops"] = value;
+        if ([action isEqual:@"orbsStageAutoTeams"]) stageFixture[@"stageAutoTeams"] = value;
+    } copy] forKey:@"action"];
     [orbController refresh];
     UIButton *stageStart = (UIButton *)PHProbeFind(orbWindow,@"padcheaper.orbsStageStart");
     UILabel *stageStatus = (UILabel *)PHProbeFind(orbWindow,@"padcheaper.orbsStageStatus");
@@ -318,10 +325,39 @@ static void PHProbeStageControls(UIWindow *guest, UIWindow *overlay, UIWindow *o
     [stageStart sendActionsForControlEvents:UIControlEventTouchUpInside];
     PHProbeCheck([stageAction isEqual:@"orbsStageStart"] && [overlay.rootViewController valueForKey:@"orbWindow"] == orbWindow,
         @"Unacknowledged stage start stays open to show native refusal");
+    UISwitch *stageSale=(UISwitch *)PHProbeFind(orbWindow,@"padcheaper.orbsStageSellDrops");
+    UILabel *saleNotice=(UILabel *)PHProbeFind(orbWindow,@"padcheaper.orbsStageSaleNotice");
+    PHProbeCheck(stageSale && stageSale.enabled && !stageSale.on, @"Stage sale switch is off until explicitly enabled");
+    [stageScroll scrollRectToVisible:[stageSale convertRect:stageSale.bounds toView:stageScroll] animated:NO];
+    [orbWindow layoutIfNeeded];
+    CGPoint salePoint=[stageSale convertPoint:CGPointMake(CGRectGetMidX(stageSale.bounds),CGRectGetMidY(stageSale.bounds)) toView:orbWindow];
+    UIView *saleHit=[orbWindow hitTest:salePoint withEvent:nil];
+    PHProbeCheck(saleHit==stageSale || [saleHit isDescendantOfView:stageSale], @"Stage sale switch is reachable in the real scroll layout");
+    stageSale.on=YES; [stageSale sendActionsForControlEvents:UIControlEventValueChanged];
+    PHProbeCheck([stageAction isEqual:@"orbsStageSellDrops"] && stageSale.on && saleNotice.hidden,
+        @"Stage sale switch waits for the persisted snapshot");
+    UISwitch *stageTeam=(UISwitch *)PHProbeFind(orbWindow,@"padcheaper.orbsStageAutoTeams");
+    UILabel *teamNotice=(UILabel *)PHProbeFind(orbWindow,@"padcheaper.orbsStageTeamNotice");
+    PHProbeCheck(stageTeam && stageTeam.enabled && !stageTeam.on,@"Stage team switch defaults off");
+    [stageScroll scrollRectToVisible:[stageTeam convertRect:stageTeam.bounds toView:stageScroll] animated:NO];
+    [orbWindow layoutIfNeeded];
+    CGPoint teamPoint=[stageTeam convertPoint:CGPointMake(CGRectGetMidX(stageTeam.bounds),CGRectGetMidY(stageTeam.bounds)) toView:orbWindow];
+    UIView *teamHit=[orbWindow hitTest:teamPoint withEvent:nil];
+    PHProbeCheck(teamHit==stageTeam || [teamHit isDescendantOfView:stageTeam],@"Stage team switch is reachable in the actual scroll layout");
+    stageTeam.on=YES; [stageTeam sendActionsForControlEvents:UIControlEventValueChanged];
+    PHProbeCheck([stageAction isEqual:@"orbsStageAutoTeams"] && stageTeam.on && teamNotice.hidden && stageSale.on,
+        @"Enabling team selection preserves the independent sale preference");
+    PHProbeRender(guest,orbWindow,@"orbs-stage-team");
+    [orbController setValue:[^(NSString *action,id value) { stageAction=action; } copy] forKey:@"action"];
+    stageTeam.on=NO; [stageTeam sendActionsForControlEvents:UIControlEventValueChanged];
+    PHProbeCheck(stageTeam.on && !teamNotice.hidden,@"Unacknowledged team change reverts and reports saving failure");
+    stageSale.on=NO; [stageSale sendActionsForControlEvents:UIControlEventValueChanged];
+    PHProbeCheck(stageSale.on && !saleNotice.hidden, @"Unacknowledged sale change reverts and reports saving failure");
+    PHProbeRender(guest,orbWindow,@"orbs-stage-sale");
     stageFixture[@"canStartStage"] = @NO; stageFixture[@"canStop"] = @YES;
     stageFixture[@"stageProgression"] = @{@"active":@YES,@"completed":@2,@"message":@"結算中"};
     [orbController refresh];
-    PHProbeCheck(!stageStart.enabled && [stageStatus.text containsString:@"遊戲目前隊伍"],
+    PHProbeCheck(!stageStart.enabled && !stageSale.enabled && !stageTeam.enabled && [stageStatus.text containsString:@"遊戲目前隊伍"],
         @"Active progression cannot be started twice and native team status is explicit");
     [(UIButton *)PHProbeFind(orbWindow,@"padcheaper.orbsStop") sendActionsForControlEvents:UIControlEventTouchUpInside];
     PHProbeCheck([stageAction isEqual:@"orbsStop"], @"Stage progression shares the global Stop action");

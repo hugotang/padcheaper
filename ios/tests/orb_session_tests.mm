@@ -54,6 +54,9 @@ static void Check(bool ok, const char *message) { if (!ok) { std::fprintf(stderr
     uint64_t allowedSpinnerCell; // Mirrors the native fishing gate.
     BOOL requireNineLight, omitResolvingBoard, multiplayerReleaseMetadata;
     BOOL resizeWithSkill, hangResize;
+    unsigned stageSkillWaveAdvance;
+    BOOL stageSkillConsumes;
+    uint32_t stageEvolvedSkill[6];
     PHOrbSkillSource chosenSource[6];
     uint32_t chosenSkill[6];
     uint32_t fallbackBodySkill[6];
@@ -339,6 +342,9 @@ static void Check(bool ok, const char *message) { if (!ok) { std::fprintf(stderr
         }
         chosenSource[activeSkill] = PHOrbSkillBody;
         if (!failSkillAck) ++live.automation.skillUses;
+        if (stageEvolvedSkill[activeSkill]) chosenSkill[activeSkill]=stageEvolvedSkill[activeSkill];
+        if (stageSkillConsumes) unavailableSkills[activeSkill]=YES;
+        if (stageSkillWaveAdvance) live.wave+=stageSkillWaveAdvance;
         if (eightSkillInFlight) {
             // Native effects finish after Stop. Ordinary effects never touch
             // the separate type-268 limited-use member counters.

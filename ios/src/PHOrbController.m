@@ -333,6 +333,10 @@
 @property(nonatomic, strong) UIButton *startButton;
 @property(nonatomic, strong) UIButton *stageButton;
 @property(nonatomic, strong) UILabel *stageDescription;
+@property(nonatomic, strong) UISwitch *stageSellDrops;
+@property(nonatomic, strong) UISwitch *stageAutoTeams;
+@property(nonatomic, strong) UILabel *stageTeamNotice;
+@property(nonatomic, strong) UILabel *stageSaleNotice;
 @property(nonatomic, strong) UIButton *editRules;
 @property(nonatomic, strong) UILabel *ruleDescription;
 @property(nonatomic, strong) UILabel *playerDescription;
@@ -441,6 +445,24 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     self.stageButton = [self button:@"開始未通關推進" selector:@selector(startStage) identifier:@"padcheaper.orbsStageStart"];
     self.stageDescription = [self label:13 weight:UIFontWeightRegular];
     self.stageDescription.accessibilityIdentifier = @"padcheaper.orbsStageStatus";
+    self.stageSellDrops = [UISwitch new]; self.stageSellDrops.accessibilityIdentifier = @"padcheaper.orbsStageSellDrops";
+    self.stageSellDrops.accessibilityLabel = @"推進時出售本場掉落";
+    [self.stageSellDrops addTarget:self action:@selector(changeStageSellDrops) forControlEvents:UIControlEventValueChanged];
+    UILabel *stageSaleTitle = [self label:15 weight:UIFontWeightMedium]; stageSaleTitle.text = @"推進時出售本場掉落";
+    UIStackView *stageSaleRow = PHOrbSwitchRow(stageSaleTitle, self.stageSellDrops);
+    UILabel *stageSaleHelp = [self label:13 weight:UIFontWeightRegular]; stageSaleHelp.textColor = UIColor.secondaryLabelColor;
+    stageSaleHelp.text = @"預設關閉，切換後儲存。開啟後，每關結算會自動出售本場所有可出售的怪物，再繼續下一關；鎖定及原生禁止出售的項目保留。出售後無法復原。";
+    self.stageSaleNotice = [self label:13 weight:UIFontWeightRegular]; self.stageSaleNotice.textColor = UIColor.systemRedColor;
+    self.stageSaleNotice.accessibilityIdentifier = @"padcheaper.orbsStageSaleNotice";
+    self.stageAutoTeams=[UISwitch new]; self.stageAutoTeams.accessibilityIdentifier=@"padcheaper.orbsStageAutoTeams";
+    self.stageAutoTeams.accessibilityLabel=@"按 Stage 自動選隊";
+    [self.stageAutoTeams addTarget:self action:@selector(changeStageAutoTeams) forControlEvents:UIControlEventValueChanged];
+    UILabel *stageTeamTitle=[self label:15 weight:UIFontWeightMedium]; stageTeamTitle.text=@"按 Stage 自動選隊";
+    UIStackView *stageTeamRow=PHOrbSwitchRow(stageTeamTitle,self.stageAutoTeams);
+    UILabel *stageTeamHelp=[self label:13 weight:UIFontWeightRegular]; stageTeamHelp.textColor=UIColor.secondaryLabelColor;
+    stageTeamHelp.text=@"依 GameWith 549596：至 4-2-4 使用固定傷害隊；4-2-5～5-10 使用四之宮光 L 隊。闘技場配對已儲存且指定地城的完整 plan。需先啟用隊員替換及入場自動套隊；光 L 隊請在遊戲選技能加速＋＋徽章。每次入場一起切換隊伍與打法，缺少策略即停止。";
+    self.stageTeamNotice=[self label:13 weight:UIFontWeightRegular]; self.stageTeamNotice.textColor=UIColor.systemRedColor;
+    self.stageTeamNotice.accessibilityIdentifier=@"padcheaper.orbsStageTeamNotice";
     UILabel *stageHelp = [self label:13 weight:UIFontWeightRegular];
     stageHelp.text = @"可在 Stage／普通／技術地下城總清單開始，自動選未 Clear 地下城及子關卡；選 ALL 可涵蓋目前分類全部可選項目，選 Stage 則只處理該篩選。從子關卡清單開始則只完成該地下城。先設定自用助人及適用策略。要用編隊頁儲存的隊伍，開啟戰鬥隊員替換及入場自動套隊；每關套用確認後才啟動 Auto。體力不足、BOX 滿、策略或套隊失敗、未知視窗即停止。浮動停止鍵取消整個推進。";
     self.editRules = [self button:@"編輯自動技能規則" selector:@selector(editSkillRules) identifier:@"padcheaper.orbsRuleEdit"];
@@ -600,7 +622,8 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
         [self section:@"本場" views:@[self.status, self.boardView, self.slider, self.position, self.availability,
             self.eightDescription, self.decisionDescription]],
         [self section:@"策略選用" views:@[self.editProfiles, self.profileDescription]],
-        [self section:@"單人未通關推進" views:@[self.stageButton, self.stageDescription, stageHelp]],
+        [self section:@"單人未通關推進" views:@[self.stageButton, self.stageDescription, stageTeamRow, stageTeamHelp, self.stageTeamNotice,
+            stageSaleRow, stageSaleHelp, self.stageSaleNotice, stageHelp]],
         [self section:@"8 人自動開始 · 全域" views:@[autoStartRow, autoStartHelp, self.autoStartNotice]],
         [self section:@"盤面與求路" views:@[qualityTitle, self.qualityControl,
             self.qualityDescription, diagonalRow, self.diagonalDescription, thornRow, self.thornDescription,
@@ -681,7 +704,19 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
         [NSString stringWithFormat:@"套用隊伍：%@",stage[@"teamName"] ?: @""] : @"遊戲目前隊伍";
     self.stageDescription.text = [NSString stringWithFormat:@"%@\n%@ · 本次完成 %@ 子關卡／%@ 地下城",
         stage[@"message"] ?: @"尚未開始",stageTeam,stage[@"completed"] ?: @0,stage[@"completedDungeons"] ?: @0];
+    if ([stage[@"sellDrops"] boolValue]) self.stageDescription.text = [self.stageDescription.text stringByAppendingFormat:
+        @"\n本次已出售 %@ 個掉落",stage[@"soldDrops"] ?: @0];
     self.editProfiles.enabled = [state[@"canSetProfiles"] boolValue] && ![state[@"busy"] boolValue] && ![state[@"inputFault"] boolValue];
+    self.stageSellDrops.enabled = [state[@"canSetQuality"] boolValue] && ![stage[@"active"] boolValue] &&
+        ![state[@"busy"] boolValue] && ![state[@"inputFault"] boolValue];
+    self.stageSellDrops.on = [state[@"stageSellDrops"] boolValue];
+    self.stageSaleNotice.text = state[@"stageSaleMessage"] ?: @"";
+    self.stageSaleNotice.hidden = !self.stageSaleNotice.text.length;
+    self.stageAutoTeams.enabled=self.stageSellDrops.enabled;
+    self.stageAutoTeams.on=[state[@"stageAutoTeams"] boolValue];
+    self.stageTeamNotice.text=state[@"stageTeamMessage"] ?: @""; self.stageTeamNotice.hidden=!self.stageTeamNotice.text.length;
+    if ([stage[@"autoTeams"] boolValue]) self.stageDescription.text=[self.stageDescription.text stringByAppendingFormat:
+        @"\n按 Stage %@-%@-%@ 選隊",stage[@"stageGroup"] ?: @0,stage[@"stageIndex"] ?: @0,stage[@"stageOrdinal"] ?: @0];
     NSDictionary *profiles = state[@"profiles"] ?: PHOrbDefaultProfiles();
     self.eightAutoStart.enabled = self.editProfiles.enabled;
     self.eightAutoStart.on = [profiles[@"eightAutoStart"] boolValue];
@@ -1053,6 +1088,23 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     if (!self.stageButton.enabled) return;
     PHOverlayHaptic(NO); self.action(@"orbsStageStart",nil); [self refresh];
     if ([self.state[@"stageProgression"][@"active"] boolValue]) self.close();
+}
+- (void)changeStageSellDrops {
+    if (!self.stageSellDrops.enabled) { [self refresh]; return; }
+    BOOL wanted = self.stageSellDrops.on;
+    self.action(@"orbsStageSellDrops", @(wanted)); [self refresh];
+    if (self.stageSellDrops.on != wanted && !self.stageSaleNotice.text.length) {
+        self.stageSaleNotice.text = @"出售設定尚未確認儲存，請稍後重試。";
+        self.stageSaleNotice.hidden = NO;
+    }
+}
+- (void)changeStageAutoTeams {
+    if (!self.stageAutoTeams.enabled) { [self refresh]; return; }
+    const BOOL wanted=self.stageAutoTeams.on;
+    self.action(@"orbsStageAutoTeams",@(wanted)); [self refresh];
+    if (self.stageAutoTeams.on != wanted && !self.stageTeamNotice.text.length) {
+        self.stageTeamNotice.text=@"自動選隊設定未能儲存，仍保留原設定。"; self.stageTeamNotice.hidden=NO;
+    }
 }
 - (void)editSkillRules {
     if (!self.editRules.enabled || self.presentedViewController) return;

@@ -50,5 +50,9 @@
     "selected": "",
     "autoSelect": false,
     "profiles": []
+  },
+  "stageProgression": {
+    "sellDrops": false,
+    "autoTeams": false
   }
 }

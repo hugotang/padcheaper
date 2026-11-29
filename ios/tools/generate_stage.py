@@ -15,6 +15,10 @@ REQUIRED_GUARDS = {
     0x28a820, 0x28a610, 0x289fb8, 0x2a05b8,
     0x2ea09c, 0x2e8c40, 0x2ecad8, 0x6e6b18, 0x618d9c, 0x695f4, 0x69a28,
     0x5862a0, 0x57d4bc, 0x57d6bc, 0x61b504, 0x61cd90, 0x61c7e4, 0x61c998, 0x5b56cc,
+    0x464304, 0x477c7c, 0x477fe4, 0x478850, 0x4788c8, 0x530668, 0x52fe6c,
+    0x466298, 0x46633c, 0x621e68, 0x621fc4, 0x69864, 0x69940,
+    0x4636cc, 0x531974, 0x44fc24, 0x28776c,
+    0x23dd68, 0x23df24, 0x23d8ac, 0x29c6b0,
 }
 REQUIRED_SYMBOLS = {
     'PHStageMenuObjectRVA', 'PHStageMenuImplRVA', 'PHStageParentCountOffset',
@@ -29,6 +33,11 @@ REQUIRED_SYMBOLS = {
     'PHStageDungeonsHandlerRVA', 'PHStageDungeonsVtableRVA', 'PHStageDungeonButtonVtableRVA',
     'PHStageSpriteManagerRVA', 'PHStageTallLayoutRVA',
     'PHStageClearSubphaseOffset', 'PHStageClearTipsDefinitionRVA', 'PHStageClearTipsCallbackRVA',
+    'PHStageSaleDefinitionRVA', 'PHStageSaleCallbackRVA', 'PHStageSaleGridVtableRVA',
+    'PHStageDropCountOffset', 'PHStageDropInstancesOffset', 'PHStageDropFlagsOffset',
+    'PHStageOwnedCountOffset', 'PHStageOwnedBucketsOffset', 'PHStageOwnedRecordsOffset',
+    'PHStageOwnedHashStateOffset',
+    'PHStageStringsOffset',
 }
 
 

@@ -1,3 +1,4 @@
+#import "PHStageTeams.h"
 // Exercise the real OrbSession bridge separately from the outer fake driver.
 static void StageBattleStartTests() {
     FakeOrbEngine *engine=[FakeOrbEngine new];
@@ -57,4 +58,63 @@ static void StageBattleStartTests() {
         Check(!engine->stages && engine->skillOrder.empty(),"stage binding cannot cast or drag before team evidence is accepted");
         [session queueStop:@"end stage retained-weapon fixture"];
     }
+    for (unsigned scenario=0;scenario<5;++scenario) {
+        engine=[FakeOrbEngine new]; session=[[PHOrbSession alloc] initWithEngine:engine];
+        NSDictionary *guide=PHStageGuideProfile(YES);
+        Check(PHOrbProfilesValid(@{@"schema":@1,@"selected":guide[@"id"],@"autoSelect":@NO,@"profiles":@[guide]}),
+            "built-in breath recipe is a complete valid profile");
+        Check([session configureProfiles:library],"ordinary saved selection is installed before scoped Stage start");
+        for (unsigned slot=0;slot<6;++slot) {
+            engine->live.automation.members[slot].number=4070;
+            engine->chosenSource[slot]=PHOrbSkillBody; engine->chosenSkill[slot]=9533;
+        }
+        engine->stageSkillConsumes=YES;
+        engine->stageSkillWaveAdvance=scenario==1 ? 0 : scenario==2 ? 2 : 1;
+        engine->failSkillAck=scenario==3;
+        if (scenario==4) for (unsigned slot=0;slot<6;++slot) engine->unavailableSkills[slot]=YES;
+        state=engine->live;
+        Check([session startStageBattle:&state frame:frame profile:guide skillsOnly:YES reason:&reason],
+            "scoped Stage full plan binds without changing saved profile selection");
+        Check([[session valueForKey:@"profileLibrary"] isEqual:library] &&
+            [[session snapshot][@"activeProfile"][@"id"] isEqual:guide[@"id"]],
+            "active Stage profile and saved ordinary library are independent");
+        now=NSProcessInfo.processInfo.systemUptime;
+        for (unsigned tick=0;tick<900 && [session stageAutomatic];++tick) Tick(session,engine,frame);
+        Check(![session stageAutomatic] && !engine->stages && !engine->live.moves,
+            "skill-only Stage run never falls through to a puzzle after failure or exhausted native-ready skills");
+        if (!scenario) Check(engine->skillOrder==std::vector<NSUInteger>({0,1,2,3,4,5}) && engine->live.wave==6,
+            "each acknowledged skill clear rotates once to a fresh next-wave source without replay");
+        else Check(engine->skillOrder.size()==(scenario==4 ? 0u : 1u),
+            "missing clear, skipped wave, missing use receipt and unavailable skills stop before another cast");
+        Check([[session valueForKey:@"profileLibrary"] isEqual:library],"Stop retains the unchanged ordinary profile library");
+    }
+    for (BOOL missingReceipt : {NO,YES}) {
+        engine=[FakeOrbEngine new]; session=[[PHOrbSession alloc] initWithEngine:engine];
+        NSDictionary *light=PHStageGuideProfile(NO);
+        const uint32_t skillIDs[]={56814,38610,56842,654,56827,56827};
+        for (unsigned slot=0;slot<6;++slot) {
+            engine->live.automation.members[slot].number=[light[@"team"][slot] unsignedIntValue];
+            engine->chosenSource[slot]=PHOrbSkillBody; engine->chosenSkill[slot]=skillIDs[slot];
+        }
+        engine->stageEvolvedSkill[2]=56846; engine->failSkillAck=missingReceipt; state=engine->live;
+        Check([session startStageBattle:&state frame:frame profile:light skillsOnly:NO reason:&reason],
+            "light guide full formation binds its explicit native opening");
+        now=NSProcessInfo.processInfo.systemUptime;
+        for (unsigned tick=0;tick<200 && [session stageAutomatic] &&
+            ![[session snapshot][@"opening"][@"completed"] unsignedIntValue];++tick) Tick(session,engine,frame);
+        Check(engine->skillOrder==std::vector<NSUInteger>({2}) && !engine->stages &&
+            [[session snapshot][@"opening"][@"completed"] unsignedIntValue]==(missingReceipt ? 0u : 1u) &&
+            [session stageAutomatic]==!missingReceipt,
+            "Kikoru opening evolution must receive a real use-count acknowledgement before the loop or puzzle");
+        [session queueStop:@"end light opening case"];
+    }
+    engine=[FakeOrbEngine new]; session=[[PHOrbSession alloc] initWithEngine:engine];
+    Check([session configureProfiles:library],"saved profile survives rejected scoped profile start");
+    state=engine->live;
+    Check(![session startStageBattle:&state frame:frame profile:PHStageGuideProfile(NO) skillsOnly:NO reason:&reason] &&
+        [[session valueForKey:@"profileLibrary"] isEqual:library],"failed guide binding restores saved library in every path");
+    Check([session startStageBattle:&state frame:frame reason:&reason] &&
+        [[session snapshot][@"activeProfile"][@"id"] isEqual:@"stage"],
+        "ordinary Stage bridge still selects the saved profile after a scoped failure");
+    [session queueStop:@"end scoped Stage cases"];
 }

@@ -25,14 +25,38 @@ static inline bool PHStageClearTipsPage(const PHStageState &s) {
         s.battleResult == 14 && s.clearTips && s.window && !s.blocked &&
         !s.battleIdentity.sourceMode && PHBattleIsSinglePlayer(s.battleIdentity.entryMode,s.battleIdentity.multiplayer);
 }
+static inline bool PHStageSaleAction(PHStageAction action) {
+    return action == PHStageSaleOpen || action == PHStageSaleSelect || action == PHStageSaleConfirm;
+}
+static inline bool PHStageSameDrops(const PHStageSale &a, const PHStageSale &b, bool receipt = false) {
+    if (!a.known || !b.known || a.count != b.count || a.count > PHStageMaxDrops) return false;
+    for (unsigned i=0;i<a.count;++i) {
+        const auto &x=a.drops[i], &y=b.drops[i];
+        if (x.instance != y.instance || x.catalog != y.catalog ||
+            (receipt ? ((x.flags ^ y.flags) & ~1u) != 0 : x.flags != y.flags) ||
+            (!receipt && x.locked != y.locked)) return false;
+    }
+    return receipt || a.eligible == b.eligible;
+}
+static inline uint32_t PHStageNextSaleBit(const PHStageSale &sale) {
+    const uint32_t remaining=sale.eligible & ~sale.selected;
+    return remaining & (~remaining + 1u);
+}
+static inline bool PHStageSameSale(const PHStageSale &a, const PHStageSale &b) {
+    if (!a.known && !b.known) return true;
+    return PHStageSameDrops(a,b) && a.selected == b.selected && a.sold == b.sold &&
+        a.dialog == b.dialog && a.serial == b.serial && a.openReady == b.openReady;
+}
 static inline bool PHStageSameActionInputs(const PHStageState &a, const PHStageState &b) {
     if (!PHStageSamePage(a,b) || a.interactive != b.interactive || a.stamina != b.stamina ||
         a.maxStamina != b.maxStamina || a.entryStamina != b.entryStamina ||
         a.selectedHelperPlayer != b.selectedHelperPlayer || a.selectedHelper != b.selectedHelper || a.floorsKnown != b.floorsKnown ||
         a.floorCount != b.floorCount || a.floorCount > PHStageMaxFloors ||
+        a.stageRouteKnown != b.stageRouteKnown || a.stageGroup != b.stageGroup || a.stageIndex != b.stageIndex ||
         a.dungeonsKnown != b.dungeonsKnown || a.dungeonCount != b.dungeonCount || a.dungeonCount > PHStageMaxDungeons ||
         a.resultDungeon != b.resultDungeon || a.resultFloor != b.resultFloor ||
-        std::memcmp(a.resultEntryHash,b.resultEntryHash,sizeof(a.resultEntryHash))) return false;
+        std::memcmp(a.resultEntryHash,b.resultEntryHash,sizeof(a.resultEntryHash)) ||
+        !PHStageSameSale(a.sale,b.sale)) return false;
     for (unsigned i=0;i<a.floorCount;++i) {
         const auto &x=a.floors[i], &y=b.floors[i];
         if (x.id != y.id || x.action != y.action || x.cleared != y.cleared || x.available != y.available ||
@@ -87,9 +111,14 @@ static inline int PHStageNextFloor(const PHStageState &s) {
     }
     return remaining ? -1 : 0;
 }
+static inline unsigned PHStageFloorOrdinal(const PHStageState &s, uint16_t floor) {
+    if (!s.floorsKnown || s.floorCount > PHStageMaxFloors) return 0;
+    for (unsigned i=0;i<s.floorCount;++i) if (s.floors[i].id == floor) return i+1;
+    return 0;
+}
 static inline bool PHStageResultTap(uint16_t subphase) {
     // Result page branches inspected in native 0x10045D86C. Other animation
-    // states are waited out; sell/rematch/modal choices never get a tap.
+    // states are waited out; sale has its own explicitly enabled transaction.
     switch (subphase) {
         case 16: case 20: case 21: case 24: case 33: case 40: case 85: case 88: return true;
         default: return false;

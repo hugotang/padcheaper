@@ -102,6 +102,11 @@ static NSInteger FindMember(const PHBattleState *state, const PHBattleMember *ex
     PHBattleMember _pendingMembers[6];
     PHBattleLoadout _loadouts[6];
     PHBattleLoadout _automaticLoadouts[6], _entryLoadouts[6];
+    PHBattleLoadout _stageLoadouts[6];
+    PHBattleFrame _stageFrame;
+    uint8_t _stageMask;
+    uint16_t _stageDungeon, _stageFloor;
+    BOOL _suppressNextEntry;
     PHBattleIdentity _automaticIdentity;
     PHBattleLease _leases[6];
     uint8_t _pending;
@@ -178,12 +183,38 @@ static NSInteger FindMember(const PHBattleState *state, const PHBattleMember *ex
         if (reason) *reason = @"入場套隊尚未就緒，請確認開關並完成待處理的隊伍操作";
         return NO;
     }
-    if (mask != _automaticMask || !SameEntryLoadouts(loadouts, _automaticLoadouts, mask)) {
+    if (mask != (_stageMask ?: _automaticMask) || !SameEntryLoadouts(loadouts, _stageMask ? _stageLoadouts : _automaticLoadouts, mask)) {
         if (reason) *reason = @"已選隊伍與入場套隊設定不同，請先儲存隊伍再開始";
         return NO;
     }
     if (reason) *reason = nil;
     return YES;
+}
+- (BOOL)prepareStageLoadouts:(const PHBattleLoadout *)loadouts mask:(uint8_t)mask
+    dungeon:(uint16_t)dungeon floor:(uint16_t)floor frame:(PHBattleFrame)frame reason:(NSString **)reason {
+    NSCAssert(NSThread.isMainThread, @"Stage team preparation requires main");
+    if (reason) *reason = @"無法在目前選單準備對應 Stage 隊伍";
+    if (!dungeon || !floor || mask != 63 || !SameEntryLoadouts(loadouts,loadouts,mask) ||
+        !frame.ready || !frame.enabled || !frame.autoApplyTeam || !_frame.ready || !_frame.enabled || !_frame.autoApplyTeam ||
+        frame.header != _frame.header || frame.player != _frame.player || frame.epoch != _frame.epoch ||
+        _fault || _pending || _autoWaiting || [self restorePending]) return NO;
+    PHBattleState live = {0};
+    if (![_engine readState:&live frame:_frame reason:reason] || live.present) return NO;
+    _stageFrame=frame; _stageDungeon=dungeon; _stageFloor=floor; _stageMask=mask;
+    memcpy(_stageLoadouts,loadouts,sizeof(_stageLoadouts)); _suppressNextEntry=NO;
+    // This fresh absent-state read also retires a throttled previous-entry
+    // observation. Stop must never mistake that older receipt for this entry.
+    _automaticHasIdentity=NO; _autoArmed=YES; [self resetEntryOutcome];
+    if (reason) *reason=nil;
+    return YES;
+}
+- (void)clearStageLoadouts:(BOOL)pendingEntry {
+    if (!_stageMask) return;
+    // A Challenge already handed to native may finish after Stop. Suppress
+    // that entry rather than applying the ordinary saved team in its place.
+    if (pendingEntry && !_automaticHasIdentity) _suppressNextEntry=YES;
+    _autoWaiting=NO; _stageMask=0;
+    if (!_suppressNextEntry) _stageDungeon=_stageFloor=0;
 }
 - (PHBattleEntryTeamStatus)entryTeamStatus:(const PHBattleLoadout *)loadouts mask:(uint8_t)mask
     identity:(const PHBattleIdentity *)identity reason:(NSString **)reason {
@@ -198,8 +229,8 @@ static NSInteger FindMember(const PHBattleState *state, const PHBattleMember *ex
         // coordinator has a bounded wait for the first fresh battle read.
         return PHBattleEntryTeamWaiting;
     }
-    if (mask != _entryMask || mask != _automaticMask || !SameEntryLoadouts(loadouts, _entryLoadouts, mask) ||
-        !SameEntryLoadouts(loadouts, _automaticLoadouts, mask)) {
+    if (mask != _entryMask || mask != (_stageMask ?: _automaticMask) || !SameEntryLoadouts(loadouts, _entryLoadouts, mask) ||
+        !SameEntryLoadouts(loadouts, _stageMask ? _stageLoadouts : _automaticLoadouts, mask)) {
         if (reason) *reason = @"本場套用的隊伍與推進開始時選用的隊伍不同";
         return PHBattleEntryTeamRejected;
     }
@@ -233,6 +264,7 @@ static NSInteger FindMember(const PHBattleState *state, const PHBattleMember *ex
     BOOL accountChanged = _frame.header != frame.header || _frame.player != frame.player || _frame.epoch != frame.epoch;
     _frame = frame; _time = time;
     if (accountChanged) {
+        _stageMask=0; _suppressNextEntry=NO;
         _multiplayerDisabled = NO;
         _automaticHasIdentity = NO; _autoArmed = NO; _autoWaiting = NO;
         [self resetEntryOutcome];
@@ -303,11 +335,27 @@ static NSInteger FindMember(const PHBattleState *state, const PHBattleMember *ex
         [self resetEntryOutcome];
         _automaticIdentity = _state.identity; _automaticHasIdentity = YES;
         _autoWaiting = _autoArmed && frame.enabled && frame.autoApplyTeam;
+        if (_suppressNextEntry) {
+            // Only the cancelled Challenge is suppressed. An unrelated
+            // later manual dungeon still uses the ordinary saved recipe.
+            if (_state.identity.dungeon == _stageDungeon && _state.identity.floor == _stageFloor &&
+                _state.identity.header == _stageFrame.header && _state.identity.player == _stageFrame.player &&
+                _state.identity.epoch == _stageFrame.epoch) _autoWaiting=NO;
+            _suppressNextEntry=NO; _stageDungeon=_stageFloor=0;
+        }
         _autoArmed = NO;
         if (_autoWaiting) {
-            memcpy(_entryLoadouts, _automaticLoadouts, sizeof(_entryLoadouts));
-            _entryMask = _automaticMask;
-            _automaticMessage = _message = @"已排程入場自動套用，等待開場動畫檢查";
+            const BOOL stageMatches = !_stageMask || (_state.identity.dungeon == _stageDungeon &&
+                _state.identity.floor == _stageFloor && _state.identity.header == _stageFrame.header &&
+                _state.identity.player == _stageFrame.player && _state.identity.epoch == _stageFrame.epoch &&
+                !_state.identity.sourceMode && PHBattleIsSinglePlayer(_state.identity.entryMode,_state.identity.multiplayer));
+            if (!stageMatches) {
+                _autoWaiting=NO; _entryMask=0; _automaticMessage=_message=@"入場與指定 Stage 不符，未套用隊伍";
+            } else {
+                memcpy(_entryLoadouts, _stageMask ? _stageLoadouts : _automaticLoadouts, sizeof(_entryLoadouts));
+                _entryMask = _stageMask ?: _automaticMask;
+                _automaticMessage = _message = @"已排程入場自動套用，等待開場動畫檢查";
+            }
         }
     }
     for (NSUInteger i = 0; i < 6; ++i) {

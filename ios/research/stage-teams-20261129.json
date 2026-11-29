@@ -1,0 +1,419 @@
+{
+  "schema": 1,
+  "date": "2026-11-29",
+  "status": "build-verification-in-progress",
+  "base_commit": "42234209df0160c23e5ad84f1d3766d284b599c9",
+  "base_release": "0.5.68-orbs",
+  "target_id": "jp.gungho.pad-ios-23.6.1-107553",
+  "executable_sha256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
+  "compiled": false,
+  "test_suites_executed": false,
+  "ci_dispatched": false,
+  "packaged": false,
+  "device_tested": false,
+  "request": "Select a suitable team and strategy for each Stage during explicit single-player progression, following the supplied GameWith guide.",
+  "guide": {
+    "url": "https://xn--0ck4aw2h.gamewith.jp/article/show/549596",
+    "title": "ステージダンジョンの攻略と最速クリア方法",
+    "html_sha256": "99af55eb9593436b37217540b3fb78e7436ae6165b27aa5be271c9456bcb8447",
+    "text_sha256": "2830c689eb9521bf68559b1176924728401a706437b4606743c06ac7bb9bc55b",
+    "boundary": "Guide overlaps at4-2-5. This10-wave dungeon uses light from its fifth canonical subfloor; breath covers through4-2-4."
+  },
+  "native_evidence": [
+    {
+      "va": "0x10023dd68",
+      "finding": "Stage label uses uint16 parent+54 and a decimal index string at offset uint32 parent+60 in save+0xc761b0 -> +16 string data. Existing supported Stage parents are inspected; unknown metadata never chooses a built-in team."
+    },
+    {
+      "va": "0x10029ca18",
+      "finding": "Parent+54 is also used with0x10029c6b0 for the native Stage filter. ALL filter is not the dungeon Stage number."
+    },
+    {
+      "va": "0x10023df24",
+      "finding": "Parent name uses the same native string table and0x10023d8ac; dungeon IDs are not a substitute for displayed Stage labels."
+    }
+  ],
+  "recipes": [
+    {
+      "id": "stage-gw549596-breath-r1",
+      "range": "groups1..3 indices1..10;4-1;4-2 ordinals1..4",
+      "team": [
+        4070,
+        4070,
+        4070,
+        4070,
+        4070,
+        4070
+      ],
+      "levels": [
+        110,
+        110,
+        110,
+        110,
+        110,
+        110
+      ],
+      "skill_levels": [
+        11,
+        11,
+        11,
+        11,
+        11,
+        11
+      ],
+      "awakenings": [
+        4,
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "supers": [
+        56,
+        56,
+        56,
+        0,
+        0,
+        0
+      ],
+      "assists": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "plus_per_stat": 99,
+      "body_skill": 9533,
+      "native_cd": 6,
+      "skills_only": true,
+      "all_target_fixed_damage": 200000000
+    },
+    {
+      "id": "stage-gw549596-light-r1",
+      "range": "4-2 ordinal>=5;4-3..4-10;5-1..5-10",
+      "team": [
+        12960,
+        10436,
+        12909,
+        831,
+        12930,
+        12930
+      ],
+      "levels": [
+        120,
+        99,
+        120,
+        110,
+        120,
+        120
+      ],
+      "skill_levels": [
+        5,
+        1,
+        5,
+        10,
+        5,
+        5
+      ],
+      "awakenings": [
+        9,
+        8,
+        9,
+        9,
+        9,
+        9
+      ],
+      "supers": [
+        108,
+        0,
+        108,
+        28,
+        108,
+        108
+      ],
+      "assists": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "latents": [
+        [
+          11,
+          11,
+          11,
+          11,
+          11,
+          11
+        ],
+        [
+          11,
+          11,
+          11,
+          11,
+          11,
+          11
+        ],
+        [
+          11,
+          11,
+          11,
+          11,
+          11,
+          11
+        ],
+        [],
+        [
+          11,
+          11,
+          11,
+          11,
+          11,
+          11
+        ],
+        [
+          11,
+          11,
+          11,
+          11,
+          11,
+          11
+        ]
+      ],
+      "plus_per_stat": 99,
+      "required_native_badge": "skill boost++",
+      "opening": {
+        "slot": 3,
+        "body_skill": 56842,
+        "require_receipt": true,
+        "evolved_skill": 56846
+      },
+      "loop_skills": {
+        "absorb": 38610,
+        "void_unmatchable": 56846,
+        "awoken_bind": [
+          56814,
+          56846
+        ],
+        "attack_buff": 56814,
+        "light_L": [
+          56827,
+          56827
+        ]
+      }
+    }
+  ],
+  "catalog": {
+    "path": "ios/editor/catalog.json",
+    "sha256": "451077345da9e5fa2cdc48b296517284f41093d509a10e06483a54fcc49cfa2a",
+    "skill_path": "ios/editor/team-catalog.json",
+    "skill_sha256": "01e1914520f53f4a50140ab32d3ecdf0b7b5a2acee588d7322691fb264cd80c8",
+    "note": "Current catalog supers108=L+; guide icon naming differs. Latent11 is skill-delay resist. SA28 is skill-bind resist."
+  },
+  "policy": {
+    "default_enabled": false,
+    "category": 12,
+    "requires": [
+      "battleSwap",
+      "autoApplyTeam",
+      "native allowed entry policy",
+      "complete six-slot formation",
+      "current successful team-application receipt"
+    ],
+    "higher_stages": "Exact dungeon full team-plan; exact floor outranks dungeon-only; ambiguous or missing match stops before choosing floor",
+    "persistence": "Neither saved formation selection nor saved profile library is replaced",
+    "stop": "Clear ephemeral recipe; suppress only pending cancelled dungeon/floor entry so no saved-team fallback",
+    "breath": "One native skill and acknowledged next-wave transition, recheck actual native readiness; never fabricate cooldown or orb turns",
+    "native_entry_restrictions": "Native selected deck, helper and badge remain prerequisites; no bypass"
+  },
+  "authored_unrun_cases": [
+    "all Stage1..5 mapping and4-2 ordinal4/5 boundary",
+    "unreadable metadata and changed native string inputs",
+    "plan specificity, ambiguity, missing plan and changed target while scrolling",
+    "real entry transaction and cancellation including stale prior receipt/account change",
+    "real OrbSession library restoration; six skill clears, missing receipt, missing clear, skipped wave, no ready skill",
+    "light opening skill evolution acknowledgement",
+    "config strict Booleans and GUI reachability/persistence failure"
+  ],
+  "device_pending": [
+    "actual Stage metadata for starter kind0 and kind12 parents",
+    "badge and initial skill charge",
+    "breath next-wave acknowledgement and cooldown behavior",
+    "light opening, buffs, native L damage and all Stage4/5 mechanisms",
+    "native no-duplicate/all-attribute entry restrictions",
+    "higher-stage user plans and continuous cross-dungeon runs"
+  ],
+  "local_analysis_files": [
+    {
+      "path": "build/stage-team-guide-20261129/10022ddf8.c",
+      "sha256": "45b66b1b943cff7c63da06b3cf62d131cd4c633e005e1a1dfddce10d91a1c122"
+    },
+    {
+      "path": "build/stage-team-guide-20261129/10022de00.c",
+      "sha256": "aab7db3423af09d5e21a884f360c7803640cb60225a5fd4b5432976fcdab4b5b"
+    },
+    {
+      "path": "build/stage-team-guide-20261129/10023d8ac.c",
+      "sha256": "478864ce8dd8159315ece18a6a658b7d6ee4806c6a025849d6999c8b64a81a43"
+    },
+    {
+      "path": "build/stage-team-guide-20261129/10023db10.c",
+      "sha256": "ad735c375b98a8de3fe8a02307a0eb54b918274f5579a9d411c091c20f0ff5f8"
+    },
+    {
+      "path": "build/stage-team-guide-20261129/10023dd68.c",
+      "sha256": "2ea9af5ac109d4ec4226a7fcdfdc2d0c897901e6e531e7e74b67d5b0e99a1113"
+    },
+    {
+      "path": "build/stage-team-guide-20261129/10023df24.c",
+      "sha256": "d9f9bf98cdffa6adbf51c445a8cb5f1cc08c80df0809ddcb26848265a4a707e1"
+    },
+    {
+      "path": "build/stage-team-guide-20261129/100291678.c",
+      "sha256": "932aaa35ae058a719845d12bf1330b58cb5a5bf4e8f6fc73d55485f258eca842"
+    },
+    {
+      "path": "build/stage-team-guide-20261129/10029a80c.c",
+      "sha256": "03f290e4687f6535ca68b6f3eab8de9d8320bce5d6c76b3c91f5aaf62f3b549f"
+    },
+    {
+      "path": "build/stage-team-guide-20261129/10029aef0.c",
+      "sha256": "deb41790768b5d531b0043ef18344959fa30c577ca3be16ef2216373f6652820"
+    },
+    {
+      "path": "build/stage-team-guide-20261129/10029afac.c",
+      "sha256": "b3c792d047d4ab213c2aec1f1b16f4759b2e28d00d298e238f382b616491a4b2"
+    },
+    {
+      "path": "build/stage-team-guide-20261129/10029afc0.c",
+      "sha256": "9f3368c04ef8a384ea38401519c100fb7f23d4a45487e47adb647a3238988063"
+    },
+    {
+      "path": "build/stage-team-guide-20261129/10029afc8.c",
+      "sha256": "40ba3ba93fcea2422f7925a8c1a55188afa235236503572e379c9cc9312b5f5e"
+    },
+    {
+      "path": "build/stage-team-guide-20261129/10029b0e4.c",
+      "sha256": "b9bdcf0d0c08b8ee1b195d1c4776555f10c801d8e4cf18572ef663d1100aaef2"
+    },
+    {
+      "path": "build/stage-team-guide-20261129/10029b110.c",
+      "sha256": "59139f957da10472ddf53109c30bc24e4aa0fcaaae2c3e30f04ec00e0860b179"
+    },
+    {
+      "path": "build/stage-team-guide-20261129/10029b218.c",
+      "sha256": "55660f45b4ad5ee84f87978cd49a4fa5b33695369d5dad541ddb3fb8ff2e6bdb"
+    },
+    {
+      "path": "build/stage-team-guide-20261129/10029b250.c",
+      "sha256": "37dba43948cd98010e840d891ec7b14bb30dd929597e2adbb42b4f776a0e7f03"
+    },
+    {
+      "path": "build/stage-team-guide-20261129/10029b258.c",
+      "sha256": "6f62fd79d4de85d60112079de9695ea5ab6dbdafc446f3cfcabc2efb5a206fd7"
+    },
+    {
+      "path": "build/stage-team-guide-20261129/10029b294.c",
+      "sha256": "55ddfe7f9514f684cb964eb4085409adfdecee739c6e15f1e182976fb3fb7514"
+    },
+    {
+      "path": "build/stage-team-guide-20261129/10029cad8.c",
+      "sha256": "497fd3c23c47ec0f1107312b4c139a9354c7985449b469490243f7736b8d87c2"
+    },
+    {
+      "path": "build/stage-team-guide-20261129/10029cbfc.c",
+      "sha256": "85ad962081dda3dd698a9aa3e8129e34085969c9b90af96a2fd2935964e5abd5"
+    },
+    {
+      "path": "build/stage-team-guide-20261129/10029cc08.c",
+      "sha256": "379d951b44fffd434b5e2c5bf999e94e899a97f31e3a322184a6bf94dec8f5d0"
+    },
+    {
+      "path": "build/stage-team-guide-20261129/10029cf40.c",
+      "sha256": "2b1344558a45ae715fd18a22d11ee5731e83c89db91c6481a55b3e46ef9d99c7"
+    },
+    {
+      "path": "build/stage-team-guide-20261129/1002ca7a0.c",
+      "sha256": "916f8bc2e2b84241b46b3542c681450d5375a6ec837316d1388ce178717e8bed"
+    },
+    {
+      "path": "build/stage-team-guide-20261129/1002caba4.c",
+      "sha256": "910674cfed9b177f16b415b8c98ab2b7d374345321cc9887657dd2751297bc59"
+    },
+    {
+      "path": "build/stage-team-guide-20261129/1002d1da8.c",
+      "sha256": "2160316aa415dbfc5986196fa52dcde2088d3c63bc26252192af7c715c6037f0"
+    },
+    {
+      "path": "build/stage-team-guide-20261129/1002d2580.c",
+      "sha256": "997992b3ba52a753cbc215060ecd67ab359354ae535f5607081778d1ef7a4917"
+    }
+  ],
+  "static_checks": {
+    "status": "passed",
+    "method": "JSON/AST/lexical delimiters/local links/generator/guard fingerprints/shell syntax/catalog metadata only; no compilation or test suite execution",
+    "json_files": [
+      "ios/config.example.json",
+      "ios/release.json",
+      "ios/research/stage-result-sale-20261129.json",
+      "ios/research/stage-teams-20261129.json",
+      "ios/targets/stage-23.6.1.json"
+    ],
+    "python_files": [
+      "ios/tools/generate_stage.py"
+    ],
+    "lexical_source_files": [
+      "ios/src/PHBattleSession.h",
+      "ios/src/PHBattleSession.m",
+      "ios/src/PHConfiguration.m",
+      "ios/src/PHOrbAutoLifecycle.inc",
+      "ios/src/PHOrbAutomationSession.inc",
+      "ios/src/PHOrbController.m",
+      "ios/src/PHOrbSession.mm",
+      "ios/src/PHRuntime.m",
+      "ios/src/PHStageNative.mm",
+      "ios/src/PHStagePolicy.h",
+      "ios/src/PHStageSaleNative.inc",
+      "ios/src/PHStageSession.h",
+      "ios/src/PHStageSession.mm",
+      "ios/src/PHStageTeams.h",
+      "ios/tests/battle_entry_receipt_tests.inc",
+      "ios/tests/configuration_tests.m",
+      "ios/tests/orb_session_tests.mm",
+      "ios/tests/orb_stage_start_tests.inc",
+      "ios/tests/overlay_probe.m",
+      "ios/tests/stage_native_tests.mm",
+      "ios/tests/stage_sale_native_fixtures.inc",
+      "ios/tests/stage_sale_session_tests.inc",
+      "ios/tests/stage_session_tests.mm",
+      "ios/tests/stage_team_native_fixtures.inc",
+      "ios/tests/stage_team_session_tests.inc"
+    ],
+    "lexical_is_objective_c_compilation": false,
+    "document_links": 381,
+    "generated_header_consistent": true,
+    "original_guards_retained": 60,
+    "guards_matched_original_macho": 81,
+    "shell_syntax": [
+      "ios/build.sh",
+      "ios/test.sh",
+      "ios/gui-test.sh"
+    ],
+    "diff_whitespace": true,
+    "authored_includes_wired": true,
+    "recipe_training_matches_pinned_catalog": true,
+    "workflow_dispatch_only": true,
+    "workflow_unchanged": true,
+    "authorized_release": "0.5.69-orbs"
+  },
+  "verification_in_progress": {
+    "version": "0.5.69-orbs",
+    "ui_scope": "full",
+    "device_verified": false
+  }
+}

@@ -1,0 +1,265 @@
+{
+  "schema": 1,
+  "date": "2026-11-29",
+  "status": "build-verification-in-progress",
+  "base_commit": "42234209df0160c23e5ad84f1d3766d284b599c9",
+  "base_release": "0.5.68-orbs",
+  "target_id": "jp.gungho.pad-ios-23.6.1-107553",
+  "executable_sha256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
+  "compiled": false,
+  "test_suites_executed": false,
+  "ci_dispatched": false,
+  "packaged": false,
+  "device_tested": false,
+  "request": "One persisted switch sells all native-eligible drops from the just-completed dungeon during explicit single-player progression. Default off.",
+  "method": "Read-only IDA analysis, source review and static checks; no live sales, device inputs, account mutations or test suite execution.",
+  "native_evidence": [
+    {
+      "va": "0x10045d86c",
+      "finding": "Result40 sell press uses impl+9964 bit8 and animation+3035196/+3035200. Result80 constructs definition0x1012ed358/callback0x1012ed078, result81 owns sale input. Confirm9625 submits request48 with quantity1 for each selected result row. Cancel9626 returns through83."
+    },
+    {
+      "va": "0x100477c7c",
+      "finding": "Picture9627 has five columns at112 spacing, records held index at callback+8. DOWN selects one row. impl+8442 is basket count, +9724 holds IDs and +9852 holds result indices. Excludes locked bit8, flags0x3d, and native material IDs797/3973/1547..1551/3891/5739/11565."
+    },
+    {
+      "va": "0x100530668",
+      "finding": "Owned-record hash uses low8 bits, bucket base save+5148020, bounded count save+0x83d70, stride72 at save+540020. ID+8, catalog+16, lock+36, next+68; absent index allows native linear lookup."
+    },
+    {
+      "va": "0x1004636cc",
+      "finding": "Result records save+6071064 IDs / +6071196 flags, count+0x5ca2fe. Large drop lists can combine stackable IDs>=0xffff0000; combined row flags retain native exclusion semantics. Current code selects eligible result rows only, not BOX quantities."
+    },
+    {
+      "va": "0x100466298",
+      "finding": "Only native successful reply marks sold bit1 for each selected result index and sets phase81/result82; 82/83 eventually return to40. Exact retained drop identity and sold mask are required before ordinary Next."
+    },
+    {
+      "va": "0x100478850",
+      "finding": "Sale grid dimensions are min(count,5)*112 by ceil(count/5)*112; cWP_PICTURE type55/kind4, vtable0x10114d030. Coordinates and scrolling come from native parts with overlap rejection."
+    }
+  ],
+  "policy": {
+    "default_enabled": false,
+    "max_result_rows": 32,
+    "rarity_filter": null,
+    "preserve_native_locked_and_prohibited": true,
+    "submit_attempts_per_entry": 1,
+    "transaction_timeout_seconds": 60,
+    "same_page_timeout_seconds": 30,
+    "quantity": "Native request owns quantity1 per selected result row",
+    "completion": "Exact native sold bits, then Next, then a fresh Clear read",
+    "scope": "Current explicit single-player Auto progression entry only"
+  },
+  "authored_unrun_cases": [
+    "native open/select/confirm paired input; exact callback owner serial",
+    "fresh coordinates and manual cancellation",
+    "locked/prohibited flags and IDs; zero drops; duplicate ordinary IDs and stackable rows",
+    "scroll and confirm overlap, including disabled-button geometry without bypassing disabled confirmation",
+    "changed entry/source/multiplayer/basket/lock/cyclic parts; count33 rejection",
+    "two independent entries, no retry, server failure, timeout, default off",
+    "persisted switches and GUI hit testing"
+  ],
+  "device_pending": [
+    "real result dialog geometry and scroll",
+    "stackable/native merged drops",
+    "success/failure latency and cancellation",
+    "two consecutive clears and native Next/Clear refresh"
+  ],
+  "local_analysis_files": [
+    {
+      "path": "build/stage-result-sale-20261129/100069864.c",
+      "sha256": "73d4e4ae3fe5cfe1c10072af931d118374506ecde0a51a214ae2c63f7aba2240"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/100069940.c",
+      "sha256": "bd57c743a69bced01ea35aceb62045eb9893ab4a079c82d0b1d8ce0b0221fc82"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/10026232c.c",
+      "sha256": "0ddbf86286bffb528c07e3ad847b705f1e45c1fd213ccf2f1e63feec58b103e0"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/10028776c.c",
+      "sha256": "3bcf731a57578732ac5591f33efe08ff1df2e8651a2d036f2cfb6fe1a50f69ca"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/10028f940.c",
+      "sha256": "dfb9dee299aef1df2c0fd7c33d876755751264f4ec29a55194f5d6a70bd6d282"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/10045c30c.c",
+      "sha256": "7a6619cd4ec9559c43de40ae80976b94a5855868080ec92656e80e7e91acf801"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/10045c73c.c",
+      "sha256": "c8f6ecd19115c9b55ae3163f1c1f3c7d032b8a36e85f467dfffdb8a2b9c86cde"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/10045c754.c",
+      "sha256": "608ad5b17c8ba737ae51a2cb4bd187dc8cdfaf7c6fb3649304b56ec7d9b44b4d"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/10045c76c.c",
+      "sha256": "db7792c1e2027085e21eb350e1478ba3794f399eafc889e465872feaa9df213a"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/10045c78c.c",
+      "sha256": "8a1c99d4974dbcff097518777f545fd211aa760d571c6fc8ed98f973306ad207"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/10045c7a4.c",
+      "sha256": "ba905e4f940ffb194ab83a460f1535cd5fbe902b59621c5c6ad90b4c07595752"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/10045c87c.c",
+      "sha256": "0e0fad1784d18009743d309f6c86cfa5e6ef8c714411647b7b5ab1ee103827a2"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/1004636cc.c",
+      "sha256": "b65dbd358a85addcdea74d43264080bfdf81dba7af45c4d599230de0b82fe11b"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/100466298.c",
+      "sha256": "14723f9e968cedc28bb6c263b52c37e6dfb1bc6189a333193fb4cdc4817d2c87"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/10046633c.c",
+      "sha256": "82a03ce6833df691ec5161720c6ac93c75209ee24d8768b8f5fd8fa3683c8c2c"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/1004779a4.c",
+      "sha256": "16dd16b36a752d7267dc9dd0b48c37db3b17825bde1d29f1d11582f2fef1b798"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/1004779a8.c",
+      "sha256": "e374d5880f96de1a982f17010217456e333201269c036c03b767a4afa0427ecd"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/100477c7c.c",
+      "sha256": "1294f15be99260ec6b03b94754f0349743a1286929ed56ef841166cfd56df6c8"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/100477fe4.c",
+      "sha256": "7e20e680911613ec2c9ed7fbdabe9c57c41b8b6051f97c7527bc44eea12e285a"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/100478850.c",
+      "sha256": "76c0bcdb148572ddfcfd35daedccba4936b9135b7aa6ea8fea237cafb1417b61"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/1004788c8.c",
+      "sha256": "3ea77b688b46ba81cac787a434cec188e116c8a7957578b9015c806fdfe4dfd8"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/100479600.c",
+      "sha256": "f17d9621aee59719ba6ce120647ea707345dd9c03474984cdb13fde9b1103110"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/100479634.c",
+      "sha256": "bb1985baa11a90f591fd3881eba494ba1f33ae4791f5209bae03571f6ad5a417"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/100479668.c",
+      "sha256": "84ae8ea3ef66aa69b3ff7ae21484c2ea553254eff35cdeeb4273ab4dbaf1de5b"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/100479690.c",
+      "sha256": "8644bc0f9c865c137d1450dc38ae2623cca07bcf8d581c4d7af2f8298e98aecc"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/10052fe6c.c",
+      "sha256": "75422573ffe88bfca08e4ef89e84bc0f1750295666b8fd9faee4b5a7e5cc1217"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/100530668.c",
+      "sha256": "59b95b8ccd7f509c47abb000690eabe5703aacb10be0d9441c258f0de6cbb022"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/100531974.c",
+      "sha256": "bc754f1157ddaa810893fbf5d8829f59d8a794d51179692abdc62fca09687870"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/1006192e4.c",
+      "sha256": "db5fe563f99bb8c628a738ea189bf06b9d7e01118bd77213ab3e5449bb507e25"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/10061b504.c",
+      "sha256": "8a2120e8ac29c462ae8584ff440bb7bf24792725ef8fce7e36ecc8e7e368fb0d"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/100621e68.c",
+      "sha256": "f00fc5f8e93259eaa09e0700885a5e8917c0e2cf4f3d9efdb1ee9d3abfd35c78"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/100621f78.c",
+      "sha256": "365ca90890ff428250dcf7c1d31128479bda9635182a517bf275bc912244f1a7"
+    },
+    {
+      "path": "build/stage-result-sale-20261129/100621fc4.c",
+      "sha256": "048c2743ede9302de53db3424cf7a787415921be4967ae5737569cec07a9a23f"
+    }
+  ],
+  "static_checks": {
+    "status": "passed",
+    "method": "JSON/AST/lexical delimiters/local links/generator/guard fingerprints/shell syntax/catalog metadata only; no compilation or test suite execution",
+    "json_files": [
+      "ios/config.example.json",
+      "ios/release.json",
+      "ios/research/stage-result-sale-20261129.json",
+      "ios/research/stage-teams-20261129.json",
+      "ios/targets/stage-23.6.1.json"
+    ],
+    "python_files": [
+      "ios/tools/generate_stage.py"
+    ],
+    "lexical_source_files": [
+      "ios/src/PHBattleSession.h",
+      "ios/src/PHBattleSession.m",
+      "ios/src/PHConfiguration.m",
+      "ios/src/PHOrbAutoLifecycle.inc",
+      "ios/src/PHOrbAutomationSession.inc",
+      "ios/src/PHOrbController.m",
+      "ios/src/PHOrbSession.mm",
+      "ios/src/PHRuntime.m",
+      "ios/src/PHStageNative.mm",
+      "ios/src/PHStagePolicy.h",
+      "ios/src/PHStageSaleNative.inc",
+      "ios/src/PHStageSession.h",
+      "ios/src/PHStageSession.mm",
+      "ios/src/PHStageTeams.h",
+      "ios/tests/battle_entry_receipt_tests.inc",
+      "ios/tests/configuration_tests.m",
+      "ios/tests/orb_session_tests.mm",
+      "ios/tests/orb_stage_start_tests.inc",
+      "ios/tests/overlay_probe.m",
+      "ios/tests/stage_native_tests.mm",
+      "ios/tests/stage_sale_native_fixtures.inc",
+      "ios/tests/stage_sale_session_tests.inc",
+      "ios/tests/stage_session_tests.mm",
+      "ios/tests/stage_team_native_fixtures.inc",
+      "ios/tests/stage_team_session_tests.inc"
+    ],
+    "lexical_is_objective_c_compilation": false,
+    "document_links": 381,
+    "generated_header_consistent": true,
+    "original_guards_retained": 60,
+    "guards_matched_original_macho": 81,
+    "shell_syntax": [
+      "ios/build.sh",
+      "ios/test.sh",
+      "ios/gui-test.sh"
+    ],
+    "diff_whitespace": true,
+    "authored_includes_wired": true,
+    "recipe_training_matches_pinned_catalog": true,
+    "workflow_dispatch_only": true,
+    "workflow_unchanged": true,
+    "authorized_release": "0.5.69-orbs"
+  },
+  "verification_in_progress": {
+    "version": "0.5.69-orbs",
+    "ui_scope": "full",
+    "device_verified": false
+  }
+}

@@ -146,6 +146,26 @@ bool Floors(PHStageState &s, bool availableList) {
         // Normal and technical record kinds; ranking/story/special flows have
         // additional confirmation semantics and are not silently accepted.
         !PHStageParentKind(s.category,kind,s.dungeon)) return false;
+    // Native Stage label is parent+54 and a decimal string at parent+60,
+    // as used by 0x10023DD68. Unreadable metadata leaves ordinary navigation
+    // unchanged; automatic Stage selection requires the explicit known flag.
+    if (s.category == 12) {
+        uintptr_t strings=0, text=0; uint32_t offset=0; uint16_t group=0;
+        if (Read(parent+54,group) && Read(parent+60,offset) && offset < 0x1000000 &&
+            Read(save+PHStageStringsOffset,strings) && Range(strings,24) && Read(strings+16,text) && text && text <= UINTPTR_MAX-offset-8) {
+            unsigned value=0;
+            for (unsigned i=0;i<4;++i) {
+                uint8_t c=0;
+                if (!Read(text+offset+i,c)) break;
+                if (!c) {
+                    if (i && value && value <= 99) { s.stageRouteKnown=true; s.stageGroup=group; s.stageIndex=uint16_t(value); }
+                    break;
+                }
+                if (c < '0' || c > '9') break;
+                value=value*10+c-'0';
+            }
+        }
+    }
     if (availableList && (!Read(s.impl+43070,availableCount) || availableCount > s.floorCount)) return false;
     std::array<uint16_t,PHStageMaxFloors> available{};
     if (availableCount && !PHReadMemory(s.impl+43072,available.data(),availableCount*sizeof(uint16_t))) return false;
@@ -190,7 +210,7 @@ bool Buttons(uintptr_t window, uint16_t first, unsigned count, uintptr_t *parts)
     if (!Read(window+416,part)) return false;
     std::array<uintptr_t,2048> seen{};
     for (unsigned n=0;part;++n) {
-        if (n == seen.size() || !Range(part,112)) return false;
+        if (n == seen.size() || !Range(part,96)) return false;
         for (unsigned j=0;j<n;++j) if (seen[j] == part) return false;
         seen[n]=part; uint16_t id=0; uintptr_t owner=0;
         if (!Read(part+42,id) || !Read(part+64,owner) || owner != window) return false;
@@ -212,6 +232,7 @@ uintptr_t Button(uintptr_t window, uint16_t action) {
     uintptr_t part=0; uint16_t flags=0;
     return Buttons(window,action,1,&part) && part && Read(part+84,flags) && !(flags & 2u) ? part : 0;
 }
+#include "PHStageSaleNative.inc"
 bool Dungeons(PHStageState &s) {
     const uintptr_t save=s.frame.header+PHSaveRVA;
     uint16_t first=0, count=0, total=0;
@@ -430,7 +451,7 @@ bool Capture(PHStageState &s, PHBattleFrame frame, NSString **reason) {
     } else if (s.phase == 81) {
         if (!Read(save+PHBattleDungeonOffset,s.resultDungeon) || !Read(save+PHBattleDungeonOffset+2,s.resultFloor) ||
             !PHReadMemory(frame.header+PHBattleEntryHashRVA,s.resultEntryHash,sizeof(s.resultEntryHash))) return false;
-        if (s.result == 20 && !s.blocked) {
+        if ((s.result == 20 || s.result == 81) && !s.blocked) {
             if (!Read(s.impl+8264,s.window)) return false;
             s.interactive = Window(s.window);
         }
@@ -484,6 +505,7 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     PHStageState _page;
     uintptr_t _buttonPart;
     uint16_t _buttonID, _actionFloor;
+    unsigned _saleIndex;
     int16_t _entryRect[4];
     PHStageAction _action;
     float _x, _y;
@@ -494,18 +516,31 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     return state && !_staged && frame.ready && frame.header && NSThread.isMainThread &&
         Code(frame.header,reason) && Capture(*state,frame,reason);
 }
+- (BOOL)readSale:(PHStageState *)state reason:(NSString **)reason {
+    if (reason) *reason=@"無法確認本場掉落或原生出售視窗，推進已停止";
+    if (!state || _staged || !NSThread.isMainThread) return NO;
+    PHStageState fresh{}, expected=*state; expected.sale={};
+    if (!Capture(fresh,state->frame,reason) || !PHStageSameActionInputs(expected,fresh) || !SaleRead(fresh)) return NO;
+    *state=fresh; if (reason) *reason=nil; return YES;
+}
 - (BOOL)stage:(BOOL)begin frame:(PHBattleFrame)frame reason:(NSString **)reason {
     PHStageState live{};
     if (reason) *reason=@"原生輸入尚未釋放或操作權限已改變";
     if (_staged || !frame.enabled || ![self read:&live frame:frame reason:reason]) return NO;
+    if (_page.sale.known && ![self readSale:&live reason:reason]) return NO;
+    PHStageState expected=_page;
+    // Selecting a grid cell takes effect on down. Its paired up may observe
+    // exactly that one newly selected item, never an arbitrary changed basket.
+    if (!begin && _action == PHStageSaleSelect) expected.sale.selected |= uint32_t(1)<<_saleIndex;
     if (reason) *reason=@"送出手勢前的原生頁面、隊伍或輸入條件已改變";
-    if (!PHStageSameActionInputs(_page,live) || live.blocked || !live.inputQuiet) return NO;
+    if (!PHStageSameActionInputs(expected,live) || live.blocked || !live.inputQuiet) return NO;
     uintptr_t real = 0; float raw[2];
     if (!Read(frame.header+PHBattleInputRVA,real) || !Range(real,PHOrbInputBytes) ||
         (!begin && real != _real) || !RawPoint(frame.header,_x,_y,raw)) return NO;
     // Revalidate after the only native coordinate conversion call.
     PHStageState final{};
     if (!Capture(final,frame,reason)) return NO;
+    if (_page.sale.known && ![self readSale:&final reason:reason]) return NO;
     if (reason) *reason=@"座標轉換後的原生頁面、隊伍或輸入條件已改變";
     if (!PHStageSameActionInputs(live,final) || final.blocked || !final.inputQuiet) return NO;
     if (_buttonID) {
@@ -534,6 +569,26 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         if (!Read(final.window,tracking) || (begin ? tracking >= 0 : tracking != 16390)) return NO;
     }
     if (_action == PHStageResult && (final.resultDungeon != _page.dungeon || final.resultFloor != _actionFloor)) return NO;
+    if (PHStageSaleAction(_action)) {
+        if (!final.sale.known || final.resultDungeon != _page.dungeon || final.resultFloor != _actionFloor) return NO;
+        if (_action == PHStageSaleOpen) {
+            uint32_t flags=0, layout=0; uint16_t size[2]{};
+            if (final.result != 40 || !final.sale.openReady || !Read(final.impl+9964,flags) ||
+                (begin ? !(flags&0x40u) : (flags&0x70u)!=0x10u) || !Viewport(frame.header,size) ||
+                !Read(frame.header+PHStageLayoutRVA,layout) || _x != (layout == 2 ? float(size[0])-52 : 588) || _y != 190) return NO;
+        } else {
+            if (!final.sale.dialog || !final.interactive) return NO;
+            if (_action == PHStageSaleSelect) {
+                float point[2]{}; int8_t held=-1;
+                if (SalePoint(final,_saleIndex,point) != EntryLayout::Ready || point[0] != _x || point[1] != _y ||
+                    !Read(frame.header+PHStageSaleCallbackRVA+8,held) || (begin ? held != -1 : held != int(_saleIndex))) return NO;
+            } else {
+                int32_t tracking=0;
+                if (!final.sale.eligible || final.sale.selected != final.sale.eligible ||
+                    !Read(final.window,tracking) || (begin ? tracking >= 0 : tracking != 9625)) return NO;
+            }
+        }
+    }
     if (_action == PHStageClearTips) {
         int32_t tracking=0;
         if (reason) *reason=@"通關 TIPS 的視窗或原生按下狀態已改變";
@@ -569,6 +624,7 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     if (reason) *reason = @"原生按鈕或操作條件無法確認";
     PHStageState s{};
     if (!expected || _staged || _releasePending || ![self read:&s frame:expected->frame reason:reason]) return PHStageActionRejected;
+    if (expected->sale.known && ![self readSale:&s reason:reason]) return PHStageActionRejected;
     if (reason) *reason=@"操作前的原生頁面、隊伍或輸入條件已改變";
     if (!PHStageSameActionInputs(*expected,s) || !s.frame.enabled || s.blocked || !s.inputQuiet ||
         (action == PHStageClearTips ? !PHStageClearTipsPage(s) : (s.scene != 0 || !PHStageSoloCategory(s.category))))
@@ -622,6 +678,34 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         if (s.battleIdentity.floor != floor) return PHStageActionRejected;
         if (!s.interactive) return PHStageActionDeferred;
         button=9669;
+    } else if (PHStageSaleAction(action)) {
+        if (!s.sale.known || s.resultDungeon != s.dungeon || s.resultFloor != floor || !s.sale.eligible) return PHStageActionRejected;
+        if (action == PHStageSaleOpen) {
+            if (s.result != 40) return PHStageActionRejected;
+            if (!s.sale.openReady) return PHStageActionDeferred;
+            uint16_t size[2]{}; uint32_t layout=0;
+            if (!Viewport(s.frame.header,size) || !Read(s.frame.header+PHStageLayoutRVA,layout)) return PHStageActionRejected;
+            _x=layout == 2 ? float(size[0])-52 : 588; _y=190;
+            if (_x > size[0]-8) return PHStageActionRejected;
+        } else {
+            if (s.result != 81 || !s.sale.dialog) return PHStageActionRejected;
+            if (!s.interactive) return PHStageActionDeferred;
+            if (action == PHStageSaleConfirm) {
+                if (s.sale.selected != s.sale.eligible) return PHStageActionRejected;
+                button=9625;
+            } else {
+                const uint32_t bit=PHStageNextSaleBit(s.sale);
+                if (!bit) return PHStageActionRejected;
+                _saleIndex=0; while (!(bit&(uint32_t(1)<<_saleIndex))) ++_saleIndex;
+                float point[2]{}; int bank=-1, offset=0;
+                const auto layout=SalePoint(s,_saleIndex,point,&bank,&offset);
+                if (layout == EntryLayout::Invalid) return PHStageActionRejected;
+                if (layout == EntryLayout::Waiting) {
+                    Calls(s.frame.header).scroll(s.window,bank,offset); return PHStageActionDeferred;
+                }
+                _x=point[0]; _y=point[1];
+            }
+        }
     } else if (action == PHStageResult) {
         if (s.phase != 81 || !PHStageResultTap(s.result)) return PHStageActionRejected;
         uint16_t resultDungeon=0, resultFloor=0;
@@ -674,7 +758,8 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     } else return PHStageActionRejected;
     if (button) {
         if (reason) *reason=@"原生按鈕所屬頁面尚不可操作";
-        if ((!PHStageClearTipsPage(s) && s.phase != 18 && !(s.phase == 81 && s.result == 20)) || !s.interactive)
+        if ((!PHStageClearTipsPage(s) && s.phase != 18 && !(s.phase == 81 &&
+            (s.result == 20 || (action == PHStageSaleConfirm && s.sale.dialog)))) || !s.interactive)
             return PHStageActionRejected;
         uintptr_t part=Button(s.window,button);
         if (reason) *reason=[NSString stringWithFormat:@"找不到可操作的原生按鈕 %u",unsigned(button)];
@@ -693,7 +778,7 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         float x=float(rect[0])+float(rect[2])*(action == PHStageSelectHelper ? 0.35f : 0.5f);
         float y=float(rect[1])+float(rect[3])*0.5f;
         if (!visible || rect[2] < 32 || rect[3] < 24 || x < 8 || x > size[0]-8 || y < 8 || y > size[1]-8) {
-            if (action == PHStageClearTips) return PHStageActionRejected; // Never scroll a completion dialog.
+            if (action == PHStageClearTips || action == PHStageSaleConfirm) return PHStageActionRejected;
             int8_t bank=-1; float height=0, y=0;
             if (!Read(part+79,bank) || bank < 0 || bank > 7 || !Read(part+28,height) || !Read(part+20,y) ||
                 !std::isfinite(height) || !std::isfinite(y) || height < 24 || height > 512 || std::fabs(y)>1000000) return PHStageActionRejected;

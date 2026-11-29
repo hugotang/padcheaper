@@ -16,6 +16,7 @@ NSDictionary *PHDefaultConfiguration(void) {
     return @{@"schema": @1, @"experimentalWrites": @NO,
              @"features": @{@"skin": @NO, @"bgm": @NO, @"bgmUncleared": @NO, @"badge": @NO, @"timerFix": @NO, @"battleSwap": @NO},
              @"apiHosts": @[], @"apiPaths": @[], @"battle": PHDefaultBattleFilters(),
+             @"stageProgression": @{@"sellDrops":@NO,@"autoTeams":@NO},
              @"orbs": @{@"quality": @"balanced", @"mode": @"combo", @"goals": @[], @"rules": @[],
                  @"recovery":PHOrbDefaultRecovery(), @"thornComboPriority":@NO, @"allowThornsWithHeartMatch":@NO, @"allowThornFishing":@NO, @"allowPoisonWithHeartFour":@NO, @"diagonal":@NO},
              @"orbProfiles":PHOrbDefaultProfiles()};
@@ -230,6 +231,10 @@ BOOL PHConfigurationIsValid(NSDictionary *configuration) {
     if (features[@"battleSwap"] && !PHIsBoolean(features[@"battleSwap"])) return NO;
     if (features[@"badge"] && !PHIsBoolean(features[@"badge"])) return NO;
     if (features[@"bgmUncleared"] && !PHIsBoolean(features[@"bgmUncleared"])) return NO;
+    id stage = configuration[@"stageProgression"];
+    if (stage && (![stage isKindOfClass:NSDictionary.class] ||
+        (stage[@"sellDrops"] && !PHIsBoolean(stage[@"sellDrops"])) ||
+        (stage[@"autoTeams"] && !PHIsBoolean(stage[@"autoTeams"])))) return NO;
     if (configuration[@"orbs"] && ![configuration[@"orbs"] isKindOfClass:NSDictionary.class]) return NO;
     if (configuration[@"formations"] && !PHFormationReadLibrary(configuration[@"formations"], NULL, NULL)) return NO;
     if (!PHOrbProfilesValid(PHConfigurationOrbProfiles(configuration))) return NO;

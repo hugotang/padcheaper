@@ -28,9 +28,12 @@ typedef NS_ENUM(NSInteger, PHBattleEntryTeamStatus) {
     PHBattleEntryTeamWaiting, PHBattleEntryTeamReady, PHBattleEntryTeamRejected
 };
 
-// Read-only bridge for callers that must wait for the existing entry
-// transaction. It never applies a team or initializes charges itself.
+// Entry coordinator bridge. Stage preparation changes only the in-memory
+// recipe for one named entry; the existing native transaction owns writes.
 @protocol PHBattleEntryTeamDriver <NSObject>
+- (BOOL)prepareStageLoadouts:(const PHBattleLoadout *)loadouts mask:(uint8_t)mask
+    dungeon:(uint16_t)dungeon floor:(uint16_t)floor frame:(PHBattleFrame)frame reason:(NSString **)reason;
+- (void)clearStageLoadouts:(BOOL)pendingEntry;
 - (BOOL)canUseAutomaticLoadouts:(const PHBattleLoadout *)loadouts mask:(uint8_t)mask
     frame:(PHBattleFrame)frame reason:(NSString **)reason;
 - (PHBattleEntryTeamStatus)entryTeamStatus:(const PHBattleLoadout *)loadouts mask:(uint8_t)mask

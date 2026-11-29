@@ -70,6 +70,8 @@ static NSString *PHOrbRuleNotice;
 static NSString *PHOrbRecoveryNotice;
 static NSString *PHOrbProfileNotice;
 static NSString *PHOrbAutoStartNotice;
+static NSString *PHStageSaleNotice;
+static NSString *PHStageTeamNotice;
 static NSDictionary *PHConfig;
 static NSDictionary *PHFormationDraft;
 static NSDictionary *PHFormationLibrary;
@@ -842,6 +844,10 @@ static NSDictionary *PHRuntimeSnapshot(void) {
     orbs[@"dungeonExportResult"] = PHOrbDungeonExportResult ?: @{};
     if (PHOrbDungeonComparisonResult) orbs[@"dungeonComparisonResult"] = PHOrbDungeonComparisonResult;
     orbs[@"canSetQuality"] = @(PHStorageReady && ![orbs[@"busy"] boolValue] && ![orbs[@"inputFault"] boolValue]);
+    orbs[@"stageSellDrops"] = @([PHConfig[@"stageProgression"][@"sellDrops"] isEqual:@YES]);
+    orbs[@"stageSaleMessage"] = PHStageSaleNotice ?: @"";
+    orbs[@"stageAutoTeams"] = @([PHConfig[@"stageProgression"][@"autoTeams"] isEqual:@YES]);
+    orbs[@"stageTeamMessage"] = PHStageTeamNotice ?: @"";
     orbs[@"qualityMessage"] = PHOrbQualityNotice ?: @"";
     orbs[@"canSetThornPolicy"] = orbs[@"canSetQuality"];
     orbs[@"thornPolicyMessage"] = PHOrbThornNotice ?: @"";
@@ -1198,6 +1204,8 @@ static NSDictionary *PHRuntimeSnapshot(void) {
 }
 
 static void PHSetActionNotice(NSString *action, NSString *notice) {
+    if ([action isEqual:@"orbsStageSellDrops"]) PHStageSaleNotice = notice;
+    if ([action isEqual:@"orbsStageAutoTeams"]) PHStageTeamNotice = notice;
     if ([action isEqual:@"orbsQuality"]) PHOrbQualityNotice = notice;
     if ([action isEqual:@"orbsThornPriority"] || [action isEqual:@"orbsThornsWithHeartMatch"] || [action isEqual:@"orbsThornFishing"]) PHOrbThornNotice = notice;
     if ([action isEqual:@"orbsPoisonWithHeartFour"]) PHOrbPoisonNotice = notice;
@@ -1364,6 +1372,8 @@ static void PHHandleOverlayAction(NSString *action, id value) {
     }
     if (!PHStorageReady) {
         PHFeedback = @"設定無法儲存，請按「重新檢查」。";
+        if ([action isEqual:@"orbsStageSellDrops"]) PHStageSaleNotice = PHFeedback;
+        if ([action isEqual:@"orbsStageAutoTeams"]) PHStageTeamNotice = PHFeedback;
         if ([action isEqual:@"orbsQuality"]) PHOrbQualityNotice = PHFeedback;
         if ([action isEqual:@"orbsThornPriority"] || [action isEqual:@"orbsThornsWithHeartMatch"] || [action isEqual:@"orbsThornFishing"]) PHOrbThornNotice = PHFeedback;
         if ([action isEqual:@"orbsPoisonWithHeartFour"]) PHOrbPoisonNotice = PHFeedback;
@@ -1379,7 +1389,15 @@ static void PHHandleOverlayAction(NSString *action, id value) {
     }
     PHReloadConfig();
     NSMutableDictionary *next = [PHConfig mutableCopy];
-    if ([action isEqual:@"orbsEightAutoStart"]) {
+    if ([action isEqual:@"orbsStageSellDrops"] || [action isEqual:@"orbsStageAutoTeams"]) {
+        NSDictionary *orbState = [PHOrbTracker snapshot];
+        if (PHStageTracker.active || PHStageTracker.inputStaged || [orbState[@"busy"] boolValue] || [orbState[@"inputFault"] boolValue]) {
+            PHSetActionNotice(action,@"請先停止推進及轉珠，再修改推進設定。"); return;
+        }
+        NSMutableDictionary *stage=[next[@"stageProgression"] mutableCopy] ?: [NSMutableDictionary dictionary];
+        stage[[action isEqual:@"orbsStageSellDrops"] ? @"sellDrops" : @"autoTeams"]=value ?: NSNull.null;
+        next[@"stageProgression"] = stage;
+    } else if ([action isEqual:@"orbsEightAutoStart"]) {
         NSDictionary *orbState = [PHOrbTracker snapshot];
         if ([orbState[@"busy"] boolValue] || [orbState[@"inputFault"] boolValue]) {
             PHOrbAutoStartNotice = @"請先停止轉珠，再修改自動開始設定。"; return;
@@ -1518,6 +1536,8 @@ static void PHHandleOverlayAction(NSString *action, id value) {
             @"library":PHConfigurationOrbProfiles(PHConfig), @"formations":PHFormationLibrary ?: @{},
             @"settings":PHConfigurationOrbSettings(PHConfig)};
         PHOrbQualityNotice = nil; PHOrbGoalNotice = nil; PHOrbRuleNotice = nil; PHOrbRecoveryNotice = nil; PHOrbProfileNotice = nil; PHOrbAutoStartNotice = nil;
+        PHStageSaleNotice = nil;
+        PHStageTeamNotice = nil;
         PHOrbThornNotice = nil;
         PHOrbPoisonNotice = nil;
         PHOrbDiagonalNotice = nil;
@@ -1531,6 +1551,8 @@ static void PHHandleOverlayAction(NSString *action, id value) {
         PHStorageReady = NO;
         PHStorageMessage = @"config.json 寫入失敗；請按「重新檢查」。";
         PHFeedback = PHStorageMessage;
+        if ([action isEqual:@"orbsStageSellDrops"]) PHStageSaleNotice = @"出售設定未能儲存，仍保留原設定；請重新檢查儲存空間。";
+        if ([action isEqual:@"orbsStageAutoTeams"]) PHStageTeamNotice = @"自動選隊設定未能儲存，仍保留原設定；請重新檢查儲存空間。";
         if ([action isEqual:@"orbsQuality"]) PHOrbQualityNotice = @"品質未能儲存，仍保留原設定；請返回 PC 面板重新檢查。";
         if ([action isEqual:@"orbsThornPriority"] || [action isEqual:@"orbsThornsWithHeartMatch"] || [action isEqual:@"orbsThornFishing"]) PHOrbThornNotice = @"荊棘設定未能儲存，仍保留原設定；請重新檢查儲存空間。";
         if ([action isEqual:@"orbsPoisonWithHeartFour"]) PHOrbPoisonNotice = @"消毒設定未能儲存，仍保留原設定；請重新檢查儲存空間。";

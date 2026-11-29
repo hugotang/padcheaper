@@ -48,3 +48,42 @@
             Check([session entryTeamStatus:automatic mask:63 identity:&expected reason:&receiptReason]==PHBattleEntryTeamRejected && engine->entryCalls==1,
                 "rejected, rolled back or uncertain entry transaction never yields a successful receipt");
         }
+        // Scoped Stage recipes never replace the ordinary saved configuration.
+        for (NSUInteger scenario=0;scenario<7;++scenario) {
+            FullTeam(automatic); memcpy(other,automatic,sizeof(other)); other[0].bodyNumber=400;
+            engine=[FakeBattleEngine new]; session=[PHBattleSession.alloc initWithEngine:engine];
+            frame=AutomaticFrame(); [session configureAutomaticLoadouts:automatic mask:63];
+            engine->live.present=false; [session onFrame:frame atTime:200];
+            if (scenario==4) {
+                FreshEntry(engine); [session onFrame:frame atTime:200.1];
+                engine->live.present=false; ++engine->live.identity.entryHash[0];
+                // No absent-state onFrame between the old receipt and prepare.
+            }
+            const NSUInteger originalCalls=engine->entryCalls;
+            Check([session prepareStageLoadouts:other mask:63 dungeon:3 floor:4 frame:frame reason:&receiptReason] &&
+                engine->entryCalls==originalCalls,"Stage recipe preparation uses a fresh absent read and performs no native mutation");
+            Check([session canUseAutomaticLoadouts:other mask:63 frame:frame reason:&receiptReason] &&
+                ![session canUseAutomaticLoadouts:automatic mask:63 frame:frame reason:&receiptReason],
+                "the pending Stage entry accepts only its complete temporary recipe");
+            if (scenario==1 || scenario==4 || scenario==5) [session clearStageLoadouts:YES];
+            if (scenario==2) [session clearStageLoadouts:NO];
+            if (scenario==3 || scenario==5) ++engine->live.identity.dungeon;
+            if (scenario==6) { ++frame.epoch; engine->live.identity.epoch=frame.epoch; }
+            FreshEntry(engine); [session onFrame:frame atTime:200.2];
+            const BOOL applied=scenario==0 || scenario==2 || scenario==5;
+            Check(engine->entryCalls==originalCalls+(applied ? 1 : 0),
+                "pending Stop, stale old receipt, wrong dungeon and account changes cannot apply the cancelled Stage team");
+            if (scenario==0) {
+                expected=engine->live.identity; engine->live.entryWindow=false; engine->live.phase=2;
+                Check(engine->live.members[0].baseID==400 &&
+                    [session entryTeamStatus:other mask:63 identity:&expected reason:&receiptReason]==PHBattleEntryTeamReady,
+                    "temporary Stage recipe has a real successful-entry receipt");
+            }
+            if (scenario==2 || scenario==5) Check(engine->live.members[0].baseID==200,
+                "Stop before Challenge and unrelated later manual entry retain the ordinary saved team");
+            [session clearStageLoadouts:NO]; engine->live.present=false;
+            [session onFrame:frame atTime:201]; FreshEntry(engine); ++engine->live.identity.entryHash[0];
+            [session onFrame:frame atTime:201.1];
+            Check(engine->live.members[0].baseID==200 && engine->entryCalls==originalCalls+(applied ? 2 : 1),
+                "after the Stage entry, ordinary auto-apply again uses the unchanged saved recipe");
+        }
