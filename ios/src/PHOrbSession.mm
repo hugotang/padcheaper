@@ -483,6 +483,9 @@ struct EightPreparationState {
     NSDictionary *_goalPlan, *_recovery;
     NSDictionary *_profileLibrary, *_activeProfile;
     bool _stageSkillsOnly, _stageLightQuick;
+    NSDictionary *_stageResumeProfile;
+    PHOrbSnapshot _stageResumeOrigin;
+    bool _stageResumeSkillsOnly;
     NSDictionary *_openingProfile;
     NSDictionary *_fixedProfile, *_fixedStage, *_fixedPending, *_fixedLastStop, *_fixedPreflight;
     NSString *_fixedVariant;
@@ -1213,6 +1216,7 @@ struct EightPreparationState {
             unsigned passBudgetMS = options.milliseconds;
             NSUInteger passAttempts = 0;
             bool multiRetried = false;
+            std::vector<bool> retryGeometry(cells.size(),false);
             for (unsigned pass = 0; pass < 2; ++pass) {
                 const auto passStarted = std::chrono::steady_clock::now();
                 const auto multiDeadline = (solo ? passStarted : start) + std::chrono::milliseconds(passBudgetMS);
@@ -1229,11 +1233,14 @@ struct EightPreparationState {
                     trial.milliseconds = unsigned(remainingMS / (cells.size() - index));
                     if (!trial.milliseconds) { endReason = @"insufficient-slice"; timeLimited = true; break; }
                     PHOrbMultiFishingResult candidate;
-                    // The retry drops layout alternatives, which the first pass
-                    // already tried: their one-third reserve would otherwise
-                    // halve the best baseline plan's slice again.
+                    // Required takes keep their full baseline retry share.
+                    // With no missing colors, retain interrupted layout plans
+                    // instead of retrying only zero-take ordinary movement.
+                    const unsigned geometryExtra = (!pass || retryGeometry[index]) ? PHOrbMultiFishingMaxGeometryExtra : 0u;
                     const auto status = PHOrbSolveMultiFishing(board,trial,multiNeedsRecovery ? &multiRecovery : nullptr,
-                        multiTiming,PHOrbMultiFishingMaxExchanges,*cancel,candidate,pass ? 0u : PHOrbMultiFishingMaxGeometryExtra);
+                        multiTiming,PHOrbMultiFishingMaxExchanges,*cancel,candidate,geometryExtra);
+                    if (!pass) retryGeometry[index] = PHOrbRetryFishingGeometry(candidate.inventory.minimumExchanges,
+                        candidate.geometryPlanSlicesExpired,candidate.geometryPlansBudgetSkipped,candidate.inventory.geometryDeadlineReached);
                     const auto candidateRoute = ExecutableMultiFishing(candidate);
                     const auto wallMS = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - now).count();
                     auto described = trial; described.goals = candidate.route.count ? candidate.route.plan.goals : trial.goals;
@@ -1249,7 +1256,10 @@ struct EightPreparationState {
                     // survived. Invalid/failed calls do not promise a breakdown.
                     attempt[@"evaluationBreakdownKnown"] = @(status != PHOrbSolveStatus::Invalid &&
                         status != PHOrbSolveStatus::Failed);
-                    if (pass) attempt[@"soloRetry"] = @YES;
+                    if (pass) {
+                        attempt[@"soloRetry"] = @YES;
+                        attempt[@"retryGeometry"] = @(geometryExtra != 0);
+                    }
                     timeLimited |= candidate.searchBudgetExhausted || candidate.deadlineReached ||
                         candidate.planSlicesExpired || candidate.plansBudgetSkipped || candidate.inventory.deadlineReached;
                     [attempts addObject:attempt]; [multiAttempts addObject:attempt]; ++passAttempts;
@@ -1934,7 +1944,7 @@ struct EightPreparationState {
     BOOL read = eightProgress ? [_engine readEightProgress:&current expected:&_eightHistory frame:frame reason:&reason] :
         (_auto.active() || (_minimumTotalCombo && (active || _readQueued || _oneShot ||
             _phase == PHOrbSessionPhase::Solving || _phase == PHOrbSessionPhase::Preview)) ||
-        _openingInFlight || _openingPuzzlePending ||
+        _openingInFlight || _openingPuzzlePending || _stageResumeProfile ||
         (_historyBound && AcceptedSkillTiming(_historyRules))) ?
         [_engine readAutomation:&current frame:frame reason:&reason] : [_engine read:&current frame:frame reason:&reason];
     if (!_auto.active() && read && PHOrbSameEightMatch(&_eightHistory,&current)) {

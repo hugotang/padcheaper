@@ -15,7 +15,7 @@ static void Check(bool value, const char *why) {
     PHStageState page;
     PHOrbSnapshot battle;
     std::vector<PHStageAction> actions;
-    unsigned starts, stops, cancels, reads;
+    unsigned starts, stops, cancels, reads, resumes;
     bool automatic, busy, reject, deferred, unreadable, inputPending, inputStaged, failRelease, failRestore, rejectStrategy, battleInputFault;
     bool rejectTeamConfig;
     PHBattleEntryTeamStatus teamStatus;
@@ -62,6 +62,17 @@ static void Check(bool value, const char *why) {
     skillsOnly:(BOOL)only reason:(NSString **)reason {
     stageProfile=profile; skillsOnly=only;
     return [self startStageBattle:s frame:f reason:reason];
+}
+- (BOOL)canResumeStageBattle:(const PHOrbSnapshot *)s frame:(PHBattleFrame)f
+    profile:(NSDictionary *)profile skillsOnly:(BOOL)only reason:(NSString **)reason {
+    return !rejectStrategy && !busy && !automatic && !battleInputFault && f.ready && f.enabled &&
+        PHOrbCanPreview(s) && s->automation.valid && !s->automation.busy && !s->moves &&
+        PHBattleSameIdentity(&receipt,&s->identity) && [profile isEqual:stageProfile] && skillsOnly==bool(only);
+}
+- (BOOL)resumeStageBattle:(const PHOrbSnapshot *)s frame:(PHBattleFrame)f
+    profile:(NSDictionary *)profile skillsOnly:(BOOL)only reason:(NSString **)reason {
+    if (![self canResumeStageBattle:s frame:f profile:profile skillsOnly:only reason:reason]) return NO;
+    ++resumes; automatic=true; return YES;
 }
 - (BOOL)prepareStageLoadouts:(const PHBattleLoadout *)loadouts mask:(uint8_t)mask dungeon:(uint16_t)dungeon
     floor:(uint16_t)floor frame:(PHBattleFrame)frame reason:(NSString **)reason {
@@ -247,6 +258,7 @@ int main() { @autoreleasepool {
     }
     {
         #include "stage_team_session_tests.inc"
+        #include "stage_resume_session_tests.inc"
     }
     {
         #include "stage_result_animation_session_tests.inc"

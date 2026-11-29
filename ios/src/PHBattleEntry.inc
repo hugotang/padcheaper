@@ -137,6 +137,12 @@ static PHBattleMutationResult ApplyEntryTeam(BattleProvider *provider, uint64_t 
             if (reason && !*reason) *reason = [NSString stringWithFormat:@"位置 %u 無法在入場時套用", i + 1];
             return PHBattleMutationRejected;
         }
+        PHBattleDungeonMemberRules rules{}; ProfileLevelContext level{};
+        if (!PHReadBattleDungeonMemberRules(before.identity.impl,rules) ||
+            !ReadProfileLevelContext(profile,before,i,rules,YES,&level) || (level.dungeonType == 11 && m.level != 1)) {
+            if (reason) *reason = @"入場等級規則無法確認；特殊等級需 Lv.1 及零場內經驗，未套用任何隊員";
+            return PHBattleMutationRejected;
+        }
         for (unsigned j = 0; j < 6; ++j) if (i != j && PHBattleSameSource(&m, &before.members[j])) {
             if (reason) *reason = @"入場隊員來源不唯一，已取消自動套用";
             return PHBattleMutationRejected;

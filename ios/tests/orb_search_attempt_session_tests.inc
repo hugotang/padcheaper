@@ -1,4 +1,10 @@
 static void SearchAttemptPolicyTests() {
+    Check(PHOrbRetryFishingGeometry(0,2,1,false) && PHOrbRetryFishingGeometry(0,0,0,true) &&
+        PHOrbRetryFishingGeometry(0,0,1,false),
+        "recorded zero-shortage spinner retry retains timed-out or skipped geometry alternatives");
+    Check(!PHOrbRetryFishingGeometry(0,0,0,false) && !PHOrbRetryFishingGeometry(1,2,1,true) &&
+        !PHOrbRetryFishingGeometry(4,2,1,true),
+        "completed geometry and required-take baselines keep their existing retry allocation");
     PHOrbRoute candidate{}; candidate.count = 2; candidate.deadlineReached = true;
     for (auto status : {PHOrbSolveStatus::GoalsUnmet, PHOrbSolveStatus::Unsafe}) {
         Check(PHOrbDecideSoloRetry(true,false,false,800,status,candidate) == PHOrbSoloRetryDecision::Retry,

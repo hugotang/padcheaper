@@ -98,6 +98,8 @@ NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, ui
     NSDictionary *_formation;
     NSDictionary *_stageProfile;
     bool _autoTeams, _stageSkillsOnly, _stagePrepared;
+    bool _resumeAvailable;
+    NSUInteger _resumes;
     uint16_t _stageGroup, _stageIndex, _stageOrdinal, _stageTargetFloor;
     PHBattleLoadout _loadouts[6];
     uint8_t _teamMask;
@@ -146,6 +148,7 @@ NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, ui
 - (BOOL)inputStaged { return [_engine inputStaged]; }
 - (void)configure:(NSDictionary *)config {
     if (self.active && ![_boundConfig isEqual:config]) [self stop:@"設定或策略已改變，推進已停止"];
+    if (_boundConfig && ![_boundConfig isEqual:config]) _resumeAvailable=false;
     if ([_config isEqual:config]) return;
     NSData *data = config ? [NSJSONSerialization dataWithJSONObject:config options:0 error:NULL] : nil;
     _config = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL] : nil;
@@ -160,6 +163,8 @@ NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, ui
 }
 - (void)stop:(NSString *)reason {
     if (!self.active) return;
+    _resumeAvailable=_run==Run::Battle && _startedAuto && !_clearSeen && _autoTeams && _stageProfile &&
+        _entry.dungeon && _entryTeamConfirmed;
     [_engine cancelInput];
     if ([_battle stageBusy]) [_battle queueStop:reason];
     if (_stagePrepared) {
@@ -169,8 +174,42 @@ NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, ui
     }
     [self transition:Run::Stopped message:reason ?: @"推進已停止"];
 }
+- (BOOL)readResume:(PHBattleFrame)frame state:(PHStageState *)state battle:(PHOrbSnapshot *)battle reason:(NSString **)reason {
+    if (reason) *reason=@"本場沒有可接續的推進紀錄，請返回清單開始";
+    if (_run!=Run::Stopped || !_resumeAvailable || ![_boundConfig isEqual:_config]) return NO;
+    if (reason) *reason=@"等待目前單人盤面及輸入恢復後再接續";
+    if (!frame.ready || !frame.enabled || self.inputStaged || [_battle stageBusy] || [_battle stageInputFault] ||
+        !PHStageSameAccount(frame,_origin.frame) || ![_engine read:state frame:frame reason:reason] ||
+        !state->valid || !state->stable || state->scene!=1 || state->requestedScene!=1 || state->blocked ||
+        !state->inputQuiet || !PHStageSameDeck(_origin,*state) ||
+        ![_battle readStageBattle:battle frame:frame reason:reason]) return NO;
+    if (reason) *reason=@"目前戰鬥已不是原本停止的入場，不能接續舊策略";
+    if (!PHBattleSameIdentity(&_entry,&battle->identity)) return NO;
+    return [_battle canResumeStageBattle:battle frame:frame profile:_stageProfile skillsOnly:_stageSkillsOnly reason:reason];
+}
+- (BOOL)resume:(PHBattleFrame)frame time:(NSTimeInterval)time {
+    if (_run!=Run::Stopped || !_resumeAvailable) return NO;
+    PHStageState state{}; PHOrbSnapshot battle{}; NSString *reason=nil;
+    const BOOL ready=[self readResume:frame state:&state battle:&battle reason:&reason];
+    // An explicit request in a different entry belongs to that entry's normal
+    // start path, never to the retained navigation/sale scope.
+    if (state.valid && state.stable && (state.scene!=1 ||
+        (battle.present && battle.valid && !PHBattleSameIdentity(&_entry,&battle.identity)))) {
+        _resumeAvailable=false; return NO;
+    }
+    if (!std::isfinite(time) || time<_now || !ready) {
+        _message=reason ?: @"目前尚不能接續本場推進"; return YES;
+    }
+    if (![_battle resumeStageBattle:&battle frame:frame profile:_stageProfile skillsOnly:_stageSkillsOnly reason:&reason]) {
+        _message=reason ?: @"本場 Auto 重新綁定失敗，未接續"; return YES;
+    }
+    _now=time; _last=state; _nextRead=time+0.20; _resumeAvailable=false; ++_resumes;
+    [self transition:Run::Battle message:@"已從目前樓層接續本場 Auto；通關後繼續原推進範圍"];
+    return YES;
+}
 - (void)start:(PHBattleFrame)frame time:(NSTimeInterval)time {
     if (self.active) return;
+    if ([self resume:frame time:time]) return;
     _now = time; NSString *reason = nil; PHStageState state{};
     _run=Run::Idle; _startRead=false; _last={}; _origin={}; _entry={}; _boundConfig=nil;
     _formation=nil; _teamMask=0; _useAppliedTeam=_fromDungeons=false;
@@ -184,6 +223,7 @@ NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, ui
     std::memset(_presentationInstances,0,sizeof(_presentationInstances));
     std::memset(_presentationCatalogs,0,sizeof(_presentationCatalogs));
     _completed=_taps=_completedDungeons=0;
+    _resumes=0; _resumeAvailable=false;
     _startedAuto=_clearSeen=_resultTapped=_returnTapped=_entryTeamConfirmed=false;
     _clearTipsAt=0; _clearTipsWindow=0; _clearTipsSerial=0; _clearTipsTapped=false;
     _sellDrops=false; _saleStep=Sale::Unchecked; _saleBound={}; _saleExpected=0; _saleWindow=0; _saleSerial=0; _saleAt=0; _soldDrops=0;
@@ -715,6 +755,16 @@ NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, ui
         result[@"destination"]=@"settings"; return result;
     }
     if (!frame.ready) { result[@"message"]=@"等待遊戲載入、登入及目前玩家資料就緒"; return result; }
+    if (_run==Run::Stopped && _resumeAvailable) {
+        PHStageState page{}; PHOrbSnapshot battle{}; NSString *reason=nil;
+        const BOOL ready=[self readResume:frame state:&page battle:&battle reason:&reason];
+        if (ready || !page.valid || page.scene==1) {
+            result[@"canStart"]=@(ready); result[@"resume"]=@YES;
+            result[@"scope"]=ScopeMessage(_fromDungeons,_origin.category,_listFilter,_origin.dungeon);
+            result[@"message"]=ready ? @"可從目前樓層接續；保留開場進度及原推進範圍" : reason ?: @"等待本場盤面可操作";
+            return result;
+        }
+    }
     PHStageState state{}; NSString *reason=nil;
     if (![_engine read:&state frame:frame reason:&reason] || (!PHStageFloorPage(state) && !PHStageDungeonPage(state))) {
         result[@"message"]=reason ?: StartPageMessage(state); return result;
@@ -777,6 +827,7 @@ NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, ui
         @"autoTeams":@(_autoTeams),@"stageGroup":@(_stageGroup),@"stageIndex":@(_stageIndex),
         @"stageOrdinal":@(_stageOrdinal),
         @"stageProfile":_stageProfile[@"id"] ?: @"",@"skillsOnly":@(_stageSkillsOnly),
+        @"resumeAvailable":@(_resumeAvailable),@"resumes":@(_resumes),
         @"teamMask":@(_teamMask),@"entryTeamConfirmed":@(_entryTeamConfirmed),
         @"fromDungeonList":@(_fromDungeons),@"completedDungeons":@(_completedDungeons),@"dungeonTarget":@(_dungeonTarget),
         @"startRead":@(_startRead),@"nativeScene":@(_last.scene),@"nativeRequestedScene":@(_last.requestedScene),

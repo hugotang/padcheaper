@@ -69,7 +69,16 @@ static void PHProbeStageControls(UIWindow *guest, UIWindow *overlay, UIWindow *w
     fixture[@"stagePreview"]=@{@"canStart":@NO,@"scope":@"尚未確認目前遊戲清單",@"message":@"正在切換畫面"};
     [actions removeAllObjects]; [start sendActionsForControlEvents:UIControlEventTouchUpInside];
     PHProbeCheck(!actions.count && !start.enabled,@"A stale enabled Start rereads the live preview before dispatch");
-    fixture[@"stagePreview"]=preview;
+    fixture[@"stagePreview"]=@{@"canStart":@YES,@"resume":@YES,@"scope":@"Stage 總清單 · ALL",
+        @"message":@"可從目前樓層接續；保留開場進度及原推進範圍"};
+    [controller refresh]; [window layoutIfNeeded];
+    PHProbeCheck(start.enabled && [start.titleLabel.text isEqual:@"接續本場推進"],
+        @"Stopped Stage offers an explicit resume label on the existing pinned button");
+    PHProbeStageTarget(window,start);
+    [actions removeAllObjects]; [start sendActionsForControlEvents:UIControlEventTouchUpInside];
+    PHProbeCheck([actions isEqual:@[@"orbsStageStart"]],@"Resume dispatches through the same fresh Stage start gate");
+    fixture[@"stagePreview"]=preview; [controller refresh]; [window layoutIfNeeded];
+    PHProbeCheck([start.titleLabel.text isEqual:@"開始推進"],@"Leaving resume scope restores the ordinary start label");
     fixture[@"busy"]=@YES;
     [actions removeAllObjects]; sale.on=NO; [sale sendActionsForControlEvents:UIControlEventValueChanged];
     PHProbeCheck(!actions.count && sale.on && !sale.enabled,@"A stale switch cannot interrupt a newly busy operation");

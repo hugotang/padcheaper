@@ -212,6 +212,7 @@ static void ShapeTests() {
 #include "orb_native_rule_matrix_tests.inc"
 #include "orb_recorded_thorn_solver_tests.inc"
 #include "orb_recorded_spinner_solver_tests.inc"
+#include "orb_stage_spinner_tests.inc"
 #include "orb_shape_space_tests.inc"
 #include "orb_assist_solver_tests.inc"
 #include "orb_poison_solver_tests.inc"
@@ -271,6 +272,7 @@ int main() {
     NativeRuleMatrixTests();
     RecordedThornSolverTests();
     RecordedSpinnerSolverTests();
+    StageSpinnerSolverTests();
     ShapeSpaceTests();
     AssistSolverTests();
     std::atomic_bool cancel{false}; PHOrbRoute route{};

@@ -1,0 +1,300 @@
+{
+  "schema": 1,
+  "date": "2026-11-29",
+  "status": "source-changed-pending-build-test",
+  "base_version": "0.5.72-orbs",
+  "base_commit": "95588f55193dbebd70e3febbbc8a0e8efe64ce9a",
+  "device_verified": false,
+  "test_suites_executed": false,
+  "build_dispatched": false,
+  "attachments": [
+    {
+      "id": "7bc390d2-bcdf-4c3f-a9be-138c8e5227a3",
+      "bytes": 168388,
+      "sha256": "e22add3cdc5b423cdf6a03a60126261997c36b7f28bc8b80da8a3d344d9ed865",
+      "version": "0.5.72-orbs",
+      "stage": "5-4-2",
+      "dungeon": 3143,
+      "floor": 2,
+      "wave": 3,
+      "confirmed_skills": [
+        38610,
+        56827
+      ],
+      "required_skill_stop": false,
+      "board": {
+        "width": 6,
+        "height": 5,
+        "types": [
+          3,
+          3,
+          3,
+          4,
+          3,
+          2,
+          3,
+          1,
+          4,
+          2,
+          4,
+          4,
+          3,
+          4,
+          2,
+          2,
+          0,
+          4,
+          3,
+          3,
+          5,
+          1,
+          5,
+          1,
+          3,
+          3,
+          2,
+          1,
+          1,
+          3
+        ],
+        "spinner_mask": 1310720,
+        "spinner_cells_zero_based": [
+          18,
+          20
+        ],
+        "spinner_colors": 63,
+        "fixed_light_count": 10,
+        "goals": [
+          {
+            "kind": "l",
+            "colors": 8,
+            "count": 1,
+            "length": 0
+          }
+        ],
+        "minimum_erase": 3,
+        "hazards_or_unmatchable": false
+      },
+      "ordinary_failure": {
+        "budget_ms": 350,
+        "steps": 32,
+        "beam": 256,
+        "elapsed_ms": 98,
+        "evaluated": 33415,
+        "passes": 2,
+        "depth": 32,
+        "deadline": false,
+        "matched_goals": 0,
+        "path": [
+          29,
+          23,
+          17,
+          11,
+          10,
+          9,
+          8,
+          14,
+          15,
+          9,
+          8,
+          14,
+          15
+        ]
+      },
+      "multi_fishing_failure": {
+        "minimum_exchanges": 0,
+        "first_pass_geometry_per_cell": {
+          "selected": 4,
+          "searched": 2,
+          "expired": 2,
+          "skipped": 1,
+          "time_rejected": 1
+        },
+        "retry_geometry_requested_extra": 0,
+        "retry_baseline_only": true,
+        "native_move_frames": 330,
+        "fps": 30,
+        "spinner_period_frames": 30,
+        "minimum_take_countdown": 6,
+        "wait_bound_frames_per_take": 157
+      }
+    },
+    {
+      "id": "91d64f23-4344-4407-bb80-23bd6d051d4d",
+      "bytes": 111980,
+      "sha256": "c1a513a298a02f02b1564dd5fd530552d232de3dce7fe6dc03d1e02fc96eff1d",
+      "version": "0.5.72-orbs",
+      "stage": "5-5-6",
+      "dungeon": 3144,
+      "floor": 6,
+      "wave": 0,
+      "phase": 2,
+      "entry_team_confirmed": false,
+      "failure": "位置 1：等級 120→1；關卡限制 0x00；本次操作已回復",
+      "original_members_after_rollback": [
+        8602,
+        5849,
+        8565,
+        8444,
+        6409,
+        6530
+      ],
+      "original_levels_after_rollback": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "dungeon_type_and_member_exp_logged": false,
+      "interpretation": "Consistent with native special-level entry. Exact type 11 and zero member EXP must be read live before accepting Lv.1; the old log alone does not prove those fields.",
+      "stale_search": "lastFailedSearch is the prior Stage 5-4-2 B4 spinner failure; searchTrace wave6/turn7 belongs to an earlier cleared battle. This entry stopped before Auto."
+    }
+  ],
+  "changes": {
+    "resume": {
+      "entry_points": [
+        "floating Auto",
+        "Stage start button: 接續本場推進"
+      ],
+      "explicit_only": true,
+      "scope": "Stopped Stage auto-team run, same full entry/account/input owner and saved deck, exact temporary guide, original body/assist sources and completed opening receipts.",
+      "preserved": [
+        "original navigation range",
+        "sale preference and counters",
+        "observed orb turns",
+        "rule/group rotation history",
+        "once-per-battle history",
+        "confirmed opening progress"
+      ],
+      "fresh_reads": "Stage page and automation are reread; the battle driver rereads automation a second time before binding. Normal skill, board, enemy, timing and gesture checks remain in force.",
+      "invalidation": "Different entry, account, configuration, source, incomplete opening, backward wave, input fault, multiplayer or unresolved input cannot resume the retained run.",
+      "mutations": "No entry gesture or team reapplication during resume. No profile-library write. Stopping remains stopped until a new explicit request."
+    },
+    "spinner_search": {
+      "ordinary": "Extend the existing stable-layout recovery to one L shape in ordinary non-fishing search with stable layouts, using alternate supply-distance guidance and border repair within the original deadline. Other single shapes and fixed/activity policies retain their prior path.",
+      "retry": "For each spinner entry, retain interrupted geometry alternatives on the single existing solo retry only when the minimum inventory takes is zero. Required-take baselines retain their prior full retry share.",
+      "unchanged_gates": [
+        "all shared spinner phases",
+        "exact removed-group shape",
+        "complete Combo goals",
+        "native unmatchable and erase rules",
+        "hazards",
+        "native move-clock reservation",
+        "cancellation",
+        "maximum path and exchanges"
+      ],
+      "recorded_board_solved": "pending-authorized-solver-run"
+    },
+    "special_level": {
+      "entry_only": true,
+      "required_native_dungeon_type": 11,
+      "required_member_experience": 0,
+      "required_original_level": 1,
+      "required_effective_level": 1,
+      "required_temporary_form": "none",
+      "catalog_check": "The native level-2 EXP threshold must be finite, positive and within int32 range.",
+      "verification": "Preflight all selected members before mutation; repeat the level context at each member mutation and after rebuild. Dungeon type, pointer/flags and zero protected EXP must still agree.",
+      "preserved": "Configured native profile level/cap, cultivation bytes, skill level, effective assist restrictions, provider ownership, rollback, native SB and HP calculations.",
+      "not_implemented": "General nonzero-EXP effective-level calculation or manual mid-battle special-level replacement. Unknown or unsupported contexts reject before writing."
+    }
+  },
+  "native_analysis": {
+    "target": "jp.gungho.pad-ios-23.6.1-107553",
+    "executable_sha256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
+    "mechanism": "Rebuild 0x1005A1588 checks 0x1005F2DD4: dungeon+0x24 == 11. With member+0x108 temporary turns zero, decode member+0xE8 EXP with salt 0x6A875A8B and call 0x10048392C from level 1. It stores the computed level at member+0x510; configured limit-break level determines the cap. Local validation requires all three protected copies to agree.",
+    "level_two_threshold": "0x1002B40CC: int(pow(1/98, catalog.float+0x4C) * catalog.uint32+0x48 + 0.5). Zero EXP produces Lv.1 when this threshold is positive.",
+    "new_guards": 7,
+    "total_battle_guards": 42,
+    "functions": [
+      {
+        "va": "0x1005a1588",
+        "end": "0x1005a2260",
+        "sha256": "ce17b38a89c49f4cf6df54e76e771d639729e4b4317affe45e180e91b65de9e2"
+      },
+      {
+        "va": "0x1005f2dd4",
+        "end": "0x1005f2e00",
+        "sha256": "9e3ca049e190e37fc754db18609c2de6481dba2423a233d06cad47f8bb78177f"
+      },
+      {
+        "va": "0x10023ee54",
+        "end": "0x10023ee5c",
+        "sha256": "163beda62a405e25d0b37454ae4ea3b3282a9e639459386aef4b471598e0262d"
+      },
+      {
+        "va": "0x10056c5fc",
+        "end": "0x10056c65c",
+        "sha256": "ec439c57f7a3e9b5858d52028f28902091c73ae70876879bf230ea190c99ca77"
+      },
+      {
+        "va": "0x10048392c",
+        "end": "0x100483a44",
+        "sha256": "a59e64f370bbee1217faef9e6fc4d31513adf16720e65ee3e9e019a3c2c22e75"
+      },
+      {
+        "va": "0x1002b40cc",
+        "end": "0x1002b4184",
+        "sha256": "a0dd6756f83d31dea8e35f854c1c86bda180e8c0870d9b1adb2e9d68c61d351b"
+      }
+    ]
+  },
+  "authored_pending_tests": [
+    "battle_special_level_tests.inc: special entry, zero EXP, cap preserved, cultivation/assist rejection, rollback, ordinary strict levels, unreadable rules/EXP, protected-copy disagreement, changed rules/EXP, catalog threshold, guard mismatch, manual rejection and whole-team preflight",
+    "orb_stage_resume_session_tests.inc: real opening/supply receipts, common settings reload, observed manual resolve, next-floor rotation, repeated stop, entry/account/source/input/profile/receipt/wave rejection and fresh-read race",
+    "stage_resume_session_tests.inc: explicit Auto/Start, no implicit rearm or entry/team transaction, scope/config/deck/input refusal, retained sale preference/material preservation, results, fresh Clear and next entry",
+    "orb_stage_spinner_tests.inc: exact recorded board and Balanced budget, independent six-phase native shape/cascade replay, original failed path, unmatchable, erase rule, extra Combo and cancellation",
+    "orb_search_attempt_session_tests.inc: zero-shortage geometry retry and required-take baseline preservation",
+    "stage_panel_probe.inc: resume/start label, existing action and pinned button hit target"
+  ],
+  "pending": [
+    "Run solver and session/native suites, including existing required-take, multi-shape and rollback regressions",
+    "ASan/UBSan and iPhoneOS arm64 compile/signature",
+    "Stage UI probe; select ui_tests=stage or full because the button label changed",
+    "Device Stage 5-4-2 spinner route, stop/manual-floor-clear/explicit Auto resume, then original results/sale/Clear/progression",
+    "Device Stage 5-5-6 fresh entry native type/EXP and Lv.1 team verification, native SB and opening readiness"
+  ],
+  "limitations": [
+    "No solver, test suite, CI, package or device run in this source batch. Existing 0.5.72 binaries do not contain these changes.",
+    "Native analysis and syntax checks do not establish that the recorded board solves or that the device can resume or clear this stage.",
+    "Earlier Stage 5-2-5 B4 absorb-skill CD2/3 gap is outside this batch and remains unresolved."
+  ],
+  "static_checks": {
+    "cpp_syntax_only_translation_units": 6,
+    "cpp_flags": "-std=c++17 -O2 -fsyntax-only -Wall -Wextra -Werror",
+    "json_duplicate_keys": false,
+    "python_ast": "generate_battle.py parsed",
+    "objective_cxx": "lexical delimiter review only; not compiled",
+    "battle_generated_header_consistent": true,
+    "prior_battle_guards_preserved": 35,
+    "battle_guards_match_original_macho": 42,
+    "full_function_hashes_match_original_macho": 6,
+    "new_test_includes_wired": true,
+    "build_script_syntax": true,
+    "research_packaging_wired": true,
+    "workflow_dispatch_only": true,
+    "release_metadata_unchanged": true,
+    "diff_whitespace": true,
+    "test_suites_executed": false,
+    "checks_record": "build/stage-resume-special-level-20261129/static-review.json"
+  },
+  "build_milestone": {
+    "version": "0.5.73-orbs",
+    "authorization": "編譯測試",
+    "status": "verification-in-progress",
+    "ui_scope": "stage",
+    "device_verified": false,
+    "local_portable_tests": "passed"
+  },
+  "build_findings": [
+    {
+      "kind": "solver-regression",
+      "platform": "Windows MinGW",
+      "initial_result": "Recorded double-spinner board still failed with 0/1 L in164ms at original Balanced limits.",
+      "fix": "Single L stable recovery raises marked-border repair weight from1 to4; supply-distance2, original primary pass, deadline, beam, steps and exact evaluation unchanged.",
+      "initial_failure_log_sha256": "a93143d1f02fd95a7e87795189f4165af0dfe3dbb7aaf18a331ccef24f5a0af7",
+      "retest": "Full Windows portable suite passed; recorded board solved in145ms,32steps,2passes,independent6-phase replay passed. macOS/native/UI pending."
+    }
+  ]
+}

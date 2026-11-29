@@ -83,6 +83,7 @@
 - (void)observeRuleHistory:(const PHOrbSnapshot *)state read:(BOOL)read {
     if (!read) { _historyPuzzleStarted = false; return; }
     if (!state->present) {
+        _stageResumeProfile=nil;
         _skillEvidenceBound = false;
         _openingProfile = nil; _openingStep = 0; _openingBoundSkill = 0; _temporaryMask = 0; _openingManual = false;
         _openingInFlight = _openingAcknowledged = _openingStarted = _openingPuzzlePending = false;
@@ -101,6 +102,7 @@
         _historyPuzzleStarted = false; return;
     }
     if (!_historyBound || !PHBattleSameIdentity(&_historyIdentity, &state->identity)) {
+        _stageResumeProfile=nil;
         [self bindSkillEvidence:state];
         _openingProfile = nil; _openingStep = 0; _openingBoundSkill = 0; _temporaryMask = 0; _openingManual = false;
         _openingInFlight = _openingAcknowledged = _openingStarted = _openingPuzzlePending = false;
@@ -113,6 +115,10 @@
         _assistFallbackRules = _confirmedAssistFallbackRules = 0;
         [_unavailableReasons removeAllObjects];
         std::fill(std::begin(_groupNext), std::end(_groupNext), 0);
+    }
+    if (_stageResumeProfile) {
+        if (state->wave < _stageResumeOrigin.wave) _stageResumeProfile=nil;
+        else _stageResumeOrigin.wave=state->wave;
     }
     const bool timed = AcceptedSkillTiming(_historyRules);
     if (state->phase == 22 && !_historyResolve) _historyPuzzleStarted = false;

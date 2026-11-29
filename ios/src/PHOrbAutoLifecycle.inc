@@ -58,8 +58,65 @@
     if (started) {
         _stageSkillsOnly=skillsOnly;
         _stageLightQuick=!skillsOnly && [profile isEqual:PHStageGuideProfile(NO)];
+        _stageResumeProfile=_activeProfile; _stageResumeOrigin=_auto.origin;
+        _stageResumeSkillsOnly=skillsOnly;
     }
     return started;
+}
+- (BOOL)canResumeStageBattle:(const PHOrbSnapshot *)state frame:(PHBattleFrame)frame
+    profile:(NSDictionary *)profile skillsOnly:(BOOL)skillsOnly reason:(NSString **)reason {
+    if (reason) *reason=@"等待同一場戰鬥的穩定操作畫面，未接續 Auto";
+    if (!state || [self stageBusy] || !frame.ready || !frame.enabled || !PHOrbCanPreview(state) ||
+        !state->automation.valid || state->automation.busy || state->moves || PHOrbBattleEnded(state) ||
+        !PHBattleIsSinglePlayer(state->identity.entryMode,state->identity.multiplayer) || state->multiplayerDisabled ||
+        state->multiplayer.kind != PHOrbMultiplayerNone || state->identity.sourceMode ||
+        state->identity.header != frame.header || state->identity.player != frame.player || state->identity.epoch != frame.epoch) return NO;
+    if (reason) *reason=@"本場策略、入場識別或開場進度不符，未重播開場；請手動完成本場";
+    if (!profile || ![_stageResumeProfile isEqual:profile] || _stageResumeSkillsOnly!=bool(skillsOnly) ||
+        !PHBattleSameIdentity(&_stageResumeOrigin.identity,&state->identity) ||
+        state->wave < _stageResumeOrigin.wave ||
+        _stageResumeOrigin.inputManager!=state->inputManager || !_historyBound ||
+        !PHBattleSameIdentity(&_historyIdentity,&state->identity) || ![_openingProfile isEqual:profile] ||
+        _openingInFlight || _openingPuzzlePending || _openingStep!=[profile[@"opening"] count] ||
+        !PHOrbProfileMatchesRunningTeam(profile,state)) return NO;
+    for (unsigned slot=0;slot<6;++slot) {
+        const auto &old=_stageResumeOrigin.automation.members[slot], &live=state->automation.members[slot];
+        if (old.active!=live.active || std::memcmp(old.sourceCatalogIDs,live.sourceCatalogIDs,sizeof(old.sourceCatalogIDs))) return NO;
+    }
+    // Receipt-only openings cannot be inferred from an unchanged monster ID.
+    if (PHOrbProfileNeedsOpeningReceipts(profile)) {
+        if (_openingLog.count!=_openingStep) return NO;
+        for (NSDictionary *record in _openingLog) if (![record[@"status"] isEqual:@"confirmed"]) return NO;
+    }
+    if (reason) *reason=@"已確認本場策略及開場進度，可從目前樓層接續";
+    return YES;
+}
+- (BOOL)resumeStageBattle:(const PHOrbSnapshot *)state frame:(PHBattleFrame)frame
+    profile:(NSDictionary *)profile skillsOnly:(BOOL)skillsOnly reason:(NSString **)reason {
+    if (![self canResumeStageBattle:state frame:frame profile:profile skillsOnly:skillsOnly reason:reason]) return NO;
+    PHOrbSnapshot live{};
+    if (![_engine readAutomation:&live frame:frame reason:reason] || !PHOrbSameAutomation(state,&live) ||
+        ![self canResumeStageBattle:&live frame:frame profile:profile skillsOnly:skillsOnly reason:reason]) return NO;
+    // The ordinary resolver can resume its retained opening only while the
+    // exact temporary Stage profile is in scope. Never save it to the library.
+    NSDictionary *saved=_profileLibrary;
+    BOOL started=NO;
+    @try {
+        _profileLibrary=@{@"schema":@1,@"selected":profile[@"id"],@"autoSelect":@NO,@"profiles":@[profile]};
+        _frame=frame; _now=NSProcessInfo.processInfo.systemUptime;
+        _hasLive=true; _live=live; _liveReadReason=@""; _lastReadUptime=_now;
+        [self beginSoloAutomatic];
+        started=[self observeAutomation:&live read:YES reason:nil] && _auto.bound && _auto.active() &&
+            [_activeProfile isEqual:profile];
+    } @finally { _profileLibrary=saved; }
+    if (!started) {
+        if (_auto.active()) [self queueStop:@"本場策略重新綁定失敗，未接續 Auto"];
+        if (reason) *reason=_message;
+        return NO;
+    }
+    _stageSkillsOnly=skillsOnly;
+    _stageLightQuick=!skillsOnly && [profile isEqual:PHStageGuideProfile(NO)];
+    return YES;
 }
 - (void)stopForLifecycle:(NSString *)reason {
     const bool intent = _auto.active() || _oneShot || PHOrbSessionPendingIntent(_phase, _readQueued, _releaseComplete);

@@ -35,6 +35,7 @@ struct Fixture {
     int corruptAppliedAssistByte = -1;
     int corruptAppliedExtraByte = -1;
     bool corruptAppliedLevel = false, corruptAppliedSkillLevel = false;
+    bool changeSpecialTypeOnRebuild = false, changeSpecialExperienceOnRebuild = false;
     int corruptRestoredAssistByte = -1;
     unsigned advances = 0, memberAdvances = 0, failAdvanceTick = 0, closeWindowAtTick = 0;
     uint16_t chargeCaps[6] = {6,6,6,6,6,6};
@@ -279,7 +280,6 @@ struct Fixture {
             std::memcpy((void *)(m + 0x510), (void *)(p + 6), 4);
             std::memcpy((void *)(m + 0x4f0), (void *)(p + 24), 20);
             std::memcpy((void *)(m + 0x59e), (void *)(p + 14), 8);
-            if (f.corruptAppliedLevel) { put<uint16_t>(m + 0x510,98); f.corruptAppliedLevel = false; }
             if (f.corruptAppliedSkillLevel) { put<uint16_t>(m + 0x512,2); f.corruptAppliedSkillLevel = false; }
             if (f.corruptAppliedExtraByte >= 0) {
                 const uintptr_t field = m + 0x4f0 + f.corruptAppliedExtraByte;
@@ -300,6 +300,18 @@ struct Fixture {
                 put<uint8_t>(field, uint8_t(get<uint8_t>(field) ^ 1u));
                 f.corruptRestoredAssistByte = -1;
             }
+        }
+        if (get<uint16_t>((uintptr_t)f.dungeon.data() + PHBattleDungeonTypeOffset) == 11 &&
+            !decode(m + PHBattleTempTurnsOffset)) {
+            Check(decode(m + PHBattleMemberExperienceOffset) <= 1,"special-level fixture stays below its level-2 EXP threshold");
+            put<uint16_t>(m + 0x510,1);
+        }
+        if (script > 0 && f.corruptAppliedLevel) { put<uint16_t>(m + 0x510,98); f.corruptAppliedLevel = false; }
+        if (script > 0 && f.changeSpecialTypeOnRebuild) {
+            put<uint16_t>((uintptr_t)f.dungeon.data() + PHBattleDungeonTypeOffset,12); f.changeSpecialTypeOnRebuild=false;
+        }
+        if (script > 0 && f.changeSpecialExperienceOnRebuild) {
+            encode(m + PHBattleMemberExperienceOffset,1); f.changeSpecialExperienceOnRebuild=false;
         }
         if ((get<uint8_t>((uintptr_t)f.dungeon.data() + 33) & 8u) || f.forceAssistDisabled) {
             // Native 0x1005A1CA4 clears only the effective descriptor.
@@ -534,6 +546,7 @@ static PHBattleLoadout Loadout(unsigned slot = 0) {
 #include "battle_script_native_tests.inc"
 #include "battle_restore_native_tests.inc"
 #include "battle_assist_disabled_tests.inc"
+#include "battle_special_level_tests.inc"
 #include "battle_member_reader_tests.inc"
 
 int main() {
@@ -542,6 +555,7 @@ int main() {
         TestScriptedProvider();
         TestRestoreAssistPadding();
         TestAssistDisabledProfiles();
+        TestSpecialLevelProfiles();
         TestBattleMemberReader();
         {
             Fixture f; id<PHBattleEngine> engine = PHCreateBattleEngine();

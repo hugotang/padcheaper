@@ -1262,7 +1262,8 @@ static void PHHandleOverlayAction(NSString *action, id value) {
     if ([action isEqual:@"orbsObserve"]) { [PHOrbTracker monitorReadiness]; return; }
     if ([action isEqual:@"orbsOnce"] || [action isEqual:@"orbsStart"] || [action isEqual:@"orbsExecute"]) {
         NSDictionary *battle = [PHBattleTracker snapshot];
-        if ([battle[@"restorePending"] boolValue] || [battle[@"pendingMask"] unsignedIntegerValue]) {
+        if ([battle[@"restorePending"] boolValue] || [battle[@"pendingMask"] unsignedIntegerValue] ||
+            [battle[@"fault"] boolValue] || [battle[@"restoreFailedMask"] unsignedIntegerValue]) {
             [PHOrbTracker queueStop:@"隊伍正在套用或還原，完成後可開始轉珠"];
             PHLastStatus = 0; return;
         }
@@ -1272,8 +1273,13 @@ static void PHHandleOverlayAction(NSString *action, id value) {
         [PHOrbTracker queueOnce]; return;
     }
     if ([action isEqual:@"orbsStart"]) {
-        [PHOrbTracker configureProfiles:PHConfigurationOrbProfiles(PHConfig)];
-        [PHOrbTracker configureSettings:PHConfigurationOrbSettings(PHConfig)];
+        // Explicit Auto also resumes the stopped Stage owner, so its temporary
+        // recipe, result handling and original navigation scope stay together.
+        PHReloadConfig();
+        if ([PHStageTracker resume:PHOrbFrameContext() time:NSProcessInfo.processInfo.systemUptime]) {
+            if (!PHStageTracker.active) [PHOrbTracker queueStop:[PHStageTracker snapshot][@"message"]];
+            PHLastStatus=0; return;
+        }
         [PHOrbTracker queueAutomatic]; return;
     }
     if ([action isEqual:@"orbsRead"]) {

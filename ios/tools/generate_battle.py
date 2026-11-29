@@ -29,6 +29,8 @@ def generate(manifest):
         "PHBattleBaseIDOffset": 0x5b0, "PHBattleAssistIDOffset": 0x5b2,
         "PHBattleEffectiveAssistOffset": 0x59e, "PHBattleAssistStateOffset": 0x1d8,
         "PHBattleDungeonMemberFlagsOffset": 0x21,
+        "PHBattleDungeonTypeOffset": 0x24, "PHBattleMemberExperienceOffset": 0xe8,
+        "PHBattleCatalogExperienceOffset": 0x48, "PHBattleCatalogExperienceCurveOffset": 0x4c,
         "PHBattleFormOffset": 0x118, "PHBattleTempIDOffset": 0xf8, "PHBattleTempTurnsOffset": 0x108,
     }
     if any(int(manifest["fields"].get(name, "0"), 0) != offset for name, offset in member_layout.items()):
@@ -51,7 +53,9 @@ def generate(manifest):
                 "PHBattleScriptCompileGuardRVA", "PHBattleScriptDispatchGuardRVA",
                 "PHBattleScriptPartyGuardRVA", "PHBattleAllocatorLayoutGuardRVA",
                 "PHBattleAssistBuildGuardRVA", "PHBattleAssistCopyGuardRVA", "PHBattleAssistInitGuardRVA",
-                "PHBattleAssistDisableGuardRVA"}
+                "PHBattleAssistDisableGuardRVA", "PHBattleSpecialLevelRuleGuardRVA", "PHBattleDungeonTypeGuardRVA",
+                "PHBattleSpecialLevelBranchGuardRVA", "PHBattleSpecialLevelRebuildGuardRVA",
+                "PHBattleMemberExperienceGuardRVA", "PHBattleExperienceLevelGuardRVA", "PHBattleExperienceThresholdGuardRVA"}
     guards = manifest["guards"]
     if len(guards) != len(required) or {g["name"] for g in guards} != required:
         raise ValueError("Incomplete or duplicate battle call guards")

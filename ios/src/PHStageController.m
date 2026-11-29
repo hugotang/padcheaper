@@ -137,6 +137,8 @@
     if ([stage[@"stageGroup"] unsignedIntegerValue]) self.status.text=[self.status.text stringByAppendingFormat:
         @"\nStage %@-%@ · 子關卡 %@",stage[@"stageGroup"],stage[@"stageIndex"] ?: @0,stage[@"stageOrdinal"] ?: @0];
     self.startButton.enabled=[self.state[@"canStartStage"] boolValue] && [preview[@"canStart"] boolValue] && !active && !busy && !fault;
+    NSString *startTitle=[preview[@"resume"] boolValue] ? @"接續本場推進" : @"開始推進";
+    if (![self.startButton.configuration.title isEqual:startTitle]) PHOrbStyleButton(self.startButton,startTitle,YES);
     self.stopButton.enabled=active || busy || [self.state[@"canStop"] boolValue];
     self.settingsButton.enabled=!active && !busy && !fault;
     NSString *destination=preview[@"destination"];

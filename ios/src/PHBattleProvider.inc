@@ -349,9 +349,42 @@ static BOOL ReleaseProfile(BattleProvider *provider, ProviderLease *lease, const
     return ProfileOwned(provider, *lease, state->identity.header) && ReturnRecord(provider, lease, state);
 }
 
+struct ProfileLevelContext {
+    uint16_t dungeonType = 0, expectedLevel = 0;
+};
+
+static BOOL ReadProfileLevelContext(const PHBattleProfile &profile, const PHBattleState &state,
+    NSUInteger slot, const PHBattleDungeonMemberRules &rules, BOOL entry, ProfileLevelContext *context) {
+    *context = {};
+    if (!rules.known || !rules.address || rules.address > UINTPTR_MAX - PHBattleDungeonTypeOffset - sizeof(uint16_t) ||
+        !PHReadU16(rules.address + PHBattleDungeonTypeOffset, &context->dungeonType)) return NO;
+    context->expectedLevel = Profile16(profile, 6);
+    if (context->dungeonType != 11) return YES;
+    // 23.6.1 rebuild: dungeon type 11, no temporary form -> derive the
+    // effective level from protected member EXP. Support the fresh zero-EXP
+    // entry only; the configured level remains in the native profile as cap.
+    const auto &member = state.members[slot];
+    uint32_t key1 = 0, key2 = 0, experience = UINT32_MAX, baseExperience = 0;
+    float exponent = 0;
+    const uintptr_t card = state.catalog + Profile16(profile, 4) * PHBattleCatalogStride;
+    if (!entry || !state.entryWindow || member.temporaryID || member.temporaryTurns ||
+        !PHReadU32(state.identity.header + PHBattleKey1RVA, &key1) ||
+        !PHReadU32(state.identity.header + PHBattleKey2RVA, &key2) ||
+        !DecodeAt(state.identity.impl + PHBattleMemberOffset + slot * PHBattleMemberStride +
+            PHBattleMemberExperienceOffset, key1, key2, 0x6a875a8bu, &experience) || experience ||
+        !PHReadU32(card + PHBattleCatalogExperienceOffset, &baseExperience) ||
+        !PHReadMemory(card + PHBattleCatalogExperienceCurveOffset, &exponent, sizeof(exponent))) return NO;
+    // Native level-2 threshold must be positive. Do not assume every catalog
+    // curve rounds to a positive value, or reimplement later level progression.
+    const double next = std::pow(1.0 / 98.0, double(exponent)) * double(baseExperience) + 0.5;
+    if (!std::isfinite(exponent) || !std::isfinite(next) || next < 1 || next > INT32_MAX) return NO;
+    context->expectedLevel = 1;
+    return YES;
+}
+
 static BOOL ProfileMatchesMember(const PHBattleProfile &profile, const PHBattleMember &member,
-                                 const PHBattleDungeonMemberRules &rules) {
-    return member.level == Profile16(profile, 6) && member.skillLevel == Profile16(profile, 8) &&
+                                 const PHBattleDungeonMemberRules &rules, uint16_t expectedLevel) {
+    return member.level == expectedLevel && member.skillLevel == Profile16(profile, 8) &&
         !std::memcmp(member.extra, profile.bytes + 24, sizeof(member.extra)) &&
         PHBattleEffectiveAssistMatches(member.assist, profile.bytes + 14, &rules);
 }
@@ -360,10 +393,10 @@ static BOOL ProfileMatchesMember(const PHBattleProfile &profile, const PHBattleM
 // same effective-assist normalization as the gate, including dungeon bans;
 // native padding and an unused no-assist skill word are never false alarms.
 static NSString *ProfileMismatchDescription(const PHBattleProfile &profile, const PHBattleMember &member,
-    const PHBattleDungeonMemberRules &rules, NSUInteger slot) {
+    const PHBattleDungeonMemberRules &rules, NSUInteger slot, const ProfileLevelContext &level) {
     NSMutableArray<NSString *> *details = [NSMutableArray array];
-    if (member.level != Profile16(profile,6)) [details addObject:[NSString stringWithFormat:
-        @"等級 %u→%u",Profile16(profile,6),member.level]];
+    if (member.level != level.expectedLevel) [details addObject:[NSString stringWithFormat:
+        @"等級 %u→%u（配方 %u、關卡類型 %u）",level.expectedLevel,member.level,Profile16(profile,6),level.dungeonType]];
     if (member.skillLevel != Profile16(profile,8)) [details addObject:[NSString stringWithFormat:
         @"技能等級 %u→%u",Profile16(profile,8),member.skillLevel]];
     const auto differences = [&](const uint8_t *expected, const uint8_t *actual, unsigned start,
@@ -419,6 +452,7 @@ static PHBattleMutationResult MutateProfile(BattleProvider *provider, uint64_t *
     PHBattleProfile profile = {};
     int parameter = -1;
     PHBattleDungeonMemberRules dungeonRules{};
+    ProfileLevelContext levelContext{};
     if (loadout) {
         if (!PHReadBattleDungeonMemberRules(before.identity.impl, dungeonRules) || !dungeonRules.address) {
             if (reason) *reason = @"關卡武裝限制尚未確認，未套用隊伍";
@@ -426,6 +460,11 @@ static PHBattleMutationResult MutateProfile(BattleProvider *provider, uint64_t *
         }
         if (old.scriptSlot > 0 || old.providerToken || old.rebindToken || !PrepareProfile(loadout, &before, &profile, reason) ||
             !ProviderAvailable(provider, &before, reason)) return PHBattleMutationRejected;
+        if (!ReadProfileLevelContext(profile,before,slot,dungeonRules,entry,&levelContext) ||
+            (levelContext.dungeonType == 11 && old.level != 1)) {
+            if (reason) *reason = @"關卡等級規則無法確認；特殊等級僅支援首次入場、Lv.1 且場內經驗為零時套隊";
+            return PHBattleMutationRejected;
+        }
         for (ProviderLease &candidate : provider->leases) if (!candidate.active) { lease = &candidate; break; }
         parameter = FreeParameter(&before);
         if (!lease || parameter < 0) return PHBattleMutationRejected;
@@ -485,16 +524,19 @@ static PHBattleMutationResult MutateProfile(BattleProvider *provider, uint64_t *
                 PHReadU32(frame.header + PHSaveRVA + PHBattleAuditOffset, &audit) && !(audit & ~before.auditFlags);
             if (success && loadout) {
                 PHBattleDungeonMemberRules liveRules{};
+                ProfileLevelContext liveLevel{};
                 success = PHReadBattleDungeonMemberRules(after.identity.impl, liveRules) &&
-                    PHBattleSameDungeonMemberRules(&dungeonRules, &liveRules);
-                if (!success) failure = @"套用期間關卡武裝限制已改變或無法確認";
+                    PHBattleSameDungeonMemberRules(&dungeonRules, &liveRules) &&
+                    ReadProfileLevelContext(profile,after,slot,liveRules,entry,&liveLevel) &&
+                    liveLevel.dungeonType == levelContext.dungeonType && liveLevel.expectedLevel == levelContext.expectedLevel;
+                if (!success) failure = @"套用期間關卡等級或武裝限制已改變或無法確認";
             }
-            if (success && !(loadout ? ProfileMatchesMember(profile, after.members[slot], dungeonRules) :
+            if (success && !(loadout ? ProfileMatchesMember(profile, after.members[slot], dungeonRules,levelContext.expectedLevel) :
                  after.members[slot].level == original->level && after.members[slot].skillLevel == original->skillLevel &&
                  !std::memcmp(after.members[slot].extra, original->extra, sizeof(original->extra)) &&
                  !std::memcmp(after.members[slot].assist, original->assist, 7))) {
                 const PHBattleMember &m = after.members[slot];
-                failure = loadout ? ProfileMismatchDescription(profile,m,dungeonRules,slot) : [NSString stringWithFormat:
+                failure = loadout ? ProfileMismatchDescription(profile,m,dungeonRules,slot,levelContext) : [NSString stringWithFormat:
                     @"還原培養不符：Lv %u→%u、技能等級 %u→%u、加值／覺醒／潛覺 %@、武裝 %@",
                     original->level, m.level, original->skillLevel, m.skillLevel,
                     std::memcmp(m.extra, original->extra, sizeof(m.extra)) ? @"不同" : @"相同",

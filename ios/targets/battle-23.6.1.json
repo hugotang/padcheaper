@@ -99,7 +99,11 @@
     "PHBattleDungeonRulesOffset": "0x7c",
     "PHBattleDungeonRulePoolOffset": "0xc761b0",
     "PHBattleAwakeningStateOffset": "0xb466c",
-    "PHBattleHPControllerOffset": "0xb3590"
+    "PHBattleHPControllerOffset": "0xb3590",
+    "PHBattleDungeonTypeOffset": "0x24",
+    "PHBattleMemberExperienceOffset": "0xe8",
+    "PHBattleCatalogExperienceOffset": "0x48",
+    "PHBattleCatalogExperienceCurveOffset": "0x4c"
   },
   "guards": [
     {
@@ -381,6 +385,62 @@
       "length": 64,
       "bytes": "08e481526801a072276968f8c70000b4e8844039880018360820a052a88318b8bfe31838b9e37329ba0359f8a8e301d1e80300f960821391e6a30091e10315aa",
       "sha256": "9ec632c6fc7b61bc4d91eac00b87d0d047824c1f54abd3a14a2eff4724dbfe0e"
+    },
+    {
+      "name": "PHBattleSpecialLevelRuleGuardRVA",
+      "va": "0x1005f2dd4",
+      "rva": "0x5f2dd4",
+      "length": 64,
+      "bytes": "fd7bbfa9fd030091083840f909e481526901a072006969f81a30f1971f2c0071e0179f1afd7bc1a8c0035fd6eb2bb86de923016dfc6f02a9fa6703a9f85f04a9",
+      "sha256": "09591fb4ecc3f56d07ad72efbfada744b3328b551de68fd966d272dfb31d77bf"
+    },
+    {
+      "name": "PHBattleDungeonTypeGuardRVA",
+      "va": "0x10023ee54",
+      "rva": "0x23ee54",
+      "length": 64,
+      "bytes": "00484079c0035fd6087c40b9c8010034ff8300d1fd7b01a9fd430091bfc31fb8a21300d1c1058052e1fdff97a8c35fb81f00007100119f1afd7b41a9ff830091",
+      "sha256": "8bf360170ad3f9e36a496bae29343f6bde869a8b84f7b19477839f5d800169d0"
+    },
+    {
+      "name": "PHBattleSpecialLevelBranchGuardRVA",
+      "va": "0x1005a1d54",
+      "rva": "0x5a1d54",
+      "length": 64,
+      "bytes": "e00314aa1f440194c00a0034602204915f3dff97600a003508f09152e002088be10315aa3d38fe970880c6791f0500714b070054a8035ab81f8d0171c90d8052",
+      "sha256": "af5534bfa5da13fd24f87f4dbd1f966f8b018294143e0d93d4df57f14b7643c8"
+    },
+    {
+      "name": "PHBattleSpecialLevelRebuildGuardRVA",
+      "va": "0x1005a1e78",
+      "rva": "0x5a1e78",
+      "length": 64,
+      "bytes": "60a20391e029ff97e503002ae8a30091e80300f960821391e10315aa22008052e30318aae40319aae60317aa070080d2a186fb9768224a79a8031ab860a20191",
+      "sha256": "42fb8430fd7ae6715e9516381ac5521d69a4323997a4e7c91a49eeea18bb3ebe"
+    },
+    {
+      "name": "PHBattleMemberExperienceGuardRVA",
+      "va": "0x10056c5fc",
+      "rva": "0x56c5fc",
+      "length": 64,
+      "bytes": "090840b9083801d00a514ab948b300b00b694db9080040b96c518b52ec50ad7208010c4aac008052080588138c050071c1ffff544901094a29010b4a0a0440b9",
+      "sha256": "07c63ec7300d62101d03d520d6044ab49cf934c286da7c43ede18b549c822e50"
+    },
+    {
+      "name": "PHBattleExperienceLevelGuardRVA",
+      "va": "0x10048392c",
+      "rva": "0x48392c",
+      "length": 64,
+      "bytes": "fa67bba9f85f01a9f65702a9f44f03a9fd7b04a9fd030191f70306aaf50305aaf30303aaf60302aaf80301aaf40300aaa60b40f908008012bf0008ebb930889a",
+      "sha256": "a09a4ffe5ef8b711aedce89925dab3a23cfd9417b0ebfdbe1446ce06636f8f3a"
+    },
+    {
+      "name": "PHBattleExperienceThresholdGuardRVA",
+      "va": "0x1002b40cc",
+      "rva": "0x2b40cc",
+      "length": 64,
+      "bytes": "3f0800716a000054000080d2c0035fd63f900171c3010054080040f90881c6791f0500714b0100543fbc01718303005408a085522826a0722808081b09509352",
+      "sha256": "69dac0148f9d18a1bf5ac1796806d55fe8a859a18ad361fa068f500ee7137570"
     }
   ],
   "input": {

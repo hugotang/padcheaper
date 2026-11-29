@@ -1625,7 +1625,14 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         const bool firstSolution = options.stopAtFirstSolution && ordinary && options.goals.count && !attackPrefix;
         const unsigned comboUpper = context.variants > 1 && !ordinary ?
             size / std::max(context.minErase,context.minMatch) : inventory.comboUpper;
-        bool stableShapeRecovery = context.variants > 1 && context.shapeGoals > 1;
+        // A lone L can be trapped by phase-specific hints just like two shapes.
+        // Keep a stable-layout repair pass for either case; exact evaluation
+        // still requires every original goal in every spinner phase.
+        bool singleLRecovery = false;
+        for (unsigned g = 0; g < options.goals.count; ++g)
+            if (options.goals.items[g].kind == PHOrbGoalL && options.goals.items[g].count == 1)
+                singleLRecovery = ordinary && context.shapeGoals == 1;
+        bool stableShapeRecovery = context.variants > 1 && (context.shapeGoals > 1 || singleLRecovery);
         for (unsigned g = 0; g < options.goals.count; ++g)
             if (ShapeGoal(options.goals.items[g].kind) && !context.hasStableLayouts[g]) stableShapeRecovery = false;
         // Non-strict fixed attacks keep their full primary opportunity.
@@ -1855,9 +1862,17 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                 // out that repair again. This affects guidance only.
                 recovery.stableHints = true;
                 recovery.borderRepairWeight = 1;
+                if (singleLRecovery) {
+                    // One L has no competing shape to separate its edge.
+                    // Prefer clearing marked neighbours over filling another
+                    // tempting fragment that still merges in a spinner phase.
+                    recovery.alternateShapeHints = true;
+                    recovery.shapeDistanceWeight = 2;
+                    recovery.borderRepairWeight = 4;
+                }
             }
             const auto now = Clock::now();
-            // Stable spinner repair needs enough depth to finish both shapes.
+            // Stable spinner repair needs enough depth to finish its shapes.
             // Halving its remaining time can interrupt a solvable recovery,
             // then spend more work on shallower discarded frontiers. Let it
             // use the original deadline; completed unsuccessful passes still

@@ -102,6 +102,10 @@ typedef NS_ENUM(NSInteger, PHStageActionResult) {
 - (BOOL)startStageBattle:(const PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason;
 - (BOOL)startStageBattle:(const PHOrbSnapshot *)state frame:(PHBattleFrame)frame
     profile:(NSDictionary *)profile skillsOnly:(BOOL)skillsOnly reason:(NSString **)reason;
+- (BOOL)canResumeStageBattle:(const PHOrbSnapshot *)state frame:(PHBattleFrame)frame
+    profile:(NSDictionary *)profile skillsOnly:(BOOL)skillsOnly reason:(NSString **)reason;
+- (BOOL)resumeStageBattle:(const PHOrbSnapshot *)state frame:(PHBattleFrame)frame
+    profile:(NSDictionary *)profile skillsOnly:(BOOL)skillsOnly reason:(NSString **)reason;
 - (void)queueStop:(NSString *)reason;
 @end
 
@@ -112,6 +116,9 @@ typedef NS_ENUM(NSInteger, PHStageActionResult) {
 @property(nonatomic, readonly) BOOL inputStaged;
 - (void)configure:(NSDictionary *)config;
 - (void)start:(PHBattleFrame)frame time:(NSTimeInterval)time;
+// Explicit Auto/Start only. YES means a stopped battle request was handled,
+// including a refusal; callers must not fall through to a different strategy.
+- (BOOL)resume:(PHBattleFrame)frame time:(NSTimeInterval)time;
 - (void)stop:(NSString *)reason;
 - (void)beforeFrame:(PHBattleFrame)frame time:(NSTimeInterval)time;
 - (void)finishNativeFrame;

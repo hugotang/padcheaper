@@ -23,12 +23,20 @@ static inline PHOrbSoloRetryDecision PHOrbDecideSoloRetry(bool solo, bool assist
 // reaches full depth (2026-11-08 Himmel log: 400 ms per cell failed, the same
 // board solved in ~250 ms once a plan had the time). A solo board, whose move
 // timer starts only at the grab, reruns all cells once with the existing solo
-// retry budget when any attempt was cut by time; the retry searches baseline
-// inventories only, without the geometry reserve. Completed searches, cancelled
+// retry budget when any attempt was cut by time. Completed searches, cancelled
 // or multiplayer searches and an already extended budget never retry.
 static inline bool PHOrbShouldRetryMultiFishing(bool solo, bool cancelled, unsigned initialBudgetMS,
     bool solved, bool timeLimited) {
     return solo && !cancelled && !solved && timeLimited && initialBudgetMS < PHOrbSoloRetryMilliseconds;
+}
+
+// A required-take baseline keeps its full retry share (the Himmel regression).
+// A zero-take baseline does not repair inventory or geometry by itself: retain
+// interrupted layout alternatives instead of retrying only ordinary movement.
+// This is per spinner entry, so one entry cannot suppress another's plans.
+static inline bool PHOrbRetryFishingGeometry(unsigned minimumExchanges, unsigned geometryExpired,
+    unsigned geometrySkipped, bool geometryDeadline) {
+    return minimumExchanges == 0 && (geometryExpired || geometrySkipped || geometryDeadline);
 }
 
 // Keep a useful failed candidate for diagnostics, without treating it as an
