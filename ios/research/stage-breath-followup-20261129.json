@@ -2,9 +2,9 @@
   "schema": 1,
   "date": "2026-11-29",
   "version": "0.5.71-orbs",
-  "status": "source-reviewed-pending-build",
-  "compiled": false,
-  "test_suites_executed": false,
+  "status": "build-verified-delivered-device-pending",
+  "compiled": true,
+  "test_suites_executed": true,
   "device_tested": false,
   "target_id": "jp.gungho.pad-ios-23.6.1-107553",
   "evidence": [
@@ -269,7 +269,17 @@
   ],
   "diagnosis": "The fifth body cast is confirmed at wave4 -> wave4 with body6 still charge6. The Stage skills-only path incorrectly required every skill to advance exactly one wave and stopped before checking body6.",
   "source_change": "After a confirmed stable ordinary receipt, allow same-wave follow-up or exactly next-wave continuation. Release only group gating, preserve used slots/rules across skill-cleared waves and all turn/once clocks. Recheck native source/window on every attempt. No remaining native-ready unused body stops, with no orb fallback.",
-  "authored_pending_cases": [
+  "pending_verification": [
+    "Device Stage2-10 subquest5 B5 and Stage3-1 subquest5 B5 follow-up, native receipt and clear"
+  ],
+  "limitations": [
+    "User diagnostics are old-version stop evidence, not new-version verification.",
+    "The first diagnostic later observed a terminal state; no cause is inferred.",
+    "No native enemy action/HP prediction or cooldown mutation is introduced."
+  ],
+  "ci_dispatched": true,
+  "packaged": true,
+  "executed_passed_cases": [
     "Recorded four clears + same-wave fifth + sixth clear",
     "Same-wave exhaustion and cooldown-still-ready bounded to six distinct bodies",
     "Cross-wave cooldown-still-ready bounded to six distinct bodies",
@@ -278,13 +288,35 @@
     "Busy/board transition/transient window waits then follow-up",
     "Nonordinary or terminal battle stops without another cast"
   ],
-  "pending_verification": [
-    "Full exact-source CI including real OrbSession regressions and four GUI reports",
-    "Device Stage2-10 subquest5 B5 and Stage3-1 subquest5 B5 follow-up, native receipt and clear"
-  ],
-  "limitations": [
-    "User diagnostics are old-version stop evidence, not new-version verification.",
-    "The first diagnostic later observed a terminal state; no cause is inferred.",
-    "No native enemy action/HP prediction or cooldown mutation is introduced."
-  ]
+  "verification": {
+    "version": "0.5.71-orbs",
+    "commit": "0b02e23821b870a36f5040eef20f9c3b9e782d2b",
+    "ci": {
+      "number": 216,
+      "attempt": 1,
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46241968731",
+      "conclusion": "success",
+      "steps": {
+        "Set up job": "success",
+        "Checkout": "success",
+        "Show iOS SDK toolchain": "success",
+        "Validate target and run protocol tests": "success",
+        "Compile arm64 iPhoneOS dylib": "success",
+        "Record selected UI coverage": "success",
+        "Preserve Coral search acceptance results": "success",
+        "Verify editor save and mobile interactions": "success",
+        "Upload editor browser diagnostics": "success",
+        "Inspect Mach-O and signature": "success",
+        "Upload dylib and installation notes": "success",
+        "Verify floating GUI in iOS Simulator": "success",
+        "Upload GUI probe diagnostics": "success",
+        "Build summary": "success",
+        "Post Checkout": "success",
+        "Complete job": "success"
+      },
+      "logSHA256": "b39044cd1448029db74fd71d15c64cdcb7715041c7c7fbbf56d00e107be85cb3"
+    },
+    "receipt": "verification-0.5.71.json",
+    "device_verified": false
+  }
 }

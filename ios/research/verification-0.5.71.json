@@ -1,0 +1,548 @@
+{
+  "version": "0.5.71-orbs",
+  "checkedOn": "2026-11-29",
+  "status": "build-verified-delivered-device-pending",
+  "commit": "0b02e23821b870a36f5040eef20f9c3b9e782d2b",
+  "ci": {
+    "number": 216,
+    "attempt": 1,
+    "url": "https://github.com/hugotang/padcheaper/actions/runs/46241968731",
+    "conclusion": "success",
+    "steps": {
+      "Set up job": "success",
+      "Checkout": "success",
+      "Show iOS SDK toolchain": "success",
+      "Validate target and run protocol tests": "success",
+      "Compile arm64 iPhoneOS dylib": "success",
+      "Record selected UI coverage": "success",
+      "Preserve Coral search acceptance results": "success",
+      "Verify editor save and mobile interactions": "success",
+      "Upload editor browser diagnostics": "success",
+      "Inspect Mach-O and signature": "success",
+      "Upload dylib and installation notes": "success",
+      "Verify floating GUI in iOS Simulator": "success",
+      "Upload GUI probe diagnostics": "success",
+      "Build summary": "success",
+      "Post Checkout": "success",
+      "Complete job": "success"
+    },
+    "logSHA256": "b39044cd1448029db74fd71d15c64cdcb7715041c7c7fbbf56d00e107be85cb3"
+  },
+  "buildVerified": true,
+  "testSuitesExecuted": true,
+  "delivered": true,
+  "deviceVerified": false,
+  "uiCoverage": {
+    "selected": "full",
+    "stageControls": "passed",
+    "fullGUIMatrix": "passed",
+    "editorBrowser": "passed",
+    "intentionallySkippedSteps": [],
+    "reason": "New floating Stage shortcut, shared compact panel, read-only preview and settings-return route require browser and four native GUI launches."
+  },
+  "verifiedArtifacts": [
+    {
+      "name": "PADCheaper-iOS-arm64-216",
+      "id": 15302948341,
+      "createdAt": "2026-11-29T08:44:56Z",
+      "archiveSHA256": "f1fe3f68f3f61896a771eeac40c15feaa924d2ce733c9e8479de269cb1c474da",
+      "files": 362,
+      "attempt": 1
+    },
+    {
+      "name": "PADCheaper-Coral-acceptance-216",
+      "id": 15303355958,
+      "createdAt": "2026-11-29T08:44:12Z",
+      "archiveSHA256": "931745e2a34d1a8ce234245fd0cc6d9a9ca2e285e60dc80a2a130303bcd7796a",
+      "files": 4,
+      "attempt": 1
+    },
+    {
+      "name": "PADCheaper-GUI-probe-216",
+      "id": 15303128095,
+      "createdAt": "2026-11-29T08:56:40Z",
+      "archiveSHA256": "5a801bc359ef3e580cc3a8ffc5d4559b9f5654506554414579ce7fc2831004ac",
+      "files": 109,
+      "attempt": 1
+    },
+    {
+      "name": "PADCheaper-Editor-browser-216",
+      "id": 15303670531,
+      "createdAt": "2026-11-29T08:44:52Z",
+      "archiveSHA256": "459361372e28b5c24c025a2c5edacfe544f303b728fdc831eb79fca24ad046cc",
+      "files": 18,
+      "attempt": 1
+    }
+  ],
+  "artifact": {
+    "path": "E:\\padcheaper\\build\\verify-0.5.71\\ci216\\artifact",
+    "sha256": "13045655dc260ea3c3158ee471539882fb6fb75e02cb3000bf40e0f0d675b28f",
+    "sizeBytes": 12580640,
+    "architecture": "arm64",
+    "platform": "iPhoneOS",
+    "minimumIOS": "15.0",
+    "signatureVerifiedByCI": true
+  },
+  "stageProgression": {
+    "sessionTestsPassed": true,
+    "nativeMemoryTestsPassed": true,
+    "realOrbSessionBridgePassed": true,
+    "battleEntryReceiptTestsPassed": true,
+    "focusedGUIControls": "passed",
+    "singlePlayerOnly": true,
+    "saleNativeAndSessionPassed": true,
+    "teamMappingAndCancellationPassed": true,
+    "lightOpeningReceiptPassed": true,
+    "previewReadOnlyTestsPassed": true,
+    "materialPreservationTestsPassed": true,
+    "delayLatentLoadoutsPassed": true,
+    "breathFollowupTestsPassed": true,
+    "scope": "Single-player Stage quick panel and fresh preflight, result-material preservation, r2 delay-resistance loadouts and bounded same-floor breath follow-up",
+    "breathFollowupCases": [
+      {
+        "case": 0,
+        "expectedCasts": 6,
+        "actualCasts": 6,
+        "order": "matched"
+      },
+      {
+        "case": 1,
+        "expectedCasts": 5,
+        "actualCasts": 5,
+        "order": "matched"
+      },
+      {
+        "case": 2,
+        "expectedCasts": 5,
+        "actualCasts": 5,
+        "order": "matched"
+      },
+      {
+        "case": 3,
+        "expectedCasts": 5,
+        "actualCasts": 5,
+        "order": "matched"
+      },
+      {
+        "case": 4,
+        "expectedCasts": 5,
+        "actualCasts": 5,
+        "order": "matched"
+      },
+      {
+        "case": 5,
+        "expectedCasts": 5,
+        "actualCasts": 5,
+        "order": "matched"
+      },
+      {
+        "case": 6,
+        "expectedCasts": 5,
+        "actualCasts": 5,
+        "order": "matched"
+      },
+      {
+        "case": 7,
+        "expectedCasts": 6,
+        "actualCasts": 6,
+        "order": "matched"
+      },
+      {
+        "case": 8,
+        "expectedCasts": 6,
+        "actualCasts": 6,
+        "order": "matched"
+      },
+      {
+        "case": 9,
+        "expectedCasts": 6,
+        "actualCasts": 6,
+        "order": "matched"
+      },
+      {
+        "case": 10,
+        "expectedCasts": 5,
+        "actualCasts": 5,
+        "order": "matched"
+      },
+      {
+        "case": 11,
+        "expectedCasts": 5,
+        "actualCasts": 5,
+        "order": "matched"
+      },
+      {
+        "case": 12,
+        "expectedCasts": 5,
+        "actualCasts": 5,
+        "order": "matched"
+      },
+      {
+        "case": 13,
+        "expectedCasts": 5,
+        "actualCasts": 5,
+        "order": "matched"
+      },
+      {
+        "case": 14,
+        "expectedCasts": 5,
+        "actualCasts": 5,
+        "order": "matched"
+      },
+      {
+        "case": 15,
+        "expectedCasts": 5,
+        "actualCasts": 5,
+        "order": "matched"
+      }
+    ],
+    "deviceAcceptancePassed": false
+  },
+  "guiReports": {
+    "overlay-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full",
+      "dylibVersion": "0.5.71-orbs",
+      "loaded": true,
+      "overlayVisible": true
+    },
+    "overlay-restart-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full",
+      "dylibVersion": "0.5.71-orbs",
+      "loaded": true,
+      "overlayVisible": true
+    },
+    "legacy-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full",
+      "dylibVersion": "0.5.71-orbs",
+      "loaded": true,
+      "overlayVisible": true
+    },
+    "legacy-restart-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full",
+      "dylibVersion": "0.5.71-orbs",
+      "loaded": true,
+      "overlayVisible": true
+    }
+  },
+  "historicalCoralOracles": {
+    "macOS-CI": {
+      "B4": {
+        "floor": 4,
+        "routes": 24,
+        "phases": 144,
+        "passed": true,
+        "scope": "legal paths and exact first-removal groups; no damage or native timing",
+        "sha256": "5fedc594ea34caa427c62759561165319be1bb6f8a3a0d5c17f32a4e978e12fd"
+      },
+      "B5": {
+        "floor": 5,
+        "routes": 24,
+        "phases": 144,
+        "passed": true,
+        "scope": "legal paths and exact first-removal groups; no damage or native timing",
+        "sha256": "326e88100cc45416aace5e1362768eaf86dd0b61db1b420869da0a2cf2d23579"
+      }
+    }
+  },
+  "localTests": {
+    "tests": [
+      {
+        "command": "python ios/tests/release_metadata_tests.py",
+        "tests": 7,
+        "exitCode": 0,
+        "scope": "metadata fixtures only"
+      },
+      {
+        "command": "python ios/tests/package_coverage_tests.py",
+        "tests": 3,
+        "exitCode": 0,
+        "scope": "required gate coverage"
+      },
+      {
+        "command": "gcc -std=c11 -Wall -Wextra -Werror -Iios/src ios/src/PHInputModel.c ios/tests/input_model_tests.c -o build/verify-0.5.71/input-model-tests.exe && input-model-tests.exe",
+        "exitCode": 0,
+        "scope": "native input decoding and quiet-state contract; not OrbSession continuation",
+        "result": "Input model tests: passed",
+        "sourceCommit": "0b02e23821b870a36f5040eef20f9c3b9e782d2b",
+        "inputs": {
+          "ios/src/PHInputModel.c": "6ba0977a59760da8da1395c07482a1983ebd1b7983a31f94753ddc6cefae794c",
+          "ios/src/PHInputModel.h": "135c80358f0fc08e55153405575d788536c6add0eca6cd84df94b23f572e777b",
+          "ios/tests/input_model_tests.c": "dbadd7fdea613cab872d4a3069b69387d1089870ceb3664e11cf4c5d6307b0a8"
+        }
+      }
+    ],
+    "staticChecks": "static-results.json",
+    "sourceCommit": "0b02e23821b870a36f5040eef20f9c3b9e782d2b",
+    "metadataCheckSource": "b258e03ebdd0db73599ea473f516a889d1c3d175",
+    "portableWindowsSuites": "not rerun; full macOS suites required",
+    "deviceVerified": false,
+    "testInputs": {
+      "ios/release.json": "1afa4d4a6c100fb06983f0da42ebbcc87dc22ecd5160694918728d74e8d602f3",
+      "ios/tests/release_metadata_tests.py": "e357d33789d64a32a729cbe08b15bbf067c5066f24c7e3fae178d9239f61d4b5",
+      "ios/tools/release_metadata.py": "db97d0fc30c7f97c16390d0ab3f2ba3f07fceff9fd6e73d919d6ede3b7039292",
+      "ios/tests/package_coverage_tests.py": "03620ae4ac5526a62cfa7f91d34e70526d94f22c1f34072a74c22d0dbf513209",
+      "ios/tools/package_delivery.py": "c442de63a2ace5278194b57261131c39237324da12a9a75cde42817774bc7e08"
+    },
+    "unchangedLocalTestInputs": {
+      "verifiedAgainst": "b258e03ebdd0db73599ea473f516a889d1c3d175",
+      "current": "0b02e23821b870a36f5040eef20f9c3b9e782d2b",
+      "files": [
+        "ios/release.json",
+        "ios/tests/release_metadata_tests.py",
+        "ios/tools/release_metadata.py",
+        "ios/tests/package_coverage_tests.py",
+        "ios/tools/package_delivery.py"
+      ],
+      "note": "Metadata/package tests executed after the breath manifest update. Later commits change only GUI alignment and the active-touch test fixture/diagnostics plus development records. Exact tested metadata/package input hashes match."
+    }
+  },
+  "earlierFailedCI": [
+    {
+      "number": 212,
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46233475710",
+      "attempt": 1,
+      "commit": "297a6fc429f59447127ea2a668542d6f13430e25",
+      "conclusion": "failure",
+      "log": "ci212-attempt1-failed.log",
+      "artifacts": 4
+    },
+    {
+      "number": 213,
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46236484167",
+      "attempt": 1,
+      "commit": "0304ee398fc61324d0dab42d766188dd86a8d5db",
+      "conclusion": "failure",
+      "log": "ci213-attempt1-failed.log",
+      "artifacts": 2
+    },
+    {
+      "number": 214,
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46238543006",
+      "attempt": 1,
+      "commit": "0304ee398fc61324d0dab42d766188dd86a8d5db",
+      "conclusion": "failure",
+      "log": "ci214-attempt1-failed.log",
+      "artifacts": 4
+    },
+    {
+      "number": 215,
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46241112619",
+      "attempt": 1,
+      "commit": "7a1b3050f3501770c44d45e5f96ef4be6e37b0a2",
+      "conclusion": "failure",
+      "log": "ci215-attempt1-failed.log",
+      "artifacts": 2
+    }
+  ],
+  "supersededCI": [],
+  "buildFindings": [
+    {
+      "run": 212,
+      "attempt": 1,
+      "source": "297a6fc429f59447127ea2a668542d6f13430e25",
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46233475710",
+      "result": "Full non-UI, sanitizer, arm64 build/signature and browser checks passed; first scene GUI failed. No release delivered.",
+      "corrections_pending_verification": [
+        "Stage UISwitch targets check native intrinsic size and 44pt row, clipping and actual hit ownership, with geometry evidence instead of an assumed 31pt height",
+        "8P GUI resume probe yields through asynchronous bounded steps so main-queue solver completion can execute after the Stage callback; retains all skill/stop/resume assertions and state diagnostics",
+        "Floating Auto/Stop uses a custom button without system title crossfades, with immediate title visibility assertions"
+      ],
+      "evidence": "Original failure log and four digest-verified artifact ZIPs retained in build/verify-0.5.71",
+      "full_ci_retest": {
+        "number": 216,
+        "url": "https://github.com/hugotang/padcheaper/actions/runs/46241968731",
+        "attempt": 1,
+        "conclusion": "success",
+        "commit": "0b02e23821b870a36f5040eef20f9c3b9e782d2b"
+      }
+    },
+    {
+      "run": 213,
+      "attempt": 1,
+      "source": "0304ee398fc61324d0dab42d766188dd86a8d5db",
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46236484167",
+      "classification": "timing-sensitive B4 ordinary-search acceptance",
+      "result": "23/24; fixture0.5.59 turn12 budget800 trial0 reached804ms and only five four-colors at1049001 evaluated. Same-fixture800ms trials1/2 passed at785/703ms; all2000ms trials passed. All Stage/native/Session and sanitizer suites passed. No dylib built, no GUI run.",
+      "source_comparison": "Solver, models, test inputs and800ms acceptance unchanged from CI212, which passed24/24.",
+      "followup": "One complete manual run with identical source, budgets and gates; retain this failure as evidence.",
+      "full_ci_retest": {
+        "number": 216,
+        "url": "https://github.com/hugotang/padcheaper/actions/runs/46241968731",
+        "attempt": 1,
+        "conclusion": "success",
+        "commit": "0b02e23821b870a36f5040eef20f9c3b9e782d2b"
+      }
+    },
+    {
+      "run": 214,
+      "attempt": 1,
+      "source": "0304ee398fc61324d0dab42d766188dd86a8d5db",
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46238543006",
+      "classification": "Native UISwitch frame versus Auto Layout alignment rectangle in GUI assertion",
+      "result": "Full non-UI, B4/B5, iPhoneOS/signature and browser passed. First scene GUI failed only two Stage switch size assertions. No restart/legacy coverage and no delivery.",
+      "evidence": {
+        "reportSHA256": "b56dc20cd8f0f35ef62cdb13162eed48c2854b6faef1a90aad5c28be6e58ee67",
+        "switches": [
+          {
+            "sizeOK": false,
+            "row": "{{32, 372.33333333333331}, {329, 44}}",
+            "hit": "_UILiquidLensView",
+            "frame": "{{300, 380.33333333333331}, {63, 28}}",
+            "intrinsic": "{61, 28}",
+            "ownsHit": true,
+            "unclipped": true,
+            "control": "padcheaper.orbsStageAutoTeams"
+          },
+          {
+            "sizeOK": false,
+            "row": "{{32, 470}, {329, 44}}",
+            "hit": "_UILiquidLensView",
+            "frame": "{{300, 478}, {63, 28}}",
+            "intrinsic": "{61, 28}",
+            "ownsHit": true,
+            "unclipped": true,
+            "control": "padcheaper.orbsStageSellDrops"
+          }
+        ],
+        "eightResume": {
+          "started": {
+            "engine": {
+              "armed": true,
+              "progressReads": 0,
+              "inputCalls": 0,
+              "phase": 22,
+              "skills": 1
+            },
+            "phase": "eightSkillWaiting",
+            "automatic": true,
+            "button": {
+              "animations": [],
+              "label": "停止",
+              "title": "停止",
+              "enabled": true,
+              "frame": "{{15, 13.666666666666664}, {28, 17}}",
+              "alpha": 1
+            },
+            "eightSkillPending": true,
+            "progress": {
+              "resumes": 0,
+              "skillAcknowledged": false,
+              "skillPending": true
+            }
+          },
+          "paused": {
+            "engine": {
+              "armed": false,
+              "progressReads": 1,
+              "inputCalls": 0,
+              "phase": 2,
+              "skills": 1
+            },
+            "phase": "stopped",
+            "automatic": false,
+            "button": {
+              "animations": [],
+              "label": "自動",
+              "title": "自動",
+              "enabled": true,
+              "frame": "{{15, 13.666666666666664}, {28, 17}}",
+              "alpha": 1
+            },
+            "eightSkillPending": true,
+            "progress": {
+              "resumes": 0,
+              "skillAcknowledged": true,
+              "skillPending": true
+            }
+          },
+          "resumed": {
+            "engine": {
+              "armed": true,
+              "progressReads": 1,
+              "inputCalls": 0,
+              "phase": 2,
+              "skills": 1
+            },
+            "phase": "autoWaiting",
+            "automatic": true,
+            "button": {
+              "animations": [],
+              "label": "停止",
+              "title": "停止",
+              "enabled": true,
+              "frame": "{{15, 13.666666666666664}, {28, 17}}",
+              "alpha": 1
+            },
+            "eightSkillPending": false,
+            "progress": {
+              "resumes": 1,
+              "skillAcknowledged": true,
+              "skillPending": false
+            }
+          }
+        }
+      },
+      "followup": "Use UIView alignmentRectForFrame for row containment; retain real-frame window containment, all ancestor clipping, intrinsic-size minimum, 44pt row and actual hit ownership. Final full CI must include this correction and Stage breath follow-up.",
+      "full_ci_retest": {
+        "number": 216,
+        "url": "https://github.com/hugotang/padcheaper/actions/runs/46241968731",
+        "attempt": 1,
+        "conclusion": "success",
+        "commit": "0b02e23821b870a36f5040eef20f9c3b9e782d2b"
+      }
+    },
+    {
+      "run": 215,
+      "attempt": 1,
+      "source": "7a1b3050f3501770c44d45e5f96ef4be6e37b0a2",
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46241112619",
+      "classification": "Incomplete active-touch fixture in the new Stage B5 continuation cases",
+      "result": "One new expected skill-order assertion failed. Remaining full OrbSession suite, dylib and GUI did not run. Failed source is not accepted.",
+      "evidence": {
+        "logSHA256": "546c8ad3171e433345803735decc3e9811a3cea91d3a6b0a4d7433474a6749f5",
+        "failure": "build\tValidate target and run protocol tests\t2026-11-29T08:15:39.7258560Z FAIL: sixth breath requires a confirmed fifth receipt and fresh valid native source/window"
+      },
+      "source_review": "The manual-touch fixture set rawFlags=1 with rawActiveMask=0. PHInputDecode marks rawActiveMask for began/held inputs; PHInputIsQuiet checks active masks. The fixture was inconsistent with a native live touch.",
+      "followup": "Set rawFlags and rawActiveMask together; preserve product input gates and all expected cast counts. Emit scenario id, expected/actual casts, exact-order result and stop message for all16 cases. Rerun full CI.",
+      "full_ci_retest": {
+        "number": 216,
+        "url": "https://github.com/hugotang/padcheaper/actions/runs/46241968731",
+        "attempt": 1,
+        "conclusion": "success",
+        "commit": "0b02e23821b870a36f5040eef20f9c3b9e782d2b"
+      }
+    }
+  ],
+  "pendingVerification": [
+    "Device Stage2-10 and Stage3-1 subquest5 B5 sixth-skill follow-up and clear",
+    "Device mixed ordinary/material and all-material result sales, native receipts and Next/Clear refresh",
+    "Device Stage2-3 second subquest B3 delay resistance, 4-2-5 light-L entry, badge and native skill charge",
+    "Device native entry restrictions, helpers, Stop during pending entry/sale and interrupted app lifecycle",
+    "Device skill effects, cooldown/haste, spinner timing, damage, healing, survival and full clear"
+  ],
+  "limitations": [
+    "Synthetic Session/native memory fixtures and simulator GUI do not establish successful phone gameplay.",
+    "GUI persistence acknowledgements use the real controller with a fixture snapshot; configuration serialization is tested separately.",
+    "Native entry restrictions still apply; actual opening can reject after native stamina consumption."
+  ],
+  "delivery": {
+    "directory": "E:\\ipa\\PADCheaper-0.5.71-orbs",
+    "zip": "E:\\ipa\\PADCheaper-0.5.71-orbs.zip",
+    "zipSHA256": "187b0e93d5e8374f015090b377a9d84e635ba2c79d680f38cd1e11f9106ab815",
+    "packageFileHashesVerified": 521,
+    "zipEntriesVerified": 522,
+    "relativeLinksChecked": 34
+  }
+}

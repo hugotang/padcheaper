@@ -1,11 +1,11 @@
 # PADCheaper iOS 版本紀錄
 
-## 0.5.71-orbs（2026-11-29，編譯測試中）
+## 0.5.71-orbs（2026-11-29，完整 CI 通過並交付）
 
 - 浮動推進入口、固定開始／停止、即時範圍與缺少條件、設定返回；舊頁共用同一面板。
 - 本場出售保留進化素材及可堆疊怪物；內建Stage r2隊伍補六個技能延遲耐性。
 - 固定傷害一技未清層時，在原生使用記錄與演出完成後接下一格已就緒技能；每格限一次，無剩餘技能或狀態不符停止。
-- 本輪完整非UI、sanitizer、iPhoneOS、瀏覽器與四輪GUI待驗；手機未驗。見 [版本說明](docs/release-0.5.71.md)。
+- [CI 216](https://github.com/hugotang/padcheaper/actions/runs/46241968731) 完整非UI、sanitizer、iPhoneOS、瀏覽器及四輪GUI通過並交付；手機未驗。見 [版本說明](docs/release-0.5.71.md)。
 
 ## 0.5.70-orbs（2026-11-29，非 UI CI 通過並交付）
 
