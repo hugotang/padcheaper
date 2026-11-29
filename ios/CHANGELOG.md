@@ -1,11 +1,11 @@
 # PADCheaper iOS 版本紀錄
 
-## 0.5.73-orbs（2026-11-29，編譯測試中）
+## 0.5.73-orbs（2026-11-29，選定範圍 CI 通過並交付）
 
 - 停止後手動過層，可明確Auto／接續本場推進，保留開場、輪替、出售及推進範圍。
 - 改善雙轉轉單一光L的穩定布局修復，保留原搜尋限額；零缺珠重試保留未完成布局方案。
 - 特殊等級首次入場以原生type11／Lv.1／零EXP核對有效等級，保留其他嚴格欄位、整隊預檢及回復。
-- 完整非UI、sanitizer、iPhoneOS與Stage專項UI待本輪結果；瀏覽器／完整GUI略過，手機待驗。見 [版本說明](docs/release-0.5.73.md)。
+- [CI 219](https://github.com/hugotang/padcheaper/actions/runs/46266922646)完整非UI、sanitizer、iPhoneOS與Stage專項UI通過並交付；瀏覽器／完整GUI略過，手機待驗。見 [版本說明](docs/release-0.5.73.md)。
 
 ## 0.5.72-orbs（2026-11-29，非 UI CI 通過並交付）
 

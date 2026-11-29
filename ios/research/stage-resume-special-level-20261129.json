@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "date": "2026-11-29",
-  "status": "source-changed-pending-build-test",
+  "status": "build-verified-delivered-device-pending",
   "base_version": "0.5.72-orbs",
   "base_commit": "95588f55193dbebd70e3febbbc8a0e8efe64ce9a",
   "device_verified": false,
-  "test_suites_executed": false,
-  "build_dispatched": false,
+  "test_suites_executed": true,
+  "build_dispatched": true,
   "attachments": [
     {
       "id": "7bc390d2-bcdf-4c3f-a9be-138c8e5227a3",
@@ -240,25 +240,15 @@
       }
     ]
   },
-  "authored_pending_tests": [
-    "battle_special_level_tests.inc: special entry, zero EXP, cap preserved, cultivation/assist rejection, rollback, ordinary strict levels, unreadable rules/EXP, protected-copy disagreement, changed rules/EXP, catalog threshold, guard mismatch, manual rejection and whole-team preflight",
-    "orb_stage_resume_session_tests.inc: real opening/supply receipts, common settings reload, observed manual resolve, next-floor rotation, repeated stop, entry/account/source/input/profile/receipt/wave rejection and fresh-read race",
-    "stage_resume_session_tests.inc: explicit Auto/Start, no implicit rearm or entry/team transaction, scope/config/deck/input refusal, retained sale preference/material preservation, results, fresh Clear and next entry",
-    "orb_stage_spinner_tests.inc: exact recorded board and Balanced budget, independent six-phase native shape/cascade replay, original failed path, unmatchable, erase rule, extra Combo and cancellation",
-    "orb_search_attempt_session_tests.inc: zero-shortage geometry retry and required-take baseline preservation",
-    "stage_panel_probe.inc: resume/start label, existing action and pinned button hit target"
-  ],
   "pending": [
-    "Run solver and session/native suites, including existing required-take, multi-shape and rollback regressions",
-    "ASan/UBSan and iPhoneOS arm64 compile/signature",
-    "Stage UI probe; select ui_tests=stage or full because the button label changed",
     "Device Stage 5-4-2 spinner route, stop/manual-floor-clear/explicit Auto resume, then original results/sale/Clear/progression",
     "Device Stage 5-5-6 fresh entry native type/EXP and Lv.1 team verification, native SB and opening readiness"
   ],
   "limitations": [
-    "No solver, test suite, CI, package or device run in this source batch. Existing 0.5.72 binaries do not contain these changes.",
-    "Native analysis and syntax checks do not establish that the recorded board solves or that the device can resume or clear this stage.",
-    "Earlier Stage 5-2-5 B4 absorb-skill CD2/3 gap is outside this batch and remains unresolved."
+    "Synthetic Session/native memory and solver fixtures do not establish successful phone gameplay.",
+    "Stage5-2-5 B4 absorb counter can still stop at charge2/CD3. This release does not fix that cooldown gap.",
+    "Special-level support requires a verified fresh zero-EXP entry. Original log did not record dungeon type/EXP; device verification remains required.",
+    "Browser and full GUI matrix intentionally skipped; only selected Stage UI passed."
   ],
   "static_checks": {
     "cpp_syntax_only_translation_units": 6,
@@ -282,10 +272,37 @@
   "build_milestone": {
     "version": "0.5.73-orbs",
     "authorization": "編譯測試",
-    "status": "verification-in-progress",
+    "status": "delivered-device-pending",
     "ui_scope": "stage",
     "device_verified": false,
-    "local_portable_tests": "passed"
+    "local_portable_tests": "passed",
+    "source_commit": "e8dbfc131e170d4f0365d2b1314e83dfabd00306",
+    "ci": {
+      "number": 219,
+      "attempt": 1,
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46266922646",
+      "conclusion": "success",
+      "steps": {
+        "Set up job": "success",
+        "Checkout": "success",
+        "Show iOS SDK toolchain": "success",
+        "Validate target and run protocol tests": "success",
+        "Compile arm64 iPhoneOS dylib": "success",
+        "Record selected UI coverage": "success",
+        "Preserve Coral search acceptance results": "success",
+        "Verify editor save and mobile interactions": "skipped",
+        "Upload editor browser diagnostics": "skipped",
+        "Inspect Mach-O and signature": "success",
+        "Upload dylib and installation notes": "success",
+        "Verify floating GUI in iOS Simulator": "success",
+        "Upload GUI probe diagnostics": "success",
+        "Build summary": "success",
+        "Post Checkout": "success",
+        "Complete job": "success"
+      },
+      "logSHA256": "aaed0de09af4ae2bf64b51b661a956e714e9d22f03e6b6ede7f0dc640036821f"
+    },
+    "verification": "verification-0.5.73.json"
   },
   "build_findings": [
     {
@@ -294,7 +311,14 @@
       "initial_result": "Recorded double-spinner board still failed with 0/1 L in164ms at original Balanced limits.",
       "fix": "Single L stable recovery raises marked-border repair weight from1 to4; supply-distance2, original primary pass, deadline, beam, steps and exact evaluation unchanged.",
       "initial_failure_log_sha256": "a93143d1f02fd95a7e87795189f4165af0dfe3dbb7aaf18a331ccef24f5a0af7",
-      "retest": "Full Windows portable suite passed; recorded board solved in145ms,32steps,2passes,independent6-phase replay passed. macOS/native/UI pending."
+      "retest": "Full Windows portable suite passed; recorded board solved in145ms,32steps,2passes,independent6-phase replay passed. macOS/native/UI pending.",
+      "full_ci_retest": {
+        "number": 219,
+        "url": "https://github.com/hugotang/padcheaper/actions/runs/46266922646",
+        "attempt": 1,
+        "conclusion": "success",
+        "commit": "e8dbfc131e170d4f0365d2b1314e83dfabd00306"
+      }
     },
     {
       "kind": "invalid-test-fixture",
@@ -309,7 +333,33 @@
         "dylib build",
         "Stage UI"
       ],
-      "retest": "pending full CI"
+      "retest": "pending full CI",
+      "full_ci_retest": {
+        "number": 219,
+        "url": "https://github.com/hugotang/padcheaper/actions/runs/46266922646",
+        "attempt": 1,
+        "conclusion": "success",
+        "commit": "e8dbfc131e170d4f0365d2b1314e83dfabd00306"
+      }
     }
-  ]
+  ],
+  "compiled": true,
+  "packaged": true,
+  "test_sources_previously_unexecuted": [
+    "battle_special_level_tests.inc: special entry, zero EXP, cap preserved, cultivation/assist rejection, rollback, ordinary strict levels, unreadable rules/EXP, protected-copy disagreement, changed rules/EXP, catalog threshold, guard mismatch, manual rejection and whole-team preflight",
+    "orb_stage_resume_session_tests.inc: real opening/supply receipts, common settings reload, observed manual resolve, next-floor rotation, repeated stop, entry/account/source/input/profile/receipt/wave rejection and fresh-read race",
+    "stage_resume_session_tests.inc: explicit Auto/Start, no implicit rearm or entry/team transaction, scope/config/deck/input refusal, retained sale preference/material preservation, results, fresh Clear and next entry",
+    "orb_stage_spinner_tests.inc: exact recorded board and Balanced budget, independent six-phase native shape/cascade replay, original failed path, unmatchable, erase rule, extra Combo and cancellation",
+    "orb_search_attempt_session_tests.inc: zero-shortage geometry retry and required-take baseline preservation",
+    "stage_panel_probe.inc: resume/start label, existing action and pinned button hit target"
+  ],
+  "execution_evidence": {
+    "ci": 219,
+    "attempt": 1,
+    "source_commit": "e8dbfc131e170d4f0365d2b1314e83dfabd00306",
+    "all_new_suites_executed": true,
+    "test_markers_verified": true,
+    "stage_ui_passed": true,
+    "device_tested": false
+  }
 }

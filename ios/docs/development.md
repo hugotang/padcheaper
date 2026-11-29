@@ -1,5 +1,14 @@
 # 分批開發與待驗證清單
 
+## 2026-11-29 0.5.73：手動過層續跑、雙轉轉光 L 與特殊等級入場，編譯測試及交付完成
+
+- [CI 219](https://github.com/hugotang/padcheaper/actions/runs/46266922646)、attempt 1在`e8dbfc131e170d4f0365d2b1314e83dfabd00306`通過完整非UI原生／Session、求解器、ASan/UBSan、iPhoneOS arm64編譯及簽章、Stage專項模擬器UI。瀏覽器與完整四輪GUI矩陣按`ui_tests=stage`略過，不列為通過。
+- 16項真OrbSession續跑案例、12項外層Stage案例、20項特殊等級入場案例及面板標籤／按鈕命中已執行。涵蓋開場收據、手動回合、輪替保留、明確續跑、身分／來源拒絕、出售設定／素材保留、結算／Clear／下一關、整隊預檢及失敗回復。詳細結果與本輪失敗保留見 [驗證收據](../research/verification-0.5.73.json)。
+- 首次Windows求解器回歸發現單一L修復仍失敗；提高單一L修復對會合併的已標記邊珠的分離權重，保留原限額及其他策略。修正後完整Windows可攜套件通過，附件盤面145ms／32交換／兩輪搜尋、六色相L及Combo獨立重播通過；macOS同盤及完整回歸亦通過。Windows的solve smoke未使用sanitizer，ASan/UBSan由macOSCI執行。
+- Windows及macOS各自Coral B4／B5各24/24、合計48路線／288色相獨立重播通過。42個Battle guards及6個原生完整函式hash的既有來源證據保留。版本資料7項及打包coverage3項通過；來源、attempt、artifact時間與GitHub ZIP digest一致。
+- 已交付`E:\ipa\PADCheaper-0.5.73-orbs`及ZIP，核對400項檔案雜湊、401項ZIP內容及43個目前文件連結。0.5.72交付完整保留。
+- **手機尚未驗證：** Stop→手動過層→Auto／接續→原結算出售／素材保留→Clear／下一關、Stage5-5-6原生type11／EXP0／Lv.1／SB／開場，以及雙轉轉光L時序。舊log沒有特殊等級type／EXP；Stage5-2-5 B4解吸收充能2／CD3空檔仍未修復。測試不證明手機技能、傷害、生存或全關卡通關。
+
 ## 2026-11-29 0.5.73：手動過層續跑、雙轉轉光 L 與特殊等級入場，編譯測試中
 
 - [CI218](https://github.com/hugotang/padcheaper/actions/runs/46266021814)／attempt1在`c895ce4`通過Stage原生／外層Session、完整求解器與sanitizer，真OrbSession新增案例的設定重載斷言失敗：fixture漏給必填`quality`與`goals`，canonicalizer正確拒絕無效設定。改用完整一般設定，保留實際重載、手動回合、技能輪替及所有拒絕斷言；產品邏輯未為此放寬。原始log及artifact保留；後續原生Battle、dylib與UI尚未執行，需新來源完整重跑。

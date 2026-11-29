@@ -1,6 +1,6 @@
 # PADCheaper 0.5.73-orbs
 
-日服 PAD 23.6.1／107553、arm64、最低 iOS 15.0。本批依「編譯測試」執行完整非UI回歸、sanitizer、iPhoneOS編譯／簽章及Stage專項UI。瀏覽器與完整四輪GUI不在本次選定範圍；完成狀態見 [開發紀錄](development.md)。手機尚未驗證。
+日服 PAD 23.6.1／107553、arm64、最低iOS15.0。[CI 219](https://github.com/hugotang/padcheaper/actions/runs/46266922646)、attempt 1已通過完整非UI、sanitizer、iPhoneOS編譯／簽章及Stage專項UI並交付，來源`e8dbfc131e170d4f0365d2b1314e83dfabd00306`。瀏覽器與完整GUI矩陣略過，手機尚未驗證。見 [驗證收據](../research/verification-0.5.73.json)與 [開發紀錄](development.md)。
 
 使用「按 Stage 自動選隊」途中停止後，可手動解決該層；同一場下一層穩定後，按浮動Auto或推進面板的「接續本場推進」。接回原推進範圍、出售設定、完成計數、已確認開場與技能輪替，通關後繼續結算及下一關。停止不自行重啟；換場、改設定、隊員來源或輸入身分不符、開場未確認時會拒絕續跑。
 
