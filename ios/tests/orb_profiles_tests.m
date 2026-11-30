@@ -78,6 +78,12 @@ static void BundledDataCompatibilityTests(void) {
 #include "orb_fixed_profiles_tests.inc"
 int main(void) {
     @autoreleasepool {
+        NSMutableDictionary *preferences = [PHOrbDefaultProfiles() mutableCopy];
+        Check(PHOrbProfilesValid(preferences) && ![preferences[@"onceFollowsTemplate"] boolValue],"legacy one-shot defaults to panel goals");
+        preferences[@"onceFollowsTemplate"] = @YES;
+        Check(PHOrbProfilesValid(preferences),"one-shot template selection accepts a real boolean");
+        preferences[@"onceFollowsTemplate"] = @1;
+        Check(!PHOrbProfilesValid(preferences),"numeric one is not a template preference");
         PlanTests();
         AssistProfileTests();
         HimmelPlanTests();

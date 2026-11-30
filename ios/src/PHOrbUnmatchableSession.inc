@@ -1,7 +1,7 @@
 // Explicit B2 policy. The native read supplies providers; the solver predicts
 // removal timing. Neither is an observed latent-recovery receipt.
 - (BOOL)fixedUnmatchableRecoveryEnabled {
-    return _auto.active() && _fixedWave==1 && !_fixedStall &&
+    return (_auto.active() || _fixedOnceActive) && _fixedWave==1 && !_fixedStall &&
         [_fixedStage[@"board"][@"policy"] isEqual:@"six_colors_fours"] &&
         [_fixedStage[@"board"][@"unmatchableRecovery"] boolValue];
 }

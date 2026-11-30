@@ -322,6 +322,8 @@
 @property(nonatomic, strong) UISwitch *ignoreComboAbsorb;
 @property(nonatomic, strong) UILabel *comboAbsorbDescription;
 @property(nonatomic, strong) UISegmentedControl *goalMode;
+@property(nonatomic, strong) UISegmentedControl *onceSource;
+@property(nonatomic, strong) UILabel *onceSourceNote;
 @property(nonatomic, strong) UIButton *editGoals;
 @property(nonatomic, strong) UILabel *goalDescription;
 @property(nonatomic, strong) NSLayoutConstraint *boardAspect;
@@ -533,6 +535,11 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     self.comboAbsorbDescription = [self label:13 weight:UIFontWeightRegular];
     self.comboAbsorbDescription.accessibilityIdentifier = @"padcheaper.orbsComboAbsorbDescription";
     self.goalMode = [[UISegmentedControl alloc] initWithItems:@[@"高 Combo", @"指定形狀", @"隊長盤面"]];
+    UILabel *onceTitle = [self label:15 weight:UIFontWeightMedium]; onceTitle.text = @"手動「轉一次」的目標";
+    self.onceSource = [[UISegmentedControl alloc] initWithItems:@[@"目前盤面設定", @"跟隨模板"]];
+    self.onceSource.accessibilityIdentifier = @"padcheaper.orbsOnceSource"; self.onceSource.accessibilityLabel = onceTitle.text;
+    [self.onceSource addTarget:self action:@selector(changeOnceSource) forControlEvents:UIControlEventValueChanged];
+    self.onceSourceNote = [self label:13 weight:UIFontWeightRegular];
     self.goalMode.accessibilityIdentifier = @"padcheaper.orbsGoalMode"; self.goalMode.accessibilityLabel = @"求路目標";
     [self.goalMode.heightAnchor constraintGreaterThanOrEqualToConstant:36].active = YES;
     [self.goalMode addTarget:self action:@selector(changeGoalMode) forControlEvents:UIControlEventValueChanged];
@@ -599,7 +606,8 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
         [self section:@"盤面與求路" views:@[qualityTitle, self.qualityControl,
             self.qualityDescription, diagonalRow, self.diagonalDescription, thornRow, self.thornDescription,
             thornRecoveryRow, self.thornRecoveryDescription, thornFishingRow, self.thornFishingDescription, poisonRow,
-            self.poisonDescription, comboRow, self.comboAbsorbDescription, self.goalMode, self.editGoals, self.goalDescription]],
+            self.poisonDescription, comboRow, self.comboAbsorbDescription, self.goalMode, self.editGoals, self.goalDescription,
+            onceTitle, self.onceSource, self.onceSourceNote]],
         self.skillCard = [self section:@"技能與回復" views:@[self.editRules, self.ruleDescription, self.editRecovery, self.recoveryDescription,
             self.playerDescription, assistRow, self.assistRecoveryDescription]],
         self.dungeonCard = [self section:@"關卡資料" views:@[self.dungeonCaptureButton, dungeonActions, self.dungeonDescription, self.dungeonNotice,
@@ -671,6 +679,11 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     self.startButton.enabled = [state[@"canStart"] boolValue];
     self.editProfiles.enabled = [state[@"canSetProfiles"] boolValue] && ![state[@"busy"] boolValue] && ![state[@"inputFault"] boolValue];
     NSDictionary *profiles = state[@"profiles"] ?: PHOrbDefaultProfiles();
+    self.onceSource.enabled = self.editProfiles.enabled;
+    self.onceSource.selectedSegmentIndex = [profiles[@"onceFollowsTemplate"] boolValue] ? 1 : 0;
+    self.onceSourceNote.text = self.onceSource.selectedSegmentIndex ?
+        @"單人固定攻略停在求路時，只轉已確認步驟的這一盤。不開技、不續跑；無法確認步驟就不出手。" :
+        @"沿用上方高 Combo、指定形狀或隊長盤面，不帶入固定樓層步驟。";
     self.eightAutoStart.enabled = self.editProfiles.enabled;
     self.eightAutoStart.on = [profiles[@"eightAutoStart"] boolValue];
     self.autoStartNotice.text = state[@"autoStartMessage"] ?: @"";
@@ -1086,6 +1099,12 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     // Editors save explicitly; a stray swipe must not discard the draft (Cancel stays available).
     editor.sheetPresentationController.prefersGrabberVisible = YES; editor.modalInPresentation = YES;
     [self presentViewController:editor animated:YES completion:nil];
+}
+- (void)changeOnceSource {
+    if (!self.onceSource.enabled) { [self refresh]; return; }
+    NSInteger wanted = self.onceSource.selectedSegmentIndex;
+    self.action(@"orbsOnceFollowsTemplate", wanted == 1 ? @YES : @NO); [self refresh];
+    if (self.onceSource.selectedSegmentIndex != wanted) self.onceSourceNote.text = @"目標來源未確認儲存，仍使用原設定。";
 }
 - (void)changeEightAutoStart {
     if (!self.eightAutoStart.enabled) { [self refresh]; return; }

@@ -60,7 +60,7 @@
     trace[@"colorRecoveryEligibilityReason"] = @(PHOrbColorRecoveryEligibilityReason(_preview.board,colorOptions));
     trace[@"colorRecoveryConfiguredPasses"] = @(colorOptions.recoveryPasses);
     trace[@"baseGoals"] = _goalPlan[@"enemyCounterBaseGoals"] ?: _goalPlan[@"assistRecoveryBaseGoals"] ?: trace[@"goals"];
-    trace[@"totalCombo"] = @{ @"target":_goalPlan[@"totalComboTarget"] ?: @(_minimumTotalCombo),
+    trace[@"totalCombo"] = @{ @"target":_goalPlan[@"totalComboTarget"] ?: @(_fixedOnceActive ? 0 : _minimumTotalCombo),
         @"minimumActual":_goalPlan[@"totalComboRequired"] ?: @0, @"debit":_goalPlan[@"totalComboDebit"] ?: @0,
         @"bonusSources":_goalPlan[@"totalComboBonusSources"] ?: @[], @"bonusEvidence":_goalPlan[@"totalComboBonusEvidence"] ?: @{},
         @"message":_goalPlan[@"totalComboMessage"] ?: @"", @"blocker":_goalPlan[@"totalComboBlocker"] ?: @""};
@@ -149,7 +149,8 @@
             @"spinnerPeriodFrames":@(_preview.spinnerPeriodFrames), @"spinnerCountdownKnown":@(_preview.spinnerCountdownKnown),
             @"spinnerCountdown":@(_preview.spinnerCountdown),
             @"executionLimitMS":@(_fixedGestureMS ? std::min(_fixedGestureMS,unsigned(RouteExecutionLimit(_preview,_route) * 1000)) : unsigned(RouteExecutionLimit(_preview,_route) * 1000))},
-        @"search":@{@"quality":_quality, @"elapsedMS":@(_route.elapsedMS), @"budgetMS":@(_solveOptions.milliseconds),
+        @"search":@{@"quality":_searchTrace[@"quality"] ?: _quality, @"elapsedMS":@(_route.elapsedMS), @"budgetMS":@(_solveOptions.milliseconds),
+            @"onceFollowsTemplate":@(_fixedOnceActive), @"fixedStage":_fixedOnceActive ? _fixedStage[@"id"] : @"",
             @"totalCombo":_searchTrace[@"totalCombo"] ?: @{},
             @"ignoreComboAbsorb":_searchTrace[@"ignoreComboAbsorb"] ?: @NO,
             @"enemyCountermeasure":_searchTrace[@"enemyCountermeasure"] ?: @{},
@@ -187,7 +188,7 @@
             @"takeWaitFrames":@(reserved.takeWaitFrames),@"moveFrames":@(reserved.moveFrames),
             @"settleFrames":@(reserved.settleFrames)};
     }
-    if (_auto.active() && _activeProfile[@"fixedPlan"])
+    if (_fixedOnceActive || (_auto.active() && _activeProfile[@"fixedPlan"]))
         withMechanic[@"fixedPlanBeforeMove"]=FixedEffectTrace(_preview,_fixedStage[@"id"],@"settled-before-search");
     record = [withMechanic copy];
     if (_executionHistory.count >= 3) [_executionHistory removeObjectAtIndex:0];
@@ -267,6 +268,7 @@
     NSDictionary *observation = BattleObservationTrace(_observationState, observationCurrent, observationAge, _observationDurationMS,
         _enemyActionObservation);
     NSDictionary *onceReadiness = @{@"canOnce":@(canOnce), @"blockers":onceBlockers,
+        @"source":[_profileLibrary[@"onceFollowsTemplate"] boolValue] ? @"fixed-step" : @"panel", @"capturedFixedStep":_fixedOnceStep[@"id"] ?: @"",
         @"frameReady":@(_frame.ready), @"frameEnabled":@(_frame.enabled), @"monitoring":@(_monitoring),
         @"readinessMonitoring":@(_readinessMonitoring),
         @"readSucceeded":@(_hasLive), @"liveReadable":@(liveReadable), @"present":@(_live.present),

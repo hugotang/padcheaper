@@ -37,6 +37,42 @@
     }
     return YES;
 }
+- (void)retainFixedOnceStep {
+    if (!_auto.active() || _auto.eight() || !_auto.bound || _activeProfile != _fixedProfile || !_fixedStage || _fixedPending ||
+        _fixedAction != [_fixedStage[@"actions"] count] || !_preview.fixedPlan.valid || _preview.wave != _fixedWave) return;
+    _fixedOnceStep = _fixedStage; _fixedOnceOrigin = _preview; _fixedOnceOptions = _solveOptions; _fixedOnceQuality = _quality;
+}
+- (BOOL)checkFixedOnce:(PHOrbSnapshot *)state beforeTouch:(BOOL)beforeTouch {
+    NSString *reason = nil;
+    const PHOrbSnapshot &origin = _fixedOnceOrigin;
+    if (!state->valid || !state->present || state->phase != 2 || state->multiplayerDisabled || state->identity.sourceMode != 0 ||
+        state->multiplayer.kind != PHOrbMultiplayerNone || !PHBattleIsSinglePlayer(state->identity.entryMode,state->identity.multiplayer) ||
+        !PHOrbSameTurn(&origin,state) || !PHOrbSameLeaders(&origin,state) || !_fixedStage ||
+        (beforeTouch && (_fixedOnceStep != _fixedStage || !PHOrbCanPreview(state) || !PHOrbSameAutomationExceptWindow(&origin,state))) ||
+        state->boardTransition || state->automation.busy || !PHInputIsQuiet(&state->input) ||
+        !PHOrbSameSkillState(&origin.automation,&state->automation) || !PHOrbSamePlayerState(&origin,state) ||
+        origin.automation.playerBypass != state->automation.playerBypass || origin.automation.enemyEffects != state->automation.enemyEffects ||
+        origin.automation.enemiesKnown != state->automation.enemiesKnown || origin.automation.attributeAbsorbColors != state->automation.attributeAbsorbColors ||
+        ![self fixedTeamMatches:state] || state->unmatchableKnown != origin.unmatchableKnown ||
+        state->unmatchableTurns != origin.unmatchableTurns || state->board.unmatchableColors != origin.board.unmatchableColors ||
+        ![_engine readFixedPlan:state frame:_frame reason:&reason] || !PHOrbSameFixedPlan(&origin.fixedPlan,&state->fixedPlan)) {
+        _fixedOnceStep = nil;
+        [self queueStop:reason ?: @"跟隨模板：戰鬥、回合、盤面、隊伍或固定步驟已改變，不執行舊路徑"]; return NO;
+    }
+    if ((origin.assistRecovery.valid && ![self captureAssistRecovery:state]) ||
+        (origin.unmatchableRecovery.valid && ![self captureUnmatchableRecovery:state]) ||
+        (origin.enemyCombo.valid && ![self captureEnemyCombo:state])) { _fixedOnceStep = nil; return NO; }
+    if ((origin.assistRecovery.valid && !PHOrbSameAssistRecovery(&origin.assistRecovery,&state->assistRecovery)) ||
+        (origin.unmatchableRecovery.valid && !PHOrbSameAssistRecovery(&origin.unmatchableRecovery,&state->unmatchableRecovery)) ||
+        (origin.enemyCombo.valid && !PHOrbSameEnemyCombo(&origin.enemyCombo,&state->enemyCombo))) {
+        _fixedOnceStep = nil; [self queueStop:@"跟隨模板：回復或敵人對策條件已改變，不執行舊步驟"]; return NO;
+    }
+    if (![self fixedEnemyStateAllowed:state] || ![self fixedAbsorbTargetAllowed:state] || ![self fixedBoardConditionsAllowed:state]) {
+        _fixedOnceStep = nil; return NO;
+    }
+    _fixedOnceCheckedAt = _now;
+    return YES;
+}
 - (BOOL)fixedTeamMatches:(const PHOrbSnapshot *)state {
     for (unsigned i=0;i<6;++i) {
         const auto &a=_fixedTeam.automation.members[i], &b=state->automation.members[i];
@@ -138,7 +174,7 @@
             @"sessionPhase":SessionPhaseText(_phase),@"autoTurn":@(_auto.turn),@"autoSkills":@(_auto.skills),
             @"consumed":@(_fixedConsumed),@"continuationAllowed":@NO,@"survivalKnown":@NO,
             @"capturedUptimeMS":@(uint64_t(NSProcessInfo.processInfo.systemUptime*1000))}];
-        _fixedLastStop=[stop copy];
+        if (!_fixedOnceActive) _fixedLastStop=[stop copy];
         [self queueStop:message]; return NO;
     }
     PHOrbFixedPlanEvidence e=[self fixedEvidence:state];

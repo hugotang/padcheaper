@@ -1142,6 +1142,12 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
             PHProbeCheck(observationLabel.hidden && !observationLabel.text.length,
                 @"Absent or multiplayer diagnostics remove prior L/charge text");
             UISwitch *globalStart = (UISwitch *)PHProbeFind(orbWindow, @"padcheaper.orbsEightAutoStart");
+            UISegmentedControl *onceSource = (UISegmentedControl *)PHProbeFind(orbWindow, @"padcheaper.orbsOnceSource");
+            PHProbeCheck(onceSource.enabled && onceSource.selectedSegmentIndex == 0 && onceSource.numberOfSegments == 2,
+                @"The manual source selector defaults to panel goals");
+            onceSource.selectedSegmentIndex = 1; [onceSource sendActionsForControlEvents:UIControlEventValueChanged];
+            PHProbeCheck([orbAction isEqual:@"orbsOnceFollowsTemplate"] && onceSource.selectedSegmentIndex == 0,
+                @"A template selection not acknowledged by storage returns to panel goals");
             BOOL originalStart = globalStart.on;
             globalStart.on = !originalStart; [globalStart sendActionsForControlEvents:UIControlEventValueChanged];
             PHProbeCheck([orbAction isEqual:@"orbsEightAutoStart"] && globalStart.on == originalStart &&

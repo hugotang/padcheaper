@@ -144,6 +144,17 @@ static void FixedNativeTests() {
         "target request stages only the leased input bank");
     Check([engine finishInput:&reason] && GlobalInput()==Input && realInput==before,
         "target input restores real manager without changing UIKit touches");
+    Put<uintptr_t>(Impl+PHBattleDragPointerOffset,state.board.tokens[0]);
+    Check([engine readAutomation:&state frame:Frame() reason:nil] && [engine readFixedPlan:&state frame:Frame() reason:nil],
+        "a held local token retains readable fixed-step evidence");
+    state.verifyFixedRelease=true;
+    Put<int16_t>(Impl+753336,state.fixedPlan.target==1 ? 0 : 1);
+    const unsigned beforeFixedRelease=writes;
+    Check(![engine stageCell:0 down:NO beginning:NO expected:&state frame:Frame() reason:nil] && writes==beforeFixedRelease,
+        "changed fixed target cannot authorize a normal template release");
+    state.verifyFixedRelease=false;
+    Check([engine stageCell:0 down:NO beginning:NO expected:&state frame:Frame() reason:nil] && [engine finishInput:nil],
+        "the same owned token can still be released for cleanup without crediting the template");
     for (unsigned change=0;change<3;++change) {
         FixedNativeFixture(); engine=[FixtureSkillEngine new];
         const uintptr_t enemy=Impl+PHOrbEnemyOffset+PHOrbEnemyStride;

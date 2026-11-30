@@ -1246,8 +1246,9 @@ static void PHHandleOverlayAction(NSString *action, id value) {
         PHLastStatus = 0; return;
     }
     if ([action isEqual:@"orbsStop"]) {
+        [PHOrbTracker stopByUser];
         [PHStageTracker stop:@"已手動停止未通關推進"];
-        [PHOrbTracker queueStop:@"已手動停止自動轉珠"]; return;
+        return;
     }
     // Any new manual mutation revokes the outer run first. Read-only export
     // and observation remain available; saved config changes are also checked
@@ -1418,6 +1419,13 @@ static void PHHandleOverlayAction(NSString *action, id value) {
         NSMutableDictionary *stage=[next[@"stageProgression"] mutableCopy] ?: [NSMutableDictionary dictionary];
         stage[[action isEqual:@"orbsStageSellDrops"] ? @"sellDrops" : @"autoTeams"]=value ?: NSNull.null;
         next[@"stageProgression"] = stage;
+    } else if ([action isEqual:@"orbsOnceFollowsTemplate"]) {
+        NSDictionary *state = [PHOrbTracker snapshot];
+        if ([state[@"busy"] boolValue] || [state[@"inputFault"] boolValue]) return;
+        NSMutableDictionary *library = [PHConfigurationOrbProfiles(next) mutableCopy];
+        library[@"onceFollowsTemplate"] = value ?: NSNull.null;
+        if (!PHOrbProfilesValid(library)) return;
+        next[@"orbProfiles"] = library;
     } else if ([action isEqual:@"orbsEightAutoStart"]) {
         NSDictionary *orbState = [PHOrbTracker snapshot];
         if ([orbState[@"busy"] boolValue] || [orbState[@"inputFault"] boolValue]) {

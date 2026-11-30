@@ -75,6 +75,33 @@ NSString *PHOrbGoalsDescription(NSArray *goals) {
     return [lines componentsJoinedByString:@"\n"];
 }
 
+NSDictionary *PHOrbClosestFailedAttempt(NSArray<NSDictionary *> *attempts, NSArray *baseGoals) {
+    NSDictionary *best = nil;
+    unsigned bestMatched = 0, bestProgress = 0;
+    for (NSUInteger index = 0; index < attempts.count; ++index) {
+        NSDictionary *attempt = attempts[index];
+        NSArray *goals = attempt[@"goals"], *hits = attempt[@"goalHits"];
+        if (![attempt[@"status"] isEqual:@"goals-unmet"] || ![attempt[@"hazardsSafe"] boolValue] ||
+            !baseGoals.count || hits.count != goals.count || goals.count < baseGoals.count ||
+            ![[goals subarrayWithRange:NSMakeRange(0,baseGoals.count)] isEqual:baseGoals]) continue;
+        unsigned matched = 0, progress = 0;
+        NSMutableArray *clauses = [NSMutableArray array];
+        for (NSUInteger clause = 0; clause < baseGoals.count; ++clause) {
+            unsigned need = [baseGoals[clause][@"count"] unsignedIntValue];
+            if (!need) break;
+            unsigned hit = MIN(need,[hits[clause] unsignedIntValue]);
+            matched += hit == need; progress += 4096u * hit / need;
+            [clauses addObject:[NSString stringWithFormat:@"%@（%u／%u）",PHOrbGoalDescription(baseGoals[clause]),hit,need]];
+        }
+        if (clauses.count != baseGoals.count || (best && (matched < bestMatched || (matched == bestMatched && progress <= bestProgress)))) continue;
+        bestMatched = matched; bestProgress = progress;
+        best = @{@"index":@(index), @"baseGoals":baseGoals, @"goalHits":[hits subarrayWithRange:NSMakeRange(0,baseGoals.count)],
+            @"message":[NSString stringWithFormat:@"各輪中最接近原盤面目標的%@候選：%@；仍須通過完整步驟條件，不能執行。",
+                [attempt[@"fishingRequested"] boolValue] ? @"撈珠" : @"普通", [clauses componentsJoinedByString:@"、"]]};
+    }
+    return best;
+}
+
 #include "PHOrbRecovery.inc"
 
 NSDictionary *PHOrbPlanForLeaderCatalog(const PHOrbSnapshot *state, NSDictionary *catalog) {

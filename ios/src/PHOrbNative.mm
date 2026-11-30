@@ -1056,16 +1056,17 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     // Revalidate the policy evidence after coordinate conversion, at the
     // last boundary before input. Cleanup releases remain possible on failure.
     if ((down && (expected->assistRecovery.valid || expected->unmatchableRecovery.valid || expected->enemyCombo.valid || expected->fixedPlan.valid)) ||
-        (!down && expected->enemyCombo.avoidAttributeColors)) {
+        (!down && (expected->enemyCombo.avoidAttributeColors || expected->verifyFixedRelease))) {
         PHOrbSnapshot final{};
         NSString *finalReason = nil;
         const bool eight = multiplayer && _eightAuto && expected->eight.valid && PHOrbSameEightMatch(&_eightMatch,expected);
         const BOOL readFinal = (!multiplayer || eight) && [self readAutomation:&final frame:frame reason:&finalReason];
-        if (!readFinal || !PHOrbSameTurn(&live, &final) || final.phase != 2 || final.dragged != live.dragged ||
+        if (!readFinal || (expected->verifyFixedRelease && (!expected->fixedPlan.valid || multiplayer)) ||
+            !PHOrbSameTurn(&live, &final) || final.phase != 2 || final.dragged != live.dragged ||
             final.moves != live.moves || !PHOrbSamePlanBoard(&live.board, &final.board) ||
             !final.ordinary || final.boardTransition || !PHOrbSameLeaders(&live, &final) ||
             !PHOrbSameAutomationExceptWindow(expected, &final) || !PHInputIsQuiet(&final.input) ||
-            !PHOrbCanEnterThorn(&final, unsigned(cell))) {
+            ((down || expected->enemyCombo.avoidAttributeColors) && !PHOrbCanEnterThorn(&final, unsigned(cell)))) {
             if (reason) *reason = !readFinal && finalReason.length ? finalReason :
                 @"敵人對策／武裝回復 L：輸入前盤面、隊員或操作條件已改變，未繼續輸入";
             return NO;

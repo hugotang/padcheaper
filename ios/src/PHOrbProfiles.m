@@ -74,7 +74,8 @@ NSDictionary *PHOrbProfileNamed(NSDictionary *library, NSString *identifier) {
 
 BOOL PHOrbProfilesValid(id library) {
     if (![library isKindOfClass:NSDictionary.class] ||
-        !KeysWithOptional(library, @[@"schema", @"selected", @"autoSelect", @"profiles"], @[@"eightAutoStart"]) ||
+        !KeysWithOptional(library, @[@"schema", @"selected", @"autoSelect", @"profiles"], @[@"eightAutoStart", @"onceFollowsTemplate"]) ||
+        (library[@"onceFollowsTemplate"] && !PHOrbProfileIsBoolean(library[@"onceFollowsTemplate"])) ||
         (library[@"eightAutoStart"] && !PHOrbProfileIsBoolean(library[@"eightAutoStart"])) ||
         !Integer(library[@"schema"], 1) || ![library[@"schema"] isEqual:@1] || !Identifier(library[@"selected"], YES) ||
         !PHOrbProfileIsBoolean(library[@"autoSelect"]) || ![library[@"profiles"] isKindOfClass:NSArray.class] ||

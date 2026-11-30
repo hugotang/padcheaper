@@ -113,6 +113,12 @@ public:
 bool AssistBuildGoals(const PHOrbBoard &board, const PHOrbGoalSet &base,
     const PHOrbAssistRecoveryState &recovery, const uint8_t counts[5], PHOrbAssistFishingPlan &plan, bool &goalLimit) {
     plan = {}; plan.goals = base;
+    unsigned minimumTurns = 0;
+    if (PHOrbCoveredRecoveryL(&board,&base,&recovery,&minimumTurns)) {
+        if (std::any_of(counts,counts+5,[](uint8_t count) { return count != 0; })) return false;
+        plan.predictedTurns = minimumTurns;
+        return true;
+    }
     for (unsigned c = 0; c < 5; ++c) {
         const unsigned existing = AssistExistingL(base,c), count = counts[c];
         const bool eligible = recovery.perColor[c] && !(board.unmatchableColors & (1u << c));
@@ -196,7 +202,9 @@ PHOrbAssistFishingInventory AssistInventoryPlans(const PHOrbBoard &board, const 
         if (out.impossibleShape < PHOrbMaxGoals) return out;
     }
     unsigned existing[5]{}, capacity[5]{}; uint8_t counts[5]{};
-    for (unsigned c = 0; c < 5; ++c) {
+    unsigned coveredTurns = 0;
+    const bool coveredL = PHOrbCoveredRecoveryL(&board,&options.goals,&recovery,&coveredTurns) != 0;
+    for (unsigned c = 0; !coveredL && c < 5; ++c) {
         existing[c] = AssistExistingL(options.goals,c);
         const unsigned reserved = PHOrbRequiredShapeOrbs(&options.goals,c) - 5 * existing[c];
         const bool eligible = recovery.perColor[c] && !(board.unmatchableColors & (1u << c));
@@ -216,7 +224,7 @@ PHOrbAssistFishingInventory AssistInventoryPlans(const PHOrbBoard &board, const 
             }
             return;
         }
-        uint32_t amount = 0;
+        uint32_t amount = coveredTurns;
         for (unsigned c = 0; c < 5; ++c)
             if (!(board.unmatchableColors & (1u << c))) amount += counts[c] * recovery.perColor[c];
         if (amount < recovery.turns) return;

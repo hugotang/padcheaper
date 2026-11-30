@@ -221,7 +221,63 @@ static void FixedAbsorptionTargetSessionTests() {
         [session queueStop:@"absorption target test cleanup"];
     }
 }
+static void FixedOnceSourceTests() {
+    for (unsigned scenario = 0; scenario < 8; ++scenario) {
+        FixedTestEngine *engine = [FixedTestEngine new];
+        NSMutableDictionary *profile = MutableFixedSessionProfile(engine);
+        NSMutableDictionary *stage = profile[@"fixedPlan"][@"floors"][0][@"variants"][0][@"stages"][0];
+        stage[@"board"][@"policy"] = @"l_only"; stage[@"board"][@"lColors"] = @13;
+        auto &board = engine->live.board;
+        for (unsigned cell = 0; cell < unsigned(board.width)*board.height; ++cell) {
+            board.types[cell] = uint8_t(1 + ((cell%board.width + cell/board.width)%3));
+            if (cell/board.width == 0 && cell%board.width < 3) board.types[cell] = 0;
+            if (cell%board.width == 0 && cell/board.width < 3) board.types[cell] = 0;
+            if (cell > 1) { board.tapeMask |= UINT64_C(1) << cell; board.flags[cell] |= PHOrbFlagTape; }
+        }
+        board.fixedStart = 1;
+        PHOrbSession *session = StartFixedTest(engine,profile); AdvanceFixedToSolveOrStop(session,engine);
+        Check([session.snapshot[@"phase"] isEqual:@"solving"] && engine->skillOrder.size() == 1, "fixed once starts after the skill receipt");
+        [session stopByUser];
+        NSMutableDictionary *library = [session.snapshot[@"profiles"] mutableCopy];
+        library[@"onceFollowsTemplate"] = scenario == 5 ? @NO : @YES;
+        Check([session configureProfiles:library], "fixed once preference changes without editing the bound profile");
+        if (scenario == 1) ++engine->live.moves;
+        if (scenario == 2) ++engine->live.automation.skillUses;
+        if (scenario == 3) ++engine->live.wave;
+        if (scenario == 7) { library[@"selected"] = @""; [session configureProfiles:library]; }
+        [session queueOnce];
+        if ((scenario >= 1 && scenario <= 3) || scenario == 7) {
+            Check(![session.snapshot[@"once"] boolValue] && !engine->stages && [session.snapshot[@"message"] containsString:@"模板"],
+                "stale turn, skill or floor cannot fall back to generic one-shot goals"); continue;
+        }
+        if (scenario == 4) { engine->live.fixedPlan.enemies[0].hp--; Tick(session,engine,Frame()); }
+        bool changedWhileHeld = false;
+        for (unsigned tick = 0; tick < 1200 && [session.snapshot[@"once"] boolValue]; ++tick) {
+            Tick(session,engine,Frame());
+            if (scenario == 6 && engine->live.dragged && !changedWhileHeld) { --engine->live.fixedPlan.enemies[0].hp; changedWhileHeld = true; }
+        }
+        NSDictionary *trace = session.snapshot[@"searchTrace"];
+        Check(engine->skillOrder.size() == 1 && !engine->targetCalls && ![session.snapshot[@"automatic"] boolValue],
+            "selecting either source never replays the fixed action list or continues Auto");
+        if (scenario == 4) { Check(!engine->stages && !engine->releases,"a changed target invalidates the ticket during the read"); continue; }
+        if (scenario == 6) {
+            for (unsigned tick = 0; tick < 30 && engine->live.dragged; ++tick) Tick(session,engine,Frame());
+            Check(changedWhileHeld && !engine->live.dragged && ![session.snapshot[@"completed"] unsignedIntegerValue],
+                "a target change while holding only cleans up the owned touch and does not confirm the puzzle"); continue;
+        }
+        Check([trace[@"scope"] isEqual:@"once"] && [trace[@"onceFollowsTemplate"] boolValue] == (scenario == 0),
+            "one-shot trace distinguishes panel goals and template goals");
+        if (!scenario) {
+            Check([trace[@"goals"] count] == 1 && [trace[@"goals"][0][@"colors"] isEqual:@13] && engine->releases == 1 &&
+                [session.snapshot[@"phase"] isEqual:@"complete"], "fixed once completes exactly one template L without another target tap or skill");
+            [session queueOnce];
+            Check(![session.snapshot[@"once"] boolValue] && engine->releases == 1,"a submitted fixed board cannot authorize another touch");
+        } else Check(![trace[@"fixedPlan"] count] && ![trace[@"goals"] count],"panel selection ignores a retained template");
+    }
+}
+
 static void FixedSessionTests(void) {
+    FixedOnceSourceTests();
     CoralPreflightSessionTests();
     FixedPrivateTargetSessionTests();
     FixedAbsorptionTargetSessionTests();

@@ -135,6 +135,10 @@
     // An aborted gesture may still await release. Keep that state and its
     // original error; the next native frame will complete the release.
 }
+- (void)stopByUser {
+    if (_phase == PHOrbSessionPhase::Solving || _phase == PHOrbSessionPhase::Preview) [self retainFixedOnceStep];
+    [self queueStop:@"已手動停止自動轉珠"];
+}
 - (void)queueStop:(NSString *)reason {
     _stageAvoidColors=0;
     _stageSkillsOnly=_stageLightQuick=false;
@@ -148,7 +152,7 @@
     [_engine armMultiplayerOnce:NO];
     [_engine armEightPlayerAuto:nullptr];
     [self openSpinnerCell:-1]; // A release is not a down step, so it still works.
-    _auto.stop(); _oneShot = _oneShotBound = false;
+    _auto.stop(); _oneShot = _oneShotBound = _fixedOnceActive = false;
     _skillWindowWaitAt = 0;
     _readQueued = false; _hasStable = false;
     _message = reason ?: @"已停止";
@@ -221,6 +225,7 @@
     [self beginSoloAutomatic];
 }
 - (void)beginSoloAutomatic {
+    _fixedOnceStep = nil;
     _stageAvoidColors=0;
     _stageTracksStop=false; _stageStopReason=nil;
     _stageSkillsOnly=_stageLightQuick=false;

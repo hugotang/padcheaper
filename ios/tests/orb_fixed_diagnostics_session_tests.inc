@@ -87,6 +87,14 @@ static void FixedConstraintDiagnosticSessionTests() {
             [fixed[@"missingFirstFourColors"] unsignedIntValue] &&
             [message containsString:@"首批六色各一組四顆"] && [trace[@"evaluation"][@"firstWaveFours"] isEqual:@3],
             "Session refuses a weak B4 attack and names its missing four colours before staging input");
+        if (scenario == 4) {
+            NSMutableDictionary *library = [snapshot[@"profiles"] mutableCopy]; library[@"onceFollowsTemplate"] = @YES;
+            Check([session configureProfiles:library],"can choose the template after a real fixed search miss");
+            [session queueOnce];
+            Check([session.snapshot[@"once"] boolValue] && UntilSolveStarts(session,engine) &&
+                [session.snapshot[@"searchTrace"][@"onceFollowsTemplate"] boolValue] && !engine->stages,
+                "a goals-unmet fixed stop yields only another search for the same template board");
+        }
         [session queueStop:@"fixed diagnostic cleanup"];
     }
 }

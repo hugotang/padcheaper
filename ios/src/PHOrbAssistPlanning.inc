@@ -68,6 +68,16 @@ NSDictionary *PHOrbPlanWithAssistRecovery(NSDictionary *plan, BOOL enabled, cons
             @"eligible":@(eligible), @"turnsPerL":@(perL), @"lCapacity":@(eligible ? capacity[color] : 0)}];
     }
     result[@"assistRecoveryInventory"] = [inventory copy];
+    unsigned minimumTurns = 0;
+    const unsigned covered = PHOrbCoveredRecoveryL(&state->board, &base, evidence, &minimumTurns);
+    if (covered && PHOrbShapeInventoryAvailable(&state->board, &base)) {
+        for (unsigned color = 0; color < 5; ++color) if ((covered & (1u << color)) && capacity[color]) {
+            result[@"assistRecoveryCandidates"] = @[@{@"goals":result[@"assistRecoveryBaseGoals"], @"coveredLColors":@(covered),
+                @"predictedTurns":@(minimumTurns), @"groups":@1, @"addedGroups":@0}];
+            result[@"assistRecoveryMessage"] = [NSString stringWithFormat:@"原定 L 的任一顏色均可回復至少 %u 回合，共用一次搜尋", minimumTurns];
+            return [result copy];
+        }
+    }
     if (!usable) return AssistBlocked(result, @"no-eligible-l", evidence->unknownMembers ?
         @"武裝回復 L：潛覺、有效 L 或屬性資料不完整，已停止" :
         @"目前沒有可消的有效武裝回復 L；請先解綁／封覺醒／禁消或手動處理");

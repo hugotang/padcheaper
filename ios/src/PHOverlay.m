@@ -214,7 +214,7 @@ static CGFloat PHClamp(CGFloat value, CGFloat minimum, CGFloat maximum) {
             constraint.constant = 44;
         [self.view addSubview:shortcut];
     }
-    self.orbOnceShortcut.accessibilityLabel = @"自動轉一次，使用目前盤面目標";
+    self.orbOnceShortcut.accessibilityLabel = @"手動轉一次，使用設定的目標來源";
     self.orbAutoShortcut.accessibilityLabel = @"開始自動轉珠，沿用目前技能規則";
     self.stageShortcut.accessibilityLabel = @"開啟單人未通關推進";
     self.orbOnceShortcut.backgroundColor = [UIColor.systemBlueColor colorWithAlphaComponent:0.9];

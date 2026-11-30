@@ -392,6 +392,7 @@ typedef struct {
     // it is not swapped board metadata or a replacement for token identity.
     uint8_t orbMotion[PHOrbMaxCells];
     bool orbMotionKnown;
+    bool verifyFixedRelease;
 } PHOrbSnapshot;
 
 enum { PHOrbRouteMaxFishingExchanges = 6 };
@@ -478,6 +479,7 @@ bool PHOrbGoalsValid(const PHOrbGoalSet *goals);
 // Independent exact L/T/cross/square/four groups of one color cannot share
 // cells. Other goals may overlap these groups and are not added to this bound.
 unsigned PHOrbRequiredShapeOrbs(const PHOrbGoalSet *goals, unsigned color);
+unsigned PHOrbCoveredRecoveryL(const PHOrbBoard *board, const PHOrbGoalSet *goals, const PHOrbAssistRecoveryState *recovery, unsigned *minimumTurns);
 bool PHOrbShapeInventoryAvailable(const PHOrbBoard *board, const PHOrbGoalSet *goals);
 bool PHOrbSameAssistRecovery(const PHOrbAssistRecoveryState *a, const PHOrbAssistRecoveryState *b);
 bool PHOrbSameEnemyCombo(const PHOrbEnemyComboState *a, const PHOrbEnemyComboState *b);

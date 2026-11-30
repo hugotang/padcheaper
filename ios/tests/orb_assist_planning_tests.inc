@@ -1,3 +1,5 @@
+#include "orb_coral_b9_fixture.h"
+
 static PHOrbSnapshot AssistBoard(unsigned light, unsigned dark, unsigned turns) {
     PHOrbSnapshot state = RecoverySizedBoard(6, 5, 0);
     for (unsigned i = 0; i < 30; ++i) state.board.types[i] = i < light ? 3 : i < light + dark ? 4 : 5;
@@ -7,6 +9,31 @@ static PHOrbSnapshot AssistBoard(unsigned light, unsigned dark, unsigned turns) 
     return state;
 }
 static void AssistPlanningTests(void) {
+    PHOrbSnapshot coral = RecoverySizedBoard(7,6,0);
+    SetCoralB9Layout(&coral.board);
+    coral.assistRecovery.valid = true; coral.assistRecovery.turns = 1;
+    for (unsigned color = 0; color < 5; ++color) if (13u & (1u << color)) {
+        coral.assistRecovery.perColor[color] = 4; coral.assistRecovery.providers[color] = 4;
+    }
+    NSDictionary *original = RecoveryBase(@[Goal(@"colors",63,6,0),Goal(@"four",32,1,0),Goal(@"l",13,1,0)]);
+    NSArray *ordinaryGoals = [original[@"goals"] arrayByAddingObject:Goal(@"l",1,1,0)];
+    NSArray *fishingGoals = [original[@"goals"] arrayByAddingObject:Goal(@"l",4,1,0)];
+    NSArray *attempts = @[@{@"goals":ordinaryGoals,@"goalHits":@[@5,@0,@0,@0],@"status":@"goals-unmet",@"hazardsSafe":@YES},
+        @{@"goals":fishingGoals,@"goalHits":@[@5,@1,@0,@0],@"status":@"goals-unmet",@"hazardsSafe":@YES,@"fishingRequested":@YES},
+        @{@"goals":ordinaryGoals,@"goalHits":@[@6,@1,@1,@0],@"status":@"unsafe",@"hazardsSafe":@NO}];
+    NSDictionary *closest = PHOrbClosestFailedAttempt(attempts,original[@"goals"]);
+    Check([closest[@"index"] isEqual:@1] && [closest[@"goalHits"] isEqual:@[@5,@1,@0]] && [closest[@"message"] containsString:@"撈珠"],
+        "B9 diagnostics show five colors and a heart four from one failed safe attempt, not a union or an executable result");
+    NSDictionary *merged = PHOrbPlanWithAssistRecovery(original,YES,&coral,YES);
+    Check([merged[@"assistRecoveryCandidates"] count] == 1 && [merged[@"goals"] isEqual:original[@"goals"]] &&
+        [merged[@"assistRecoveryCandidates"][0][@"coveredLColors"] isEqual:@13] &&
+        [merged[@"assistRecoveryCandidates"][0][@"predictedTurns"] isEqual:@4],
+        "recorded Coral B9 shares one original three-goal ordinary allocation across all eligible L colors");
+    coral.assistRecovery.perColor[0] = 0; coral.assistRecovery.providers[0] = 0;
+    merged = PHOrbPlanWithAssistRecovery(original,YES,&coral,YES);
+    Check([merged[@"assistRecoveryCandidates"] count] == 2 && [merged[@"goals"] count] == 4 &&
+        !merged[@"assistRecoveryCandidates"][0][@"coveredLColors"],
+        "a base L that could hit an ineligible color still requires a separate proven recovery color");
     NSDictionary *base = RecoveryBase(@[Goal(@"t",8,1,0), Goal(@"four",32,1,0)]);
     PHOrbSnapshot state = AssistBoard(10, 5, 2);
     NSDictionary *plan = PHOrbPlanWithAssistRecovery(base, NO, NULL, YES);

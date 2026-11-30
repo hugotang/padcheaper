@@ -562,6 +562,25 @@ unsigned PHOrbRequiredShapeOrbs(const PHOrbGoalSet *goals, unsigned color) {
     return result;
 }
 
+unsigned PHOrbCoveredRecoveryL(const PHOrbBoard *board, const PHOrbGoalSet *goals, const PHOrbAssistRecoveryState *recovery, unsigned *minimumTurns) {
+    if (minimumTurns) *minimumTurns = 0;
+    if (!board || !PHOrbGoalsValid(goals) || !recovery || !recovery->valid || !recovery->turns || (recovery->dungeonFlags & 8u)) return 0;
+    unsigned colors = 0, minimum = UINT16_MAX;
+    for (unsigned index = 0; index < goals->count; ++index) {
+        const PHOrbGoal *goal = &goals->items[index];
+        if (goal->kind != PHOrbGoalL) continue;
+        if (colors || goal->count != 1 || !(goal->colors & (goal->colors - 1u)) || (goal->colors & ~31u)) return 0;
+        colors = goal->colors;
+    }
+    if (!colors || (colors & board->unmatchableColors)) return 0;
+    for (unsigned color = 0; color < 5; ++color) if (colors & (1u << color)) {
+        if (!recovery->providers[color] || (recovery->providers[color] & ~63u) || recovery->perColor[color] < recovery->turns) return 0;
+        if (recovery->perColor[color] < minimum) minimum = recovery->perColor[color];
+    }
+    if (minimumTurns) *minimumTurns = minimum;
+    return colors;
+}
+
 bool PHOrbShapeInventoryAvailable(const PHOrbBoard *board, const PHOrbGoalSet *goals) {
     if (!PHOrbBoardValid(board) || !PHOrbGoalsValid(goals)) return false;
     for (unsigned color = 0; color < PHOrbBasicTypes; ++color) {

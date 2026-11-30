@@ -321,6 +321,8 @@ static void PHProbePlanStorage(UIWindow *overlay) {
     BOOL autoBlocked = autoMoved && [files createDirectoryAtPath:path withIntermediateDirectories:NO attributes:nil error:NULL];
     PHProbeCheck(autoBlocked, @"Countdown preference fixture blocks the canonical file");
     if (autoBlocked) {
+        action(@"orbsOnceFollowsTemplate", @YES);
+        PHProbeCheck([snapshot()[@"config"] isEqual:beforeAuto], @"Failed manual source save does not change settings or selection");
         action(@"orbsEightAutoStart", newAuto);
         NSDictionary *failedAuto = snapshot();
         PHProbeCheck([failedAuto[@"config"] isEqual:beforeAuto] &&
@@ -346,6 +348,12 @@ static void PHProbePlanStorage(UIWindow *overlay) {
         action(@"orbsEightAutoStart", oldAuto);
         expectedProfiles[@"eightAutoStart"] = oldAuto;
         PHProbeCheck([PHProbeJSON(@"config.json") isEqual:expectedAuto], @"Countdown preference saves in both directions");
+        for (NSNumber *wanted in @[@YES,@NO]) {
+            action(@"orbsOnceFollowsTemplate",wanted);
+            expectedProfiles[@"onceFollowsTemplate"] = wanted;
+            PHProbeCheck([PHProbeJSON(@"config.json") isEqual:expectedAuto] && [snapshot()[@"orbState"][@"profiles"] isEqual:expectedProfiles],
+                @"Saving the manual one-shot source changes only its global flag");
+        }
     } else if (autoMoved) [files moveItemAtPath:autoBackup toPath:path error:NULL];
     BOOL restored = [original writeToFile:path options:NSDataWritingAtomic error:NULL];
     NSDictionary *reloaded = snapshot();

@@ -96,6 +96,7 @@ typedef NS_ENUM(NSInteger, PHOrbSkillResult) {
 - (void)queueAutomatic;
 - (void)queueExecute:(NSUInteger)generation;
 - (void)queueStop:(NSString *)reason;
+- (void)stopByUser;
 // Interrupt pending work without replacing an already recorded stop/failure.
 - (void)stopForLifecycle:(NSString *)reason;
 - (void)beforeFrame:(PHBattleFrame)frame time:(NSTimeInterval)time;

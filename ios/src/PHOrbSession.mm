@@ -494,6 +494,12 @@ struct EightPreparationState {
     bool _stageResumeSkillsOnly;
     NSDictionary *_openingProfile;
     NSDictionary *_fixedProfile, *_fixedStage, *_fixedPending, *_fixedLastStop, *_fixedPreflight;
+    NSDictionary *_fixedOnceStep;
+    PHOrbSnapshot _fixedOnceOrigin;
+    PHOrbSolveOptions _fixedOnceOptions;
+    NSString *_fixedOnceQuality;
+    double _fixedOnceCheckedAt;
+    bool _fixedOnceActive;
     NSString *_fixedVariant;
     NSMutableArray<NSDictionary *> *_fixedLoops;
     PHOrbSnapshot _fixedOrigin, _fixedTeam, _fixedBefore;
@@ -748,13 +754,23 @@ struct EightPreparationState {
     // Bind at the tap, using a fresh read even when the UI status is old.
     // An ineligible multiplayer tap must never wait for another player's turn.
     PHOrbSnapshot current{}; NSString *reason = nil;
-    const BOOL read = [_engine read:&current frame:_frame reason:&reason];
+    const BOOL follows = [_profileLibrary[@"onceFollowsTemplate"] boolValue];
+    const BOOL read = follows ? [_engine readAutomation:&current frame:_frame reason:&reason] : [_engine read:&current frame:_frame reason:&reason];
     _hasLive = read; _live = current;
     _liveReadReason = [reason copy] ?: @""; _lastReadUptime = NSProcessInfo.processInfo.systemUptime;
     if (!read || !current.valid || !current.present || current.multiplayerDisabled) {
         [self queueStop:reason ?: @"目前盤面無法確認，未排入轉一次"]; return;
     }
     const bool multiplayer = !PHBattleIsSinglePlayer(current.identity.entryMode, current.identity.multiplayer);
+    if (follows) {
+        if (multiplayer || current.multiplayer.kind != PHOrbMultiplayerNone || current.identity.sourceMode != 0 || !_fixedOnceStep) {
+            [self queueStop:@"跟隨模板：沒有本場單人固定攻略已確認的待轉步驟。可切換至「目前盤面設定」。"]; return;
+        }
+        _fixedOnceActive = true;
+        if (![self checkFixedOnce:&current beforeTouch:YES]) return;
+        NSDictionary *profile = PHOrbResolveProfile(_profileLibrary,&current)[@"profile"];
+        if (![profile isEqual:_fixedProfile]) { _fixedOnceStep = nil; [self queueStop:@"跟隨模板：目前策略與停下的固定攻略不符，未轉珠"]; return; }
+    }
     if (multiplayer && !PHOrbCanPreview(&current)) {
         [self queueStop:reason ?: @"尚未輪到自己或盤面未穩定；請在自己的操作窗口再按轉一次"]; return;
     }
@@ -766,10 +782,10 @@ struct EightPreparationState {
         if (![plan[@"available"] boolValue]) { [self queueStop:plan[@"message"]]; return; }
     }
     [self queueRead];
-    _oneShot = _oneShotBound = true; _oneShotOrigin = current;
+    _oneShot = _oneShotBound = true; _oneShotOrigin = current; _fixedOnceActive = follows;
     [_engine armMultiplayerOnce:multiplayer];
     _message = multiplayer ? [NSString stringWithFormat:@"%@：只執行本機這一盤，求路完成後轉一次", MultiplayerModeName(current.multiplayer.kind)] :
-        @"轉一次：等待盤面穩定，求路成功後執行";
+        follows ? [NSString stringWithFormat:@"跟隨模板：B%lu · %@，只轉這一盤",(unsigned long)_fixedWave+1,_fixedStage[@"id"]] : @"轉一次：等待盤面穩定，求路成功後執行";
 }
 - (void)queueExecute:(NSUInteger)generation {
     if (_phase != PHOrbSessionPhase::Preview || generation != _generation || !_frame.enabled || _inputFault || !_route.goalsMet || !_route.hazardsSafe) return;
@@ -825,18 +841,22 @@ struct EightPreparationState {
     // route. Clear it even when planning or the new search fails.
     [self clearRoute];
     _readQueued = false; _preview = _live;
+    if (_fixedOnceActive && ![self checkFixedOnce:&_preview beforeTouch:YES]) return;
+    const bool fixedBoard = _fixedOnceActive || (_auto.active() && _activeProfile[@"fixedPlan"]);
+    const bool assistForBoard = fixedBoard ? [_fixedStage[@"board"][@"assistRecoveryL"] boolValue] : _assistRecoveryL;
     _preview.assistRecovery = {};
     _preview.unmatchableRecovery = {};
     _unmatchableTrace = @{};
     if (!_auto.eight()) _preview.enemyCombo = {};
-    PHOrbSolveOptions options = OptionsForQuality(_quality);
+    NSString *quality = _fixedOnceActive ? _fixedOnceQuality : _quality;
+    PHOrbSolveOptions options = OptionsForQuality(quality);
     options.fixedBoard.forbiddenMatchColors = _stageAvoidColors;
     options.thorns = _preview.thorns;
-    options.thornComboPriority = _thornComboPriority;
-    options.allowThornsWithHeartMatch = _allowThornsWithHeartMatch;
-    options.allowThornFishing = _allowThornFishing && PHBattleIsSinglePlayer(_preview.identity.entryMode,_preview.identity.multiplayer);
-    options.allowPoisonWithHeartFour = _allowPoisonWithHeartFour;
-    options.diagonal = _diagonal;
+    options.thornComboPriority = _fixedOnceActive ? _fixedOnceOptions.thornComboPriority : _thornComboPriority;
+    options.allowThornsWithHeartMatch = _fixedOnceActive ? _fixedOnceOptions.allowThornsWithHeartMatch : _allowThornsWithHeartMatch;
+    options.allowThornFishing = (_fixedOnceActive ? _fixedOnceOptions.allowThornFishing : _allowThornFishing) && PHBattleIsSinglePlayer(_preview.identity.entryMode,_preview.identity.multiplayer);
+    options.allowPoisonWithHeartFour = _fixedOnceActive ? _fixedOnceOptions.allowPoisonWithHeartFour : _allowPoisonWithHeartFour;
+    options.diagonal = _fixedOnceActive ? _fixedOnceOptions.diagonal : _diagonal;
     // Capture the effective budget even for one-shot searches. Automation HP
     // may be unavailable, and live HP after leaving the dungeon is unrelated.
     if (!PHBattleIsSinglePlayer(_preview.identity.entryMode,_preview.identity.multiplayer)) options.thorns = {};
@@ -850,7 +870,7 @@ struct EightPreparationState {
         @"multiplayer":MultiplayerTrace(_preview),
         @"turn":@(_auto.active() ? _auto.turn : 0), @"observedTurn":@(_observedTurn), @"wave":@(_preview.wave),
         @"dungeon":@(_preview.identity.dungeon), @"floor":@(_preview.identity.floor),
-        @"board":BoardTrace(_preview.board), @"quality":_quality,
+        @"board":BoardTrace(_preview.board), @"quality":quality,
         @"timing":@{@"remainingFrames":@(_preview.remainingFrames), @"fps":@(_preview.fps),
             @"spinnerPeriodFrames":@(_preview.spinnerPeriodFrames), @"spinnerCountdownKnown":@(_preview.spinnerCountdownKnown),
             @"spinnerCountdown":@(_preview.spinnerCountdown)},
@@ -860,7 +880,7 @@ struct EightPreparationState {
             @"statusKnown":@(_preview.automation.valid && _preview.automation.statusKnown),
             @"effects":_preview.automation.valid && _preview.automation.statusKnown ? @(_preview.automation.playerEffects) : NSNull.null,
             @"postPlayerHPKnown":@NO, @"survivalKnown":@NO},
-        @"fixedPlan":_auto.active() && _activeProfile[@"fixedPlan"] ? [self fixedProgressTrace] : @{},
+        @"fixedPlan":fixedBoard ? [self fixedProgressTrace] : @{}, @"onceFollowsTemplate":@(_fixedOnceActive),
         @"thornComboPriority":@(options.thornComboPriority),
         @"allowThornsWithHeartMatch":@(options.allowThornsWithHeartMatch), @"allowThornFishing":@(options.allowThornFishing), @"thorns":ThornBudgetTrace(options),
         @"allowPoisonWithHeartFour":@(options.allowPoisonWithHeartFour), @"diagonal":@(options.diagonal),
@@ -869,7 +889,7 @@ struct EightPreparationState {
     _goalPlan = [_goalMode isEqual:@"leaders"] ? PHOrbPlanForLeaders(&_preview) :
         @{@"available":@YES, @"goals":[_goalMode isEqual:@"manual"] ? _manualGoals : @[],
           @"message":PHOrbGoalsDescription([_goalMode isEqual:@"manual"] ? _manualGoals : @[]), @"warning":@"", @"leaders":@[]};
-    if (_auto.active() && _activeProfile[@"fixedPlan"]) {
+    if (fixedBoard) {
         if (![self prepareUnmatchableRecovery:&_preview]) {
             _goalPlan=@{@"available":@NO,@"goals":@[],@"message":_message ?: @"不可消回復資料未確認"};
             [self recordPlanningStatus:@"unmatchable-recovery-unavailable" reason:_message]; return;
@@ -886,8 +906,8 @@ struct EightPreparationState {
         _goalPlan = [plan copy];
     }
     if (!_auto.eight()) _preview.enemyCombo = {}; // Only this planning pass may provide fresh Combo evidence.
-    if (_auto.active() && !_auto.eight() && (!_activeProfile[@"fixedPlan"] || [self fixedAttackBoard])) {
-        const bool ignore = _ignoreComboAbsorb && !_activeProfile[@"fixedPlan"] &&
+    if ((_auto.active() || _fixedOnceActive) && !_auto.eight() && (!fixedBoard || [self fixedAttackBoard])) {
+        const bool ignore = _ignoreComboAbsorb && !fixedBoard &&
             !_activeProfile[@"activity"] && _preview.multiplayer.kind == PHOrbMultiplayerNone &&
             _preview.identity.sourceMode == 0 && PHBattleIsSinglePlayer(_preview.identity.entryMode,_preview.identity.multiplayer);
         if (ignore && !_stageAvoidColors) {
@@ -908,7 +928,7 @@ struct EightPreparationState {
             _goalPlan = PHOrbPlanWithEnemyCombo(_goalPlan, &_preview, YES);
         }
     }
-    if (_minimumTotalCombo && [_goalPlan[@"available"] boolValue]) {
+    if (_minimumTotalCombo && !_fixedOnceActive && [_goalPlan[@"available"] boolValue]) {
         const bool supported = !_auto.eight() && !_activeProfile[@"activity"] && !_activeProfile[@"fixedPlan"] &&
             _preview.multiplayer.kind == PHOrbMultiplayerNone && _preview.identity.sourceMode == 0 &&
             PHBattleIsSinglePlayer(_preview.identity.entryMode,_preview.identity.multiplayer);
@@ -921,7 +941,7 @@ struct EightPreparationState {
         }
         _goalPlan = PHOrbPlanWithTotalCombo(_goalPlan,supported ? &_preview : nullptr,_minimumTotalCombo);
     }
-    if (_auto.active() && !_auto.eight() && _assistRecoveryL) {
+    if ((_auto.active() || _fixedOnceActive) && !_auto.eight() && assistForBoard) {
         if (![self captureAssistRecovery:&_preview]) {
             NSMutableDictionary *plan = [_goalPlan mutableCopy];
             plan[@"available"] = @NO; plan[@"message"] = _message;
@@ -953,7 +973,7 @@ struct EightPreparationState {
     // Fixed-inventory recovery shortages may be filled by real exchanges.
     // All other mechanism and goal blockers retain their stop behavior.
     const bool boundFishingOnce = _oneShot && _oneShotBound && PHOrbSameTurn(&_oneShotOrigin,&_preview);
-    const bool assistFishingOnly = _auto.active() && !_auto.eight() && _assistRecoveryL &&
+    const bool assistFishingOnly = (_auto.active() || _fixedOnceActive) && !_auto.eight() && assistForBoard &&
         [_goalPlan[@"assistRecoveryBlocker"] isEqual:@"insufficient-inventory"] &&
         [MultiFishingEligibilityReason(_preview,boundFishingOnce,_auto.active(),options.allowThornFishing) isEqual:@"eligible"];
     if ((![_goalPlan[@"available"] boolValue] && !assistFishingOnly) ||
@@ -1009,7 +1029,7 @@ struct EightPreparationState {
     }
     // Quantize to native frames as well as the hard execution deadline. A
     // longer thorough route must remain feasible even at a lower frame rate.
-    const unsigned fixedMS = _auto.active() && _activeProfile[@"fixedPlan"] ? [_fixedStage[@"board"][@"maxGestureMS"] unsignedIntValue] : 0;
+    const unsigned fixedMS = fixedBoard ? [_fixedStage[@"board"][@"maxGestureMS"] unsignedIntValue] : 0;
     _fixedGestureMS=fixedMS;
     const double budget = std::min(remaining > 0 ? remaining : multiplayer ? 0 : ExecutionLimit,
         fixedMS ? std::min(ExecutionLimit,double(fixedMS)/1000) : ExecutionLimit);
@@ -1029,7 +1049,7 @@ struct EightPreparationState {
     const bool solo = PHBattleIsSinglePlayer(_preview.identity.entryMode, _preview.identity.multiplayer) &&
         !_auto.eight() && !_preview.multiplayerDisabled;
     NSArray<NSDictionary *> *const assistCandidates = _goalPlan[@"assistRecoveryCandidates"] ?: @[];
-    const bool multiNeedsRecovery = solo && _auto.active() && _assistRecoveryL && _preview.assistRecovery.turns;
+    const bool multiNeedsRecovery = solo && (_auto.active() || _fixedOnceActive) && assistForBoard && _preview.assistRecovery.turns;
     // This exact first-wave geometry cannot fit within the existing exchange
     // cap. Detect it before ordinary/single/multi searches; no timing estimate
     // or native permission follows from this necessary lower bound.
@@ -1150,9 +1170,12 @@ struct EightPreparationState {
             if (!trial.milliseconds) break;
             PHOrbRoute candidate{};
             const auto status = solveAttempt(trial, candidate, @{});
-            route = candidate; result = status; selectedOptions = trial;
-            selectedAttemptIndex = NSInteger(attempts.count) - 1;
-            if (assistCandidates.count) selectedAssist = assistCandidates[choice];
+            if (selectedAttemptIndex < 0 || !PHOrbHasSearchCandidate(result,route) ||
+                PHOrbPreferSearchCandidate(status,candidate,result,route,&trial.goals,&selectedOptions.goals)) {
+                route = candidate; result = status; selectedOptions = trial;
+                selectedAttemptIndex = NSInteger(attempts.count) - 1;
+                if (assistCandidates.count) selectedAssist = assistCandidates[choice];
+            }
             if (status == PHOrbSolveStatus::Solved && candidate.goalsMet && candidate.hazardsSafe) break;
         }
         // A longer solo budget helps only if the failed candidate was cut off.
@@ -1279,7 +1302,9 @@ struct EightPreparationState {
                         selectedOptions = described; selectedAttemptIndex = NSInteger(attempts.count) - 1;
                         if (multiNeedsRecovery) {
                             const auto &plan = candidate.route.plan;
-                            selectedAssist = @{@"goals":PHOrbGoalsJSON(&plan.goals),
+                            unsigned covered = PHOrbCoveredRecoveryL(&board,&multiBaseOptions.goals,&multiRecovery,nullptr);
+                            selectedAssist = covered ? @{@"goals":PHOrbGoalsJSON(&plan.goals), @"coveredLColors":@(covered),
+                                @"predictedTurns":@(plan.predictedTurns), @"multiFishing":@YES} : @{@"goals":PHOrbGoalsJSON(&plan.goals),
                                 @"counts":@[@(plan.lCounts[0]),@(plan.lCounts[1]),@(plan.lCounts[2]),@(plan.lCounts[3]),@(plan.lCounts[4])],
                                 @"predictedTurns":@(plan.predictedTurns), @"providers":@(plan.providers), @"multiFishing":@YES};
                         }
@@ -1541,7 +1566,8 @@ struct EightPreparationState {
                 NSMutableDictionary *decision = [session->_assistTrace mutableCopy];
                 decision[@"choice"] = selectedAssist; decision[@"actualConfirmed"] = @NO;
                 decision[@"status"] = @"planned"; decision[@"blocker"] = @"";
-                decision[@"reason"] = selectedMulti ? @"已規劃實際取色以補足回復 L，尚未執行" : @"已選擇回復 L 路徑，尚未執行";
+                decision[@"reason"] = selectedAssist[@"coveredLColors"] ? @"原步驟的任一指定色 L 均足以回復；尚未確認實際結果" :
+                    selectedMulti ? @"已規劃實際取色以補足回復 L，尚未執行" : @"已選擇回復 L 路徑，尚未執行";
                 session->_assistTrace = [decision copy]; trace[@"assistRecovery"] = session->_assistTrace;
             }
             trace[@"path"] = RouteCells(route); trace[@"elapsedMS"] = @(route.elapsedMS);
@@ -1557,6 +1583,11 @@ struct EightPreparationState {
             trace[@"status"] = SolveStatusName(result);
             NSString *failureMessage = MultiFishingFailureMessage(SolveFailureMessage(result, board,
                 checkedOptions, session->_goalPlan, assistCandidates.count != 0, fishingPlan),board,multiBaseOptions.goals,multiAttempts);
+            NSDictionary *closest = nil;
+            if (explainSearchFailure && attempts.count > 1) {
+                closest = PHOrbClosestFailedAttempt(attempts, PHOrbGoalsJSON(&multiBaseOptions.goals));
+                if (closest) { trace[@"closestFailedAttempt"] = closest; failureMessage = [failureMessage stringByAppendingFormat:@"\n%@",closest[@"message"]]; }
+            }
             if (fishingNotAttemptedMessage.length) failureMessage = [failureMessage stringByAppendingFormat:@"\n%@",fishingNotAttemptedMessage];
             if (thornSearchRestrictionMessage.length) failureMessage = [failureMessage stringByAppendingFormat:@"\n%@",thornSearchRestrictionMessage];
             if (result != PHOrbSolveStatus::Solved) trace[@"reason"] = failureMessage;
@@ -1572,6 +1603,7 @@ struct EightPreparationState {
                 (priorityPreparation && result != PHOrbSolveStatus::Solved && result != PHOrbSolveStatus::Cancelled)) &&
                 [session recoverEightSolve]) return;
             if ((result != PHOrbSolveStatus::Solved && result != PHOrbSolveStatus::GoalsUnmet && result != PHOrbSolveStatus::Unsafe) || route.count < 2) {
+                if (explainSearchFailure) [session retainFixedOnceStep];
                 session->_phase = PHOrbSessionPhase::Stopped;
                 session->_message = [session stageAbsorbFailure:failureMessage];
                 if (session->_auto.active() || session->_oneShot) [session queueStop:session->_message];
@@ -1681,12 +1713,15 @@ struct EightPreparationState {
             if (!route.hazardsSafe)
                 session->_message = [PoisonFailureContext(evaluation, options) stringByAppendingString:session->_message];
             if (!route.goalsMet || !route.hazardsSafe) {
+                [session retainFixedOnceStep];
                 if (session->_stageAvoidColors) session->_message = [session stageAbsorbFailure:session->_message];
                 // Keep this replayed candidate's exact unmet goals and hazard
                 // evidence when the later multi-take fallback also fails.
                 // The no-candidate path may still replace an initial shortage.
                 if (multiAttempts.count) session->_message = [session->_message stringByAppendingFormat:@"\n%@",
                     MultiFishingFailureMessage(@"",board,multiBaseOptions.goals,multiAttempts)];
+                if (closest) session->_message = [NSString stringWithFormat:@"%@\n%@%@",closest[@"message"],
+                    [closest[@"index"] integerValue] == selectedAttemptIndex ? @"" : @"目前顯示的路徑：",session->_message];
                 if (fishingNotAttemptedMessage.length) session->_message = [session->_message stringByAppendingFormat:@"\n%@",fishingNotAttemptedMessage];
                 if (thornSearchRestrictionMessage.length) session->_message = [session->_message stringByAppendingFormat:@"\n%@",thornSearchRestrictionMessage];
                 trace[@"reason"] = session->_message; session->_searchTrace = [trace copy];
@@ -1709,6 +1744,8 @@ struct EightPreparationState {
     [self finishNativeFrame]; // Also retries an earlier restoration failure.
     _frame = frame; _now = _frameAt = time;
     _staged = _releaseStaged = false;
+    if (_fixedOnceStep && (!frame.ready || !frame.enabled || frame.epoch != _fixedOnceOrigin.identity.epoch ||
+        frame.player != _fixedOnceOrigin.identity.player)) _fixedOnceStep = nil;
     if (_oneShot && (!frame.ready || !frame.enabled)) [self queueStop:@"功能狀態已改變，已取消轉一次"];
     if (_auto.active() && ![self executing]) {
         [self beforeAutomationFrame:frame time:time]; return;
@@ -1716,7 +1753,7 @@ struct EightPreparationState {
     if (_inputFault || ![self executing]) return;
     NSString *reason = nil;
     PHOrbSnapshot current{};
-    BOOL read = (_auto.active() || _minimumTotalCombo || _openingInFlight || _openingPuzzlePending ||
+    BOOL read = (_auto.active() || _fixedOnceActive || _minimumTotalCombo || _openingInFlight || _openingPuzzlePending ||
         (_historyBound && AcceptedSkillTiming(_historyRules))) ?
         [_engine readAutomation:&current frame:frame reason:&reason] : [_engine read:&current frame:frame reason:&reason];
     if (read && PHOrbBattleEnded(&current)) {
@@ -1743,6 +1780,8 @@ struct EightPreparationState {
         return;
     }
     _live = current; _hasLive = true;
+    if (_fixedOnceActive && (_phase != PHOrbSessionPhase::Releasing || _releaseComplete) &&
+        ![self checkFixedOnce:&current beforeTouch:_phase == PHOrbSessionPhase::Arming] && _phase != PHOrbSessionPhase::Releasing) return;
     if (_auto.active()) {
         const BOOL observed = [self observeAutomation:&current read:read reason:reason];
         // A pre-touch closure can return to rule waiting without starting a
@@ -1779,21 +1818,21 @@ struct EightPreparationState {
                 @"剩餘操作時間不足以完成路徑及必要等待，未開始轉珠"]; return;
         }
         if (time - _requestedAt < ArmDelay) return;
-        if (_auto.active() && _activeProfile[@"fixedPlan"]) {
+        if (_fixedOnceActive || (_auto.active() && _activeProfile[@"fixedPlan"])) {
             const unsigned ms=[_fixedStage[@"board"][@"maxGestureMS"] unsignedIntValue];
             const auto reserved = _route.fishingExchangeCount ? PHOrbFishingReservation(current.board.spinnerColors,
                 _route.count - 1,_route.fishingExchangeCount,MultiFishingTiming(current)) : PHOrbTimedFishingReservation{};
             const double needed = _route.fishingExchangeCount ? (reserved.valid ? double(reserved.requiredFrames)/current.fps : 1e9) :
                 (_route.count-1)*StepDuration(current)+RouteFishingWaitSeconds(current,_route)+TimeMargin;
             if (ms && needed>double(ms)/1000) { [self queueStop:@"固定計畫路徑超過此步操作時間，未開始拖珠"]; return; }
-            _fixedConsumed=true;
+            if (!_fixedOnceActive) _fixedConsumed=true;
         }
         _phase = PHOrbSessionPhase::Running; _startedAt = _stepAt = _sentAt = time;
         _expected = current;
     }
     if (_phase == PHOrbSessionPhase::Running) {
         _executionElapsed = std::max(0.0, time - _startedAt);
-        const unsigned fixedMS = _auto.active() && _activeProfile[@"fixedPlan"] ? [_fixedStage[@"board"][@"maxGestureMS"] unsignedIntValue] : 0;
+        const unsigned fixedMS = _fixedGestureMS;
         const double executionLimit = fixedMS ? std::min(RouteExecutionLimit(_preview,_route),double(fixedMS)/1000) : RouteExecutionLimit(_preview,_route);
         NSString *stopReason = !frame.enabled ? @"總開關或前景狀態已改變，已停止" :
             !PHInputIsQuiet(&current.input) ? @"偵測到手動操作，已停止並放開" :
@@ -1902,7 +1941,10 @@ struct EightPreparationState {
         }
         if (_releaseComplete && _stageAvoidColors && [self validateEnemyCombo:&current] && !SamePosition(current,_expected))
             [self queueStop:[self stageAbsorbFailure:@"放手前避色盤面已改變，取消本次光 L"]];
-        const bool guardedRelease = _releaseComplete && _stageAvoidColors;
+        if (_releaseComplete && _fixedOnceActive && !SameFishingPosition(current,_expected,_route))
+            [self queueStop:@"跟隨模板：放手前盤面已改變，取消本次轉珠"];
+        current.verifyFixedRelease = _releaseComplete && _fixedOnceActive;
+        const bool guardedRelease = _releaseComplete && (_stageAvoidColors || current.verifyFixedRelease);
         if (!guardedRelease) current.enemyCombo.avoidAttributeColors = 0;
         _expected = current;
         // Use the dragged orb's actual cell when a partial move was rejected.
@@ -1911,7 +1953,7 @@ struct EightPreparationState {
         for (; cell < cells; ++cell) if (current.board.tokens[cell] == _ownedOrb) break;
         _staged = [_engine stageCell:cell down:NO beginning:NO expected:&current frame:frame reason:&reason];
         _releaseStaged = _staged;
-        if (!_staged && guardedRelease) { [self queueStop:[self stageAbsorbFailure:reason ?: @"避色放手前狀態已改變，取消本次光 L"]]; return; }
+        if (!_staged && guardedRelease) { [self queueStop:[self stageAbsorbFailure:reason ?: @"放手前狀態已改變，取消本次路徑"]]; return; }
         if (!_staged) { _ownedOrb = 0; [self queueStop:reason ?: @"已停止輸入，等待遊戲結束拖珠"]; _phase = PHOrbSessionPhase::Stopped; }
         return;
     }
@@ -1927,10 +1969,11 @@ struct EightPreparationState {
         }
         _fishStepOrigin = current;
     }
+    if (_fixedOnceActive && _awaitingStart && !_startSent) { _fixedOnceStep = nil; _fixedConsumed = true; }
     _staged = [_engine stageCell:_route.cells[_target] down:YES beginning:(_awaitingStart && !_startSent)
         expected:&current frame:frame reason:&reason];
     if (!_staged) [self queueStop:[self stageAbsorbFailure:reason ?: @"輸入前校驗失敗，已停止"]];
-    else { _startSent = true; ++_sentFrames; }
+    else { if (_awaitingStart && !_startSent) _fixedOnceStep = nil; _startSent = true; ++_sentFrames; }
 }
 - (void)afterFrame:(PHBattleFrame)frame time:(NSTimeInterval)time {
     _frame = frame; _now = time;
@@ -1959,7 +2002,7 @@ struct EightPreparationState {
         _eightSkillPending && _eightSkillStarted && (!_eightSkillAcknowledged || !_eightSkillSettled) &&
         [_engine respondsToSelector:@selector(readEightProgress:expected:frame:reason:)];
     BOOL read = eightProgress ? [_engine readEightProgress:&current expected:&_eightHistory frame:frame reason:&reason] :
-        (_auto.active() || (_minimumTotalCombo && (active || _readQueued || _oneShot ||
+        (_auto.active() || _fixedOnceActive || (_minimumTotalCombo && (active || _readQueued || _oneShot ||
             _phase == PHOrbSessionPhase::Solving || _phase == PHOrbSessionPhase::Preview)) ||
         _openingInFlight || _openingPuzzlePending || _stageResumeProfile ||
         (_historyBound && AcceptedSkillTiming(_historyRules))) ?
@@ -1974,6 +2017,9 @@ struct EightPreparationState {
     _hasLive = read; _live = current;
     _liveReadReason = [reason copy] ?: @""; _lastReadUptime = NSProcessInfo.processInfo.systemUptime;
     if (!readinessOnly) [self refreshBattleObservation:read active:active time:time];
+    if (_fixedOnceStep && !_auto.active() && !active && read && (!current.present || current.phase != 2 || current.dragged ||
+        !SamePosition(current,_fixedOnceOrigin) || (current.automation.valid &&
+        current.automation.skillUses != _fixedOnceOrigin.automation.skillUses))) _fixedOnceStep = nil;
     if (!read) {
         [self recordReadIssue:&current reason:reason ?: @"戰鬥資料未通過讀取校驗" multiplayer:YES];
     }
@@ -1992,6 +2038,9 @@ struct EightPreparationState {
                 @"求路前後盤面或剩餘時間已改變，請重新按轉一次"];
         } else if (multiplayer && active && !_releaseStaged && !PHOrbMultiplayerWindow(&current)) {
             [self queueStop:reason ?: @"多人操作窗口已關閉，已停止本次輸入"];
+        } else if (_fixedOnceActive && !active && (_now < _fixedOnceCheckedAt || _now - _fixedOnceCheckedAt >= 0.25)) {
+            if (![self checkFixedOnce:&current beforeTouch:YES]) return;
+            _live = current;
         }
     }
     if (!_auto.active()) [self observeRuleHistory:&current read:read];
@@ -2030,7 +2079,7 @@ struct EightPreparationState {
                 [self openSpinnerCell:-1];
                 _phase = _releaseComplete ? PHOrbSessionPhase::Complete : PHOrbSessionPhase::Stopped;
                 if (_releaseComplete) {
-                    _oneShot = _oneShotBound = false;
+                    _oneShot = _oneShotBound = _fixedOnceActive = false;
                     ++_completed; _message = current.multiplayer.kind != PHOrbMultiplayerNone ?
                         @"本次路徑已執行並放開；下一盤可操作時可再按轉一次" :
                         @"本次路徑已執行並放開；下一回合請重新讀盤";

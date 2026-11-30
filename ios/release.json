@@ -1,12 +1,16 @@
 {
   "schema": 1,
-  "dylib_version": "0.5.73-orbs",
+  "dylib_version": "0.5.74-orbs",
   "minimum_ios": "15.0",
   "architecture": "arm64",
   "platform": "iPhoneOS",
   "signing": "ad-hoc; use the existing Dopamine rootless injection setup, or re-sign in LiveContainer",
   "mode": "diagnostic by default; experimental writes opt in",
   "summary_features": {
+    "手動轉一次目標來源": "manual_fixed_board_source",
+    "等效回復 L 共用搜尋": "covered_recovery_l",
+    "Special 地城推進": "special_strategy_progression",
+    "Stage 屬性吸收冷卻空檔": "stage_absorb_gap",
     "Stage 手動過層後續跑": "stage_explicit_resume",
     "雙轉轉光 L 搜尋": "stage_spinner_l_recovery",
     "特殊等級首次入場套隊": "special_level_entry",
@@ -76,6 +80,10 @@
     "斜轉六色四消搜尋時限": "six_four_diagonal_budget"
   },
   "features": {
+    "manual_fixed_board_source": "Opt-in single-player one-shot uses only an unchanged board step captured from the current fixed plan, without repeating skills, targeting or advancing Auto. Panel goals remain the default.",
+    "covered_recovery_l": "Ordinary and multi-take searches reuse a required multicolor L when each allowed color independently covers the current assist void. Bounded partial results report comparable base-goal progress and do not authorize input.",
+    "special_strategy_progression": "Single-player Special dungeon lists use the saved strategy and require a matching entry before starting battle automation.",
+    "stage_absorb_gap": "A scoped Stage light-team attribute-absorb cooldown gap can use a verified no-skyfall, no-absorbed-color route; otherwise the battle stop reason is retained.",
     "assist_overcharge_fallback": "explicit body_or_assist rotation policy validates the configured body skill, prefers native body selection when available, and otherwise permits a fully charged native-default assist with fresh source and can-use checks; independent assist receipt consumes the slot but not body/group success, interval or once accounting; required effects are rechecked; strict sources, opening and 8P fixed-source skills unchanged; device verification pending",
     "thorn_heart_match": "saved opt-in allowThornsWithHeartMatch accepts a valid first-removal heart group in every shared spinner phase instead of an exact heart four for thorn routes, including opted-in single-player fishing; default remains heart four; current HP must exceed pending plus complete route damage with no healing credit; poison permission and explicit heart-four goals stay independent; manual search retains its actual HP budget; multiplayer damaging contact and multiplayer thorn fishing remain unavailable; device verification pending",
     "assist_charge_copy": "single-player automation accepts the unanimous protected charge when a stale decoded native bookkeeping copy is higher but no greater than 9999; JP 23.6.1 assist-loss clamp updates only protected charge and the gap may survive restoration; the copy never supplies readiness or source selection; native can-use, identity and operation-window checks remain required; 8P and team-replacement equality checks unchanged; read failures identify member and field; device verification pending",

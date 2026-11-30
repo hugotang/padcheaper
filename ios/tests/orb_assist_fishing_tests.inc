@@ -1,3 +1,5 @@
+#include "orb_coral_b9_fixture.h"
+
 static PHOrbAssistRecoveryState AssistFishingEvidence(unsigned turns = 4) {
     PHOrbAssistRecoveryState evidence{};
     evidence.valid = true; evidence.turns = uint16_t(turns);
@@ -68,6 +70,36 @@ static std::vector<std::set<unsigned>> AssistFishingFirstGroups(const PHOrbBoard
     return groups;
 }
 static void AssistFishingTests() {
+    {
+        auto board = ShapeBoard(7,6,{}); SetCoralB9Layout(&board);
+        auto options = PHOrbOptionsForQuality(PHOrbSearchQuality::Thorough);
+        options.diagonal = true; options.allowPoisonWithHeartFour = true;
+        options.fixedBoard.mode = PHOrbFixedBoardMode::FourAttack;
+        options.fixedBoard.firstColors = 63; options.fixedBoard.requireHeartFour = true;
+        options.goals.count = 3; options.goals.items[0] = {PHOrbGoalColors,63,6,0};
+        options.goals.items[1] = {PHOrbGoalFour,32,1,0}; options.goals.items[2] = {PHOrbGoalL,13,1,0};
+        const uint8_t path[] = {16,10,9,17,18,26,25,19,12,5};
+        PHOrbRoute route{}; route.count = sizeof(path); route.diagonal = true;
+        std::copy(std::begin(path),std::end(path),route.cells);
+        PHOrbEvaluation value{}; uint32_t damage = 0; uint8_t contacts = 0;
+        Check(PHOrbEvaluateRoute(board,route,options,value,damage,contacts) && value.hazardsSafe && !value.goalsMet &&
+            !value.fixedBoardSatisfied && value.goalHits[0] == 5 && !value.goalHits[1] && !value.goalHits[2],
+            "the actual B9 stopped route still fails after merging three equivalent recovery colors");
+    }
+    {
+        auto options = AssistFishingOptions();
+        auto route = AssistFishingFiveWitness();
+        auto evidence = AssistFishingEvidence();
+        evidence.perColor[2] = 5; evidence.providers[2] = 2;
+        options.goals.items[options.goals.count++] = {PHOrbGoalL,12,1,0};
+        route.plan.goals = options.goals; route.plan.lCounts[3] = 0; route.plan.providers = 0;
+        auto board = AssistFishingFiveBoard(); PHOrbEvaluation result{};
+        Check(PHOrbEvaluateAssistFishing(board,route,options,evidence,result) && result.goalsMet && result.hazardsSafe,
+            "a shared recovery L replays the full multi-take witness across every release color");
+        evidence.perColor[2] = 1;
+        Check(!PHOrbEvaluateAssistFishing(board,route,options,evidence,result),
+            "weaker recovery evidence cannot replay a previously shared L allocation");
+    }
     auto board = AssistFishingFiveBoard(); auto options = AssistFishingOptions();
     auto evidence = AssistFishingEvidence(); auto witness = AssistFishingFiveWitness();
     PHOrbBoard replay{}; PHOrbEvaluation evaluation{};
