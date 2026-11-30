@@ -48,7 +48,8 @@ static void FixedConstraintDiagnosticSessionTests() {
         board.fixedStart=uint8_t(first+1);
         board.tapeMask=((UINT64_C(1)<<size)-1) & ~((UINT64_C(1)<<first)|(UINT64_C(1)<<second));
         for (unsigned i=0;i<size;++i) board.flags[i]=board.tapeMask&(UINT64_C(1)<<i) ? PHOrbFlagTape : 0;
-        PHOrbSession *session=StartFixedTest(engine,profile);
+        NSMutableDictionary *library = FixedSessionLibrary(profile);
+        PHOrbSession *session=StartFixedTestWithLibrary(engine,library);
         for (unsigned i=0;i<4000;++i) {
             Tick(session,engine,Frame());
             if ([session.snapshot[@"searchTrace"][@"fixedConstraints"][@"valid"] boolValue] ||
@@ -88,8 +89,7 @@ static void FixedConstraintDiagnosticSessionTests() {
             [message containsString:@"首批六色各一組四顆"] && [trace[@"evaluation"][@"firstWaveFours"] isEqual:@3],
             "Session refuses a weak B4 attack and names its missing four colours before staging input");
         if (scenario == 4) {
-            NSMutableDictionary *library = [snapshot[@"profiles"] mutableCopy]; library[@"onceFollowsTemplate"] = @YES;
-            Check([session configureProfiles:library],"can choose the template after a real fixed search miss");
+            if (!SetFixedOnceTestSource(session,library,true)) continue;
             [session queueOnce];
             Check([session.snapshot[@"once"] boolValue] && UntilSolveStarts(session,engine) &&
                 [session.snapshot[@"searchTrace"][@"onceFollowsTemplate"] boolValue] && !engine->stages,

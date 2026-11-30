@@ -71,10 +71,16 @@ static NSMutableDictionary *FixedSessionProfile(FixedTestEngine *engine) {
         @"fixedPlan":@{@"schema":@1,@"members":members,@"floors":@[@{@"number":@1,
             @"variants":@[@{@"kind":@"any",@"stages":@[stage]}]}]}} mutableCopy];
 }
-static PHOrbSession *StartFixedTest(FixedTestEngine *engine, NSDictionary *profile) {
+static NSMutableDictionary *FixedSessionLibrary(NSDictionary *profile) {
+    return [@{@"schema":@1,@"selected":profile[@"id"],@"autoSelect":@NO,@"profiles":@[profile]} mutableCopy];
+}
+static PHOrbSession *StartFixedTestWithLibrary(FixedTestEngine *engine, NSDictionary *library) {
     PHOrbSession *s=[[PHOrbSession alloc] initWithEngine:engine];
-    Check([s configureProfiles:@{@"schema":@1,@"selected":profile[@"id"],@"autoSelect":@NO,@"profiles":@[profile]}],"fixed session fixture imports");
+    Check([s configureProfiles:library],"fixed session fixture imports");
     Tick(s,engine,Frame()); [s queueAutomatic]; return s;
+}
+static PHOrbSession *StartFixedTest(FixedTestEngine *engine, NSDictionary *profile) {
+    return StartFixedTestWithLibrary(engine, FixedSessionLibrary(profile));
 }
 static NSMutableDictionary *MutableFixedSessionProfile(FixedTestEngine *engine) {
     NSData *data=[NSJSONSerialization dataWithJSONObject:FixedSessionProfile(engine) options:0 error:NULL];
@@ -221,6 +227,15 @@ static void FixedAbsorptionTargetSessionTests() {
         [session queueStop:@"absorption target test cleanup"];
     }
 }
+static bool SetFixedOnceTestSource(PHOrbSession *session, NSMutableDictionary *library, bool followsTemplate) {
+    library[@"onceFollowsTemplate"] = followsTemplate ? @YES : @NO;
+    const bool saved = [session configureProfiles:library];
+    NSDictionary *readiness = session.snapshot[@"onceReadiness"];
+    const bool applied = saved && [readiness[@"source"] isEqual:(followsTemplate ? @"fixed-step" : @"panel")] &&
+        [readiness[@"capturedFixedStep"] length] != 0;
+    Check(applied, "the stopped session applies the one-shot source and retains the captured template step");
+    return applied;
+}
 static void FixedOnceSourceTests() {
     for (unsigned scenario = 0; scenario < 8; ++scenario) {
         FixedTestEngine *engine = [FixedTestEngine new];
@@ -235,16 +250,18 @@ static void FixedOnceSourceTests() {
             if (cell > 1) { board.tapeMask |= UINT64_C(1) << cell; board.flags[cell] |= PHOrbFlagTape; }
         }
         board.fixedStart = 1;
-        PHOrbSession *session = StartFixedTest(engine,profile); AdvanceFixedToSolveOrStop(session,engine);
+        NSMutableDictionary *library = FixedSessionLibrary(profile);
+        PHOrbSession *session = StartFixedTestWithLibrary(engine,library); AdvanceFixedToSolveOrStop(session,engine);
         Check([session.snapshot[@"phase"] isEqual:@"solving"] && engine->skillOrder.size() == 1, "fixed once starts after the skill receipt");
         [session stopByUser];
-        NSMutableDictionary *library = [session.snapshot[@"profiles"] mutableCopy];
-        library[@"onceFollowsTemplate"] = scenario == 5 ? @NO : @YES;
-        Check([session configureProfiles:library], "fixed once preference changes without editing the bound profile");
+        if (!SetFixedOnceTestSource(session,library,scenario != 5)) continue;
         if (scenario == 1) ++engine->live.moves;
         if (scenario == 2) ++engine->live.automation.skillUses;
         if (scenario == 3) ++engine->live.wave;
-        if (scenario == 7) { library[@"selected"] = @""; [session configureProfiles:library]; }
+        if (scenario == 7) {
+            library[@"selected"] = @"";
+            Check([session configureProfiles:library], "the stopped session accepts deselection before the one-shot request");
+        }
         [session queueOnce];
         if ((scenario >= 1 && scenario <= 3) || scenario == 7) {
             Check(![session.snapshot[@"once"] boolValue] && !engine->stages && [session.snapshot[@"message"] containsString:@"模板"],
@@ -268,7 +285,8 @@ static void FixedOnceSourceTests() {
         Check([trace[@"scope"] isEqual:@"once"] && [trace[@"onceFollowsTemplate"] boolValue] == (scenario == 0),
             "one-shot trace distinguishes panel goals and template goals");
         if (!scenario) {
-            Check([trace[@"goals"] count] == 1 && [trace[@"goals"][0][@"colors"] isEqual:@13] && engine->releases == 1 &&
+            Check([trace[@"goals"] count] == 1 && [trace[@"goals"][0][@"kind"] isEqual:@"l"] &&
+                [trace[@"goals"][0][@"colors"] isEqual:@13] && engine->releases == 1 &&
                 [session.snapshot[@"phase"] isEqual:@"complete"], "fixed once completes exactly one template L without another target tap or skill");
             [session queueOnce];
             Check(![session.snapshot[@"once"] boolValue] && engine->releases == 1,"a submitted fixed board cannot authorize another touch");
