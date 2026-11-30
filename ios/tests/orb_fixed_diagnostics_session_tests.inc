@@ -99,6 +99,89 @@ static void FixedConstraintDiagnosticSessionTests() {
     }
 }
 
+@interface FixedAssistReceiptEngine : FixedTestEngine
+@end
+@implementation FixedAssistReceiptEngine
+- (BOOL)readAutomation:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
+    BOOL read = [super readAutomation:state frame:frame reason:reason];
+    state->assistRecovery = {};
+    return read;
+}
+@end
+
+static void FixedAssistReceiptSessionTests() {
+    enum { Cleared, Remaining, Unreadable, NextFloor, ReplacedEntry, Stopped };
+    for (auto scenario : {Cleared, Remaining, Unreadable, NextFloor, ReplacedEntry, Stopped}) {
+        FixedAssistReceiptEngine *engine = [[FixedAssistReceiptEngine alloc] initWithWidth:7 height:6];
+        NSMutableDictionary *profile = MutableFixedSessionProfile(engine);
+        NSMutableDictionary *stage = profile[@"fixedPlan"][@"floors"][0][@"variants"][0][@"stages"][0];
+        stage[@"id"] = @"target-and-recover";
+        stage[@"actions"] = @[@{@"kind":@"target", @"target":@"part", @"monster":@0, @"optional":@NO, @"frequency":@"once"}, stage[@"actions"][0]];
+        stage[@"board"] = @{@"policy":@"six_colors_fours", @"assistRecoveryL":@YES, @"lColors":@13, @"maxGestureMS":@0};
+        auto &fixed = engine->live.fixedPlan; auto &automation = engine->live.automation;
+        automation.activeEnemies = fixed.count = 2; fixed.aliveMask = 3; fixed.targetAllowed = fixed.targetWindowKnown = true;
+        automation.partsMask = fixed.partsMask = 2;
+        fixed.enemies[1] = fixed.enemies[0]; fixed.enemies[1].flags = 0x100u; fixed.enemies[1].catalogID = 0;
+        automation.parts[1] = {fixed.enemies[1].hp,0,0,1,true}; fixed.enemies[1].part = automation.parts[1];
+        const uint8_t cells[] = {3,3,3,1,1,1,2, 3,0,1,0,0,0,4, 3,2,0,2,2,2,1,
+            0,4,2,4,4,4,2, 1,0,4,5,5,5,5, 4,2,1,0,1,2,3};
+        auto &board = engine->live.board;
+        std::copy(std::begin(cells),std::end(cells),board.types);
+        board.fixedStart = 4; board.tapeMask = ((UINT64_C(1)<<42)-1) & ~(UINT64_C(3)<<3);
+        for (unsigned cell = 0; cell < 42; ++cell) if (board.tapeMask & (UINT64_C(1)<<cell)) board.flags[cell] = PHOrbFlagTape;
+        auto &assist = engine->live.assistRecovery;
+        assist.turns = 2;
+        for (unsigned color : {0u,2u,3u}) {
+            assist.perColor[color] = assist.awakenings[color] = 2; assist.latents[color] = 1;
+            assist.providers[color] = assist.colors[color] = uint8_t(1u<<color);
+        }
+        PHOrbSession *session = StartFixedTest(engine,profile);
+        const bool released = UntilPhase(session,engine,@"turnWaiting") && engine->releases == 1 &&
+            [session.snapshot[@"assistRecoveryTrace"][@"status"] isEqual:@"awaiting-next-turn"];
+        Check(released,"fixed recovery fixture releases the prescribed board and awaits the next native turn");
+        if (!released) { [session queueStop:@"fixed assist receipt setup failed"]; continue; }
+        const NSUInteger reads = engine->assistReads, stages = engine->stages;
+        engine->live.phase = 2; engine->live.moves = 0;
+        assist.turns = scenario == Remaining ? 1 : 0; engine->failAssist = scenario == Unreadable;
+        if (scenario == NextFloor) {
+            ++engine->live.wave; automation.activeEnemies = fixed.count = fixed.aliveMask = 1;
+            automation.partsMask = fixed.partsMask = 0; fixed.target = -1; fixed.targetAllowed = false;
+        }
+        if (scenario == ReplacedEntry) ++engine->live.identity.game;
+        if (scenario == Stopped) [session stopByUser];
+        const bool clears = scenario == Cleared || scenario == NextFloor;
+        Check(UntilPhase(session,engine,clears ? @"autoWaiting" : @"stopped"),"fixed assist receipt reaches its decision boundary");
+        NSDictionary *snapshot = session.snapshot, *progress = snapshot[@"fixedPlanProgress"];
+        const bool interrupted = scenario == ReplacedEntry || scenario == Stopped;
+        Check(engine->assistReads == reads + (interrupted ? 0 : 1) && engine->skillOrder.size() == 1 &&
+            engine->stages == stages && engine->releases == 1 && engine->targetCalls == 1 && engine->lastTargetSlot == 1,
+            "only the matching settled turn gets one dedicated read, without repeating a skill, target or gesture");
+        if (interrupted) {
+            Check(![snapshot[@"lastAssistRecoverySuccess"] count] && ![progress[@"confirmedPuzzles"] unsignedIntValue],
+                "Stop or a different entry cannot acknowledge the old release");
+        } else if (clears) {
+            NSDictionary *outcome = snapshot[@"lastAssistRecoverySuccess"][@"assistRecovery"];
+            Check([outcome[@"actualConfirmed"] boolValue] && [outcome[@"observedTurns"] isEqual:@0] &&
+                [outcome[@"waveChanged"] boolValue] == (scenario == NextFloor) && [outcome[@"lOnlyAmountConfirmed"] isEqual:@NO] &&
+                [progress[@"confirmedPuzzles"] isEqual:@1],"only a fresh zero advances the released puzzle, including across one floor");
+        } else {
+            NSDictionary *stop = progress[@"lastStop"], *outcome = stop[@"assistRecovery"];
+            id observed = scenario == Remaining ? (id)@1 : NSNull.null;
+            Check([stop[@"code"] isEqual:(scenario == Remaining ? @"assist-void-remaining" : @"assist-void-unreadable")] &&
+                [outcome[@"beforeTurns"] isEqual:@2] && [outcome[@"observedTurns"] isEqual:observed] &&
+                [outcome[@"actualConfirmed"] isEqual:@NO] && [progress[@"confirmedPuzzles"] isEqual:@0] &&
+                ![snapshot[@"lastAssistRecoverySuccess"] count],"a positive duration is distinct from an unreadable zero-initialized snapshot");
+            NSDictionary *trace = snapshot[@"assistRecoveryTrace"];
+            Check([trace[@"known"] boolValue] == (scenario == Remaining) &&
+                [trace[@"failedRead"][@"sessionPhase"] isEqual:@"turnWaiting"] == (scenario == Unreadable),
+                "an unreadable post-turn sample retains the failed read, not a bogus remaining duration");
+            [session configureQuality:@"balanced"];
+            Check([session.snapshot[@"fixedPlanProgress"][@"lastStop"] isEqual:stop],"later panel settings do not replace the fixed stop evidence");
+        }
+        [session queueStop:@"fixed assist receipt cleanup"];
+    }
+}
+
 static void FixedUnmatchableDiagnosticSessionTests() {
     for (unsigned scenario=0;scenario<9;++scenario) {
         FixedTestEngine *e=[[FixedTestEngine alloc] initWithWidth:7 height:6];

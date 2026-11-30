@@ -605,6 +605,7 @@ int main() {
         StageBattleResumeTests();
         FixedSessionTests();
         FixedConstraintDiagnosticSessionTests();
+        FixedAssistReceiptSessionTests();
         FixedUnmatchableDiagnosticSessionTests();
         FixedLimitDiagnosticSessionTests();
         FixedEnemyStateSessionTests();

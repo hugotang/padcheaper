@@ -1798,8 +1798,9 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         // harder exact shape. Start with that shape's progress while keeping
         // every original goal and release gate. Other passes retain the
         // ordinary objective, so the focused score does not authorize a move.
-        unsigned primaryFocus = PHOrbMaxGoals, largestShape = 0;
-        if (context.variants > 1 && context.shapeGoals > 1) {
+        unsigned primaryFocus = options.retryFocusGoal < options.goals.count ? options.retryFocusGoal : unsigned(PHOrbMaxGoals);
+        unsigned largestShape = 0;
+        if (primaryFocus == PHOrbMaxGoals && context.variants > 1 && context.shapeGoals > 1) {
             for (unsigned g = 0; g < options.goals.count; ++g) {
                 const auto &goal = options.goals.items[g];
                 if (!ShapeGoal(goal.kind) || goal.kind == PHOrbGoalFour ||

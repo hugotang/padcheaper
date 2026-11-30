@@ -1,5 +1,6 @@
 #pragma once
 #include "PHOrbSolver.h"
+#include <algorithm>
 
 // Session search-attempt policy only. This never changes goals, authorizes input or
 // infers a deadline from wall time when the solver returned no candidate.
@@ -16,6 +17,31 @@ static inline PHOrbSoloRetryDecision PHOrbDecideSoloRetry(bool solo, bool assist
         (status != PHOrbSolveStatus::GoalsUnmet && status != PHOrbSolveStatus::Unsafe) ||
         route.count < 2 || route.count > PHOrbMaxSteps + 1) return PHOrbSoloRetryDecision::Ineligible;
     return route.deadlineReached ? PHOrbSoloRetryDecision::Retry : PHOrbSoloRetryDecision::SearchCompleted;
+}
+
+static inline unsigned PHOrbScarceFourRetryFocus(const PHOrbBoard &board, const PHOrbGoalSet &goals, const PHOrbRoute &prior) {
+    if (goals.count != PHOrbBasicTypes || prior.goalCount != goals.count || !prior.hazardsSafe || prior.goalsMet ||
+        !board.spinnerMask || (board.spinnerMask & (board.spinnerMask - 1)) || !PHOrbBoardValid(&board) ||
+        PHOrbSpinnerVariants(&board) <= 1 || board.unmatchableColors) return PHOrbMaxGoals;
+    unsigned seen = 0, focus = PHOrbMaxGoals, widest = 0;
+    for (unsigned index = 0; index < goals.count; ++index) {
+        const auto &goal = goals.items[index];
+        if (goal.kind != PHOrbGoalFour || goal.count != 1 || goal.length || !goal.colors || goal.colors > 32 ||
+            (goal.colors & (goal.colors - 1)) || (seen & goal.colors)) return PHOrbMaxGoals;
+        seen |= goal.colors;
+        if (prior.goalHits[index]) continue;
+        unsigned count = 0, left = board.width, right = 0, top = board.height, bottom = 0;
+        for (unsigned cell = 0; cell < unsigned(board.width) * board.height; ++cell) {
+            if ((board.spinnerMask & (UINT64_C(1) << cell)) || (1u << board.types[cell]) != goal.colors) continue;
+            ++count;
+            left = std::min(left,cell % board.width); right = std::max(right,cell % board.width);
+            top = std::min(top,cell / board.width); bottom = std::max(bottom,cell / board.width);
+        }
+        if (count != 4) continue;
+        const unsigned spread = (right - left) + (bottom - top);
+        if (focus == PHOrbMaxGoals || spread > widest) { focus = index; widest = spread; }
+    }
+    return focus;
 }
 
 // Multi-take fishing splits one budget across spinner cells, inventory plans

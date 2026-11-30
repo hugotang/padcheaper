@@ -1,12 +1,14 @@
 {
   "schema": 1,
-  "dylib_version": "0.5.74-orbs",
+  "dylib_version": "0.5.75-orbs",
   "minimum_ios": "15.0",
   "architecture": "arm64",
   "platform": "iPhoneOS",
   "signing": "ad-hoc; use the existing Dopamine rootless injection setup, or re-sign in LiveContainer",
   "mode": "diagnostic by default; experimental writes opt in",
   "summary_features": {
+    "固定攻略放手後確認武裝無效": "fixed_assist_turn_receipt",
+    "手動六色四連補搜": "panel_six_four_retry",
     "手動轉一次目標來源": "manual_fixed_board_source",
     "等效回復 L 共用搜尋": "covered_recovery_l",
     "Special 地城推進": "special_strategy_progression",
@@ -80,6 +82,8 @@
     "斜轉六色四消搜尋時限": "six_four_diagonal_budget"
   },
   "features": {
+    "fixed_assist_turn_receipt": "After an acknowledged recovery puzzle, read the native assist-void duration on the next stable turn of the same battle. Only zero confirms clearance; a positive or unreadable duration stops the fixed plan with retained evidence, without attributing the change to an L. Device verification pending.",
+    "panel_six_four_retry": "The existing extended ordinary retry for a solo panel one-shot can focus a missed four with exactly four fixed orbs on a single-spinner board. All six color goals, hazard checks and time limits remain unchanged. The recorded Coral B15 board is a regression fixture; search improvement and device timing are unverified.",
     "manual_fixed_board_source": "Opt-in single-player one-shot uses only an unchanged board step captured from the current fixed plan, without repeating skills, targeting or advancing Auto. Panel goals remain the default.",
     "covered_recovery_l": "Ordinary and multi-take searches reuse a required multicolor L when each allowed color independently covers the current assist void. Bounded partial results report comparable base-goal progress and do not authorize input.",
     "special_strategy_progression": "Single-player Special dungeon lists use the saved strategy and require a matching entry before starting battle automation.",

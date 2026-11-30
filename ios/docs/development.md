@@ -1,5 +1,12 @@
 # 分批開發與待驗證清單
 
+## 2026-11-30 0.5.75：珊瑚 B8 武裝無效確認、B15 面板六色四連補搜（待手動 workflow）
+
+- **B8 不是求路失敗。** `7801-1` 的 0.5.74 手機紀錄停在 `parts / target-and-recover`、Auto 第 21 回合的 `turnWaiting`：已放手，固定攻略在下一個穩定盤面讀了敵人，卻沒有讀武裝無效剩餘回合。這份 log 無法分辨當時是已解除、仍有殘留，還是敵人再次施加。
+- 現在放手紀錄、回合、戰鬥身分、輸入及樓層相符後，才在同層或緊接的下一層重新讀取。只有實讀 `0` 才確認這盤；正數或讀不到都停，不重點部位、不重放技能，也不把自然消退算作 L 的回復量。`fixedPlanProgress.lastStop` 保留出手前回合數及結果：`assist-void-remaining` 帶實讀數字，`assist-void-unreadable` 的 `observedTurns` 為 `null`，不會被稍後的手動轉珠歷史洗掉。[Session 案例](../tests/orb_fixed_diagnostics_session_tests.inc) 涵蓋同層、跨一層、殘留、讀取失敗、換場與手動停止。
+- **B15 是面板「轉一次」，不是模板步驟。** `wave=14`、`scope=once`、`onceFollowsTemplate=false`；六色各一組四連，普通 800 ms 達 3/6，延長 2,000 ms 達 5/6（缺暗）。後者 41 步、碰一次荊棘（傷害上限 15,925）、最多消 3 毒；含撈珠共 5,550 ms，沒有可執行解。已將 [7×6 原盤及兩條路徑](../tests/orb_coral_b15_solver_tests.inc) 收為案例。只有單人面板、單個動態轉轉、六色各一組四連的既有普通補搜，才優先探索上一輪缺少、盤上非轉轉珠剛好四顆且最分散的一色；此盤為暗，補搜紀錄可見 `focusFourColors=16`。不加時，不改模板、撈珠或危險珠門檻，5/6 仍不能出手。
+- **本批只做靜態核對。** 已逐格對照日誌、兩條手機路徑及測試資料，檢查 C++ 語法、Objective-C++ 詞法括號及版本 JSON；未執行 solver／Session 套件、編譯、打包或派 workflow。[#222](https://github.com/hugotang/padcheaper/actions/runs/46372223087) 的成功只適用 0.5.74。請在本批提交上手動選 `solver_only=false`、`ui_tests=none` 跑非 UI 回歸及 iPhoneOS 建置；UI 未改，略過不算通過。仍須驗 B8 真機回合數與進度、B15 原盤在原預算能否達 6/6 及耗時；未交付新 dylib。
+
 ## 2026-11-30 0.5.74：修正 workflow #221 的手動轉一次測試資料
 
 - [CI #221](https://github.com/hugotang/padcheaper/actions/runs/46368965292)（`21378b2`，attempt 1）：Stage Session／原生、Orb solver/model 及 Orb 原生測試已通過；`orb-session-tests` 在手動轉一次案例報出 19 個失敗斷言。之後的 iPhoneOS dylib 編譯及 UI 步驟未執行。

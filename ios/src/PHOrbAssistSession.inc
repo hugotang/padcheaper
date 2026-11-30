@@ -21,22 +21,29 @@
     NSDictionary *selected = PHOrbProfileNamed(_profileLibrary, _profileLibrary[@"selected"]);
     return selected ? [selected[@"settings"][@"assistRecoveryL"] boolValue] : _assistRecoveryL;
 }
-- (BOOL)captureAssistRecovery:(PHOrbSnapshot *)state {
+- (BOOL)readAssistRecovery:(PHOrbSnapshot *)state reason:(NSString **)reason {
     state->assistRecovery = {};
-    NSString *reason = nil;
     if (![_engine respondsToSelector:@selector(readAssistRecovery:frame:reason:)] ||
-        ![_engine readAssistRecovery:state frame:_frame reason:&reason] || !state->assistRecovery.valid) {
+        ![_engine readAssistRecovery:state frame:_frame reason:reason] || !state->assistRecovery.valid) return NO;
+    _assistCheckedAt = _now;
+    return YES;
+}
+- (NSDictionary *)assistRecoveryFailedRead:(const PHOrbSnapshot *)state {
+    const bool boardRead = HasBoardObservation(*state);
+    return @{@"turn":@(_auto.turn), @"observedTurn":@(_observedTurn), @"wave":@(state->wave),
+        @"phase":@(state->phase), @"sessionPhase":SessionPhaseText(_phase), @"boardRead":@(boardRead),
+        @"board":boardRead ? BoardTrace(state->board) : @{}};
+}
+- (BOOL)captureAssistRecovery:(PHOrbSnapshot *)state {
+    NSString *reason = nil;
+    if (![self readAssistRecovery:state reason:&reason]) {
         NSMutableDictionary *trace = [_assistTrace mutableCopy];
         trace[@"status"] = @"unavailable"; trace[@"known"] = @NO; trace[@"actualConfirmed"] = @NO;
         trace[@"reason"] = reason ?: @"缺少可核對的原生資料";
-        const bool boardRead = HasBoardObservation(*state);
-        trace[@"failedRead"] = @{@"turn":@(_auto.turn), @"observedTurn":@(_observedTurn),
-            @"wave":@(state->wave), @"phase":@(state->phase), @"sessionPhase":SessionPhaseText(_phase), @"boardRead":@(boardRead),
-            @"board":boardRead ? BoardTrace(state->board) : @{}};
+        trace[@"failedRead"] = [self assistRecoveryFailedRead:state];
         _assistTrace = [trace copy];
         [self queueStop:reason ?: @"武裝回復 L：缺少可核對的原生資料，已停止"]; return NO;
     }
-    _assistCheckedAt = _now;
     return YES;
 }
 - (BOOL)validateAssistRecovery:(PHOrbSnapshot *)state {
@@ -51,29 +58,41 @@
     }
     return YES;
 }
-- (BOOL)confirmAssistRecoveryResult:(const PHOrbSnapshot *)state {
+- (BOOL)confirmAssistRecoveryResult:(PHOrbSnapshot *)state {
     if (!_assistAwaitingResult) return YES;
     _assistAwaitingResult = false;
     NSMutableDictionary *trace = [_assistTrace mutableCopy];
-    const bool context = PHBattleSameIdentity(&_assistReleased.identity, &state->identity) &&
-        _assistReleased.inputManager == state->inputManager;
-    const bool confirmed = context && state->assistRecovery.valid && !state->assistRecovery.turns;
-    trace[@"status"] = confirmed ? @"observed-clear" : @"unconfirmed-after-turn";
-    trace[@"actualConfirmed"] = @(confirmed);
-    trace[@"observedTurns"] = state->assistRecovery.valid ? @(state->assistRecovery.turns) : NSNull.null;
+    NSDictionary *last = _executionHistory.lastObject;
+    const bool receipt = [last[@"releaseConfirmed"] boolValue] && [last[@"status"] isEqual:@"released"] &&
+        [last[@"generation"] isEqual:@(_generation)] && [last[@"turn"] isEqual:@(_auto.turn)] &&
+        [last[@"wave"] isEqual:@(_assistReleased.wave)];
+    const bool context = receipt && PHBattleSameIdentity(&_assistReleased.identity, &state->identity) &&
+        _assistReleased.inputManager == state->inputManager && state->wave >= _assistReleased.wave &&
+        state->wave - _assistReleased.wave <= 1;
+    NSString *reason = nil;
+    const bool sampled = context && [self readAssistRecovery:state reason:&reason];
+    const bool confirmed = sampled && !state->assistRecovery.turns;
+    trace[@"status"] = confirmed ? @"observed-clear" : sampled ? @"unconfirmed-after-turn" : @"unavailable";
+    trace[@"known"] = @(sampled); trace[@"actualConfirmed"] = @(confirmed);
+    trace[@"observedTurns"] = sampled ? @(state->assistRecovery.turns) : NSNull.null;
     trace[@"waveChanged"] = @(_assistReleased.wave != state->wave);
+    if (!confirmed) {
+        if (context && !sampled) trace[@"failedRead"] = [self assistRecoveryFailedRead:state];
+        trace[@"outcomeCode"] = !context ? @"assist-void-context-changed" : sampled ? @"assist-void-remaining" : @"assist-void-unreadable";
+        reason = !context ? @"轉珠後無法核對同一場戰鬥的放手紀錄與樓層，未確認武裝回復；已停止" :
+            sampled ? [NSString stringWithFormat:@"轉珠後讀到武裝無效仍有 %u 回合，可能殘留或再次施加；已停止", (unsigned)state->assistRecovery.turns] :
+            [NSString stringWithFormat:@"轉珠後讀不到武裝無效剩餘回合，已停止：%@", reason ?: @"缺少可核對的原生資料"];
+        trace[@"reason"] = reason;
+    }
     // A normal duration tick, a later enemy reapply, or other native effects
     // cannot be separated by this sample. Never label the delta as L-only.
     trace[@"lOnlyAmountConfirmed"] = @NO; _assistTrace = [trace copy];
-    if (_executionHistory.count) {
-        NSMutableDictionary *record = [_executionHistory.lastObject mutableCopy];
+    if (receipt) {
+        NSMutableDictionary *record = [last mutableCopy];
         record[@"assistRecovery"] = _assistTrace; _executionHistory[_executionHistory.count - 1] = [record copy];
-        if (confirmed && [record[@"releaseConfirmed"] boolValue])
-            _lastAssistRecoverySuccess = [record copy];
+        if (confirmed) _lastAssistRecoverySuccess = [record copy];
     }
-    if (!confirmed) {
-        [self queueStop:@"轉珠後仍未確認武裝無效已解除，可能有殘留或再次施加；已停止，請檢查戰況"]; return NO;
-    }
+    if (!confirmed) { [self queueStop:reason]; return NO; }
     [self logAutomation:@"已重新讀取確認武裝無效為 0；下一回合撤下臨時 L，重判隊伍、技能及原有目標"];
     return YES;
 }

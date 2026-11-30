@@ -383,7 +383,7 @@
     if (_now - _stableAt < AutomationSettle) return;
     // Only stable, active decisions request mechanism evidence. Skills run
     // first; the final goal capture below always reads again after them.
-    if (_assistRecoveryL && ![self captureAssistRecovery:&_live]) return;
+    if (_assistRecoveryL && !_assistAwaitingResult && ![self captureAssistRecovery:&_live]) return;
     if (_phase == PHOrbSessionPhase::OpeningWaiting) {
         if (![self finishOpeningIfConfirmed:&_live]) {
             [self queueStop:@"開場技能完成後的次數、角色或武裝不符合預期；保留進度，未執行下一步"]; return;

@@ -298,14 +298,19 @@
     // richer native evidence for this message.
     NSString *known=_fixedLastStop[@"reason"];
     if (known.length && [_message hasPrefix:known]) return;
-    _fixedLastStop=@{@"reason":_message ?: @"",@"code":@"stopped",@"scope":@"session-stop",
+    NSMutableDictionary *stop=[@{@"reason":_message ?: @"",@"code":@"stopped",@"scope":@"session-stop",
         @"profile":_fixedProfile[@"id"] ?: @"",@"floor":@(_fixedWave+1),@"stage":_fixedStage[@"id"] ?: @"",
         @"action":@(_fixedAction),@"confirmedPuzzles":@(_fixedPuzzles),@"pending":_fixedPending ?: @{},
         @"sessionPhase":SessionPhaseText(_phase),@"autoTurn":@(_auto.turn),@"autoSkills":@(_auto.skills),
         @"consumed":@(_fixedConsumed),@"nativeKnown":@(_hasLive),
         @"nativePhase":_hasLive ? @(_live.phase) : (id)NSNull.null,@"wave":_hasLive ? @(_live.wave) : (id)NSNull.null,
         @"continuationAllowed":@NO,@"survivalKnown":@NO,
-        @"capturedUptimeMS":@(uint64_t(NSProcessInfo.processInfo.systemUptime*1000))};
+        @"capturedUptimeMS":@(uint64_t(NSProcessInfo.processInfo.systemUptime*1000))} mutableCopy];
+    if (_phase==PHOrbSessionPhase::TurnWaiting && [_assistTrace[@"turn"] isEqual:@(_auto.turn)] && _assistTrace[@"outcomeCode"]) {
+        stop[@"code"]=_assistTrace[@"outcomeCode"];
+        stop[@"assistRecovery"]=[_assistTrace dictionaryWithValuesForKeys:@[@"beforeTurns",@"observedTurns",@"status",@"actualConfirmed",@"lOnlyAmountConfirmed"]];
+    }
+    _fixedLastStop=[stop copy];
 }
 - (void)advanceFixedPlan {
     if (!_auto.active() || [self executing] || _phase==PHOrbSessionPhase::Solving || _phase==PHOrbSessionPhase::Preview ||

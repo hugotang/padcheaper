@@ -227,10 +227,12 @@ static void ShapeTests() {
 #include "enemy_threat_model_tests.inc"
 
 #include "orb_coral_b5_solver_tests.inc"
+#include "orb_coral_b15_solver_tests.inc"
 
 int main() {
     FirstSolutionTests();
     CoralB5FailureCorpusTests();
+    CoralB15PanelFourTests();
     FixedBoardSolverTests();
     UnmatchableSolverTests();
     SessionStateModelTests();

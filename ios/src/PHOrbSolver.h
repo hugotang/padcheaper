@@ -56,6 +56,7 @@ struct PHOrbSolveOptions {
     // without spending the remaining search on extra Combo. All release
     // goals/hazards still apply; this is not a globally shortest-path proof.
     bool stopAtFirstSolution = false;
+    unsigned retryFocusGoal = PHOrbMaxGoals;
 };
 
 enum class PHOrbSearchQuality { Fast, Balanced, Thorough };

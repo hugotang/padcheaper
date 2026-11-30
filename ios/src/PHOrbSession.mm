@@ -1048,6 +1048,7 @@ struct EightPreparationState {
     const PHOrbBoard board = _preview.board;
     const bool solo = PHBattleIsSinglePlayer(_preview.identity.entryMode, _preview.identity.multiplayer) &&
         !_auto.eight() && !_preview.multiplayerDisabled;
+    const bool panelOnce = _oneShot && !fixedBoard && [_goalMode isEqual:@"manual"];
     NSArray<NSDictionary *> *const assistCandidates = _goalPlan[@"assistRecoveryCandidates"] ?: @[];
     const bool multiNeedsRecovery = solo && (_auto.active() || _fixedOnceActive) && assistForBoard && _preview.assistRecovery.turns;
     // This exact first-wave geometry cannot fit within the existing exchange
@@ -1194,7 +1195,10 @@ struct EightPreparationState {
             soloRetrySkipped = @"retry-performed";
             PHOrbSolveOptions trial = selectedOptions; trial.milliseconds = PHOrbSoloRetryMilliseconds;
             PHOrbRoute candidate{};
-            const auto status = solveAttempt(trial, candidate, @{@"soloRetry":@YES});
+            if (panelOnce) trial.retryFocusGoal = PHOrbScarceFourRetryFocus(board,trial.goals,route);
+            NSDictionary *details = trial.retryFocusGoal < trial.goals.count ?
+                @{@"soloRetry":@YES, @"focusFourColors":@(trial.goals.items[trial.retryFocusGoal].colors)} : @{@"soloRetry":@YES};
+            const auto status = solveAttempt(trial, candidate, details);
             if (status == PHOrbSolveStatus::Solved && candidate.goalsMet && candidate.hazardsSafe) {
                 route = candidate; result = status; selectedAttemptIndex = NSInteger(attempts.count) - 1;
             } else if (candidate.matchedGoals > route.matchedGoals) {
