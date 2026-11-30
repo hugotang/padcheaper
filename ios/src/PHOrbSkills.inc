@@ -213,6 +213,7 @@ bool ReadAutomationFields(PHOrbSnapshot &state, bool eight = false, NSString **r
                 if (!SmallProtected(enemy + (effect == 1 ? 2176 : 2240), key1, key2, UINT16_MAX, mask)) return fail(@"敵人效果屬性");
                 if (!(mask & 31u)) continue;
             }
+            if (effect == 1) out.attributeAbsorbColors |= uint8_t(mask & 31u);
             out.enemyEffects |= 1u << effect;
         }
     }

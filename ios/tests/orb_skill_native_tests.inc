@@ -498,6 +498,18 @@ static void SkillNativeTests() {
         "game readiness refusal never enters native activation");
     Check(readinessCalls == 1 && [reason containsString:@"冷卻已足"] && [reason containsString:@"充能 5"],
         "a native refusal with sufficient charge is distinct from actual cooldown");
+    for (unsigned scenario=0;scenario<5;++scenario) {
+        SkillFixture(); engine=[FixtureSkillEngine new]; skillAvailable=false;
+        const uintptr_t member=Impl+PHBattleMemberOffset+PHBattleMemberStride;
+        const unsigned charge=scenario==1 ? 3 : scenario==2 ? 1 : 2;
+        Protected(member+PHBattleChargeOffset,charge,0x6a875a8b); Put<uint32_t>(member+PHBattleChargeShadowOffset,charge^0x68fb65ceu);
+        readinessKnown=scenario!=4; readinessFixture={scenario==3 ? 38611 : 38610,0,3,3};
+        [engine readAutomation:&state frame:Frame() reason:&reason];
+        NSUInteger deficit=99;
+        PHOrbSkillResult result=[engine useSkill:1 request:PHOrbSkillRequest{PHOrbSkillBody,38610} expected:&state frame:Frame() bodyChargeDeficit:&deficit reason:&reason];
+        Check(result==(scenario==4 ? PHOrbSkillRejected : PHOrbSkillUnavailable) && deficit==(scenario==0 ? 1u : scenario==2 ? 2u : 0u) &&
+            !skillStartCalls && !writes,"typed charge deficit comes only from a native refusal for the exact body, never the refusal text");
+    }
     for (int cooldown : {5, 6}) {
         SkillFixture(); engine = [FixtureSkillEngine new]; skillAvailable = false;
         const uintptr_t member = Impl + PHBattleMemberOffset + 2 * PHBattleMemberStride;

@@ -544,6 +544,17 @@
     // had their chance to heal, cleanse or haste, then reevaluate the trigger.
     if (unmetRequired) {
         for (NSUInteger i = 0; i < _skillRules.count; ++i) if (unmetRequired & (1u << i)) {
+            NSDictionary *rule = _skillRules[i], *attempt = _skillAttemptContexts[@(i)];
+            if (_stageLightQuick && unmetRequired == (1u << i) && (_unavailableRules & (1u << i)) &&
+                [rule[@"enemy"] isEqual:@"attribute_absorb"] && [rule[@"source"] isEqual:@"body"] &&
+                [rule[@"slot"] isEqual:@2] && [rule[@"skill"] isEqual:@38610] && [attempt[@"bodyChargeDeficit"] isEqual:@1] &&
+                _live.automation.window && PHOrbSameAutomation(&_stageAbsorbRefusal,&_live) &&
+                PHOrbStageAttributeAvoidanceAllowed(&_live,_live.automation.attributeAbsorbColors) && PHOrbCanPreview(&_live)) {
+                _stageAvoidColors = _live.automation.attributeAbsorbColors;
+                _stageAbsorbRule = i;
+                _ruleDecisions[i] = [_ruleDecisions[i] stringByAppendingString:@"；嘗試核對無天降與避色光 L，未施放解吸收"];
+                break;
+            }
             [self recordRequiredSkillStop:i];
             [self queueStop:[NSString stringWithFormat:@"必要規則 %lu 未完成：%@；已停止轉珠",
                 (unsigned long)i + 1, _ruleDecisions[i]]]; return;
@@ -661,9 +672,20 @@
         // The engine rereads once more immediately before its native call.
         _skillAttemptContexts[@(_skillRule)] = SkillDecisionContext(current, slot, true);
         _decisionContexts[_skillRule] = _skillAttemptContexts[@(_skillRule)];
-        PHOrbSkillResult result = [_engine useSkill:slot request:PHOrbRequestForRule(_skillRules[_skillRule])
-            expected:&_skillBefore frame:frame reason:&reason];
         NSDictionary *rule = _skillRules[_skillRule];
+        const PHOrbSkillRequest request = PHOrbRequestForRule(rule);
+        NSUInteger deficit = 0;
+        const bool stageAbsorb = _stageLightQuick && [rule[@"enemy"] isEqual:@"attribute_absorb"] &&
+            [_engine respondsToSelector:@selector(useSkill:request:expected:frame:bodyChargeDeficit:reason:)];
+        PHOrbSkillResult result = stageAbsorb ?
+            [_engine useSkill:slot request:request expected:&_skillBefore frame:frame bodyChargeDeficit:&deficit reason:&reason] :
+            [_engine useSkill:slot request:request expected:&_skillBefore frame:frame reason:&reason];
+        if (result == PHOrbSkillUnavailable && deficit) {
+            _stageAbsorbRefusal = current;
+            NSMutableDictionary *attempt = [_skillAttemptContexts[@(_skillRule)] mutableCopy];
+            attempt[@"bodyChargeDeficit"] = @(deficit);
+            _skillAttemptContexts[@(_skillRule)] = [attempt copy]; _decisionContexts[_skillRule] = _skillAttemptContexts[@(_skillRule)];
+        }
         if (result == PHOrbSkillWindowClosed) {
             NSMutableDictionary *attempt = [_skillAttemptContexts[@(_skillRule)] mutableCopy];
             attempt[@"nativeAttempt"] = @NO;

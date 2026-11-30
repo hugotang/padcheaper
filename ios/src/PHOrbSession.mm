@@ -483,6 +483,12 @@ struct EightPreparationState {
     NSDictionary *_goalPlan, *_recovery;
     NSDictionary *_profileLibrary, *_activeProfile;
     bool _stageSkillsOnly, _stageLightQuick;
+    uint8_t _stageAvoidColors;
+    NSUInteger _stageAbsorbRule;
+    PHOrbSnapshot _stageAbsorbRefusal;
+    bool _stageTracksStop;
+    PHBattleIdentity _stageStopIdentity;
+    NSString *_stageStopReason;
     NSDictionary *_stageResumeProfile;
     PHOrbSnapshot _stageResumeOrigin;
     bool _stageResumeSkillsOnly;
@@ -673,7 +679,7 @@ struct EightPreparationState {
     [self cancelWorker];
     [self loadSettings:canonical];
     _readQueued = _hasStable = false;
-    _phase = PHOrbSessionPhase::Idle; _message = @"求路設定已變更，請重新讀盤";
+    [self setIdleNotice:@"求路設定已變更，請重新讀盤"];
     return YES;
 }
 - (void)loadSettings:(NSDictionary *)settings {
@@ -719,8 +725,12 @@ struct EightPreparationState {
     // Countdown auto-start needs board reads even while the orb page is closed.
     if ([saved[@"eightAutoStart"] boolValue]) _readinessMonitoring = true;
     [self clearRoute]; _readQueued = _hasStable = false;
-    _phase = PHOrbSessionPhase::Idle; _message = @"策略已儲存；按開始時核對隊伍與關卡";
+    [self setIdleNotice:@"策略已儲存；按開始時核對隊伍與關卡"];
     return YES;
+}
+- (void)setIdleNotice:(NSString *)notice {
+    if (_phase == PHOrbSessionPhase::Stopped && [self stageStopReasonForEntry:&_live.identity]) return;
+    _phase = PHOrbSessionPhase::Idle; _message = notice;
 }
 - (void)monitorReadiness {
     _readinessMonitoring = true;
@@ -820,6 +830,7 @@ struct EightPreparationState {
     _unmatchableTrace = @{};
     if (!_auto.eight()) _preview.enemyCombo = {};
     PHOrbSolveOptions options = OptionsForQuality(_quality);
+    options.fixedBoard.forbiddenMatchColors = _stageAvoidColors;
     options.thorns = _preview.thorns;
     options.thornComboPriority = _thornComboPriority;
     options.allowThornsWithHeartMatch = _allowThornsWithHeartMatch;
@@ -879,11 +890,11 @@ struct EightPreparationState {
         const bool ignore = _ignoreComboAbsorb && !_activeProfile[@"fixedPlan"] &&
             !_activeProfile[@"activity"] && _preview.multiplayer.kind == PHOrbMultiplayerNone &&
             _preview.identity.sourceMode == 0 && PHBattleIsSinglePlayer(_preview.identity.entryMode,_preview.identity.multiplayer);
-        if (ignore) {
+        if (ignore && !_stageAvoidColors) {
             // A separate total-Combo target, if present, still captures and
             // revalidates its own bonus/debit evidence below.
             _goalPlan = PHOrbPlanIgnoringEnemyCombo(_goalPlan);
-        } else if (![self captureEnemyCombo:&_preview]) {
+        } else if (![self captureEnemyCombo:&_preview avoidingAttributeColors:_stageAvoidColors]) {
             NSMutableDictionary *plan = [_goalPlan mutableCopy];
             plan[@"available"] = @NO; plan[@"message"] = _message;
             plan[@"enemyCounterMessage"] = _message; plan[@"enemyCounterBlocker"] = @"state-unavailable";
@@ -1562,7 +1573,7 @@ struct EightPreparationState {
                 [session recoverEightSolve]) return;
             if ((result != PHOrbSolveStatus::Solved && result != PHOrbSolveStatus::GoalsUnmet && result != PHOrbSolveStatus::Unsafe) || route.count < 2) {
                 session->_phase = PHOrbSessionPhase::Stopped;
-                session->_message = failureMessage;
+                session->_message = [session stageAbsorbFailure:failureMessage];
                 if (session->_auto.active() || session->_oneShot) [session queueStop:session->_message];
                 return;
             }
@@ -1665,11 +1676,12 @@ struct EightPreparationState {
                 route.poisonErased, route.mortalPoisonErased, route.unmatchedBombs,
                 route.thornContacts && !PHOrbThornRecoverySatisfied(evaluation,options) ?
                     (options.allowThornsWithHeartMatch ? @"、荊棘路徑缺少首消有效心珠組" : @"、荊棘路徑未消出心四連") : @"", summary] : !route.goalsMet ? [NSString stringWithFormat:@"%@\n%@",
-                GoalsUnmetHeadline(evaluation,checkedOptions.goals), summary] : route.goalCount ?
+                GoalsUnmetHeadline(evaluation,checkedOptions.goals,checkedOptions.fixedBoard.forbiddenMatchColors), summary] : route.goalCount ?
                 [NSString stringWithFormat:@"盤面目標已達成 %u／%u 項\n%@", route.matchedGoals, route.goalCount, summary] : summary;
             if (!route.hazardsSafe)
                 session->_message = [PoisonFailureContext(evaluation, options) stringByAppendingString:session->_message];
             if (!route.goalsMet || !route.hazardsSafe) {
+                if (session->_stageAvoidColors) session->_message = [session stageAbsorbFailure:session->_message];
                 // Keep this replayed candidate's exact unmet goals and hazard
                 // evidence when the later multi-take fallback also fails.
                 // The no-candidate path may still replace an initial shortage.
@@ -1824,7 +1836,7 @@ struct EightPreparationState {
                         !evaluation.goalsMet ? @"放手前實際盤面未達成全部目標" :
                         !evaluation.hazardsSafe ? @"放手前實際盤面未通過毒／爆彈處理條件" :
                         _solveOptions.allowThornsWithHeartMatch ? @"放手前荊棘路徑缺少首消有效心珠組" : @"放手前荊棘路徑缺少首消心四連";
-                    [self queueStop:[failure stringByAppendingString:@"；已停止並放開"]];
+                    [self queueStop:[self stageAbsorbFailure:[failure stringByAppendingString:@"；已停止並放開"]]];
                 } else {
                     if (_auto.eight() && _eightPrep.active) {
                         // Consume the one-turn allowance when release is committed,
@@ -1888,6 +1900,10 @@ struct EightPreparationState {
             _ownedOrb = 0; _phase = PHOrbSessionPhase::Stopped; _recordingExecution = false;
             return;
         }
+        if (_releaseComplete && _stageAvoidColors && [self validateEnemyCombo:&current] && !SamePosition(current,_expected))
+            [self queueStop:[self stageAbsorbFailure:@"放手前避色盤面已改變，取消本次光 L"]];
+        const bool guardedRelease = _releaseComplete && _stageAvoidColors;
+        if (!guardedRelease) current.enemyCombo.avoidAttributeColors = 0;
         _expected = current;
         // Use the dragged orb's actual cell when a partial move was rejected.
         NSUInteger cell = 0;
@@ -1895,6 +1911,7 @@ struct EightPreparationState {
         for (; cell < cells; ++cell) if (current.board.tokens[cell] == _ownedOrb) break;
         _staged = [_engine stageCell:cell down:NO beginning:NO expected:&current frame:frame reason:&reason];
         _releaseStaged = _staged;
+        if (!_staged && guardedRelease) { [self queueStop:[self stageAbsorbFailure:reason ?: @"避色放手前狀態已改變，取消本次光 L"]]; return; }
         if (!_staged) { _ownedOrb = 0; [self queueStop:reason ?: @"已停止輸入，等待遊戲結束拖珠"]; _phase = PHOrbSessionPhase::Stopped; }
         return;
     }
@@ -1912,7 +1929,7 @@ struct EightPreparationState {
     }
     _staged = [_engine stageCell:_route.cells[_target] down:YES beginning:(_awaitingStart && !_startSent)
         expected:&current frame:frame reason:&reason];
-    if (!_staged) [self queueStop:reason ?: @"輸入前校驗失敗，已停止"];
+    if (!_staged) [self queueStop:[self stageAbsorbFailure:reason ?: @"輸入前校驗失敗，已停止"]];
     else { _startSent = true; ++_sentFrames; }
 }
 - (void)afterFrame:(PHBattleFrame)frame time:(NSTimeInterval)time {

@@ -461,6 +461,7 @@
     "PHOrbEnemyComboAdjustmentOffset": "0xb46dc",
     "PHOrbEnemyComboSubtractOffset": "0xb4ab0",
     "PHOrbEnemyComboUpperDurationOffset": "0x980",
+    "PHOrbStageNoSkyfallOffset": "0xb629a",
     "PHOrbComboBonusLeaderOffset": "0xb5d44",
     "PHOrbComboBonusBadgeOffset": "0xb6004",
     "PHOrbComboBonusColorsOffset": "0xb62b0",
@@ -3079,6 +3080,22 @@
       "length": 64,
       "bytes": "f44fbea9fd7b01a9fd430091c85201d008811991143940f993ce4291687a46b989be9252a958a7721f01096ba101005488f6429100413291303714941f040071",
       "sha256": "f64d2573dc2a68bfbcb7d01fb2367bebbb08f177a133d6a73ec1e1bf8911732d"
+    },
+    {
+      "name": "PHOrbStageNoSkyfallPredicateRVA",
+      "va": "0x1005483ac",
+      "rva": "0x5483ac",
+      "length": 64,
+      "bytes": "683a40f949538c526901a07209696938a900003620008052fd7b41a9f44fc2a8c0035fd6891d89526901a0720869697808651a53083d00131f010071e0d79f1a",
+      "sha256": "e9c1db8a5294059a02cfc55059d4d3e621db8c8b4a59dc79939d068c888a41ef"
+    },
+    {
+      "name": "PHOrbStageNoSkyfallDropRVA",
+      "va": "0x100603880",
+      "rva": "0x603880",
+      "length": 64,
+      "bytes": "e00313aab612fd9760000034c8008052a8260079f7031baa30000014fc05f8371f1900716000005428008052a8260079e8ff9f52a8860079600080528509fa97",
+      "sha256": "07337578a5a64dc1de489a17993f5f0cd6306cb56ebde3b5de0063574e1ae6b1"
     },
     {
       "name": "PHOrbEnemyComboThresholdRVA",

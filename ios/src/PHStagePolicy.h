@@ -110,17 +110,24 @@ static inline bool PHStageSameActionInputs(const PHStageState &a, const PHStageS
     }
     return true;
 }
-// Explicitly reviewed normal/technical floor-list routes. Other native menu
-// categories (including events with special entry rules) fail closed.
-static inline bool PHStageSoloCategory(uint16_t category) { return category == 0 || category == 2 || category == 12; }
+static constexpr uint16_t PHStageSpecialCategory = 1;
+static inline bool PHStageSoloCategory(uint16_t category) {
+    return category == 0 || category == PHStageSpecialCategory || category == 2 || category == 12;
+}
+static inline bool PHStageEntryMode(uint16_t category, uint16_t mode) {
+    return PHStageSoloCategory(category) && PHStageSoloCategory(mode) &&
+        ((category == PHStageSpecialCategory) == (mode == PHStageSpecialCategory));
+}
 static inline bool PHStageParentKind(uint16_t category, uint8_t kind, uint16_t dungeon) {
     // 0x10028379C places ordinary kind0 IDs1..5 into category12 and
-    // technical kind5 in category2 as well as the unrelated special list.
-    return (category == 0 && kind == 0) || (category == 2 && (kind == 2 || kind == 5)) ||
+    // technical kind5 in category2 as well as category5.
+    return (category == 0 && kind == 0) || (category == PHStageSpecialCategory && (kind == 1 || kind == 3)) ||
+        (category == 2 && (kind == 2 || kind == 5)) ||
         (category == 12 && (kind == 12 || (kind == 0 && dungeon < 6)));
 }
 static inline bool PHStageDungeonMenu(const PHStageState &s) {
     return (s.category == 0 && (s.menu == 23 || s.menu == 289)) ||
+        (s.category == PHStageSpecialCategory && s.menu == 29) ||
         (s.category == 2 && s.menu == 81) || (s.category == 12 && s.menu == 289);
 }
 static inline bool PHStageDungeonPage(const PHStageState &s) {

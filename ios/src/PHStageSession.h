@@ -98,8 +98,11 @@ typedef NS_ENUM(NSInteger, PHStageActionResult) {
 - (BOOL)stageBusy;
 - (BOOL)stageAutomatic;
 - (BOOL)stageInputFault;
+- (NSString *)stageStopReasonForEntry:(const PHBattleIdentity *)entry;
 - (BOOL)readStageBattle:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason;
 - (BOOL)startStageBattle:(const PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason;
+- (BOOL)startStageBattle:(const PHOrbSnapshot *)state frame:(PHBattleFrame)frame
+    selectedProfile:(NSDictionary *)profile reason:(NSString **)reason;
 - (BOOL)startStageBattle:(const PHOrbSnapshot *)state frame:(PHBattleFrame)frame
     profile:(NSDictionary *)profile skillsOnly:(BOOL)skillsOnly reason:(NSString **)reason;
 - (BOOL)canResumeStageBattle:(const PHOrbSnapshot *)state frame:(PHBattleFrame)frame

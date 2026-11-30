@@ -43,6 +43,21 @@ static void StageEntryNativeCases() {
         "completed Challenge gesture does not repeat its release");
 
     for (unsigned variant=0;variant<3;++variant) {
+        StageEntrySeed(); engine=PHCreateStageEngine(); const uintptr_t save=Header+PHSaveRVA;
+        Put<uint16_t>(Menu+7756,variant==2 ? 0 : 1); Put<uint8_t>(save+0x88be,1);
+        Put<uint8_t>(save+PHStageParentsOffset+34,variant==2 ? 0 : 1); Put<uint8_t>(save+PHStageParentsOffset+7,1);
+        Put<uint16_t>(Menu+42968,1); Put<uint16_t>(Menu+10188,1); Put<uint16_t>(Menu+10190,700);
+        Put<uint16_t>(Menu+43586,variant==1 ? 1 : 0); s=ReadPage(engine);
+        const auto result=[engine perform:PHStageEnter floor:3 expected:&s reason:&reason];
+        if (variant) Check(result==PHStageActionRejected && !writes,"nonzero source and a saved Special mode on a normal page never enter");
+        else {
+            Check(result==PHStageActionSent,"ordinary Special may use the native Challenge button");
+            [engine finishInput:&reason]; Put<int32_t>(Objects+256,16390); Put<uint32_t>(save+PHStageParentsOffset+12,1);
+            Check(![engine continueInput:Frame() reason:&reason] && writes==2,"Special route changed between Challenge down and up");
+        }
+    }
+
+    for (unsigned variant=0;variant<3;++variant) {
         StageEntrySeed(); engine=PHCreateStageEngine();
         float x=320, y=682;
         if (variant==0) Put<uint32_t>(Header+PHStageLayoutRVA,0);

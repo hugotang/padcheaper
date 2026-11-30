@@ -39,7 +39,7 @@ typedef struct {
 
 typedef struct {
     uint8_t combos, erased, goalHits[PHOrbMaxGoals], matchedGoals;
-    uint8_t firstWaveCombos;
+    uint8_t firstWaveCombos, resolvedAttackColors;
     uint8_t firstWaveColors, firstWaveFours, resolvedFours, firstWaveFourColors;
     uint8_t recoveredColors, recoveryHeartFours;
     bool unmatchableRecovered; // Predicted, never a native receipt.
@@ -141,7 +141,7 @@ typedef struct {
     PHOrbEnemyPartState parts[8];
     uint32_t hp, maximumHP;
     uint16_t skillUses;
-    uint8_t enemyEffects, playerBypass, activeEnemies, playerEffects, partsMask;
+    uint8_t enemyEffects, attributeAbsorbColors, playerBypass, activeEnemies, playerEffects, partsMask;
     bool valid, window, busy, enemiesKnown, boardKnown, hpKnown, statusKnown, awakeningRestricted;
     uint32_t windowBlocks; // Read-only reasons for the existing native window gates.
     bool windowBlocksKnown;
@@ -283,7 +283,7 @@ typedef struct {
     uint16_t flags[8], turns[8], thresholds[8], upperTurns[8], bypassTurns, bypassDelay;
     uint16_t adjustmentTurns, subtractTurns, subtract;
     int8_t adjustment;
-    uint8_t enemyCount, aliveMask;
+    uint8_t enemyCount, aliveMask, avoidAttributeColors;
     bool valid;
     PHOrbComboBonusState bonus;
 } PHOrbEnemyComboState;
@@ -431,6 +431,7 @@ typedef struct {
 
 bool PHOrbDimensionsSupported(unsigned width, unsigned height);
 bool PHOrbBoardValid(const PHOrbBoard *board);
+bool PHOrbStageAttributeAvoidanceAllowed(const PHOrbSnapshot *state, uint8_t colors);
 bool PHOrbSpinnerSupported(const PHOrbBoard *board);
 unsigned PHOrbSpinnerVariants(const PHOrbBoard *board);
 uint8_t PHOrbSpinnerType(const PHOrbBoard *board, unsigned cell, unsigned phase);
@@ -499,6 +500,7 @@ bool PHOrbReplay(const PHOrbBoard *board, const PHOrbRoute *route, unsigned thro
 // color; exit requires the declared donor. Failure leaves result unchanged.
 bool PHOrbReplayFishingStep(const PHOrbBoard *board, const PHOrbRoute *route, unsigned step, PHOrbBoard *result);
 bool PHOrbCanPreview(const PHOrbSnapshot *state);
+bool PHOrbSameSkillState(const PHOrbAutomationState *before, const PHOrbAutomationState *after);
 bool PHOrbSameAutomation(const PHOrbSnapshot *a, const PHOrbSnapshot *b);
 bool PHOrbSameAutomationExceptWindow(const PHOrbSnapshot *a, const PHOrbSnapshot *b);
 bool PHOrbSamePlayerState(const PHOrbSnapshot *a, const PHOrbSnapshot *b);

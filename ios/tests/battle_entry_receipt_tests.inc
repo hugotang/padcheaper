@@ -49,7 +49,7 @@
                 "rejected, rolled back or uncertain entry transaction never yields a successful receipt");
         }
         // Scoped Stage recipes never replace the ordinary saved configuration.
-        for (NSUInteger scenario=0;scenario<7;++scenario) {
+        for (NSUInteger scenario=0;scenario<9;++scenario) {
             FullTeam(automatic); memcpy(other,automatic,sizeof(other)); other[0].bodyNumber=400;
             engine=[FakeBattleEngine new]; session=[PHBattleSession.alloc initWithEngine:engine];
             frame=AutomaticFrame(); [session configureAutomaticLoadouts:automatic mask:63];
@@ -60,7 +60,8 @@
                 // No absent-state onFrame between the old receipt and prepare.
             }
             const NSUInteger originalCalls=engine->entryCalls;
-            Check([session prepareStageLoadouts:other mask:63 dungeon:3 floor:4 frame:frame reason:&receiptReason] &&
+            const uint16_t mode=scenario>=7 ? 1 : scenario==0 ? 12 : 0;
+            Check([session prepareStageLoadouts:other mask:63 dungeon:3 floor:4 entryMode:mode frame:frame reason:&receiptReason] &&
                 engine->entryCalls==originalCalls,"Stage recipe preparation uses a fresh absent read and performs no native mutation");
             Check([session canUseAutomaticLoadouts:other mask:63 frame:frame reason:&receiptReason] &&
                 ![session canUseAutomaticLoadouts:automatic mask:63 frame:frame reason:&receiptReason],
@@ -69,11 +70,12 @@
             if (scenario==2) [session clearStageLoadouts:NO];
             if (scenario==3 || scenario==5) ++engine->live.identity.dungeon;
             if (scenario==6) { ++frame.epoch; engine->live.identity.epoch=frame.epoch; }
+            if (scenario==0 || scenario==8) engine->live.mode=engine->live.identity.entryMode=mode;
             FreshEntry(engine); [session onFrame:frame atTime:200.2];
-            const BOOL applied=scenario==0 || scenario==2 || scenario==5;
+            const BOOL applied=scenario==0 || scenario==2 || scenario==5 || scenario==8;
             Check(engine->entryCalls==originalCalls+(applied ? 1 : 0),
-                "pending Stop, stale old receipt, wrong dungeon and account changes cannot apply the cancelled Stage team");
-            if (scenario==0) {
+                "pending Stop, stale receipt, wrong mode for the same floor, wrong dungeon and account changes cannot apply the temporary team");
+            if (scenario==0 || scenario==8) {
                 expected=engine->live.identity; engine->live.entryWindow=false; engine->live.phase=2;
                 Check(engine->live.members[0].baseID==400 &&
                     [session entryTeamStatus:other mask:63 identity:&expected reason:&receiptReason]==PHBattleEntryTeamReady,

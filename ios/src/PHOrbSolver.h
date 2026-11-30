@@ -30,6 +30,7 @@ struct PHOrbFixedBoardPolicy {
     // Explicit burst contract: one first-removal four in EACH basic colour.
     // A total of six fours, or six colours plus only a heart four, is not enough.
     bool requireSixColorFours = false;
+    uint8_t forbiddenMatchColors = 0;
 };
 
 struct PHOrbSolveOptions {

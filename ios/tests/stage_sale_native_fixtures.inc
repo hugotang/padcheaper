@@ -49,6 +49,13 @@ static void SelectSale(unsigned mask) {
 }
 static void StageSaleNativeCases() {
     NSString *reason=nil;
+    for (bool matches : {false,true}) {
+        SeedSale(); auto special=PHCreateStageEngine(); PHStageState page{};
+        Put<uint16_t>(Menu+7756,1); Put<uint16_t>(Header+PHBattleModeRVA,matches ? 1 : 0);
+        const BOOL read=[special read:&page frame:Frame() reason:&reason];
+        Check(read==matches && (!read || ([special readSale:&page reason:&reason] && page.sale.eligible==5)) && !writes,
+            "Special results and optional sale require the same single-player mode and preserve the usual drop policy");
+    }
     SeedSale(); auto engine=PHCreateStageEngine(); auto s=ReadSalePage(engine);
     Check(s.sale.count==3 && s.sale.eligible==5 && s.sale.openReady,"only eligible current-result instances are sale candidates");
     const auto original=input;

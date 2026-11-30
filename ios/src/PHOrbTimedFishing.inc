@@ -149,6 +149,7 @@ void MergeTimedFishingEvaluation(PHOrbEvaluation &worst, const PHOrbEvaluation &
     worst.erased = std::min(worst.erased,value.erased);
     worst.firstWaveCombos = std::min(worst.firstWaveCombos,value.firstWaveCombos);
     worst.firstWaveColors &= value.firstWaveColors;
+    worst.resolvedAttackColors |= value.resolvedAttackColors;
     worst.firstWaveFours = std::min(worst.firstWaveFours,value.firstWaveFours);
     worst.resolvedFours = std::max(worst.resolvedFours,value.resolvedFours);
     worst.fixedBoardSatisfied &= value.fixedBoardSatisfied;

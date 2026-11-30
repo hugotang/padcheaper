@@ -8,7 +8,7 @@ static void ClearFloor(uint16_t dungeon,uint16_t floor,unsigned record=0) {
 }
 static void SeedParents(uint16_t category=12) {
     Seed(); const uintptr_t save=Header+PHSaveRVA, window=Objects+1600;
-    const uint16_t menuID=category==2 ? 81 : 289;
+    const uint16_t menuID=category==1 ? 29 : category==2 ? 81 : 289;
     Put<uint32_t>(Menu+7644,menuID); Put<uint32_t>(Menu+7648,menuID);
     Put<uint16_t>(Menu+7756,category); Put<uint16_t>(Menu+7760,0); Put<uint8_t>(Menu+7713,0);
     Put<uintptr_t>(Objects+24,Header+PHStageDungeonsHandlerRVA);
@@ -28,6 +28,7 @@ static void SeedParents(uint16_t category=12) {
         Put<uint16_t>(Menu+10190+2u*i,id); Put<uint32_t>(save+PHStageParentBucketsOffset+4u*(id&511u),i);
         Put<uint16_t>(parent+30,id); Put<uint32_t>(parent+20,UINT32_MAX);
         Put<uint8_t>(parent+34,category==2 ? 5 : uint8_t(category));
+        Put<uint8_t>(parent+7,1);
         Put<uint16_t>(parent+36,1); Put<uint16_t>(parent+38,uint16_t(i));
         Put<uint16_t>(save+PHStageFloorsOffset+220u*i+18,3);
         Put<uint16_t>(save+PHStageFloorsOffset+220u*i+22,1);
@@ -39,10 +40,16 @@ static void SeedParents(uint16_t category=12) {
     }
     ClearFloor(700,3);
 }
+static void SeedSpecialFloor(uint8_t kind) {
+    Seed(); const uintptr_t parent=Header+PHSaveRVA+PHStageParentsOffset;
+    Put<uint16_t>(Menu+7756,1); Put<uint8_t>(parent+7,1); Put<uint8_t>(parent+34,kind);
+    Put<uint16_t>(Menu+42966,0); Put<uint16_t>(Menu+42968,1);
+    Put<uint16_t>(Menu+10188,1); Put<uint16_t>(Menu+10190,700);
+}
 static void StageParentNativeCases() {
     NSString *reason=nil; PHStageState s{}, bad{}; id<PHStageEngine> engine;
     const uintptr_t save=Header+PHSaveRVA, window=Objects+1600;
-    for (uint16_t category : {0,2,12}) {
+    for (uint16_t category : {0,1,2,12}) {
         SeedParents(category); engine=PHCreateStageEngine(); s=ReadPage(engine);
         Check(PHStageDungeonPage(s) && s.window==window && PHStageNextDungeon(s)==800 && !costs,
             "separate parent window skips Clear rows without calling stamina or depending on floor operation20");
@@ -52,7 +59,7 @@ static void StageParentNativeCases() {
             "parent row offscreen scrolls using the actual native button");
         s=ReadPage(engine);
         Check([engine perform:PHStageSelectDungeon floor:800 expected:&s reason:&reason]==PHStageActionSent,
-            "normal, technical kind5 and Stage parents use their rendered action");
+            "normal, Special, technical kind5 and Stage parents use their rendered action");
         Check([engine finishInput:&reason] && [engine continueInput:Frame() reason:&reason] && [engine inputStaged] &&
             [engine finishInput:&reason] && writes==4 && input==original,
             "parent selection sends one paired gesture and restores the real manager");
@@ -120,6 +127,41 @@ static void StageParentNativeCases() {
     Seed(); engine=PHCreateStageEngine(); Put<uint16_t>(Menu+7756,12); Put<uint16_t>(Menu+7760,3);
     Put<uint16_t>(save+PHStageParentsOffset+30,3); Put<uint32_t>(save+PHStageParentBucketsOffset+4*3,0);
     s=ReadPage(engine); Check(PHStageFloorPage(s),"native kind0 tutorial dungeon IDs below6 are valid in category12");
+
+    for (uint8_t kind : {1,3}) {
+        SeedSpecialFloor(kind); engine=PHCreateStageEngine(); s=ReadPage(engine);
+        Check(PHStageFloorPage(s) && s.plannedEntryMode==1 && !s.stageRouteKnown && PHStageNextFloor(s)==3 &&
+            [engine perform:PHStageSelectFloor floor:3 expected:&s reason:&reason]==PHStageActionSent,
+            "direct Special subfloor uses only its canonical active ordinary parent");
+        [engine finishInput:&reason]; Put<uint8_t>(save+PHStageParentsOffset+7,0);
+        Check(![engine continueInput:Frame() reason:&reason] && writes==2,"expired Special parent revokes the paired gesture");
+    }
+    for (unsigned scenario=0;scenario<8;++scenario) {
+        const auto changeParent=[&](uintptr_t parent) {
+            if (scenario==0) Put<uint8_t>(parent+34,4);
+            if (scenario==1 || scenario==2) Put<uint32_t>(parent+12,scenario);
+            if (scenario==3) Put<uint8_t>(parent+10,1);
+            if (scenario==4) Put<uint8_t>(parent+7,0);
+            if (scenario==5) { Put<uint16_t>(parent+32,1); Put<uint16_t>(parent+36,2); }
+            if (scenario==6) Put<uint8_t>(parent+34,7);
+            if (scenario==7) Put<uint32_t>(parent+12,3);
+        };
+        SeedParents(1); engine=PHCreateStageEngine(); changeParent(save+PHStageParentsOffset+84);
+        s=ReadPage(engine); Check(PHStageNextDungeon(s)==900 && !s.dungeons[1].eligible,
+            "Special parent list skips redirected, hidden, expired and extra-confirmation routes");
+        SeedSpecialFloor(1); engine=PHCreateStageEngine(); changeParent(save+PHStageParentsOffset);
+        Check(![engine read:&bad frame:Frame() reason:&reason] && !writes,"direct subfloor cannot bypass the Special parent policy");
+    }
+    SeedSpecialFloor(1); engine=PHCreateStageEngine(); Put<uint16_t>(Menu+10190,701);
+    Check(![engine read:&bad frame:Frame() reason:&reason] && !writes,"non-canonical Special subfloor has no entry authority");
+    SeedParents(1); engine=PHCreateStageEngine(); Put<uint16_t>(Objects+2600+42,10684); s=ReadPage(engine);
+    Check(!s.dungeons[1].eligible && PHStageNextDungeon(s)==900,"a schedule-only button cannot authorize its canonical index");
+    SeedParents(1); engine=PHCreateStageEngine(); Put<uint16_t>(Menu+7760,800);
+    Put<uint32_t>(save+PHStageParentsOffset+84+12,1); s=ReadPage(engine);
+    Check(PHStageDungeonPage(s) && !s.floorsKnown && PHStageNextDungeon(s)==900,
+        "an unrelated retained special-entry record cannot supply a Clear receipt or hide ordinary parent rows");
+    SeedParents(1); engine=PHCreateStageEngine(); Put<uint32_t>(Menu+7644,289); Put<uint32_t>(Menu+7648,289);
+    s=ReadPage(engine); Check(!PHStageDungeonPage(s),"menu289 is not a Special list even with the same handler");
 
     for (unsigned scenario=0;scenario<4;++scenario) {
         Seed(); engine=PHCreateStageEngine();

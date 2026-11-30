@@ -644,12 +644,16 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     return YES;
 }
 - (BOOL)readEnemyCombo:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
+    return [self readEnemyCombo:state avoidingAttributeColors:0 frame:frame reason:reason];
+}
+- (BOOL)readEnemyCombo:(PHOrbSnapshot *)state avoidingAttributeColors:(uint8_t)colors frame:(PHBattleFrame)frame reason:(NSString **)reason {
     if (!state) return NO;
     state->enemyCombo = {};
     if (!NSThread.isMainThread || _staged || _multiplayerDisabled || !frame.ready || !frame.enabled ||
         !state->identity.header || frame.header != state->identity.header || _verifiedHeader != state->identity.header ||
-        !CheckEnemyComboCode(state->identity.header) || !ReadEnemyComboFields(*state)) {
-        if (reason) *reason = @"敵人對策：Combo 吸收資料或前後一致性未確認，已停止";
+        !CheckEnemyComboCode(frame.header) ||
+        (colors && !CheckEnemyPolicyCode(frame.header,PHOrbStageAbsorbTextGuards)) || !ReadEnemyComboFields(*state,colors)) {
+        if (reason) *reason = colors ? @"無法確認無天降、普通盤面及當前吸收顏色，不能以光 L 代替解吸收" : @"敵人對策：Combo 吸收資料或前後一致性未確認，已停止";
         return NO;
     }
     return YES;
@@ -708,16 +712,21 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
 }
 - (PHOrbSkillResult)useSkill:(NSUInteger)slot request:(PHOrbSkillRequest)request expected:(const PHOrbSnapshot *)expected
     frame:(PHBattleFrame)frame reason:(NSString **)reason {
-    return [self fixedSkill:slot request:request expected:expected frame:frame probe:NO reason:reason];
+    return [self fixedSkill:slot request:request expected:expected frame:frame probe:NO bodyChargeDeficit:nullptr reason:reason];
+}
+- (PHOrbSkillResult)useSkill:(NSUInteger)slot request:(PHOrbSkillRequest)request expected:(const PHOrbSnapshot *)expected
+    frame:(PHBattleFrame)frame bodyChargeDeficit:(NSUInteger *)deficit reason:(NSString **)reason {
+    return [self fixedSkill:slot request:request expected:expected frame:frame probe:NO bodyChargeDeficit:deficit reason:reason];
 }
 - (PHOrbSkillResult)fixedSkillReadiness:(NSUInteger)slot request:(PHOrbSkillRequest)request expected:(const PHOrbSnapshot *)expected
     frame:(PHBattleFrame)frame reason:(NSString **)reason {
     if (!expected || !PHBattleIsSinglePlayer(expected->identity.entryMode,expected->identity.multiplayer) ||
         (request.source!=PHOrbSkillBody && request.source!=PHOrbSkillAssist) || !request.skill) return PHOrbSkillRejected;
-    return [self fixedSkill:slot request:request expected:expected frame:frame probe:YES reason:reason];
+    return [self fixedSkill:slot request:request expected:expected frame:frame probe:YES bodyChargeDeficit:nullptr reason:reason];
 }
 - (PHOrbSkillResult)fixedSkill:(NSUInteger)slot request:(PHOrbSkillRequest)request expected:(const PHOrbSnapshot *)expected
-    frame:(PHBattleFrame)frame probe:(BOOL)probe reason:(NSString **)reason {
+    frame:(PHBattleFrame)frame probe:(BOOL)probe bodyChargeDeficit:(NSUInteger *)deficit reason:(NSString **)reason {
+    if (deficit) *deficit = 0;
     if (!NSThread.isMainThread || _staged || _multiplayerDisabled || !expected || slot >= 6 || !frame.ready || !frame.enabled)
         return PHOrbSkillRejected;
     if (request.source < PHOrbSkillAutomatic || request.source > PHOrbSkillBodyOrAssist || request.skill >= 0x20000)
@@ -879,6 +888,9 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     }
     if (!available) {
         const auto &observed = checked.automation.members[slot];
+        if (deficit && known && request.source == PHOrbSkillBody && request.skill &&
+            readiness.baseSkill == int32_t(request.skill) && !observed.assistCatalogID && !readiness.assistSkill &&
+            observed.charge < readiness.baseCooldown) *deficit = NSUInteger(readiness.baseCooldown - observed.charge);
         NSString *cause = !known ? @"遊戲判定技能不可用，冷卻明細未取得" :
             !readiness.baseSkill || !readiness.totalCooldown ? @"未取得可使用的本體技能" :
             observed.charge < readiness.baseCooldown ? @"冷卻尚未完成" : @"冷卻已足，遊戲仍判定技能不可用";
@@ -945,6 +957,7 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
 - (BOOL)stageCell:(NSUInteger)cell down:(BOOL)down beginning:(BOOL)beginning
     expected:(const PHOrbSnapshot *)expected frame:(PHBattleFrame)frame reason:(NSString **)reason {
     if (!NSThread.isMainThread || _staged || _multiplayerDisabled || !expected || (beginning && !down) ||
+        (expected->enemyCombo.avoidAttributeColors && !expected->enemyCombo.valid) ||
         cell >= PHOrbMaxCells || !frame.ready || (down && !frame.enabled) ||
         (beginning && !CheckCode(frame.header, reason))) return NO;
     PHOrbSnapshot live{}; NSString *readReason = nil;
@@ -1042,7 +1055,8 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     }
     // Revalidate the policy evidence after coordinate conversion, at the
     // last boundary before input. Cleanup releases remain possible on failure.
-    if (down && (expected->assistRecovery.valid || expected->unmatchableRecovery.valid || expected->enemyCombo.valid || expected->fixedPlan.valid)) {
+    if ((down && (expected->assistRecovery.valid || expected->unmatchableRecovery.valid || expected->enemyCombo.valid || expected->fixedPlan.valid)) ||
+        (!down && expected->enemyCombo.avoidAttributeColors)) {
         PHOrbSnapshot final{};
         NSString *finalReason = nil;
         const bool eight = multiplayer && _eightAuto && expected->eight.valid && PHOrbSameEightMatch(&_eightMatch,expected);
@@ -1070,7 +1084,7 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
             if (reason) *reason = finalReason ?: @"不可消回復：輸入前提供者或效果已改變";
             return NO;
         }
-        if (expected->enemyCombo.valid && !eight && ![self readEnemyCombo:&final frame:frame reason:&finalReason]) {
+        if (expected->enemyCombo.valid && !eight && ![self readEnemyCombo:&final avoidingAttributeColors:expected->enemyCombo.avoidAttributeColors frame:frame reason:&finalReason]) {
             if (reason) *reason = finalReason ?: @"敵人對策：輸入前資料未確認，未繼續輸入";
             return NO;
         }

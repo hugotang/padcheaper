@@ -34,6 +34,21 @@ static void FirstSolutionTests() {
     for (unsigned i : {3u,4u,5u}) board.types[i]=PHOrbPoison;
     Check(PHOrbSolve(board,options,cancel,route)!=PHOrbSolveStatus::Solved && !route.hazardsSafe,
         "an exact L still fails an unavoidable unsafe poison release");
+    auto cascade=Board(6,5,1);
+    const uint8_t layout[]={0,2,4,0,2,4, 1,4,0,2,4,0, 3,2,4,0,2,4, 3,1,1,2,4,0, 3,3,3,4,2,4};
+    std::copy(std::begin(layout),std::end(layout),cascade.types);
+    Check(PHOrbEvaluateWithOptions(cascade,options,value) && value.goalsMet && value.firstWaveColors==8 &&
+        (value.resolvedAttackColors&2),"light L drops three existing water orbs together only in the second wave");
+    options.fixedBoard.forbiddenMatchColors=2;
+    Check(PHOrbEvaluateWithOptions(cascade,options,value) && value.goalHits[0]==1 && !value.goalsMet && !value.fixedBoardSatisfied,
+        "a water cascade invalidates the complete light L even with no water in the first removal");
+    cascade.types[6]=4;
+    Check(PHOrbEvaluateWithOptions(cascade,options,value) && value.goalsMet && !(value.resolvedAttackColors&2),
+        "unmatched water is allowed and is not treated as unmatchable by the simulation");
+    cascade.types[3]=cascade.types[4]=cascade.types[5]=1;
+    Check(PHOrbEvaluateWithOptions(cascade,options,value) && (value.firstWaveColors&2) && !value.goalsMet,
+        "a simultaneous light L and first-wave water match cannot authorize release");
+    options.fixedBoard.forbiddenMatchColors=0;
     cancel=true;
     Check(PHOrbSolve(board,options,cancel,route)==PHOrbSolveStatus::Cancelled && !route.count,
         "cancelled first-solution search publishes no gesture");

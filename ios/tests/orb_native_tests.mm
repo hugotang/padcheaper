@@ -34,6 +34,7 @@ static unsigned enemyDamageMutation;
 static bool rejectEnemyDamageRead;
 static bool changeAssistDuringCoordinateRead;
 static bool changeComboDuringCoordinateRead, changeComboDuringRead, rejectComboRead;
+static bool clearNoSkyfallDuringCoordinateRead;
 static unsigned changeComboBonusDuringRead;
 static unsigned changePartAfterReads;
 static bool changePartDuringCoordinateRead;
@@ -168,6 +169,10 @@ BOOL PHReadMemory(uintptr_t address, void *output, size_t length) {
     if (changeComboDuringCoordinateRead && address == Header + PHOrbTransformEnabledRVA) {
         changeComboDuringCoordinateRead = false;
         *reinterpret_cast<uint16_t *>(Impl + PHOrbEnemyComboBypassOffset) = 0;
+    }
+    if (clearNoSkyfallDuringCoordinateRead && address == Header + PHOrbTransformEnabledRVA) {
+        clearNoSkyfallDuringCoordinateRead = false;
+        *reinterpret_cast<uint8_t *>(Impl + PHOrbStageNoSkyfallOffset) = 0;
     }
     if (changeHashDuringEntryRead && address == Header + PHBattleEntryHashRVA) {
         changeHashDuringEntryRead = false;
@@ -304,6 +309,7 @@ static void Reset(unsigned width = 6, unsigned height = 5) {
     enemyDamageMutation = 0; rejectEnemyDamageRead = false;
     changeAssistDuringCoordinateRead = false;
     changeComboDuringCoordinateRead = changeComboDuringRead = rejectComboRead = false;
+    clearNoSkyfallDuringCoordinateRead = false;
     changeDungeonDuringRead = rejectDungeonRead = false;
     changeEightReceiptDuringRead = rejectEightReceiptRead = false;
     const auto save = Header + PHSaveRVA, game = Header + PHGameMainRVA;
@@ -325,6 +331,7 @@ static void Reset(unsigned width = 6, unsigned height = 5) {
     for (const auto &guard : PHOrbAssistRecoveryTextGuards) std::memcpy(reinterpret_cast<void *>(Header + guard.rva), guard.bytes, 64);
     for (const auto &guard : PHOrbUnmatchableRecoveryTextGuards) std::memcpy(reinterpret_cast<void *>(Header + guard.rva), guard.bytes, 64);
     for (const auto &guard : PHOrbEnemyComboTextGuards) std::memcpy(reinterpret_cast<void *>(Header + guard.rva), guard.bytes, 64);
+    for (const auto &guard : PHOrbStageAbsorbTextGuards) std::memcpy(reinterpret_cast<void *>(Header + guard.rva), guard.bytes, 64);
     for (const auto &guard : PHOrbEnemyPartsTextGuards) std::memcpy(reinterpret_cast<void *>(Header + guard.rva), guard.bytes, 64);
     for (const auto &guard : PHOrbComboBonusTextGuards) std::memcpy(reinterpret_cast<void *>(Header + guard.rva), guard.bytes, 64);
     for (const auto &guard : PHOrbEnemyThreatTextGuards) std::memcpy(reinterpret_cast<void *>(Header + guard.rva), guard.bytes, 64);

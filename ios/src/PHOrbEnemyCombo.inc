@@ -1,6 +1,7 @@
 // Included inside PHOrbNative's anonymous namespace. No native calls/writes.
-bool CheckEnemyComboCode(uintptr_t header) {
-    for (const auto &guard : PHOrbEnemyComboTextGuards) {
+template <size_t Count>
+bool CheckEnemyPolicyCode(uintptr_t header, const PHOrbTextGuard (&guards)[Count]) {
+    for (const auto &guard : guards) {
         uint8_t bytes[64];
         if (!PHAddressIsGuestCode(header + guard.rva, reinterpret_cast<const mach_header_64 *>(header)) ||
             !PHReadMemory(header + guard.rva, bytes, sizeof(bytes)) || std::memcmp(bytes, guard.bytes, sizeof(bytes))) return false;
@@ -8,10 +9,20 @@ bool CheckEnemyComboCode(uintptr_t header) {
     return true;
 }
 
-bool CollectEnemyCombo(const PHOrbSnapshot &state, uint32_t key1, uint32_t key2, PHOrbEnemyComboState &out) {
+bool CheckEnemyComboCode(uintptr_t header) {
+    return CheckEnemyPolicyCode(header,PHOrbEnemyComboTextGuards);
+}
+
+bool CollectEnemyCombo(const PHOrbSnapshot &state, uint32_t key1, uint32_t key2, PHOrbEnemyComboState &out, uint8_t avoidColors = 0) {
     // Bonus evidence is compared byte-for-byte, including its padding.
     std::memset(&out,0,sizeof(out));
     const uintptr_t impl = state.identity.impl;
+    if (avoidColors) {
+        uint8_t noSkyfall = 0;
+        if (!PHOrbStageAttributeAvoidanceAllowed(&state,avoidColors) ||
+            !PHReadU8(impl + PHOrbStageNoSkyfallOffset,&noSkyfall) || !(noSkyfall & 1u)) return false;
+        out.avoidAttributeColors = avoidColors;
+    }
     uint32_t count = 0, adjustment = 0, subtract = 0;
     if (!Decode(impl + PHOrbEnemyCountOffset, key1, key2, 0x766cfc6du, count) || !count || count > 8 ||
         !PHReadU16(impl + PHOrbEnemyComboBypassOffset, &out.bypassTurns) ||
@@ -63,11 +74,12 @@ bool CollectEnemyCombo(const PHOrbSnapshot &state, uint32_t key1, uint32_t key2,
     PHOrbComboBonusState bonus{};
     if (state.multiplayer.kind == PHOrbMultiplayerNone && CollectComboBonus(state,key1,key2,bonus))
         std::memcpy(&out.bonus,&bonus,sizeof(bonus));
+    if (avoidColors && (!out.bonus.valid || !(out.bonus.attackColors & 8u))) return false;
     out.valid = true;
     return true;
 }
 
-bool ReadEnemyComboFields(PHOrbSnapshot &state) {
+bool ReadEnemyComboFields(PHOrbSnapshot &state, uint8_t avoidColors = 0) {
     state.enemyCombo = {};
     if (!state.valid || !state.present || !state.automation.valid || state.automation.busy ||
         state.phase != 2 || state.boardTransition || (!state.settled && !state.dragged) || !PHInputIsQuiet(&state.input) ||
@@ -82,9 +94,9 @@ bool ReadEnemyComboFields(PHOrbSnapshot &state) {
     if (!ConfirmOrbEntryIdentity(state.identity) ||
         !PHReadU32(header + PHBattleKey1RVA, &key1) || !PHReadU32(header + PHBattleKey2RVA, &key2) ||
         !ReadAutomationFields(first) || first.automation.busy || !PHOrbSameAutomationExceptWindow(&state, &first) ||
-        !CollectEnemyCombo(first, key1, key2, first.enemyCombo) ||
+        !CollectEnemyCombo(first, key1, key2, first.enemyCombo, avoidColors) ||
         !ReadAutomationFields(second) || second.automation.busy || !PHOrbSameAutomation(&first, &second) ||
-        !CollectEnemyCombo(second, key1, key2, second.enemyCombo) || !PHOrbSameEnemyCombo(&first.enemyCombo, &second.enemyCombo) ||
+        !CollectEnemyCombo(second, key1, key2, second.enemyCombo, avoidColors) || !PHOrbSameEnemyCombo(&first.enemyCombo, &second.enemyCombo) ||
         !ConfirmOrbEntryIdentity(state.identity) ||
         !PHReadU32(header + PHBattleKey1RVA, &lastKey1) || lastKey1 != key1 ||
         !PHReadU32(header + PHBattleKey2RVA, &lastKey2) || lastKey2 != key2 ||

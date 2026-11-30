@@ -40,7 +40,7 @@ bool FixedBoardValid(const PHOrbBoard &board, const PHOrbFixedBoardPolicy &polic
         for (unsigned i=0;i<unsigned(board.width)*board.height;++i)
             if (board.types[i] >= 6 || (board.flags[i] & (PHOrbFlagThorn | PHOrbFlagNail | PHOrbFlagCombo))) return false;
     }
-    return unsigned(policy.mode) <= unsigned(PHOrbFixedBoardMode::LOnly) &&
+    return unsigned(policy.mode) <= unsigned(PHOrbFixedBoardMode::LOnly) && policy.forbiddenMatchColors <= 31 &&
         policy.firstColors <= 63 && !(policy.unmatchableRecoveryColors & ~5u) &&
         (!policy.requireSixColorFours || (policy.mode == PHOrbFixedBoardMode::FourAttack &&
             policy.firstColors == 63 && policy.requireHeartFour && !policy.unmatchableRecoveryColors)) &&
@@ -788,6 +788,7 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
             while (frontier) { frontier = Neighbours(frontier, context) & pending & waveColors[color] & ~group; group |= frontier; }
             pending &= ~group;
             const unsigned count = Count(group);
+            if (color < 5) result.resolvedAttackColors |= uint8_t(1u << color);
             if (recovery && !wave) {
                 // Native scan is bottom row first, then left-to-right. Credit
                 // only its FIRST actual group, before later queue allocations.
@@ -932,6 +933,7 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
     // have been aggregated. A first-phase colour is not a guaranteed match.
     if (context.variants == 1) ColorGuidance(score, colors, context);
     result.fixedBoardSatisfied =
+        !(result.resolvedAttackColors & context.fixedBoard.forbiddenMatchColors) &&
         ((result.firstWaveColors | result.recoveredColors) & context.fixedBoard.firstColors) == context.fixedBoard.firstColors &&
         (!context.fixedBoard.requireHeartFour || result.heartFours > 0 || result.recoveryHeartFours > 0) &&
         (!context.fixedBoard.requireSixColorFours || result.firstWaveFourColors == 63) &&
@@ -1014,6 +1016,7 @@ Score Evaluate(Cells cells, const Context &context) {
         a.combos = std::min(a.combos, b.combos); a.erased = std::min(a.erased, b.erased);
         a.firstWaveCombos = std::min(a.firstWaveCombos,b.firstWaveCombos);
         a.firstWaveColors &= b.firstWaveColors;
+        a.resolvedAttackColors |= b.resolvedAttackColors;
         a.firstWaveFourColors &= b.firstWaveFourColors;
         a.recoveredColors &= b.recoveredColors;
         a.recoveryHeartFours = std::min(a.recoveryHeartFours,b.recoveryHeartFours);
@@ -1079,7 +1082,7 @@ bool SameCycleEvaluation(const PHOrbEvaluation &a, const PHOrbEvaluation &b) {
     };
     return a.combos == b.combos && a.erased == b.erased && same(a.goalHits,b.goalHits) &&
         a.matchedGoals == b.matchedGoals && a.firstWaveCombos == b.firstWaveCombos &&
-        a.firstWaveColors == b.firstWaveColors && a.firstWaveFours == b.firstWaveFours &&
+        a.firstWaveColors == b.firstWaveColors && a.resolvedAttackColors == b.resolvedAttackColors && a.firstWaveFours == b.firstWaveFours &&
         a.firstWaveFourColors == b.firstWaveFourColors &&
         a.resolvedFours == b.resolvedFours && a.fixedBoardSatisfied == b.fixedBoardSatisfied &&
         a.recoveredColors == b.recoveredColors && a.recoveryHeartFours == b.recoveryHeartFours &&
@@ -1208,6 +1211,7 @@ bool Better(const Node &a, const Node &b, bool thornComboPriority, bool allowPoi
     if (!ar.goalsMet && fixedBoard.mode != PHOrbFixedBoardMode::Normal &&
         a.score.fixedProgress != b.score.fixedProgress) return a.score.fixedProgress > b.score.fixedProgress;
     if (!ar.goalsMet && a.score.progress != b.score.progress) return a.score.progress > b.score.progress;
+    if (fixedBoard.forbiddenMatchColors && ar.fixedBoardSatisfied != br.fixedBoardSatisfied) return ar.fixedBoardSatisfied;
     if (!thornComboPriority && a.thornDamage != b.thornDamage) return a.thornDamage < b.thornDamage;
     if (fixedBoard.mode == PHOrbFixedBoardMode::FourAttack && ar.firstWaveFours != br.firstWaveFours)
         return ar.firstWaveFours > br.firstWaveFours;

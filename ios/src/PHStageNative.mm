@@ -154,13 +154,38 @@ uintptr_t Parent(uintptr_t save, uint16_t dungeon) {
     }
     return 0;
 }
+bool ParentListRange(const PHStageState &state, uint16_t &first, uint16_t &count) {
+    uint16_t total=0;
+    return PHStageSoloCategory(state.category) && Read(state.impl+42958+8u*state.category,first) &&
+        Read(state.impl+42960+8u*state.category,count) && count <= PHStageMaxDungeons &&
+        Read(state.impl+10188,total) && total <= 16384 && unsigned(first)+count <= total;
+}
+struct ParentRoute { uint16_t floors; bool hidden, ordinary; };
+bool ReadParentRoute(uintptr_t parent, uint16_t category, uint16_t dungeon, ParentRoute &record) {
+    uint8_t kind=0, hidden=0; uint32_t route=0;
+    if (!parent || !Read(parent+34,kind) || !Read(parent+10,hidden) || !Read(parent+12,route) || !Read(parent+36,record.floors)) return false;
+    record.hidden=(hidden&1u)!=0;
+    record.ordinary=PHStageParentKind(category,kind,dungeon) && route != 1 && route != 2;
+    if (category == PHStageSpecialCategory) {
+        uint8_t active=0; uint16_t flags=0;
+        if (!Read(parent+7,active) || !Read(parent+32,flags)) return false;
+        record.ordinary=record.ordinary && active == 1 && route == 0 && !((flags&1u) && record.floors >= 2);
+    }
+    return true;
+}
+bool SpecialListedParent(const PHStageState &state, uintptr_t parent) {
+    ParentRoute record{}; uint16_t first=0, count=0;
+    if (!ReadParentRoute(parent,state.category,state.dungeon,record) || record.hidden || !record.ordinary ||
+        !ParentListRange(state,first,count) || !count) return false;
+    std::array<uint16_t,PHStageMaxDungeons> ids;
+    return PHReadMemory(state.impl+10190+2u*first,ids.data(),sizeof(uint16_t)*count) &&
+        std::count(ids.begin(),ids.begin()+count,state.dungeon) == 1;
+}
 bool Floors(PHStageState &s, bool availableList) {
     uintptr_t save = s.frame.header + PHSaveRVA, parent = Parent(save,s.dungeon);
     uint16_t first = 0, availableCount = 0; uint8_t kind = 0;
     if (!parent || !Range(parent,84) || !Read(parent+36,s.floorCount) || !s.floorCount || s.floorCount > PHStageMaxFloors ||
         !Read(parent+38,first) || unsigned(first)+s.floorCount > 20480 || !Read(parent+34,kind) ||
-        // Normal and technical record kinds; ranking/story/special flows have
-        // additional confirmation semantics and are not silently accepted.
         !PHStageParentKind(s.category,kind,s.dungeon)) return false;
     // Native Stage label is parent+54 and a decimal string at parent+60,
     // as used by 0x10023DD68. Unreadable metadata leaves ordinary navigation
@@ -252,11 +277,8 @@ uintptr_t Button(uintptr_t window, uint16_t action) {
 #include "PHStageResultNative.inc"
 bool Dungeons(PHStageState &s) {
     const uintptr_t save=s.frame.header+PHSaveRVA;
-    uint16_t first=0, count=0, total=0;
-    if (!PHStageSoloCategory(s.category) || !Read(s.impl+42958+8u*s.category,first) ||
-        !Read(s.impl+42960+8u*s.category,count) || count > PHStageMaxDungeons ||
-        !Read(s.impl+10188,total) || total > 16384 || unsigned(first)+count > total ||
-        !Read(save+5436252+2u*s.category,s.listFilter)) return false;
+    uint16_t first=0, count=0;
+    if (!ParentListRange(s,first,count) || !Read(save+5436252+2u*s.category,s.listFilter)) return false;
     std::array<uintptr_t,PHStageMaxDungeons> buttons{};
     if (!Buttons(s.window,9626,PHStageMaxDungeons,buttons.data())) return false;
     for (unsigned i=count;i<buttons.size();++i) if (buttons[i]) return false;
@@ -266,18 +288,19 @@ bool Dungeons(PHStageState &s) {
         if (!Read(s.impl+10190+2u*(first+i),d.id) || !d.id) return false;
         for (unsigned j=0;j<i;++j) if (s.dungeons[j].id == d.id) return false;
         const uintptr_t parent=Parent(save,d.id);
-        uint16_t n=0, start=0; uint8_t kind=0, hidden=0; uint32_t route=0;
-        if (!parent || !Read(parent+36,n) || !n || n > PHStageMaxFloors ||
-            !Read(parent+38,start) || unsigned(start)+n > 20480 || !Read(parent+34,kind) ||
-            !Read(parent+10,hidden) || !Read(parent+12,route)) return false;
+        ParentRoute record{}; uint16_t start=0;
+        if (!ReadParentRoute(parent,s.category,d.id,record)) return false;
+        if (s.category == PHStageSpecialCategory && (record.hidden || !record.ordinary)) continue;
+        const uint16_t n=record.floors;
+        if (!n || n > PHStageMaxFloors || !Read(parent+38,start) || unsigned(start)+n > 20480) return false;
         // The rendered window is the authority for the selected ALL/Stage
         // filter. Hidden rows are never selected by inventing an action ID.
         const uintptr_t part=buttons[i];
-        if (!part || (hidden & 1u)) continue;
+        if (!part || record.hidden) continue;
         uintptr_t vtable=0; uint16_t flags=0; uint32_t category=0;
         if (!Read(part,vtable) || vtable != s.frame.header+PHStageDungeonButtonVtableRVA ||
             !Read(part+84,flags) || !Read(part+88,category) || category != s.category) return false;
-        d.eligible=!(flags & 2u) && PHStageParentKind(s.category,kind,d.id) && route != 1 && route != 2;
+        d.eligible=!(flags & 2u) && record.ordinary;
         if (!d.eligible) continue;
         inspectedFloors+=n;
         if (inspectedFloors > 20480) return false;
@@ -451,6 +474,11 @@ bool Capture(PHStageState &s, PHBattleFrame frame, NSString **reason) {
                 s.blocked = modal || (boost & 2u);
                 if (s.blocked && reason) *reason = @"入場頁有確認視窗或體力加倍選項，請手動處理";
             }
+            if (!parents && s.interactive && !s.blocked && s.category == PHStageSpecialCategory &&
+                (!SpecialListedParent(s,Parent(save,s.dungeon)) || !Read(save+5436252+2u*s.category,s.listFilter))) {
+                if (reason) *reason=@"無法確認此 Special 地下城仍在目前的一般單人清單，請手動處理";
+                return false;
+            }
             if (s.menu == 30 && s.interactive && !s.blocked && PHStageSoloCategory(s.category)) {
                 if (!Floors(s,true)) { if (reason) *reason = @"此樓層清單／Clear 資料尚不支援或無法確認"; return false; }
             }
@@ -463,7 +491,9 @@ bool Capture(PHStageState &s, PHBattleFrame frame, NSString **reason) {
             // A result return retains its last dungeon, while a first visit
             // to the parent list may have no selected dungeon at all.
             const uintptr_t retained=Parent(save,s.dungeon); uint8_t kind=UINT8_MAX;
-            if (retained && Read(retained+34,kind) && PHStageParentKind(s.category,kind,s.dungeon) && !Floors(s,false)) return false;
+            const bool supported=retained && (s.category == PHStageSpecialCategory ? SpecialListedParent(s,retained) :
+                Read(retained+34,kind) && PHStageParentKind(s.category,kind,s.dungeon));
+            if (supported && !Floors(s,false)) return false;
         }
     } else if (PHStageBoundResultPhase(s.phase)) {
         if (!Read(save+PHBattleDungeonOffset,s.resultDungeon) || !Read(save+PHBattleDungeonOffset+2,s.resultFloor) ||
@@ -498,6 +528,10 @@ bool Capture(PHStageState &s, PHBattleFrame frame, NSString **reason) {
         } else if (s.menu == 77) {
             uint16_t source=0;
             if (!Read(s.impl+43586,source) || source != s.entrySource) return false;
+        }
+        if (s.category == PHStageSpecialCategory && s.interactive && !PHStageDungeonMenu(s)) {
+            uint16_t filter=0;
+            if (!Read(save+5436252+2u*s.category,filter) || filter != s.listFilter) return false;
         }
     }
     if (PHStageBoundResultPhase(s.phase) && !s.blocked) {
@@ -715,7 +749,7 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     } else if (action == PHStageEnter) {
         if (reason) *reason=@"挑戰入場頁的樓層、入口或單人模式不符";
         if (s.menu != 77 || !s.interactive || s.floor != floor || s.entrySource ||
-            !PHStageSoloCategory(s.plannedEntryMode)) return PHStageActionRejected;
+            !PHStageEntryMode(s.category,s.plannedEntryMode)) return PHStageActionRejected;
         if (s.selectedHelperPlayer && (s.selectedHelperPlayer != s.frame.player || !s.helper || s.selectedHelper != s.helper)) {
             if (reason) *reason=@"入場頁的助人與目前隊伍自用助人不符"; return PHStageActionRejected;
         }

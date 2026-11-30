@@ -27,6 +27,10 @@ static void StageBattleResumeTests() {
         [session queueStop:@"recorded spinner search stopped"];
         Check([session configureSettings:@{@"quality":@"balanced",@"mode":@"combo",@"goals":@[],@"rules":@[]}],
             "idle common-settings reload is accepted without replacing Stage history");
+        PHBattleIdentity otherEntry=state.identity; ++otherEntry.entryHash[0];
+        Check([session.snapshot[@"phase"] isEqual:@"stopped"] && [session.snapshot[@"message"] containsString:@"recorded spinner search stopped"] &&
+            [[session stageStopReasonForEntry:&state.identity] isEqual:session.snapshot[@"message"]] && ![session stageStopReasonForEntry:&otherEntry],
+            "settings reload keeps the exact stopped cause without attributing it to another entry");
         engine->live.phase=3; engine->live.moves=2; engine->live.settled=false;
         Tick(session,engine,Frame(),0.2);
         engine->live.phase=2; engine->live.moves=0; engine->live.wave=4; engine->live.settled=true;

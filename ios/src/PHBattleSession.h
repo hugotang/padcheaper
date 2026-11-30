@@ -31,8 +31,10 @@ typedef NS_ENUM(NSInteger, PHBattleEntryTeamStatus) {
 // Entry coordinator bridge. Stage preparation changes only the in-memory
 // recipe for one named entry; the existing native transaction owns writes.
 @protocol PHBattleEntryTeamDriver <NSObject>
+- (BOOL)canPrepareStageLoadouts:(const PHBattleLoadout *)loadouts mask:(uint8_t)mask
+    entryMode:(uint16_t)mode frame:(PHBattleFrame)frame reason:(NSString **)reason;
 - (BOOL)prepareStageLoadouts:(const PHBattleLoadout *)loadouts mask:(uint8_t)mask
-    dungeon:(uint16_t)dungeon floor:(uint16_t)floor frame:(PHBattleFrame)frame reason:(NSString **)reason;
+    dungeon:(uint16_t)dungeon floor:(uint16_t)floor entryMode:(uint16_t)mode frame:(PHBattleFrame)frame reason:(NSString **)reason;
 - (void)clearStageLoadouts:(BOOL)pendingEntry;
 - (BOOL)canUseAutomaticLoadouts:(const PHBattleLoadout *)loadouts mask:(uint8_t)mask
     frame:(PHBattleFrame)frame reason:(NSString **)reason;

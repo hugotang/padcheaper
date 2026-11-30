@@ -105,7 +105,7 @@ static NSInteger FindMember(const PHBattleState *state, const PHBattleMember *ex
     PHBattleLoadout _stageLoadouts[6];
     PHBattleFrame _stageFrame;
     uint8_t _stageMask;
-    uint16_t _stageDungeon, _stageFloor;
+    uint16_t _stageDungeon, _stageFloor, _stageEntryMode;
     BOOL _suppressNextEntry;
     PHBattleIdentity _automaticIdentity;
     PHBattleLease _leases[6];
@@ -190,17 +190,22 @@ static NSInteger FindMember(const PHBattleState *state, const PHBattleMember *ex
     if (reason) *reason = nil;
     return YES;
 }
-- (BOOL)prepareStageLoadouts:(const PHBattleLoadout *)loadouts mask:(uint8_t)mask
-    dungeon:(uint16_t)dungeon floor:(uint16_t)floor frame:(PHBattleFrame)frame reason:(NSString **)reason {
-    NSCAssert(NSThread.isMainThread, @"Stage team preparation requires main");
-    if (reason) *reason = @"無法在目前選單準備對應 Stage 隊伍";
-    if (!dungeon || !floor || mask != 63 || !SameEntryLoadouts(loadouts,loadouts,mask) ||
+- (BOOL)canPrepareStageLoadouts:(const PHBattleLoadout *)loadouts mask:(uint8_t)mask
+    entryMode:(uint16_t)mode frame:(PHBattleFrame)frame reason:(NSString **)reason {
+    NSCAssert(NSThread.isMainThread, @"Entry team preflight requires main");
+    if (reason) *reason = @"無法在目前選單準備本次推進的隊伍";
+    if (mask != 63 || !SameEntryLoadouts(loadouts,loadouts,mask) ||
+        mode > INT16_MAX || !PHBattleIsSinglePlayer((int16_t)mode,0) || !PHBattlePolicyAllows(&frame.policy,(int16_t)mode,0,0) ||
         !frame.ready || !frame.enabled || !frame.autoApplyTeam || !_frame.ready || !_frame.enabled || !_frame.autoApplyTeam ||
         frame.header != _frame.header || frame.player != _frame.player || frame.epoch != _frame.epoch ||
         _fault || _pending || _autoWaiting || [self restorePending]) return NO;
     PHBattleState live = {0};
-    if (![_engine readState:&live frame:_frame reason:reason] || live.present) return NO;
-    _stageFrame=frame; _stageDungeon=dungeon; _stageFloor=floor; _stageMask=mask;
+    return [_engine readState:&live frame:_frame reason:reason] && !live.present;
+}
+- (BOOL)prepareStageLoadouts:(const PHBattleLoadout *)loadouts mask:(uint8_t)mask
+    dungeon:(uint16_t)dungeon floor:(uint16_t)floor entryMode:(uint16_t)mode frame:(PHBattleFrame)frame reason:(NSString **)reason {
+    if (!dungeon || !floor || ![self canPrepareStageLoadouts:loadouts mask:mask entryMode:mode frame:frame reason:reason]) return NO;
+    _stageFrame=frame; _stageDungeon=dungeon; _stageFloor=floor; _stageEntryMode=mode; _stageMask=mask;
     memcpy(_stageLoadouts,loadouts,sizeof(_stageLoadouts)); _suppressNextEntry=NO;
     // This fresh absent-state read also retires a throttled previous-entry
     // observation. Stop must never mistake that older receipt for this entry.
@@ -348,9 +353,10 @@ static NSInteger FindMember(const PHBattleState *state, const PHBattleMember *ex
             const BOOL stageMatches = !_stageMask || (_state.identity.dungeon == _stageDungeon &&
                 _state.identity.floor == _stageFloor && _state.identity.header == _stageFrame.header &&
                 _state.identity.player == _stageFrame.player && _state.identity.epoch == _stageFrame.epoch &&
-                !_state.identity.sourceMode && PHBattleIsSinglePlayer(_state.identity.entryMode,_state.identity.multiplayer));
+                _state.identity.entryMode == _stageEntryMode && !_state.identity.sourceMode &&
+                PHBattleIsSinglePlayer(_state.identity.entryMode,_state.identity.multiplayer));
             if (!stageMatches) {
-                _autoWaiting=NO; _entryMask=0; _automaticMessage=_message=@"入場與指定 Stage 不符，未套用隊伍";
+                _autoWaiting=NO; _entryMask=0; _automaticMessage=_message=@"入場與推進指定的單人關卡不符，未套用隊伍";
             } else {
                 memcpy(_entryLoadouts, _stageMask ? _stageLoadouts : _automaticLoadouts, sizeof(_entryLoadouts));
                 _entryMask = _stageMask ?: _automaticMask;

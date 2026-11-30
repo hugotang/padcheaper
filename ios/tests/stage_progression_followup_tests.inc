@@ -74,8 +74,10 @@
     [s configure:wrongTeam]; [s start:Frame() time:1]; Tick(s,f,1.3);
     Check(!s.active && f->actions.empty(),"known applied slot mismatch rejects before stamina or floor selection");
 
-    for (uint16_t category : {0,2,12}) {
-        f=Fixture(); f->page.category=category; f->page.menu=f->page.requestedMenu=category==2 ? 81 : 289;
+    for (uint16_t category : {0,1,2,12}) {
+        const uint16_t parentMenu=category==1 ? 29 : category==2 ? 81 : 289;
+        f=Fixture(); f->page.category=f->page.plannedEntryMode=category; f->battle.identity.entryMode=category;
+        f->page.menu=f->page.requestedMenu=parentMenu;
         f->page.dungeonsKnown=true; f->page.dungeonCount=3; f->page.listFilter=9999;
         f->page.dungeons[0]={700,9626,0,true}; f->page.dungeons[1]={800,9627,1,true}; f->page.dungeons[2]={900,9628,1,true};
         s=[[PHStageSession alloc] initWithEngine:f battle:f teams:f];
@@ -96,7 +98,7 @@
         Tick(s,f,8.3); unsigned beforeReturn=unsigned(f->actions.size()); Tick(s,f,8.6);
         Check(s.active && f->actions.back()==PHStageReturnDungeons && f->actions.size()==beforeReturn,
             "all-clear floor uses one native Back only, then waits for its receipt");
-        f->page.menu=f->page.requestedMenu=category==2 ? 81 : 289; f->page.dungeons[1].unclearedFloors=0; Tick(s,f,9);
+        f->page.menu=f->page.requestedMenu=parentMenu; f->page.dungeons[1].unclearedFloors=0; Tick(s,f,9);
         Check(s.active && f->actions.back()==PHStageSelectDungeon && [[s snapshot][@"dungeonTarget"] intValue]==900 &&
             [[s snapshot][@"completedDungeons"] intValue]==1,"fresh Clear permits the next parent in the same category");
         f->page.menu=f->page.requestedMenu=30; f->page.dungeon=999; Tick(s,f,9.4);

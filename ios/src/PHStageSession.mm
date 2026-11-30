@@ -44,6 +44,10 @@ bool MatchesAppliedSlots(NSDictionary *profile, const PHBattleLoadout *loadouts,
     }
     return true;
 }
+bool CoversFloor(NSDictionary *profile, uint16_t dungeon, uint16_t floor) {
+    return profile && !profile[@"activity"] && (![profile[@"dungeon"] unsignedIntValue] || [profile[@"dungeon"] unsignedIntValue] == dungeon) &&
+        (!floor || ![profile[@"floor"] unsignedIntValue] || [profile[@"floor"] unsignedIntValue] == floor);
+}
 bool HasStrategy(NSDictionary *library, uint16_t dungeon, uint16_t floor, const PHBattleLoadout *loadouts, uint8_t mask) {
     if (!PHOrbProfilesValid(library)) return false;
     NSArray *records = library[@"profiles"];
@@ -52,9 +56,7 @@ bool HasStrategy(NSDictionary *library, uint16_t dungeon, uint16_t floor, const 
         records = selected ? @[selected] : @[];
     }
     for (NSDictionary *p in records) {
-        if (p[@"activity"]) continue;
-        if ([p[@"dungeon"] unsignedIntValue] && [p[@"dungeon"] unsignedIntValue] != dungeon) continue;
-        if ([p[@"floor"] unsignedIntValue] && [p[@"floor"] unsignedIntValue] != floor) continue;
+        if (!CoversFloor(p,dungeon,floor)) continue;
         if (mask && !MatchesAppliedSlots(p,loadouts,mask)) continue;
         return true; // Unchanged slots and native opening evidence are checked in the fresh battle.
     }
@@ -72,19 +74,26 @@ NSString *StartPageMessage(const PHStageState &s) {
         if (!s.dungeonsKnown) return @"地下城總清單／Clear 資料尚未讀取完成";
     }
     if (s.scene == 0 && s.phase == 18 && s.menu == 30) {
-        if (!PHStageSoloCategory(s.category)) return @"目前只支援 Stage／普通／技術地下城的子關卡清單";
+        if (!PHStageSoloCategory(s.category)) return @"目前只支援 Stage／普通／技術／Special 地下城的一般單人清單";
         if (!s.interactive) return @"子關卡清單仍在載入，請稍候再開始";
         if (!s.floorsKnown) return @"子關卡／Clear 資料尚未讀取完成";
     }
-    return @"請到 Stage／普通／技術地下城總清單，或點進一個地下城的子關卡清單再開始";
+    return @"請到 Stage／普通／技術／Special 地下城總清單，或點進一個地下城的子關卡清單再開始";
 }
 NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, uint16_t dungeon) {
-    NSString *name = category == 12 ? @"Stage" : category == 2 ? @"技術" : @"普通";
+    NSString *name = category == 12 ? @"Stage" : category == 2 ? @"技術" : category == PHStageSpecialCategory ? @"Special" : @"普通";
+    if (!fromDungeons && category == PHStageSpecialCategory) return [NSString stringWithFormat:@"Special · 僅本地下城 #%u 的未通關子關卡",dungeon];
     if (!fromDungeons) return [NSString stringWithFormat:@"僅本地下城 #%u 的未通關子關卡",dungeon];
     NSString *selection = filter == 9999 ? @"ALL" :
         [NSString stringWithFormat:category == 12 ? @"Stage %u" : @"篩選 %u",filter];
     return [NSString stringWithFormat:@"%@總清單 · %@\n完成一個地下城後，繼續目前篩選內的下一個",name,selection];
 }
+struct TeamChoice {
+    bool guide, applied;
+    NSDictionary *profile, *formation;
+    PHBattleLoadout loadouts[6];
+    uint8_t mask;
+};
 }
 
 @implementation PHStageSession {
@@ -140,7 +149,7 @@ NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, ui
     teams:(id<PHBattleEntryTeamDriver>)teams {
     if ((self = [super init])) {
         _engine = engine; _battle = battle; _teams = teams; _history = [NSMutableArray array];
-        _message = @"到 Stage／普通／技術地下城總清單或子關卡清單，選好隊伍與策略後開始";
+        _message = @"到 Stage／普通／技術／Special 地下城總清單或子關卡清單，選好隊伍與策略後開始";
     }
     return self;
 }
@@ -173,6 +182,10 @@ NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, ui
         [_teams clearStageLoadouts:_run == Run::Loading]; _stagePrepared=false;
     }
     [self transition:Run::Stopped message:reason ?: @"推進已停止"];
+}
+- (void)stopAfterBattleAuto {
+    NSString *detail = [_battle stageStopReasonForEntry:&_entry];
+    [self stop:detail.length ? [@"本場 Auto 已停止：" stringByAppendingString:detail] : @"本場 Auto 已停止；請查看轉珠診斷後手動處理"];
 }
 - (BOOL)readResume:(PHBattleFrame)frame state:(PHStageState *)state battle:(PHOrbSnapshot *)battle reason:(NSString **)reason {
     if (reason) *reason=@"本場沒有可接續的推進紀錄，請返回清單開始";
@@ -207,6 +220,67 @@ NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, ui
     [self transition:Run::Battle message:@"已從目前樓層接續本場 Auto；通關後繼續原推進範圍"];
     return YES;
 }
+- (BOOL)readTeamChoice:(TeamChoice *)choice state:(const PHStageState *)state frame:(PHBattleFrame)frame
+    destination:(NSString **)destination reason:(NSString **)reason {
+    const bool special=state->category == PHStageSpecialCategory;
+    choice->guide=!special && [_config[@"stageProgression"][@"autoTeams"] boolValue];
+    choice->applied=[_config[@"battle"][@"autoApplyTeam"] boolValue];
+    if (!PHStageEntryMode(state->category,state->plannedEntryMode)) {
+        *reason=@"清單分類與原生單人入口不符，請重新確認"; return NO;
+    }
+    if (choice->guide && state->category != 12) {
+        *reason=@"按 Stage 自動選隊只適用 Stage 分類；請切回 Stage 清單或關閉此選項"; return NO;
+    }
+    if ((choice->guide || choice->applied) && (!choice->applied || ![_config[@"features"][@"battleSwap"] boolValue] || !_teams)) {
+        *reason=@"請啟用「戰鬥隊員替換」與「入場自動套用隊伍」"; *destination=@"settings"; return NO;
+    }
+    if (choice->applied && !PHBattlePolicyAllows(&frame.policy,int16_t(state->plannedEntryMode),0,0)) {
+        *reason=@"目前分類不在套隊入口允許清單內，請調整單人入場條件"; *destination=@"settings"; return NO;
+    }
+    if (special) {
+        NSDictionary *library=_config[@"orbProfiles"];
+        NSDictionary *profile=PHOrbProfilesValid(library) ? PHOrbProfileNamed(library,library[@"selected"]) : nil;
+        *destination=@"orbs";
+        if (!profile || profile[@"activity"]) { *reason=@"Special 需要在「隊伍／關卡策略」儲存並選用一份單人策略"; return NO; }
+        if (profile[@"formation"] && !choice->applied) {
+            *reason=@"此策略指定完整隊伍；請啟用「戰鬥隊員替換」與「入場自動套用隊伍」"; *destination=@"settings"; return NO;
+        }
+        if (profile[@"fixedPlan"] && choice->applied) {
+            *reason=@"此策略使用關卡的固定隊伍；請關閉「入場自動套用隊伍」"; *destination=@"settings"; return NO;
+        }
+        if (profile[@"formationID"]) {
+            NSDictionary *formations=_config[@"formations"];
+            NSDictionary *linked=PHFormationReadLibrary(formations,NULL,NULL) ? PHFormationLibraryTeam(formations,profile[@"formationID"]) : nil;
+            profile=PHOrbProfileUpdatingFormation(profile,linked);
+            if (!profile) { *reason=@"策略綁定的隊伍已刪除或配裝不相容；請重新選用隊伍"; return NO; }
+        }
+        const bool parents=PHStageDungeonPage(*state);
+        const int next=parents ? PHStageNextDungeon(*state) : PHStageNextFloor(*state);
+        if (next > 0 && !CoversFloor(profile,parents ? uint16_t(next) : state->dungeon,parents ? 0 : uint16_t(next))) {
+            *reason=@"目前選用的策略不適用下一個 Special 關卡；請選用相符策略或從對應地下城開始"; return NO;
+        }
+        choice->profile=profile;
+    }
+    if (choice->applied && !choice->guide) {
+        NSDictionary *formation=choice->profile[@"formation"];
+        *destination=@"formation";
+        if ((!formation && !PHFormationReadLibrary(_config[@"formations"],&formation,reason)) ||
+            !PHFormationReadTeam(formation,choice->loadouts,reason)) return NO;
+        choice->formation=formation;
+        for (unsigned slot=0;slot<6;++slot) if (choice->loadouts[slot].bodyNumber) choice->mask |= uint8_t(1u<<slot);
+        if (!choice->mask) { *reason=@"目前儲存隊伍沒有本體，請先編好並儲存隊伍"; return NO; }
+        if (special && !MatchesAppliedSlots(choice->profile,choice->loadouts,choice->mask)) {
+            *reason=@"目前套用隊伍不符合選用策略的角色／武裝；未選關"; return NO;
+        }
+        const BOOL ready=choice->profile[@"formation"] ? [_teams canPrepareStageLoadouts:choice->loadouts mask:choice->mask
+            entryMode:state->plannedEntryMode frame:frame reason:reason] : [_teams canUseAutomaticLoadouts:choice->loadouts mask:choice->mask frame:frame reason:reason];
+        if (!ready) {
+            if (!*reason) *reason=@"入場套隊尚未就緒";
+            return NO;
+        }
+    }
+    *destination=@""; return YES;
+}
 - (void)start:(PHBattleFrame)frame time:(NSTimeInterval)time {
     if (self.active) return;
     if ([self resume:frame time:time]) return;
@@ -240,30 +314,11 @@ NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, ui
     }
     _origin = _last = state; _boundConfig = _config; _floor = 0; _entry = {};
     _sellDrops=[_config[@"stageProgression"][@"sellDrops"] isEqual:@YES];
-    _autoTeams=[_config[@"stageProgression"][@"autoTeams"] isEqual:@YES];
-    if (_autoTeams && state.category != 12) { _message=@"按 Stage 自動選隊只適用 Stage 地下城清單"; return; }
     _fromDungeons=PHStageDungeonPage(state); _dungeonTarget=0; _listFilter=state.listFilter;
-    _useAppliedTeam = [_config[@"battle"][@"autoApplyTeam"] boolValue];
-    if (_autoTeams && !_useAppliedTeam) { _message=@"按 Stage 選隊需要先啟用戰鬥隊員替換及入場自動套隊"; return; }
-    if (_useAppliedTeam) {
-        if (![_config[@"features"][@"battleSwap"] boolValue] || !_teams) {
-            _message = @"要用儲存隊伍推進，請啟用戰鬥隊員替換與入場自動套用隊伍"; return;
-        }
-        if (!PHBattlePolicyAllows(&frame.policy,int16_t(state.plannedEntryMode),0,0)) {
-            _message=@"目前地下城分類不在套隊入口允許清單內，請先調整入口設定"; return;
-        }
-        if (!_autoTeams) {
-            NSDictionary *formation=nil;
-            if (!PHFormationReadLibrary(_config[@"formations"],&formation,&reason) ||
-                !PHFormationReadTeam(formation,_loadouts,&reason)) { _message = reason; return; }
-            _formation=formation;
-            for (unsigned i = 0; i < 6; ++i) if (_loadouts[i].bodyNumber) _teamMask |= uint8_t(1u << i);
-            if (!_teamMask) { _message = @"目前儲存隊伍沒有本體，請先編好並儲存隊伍"; return; }
-            if (![_teams canUseAutomaticLoadouts:_loadouts mask:_teamMask frame:frame reason:&reason]) {
-                _message = reason ?: @"入場套隊尚未就緒"; return;
-            }
-        }
-    }
+    TeamChoice choice{}; NSString *destination=nil;
+    if (![self readTeamChoice:&choice state:&state frame:frame destination:&destination reason:&reason]) { _message=reason; return; }
+    _autoTeams=choice.guide; _useAppliedTeam=choice.applied; _stageProfile=choice.profile;
+    _formation=choice.formation; _teamMask=choice.mask; std::memcpy(_loadouts,choice.loadouts,sizeof(_loadouts));
     _nextRead = time + 0.20;
     [self transition:state.inputQuiet ? (_fromDungeons ? Run::Dungeons : Run::Floors) : Run::Preparing
         message:state.inputQuiet ? (_fromDungeons ? @"核對目前總清單的未通關地下城" : @"核對本地下城的未通關樓層") :
@@ -309,7 +364,8 @@ NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, ui
         !PHFormationReadTeam(profile[@"formation"],_loadouts,reason)) return NO;
     _teamMask=0;
     for (unsigned i=0;i<6;++i) if (_loadouts[i].bodyNumber) _teamMask |= uint8_t(1u<<i);
-    if (_teamMask!=63 || ![_teams prepareStageLoadouts:_loadouts mask:_teamMask dungeon:_origin.dungeon floor:_floor frame:frame reason:reason]) return NO;
+    if (_teamMask!=63 || ![_teams prepareStageLoadouts:_loadouts mask:_teamMask dungeon:_origin.dungeon floor:_floor
+        entryMode:state->plannedEntryMode frame:frame reason:reason]) return NO;
     _stagePrepared=true; _stageProfile=profile; _formation=profile[@"formation"];
     _stageGroup=state->stageGroup; _stageIndex=state->stageIndex; _stageOrdinal=uint16_t(ordinal); _stageTargetFloor=_floor;
     return YES;
@@ -441,6 +497,8 @@ NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, ui
     if (state.blocked) { [self stop:reason ?: @"出現需要手動處理的原生視窗"]; return; }
     if (state.scene == 0 && !state.inputQuiet) { [self stop:@"偵測到手動操作，推進已停止"]; return; }
     if (!PHStageSameDeck(_origin,state)) { [self stop:@"目前隊伍或自用助人已改變，推進已停止"]; return; }
+    if (_fromDungeons && _origin.category == PHStageSpecialCategory && state.scene == 0 && state.phase == 18 &&
+        state.interactive && state.listFilter != _listFilter) { [self stop:@"Special 總清單篩選已改變，推進已停止"]; return; }
     if (_run == Run::Dungeons || _run == Run::OpeningDungeon || _run == Run::Returning) {
         if (state.scene != 0 || state.category != _origin.category) {
             [self stop:@"已離開綁定的單人地下城分類，推進已停止"]; return;
@@ -476,6 +534,9 @@ NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, ui
             if ([_finishedDungeons containsObject:@(next)]) {
                 [self stop:@"已完成地下城的 Clear 記錄出現變更，未重複進入"]; return;
             }
+            if (state.category == PHStageSpecialCategory && !CoversFloor(_stageProfile,uint16_t(next),0)) {
+                [self stop:@"下一個 Special 地下城不適用目前策略，未切換隊伍或進入"]; return;
+            }
             _dungeonTarget=uint16_t(next); _resultTapped=false;
             [self send:PHStageSelectDungeon state:&state next:Run::OpeningDungeon message:@"已選未通關地下城，等待子關卡清單"];
             return;
@@ -488,13 +549,14 @@ NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, ui
         PHOrbSnapshot battle{};
         if (![_battle readStageBattle:&battle frame:frame reason:&reason]) {
             if (_startedAuto && ![_battle stageAutomatic] && !_clearSeen)
-                [self stop:@"本場 Auto 已停止；請查看轉珠診斷後手動處理"];
+                [self stopAfterBattleAuto];
             return;
         }
         if (!battle.present || !battle.valid) return;
         if (battle.identity.dungeon != _origin.dungeon || battle.identity.floor != _floor ||
             battle.identity.header != frame.header || battle.identity.player != frame.player || battle.identity.epoch != frame.epoch ||
             !PHBattleIsSinglePlayer(battle.identity.entryMode,battle.identity.multiplayer) ||
+            !PHStageEntryMode(_origin.category,battle.identity.entryMode) ||
             battle.identity.sourceMode || battle.multiplayerDisabled) {
             [self stop:@"戰鬥與綁定的單人關卡不符，推進已停止"]; return;
         }
@@ -540,7 +602,7 @@ NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, ui
         }
         if (_clearSeen) { [self stop:@"通關後戰鬥狀態倒退，推進已停止"]; return; }
         if (_startedAuto) {
-            if (![_battle stageAutomatic]) [self stop:@"本場 Auto 已停止；請查看轉珠診斷後手動處理"];
+            if (![_battle stageAutomatic]) [self stopAfterBattleAuto];
             return;
         }
         if (!PHOrbCanPreview(&battle) || !battle.automation.valid || battle.automation.busy) return;
@@ -551,6 +613,7 @@ NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, ui
             _entryTeamConfirmed = true;
         }
         BOOL started=_autoTeams ? [_battle startStageBattle:&battle frame:frame profile:_stageProfile skillsOnly:_stageSkillsOnly reason:&reason] :
+            _stageProfile ? [_battle startStageBattle:&battle frame:frame selectedProfile:_stageProfile reason:&reason] :
             [_battle startStageBattle:&battle frame:frame reason:&reason];
         if (!started) {
             [self stop:reason ?: @"沒有相符的策略，未啟動本場 Auto"]; return;
@@ -711,10 +774,20 @@ NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, ui
         _floor = uint16_t(next);
         _saleStep=Sale::Unchecked; _saleBound={}; _saleExpected=0; _saleWindow=0; _saleSerial=0; _saleAt=0;
         if (_autoTeams && ![self prepareStageTeam:&state frame:frame reason:&reason]) { [self stop:reason ?: @"對應 Stage 隊伍無法準備"]; return; }
+        if (state.category == PHStageSpecialCategory) {
+            if (!CoversFloor(_stageProfile,state.dungeon,_floor) || (_stagePrepared && _stageTargetFloor != _floor)) {
+                [self stop:@"Special 子關卡已改變或不適用目前策略，未選關"]; return;
+            }
+            if (_useAppliedTeam && _stageProfile[@"formation"] && !_stagePrepared) {
+                if (![_teams prepareStageLoadouts:_loadouts mask:_teamMask dungeon:state.dungeon floor:_floor
+                    entryMode:state.plannedEntryMode frame:frame reason:&reason]) { [self stop:reason ?: @"無法準備策略指定的隊伍"]; return; }
+                _stagePrepared=true; _stageTargetFloor=_floor;
+            }
+        }
         if (_useAppliedTeam && ![_teams canUseAutomaticLoadouts:_loadouts mask:_teamMask frame:frame reason:&reason]) {
             [self stop:reason ?: @"入場套隊設定已改變"]; return;
         }
-        if (!_autoTeams && !HasStrategy(_boundConfig[@"orbProfiles"],_origin.dungeon,_floor,_loadouts,_teamMask)) {
+        if (!_stageProfile && !HasStrategy(_boundConfig[@"orbProfiles"],_origin.dungeon,_floor,_loadouts,_teamMask)) {
             [self stop:_useAppliedTeam ? @"下一子關卡沒有符合所選套用隊伍的策略；請先選用適用的 plan／策略" :
                 @"下一樓層沒有適用的已選策略；請先設定策略"]; return;
         }
@@ -730,7 +803,7 @@ NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, ui
             [self stop:@"入場前 Stage 分類已改變，未按挑戰"]; return;
         }
         if (state.floor != _floor) { [self stop:@"入場頁樓層已改變，推進已停止"]; return; }
-        if (state.entrySource || !PHStageSoloCategory(state.plannedEntryMode) ||
+        if (state.entrySource || !PHStageEntryMode(state.category,state.plannedEntryMode) ||
             (_useAppliedTeam && !PHBattlePolicyAllows(&frame.policy,int16_t(state.plannedEntryMode),0,0))) {
             [self stop:@"本次入場方式不符合單人或套隊入口設定，未按挑戰"]; return;
         }
@@ -771,56 +844,37 @@ NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, ui
     }
     const bool fromDungeons=PHStageDungeonPage(state);
     result[@"scope"]=ScopeMessage(fromDungeons,state.category,state.listFilter,state.dungeon);
-    const bool autoTeams=[_config[@"stageProgression"][@"autoTeams"] boolValue];
-    const bool applied=[_config[@"battle"][@"autoApplyTeam"] boolValue];
-    if (autoTeams && state.category != 12) {
-        result[@"message"]=@"按 Stage 自動選隊只適用 Stage 分類；請切回 Stage 清單或關閉此選項"; return result;
-    }
-    if ((autoTeams || applied) && (!applied || ![_config[@"features"][@"battleSwap"] boolValue] || !_teams)) {
-        result[@"message"]=@"請啟用「戰鬥隊員替換」與「入場自動套用隊伍」";
-        result[@"destination"]=@"settings"; return result;
-    }
-    if (applied && !PHBattlePolicyAllows(&frame.policy,int16_t(state.plannedEntryMode),0,0)) {
-        result[@"message"]=@"目前分類不在套隊入口允許清單內，請調整單人入場條件";
-        result[@"destination"]=@"settings"; return result;
+    TeamChoice choice{}; NSString *destination=nil;
+    if (![self readTeamChoice:&choice state:&state frame:frame destination:&destination reason:&reason]) {
+        result[@"message"]=reason ?: @"隊伍或策略尚未就緒"; result[@"destination"]=destination ?: @""; return result;
     }
     const int next=fromDungeons ? PHStageNextDungeon(state) : PHStageNextFloor(state);
     if (next <= 0) {
         result[@"message"]=next == 0 ? @"目前範圍已沒有可進入的未通關關卡" : @"剩餘關卡尚未開放或資料未就緒";
         return result;
     }
-    PHBattleLoadout loadouts[6]{}; uint8_t mask=0;
     NSDictionary *library=_config[@"orbProfiles"];
-    if (!autoTeams && (!PHOrbProfilesValid(library) || ![library[@"profiles"] count] ||
+    if (!choice.guide && !choice.profile && (!PHOrbProfilesValid(library) || ![library[@"profiles"] count] ||
         (![library[@"autoSelect"] boolValue] && !PHOrbProfileNamed(library,library[@"selected"])))) {
         result[@"message"]=@"請先儲存並選用適用的隊伍／關卡策略";
         result[@"destination"]=@"orbs"; return result;
     }
-    if (applied && !autoTeams) {
-        NSDictionary *formation=nil;
-        if (!PHFormationReadLibrary(_config[@"formations"],&formation,&reason) ||
-            !PHFormationReadTeam(formation,loadouts,&reason)) {
-            result[@"message"]=reason ?: @"請先儲存並選用隊伍"; result[@"destination"]=@"formation"; return result;
-        }
-        for (unsigned i=0;i<6;++i) if (loadouts[i].bodyNumber) mask |= uint8_t(1u<<i);
-        if (!mask || ![_teams canUseAutomaticLoadouts:loadouts mask:mask frame:frame reason:&reason]) {
-            result[@"message"]=reason ?: @"請先編好並儲存隊伍，等待入場套隊就緒";
-            result[@"destination"]=@"formation"; return result;
-        }
-    }
-    if (!autoTeams && !fromDungeons && !HasStrategy(_config[@"orbProfiles"],state.dungeon,uint16_t(next),loadouts,mask)) {
+    if (!choice.guide && !choice.profile && !fromDungeons && !HasStrategy(library,state.dungeon,uint16_t(next),choice.loadouts,choice.mask)) {
         result[@"message"]=@"下一子關卡沒有適用的已選策略，請先選用隊伍／關卡策略";
         result[@"destination"]=@"orbs"; return result;
     }
-    if (autoTeams && !fromDungeons && !state.stageRouteKnown) {
+    if (choice.guide && !fromDungeons && !state.stageRouteKnown) {
         result[@"message"]=@"無法確認目前地下城的 Stage 編號，請等待資料就緒"; return result;
     }
     result[@"canStart"]=@YES;
-    result[@"message"]=@"可從目前清單開始；每次選關及入場仍會核對隊伍與策略";
+    result[@"message"]=choice.profile ? [NSString stringWithFormat:@"策略：%@ · %@",choice.profile[@"name"],
+        choice.applied ? [NSString stringWithFormat:@"套用隊伍：%@",[choice.formation[@"title"] length] ? choice.formation[@"title"] : @"未命名隊伍"] :
+        @"使用遊戲目前隊伍，入場後核對策略"] : @"可從目前清單開始；每次選關及入場仍會核對隊伍與策略";
     return result;
 }
 - (NSDictionary *)snapshot {
     return @{@"active":@(self.active),@"phase":Name(_run),@"message":_message ?: @"",
+        @"lastStopReason":_run==Run::Stopped ? (_history.lastObject[@"message"] ?: @"") : @"",
         @"scope":_boundConfig ? ScopeMessage(_fromDungeons,_origin.category,_listFilter,_origin.dungeon) : @"",
         @"inputStaged":@(self.inputStaged),
         @"teamMode":_useAppliedTeam ? @"applied" : @"native",@"teamName":_formation[@"title"] ?: @"",

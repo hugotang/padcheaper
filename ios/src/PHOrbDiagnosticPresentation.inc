@@ -253,7 +253,7 @@ NSDictionary *EvaluationTrace(const PHOrbEvaluation &value, const PHOrbGoalSet &
     for (unsigned c = 0; c < 6; ++c) [retained addObject:@(value.retainedAfterConversion[c])];
     return @{@"valid":@YES, @"scope":@"all-shared-spinner-phases", @"goalsMet":@(value.goalsMet), @"goalHits":hits, @"combos":@(value.combos),
         @"firstWaveCombos":@(value.firstWaveCombos), @"comboFirstWaveRequired":@(goals.comboFirstWave),
-        @"firstWaveColors":@(value.firstWaveColors),@"firstWaveFours":@(value.firstWaveFours),
+        @"firstWaveColors":@(value.firstWaveColors),@"resolvedAttackColors":@(value.resolvedAttackColors),@"firstWaveFours":@(value.firstWaveFours),
         @"firstWaveFourColors":@(value.firstWaveFourColors),
         @"resolvedFours":@(value.resolvedFours),@"fixedBoardSatisfied":@(value.fixedBoardSatisfied),
         @"unmatchableRecoveryPredicted":@(value.unmatchableRecovered),@"recoveredColors":@(value.recoveredColors),
@@ -304,9 +304,11 @@ NSDictionary *FixedConstraintTrace(const PHOrbEvaluation &value, const PHOrbFixe
     if (policy.mode==PHOrbFixedBoardMode::SixColorStall && value.resolvedFours)
         [deficits addObject:@{@"kind":@"forbidden-fours",@"observedMaximum":@(value.resolvedFours)}];
     if (exact && !value.fixedBoardSatisfied) [deficits addObject:@{@"kind":@"single-removal",@"requiredOrbs":@(exact)}];
+    if (value.resolvedAttackColors & policy.forbiddenMatchColors)
+        [deficits addObject:@{@"kind":@"absorbed-colors",@"matchedMask":@(value.resolvedAttackColors & policy.forbiddenMatchColors)}];
     if (!value.fixedBoardSatisfied && !deficits.count)
         [deficits addObject:@{@"kind":@"phase-constraint"}];
-    return @{@"valid":@YES,@"applicable":@(policy.mode!=PHOrbFixedBoardMode::Normal || policy.firstColors || policy.requireHeartFour),
+    return @{@"valid":@YES,@"applicable":@(policy.mode!=PHOrbFixedBoardMode::Normal || policy.firstColors || policy.requireHeartFour || policy.forbiddenMatchColors),
         @"scope":scope ?: @"all-shared-spinner-phases",@"mode":mode,@"satisfied":@(value.fixedBoardSatisfied),
         @"requiredColors":@(policy.firstColors),@"requiredFirstColors":@(firstRequired),@"firstColorsInEveryPhase":@(value.firstWaveColors),
         @"unmatchableRecoveryColors":@(policy.unmatchableRecoveryColors),@"requiredRecoveryColor":@(recoveryColor),

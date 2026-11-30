@@ -50,7 +50,7 @@
     self.autoTeams.accessibilityLabel=@"按 Stage 自動選隊";
     [self.autoTeams addTarget:self action:@selector(changeTeams) forControlEvents:UIControlEventValueChanged];
     UILabel *teamTitle=[self label:@"按 Stage 自動選隊" identifier:nil];
-    UILabel *teamHelp=[self label:@"每個子關卡配對隊伍與打法；光 L 隊需在遊戲選技能加速＋＋徽章。" identifier:nil];
+    UILabel *teamHelp=[self label:@"Stage 會按子關卡選攻略隊；光 L 隊需在遊戲選技能加速＋＋徽章。Special 一律用目前選用的「隊伍／關卡策略」，不用切換此開關。" identifier:nil];
     teamHelp.textColor=UIColor.secondaryLabelColor;
     self.teamNotice=[self label:@"" identifier:@"padcheaper.orbsStageTeamNotice"]; self.teamNotice.textColor=UIColor.systemRedColor;
     self.sellDrops=[UISwitch new]; self.sellDrops.accessibilityIdentifier=@"padcheaper.orbsStageSellDrops";
@@ -63,7 +63,7 @@
     UIStackView *options=[[UIStackView alloc] initWithArrangedSubviews:@[
         PHOrbSwitchRow(teamTitle,self.autoTeams),teamHelp,self.teamNotice,
         PHOrbSwitchRow(saleTitle,self.sellDrops),saleHelp,self.saleNotice]];
-    UILabel *help=[self label:@"先在遊戲選好目前隊伍的自用助人。從總清單開始會沿目前 ALL／Stage 篩選自動選關；從子關卡清單開始只完成該地下城。\n\n自動選隊依 GameWith 549596：至 4-2-4 用固定傷害隊，4-2-5～5-10 用四之宮光 L 隊；其餘 Stage／闘技場需已儲存且指定地城的完整 plan。關閉自動選隊時，沿用已選策略及原有套隊設定。\n\n每關等待新的 Clear 才繼續。體力不足、BOX 滿、缺少策略或未知視窗時停止。浮動「停止」可取消整個推進；已送出的遊戲操作仍由遊戲完成。" identifier:@"padcheaper.stageHelpText"];
+    UILabel *help=[self label:@"先在遊戲選好目前隊伍的自用助人。從總清單開始只跑目前篩選，從子關卡清單開始只完成該地下城。\n\nSpecial 只走一般單人入口，不點限時排程列、協力或額外確認。先在「隊伍／關卡策略」儲存並選用策略；完整策略用它綁定的隊伍，需開啟戰鬥隊員替換與入場自動套隊。下一關不適用時停止，不會另選攻略隊。\n\nStage 自動選隊依 GameWith 549596：至 4-2-4 用固定傷害隊，4-2-5～5-10 用四之宮光 L 隊；其餘 Stage／闘技場需指定地城的完整 plan。\n\n每關等待新的 Clear 才繼續。體力不足、BOX 滿、缺少策略或未知視窗時停止。浮動「停止」可取消整個推進；已送出的遊戲操作仍由遊戲完成。" identifier:@"padcheaper.stageHelpText"];
     UIStackView *helpBody=[[UIStackView alloc] initWithArrangedSubviews:@[help]];
     UIStackView *body=[[UIStackView alloc] initWithArrangedSubviews:@[
         PHOrbEditorSection(@"目前推進範圍",scope,NO,nil),
@@ -130,8 +130,9 @@
     self.readiness.textColor=active || [preview[@"canStart"] boolValue] ? UIColor.systemGreenColor : UIColor.systemOrangeColor;
     NSString *team=[stage[@"teamMode"] isEqual:@"applied"] ?
         [NSString stringWithFormat:@"套用隊伍：%@",stage[@"teamName"] ?: @""] : @"遊戲目前隊伍";
+    NSString *statusMessage=[stage[@"lastStopReason"] length] ? stage[@"lastStopReason"] : stage[@"message"] ?: @"尚未開始";
     self.status.text=[NSString stringWithFormat:@"%@：%@\n%@ · 完成 %@ 子關卡／%@ 地下城",
-        active ? @"本次" : @"上次",stage[@"message"] ?: @"尚未開始",team,stage[@"completed"] ?: @0,stage[@"completedDungeons"] ?: @0];
+        active ? @"本次" : @"上次",statusMessage,team,stage[@"completed"] ?: @0,stage[@"completedDungeons"] ?: @0];
     self.status.hidden=!active && (![stage[@"phase"] length] || [stage[@"phase"] isEqual:@"idle"]);
     if ([stage[@"sellDrops"] boolValue]) self.status.text=[self.status.text stringByAppendingFormat:@"\n已出售 %@ 個一般掉落",stage[@"soldDrops"] ?: @0];
     if ([stage[@"stageGroup"] unsignedIntegerValue]) self.status.text=[self.status.text stringByAppendingFormat:

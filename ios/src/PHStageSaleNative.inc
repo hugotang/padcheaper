@@ -34,7 +34,7 @@ bool SaleRead(PHStageState &s) {
     int16_t count=0; uint16_t source=0, mode=0; uint32_t multi=0;
     if (s.scene || s.phase != 81 || (s.result != 40 && s.result != 81) || s.blocked ||
         !PHStageSoloCategory(s.category) || !Read(save+PHBattleSourceModeOffset,source) || source ||
-        !Read(header+PHBattleModeRVA,mode) || !PHStageSoloCategory(mode) ||
+        !Read(header+PHBattleModeRVA,mode) || !PHStageEntryMode(s.category,mode) ||
         !Read(header+PHBattleMultiplayerRVA,multi) || multi ||
         !Read(save+PHStageDropCountOffset,count) || count < 0 || count > PHStageMaxDrops) return false;
     sale.count=uint16_t(count);

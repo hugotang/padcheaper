@@ -22,6 +22,7 @@ static void Check(bool value, const char *why) {
     PHBattleIdentity receipt;
     unsigned teamChecks;
     NSDictionary *stageProfile;
+    NSString *battleStopReason;
     PHBattleLoadout stageLoadouts[6];
     unsigned teamPreparations, teamClears;
     bool skillsOnly, clearedPendingEntry;
@@ -50,6 +51,9 @@ static void Check(bool value, const char *why) {
 - (BOOL)stageBusy { return busy || automatic; }
 - (BOOL)stageAutomatic { return automatic; }
 - (BOOL)stageInputFault { return battleInputFault; }
+- (NSString *)stageStopReasonForEntry:(const PHBattleIdentity *)entry {
+    return entry && PHBattleSameIdentity(entry,&receipt) ? battleStopReason : nil;
+}
 - (BOOL)readStageBattle:(PHOrbSnapshot *)s frame:(PHBattleFrame)f reason:(NSString **)reason {
     if (unreadable) return NO; *s=battle; return YES;
 }
@@ -58,6 +62,9 @@ static void Check(bool value, const char *why) {
     ++starts; automatic=true; return YES;
 }
 - (void)queueStop:(NSString *)reason { ++stops; automatic=busy=false; }
+- (BOOL)startStageBattle:(const PHOrbSnapshot *)s frame:(PHBattleFrame)f selectedProfile:(NSDictionary *)profile reason:(NSString **)reason {
+    stageProfile=profile; return [self startStageBattle:s frame:f reason:reason];
+}
 - (BOOL)startStageBattle:(const PHOrbSnapshot *)s frame:(PHBattleFrame)f profile:(NSDictionary *)profile
     skillsOnly:(BOOL)only reason:(NSString **)reason {
     stageProfile=profile; skillsOnly=only;
@@ -74,9 +81,13 @@ static void Check(bool value, const char *why) {
     if (![self canResumeStageBattle:s frame:f profile:profile skillsOnly:only reason:reason]) return NO;
     ++resumes; automatic=true; return YES;
 }
+- (BOOL)canPrepareStageLoadouts:(const PHBattleLoadout *)loadouts mask:(uint8_t)mask entryMode:(uint16_t)mode
+    frame:(PHBattleFrame)frame reason:(NSString **)reason {
+    return !rejectTeamConfig && mask==63 && mode==page.plannedEntryMode;
+}
 - (BOOL)prepareStageLoadouts:(const PHBattleLoadout *)loadouts mask:(uint8_t)mask dungeon:(uint16_t)dungeon
-    floor:(uint16_t)floor frame:(PHBattleFrame)frame reason:(NSString **)reason {
-    if (rejectTeamConfig) return NO;
+    floor:(uint16_t)floor entryMode:(uint16_t)mode frame:(PHBattleFrame)frame reason:(NSString **)reason {
+    if (rejectTeamConfig || mode!=page.plannedEntryMode || dungeon!=page.dungeon || !floor) return NO;
     ++teamPreparations; std::memcpy(stageLoadouts,loadouts,sizeof(stageLoadouts)); return mask==63;
 }
 - (void)clearStageLoadouts:(BOOL)pending { ++teamClears; clearedPendingEntry=pending; }
@@ -202,7 +213,7 @@ int main() { @autoreleasepool {
     Check(!s.active && f->actions.empty(),"locked remaining floors do not enter or report all clear");
     f=Fixture(); f->page.floors[1].cleared=f->page.floors[2].cleared=true; s=Start(f);
     Check(!s.active && [[s snapshot][@"phase"] isEqual:@"complete"] && f->actions.empty(),"already clear performs no input");
-    for (uint16_t category : {1,4,5,7,8,9,10,11,13}) {
+    for (uint16_t category : {3,4,5,7,8,9,10,11,13}) {
         f=Fixture(); f->page.category=category; s=Start(f);
         Check(!s.active && f->actions.empty(),"unreviewed categories including all multiplayer remain ineligible");
     }
@@ -252,6 +263,9 @@ int main() { @autoreleasepool {
     f->failRestore=false; [s finishNativeFrame]; Check(!s.inputStaged,"stopped run still retries restoration");
     #include "stage_progression_followup_tests.inc"
     #include "stage_preview_tests.inc"
+    {
+        #include "stage_special_session_tests.inc"
+    }
     #include "stage_clear_tips_session_tests.inc"
     {
         #include "stage_sale_session_tests.inc"

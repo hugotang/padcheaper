@@ -166,6 +166,38 @@ static void ComboBonusNativeTests() {
     };
     PHOrbGoalSet goals{}; goals.count = 2;
     goals.items[0] = PHOrbGoal{PHOrbGoalT,8,1,0}; goals.items[1] = PHOrbGoal{PHOrbGoalFour,32,1,0};
+    for (unsigned scenario=0;scenario<7;++scenario) {
+        fixture(); auto *stageEngine=[FixtureSkillEngine new]; PHOrbSnapshot captured{};
+        const uintptr_t enemy=Impl+PHOrbEnemyOffset;
+        Protected(enemy+2192,5,0x6a875a8b); Protected(enemy+2176,2,0x6a875a8b);
+        Put<uint8_t>(Impl+PHOrbStageNoSkyfallOffset,scenario==1 ? 2 : 1);
+        if (scenario==2) Put<uint8_t>(Header+PHOrbStageAbsorbTextGuards[0].rva,0);
+        if (scenario==3) Protected(enemy+2400,2,0x6a875a8b);
+        if (scenario==4) Protected(enemy+2176,10,0x6a875a8b);
+        if (scenario==5) Put<uint16_t>(Impl+PHOrbAttributeAbsorbBypassOffset,1);
+        Check([stageEngine readAutomation:&captured frame:Frame() reason:nil] && captured.automation.attributeAbsorbColors==(scenario==4 ? 10 : 2),
+            "native action reader retains the living enemy absorb colors, independently of active bypass");
+        Check([stageEngine readEnemyCombo:&captured avoidingAttributeColors:captured.automation.attributeAbsorbColors frame:Frame() reason:nil]==(scenario==0 || scenario==6) &&
+            !writes && !canUseCalls && !readinessCalls,"only the effective suppression bit, exact policy code and uncovered non-light absorption allow route proof");
+        if (scenario==0 || scenario==6) {
+            if (scenario==6) {
+                Put<uintptr_t>(Impl+PHBattleDragPointerOffset,captured.board.tokens[0]);
+                Check([stageEngine readAutomation:&captured frame:Frame() reason:nil] &&
+                    [stageEngine readEnemyCombo:&captured avoidingAttributeColors:2 frame:Frame() reason:nil],"owned token can capture release evidence");
+            }
+            auto incomplete=captured; incomplete.enemyCombo.valid=false;
+            Check(![stageEngine stageCell:0 down:scenario==0 beginning:scenario==0 expected:&incomplete frame:Frame() reason:nil] && !writes,
+                "an avoid mask without its complete evidence cannot authorize a touch or normal release");
+            clearNoSkyfallDuringCoordinateRead=true;
+            Check(![stageEngine stageCell:0 down:scenario==0 beginning:scenario==0 expected:&captured frame:Frame() reason:nil] &&
+                !clearNoSkyfallDuringCoordinateRead && !writes,"lost no-skyfall during coordinate conversion revokes the initial touch and normal release");
+            if (scenario==6) {
+                captured.enemyCombo={};
+                Check([stageEngine stageCell:0 down:NO beginning:NO expected:&captured frame:Frame() reason:nil] && [stageEngine finishInput:nil],
+                    "owned cleanup release does not require the revoked attack proof");
+            }
+        }
+    }
     fixture(); auto engine = [FixtureSkillEngine new];
     const auto oldGuest = guest, oldImpl = implBytes, oldCatalog = catalogBytes;
     auto state = CaptureEnemyCombo(engine); unsigned sources[3]{};

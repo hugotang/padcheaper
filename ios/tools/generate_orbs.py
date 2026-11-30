@@ -354,6 +354,9 @@ def generate(manifest):
         'PairProviders', 'PairTrigger', 'PairActivation', 'PairMark')}
     enemy_combo_guards = {'PHOrbEnemyCombo' + name + 'RVA' for name in (
         'Threshold', 'Bypass', 'Adjustment', 'AdjustmentSubtract', 'AdjustmentSkip', 'AdjustmentRecord', 'ActualCount', 'UpperThreshold')}
+    stage_absorb_guards = {'PHOrbStageNoSkyfallPredicateRVA', 'PHOrbStageNoSkyfallDropRVA'}
+    if int(manifest['fields']['PHOrbStageNoSkyfallOffset'], 0) != 0xb629a:
+        raise ValueError('Unreviewed Stage no-skyfall layout')
     enemy_threat_guards = {'PHOrbEnemyThreat' + name + 'RVA' for name in (
         'PrepareAttached', 'PrepareOrder', 'MultiRange', 'MultiClamp', 'MultiHit', 'PercentParam', 'PercentExecute',
         'Gravity', 'DamageEnrage', 'DamageAddition', 'FloatRound', 'LayerRound', 'GravityFloor',
@@ -362,6 +365,7 @@ def generate(manifest):
     dungeon_dump_guards = {'PHOrbDungeonDump' + name + 'RVA' for name in (
         'Count', 'LoadCount', 'LoadStride', 'ParseEntry', 'SpawnWave', 'SpawnEntry', 'SpawnCatalog', 'SpawnLevel', 'SpawnBinding')}
     required |= observation_guards | assist_recovery_guards | unmatchable_recovery_guards | enemy_action_guards | enemy_selector_guards | enemy_dispatch_guards | enemy_damage_guards | enemy_combo_guards | combo_bonus_guards | enemy_parts_guards | enemy_threat_guards | dungeon_dump_guards
+    required |= stage_absorb_guards
     if {g['name'] for g in manifest['guards']} != required or len(manifest['guards']) != len(required):
         raise ValueError('Incomplete orb guards')
     multiplayer_fields = {
@@ -466,7 +470,7 @@ def generate(manifest):
     lines += ['typedef struct { uintptr_t rva; uint8_t bytes[64]; } PHOrbTextGuard;',
               'static const PHOrbTextGuard PHOrbTextGuards[] = {']
     for guard in manifest['guards']:
-        if guard['name'] in observation_guards | assist_recovery_guards | unmatchable_recovery_guards | enemy_action_guards | enemy_selector_guards | enemy_dispatch_guards | enemy_damage_guards | enemy_combo_guards | combo_bonus_guards | enemy_parts_guards | enemy_threat_guards | dungeon_dump_guards:
+        if guard['name'] in observation_guards | assist_recovery_guards | unmatchable_recovery_guards | enemy_action_guards | enemy_selector_guards | enemy_dispatch_guards | enemy_damage_guards | enemy_combo_guards | combo_bonus_guards | enemy_parts_guards | enemy_threat_guards | dungeon_dump_guards | stage_absorb_guards:
             continue
         lines.append('    {0x%xu, {%s}},' % (int(guard['rva'], 0), ', '.join(f'0x{x:02x}' for x in bytes.fromhex(guard['bytes']))))
     lines += ['};', 'static const size_t PHOrbTextGuardCount = sizeof(PHOrbTextGuards) / sizeof(PHOrbTextGuards[0]);']
@@ -520,6 +524,11 @@ def generate(manifest):
         if guard['name'] in enemy_combo_guards:
             lines.append('    {0x%xu, {%s}},' % (int(guard['rva'], 0), ', '.join(f'0x{x:02x}' for x in bytes.fromhex(guard['bytes']))))
     lines += ['};', 'static const size_t PHOrbEnemyComboTextGuardCount = sizeof(PHOrbEnemyComboTextGuards) / sizeof(PHOrbEnemyComboTextGuards[0]);']
+    lines.append('static const PHOrbTextGuard PHOrbStageAbsorbTextGuards[] = {')
+    for guard in manifest['guards']:
+        if guard['name'] in stage_absorb_guards:
+            lines.append('    {0x%xu, {%s}},' % (int(guard['rva'], 0), ', '.join(f'0x{x:02x}' for x in bytes.fromhex(guard['bytes']))))
+    lines.append('};')
     lines.append('static const PHOrbTextGuard PHOrbEnemyThreatTextGuards[] = {')
     for guard in manifest['guards']:
         if guard['name'] in enemy_threat_guards:

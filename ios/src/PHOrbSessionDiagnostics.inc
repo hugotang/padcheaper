@@ -78,7 +78,9 @@
         @"stateKnown":@(_preview.enemyCombo.valid), @"survivalKnown":@NO};
     trace[@"stepLimit"] = @(_solveOptions.steps); trace[@"budgetMS"] = @(_solveOptions.milliseconds);
     trace[@"stageLightSearch"] = @{@"scoped":@(_stageLightQuick),
-        @"stopAtFirstSolution":@(_solveOptions.stopAtFirstSolution)};
+        @"stopAtFirstSolution":@(_solveOptions.stopAtFirstSolution),
+        @"forbiddenMatchColors":@(_solveOptions.fixedBoard.forbiddenMatchColors),
+        @"noSkyfallConfirmedForAvoidance":@(_preview.enemyCombo.avoidAttributeColors != 0)};
     if (_auto.eight()) trace[@"eightPolicy"] = @{@"guideSkills":@(PHOrbEightGuideEnabled(_activeProfile[@"activity"])),
         @"comboPriority":@(_solveOptions.activity.comboPriority),@"firstRemovalOnly":@YES,
         @"leaderAddedCombos":_goalPlan[@"leaderAddedCombos"] ?: @0,@"damageKnown":@NO,

@@ -32,6 +32,8 @@ typedef NS_ENUM(NSInteger, PHOrbSkillResult) {
     expected:(const PHOrbSnapshot *)expected frame:(PHBattleFrame)frame reason:(NSString **)reason;
 - (BOOL)finishInput:(NSString **)reason;
 @optional
+- (PHOrbSkillResult)useSkill:(NSUInteger)slot request:(PHOrbSkillRequest)request expected:(const PHOrbSnapshot *)expected
+    frame:(PHBattleFrame)frame bodyChargeDeficit:(NSUInteger *)deficit reason:(NSString **)reason;
 // Fresh, read-only binding for an explicitly declared opening body step.
 // Returns a nonzero ordinary root skill only at native stage/cache zero, in
 // the same single-player actor/window. The caller must still useSkill with
@@ -55,6 +57,7 @@ typedef NS_ENUM(NSInteger, PHOrbSkillResult) {
 // Required by single-player continuous enemy countermeasures, never borrowed
 // from observeEnemyActions or the optional battle observation cache.
 - (BOOL)readEnemyCombo:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason;
+- (BOOL)readEnemyCombo:(PHOrbSnapshot *)state avoidingAttributeColors:(uint8_t)colors frame:(PHBattleFrame)frame reason:(NSString **)reason;
 // Required by a full fixed-team plan. Fresh protected facts only, including
 // during the current owned drag; optional observations grant no authority.
 - (BOOL)readFixedPlan:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason;

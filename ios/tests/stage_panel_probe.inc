@@ -71,13 +71,17 @@ static void PHProbeStageControls(UIWindow *guest, UIWindow *overlay, UIWindow *w
     PHProbeCheck(!actions.count && !start.enabled,@"A stale enabled Start rereads the live preview before dispatch");
     fixture[@"stagePreview"]=@{@"canStart":@YES,@"resume":@YES,@"scope":@"Stage 總清單 · ALL",
         @"message":@"可從目前樓層接續；保留開場進度及原推進範圍"};
+    NSDictionary *priorStage=fixture[@"stageProgression"];
+    fixture[@"stageProgression"]=@{@"active":@NO,@"phase":@"stopped",@"message":@"等待盤面穩定",@"lastStopReason":@"B6 · 屬性吸收 · 充能 2／CD 3"};
     [controller refresh]; [window layoutIfNeeded];
+    PHProbeCheck(!status.hidden && [status.text containsString:@"B6 · 屬性吸收 · 充能 2／CD 3"],
+        @"Stage panel shows the original stop alongside the current resume readiness");
     PHProbeCheck(start.enabled && [start.titleLabel.text isEqual:@"接續本場推進"],
         @"Stopped Stage offers an explicit resume label on the existing pinned button");
     PHProbeStageTarget(window,start);
     [actions removeAllObjects]; [start sendActionsForControlEvents:UIControlEventTouchUpInside];
     PHProbeCheck([actions isEqual:@[@"orbsStageStart"]],@"Resume dispatches through the same fresh Stage start gate");
-    fixture[@"stagePreview"]=preview; [controller refresh]; [window layoutIfNeeded];
+    fixture[@"stageProgression"]=priorStage; fixture[@"stagePreview"]=preview; [controller refresh]; [window layoutIfNeeded];
     PHProbeCheck([start.titleLabel.text isEqual:@"開始推進"],@"Leaving resume scope restores the ordinary start label");
     fixture[@"busy"]=@YES;
     [actions removeAllObjects]; sale.on=NO; [sale sendActionsForControlEvents:UIControlEventValueChanged];
@@ -96,7 +100,9 @@ static void PHProbeStageControls(UIWindow *guest, UIWindow *overlay, UIWindow *w
     [help sendActionsForControlEvents:UIControlEventTouchUpInside];
     [scroll setContentOffset:CGPointMake(0,MAX(0,scroll.contentSize.height-scroll.bounds.size.height)) animated:NO];
     [window layoutIfNeeded];
-    PHProbeCheck(PHProbeFind(window,@"padcheaper.stageHelpText")!=nil,@"Guide expands only on request");
+    UILabel *helpText=(UILabel *)PHProbeFind(window,@"padcheaper.stageHelpText");
+    PHProbeCheck([helpText.text containsString:@"Special"] && [helpText.text containsString:@"隊伍／關卡策略"],
+        @"Expanded guide distinguishes Special selected-profile teams from Stage guide teams");
     PHProbeStageTarget(window,start);
     PHProbeRender(guest,window,@"stage-guide-pinned-start");
     [help sendActionsForControlEvents:UIControlEventTouchUpInside];

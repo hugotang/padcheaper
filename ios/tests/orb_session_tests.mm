@@ -56,6 +56,7 @@ static void Check(bool ok, const char *message) { if (!ok) { std::fprintf(stderr
     BOOL resizeWithSkill, hangResize;
     unsigned stageSkillWaveAdvance;
     BOOL stageSkillConsumes;
+    BOOL stageNoSkyfall, revokeStageNoSkyfallAtRelease;
     std::vector<unsigned> stageSkillWaveSequence;
     uint32_t stageEvolvedSkill[6];
     PHOrbSkillSource chosenSource[6];
@@ -185,6 +186,12 @@ static void Check(bool ok, const char *message) { if (!ok) { std::fprintf(stderr
     state->enemyCombo = live.enemyCombo;
     return state->enemyCombo.valid;
 }
+- (BOOL)readEnemyCombo:(PHOrbSnapshot *)state avoidingAttributeColors:(uint8_t)colors frame:(PHBattleFrame)frame reason:(NSString **)reason {
+    if (![self readEnemyCombo:state frame:frame reason:reason] || !stageNoSkyfall ||
+        !PHOrbStageAttributeAvoidanceAllowed(state,colors)) return NO;
+    state->enemyCombo.avoidAttributeColors=colors;
+    return YES;
+}
 - (void)allowSpinnerEntry:(NSInteger)target {
     allowedSpinnerCell = target >= 0 && target < NSInteger(PHOrbMaxCells) ? UINT64_C(1) << target : 0;
 }
@@ -254,8 +261,22 @@ static void Check(bool ok, const char *message) { if (!ok) { std::fprintf(stderr
     }
     return result;
 }
+- (PHOrbSkillResult)useSkill:(NSUInteger)slot request:(PHOrbSkillRequest)request expected:(const PHOrbSnapshot *)expected
+    frame:(PHBattleFrame)frame bodyChargeDeficit:(NSUInteger *)deficit reason:(NSString **)reason {
+    *deficit=0;
+    PHOrbSkillResult result=[self useSkill:slot request:request expected:expected frame:frame reason:reason];
+    if (slot<6 && result==PHOrbSkillUnavailable && request.source==PHOrbSkillBody && chosenSource[slot]==request.source &&
+        request.skill==chosenSkill[slot] && minimumSkillCharge[slot]>live.automation.members[slot].charge)
+        *deficit=minimumSkillCharge[slot]-live.automation.members[slot].charge;
+    return result;
+}
 - (BOOL)stageCell:(NSUInteger)target down:(BOOL)hold beginning:(BOOL)begin
     expected:(const PHOrbSnapshot *)expected frame:(PHBattleFrame)frame reason:(NSString **)reason {
+    if (!hold && expected->enemyCombo.avoidAttributeColors && revokeStageNoSkyfallAtRelease) {
+        revokeStageNoSkyfallAtRelease=NO; stageNoSkyfall=NO;
+        if (reason) *reason=@"放手前無天降已失效";
+        return NO;
+    }
     if (staged || !frame.ready || (hold && !frame.enabled) || live.multiplayerDisabled || multiplayerLatched ||
         (!PHBattleIsSinglePlayer(live.identity.entryMode, live.identity.multiplayer) &&
             (!PHOrbMultiplayerWindow(&live) || (hold && !multiplayerArmed))) ||
@@ -580,6 +601,7 @@ int main() {
     @autoreleasepool {
         StageBattleStartTests();
         StageLightSearchTests();
+        StageAbsorbGapTests();
         StageBattleResumeTests();
         FixedSessionTests();
         FixedConstraintDiagnosticSessionTests();

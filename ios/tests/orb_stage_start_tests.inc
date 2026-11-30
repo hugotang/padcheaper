@@ -30,6 +30,33 @@ static void StageBattleStartTests() {
     state=engine->live;
     Check(![session startStageBattle:&state frame:frame reason:&reason],"stage bridge never starts multiplayer Auto");
 
+    for (bool mismatch : {false,true}) {
+        engine=[FakeOrbEngine new]; session=[[PHOrbSession alloc] initWithEngine:engine];
+        engine->live.identity.entryMode=1;
+        NSMutableDictionary *current=[profile mutableCopy]; current[@"id"]=@"special-current"; current[@"dungeon"]=current[@"floor"]=@0;
+        NSMutableDictionary *alternative=[profile mutableCopy]; alternative[@"team"]=@[@0,@0,@0,@0,@0,@0];
+        NSDictionary *automaticLibrary=@{@"schema":@1,@"selected":current[@"id"],@"autoSelect":@YES,@"profiles":@[alternative,current]};
+        Check([session configureProfiles:automaticLibrary],"install a saved more-specific alternative beside the selected Special strategy");
+        if (mismatch) engine->live.automation.members[2].number=999;
+        state=engine->live;
+        Check([PHOrbResolveProfile(automaticLibrary,&state)[@"profile"][@"id"] isEqual:alternative[@"id"]],
+            "ordinary auto-selection would choose the other plan on both boards");
+        const BOOL started=[session startStageBattle:&state frame:frame selectedProfile:current reason:&reason];
+        Check(started==!mismatch && [session stageAutomatic]==started && [[session valueForKey:@"profileLibrary"] isEqual:automaticLibrary] &&
+            (!started || [[session snapshot][@"activeProfile"][@"id"] isEqual:@"special-current"]),
+            "fresh Special team binding ignores automatic reselection without changing the saved library or falling back on mismatch");
+        [session queueStop:@"end Special"];
+    }
+    for (bool wrongSource : {false,true}) {
+        FixedTestEngine *fixed=[FixedTestEngine new]; NSDictionary *selected=FixedSessionProfile(fixed);
+        session=[[PHOrbSession alloc] initWithEngine:fixed]; fixed->live.identity.entryMode=1;
+        if (wrongSource) ++fixed->live.automation.members[1].sourceCatalogIDs[0];
+        state=fixed->live;
+        Check([session startStageBattle:&state frame:frame selectedProfile:selected reason:&reason]==!wrongSource,
+            "Special fixed-team strategy requires its actual native member sources");
+        [session queueStop:@"end Special fixed"];
+    }
+
     // The ordinary automation read has no dedicated assist-void evidence.
     // Use the same full-plan fixture as ordinary Auto and require the bridge
     // to obtain fresh retained-source evidence before deciding compatibility.

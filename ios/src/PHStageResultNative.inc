@@ -6,7 +6,7 @@ bool PresentationRead(PHStageState &s) {
     const uintptr_t save=s.frame.header+PHSaveRVA;
     uint16_t mode=0, source=0; uint32_t multi=0;
     if (!Read(save+PHBattleSourceModeOffset,source) || source ||
-        !Read(s.frame.header+PHBattleModeRVA,mode) || !PHStageSoloCategory(mode) ||
+        !Read(s.frame.header+PHBattleModeRVA,mode) || !PHStageEntryMode(s.category,mode) ||
         !Read(s.frame.header+PHBattleMultiplayerRVA,multi) || multi) return false;
     uint32_t resultFlags=0;
     if (!Read(s.impl+9964,resultFlags)) return false;

@@ -15,6 +15,7 @@ NSString *FixedConstraintFailureMessage(NSDictionary *trace) {
         else if ([kind isEqual:@"unmatchable-recovery"]) [details addObject:@"須先以合資格的火／木四連解除不可消，再由既有珠連鎖補齊受阻顏色；目前候選未在全部色序達成"];
         else if ([kind isEqual:@"forbidden-fours"]) [details addObject:[NSString stringWithFormat:
             @"固定存技步驟禁止四顆消除；目前候選含既有珠連鎖最多有 %u 組四顆消除",[deficit[@"observedMaximum"] unsignedIntValue]]];
+        else if ([kind isEqual:@"absorbed-colors"]) [details addObject:@"候選路徑的首消或後續連鎖消到敵人吸收的顏色，不能用來避開屬性吸收"];
         else if ([kind isEqual:@"single-removal"]) [details addObject:[NSString stringWithFormat:
             @"固定步驟只允許一組 %u 顆消除，且不得有後續連鎖；目前候選未在全部色序符合（最低首批 %u Combo、盤內 %u Combo、消 %u 顆）",
             [deficit[@"requiredOrbs"] unsignedIntValue],[trace[@"firstWaveCombosMinimum"] unsignedIntValue],
@@ -23,9 +24,10 @@ NSString *FixedConstraintFailureMessage(NSDictionary *trace) {
     }
     return [[details componentsJoinedByString:@"\n"] stringByAppendingString:@"；未開始轉珠"];
 }
-NSString *GoalsUnmetHeadline(const PHOrbEvaluation &evaluation, const PHOrbGoalSet &goals) {
+NSString *GoalsUnmetHeadline(const PHOrbEvaluation &evaluation, const PHOrbGoalSet &goals, uint8_t forbiddenColors) {
     if (evaluation.matchedGoals==goals.count) {
-        NSString *constraint=evaluation.fixedBoardSatisfied ? @"其他操作條件" : @"固定步驟的消除限制";
+        NSString *constraint=(evaluation.resolvedAttackColors & forbiddenColors) ? @"避開吸收顏色的條件" :
+            evaluation.fixedBoardSatisfied ? @"其他操作條件" : @"固定步驟的消除限制";
         return goals.count ? [NSString stringWithFormat:
             @"盤面目標已達成 %u／%u 項，但%@未達成；未開放執行。本次搜尋未找到完整路徑，不代表盤面無解。",
             evaluation.matchedGoals,goals.count,constraint] : [NSString stringWithFormat:

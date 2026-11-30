@@ -10,8 +10,11 @@ for (unsigned scenario=0;scenario<12;++scenario) {
     [s configure:config]; [s start:Frame() time:1]; Tick(s,f,1.3);
     f->teamStatus=PHBattleEntryTeamReady; f->receipt=f->battle.identity; Enter(s,f);
     Check(s.active && f->starts==1,"resume fixture enters the selected Stage exactly once");
+    f->battleStopReason=@"B6 · 測試解吸收技能充能 2／CD 3";
     f->automatic=false; Tick(s,f,5);
     Check(!s.active && [[s snapshot][@"resumeAvailable"] boolValue],"solver stop retains an explicit resume opportunity");
+    Check([[s snapshot][@"message"] containsString:f->battleStopReason] && [[s snapshot][@"lastStopReason"] isEqual:[s snapshot][@"message"]],
+        "Stage retains the bound battle cause for the panel instead of a generic Auto stopped notice");
     f->battle.wave=4; Tick(s,f,6);
     Check(!s.active && !f->automatic && !f->resumes,"manual floor clear never restarts Auto by itself");
     if (scenario==1) ++f->battle.identity.entryHash[0];
@@ -31,6 +34,7 @@ for (unsigned scenario=0;scenario<12;++scenario) {
     Check([preview[@"canStart"] boolValue]==expected,"resume preview checks current entry, input, configuration and battle gates");
     if (scenario==11) [s start:Frame() time:7];
     else [s resume:Frame() time:7];
+    if (!expected) Check([[s snapshot][@"lastStopReason"] containsString:f->battleStopReason],"a refused resume never erases the last stop cause");
     Check(s.active==expected && f->resumes==unsigned(expected) && f->starts==1 &&
         f->teamPreparations==1 && f->actions.size()==3,"explicit Start/Auto resumes only the original battle with no entry mutation");
     if (expected) {

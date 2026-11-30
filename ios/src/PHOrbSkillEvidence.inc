@@ -17,6 +17,8 @@
     }
     return @{@"dungeon":@(state->identity.dungeon),@"floor":@(state->identity.floor),@"wave":@(state->wave),
         @"phase":@(state->phase),@"members":members,@"skillUses":@(state->automation.skillUses),
+        @"attributeAbsorbColors":state->automation.enemiesKnown ? @(state->automation.attributeAbsorbColors) : (id)NSNull.null,
+        @"enemyEffects":@(state->automation.enemyEffects),@"playerBypass":@(state->automation.playerBypass),
         @"playerEffects":@(state->automation.playerEffects),@"statusKnown":@(state->automation.statusKnown),
         @"hp":@(state->automation.hp),@"maximumHP":@(state->automation.maximumHP),
         @"hpKnown":@(state->automation.hpKnown)};
@@ -59,4 +61,13 @@
         [last[@"observedTurn"] unsignedIntegerValue] <= _observedTurn)
         record[@"observedTurnsSinceLastUse"] = @(_observedTurn - [last[@"observedTurn"] unsignedIntegerValue]);
     _requiredSkillStop = [record copy];
+}
+- (NSString *)stageAbsorbFailure:(NSString *)reason {
+    if (!_stageAvoidColors || _stageAbsorbRule >= _ruleDecisions.count || !_hasLive || !_live.valid ||
+        _live.wave != _stageAbsorbRefusal.wave || !PHBattleSameIdentity(&_live.identity,&_stageAbsorbRefusal.identity)) return reason;
+    NSString *detail = [NSString stringWithFormat:@"屬性吸收 · 嘗試開技時：%@；%@",
+        _unavailableReasons[@(_stageAbsorbRule)] ?: @"解吸收技能尚差 1 充能",reason];
+    _ruleDecisions[_stageAbsorbRule] = detail;
+    [self recordRequiredSkillStop:_stageAbsorbRule];
+    return detail;
 }

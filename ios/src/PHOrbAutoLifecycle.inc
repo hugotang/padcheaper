@@ -5,6 +5,9 @@
 }
 - (BOOL)stageAutomatic { return _auto.active() && !_auto.eight(); }
 - (BOOL)stageInputFault { return _inputFault; }
+- (NSString *)stageStopReasonForEntry:(const PHBattleIdentity *)entry {
+    return _stageStopReason && entry && PHBattleSameIdentity(&_stageStopIdentity,entry) ? _stageStopReason : nil;
+}
 - (BOOL)readStageBattle:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
     // The engine checks the actual pointer lease. Session _staged records
     // the preceding draw for acknowledgements and can outlive restoration.
@@ -40,19 +43,26 @@
         if (reason) *reason = _message;
         return NO;
     }
+    _stageTracksStop = true;
     return YES;
 }
 - (BOOL)startStageBattle:(const PHOrbSnapshot *)state frame:(PHBattleFrame)frame
-    profile:(NSDictionary *)profile skillsOnly:(BOOL)skillsOnly reason:(NSString **)reason {
+    selectedProfile:(NSDictionary *)profile reason:(NSString **)reason {
     if (!profile || [self stageBusy]) return NO;
     NSDictionary *library=@{@"schema":@1,@"selected":profile[@"id"] ?: @"",@"autoSelect":@NO,@"profiles":@[profile]};
-    if (!PHOrbProfilesValid(library) || !profile[@"formation"] || profile[@"activity"] || profile[@"fixedPlan"]) return NO;
+    if (!PHOrbProfilesValid(library) || profile[@"activity"]) return NO;
     NSDictionary *saved=_profileLibrary;
     BOOL started=NO;
     @try {
         _profileLibrary=library;
         started=[self startStageBattle:state frame:frame reason:reason];
     } @finally { _profileLibrary=saved; }
+    return started;
+}
+- (BOOL)startStageBattle:(const PHOrbSnapshot *)state frame:(PHBattleFrame)frame
+    profile:(NSDictionary *)profile skillsOnly:(BOOL)skillsOnly reason:(NSString **)reason {
+    if (!profile[@"formation"]) return NO;
+    const BOOL started=[self startStageBattle:state frame:frame selectedProfile:profile reason:reason];
     // The existing resolver has bound the immutable profile and settings.
     // Saved profile selection and ordinary manual Auto stay unchanged.
     if (started) {
@@ -116,6 +126,7 @@
     }
     _stageSkillsOnly=skillsOnly;
     _stageLightQuick=!skillsOnly && [profile isEqual:PHStageGuideProfile(NO)];
+    _stageTracksStop = true;
     return YES;
 }
 - (void)stopForLifecycle:(NSString *)reason {
@@ -125,6 +136,7 @@
     // original error; the next native frame will complete the release.
 }
 - (void)queueStop:(NSString *)reason {
+    _stageAvoidColors=0;
     _stageSkillsOnly=_stageLightQuick=false;
     const bool wasAutomatic = _auto.active();
     const bool wasEightAutomatic = _auto.eight();
@@ -141,6 +153,13 @@
     _readQueued = false; _hasStable = false;
     _message = reason ?: @"已停止";
     if (skillRunning) _message = [_message stringByAppendingString:@"；已啟動的技能由遊戲完成"];
+    if (_stageTracksStop && wasAutomatic && _auto.bound) {
+        _stageStopIdentity = _auto.origin.identity;
+        if (_hasLive && _live.valid && _live.wave < 999 && PHBattleSameIdentity(&_stageStopIdentity,&_live.identity))
+            _message = [NSString stringWithFormat:@"B%u · %@",_live.wave+1,_message];
+        _stageStopReason = [_message copy];
+    }
+    _stageTracksStop = false;
     // Every stop of a bound fixed run keeps its own reason: the consumed-run
     // refusal of a later restart is issued before binding and cannot replace it.
     if (wasAutomatic && _auto.bound && _fixedProfile && _activeProfile == _fixedProfile) [self recordFixedStop];
@@ -202,6 +221,8 @@
     [self beginSoloAutomatic];
 }
 - (void)beginSoloAutomatic {
+    _stageAvoidColors=0;
+    _stageTracksStop=false; _stageStopReason=nil;
     _stageSkillsOnly=_stageLightQuick=false;
     [self cancelWorker];
     _auto.beginSolo(_now); _monitoring = true; _hasStable = _readQueued = false;
@@ -223,6 +244,7 @@
     if (_automationLog.count > 12) [_automationLog removeObjectAtIndex:0];
 }
 - (void)waitForAutomationBoard {
+    _stageAvoidColors=0;
     _phase = PHOrbSessionPhase::AutoWaiting; _auto.phaseAt = _now; _hasStable = false;
     _message = [NSString stringWithFormat:@"連續第 %lu 回合 · 等待盤面穩定", (unsigned long)_auto.turn];
 }

@@ -439,6 +439,27 @@ bool PHOrbSameLeaders(const PHOrbSnapshot *a, const PHOrbSnapshot *b) {
         !memcmp(x->temporaryTurns, y->temporaryTurns, sizeof(x->temporaryTurns));
 }
 
+bool PHOrbSameSkillState(const PHOrbAutomationState *before, const PHOrbAutomationState *after) {
+    if (!before || !after || !before->valid || !after->valid || before->skillUses != after->skillUses) return false;
+    for (unsigned slot = 0; slot < 6; ++slot) {
+        const PHOrbSkillMember *old = &before->members[slot], *current = &after->members[slot];
+        if (old->active != current->active || old->number != current->number || old->charge != current->charge ||
+            old->state != current->state || old->bound != current->bound || old->selection != current->selection ||
+            old->assistCatalogID != current->assistCatalogID || old->assistState != current->assistState ||
+            memcmp(old->sourceCatalogIDs, current->sourceCatalogIDs, sizeof(old->sourceCatalogIDs)) ||
+            memcmp(old->nativeCatalogIDs, current->nativeCatalogIDs, sizeof(old->nativeCatalogIDs)) ||
+            old->identityNumber != current->identityNumber || old->identityAssist != current->identityAssist ||
+            old->temporaryID != current->temporaryID || old->temporaryTurns != current->temporaryTurns ||
+            old->temporaryKnown != current->temporaryKnown ||
+            memcmp(old->skillLevel, current->skillLevel, sizeof(old->skillLevel)) ||
+            memcmp(old->skillUses, current->skillUses, sizeof(old->skillUses)) ||
+            memcmp(old->skillStage, current->skillStage, sizeof(old->skillStage))) return false;
+        // Native can-use refreshes the derived stage bytes on explicit use.
+        // Compare the protected stages above, not their mutable cache.
+    }
+    return true;
+}
+
 bool PHOrbSameAutomation(const PHOrbSnapshot *a, const PHOrbSnapshot *b) {
     if (!PHOrbSameTurn(a, b) || a->boardTransition || b->boardTransition || !PHOrbSameLeaders(a, b) || a->phase != b->phase ||
         a->moves != b->moves || a->obstacles != b->obstacles || a->ordinary != b->ordinary || a->unmatchableKnown != b->unmatchableKnown ||
@@ -447,29 +468,11 @@ bool PHOrbSameAutomation(const PHOrbSnapshot *a, const PHOrbSnapshot *b) {
         a->eightReceipt.valid != b->eightReceipt.valid || (a->eightReceipt.valid &&
         memcmp(&a->eightReceipt, &b->eightReceipt, sizeof(a->eightReceipt))))) return false;
     const PHOrbAutomationState *x = &a->automation, *y = &b->automation;
-    if (!x->valid || !y->valid || x->window != y->window || x->busy != y->busy ||
-        x->windowBlocksKnown != y->windowBlocksKnown || x->windowBlocks != y->windowBlocks ||
-        x->skillUses != y->skillUses || x->enemiesKnown != y->enemiesKnown || x->boardKnown != y->boardKnown ||
-        x->enemyEffects != y->enemyEffects || x->playerBypass != y->playerBypass ||
-        x->activeEnemies != y->activeEnemies || x->partsMask != y->partsMask ||
-        memcmp(x->parts, y->parts, sizeof(x->parts))) return false;
-    for (unsigned i = 0; i < 6; ++i) {
-        const PHOrbSkillMember *m = &x->members[i], *n = &y->members[i];
-        if (m->active != n->active || m->number != n->number || m->charge != n->charge ||
-            m->state != n->state || m->bound != n->bound || m->selection != n->selection ||
-            m->assistCatalogID != n->assistCatalogID || m->assistState != n->assistState ||
-            memcmp(m->sourceCatalogIDs, n->sourceCatalogIDs, sizeof(m->sourceCatalogIDs)) ||
-            memcmp(m->nativeCatalogIDs, n->nativeCatalogIDs, sizeof(m->nativeCatalogIDs)) ||
-            m->identityNumber != n->identityNumber || m->identityAssist != n->identityAssist ||
-            m->temporaryID != n->temporaryID || m->temporaryTurns != n->temporaryTurns ||
-            m->temporaryKnown != n->temporaryKnown ||
-            memcmp(m->skillLevel, n->skillLevel, sizeof(m->skillLevel)) ||
-            memcmp(m->skillUses, n->skillUses, sizeof(m->skillUses)) ||
-            memcmp(m->skillStage, n->skillStage, sizeof(m->skillStage))) return false;
-        // Native can-use refreshes the derived stage bytes on explicit use.
-        // Compare the protected stages above, not their mutable cache.
-    }
-    return true;
+    return x->valid && y->valid && x->window == y->window && x->busy == y->busy && x->windowBlocksKnown == y->windowBlocksKnown &&
+        x->windowBlocks == y->windowBlocks && x->enemiesKnown == y->enemiesKnown && x->boardKnown == y->boardKnown &&
+        x->enemyEffects == y->enemyEffects && x->attributeAbsorbColors == y->attributeAbsorbColors && x->playerBypass == y->playerBypass &&
+        x->activeEnemies == y->activeEnemies && x->partsMask == y->partsMask && !memcmp(x->parts, y->parts, sizeof(x->parts)) &&
+        PHOrbSameSkillState(x, y);
 }
 
 bool PHOrbSamePlayerState(const PHOrbSnapshot *a, const PHOrbSnapshot *b) {
@@ -604,9 +607,25 @@ bool PHOrbSameFixedPlan(const PHOrbFixedPlanState *a, const PHOrbFixedPlanState 
     return true;
 }
 
+bool PHOrbStageAttributeAvoidanceAllowed(const PHOrbSnapshot *state, uint8_t colors) {
+    if (!state || !colors || (colors & 8u) || colors > 31 || !state->present || !state->valid || !state->ordinary ||
+        state->phase != 2 || state->boardTransition || (!state->settled && !state->dragged) || !PHInputIsQuiet(&state->input) ||
+        state->multiplayerDisabled || state->multiplayer.kind != PHOrbMultiplayerNone || state->identity.sourceMode ||
+        !PHBattleIsSinglePlayer(state->identity.entryMode,state->identity.multiplayer) || !state->unmatchableKnown ||
+        state->board.unmatchableColors || state->board.spinnerMask || !PHOrbBoardValid(&state->board)) return false;
+    const PHOrbAutomationState *automation = &state->automation;
+    const unsigned uncovered = automation->enemyEffects & ~automation->playerBypass;
+    if (!automation->valid || automation->busy || !automation->activeEnemies || !automation->enemiesKnown ||
+        !automation->boardKnown || automation->partsMask || colors != automation->attributeAbsorbColors ||
+        !(uncovered & PHOrbEnemyAttributeAbsorb) || (uncovered & (PHOrbEnemyDamageAbsorb | PHOrbEnemyDamageVoid))) return false;
+    for (unsigned cell = 0; cell < (unsigned)state->board.width * state->board.height; ++cell)
+        if (state->board.types[cell] >= PHOrbBasicTypes || (state->board.flags[cell] & (PHOrbFlagNail | PHOrbFlagThorn | PHOrbFlagCombo))) return false;
+    return true;
+}
+
 bool PHOrbSameEnemyCombo(const PHOrbEnemyComboState *a, const PHOrbEnemyComboState *b) {
     return a && b && a->valid && b->valid && a->enemyCount == b->enemyCount && a->aliveMask == b->aliveMask &&
-        a->bypassTurns == b->bypassTurns && a->bypassDelay == b->bypassDelay &&
+        a->avoidAttributeColors == b->avoidAttributeColors && a->bypassTurns == b->bypassTurns && a->bypassDelay == b->bypassDelay &&
         a->adjustmentTurns == b->adjustmentTurns && a->adjustment == b->adjustment &&
         a->subtractTurns == b->subtractTurns && a->subtract == b->subtract &&
         !memcmp(a->parts, b->parts, sizeof(a->parts)) &&
