@@ -2,6 +2,7 @@
 
 ## 2026-12-01 0.5.76：Special 選關／周回，已授權編譯測試
 
+- [CI #225](https://github.com/hugotang/padcheaper/actions/runs/46589244649) attempt 1（`0b2a7a36d1cc9735c48de9136e30a3c658a9b732`）完整非 UI 回歸、sanitizer、iPhoneOS arm64 建置與簽章通過；Stage 模擬器面板有 3 個點擊目標斷言失敗。報告確認模式切換鈕實際高 32pt，原 44pt 限制與 UIKit 內建高度偏好同優先級；提高為 999，顯示時保留 44pt、隱藏時仍讓 stack 的 1000 級零高度生效。另兩項是尚未選關的 Start 正確停用、hitTest 落在容器，測試改為選好關卡與次數後再核對同一按鈕的尺寸／遮切／點擊，不改停用條件。新增選關與周回就緒畫面；失敗 artifact／報告已保存，未交付此輪 dylib，修正後另開新 run。
 - [CI #224](https://github.com/hugotang/padcheaper/actions/runs/46588976626) attempt 1（`749ee3f8d7f7375c71245e8211efe28e2689b248`）在 Stage Session 測試的兩個斷言失敗：指定尾關案例只觀察結算 t=6，t=7 已切回清單，卻預期完成原本需等待一秒的 Next 點擊。修正案例為 t=7.2 仍在結算、明確確認 `PHStageResult`，再於 t=8 返回清單；後續 Start 時間同步順延。保留原斷言與產品等待／收據條件，沒有放寬保護。該輪未執行之後的原生／求解器／iOS／UI 步驟，失敗 log 已保存；修正後提交另開新 run。
 - 使用者本次明確要求「編譯測試」。將下方兩批 Special 改動升為 `0.5.76-orbs`，手動 workflow 選 `runner=macos-26`、`solver_only=false`、`ui_tests=stage`，驗證完整非 UI 回歸、sanitizer、iPhoneOS 建置與簽章及 Stage 面板。此項寫入時尚未派送新 CI；下方「未編譯」條目保留實作當時紀錄，完成後另補本版收據。
 - 已確認既有 [CI #223](https://github.com/hugotang/padcheaper/actions/runs/46423545371) attempt 1 在 `e9cad39d229c01ce7a16d95e4cde0d79298d3da2` 通過，僅涵蓋 0.5.75 及此前來源，不涵蓋本次未提交改動，也不代表已交付 0.5.75。新版將依自己的提交與 CI 結果驗證。

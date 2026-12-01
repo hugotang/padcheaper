@@ -59,7 +59,9 @@
     self.runMode.accessibilityLabel=@"推進模式"; self.runMode.selectedSegmentIndex=0;
     [self.runMode addTarget:self action:@selector(changeMode) forControlEvents:UIControlEventValueChanged];
     NSLayoutConstraint *modeHeight=[self.runMode.heightAnchor constraintGreaterThanOrEqualToConstant:44];
-    modeHeight.priority=UILayoutPriorityDefaultHigh; modeHeight.active=YES;
+    // Outrank UISegmentedControl's intrinsic-height preference while still
+    // allowing the stack's required zero-height constraint when hidden.
+    modeHeight.priority=UILayoutPriorityRequired-1; modeHeight.active=YES;
     self.repeatCountButton=[UIButton buttonWithType:UIButtonTypeSystem];
     self.repeatCountButton.accessibilityIdentifier=@"padcheaper.stageRepeatCount";
     self.repeatCountButton.showsMenuAsPrimaryAction=YES;

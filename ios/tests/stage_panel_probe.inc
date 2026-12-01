@@ -105,7 +105,7 @@ static void PHProbeStageControls(UIWindow *guest, UIWindow *overlay, UIWindow *w
         UIButton *floor=(UIButton *)PHProbeFind(window,@"padcheaper.stageFloorSelect");
         PHProbeCheck(!floor.hidden && floor.enabled && !start.enabled && floor.menu.children.count==4,
             @"Special floor choice remains available when the first row does not match the strategy");
-        PHProbeStageTarget(window,floor); PHProbeStageTarget(window,start);
+        PHProbeStageTarget(window,floor);
         NSArray<UIAction *> *items=(NSArray<UIAction *> *)floor.menu.children;
         PHProbeCheck((items[1].attributes & UIMenuElementAttributesDisabled) && !(items[2].attributes & UIMenuElementAttributesDisabled) &&
             (items[3].attributes & UIMenuElementAttributesDisabled),@"Clear and locked floors are disabled independently of the chosen row");
@@ -114,6 +114,10 @@ static void PHProbeStageControls(UIWindow *guest, UIWindow *overlay, UIWindow *w
         [choose sendActionsForControlEvents:UIControlEventTouchUpInside]; [window layoutIfNeeded];
         PHProbeCheck(start.enabled && [floor.configuration.title containsString:@"#3"] &&
             ((UIAction *)floor.menu.children[2]).state==UIMenuElementStateOn,@"Selecting a subfloor updates its title and fresh start readiness");
+        // Disabled Start deliberately rejects hit testing until a valid row
+        // is chosen; verify its pinned touch target after it becomes enabled.
+        PHProbeStageTarget(window,start);
+        PHProbeRender(guest,window,@"stage-special-selected-floor");
         [actions removeAllObjects]; [start sendActionsForControlEvents:UIControlEventTouchUpInside];
         PHProbeCheck([actions isEqual:@[@"orbsStageStart"]] && requests.count==1 &&
             [requests[0][@"context"] isEqual:context] && [requests[0][@"floor"] isEqual:@3],
@@ -162,11 +166,14 @@ static void PHProbeStageControls(UIWindow *guest, UIWindow *overlay, UIWindow *w
             !(((UIAction *)floor.menu.children[0]).attributes & UIMenuElementAttributesDisabled),
             @"Repeat defaults to five but requires an explicit floor and enables eligible Clear rows");
         [scroll scrollRectToVisible:[count convertRect:count.bounds toView:scroll] animated:NO];
-        PHProbeStageTarget(window,count); PHProbeStageTarget(window,start);
+        PHProbeStageTarget(window,count);
         UIButton *choose=[UIButton buttonWithType:UIButtonTypeSystem], *times=[UIButton buttonWithType:UIButtonTypeSystem];
         [choose addAction:(UIAction *)floor.menu.children[0] forControlEvents:UIControlEventTouchUpInside];
         [times addAction:(UIAction *)count.menu.children[3] forControlEvents:UIControlEventTouchUpInside];
         [choose sendActionsForControlEvents:UIControlEventTouchUpInside]; [times sendActionsForControlEvents:UIControlEventTouchUpInside];
+        PHProbeCheck(start.enabled,@"A valid repeat floor and count enable Start before its hit test");
+        PHProbeStageTarget(window,start);
+        PHProbeRender(guest,window,@"stage-special-repeat-ready");
         [actions removeAllObjects]; [start sendActionsForControlEvents:UIControlEventTouchUpInside];
         PHProbeCheck(requests.count==1 && [requests[0][@"context"] isEqual:context] && [requests[0][@"floor"] isEqual:@7] &&
             [requests[0][@"mode"] isEqual:@"repeat"] && [requests[0][@"repeatCount"] isEqual:@10],
