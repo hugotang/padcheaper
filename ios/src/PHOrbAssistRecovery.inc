@@ -74,14 +74,18 @@ bool CollectAssistRecovery(const PHOrbSnapshot &state, uint32_t key1, uint32_t k
         uintptr_t parameter = 0, actual = 0, profile = 0; uint32_t id = 0;
         const bool cardKnown = PHReadU32(address + PHBattleCatalogIDOffset, &id) && ObservationCard(tables, id, parameter) &&
             PHReadPointer(address + PHBattleCardParamOffset, &actual) && actual == parameter;
+        // Healing awakenings and recovery latents must use one profile read
+        // per member/pass. A second read could hide a source change between
+        // the two consumers and make both captures appear equally empty.
+        const bool profileKnown = PHReadPointer(address + PHOrbObservationProfileOffset, &profile);
         if (!unmatchable && turns && !(block & (PHOrbLBound | PHOrbLAwokenBind | PHOrbLAwakeningsDisabled))) {
-            unsigned hearts = 0; uintptr_t heartProfile = 0;
-            if (!cardKnown || !PHReadPointer(address + PHOrbObservationProfileOffset,&heartProfile) ||
-                !ObservationAwakenings(address,parameter,heartProfile,tables,member,key1,key2,hearts,
+            unsigned hearts = 0;
+            if (!cardKnown || !profileKnown ||
+                !ObservationAwakenings(address,parameter,profile,tables,member,key1,key2,hearts,
                     +[](unsigned a){ return a == 29 ? 1u : a == 104 ? 2u : 0u; })) out.heartFourKnown = false;
             else if (hearts) out.heartFourProviders |= uint8_t(1u << slot);
         }
-        if (!PHReadPointer(address + PHOrbObservationProfileOffset, &profile) || !ObservationLatents(profile, out.latents[slot], unmatchable ? 41 : 48))
+        if (!profileKnown || !ObservationLatents(profile, out.latents[slot], unmatchable ? 41 : 48))
             block |= PHOrbLUnknownLatents;
         else if (!out.latents[slot]) block |= PHOrbLNoLatent;
         unsigned count = 0;

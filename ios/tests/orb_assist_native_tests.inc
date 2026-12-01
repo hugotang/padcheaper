@@ -76,7 +76,9 @@ static void AssistNativeTests() {
     for (unsigned mutation = 1; mutation <= 7; ++mutation) {
         ObservationFixture(); engine = [FixtureSkillEngine new]; state = CaptureAssist(engine);
         observationMutation = mutation;
-        Check(![engine readAssistRecovery:&state frame:Frame() reason:nil] && !state.assistRecovery.valid && !writes,
+        const bool accepted = [engine readAssistRecovery:&state frame:Frame() reason:nil];
+        if (accepted) std::fprintf(stderr,"Assist evidence mutation unexpectedly accepted: %u\n",mutation);
+        Check(!accepted && !state.assistRecovery.valid && !writes && !observationMutation,
             "duration, entry, key, drag, table, profile or queue races revoke action evidence");
     }
     for (unsigned scenario = 0; scenario < 8; ++scenario) {

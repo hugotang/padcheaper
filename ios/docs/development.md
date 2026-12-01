@@ -2,6 +2,7 @@
 
 ## 2026-12-01 0.5.77：共用武裝回復回合，已授權編譯測試
 
+- [CI #227](https://github.com/hugotang/padcheaper/actions/runs/46615214195) attempt 1（`00bb85ae645f06df8bb9ec3a7d37f87c089dd4ad`）附件求解／獨立重播、solver／sanitizer 已通過，原生資料變動案例失敗。新增心四讀取先取一次 profile，稍後潛覺再取一次，可能讓第一次收集中途變更的來源被吸收，兩次結果同為無潛覺。改為每格每次收集共用同一個 profile 讀取，讓回血／潛覺來源一致，保留雙次收集比對；案例另記變更編號並確認變更已觸發。該輪未建置 dylib，失敗 log 保留，修正後由新提交重跑完整範圍。
 - 使用者明確要求「編譯測試」，本批升為 `0.5.77-orbs`，手動 workflow 選 `runner=macos-26`、`solver_only=false`、`ui_tests=full`。此節首次寫入時尚未派 CI；下方來源階段紀錄保留為歷史，完成後補本版收據。見 [版本說明](release-0.5.77.md)。
 - 本機 MinGW 可攜模型／solver、形狀引導、API smoke、B4／B5 原盤驗收通過。新增附件原盤實際求解：滿血 15 步／174 ms，受傷心四 12 步／189 ms，預算均為 800 ms；Python 獨立重播兩條路線、共 6 個共享轉轉相位，確認首消火水、有效 L、受傷心四及危險珠規則。這些是本機結果，不是 iPhone 實測；macOS 同來源重跑列為 CI 必要門檻。
 - Windows 首次腳本因 MSYS `PATH` 缺少 `dirname`／`mkdir` 未執行，補齊工具路徑後成功；紀錄保留。Objective-C／Objective-C++、sanitizer、iPhoneOS 與完整 UI 尚待本版 CI。
