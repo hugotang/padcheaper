@@ -19,6 +19,8 @@ bool CheckUnmatchableRecoveryCode(uintptr_t header) {
     return true;
 }
 
+#include "PHOrbAssistLeader.inc"
+
 bool CollectAssistRecovery(const PHOrbSnapshot &state, uint32_t key1, uint32_t key2,
     PHOrbAssistRecoveryState &out, bool unmatchable = false) {
     std::memset(&out, 0, sizeof(out));
@@ -45,6 +47,14 @@ bool CollectAssistRecovery(const PHOrbSnapshot &state, uint32_t key1, uint32_t k
     bool dynamicL = false;
     for (unsigned group = 0; grantsKnown && group < 2; ++group)
         for (unsigned i = 0; i < 6; ++i) dynamicL |= weight(dynamic[group * 12 + 4 + i]) != 0;
+    if (!unmatchable) {
+        out.turnEndTickKnown = true; // The policy guards include 0x100607898.
+        out.heartFourKnown = turns && grantsKnown;
+        for (unsigned group = 0; turns && grantsKnown && group < 2; ++group)
+            for (unsigned i = 0; i < 6; ++i)
+                if (dynamic[group * 12 + 4 + i] == 29 || dynamic[group * 12 + 4 + i] == 104) out.heartFourKnown = false;
+        if (turns) CollectAssistLeaderGoals(state,key1,key2,out);
+    }
     for (unsigned slot = 0; slot < 6; ++slot) {
         const auto &member = state.automation.members[slot];
         const uintptr_t address = impl + PHBattleMemberOffset + slot * PHBattleMemberStride;
@@ -64,6 +74,13 @@ bool CollectAssistRecovery(const PHOrbSnapshot &state, uint32_t key1, uint32_t k
         uintptr_t parameter = 0, actual = 0, profile = 0; uint32_t id = 0;
         const bool cardKnown = PHReadU32(address + PHBattleCatalogIDOffset, &id) && ObservationCard(tables, id, parameter) &&
             PHReadPointer(address + PHBattleCardParamOffset, &actual) && actual == parameter;
+        if (!unmatchable && turns && !(block & (PHOrbLBound | PHOrbLAwokenBind | PHOrbLAwakeningsDisabled))) {
+            unsigned hearts = 0; uintptr_t heartProfile = 0;
+            if (!cardKnown || !PHReadPointer(address + PHOrbObservationProfileOffset,&heartProfile) ||
+                !ObservationAwakenings(address,parameter,heartProfile,tables,member,key1,key2,hearts,
+                    +[](unsigned a){ return a == 29 ? 1u : a == 104 ? 2u : 0u; })) out.heartFourKnown = false;
+            else if (hearts) out.heartFourProviders |= uint8_t(1u << slot);
+        }
         if (!PHReadPointer(address + PHOrbObservationProfileOffset, &profile) || !ObservationLatents(profile, out.latents[slot], unmatchable ? 41 : 48))
             block |= PHOrbLUnknownLatents;
         else if (!out.latents[slot]) block |= PHOrbLNoLatent;

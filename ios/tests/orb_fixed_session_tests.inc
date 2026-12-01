@@ -294,7 +294,28 @@ static void FixedOnceSourceTests() {
     }
 }
 
+static void FixedAssistHealingSessionTests() {
+    for (unsigned stall = 0; stall < 2; ++stall) {
+        FixedTestEngine *engine = [FixedTestEngine new];
+        NSMutableDictionary *profile = MutableFixedSessionProfile(engine);
+        NSMutableDictionary *stage = profile[@"fixedPlan"][@"floors"][0][@"variants"][0][@"stages"][0];
+        stage[@"actions"] = @[];
+        stage[@"board"] = @{@"policy":stall ? @"six_colors_no_fours" : @"six_colors_fours",
+            @"assistRecoveryL":@YES,@"maxGestureMS":@0};
+        SetAssistBoard(engine,2); engine->live.automation.hp = 500;
+        auto &e = engine->live.assistRecovery;
+        e.heartFourKnown = e.leaderGoalsKnown = true; e.heartFourProviders = 1; e.leaderSignature = 123;
+        e.leaderGoals.count = 1; e.leaderGoals.items[0] = {PHOrbGoalMatch,8,1,3};
+        PHOrbSession *session = StartFixedTest(engine,profile); AdvanceFixedToSolveOrStop(session,engine);
+        NSDictionary *p = session.snapshot[@"goalPlan"];
+        Check([p[@"assistRecoveryKeepGoals"] boolValue] && ![p[@"assistRecoveryLeaderReduced"] boolValue] &&
+            [p[@"assistRecoveryHeart"] isEqual:(stall ? @"match" : @"four")],
+            "fixed templates retain stage requirements and select healing compatible with their four-match policy");
+        [session queueStop:@"fixed assist healing inspection"]; Tick(session,engine,Frame());
+    }
+}
 static void FixedSessionTests(void) {
+    FixedAssistHealingSessionTests();
     FixedOnceSourceTests();
     CoralPreflightSessionTests();
     FixedPrivateTargetSessionTests();

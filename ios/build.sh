@@ -179,6 +179,7 @@ cp ios/research/badge-catalog-20261107.json ios/research/formation-badges-202611
 cp ios/research/solo-team-model-20261101.json "$build_dir/research/"
 cp ios/research/catalog-refresh-20261128.json "$build_dir/research/"
 cp ios/research/magnard-combo-20261127.json "$build_dir/research/"
+cp ios/research/assist-recovery-turn-20261201.json "$build_dir/research/"
 cp ios/research/eight-player-cup-20261102.json "$build_dir/research/"
 cp ios/research/orb-auto-readiness-stop-20261102.json "$build_dir/research/"
 cp ios/research/solver-beam-crash-20261107.json "$build_dir/research/"

@@ -93,9 +93,11 @@ def generate(manifest):
                                  'enemy_forecast': False, 'damage_bound': False, 'survival_authorization': False,
                                  'guards': 'separate-optional-only', 'device_verified': False},
                              'assist_recovery_goals': {'mode': 'opt-in-single-player-continuous',
-                                 'capture': 'fresh-double-read-before-plan-and-input', 'combine': 'retain-base-and-heart-goals',
+                                 'capture': 'fresh-double-read-before-plan-and-input', 'combine': 'shared-proven-leader-recovery-turn-fixed-goals-retained',
                                  'amount': 'current-effective-L-per-distinct-member-color-per-first-wave-group',
-                                 'partial_recovery': False, 'candidate_limit': 12, 'shared_search_deadline': True,
+                                 'partial_recovery': False, 'natural_tick': 'verified-nonfresh-one-turn-separate-from-L',
+                                 'healing': 'injured-effective-heart-four-else-match-fixed-compatible',
+                                 'candidate_limit': 12, 'shared_search_deadline': True,
                                  'native_queue_capacity_confirmed': False,
                                  'confirmation': 'next-stable-native-duration-zero', 'survival_authorization': False,
                                  'guards': 'separate-policy-only', 'device_verified': False},
@@ -175,6 +177,9 @@ def generate(manifest):
         for i in range(1, count + 1)
     }
     assist_recovery_guards = {
+        'PHOrbAssistRecoveryNormalTickRVA',
+        'PHOrbAssistRecoveryHeartFourRVA',
+        'PHOrbAssistRecoveryHeartPlusRVA',
         'PHOrbAssistRecoveryShapeL1RVA',
         'PHOrbAssistRecoveryShapeL2RVA',
         'PHOrbAssistRecoveryShapeL3RVA',

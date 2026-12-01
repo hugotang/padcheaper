@@ -562,6 +562,13 @@ unsigned PHOrbRequiredShapeOrbs(const PHOrbGoalSet *goals, unsigned color) {
     return result;
 }
 
+unsigned PHOrbAssistRecoveryTargetTurns(const PHOrbAssistRecoveryState *recovery) {
+    if (!recovery || !recovery->valid || !recovery->turns) return 0;
+    // Credit only the verified normal end-of-turn decrement, never an L
+    // awakening or an equipment stat restored later. Still require an L.
+    return recovery->turns - (recovery->turnEndTickKnown && !recovery->fresh && recovery->turns > 1 ? 1u : 0u);
+}
+
 unsigned PHOrbCoveredRecoveryL(const PHOrbBoard *board, const PHOrbGoalSet *goals, const PHOrbAssistRecoveryState *recovery, unsigned *minimumTurns) {
     if (minimumTurns) *minimumTurns = 0;
     if (!board || !PHOrbGoalsValid(goals) || !recovery || !recovery->valid || !recovery->turns || (recovery->dungeonFlags & 8u)) return 0;
@@ -574,7 +581,7 @@ unsigned PHOrbCoveredRecoveryL(const PHOrbBoard *board, const PHOrbGoalSet *goal
     }
     if (!colors || (colors & board->unmatchableColors)) return 0;
     for (unsigned color = 0; color < 5; ++color) if (colors & (1u << color)) {
-        if (!recovery->providers[color] || (recovery->providers[color] & ~63u) || recovery->perColor[color] < recovery->turns) return 0;
+        if (!recovery->providers[color] || (recovery->providers[color] & ~63u) || recovery->perColor[color] < PHOrbAssistRecoveryTargetTurns(recovery)) return 0;
         if (recovery->perColor[color] < minimum) minimum = recovery->perColor[color];
     }
     if (minimumTurns) *minimumTurns = minimum;
@@ -594,7 +601,13 @@ bool PHOrbShapeInventoryAvailable(const PHOrbBoard *board, const PHOrbGoalSet *g
 bool PHOrbSameAssistRecovery(const PHOrbAssistRecoveryState *a, const PHOrbAssistRecoveryState *b) {
     if (!a || !b || !a->valid || !b->valid || a->turns != b->turns || a->fresh != b->fresh ||
         a->dungeonFlags != b->dungeonFlags || a->retainedAssists != b->retainedAssists ||
-        a->unknownMembers != b->unknownMembers) return false;
+        a->unknownMembers != b->unknownMembers || a->leaderSignature != b->leaderSignature ||
+        a->leaderGoalsKnown != b->leaderGoalsKnown || a->leaderGoals.count != b->leaderGoals.count ||
+        a->leaderGoals.comboFirstWave != b->leaderGoals.comboFirstWave ||
+        a->leaderGoals.bonusFirstWave != b->leaderGoals.bonusFirstWave ||
+        memcmp(a->leaderGoals.items, b->leaderGoals.items, sizeof(a->leaderGoals.items)) ||
+        a->heartFourProviders != b->heartFourProviders ||
+        a->heartFourKnown != b->heartFourKnown || a->turnEndTickKnown != b->turnEndTickKnown) return false;
     return !memcmp(a->perColor, b->perColor, sizeof(a->perColor)) &&
         !memcmp(a->providers, b->providers, sizeof(a->providers)) &&
         !memcmp(a->blockers, b->blockers, sizeof(a->blockers)) &&

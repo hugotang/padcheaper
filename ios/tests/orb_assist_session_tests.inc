@@ -113,7 +113,9 @@ static void AssistPlanningTraceTests() {
             "a failure before planning identifies the retained search as an earlier turn");
     }
 }
+#include "orb_assist_recovery_turn_session_tests.inc"
 static void AssistSessionTests() {
+    AssistRecoveryTurnSessionTests();
     AssistPlanningTraceTests();
     {
         // Native byte validation is covered by AssistChargeNativeTests. This

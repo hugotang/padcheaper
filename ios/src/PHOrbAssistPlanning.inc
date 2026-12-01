@@ -18,6 +18,96 @@ static BOOL AddAssistL(PHOrbGoalSet *goals, unsigned color, unsigned count) {
     return YES;
 }
 
+// Merge conjunctions without weakening explicit group counts.
+static BOOL AssistMergeGoal(PHOrbGoalSet *goals, PHOrbGoal goal) {
+    for (unsigned i = 0; i < goals->count; ++i) {
+        PHOrbGoal *g = &goals->items[i];
+        if (g->kind == goal.kind && g->colors == goal.colors && g->length == goal.length) {
+            g->count = MAX(g->count,goal.count); return YES;
+        }
+    }
+    if (goals->count == PHOrbMaxGoals) return NO;
+    goals->items[goals->count++] = goal; return YES;
+}
+
+NSDictionary *PHOrbPlanForAssistRecoveryTurn(NSDictionary *plan, const PHOrbSnapshot *state) {
+    PHOrbGoalSet base = {0};
+    if (![plan[@"available"] boolValue] || !PHOrbReadGoals(plan[@"goals"],&base) ||
+        !state || !PHOrbCanPreview(state) || !state->automation.valid || state->automation.busy ||
+        state->multiplayer.kind != PHOrbMultiplayerNone || state->identity.sourceMode != 0 ||
+        !PHBattleIsSinglePlayer(state->identity.entryMode,state->identity.multiplayer) ||
+        !state->assistRecovery.valid || !state->assistRecovery.turns || (state->assistRecovery.dungeonFlags & 8u) ||
+        (state->board.minErase ?: 3) != 3 || state->board.minMatch > 5) return plan;
+    const PHOrbAssistRecoveryState *evidence = &state->assistRecovery;
+    const BOOL hpKnown = state->automation.hpKnown && state->automation.hp &&
+        state->automation.maximumHP && state->automation.hp <= state->automation.maximumHP;
+    const BOOL injured = hpKnown && state->automation.hp < state->automation.maximumHP;
+    const BOOL keep = [plan[@"assistRecoveryKeepGoals"] boolValue];
+    BOOL reduced = !keep && state->board.minMatch <= 3 && hpKnown && evidence->heartFourKnown && evidence->leaderGoalsKnown &&
+        evidence->leaderSignature && PHOrbGoalsValid(&evidence->leaderGoals);
+    PHOrbGoalSet goals = {0};
+    for (unsigned i = 0; i < base.count; ++i) {
+        PHOrbGoal g = base.items[i];
+        // Ordinary output shapes may be relaxed once BOTH current leaders'
+        // complete supported clauses are known. Preserve exact/pure-column,
+        // square/cross, multigroup, color and Combo constraints as explicit
+        // attack/healing requirements. Fixed steps retain every goal.
+        if (reduced && g.count == 1 && (g.colors != 32 || g.kind == PHOrbGoalFour || g.kind == PHOrbGoalMatch) &&
+            (g.kind == PHOrbGoalFour || g.kind == PHOrbGoalT || g.kind == PHOrbGoalRow ||
+             g.kind == PHOrbGoalColumn || g.kind == PHOrbGoalL ||
+             (g.kind == PHOrbGoalMatch && g.length == 3))) continue;
+        goals.items[goals.count++] = g;
+    }
+    if (reduced) for (unsigned i = 0; i < evidence->leaderGoals.count; ++i)
+        if (!AssistMergeGoal(&goals,evidence->leaderGoals.items[i])) { goals = base; reduced = NO; break; }
+    NSMutableDictionary *result = [plan mutableCopy];
+    result[@"assistRecoveryOriginalGoals"] = plan[@"goals"];
+    result[@"assistRecoveryLeaderReduced"] = @(reduced);
+    result[@"assistRecoveryLeaderGoals"] = PHOrbGoalsJSON(&evidence->leaderGoals);
+    result[@"assistRecoveryHPDependent"] = @(hpKnown);
+    result[@"assistRecoveryHeart"] = hpKnown ? (injured ? @"unchanged" : @"full-hp") : @"unknown-hp";
+    if (hpKnown) {
+        result[@"assistRecoveryHP"] = @(state->automation.hp);
+        result[@"assistRecoveryMaximumHP"] = @(state->automation.maximumHP);
+    }
+    // Even an unknown leader uses HP-aware healing additively. An unknown
+    // awakening read never authorizes removing an existing heart four.
+    if (injured && ![plan[@"assistRecoveryHeartPolicy"] isEqual:@"keep"]) {
+        const BOOL four = evidence->heartFourProviders && state->board.minMatch <= 4 &&
+            ![plan[@"assistRecoveryHeartPolicy"] isEqual:@"match"];
+        const unsigned heartLength = MAX(3u,state->board.minMatch);
+        PHOrbGoal heart = {(uint8_t)(four ? PHOrbGoalFour : PHOrbGoalMatch),32,1,(uint8_t)(four ? 0 : heartLength)};
+        BOOL covered = NO;
+        for (unsigned i = 0; i < goals.count; ++i) {
+            const PHOrbGoal g = goals.items[i];
+            if (g.colors != 32) continue;
+            covered |= four ? g.kind == PHOrbGoalFour :
+                (g.kind == PHOrbGoalFour || g.kind == PHOrbGoalL || g.kind == PHOrbGoalCross ||
+                 g.kind == PHOrbGoalT || g.kind == PHOrbGoalSquare || g.kind == PHOrbGoalRow ||
+                 g.kind == PHOrbGoalColumn || g.kind == PHOrbGoalPureColumn ||
+                 (g.kind == PHOrbGoalMatch && g.length >= 3) || (g.kind == PHOrbGoalExact && g.length >= 3));
+        }
+        if (!covered && !AssistMergeGoal(&goals,heart))
+            return AssistBlocked(result,@"healing-goal-limit",@"武裝回復的回血目標與必要條件超過 6 項，已停止");
+        result[@"assistRecoveryHeart"] = four ? @"four" : @"match";
+    }
+    // Any current eligible attribute may supply the L. Do not replace a
+    // leader/stage L with an OR that could fail that original clause.
+    unsigned colors = 0; BOOL existingL = NO;
+    for (unsigned i = 0; i < goals.count; ++i) existingL |= goals.items[i].kind == PHOrbGoalL;
+    for (unsigned c = 0; c < 5; ++c)
+        if (!(state->board.unmatchableColors & (1u << c)) && evidence->providers[c] &&
+            !(evidence->providers[c] & ~63u) && evidence->perColor[c] >= PHOrbAssistRecoveryTargetTurns(evidence)) colors |= 1u << c;
+    if (reduced && colors && !existingL && goals.count < PHOrbMaxGoals)
+        goals.items[goals.count++] = (PHOrbGoal){PHOrbGoalL,(uint8_t)colors,1,0};
+    result[@"goals"] = PHOrbGoalsJSON(&goals);
+    result[@"message"] = PHOrbGoalsDescription(result[@"goals"]);
+    NSString *warning = reduced ? @"武裝回復回合依當前雙隊長條件安排 L 與回血；解除後恢復原目標。未估算傷害、回血量或下一擊存活。" :
+        @"武裝回復保留原有條件，依當前 HP 追加可用回血形狀；未估算回血量或下一擊存活。";
+    result[@"warning"] = [plan[@"warning"] length] ? [plan[@"warning"] stringByAppendingFormat:@"\n%@",warning] : warning;
+    return [result copy];
+}
+
 NSDictionary *PHOrbPlanWithAssistRecovery(NSDictionary *plan, BOOL enabled, const PHOrbSnapshot *state, BOOL automatic) {
     if (![plan isKindOfClass:NSDictionary.class]) plan = @{};
     NSMutableDictionary *result = [plan mutableCopy];
@@ -37,7 +127,10 @@ NSDictionary *PHOrbPlanWithAssistRecovery(NSDictionary *plan, BOOL enabled, cons
         !PHBattleIsSinglePlayer(state->identity.entryMode, state->identity.multiplayer) || !state->assistRecovery.valid)
         return AssistBlocked(result, @"state-unavailable", @"武裝回復 L：目前單人狀態或機制資料未確認，已停止");
     const PHOrbAssistRecoveryState *evidence = &state->assistRecovery;
+    const unsigned targetTurns = PHOrbAssistRecoveryTargetTurns(evidence);
     result[@"assistVoidTurns"] = @(evidence->turns);
+    result[@"assistRecoveryTargetTurns"] = @(targetTurns);
+    result[@"assistRecoveryNaturalTick"] = @(evidence->turns - targetTurns);
     if (!evidence->turns) {
         result[@"assistRecoveryMessage"] = @"目前沒有武裝無效，使用原有目標"; return [result copy];
     }
@@ -75,6 +168,8 @@ NSDictionary *PHOrbPlanWithAssistRecovery(NSDictionary *plan, BOOL enabled, cons
             result[@"assistRecoveryCandidates"] = @[@{@"goals":result[@"assistRecoveryBaseGoals"], @"coveredLColors":@(covered),
                 @"predictedTurns":@(minimumTurns), @"groups":@1, @"addedGroups":@0}];
             result[@"assistRecoveryMessage"] = [NSString stringWithFormat:@"原定 L 的任一顏色均可回復至少 %u 回合，共用一次搜尋", minimumTurns];
+            if (targetTurns < evidence->turns) result[@"assistRecoveryMessage"] =
+                [result[@"assistRecoveryMessage"] stringByAppendingString:@"；另計正常回合扣減 1，下一穩定回合須實讀為 0"];
             return [result copy];
         }
     }
@@ -93,12 +188,12 @@ NSDictionary *PHOrbPlanWithAssistRecovery(NSDictionary *plan, BOOL enabled, cons
             added += counts[color] > existing[color] ? counts[color] - existing[color] : 0;
             if (counts[color]) providerMask |= evidence->providers[color];
         }
-        if (amount < evidence->turns || groups * 5 > state->board.width * state->board.height) continue;
+        if (amount < targetTurns || groups * 5 > state->board.width * state->board.height) continue;
         // Keep only minimal allocations; existing goals may already satisfy
         // one of the colors. Nonminimal allocations cannot improve feasibility.
         BOOL minimal = YES;
         for (unsigned color = 0; color < 5; ++color)
-            if (counts[color] > existing[color] && amount - evidence->perColor[color] >= evidence->turns) minimal = NO;
+            if (counts[color] > existing[color] && amount - evidence->perColor[color] >= targetTurns) minimal = NO;
         if (!minimal) continue;
         PHOrbGoalSet goals = base; BOOL fits = YES;
         for (unsigned color = 0; color < 5; ++color) fits &= AddAssistL(&goals, color, counts[color]);
@@ -118,7 +213,7 @@ NSDictionary *PHOrbPlanWithAssistRecovery(NSDictionary *plan, BOOL enabled, cons
             const unsigned required = [entry[@"baseShapeOrbs"] unsignedIntValue];
             NSString *name = PHOrbColorTitle(1u << color);
             if (singleColor && (usable & (1u << color))) {
-                const unsigned groups = MAX(existing[color], (evidence->turns + evidence->perColor[color] - 1u) / evidence->perColor[color]);
+                const unsigned groups = MAX(existing[color], (targetTurns + evidence->perColor[color] - 1u) / evidence->perColor[color]);
                 const unsigned needed = [entry[@"reservedWithoutL"] unsignedIntValue] + 5u * groups;
                 [details addObject:[NSString stringWithFormat:@"%@珠保證 %u 顆；原有獨立形狀與 %u 組 %@ L 合計至少需 %u 顆",
                     name, minimum, groups, name, needed]];
@@ -151,6 +246,8 @@ NSDictionary *PHOrbPlanWithAssistRecovery(NSDictionary *plan, BOOL enabled, cons
     result[@"goals"] = candidates[0][@"goals"];
     result[@"assistRecoveryMessage"] = [NSString stringWithFormat:
         @"武裝無效剩 %u 回合：保留原目標並安排足量 L；轉珠後重新讀取確認", evidence->turns];
+    if (targetTurns < evidence->turns) result[@"assistRecoveryMessage"] =
+        [result[@"assistRecoveryMessage"] stringByAppendingString:@"；已另計正常回合扣減 1，未算入 L 回復量"];
     result[@"message"] = PHOrbGoalsDescription(result[@"goals"]);
     return [result copy];
 }

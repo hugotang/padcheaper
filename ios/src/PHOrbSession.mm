@@ -889,6 +889,17 @@ struct EightPreparationState {
     _goalPlan = [_goalMode isEqual:@"leaders"] ? PHOrbPlanForLeaders(&_preview) :
         @{@"available":@YES, @"goals":[_goalMode isEqual:@"manual"] ? _manualGoals : @[],
           @"message":PHOrbGoalsDescription([_goalMode isEqual:@"manual"] ? _manualGoals : @[]), @"warning":@"", @"leaders":@[]};
+    // Capture before temporary base-goal selection so HP recovery and enemy
+    // Combo proofs are computed from the actual recovery-turn goals.
+    if ((_auto.active() || _fixedOnceActive) && !_auto.eight() && assistForBoard) {
+        if (![self captureAssistRecovery:&_preview]) {
+            NSMutableDictionary *plan = [_goalPlan mutableCopy];
+            plan[@"available"] = @NO; plan[@"message"] = _message;
+            plan[@"assistRecoveryMessage"] = _message; plan[@"assistRecoveryBlocker"] = @"state-unavailable";
+            _goalPlan = [plan copy];
+            [self recordPlanningStatus:@"assist-unavailable" reason:_message]; return;
+        }
+    }
     if (fixedBoard) {
         if (![self prepareUnmatchableRecovery:&_preview]) {
             _goalPlan=@{@"available":@NO,@"goals":@[],@"message":_message ?: @"不可消回復資料未確認"};
@@ -897,7 +908,11 @@ struct EightPreparationState {
         _goalPlan = [self fixedBoardPlan:&options];
     } else if (_auto.eight()) {
         _goalPlan = [self planEightBoard:&_preview options:&options];
-    } else _goalPlan = PHOrbPlanWithRecovery(_goalPlan, _recovery, &_preview, _auto.active());
+    }
+    if ((_auto.active() || _fixedOnceActive) && !_auto.eight() && assistForBoard && !_activeProfile[@"activity"])
+        _goalPlan = PHOrbPlanForAssistRecoveryTurn(_goalPlan,&_preview);
+    if (!fixedBoard && !_auto.eight())
+        _goalPlan = PHOrbPlanWithRecovery(_goalPlan, _recovery, &_preview, _auto.active());
     if (!_auto.eight() && _preview.multiplayer.kind == PHOrbMultiplayerEight) {
         // A manual one-shot retains the user's goals and never spends skills.
         // Match 8P Auto's conservative first-removal accounting.
@@ -942,14 +957,12 @@ struct EightPreparationState {
         _goalPlan = PHOrbPlanWithTotalCombo(_goalPlan,supported ? &_preview : nullptr,_minimumTotalCombo);
     }
     if ((_auto.active() || _fixedOnceActive) && !_auto.eight() && assistForBoard) {
-        if (![self captureAssistRecovery:&_preview]) {
-            NSMutableDictionary *plan = [_goalPlan mutableCopy];
-            plan[@"available"] = @NO; plan[@"message"] = _message;
-            plan[@"assistRecoveryMessage"] = _message; plan[@"assistRecoveryBlocker"] = @"state-unavailable";
-            _goalPlan = [plan copy];
-            [self recordPlanningStatus:@"assist-unavailable" reason:_message]; return;
-        }
         _goalPlan = PHOrbPlanWithAssistRecovery(_goalPlan, YES, &_preview, YES);
+        if ([_goalPlan[@"assistRecoveryLeaderReduced"] boolValue]) {
+            NSMutableDictionary *plan = [_goalPlan mutableCopy];
+            plan[@"enemyComboBonusFirstWave"] = @YES; plan[@"enemyComboFirstWave"] = @YES;
+            _goalPlan = [plan copy];
+        }
         NSDictionary *previous = [_assistTrace[@"status"] isEqual:@"observed-clear"] ?
             [_assistTrace dictionaryWithValuesForKeys:@[@"status", @"beforeTurns", @"observedTurns", @"turn",
                 @"actualConfirmed", @"lOnlyAmountConfirmed"]] : nil;
@@ -959,6 +972,16 @@ struct EightPreparationState {
         trace[@"inventory"] = _goalPlan[@"assistRecoveryInventory"] ?: @[];
         trace[@"blocker"] = _goalPlan[@"assistRecoveryBlocker"] ?: @"";
         trace[@"reason"] = _goalPlan[@"assistRecoveryMessage"] ?: @"";
+        trace[@"targetLTurns"] = _goalPlan[@"assistRecoveryTargetTurns"] ?: @0;
+        trace[@"naturalTickCredit"] = _goalPlan[@"assistRecoveryNaturalTick"] ?: @0;
+        trace[@"leaderReduced"] = @([_goalPlan[@"assistRecoveryLeaderReduced"] boolValue]);
+        trace[@"leaderGoals"] = _goalPlan[@"assistRecoveryLeaderGoals"] ?: @[];
+        trace[@"originalGoals"] = _goalPlan[@"assistRecoveryOriginalGoals"] ?: @[];
+        trace[@"heartGoal"] = _goalPlan[@"assistRecoveryHeart"] ?: @"unchanged";
+        if (_goalPlan[@"assistRecoveryHP"]) {
+            trace[@"hp"] = _goalPlan[@"assistRecoveryHP"];
+            trace[@"maximumHP"] = _goalPlan[@"assistRecoveryMaximumHP"];
+        }
         if (previous) trace[@"previousOutcome"] = previous;
         _assistTrace = [trace copy];
     } else _assistTrace = @{};

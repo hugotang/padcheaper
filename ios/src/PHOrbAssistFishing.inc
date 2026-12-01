@@ -137,7 +137,7 @@ bool AssistBuildGoals(const PHOrbBoard &board, const PHOrbGoalSet &base,
             plan.goals.items[plan.goals.count++] = {PHOrbGoalL,uint8_t(1u << c),uint8_t(count),0};
         }
     }
-    if (plan.predictedTurns < recovery.turns) return false;
+    if (plan.predictedTurns < PHOrbAssistRecoveryTargetTurns(&recovery)) return false;
     unsigned required = 0;
     for (unsigned c = 0; c < PHOrbBasicTypes; ++c) required += PHOrbRequiredShapeOrbs(&plan.goals,c);
     return required <= unsigned(board.width) * board.height - 1 && PHOrbGoalsValid(&plan.goals);
@@ -227,9 +227,10 @@ PHOrbAssistFishingInventory AssistInventoryPlans(const PHOrbBoard &board, const 
         uint32_t amount = coveredTurns;
         for (unsigned c = 0; c < 5; ++c)
             if (!(board.unmatchableColors & (1u << c))) amount += counts[c] * recovery.perColor[c];
-        if (amount < recovery.turns) return;
+        const unsigned targetTurns = PHOrbAssistRecoveryTargetTurns(&recovery);
+        if (amount < targetTurns) return;
         for (unsigned c = 0; c < 5; ++c)
-            if (counts[c] > existing[c] && amount - recovery.perColor[c] >= recovery.turns) return;
+            if (counts[c] > existing[c] && amount - recovery.perColor[c] >= targetTurns) return;
         Allocation a; a.groups = groups;
         if (!AssistBuildGoals(board,options.goals,recovery,counts,a.plan,out.goalLimit)) return;
         for (unsigned c = 0; c < PHOrbBasicTypes; ++c) {

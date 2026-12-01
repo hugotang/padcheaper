@@ -190,6 +190,7 @@ static void ShapeTests() {
 #include "orb_inventory_solver_tests.inc"
 #include "orb_timed_fishing_tests.inc"
 #include "orb_assist_fishing_tests.inc"
+#include "orb_assist_recovery_turn_solver_tests.inc"
 #include "orb_multi_fishing_tests.inc"
 #include "orb_fishing_geometry_tests.inc"
 #include "orb_thorn_fishing_tests.inc"
@@ -277,6 +278,7 @@ int main() {
     StageSpinnerSolverTests();
     ShapeSpaceTests();
     AssistSolverTests();
+    AssistRecoveryTurnSolverTests();
     std::atomic_bool cancel{false}; PHOrbRoute route{};
     for (auto dimensions : {std::pair<unsigned, unsigned>{6,5}, {7,6}, {5,4}}) {
         PHOrbSnapshot snapshot{}; snapshot.board = Board(dimensions.first, dimensions.second, 7);

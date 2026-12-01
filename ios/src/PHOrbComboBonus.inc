@@ -10,7 +10,8 @@ bool CheckComboBonusCode(uintptr_t header) {
     }
     return true;
 }
-bool CollectComboBonus(const PHOrbSnapshot &state, uint32_t key1, uint32_t key2, PHOrbComboBonusState &out) {
+bool CollectComboBonus(const PHOrbSnapshot &state, uint32_t key1, uint32_t key2, PHOrbComboBonusState &out,
+    unsigned additionalProviders = 0) {
     std::memset(&out,0,sizeof(out));
     if (state.multiplayer.kind != PHOrbMultiplayerNone || !CheckComboBonusCode(state.identity.header)) return false;
     const uintptr_t impl = state.identity.impl;
@@ -96,7 +97,9 @@ bool CollectComboBonus(const PHOrbSnapshot &state, uint32_t key1, uint32_t key2,
     const bool awakenings = !PHBattleDungeonDisables(&dungeon, PHBattleDungeonAwakeningsDisabled) &&
         !(state.automation.playerEffects & PHOrbPlayerAwokenBind);
     const unsigned ids[] = {27,48,60,78,126,149,150,151,152,153,133,134,135};
-    unsigned needed = 0;
+    // Assist recovery also checks leaders whose awakening trigger grants ATK
+    // or a shield without Combo. Its caller requests the same proven providers.
+    unsigned needed = additionalProviders;
     for (unsigned i = 0; i < out.count; ++i) {
         const auto &e = out.effects[i];
         if (!e.combos) continue;

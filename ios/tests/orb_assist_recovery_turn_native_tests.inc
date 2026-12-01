@@ -1,0 +1,87 @@
+// Synthetic native records exercise the shared reader without invoking game
+// functions. Recorded card IDs are deliberately not needed by the policy.
+static void AssistLeaderFixture(unsigned pair = 0) {
+    ObservationFixture();
+    SetSkillRecord(900,138,{901,902});
+    SetSkillRecord(901,271,{int32_t(1u << (22 + pair)),15000,82,3,22000000});
+    SetSkillRecord(902,129,{3,0,0,0,300});
+    for (unsigned slot : {0u,5u}) {
+        const uintptr_t member = Impl + PHBattleMemberOffset + slot * PHBattleMemberStride;
+        const uintptr_t row = Load<uintptr_t>(reinterpret_cast<uint8_t *>(member + PHBattleCardParamOffset));
+        Put<uint32_t>(row + PHOrbLeaderSkillOffset,900);
+        Protected(member + PHBattleSourceSlotOffset,slot,0x6a875a8b);
+    }
+    const uintptr_t member = Impl + PHBattleMemberOffset;
+    const uintptr_t row = Load<uintptr_t>(reinterpret_cast<uint8_t *>(member + PHBattleCardParamOffset));
+    Put<uint8_t>(row + 12,0); Put<int8_t>(row + 204,1); Put<int8_t>(row + 216,2);
+    Put<uint8_t>(member + 1286,3);
+    Put<uint16_t>(row + 748,108); Put<uint16_t>(row + 750,uint16_t(133 + pair)); Put<uint16_t>(row + 752,104);
+    Put<uint16_t>(Impl + PHOrbObservationAssistVoidOffset,5);
+}
+static void AssistRecoveryTurnNativeTests() {
+    for (unsigned pair = 0; pair < 3; ++pair) {
+        AssistLeaderFixture(pair); FixtureSkillEngine *engine = [FixtureSkillEngine new];
+        auto state = CaptureAssist(engine); const auto &e = state.assistRecovery;
+        const unsigned masks[] = {3,6,5}; unsigned colors = 0;
+        for (unsigned i = 0; i < e.leaderGoals.count; ++i) colors |= e.leaderGoals.items[i].colors;
+        Check(e.leaderGoalsKnown && e.leaderSignature && e.leaderGoals.count == 2 && colors == masks[pair] &&
+            e.heartFourKnown && e.heartFourProviders == 1 && e.turnEndTickKnown && !e.fresh &&
+            PHOrbAssistRecoveryTargetTurns(&e) == 4 && !writes && !readinessCalls,
+            "current pair leaders, effective heart-plus and non-fresh native tick work without any template/card ID");
+        auto before = e; const auto original = state;
+        SetSkillRecord(901,271,{int32_t(1u << (22 + pair)),16000,82,3,22000000});
+        state = CaptureAssist(engine);
+        Check(!PHOrbSameAssistRecovery(&before,&state.assistRecovery),
+            "a skill-record change revokes the source proof even when its orb conditions are unchanged");
+        Check(![engine stageCell:0 down:YES beginning:YES expected:&original frame:Frame() reason:nil] && !writes,
+            "changed current leader records fail the final native input boundary");
+    }
+    for (unsigned scenario = 0; scenario < 12; ++scenario) {
+        AssistLeaderFixture(); FixtureSkillEngine *engine = [FixtureSkillEngine new];
+        const uintptr_t member = Impl + PHBattleMemberOffset;
+        const uintptr_t row = Load<uintptr_t>(reinterpret_cast<uint8_t *>(member + PHBattleCardParamOffset));
+        if (scenario == 0) SetSkillRecord(902,270,{3,20000,400});
+        if (scenario == 1) SetSkillRecord(902,198,{100000,100,80});
+        if (scenario == 2) SetSkillRecord(902,177,{3,0,0,0,0,3,200,100});
+        if (scenario == 3) SetSkillRecord(902,138,{900});
+        if (scenario == 4) Put<uint16_t>(row + 750,0);
+        if (scenario == 5) Put<uint16_t>(Impl + PHBattleAwakeningStateOffset,3);
+        if (scenario == 6) Protected(member + PHOrbSkillBindOffset,1,0x6a875a8b);
+        if (scenario == 7) Put<uint8_t>(SurvivalDungeon + 32,0x80);
+        if (scenario == 8) Put<uint8_t>(Header + PHOrbComboBonusPairTriggerRVA,0);
+        if (scenario == 9) Put<uint16_t>(row + 752,0);
+        if (scenario == 10) Put<uint8_t>(Impl + PHOrbObservationAwakeningGrantsOffset + 4,104);
+        if (scenario == 11) Put<uint16_t>(Impl + PHOrbObservationAssistVoidOffset,0x405);
+        auto state = CaptureAssist(engine); const auto &e = state.assistRecovery;
+        if (scenario < 9) Check(!e.leaderGoalsKnown && !e.leaderSignature,
+            "unknown clauses, cyclic records, missing providers, bound/disabled leaders and guard mismatches preserve base goals");
+        if (scenario == 5 || scenario == 6 || scenario == 9)
+            Check(e.heartFourKnown && !e.heartFourProviders,"suppressed or absent heart awakenings are not healing providers");
+        if (scenario == 10) Check(!e.heartFourKnown,"unsupported dynamic heart grants cannot prove heart-four eligibility");
+        if (scenario == 11) Check(e.fresh && PHOrbAssistRecoveryTargetTurns(&e) == 5,"fresh effect gets no normal-tick credit");
+        Check(!writes && !canUseCalls && !skillStartCalls,"assist leader and healing capture remains read-only");
+    }
+    AssistLeaderFixture(); FixtureSkillEngine *engine = [FixtureSkillEngine new];
+    SetSkillRecord(900,138,{901,902,903}); SetSkillRecord(901,182,{20,5,100,82});
+    SetSkillRecord(902,219,{20,5,3}); SetSkillRecord(903,285,{4,10000,0,0,0,400});
+    const uintptr_t member = Impl + PHBattleMemberOffset;
+    const uintptr_t row = Load<uintptr_t>(reinterpret_cast<uint8_t *>(member + PHBattleCardParamOffset));
+    Put<uint16_t>(row + 750,151);
+    auto state = CaptureAssist(engine);
+    Check(state.assistRecovery.leaderGoalsKnown && state.assistRecovery.leaderGoals.count == 2 &&
+        state.assistRecovery.leaderGoals.items[1].kind == PHOrbGoalPureColumn &&
+        state.assistRecovery.leaderGoals.items[1].colors == 4,
+        "a different leader requires its actual wood-column awakening even without a Combo bonus on that clause");
+    ObservationVariantFixture(); engine = [FixtureSkillEngine new];
+    SetSkillRecord(900,182,{8,5,10000,82});
+    for (unsigned slot : {0u,5u}) {
+        const uintptr_t m = Impl + PHBattleMemberOffset + slot * PHBattleMemberStride;
+        const uintptr_t r = Load<uintptr_t>(reinterpret_cast<uint8_t *>(m + PHBattleCardParamOffset));
+        Put<uint32_t>(r + PHOrbLeaderSkillOffset,900);
+        Protected(m + PHBattleSourceSlotOffset,slot,0x6a875a8b);
+    }
+    state = CaptureAssist(engine);
+    Check(state.assistRecovery.leaderGoalsKnown && state.assistRecovery.leaderGoals.count == 1 &&
+        state.assistRecovery.leaderGoals.items[0].colors == 8 && state.assistRecovery.leaderGoals.items[0].length == 5,
+        "fixed native variants resolve their current leader record rather than borrowing the displayed base-card skill");
+}

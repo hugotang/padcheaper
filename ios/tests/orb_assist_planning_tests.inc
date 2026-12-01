@@ -1,4 +1,5 @@
 #include "orb_coral_b9_fixture.h"
+#include "orb_assist_recovery_turn_planning_tests.inc"
 
 static PHOrbSnapshot AssistBoard(unsigned light, unsigned dark, unsigned turns) {
     PHOrbSnapshot state = RecoverySizedBoard(6, 5, 0);
@@ -9,6 +10,7 @@ static PHOrbSnapshot AssistBoard(unsigned light, unsigned dark, unsigned turns) 
     return state;
 }
 static void AssistPlanningTests(void) {
+    AssistRecoveryTurnPlanningTests();
     PHOrbSnapshot coral = RecoverySizedBoard(7,6,0);
     SetCoralB9Layout(&coral.board);
     coral.assistRecovery.valid = true; coral.assistRecovery.turns = 1;

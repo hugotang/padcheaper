@@ -10,6 +10,9 @@
         @"latentCount":@(state->latents[slot]), @"blockers":@(state->blockers[slot])}];
     return @{@"status":status, @"known":@(state->valid), @"beforeTurns":@(state->turns), @"fresh":@(state->fresh),
         @"perColor":amounts, @"providers":providers, @"members":members, @"unknownMembers":@(state->unknownMembers),
+        @"leaderGoalsKnown":@(state->leaderGoalsKnown), @"leaderGoals":PHOrbGoalsJSON(&state->leaderGoals),
+        @"heartFourKnown":@(state->heartFourKnown),
+        @"heartFourProviders":@(state->heartFourProviders), @"turnEndTickKnown":@(state->turnEndTickKnown),
         @"turn":@(_auto.turn), @"actualConfirmed":@NO, @"survivalKnown":@NO, @"healingKnown":@NO,
         @"nativeQueueCapacityConfirmed":@NO};
 }
@@ -48,6 +51,15 @@
 }
 - (BOOL)validateAssistRecovery:(PHOrbSnapshot *)state {
     if (!_preview.assistRecovery.valid) return YES;
+    if ([_goalPlan[@"assistRecoveryHPDependent"] boolValue] && !PHOrbSamePlayerState(&_preview,state)) {
+        NSString *reason = @"武裝回復回合的 HP、上限或覺醒狀態已改變，請重新規劃回血目標";
+        NSMutableDictionary *trace = [_assistTrace mutableCopy];
+        trace[@"status"] = @"changed-before-release"; trace[@"actualConfirmed"] = @NO; trace[@"reason"] = reason;
+        trace[@"observedHPKnown"] = @(state->automation.hpKnown);
+        trace[@"observedHP"] = @(state->automation.hp); trace[@"observedMaximumHP"] = @(state->automation.maximumHP);
+        _assistTrace = [trace copy];
+        [self queueStop:reason]; return NO;
+    }
     if (![self captureAssistRecovery:state]) return NO;
     if (!PHOrbSameAssistRecovery(&_preview.assistRecovery, &state->assistRecovery)) {
         NSMutableDictionary *trace = [_assistTrace mutableCopy];

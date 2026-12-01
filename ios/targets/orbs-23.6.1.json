@@ -191,9 +191,11 @@
     "assist_recovery_goals": {
       "mode": "opt-in-single-player-continuous",
       "capture": "fresh-double-read-before-plan-and-input",
-      "combine": "retain-base-and-heart-goals",
+      "combine": "shared-proven-leader-recovery-turn-fixed-goals-retained",
       "amount": "current-effective-L-per-distinct-member-color-per-first-wave-group",
       "partial_recovery": false,
+      "natural_tick": "verified-nonfresh-one-turn-separate-from-L",
+      "healing": "injured-effective-heart-four-else-match-fixed-compatible",
       "candidate_limit": 12,
       "shared_search_deadline": true,
       "native_queue_capacity_confirmed": false,
@@ -4008,6 +4010,30 @@
       "length": 64,
       "bytes": "28008052680b0039681fd4396800f837081d001203000014687342f9083140391f01156bc1010054e00313aa01008052e2031aaae30315aae40740f90041201e",
       "sha256": "38fc9d80c0ec6ea8f8dbfe737e1666f8738f8708bed3b2069b071b230babf7d8"
+    },
+    {
+      "name": "PHOrbAssistRecoveryNormalTickRVA",
+      "va": "0x100607898",
+      "rva": "0x607898",
+      "length": 64,
+      "bytes": "88161579883a557909651a53293d00133f0500716b010054090500510a1115122a2500331f0116724801881a08791512883a1579e00313aa210080520ebeff97",
+      "sha256": "2ea3870a601c453621ef458ed29247a21b7c29348ace43efbe7bd8dfa72f70c0"
+    },
+    {
+      "name": "PHOrbAssistRecoveryHeartFourRVA",
+      "va": "0x1005ad3f0",
+      "rva": "0x5ad3f0",
+      "length": 64,
+      "bytes": "08102e1e28b3403968012836e00313aae10315aaa203805263cbff971f040071ab0000540100231e00102f1ede6aea970840201e1c0080d2683a40f989a88b52",
+      "sha256": "532f9ca12f3f66f83cc673b5bd7bf576023df020ae828d4780a247f24127f5e6"
+    },
+    {
+      "name": "PHOrbAssistRecoveryHeartPlusRVA",
+      "va": "0x1005a034c",
+      "rva": "0x5a034c",
+      "length": 64,
+      "bytes": "090d80522e000014690e80522c000014c90c80522a000014e90c805228000014890c805226000014a90d80522400001428008052090f80522100001428008052",
+      "sha256": "b341ebda57558b30e655b11260a5d5aac4123b21493bbb055d6af40d690d0fef"
     }
   ],
   "thorn_budget": {

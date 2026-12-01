@@ -742,6 +742,9 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
     }
     UISwitch *assistRecovery = (UISwitch *)PHProbeFind(orbWindow,@"padcheaper.orbsAssistRecoveryL");
     PHProbeCheck(assistRecovery.enabled && !assistRecovery.on,@"Assist recovery defaults off without enabling input");
+    NSString *assistDescription = ((UILabel *)PHProbeFind(orbWindow,@"padcheaper.orbsAssistRecoveryDescription")).text;
+    PHProbeCheck([assistDescription containsString:@"雙隊長"] && [assistDescription containsString:@"心四"] &&
+        [assistDescription containsString:@"固定攻略"],@"Assist help describes shared leader/HP recovery and retained fixed-stage requirements");
     for (NSNumber *enabled in @[@YES,@NO]) {
         assistRecovery.on = enabled.boolValue; [assistRecovery sendActionsForControlEvents:UIControlEventValueChanged];
         PHProbeCheck([PHProbeJSON(@"config.json")[@"orbs"][@"assistRecoveryL"] isEqual:enabled] &&

@@ -87,7 +87,8 @@ done
 "$clang_path" -isysroot "$sdk_path" -std=c++17 -O2 -Wall -Wextra -Werror -Iios/src \
     ios/tests/orb_solver_tests.cpp "$build_dir/PHOrbSolver.o" "$build_dir/PHOrbModel.o" \
     "$build_dir/PHBattleModel.o" "$build_dir/PHInputModel.o" -lc++ -o "$build_dir/orb-solver-tests"
-"$build_dir/orb-solver-tests"
+"$build_dir/orb-solver-tests" | tee "$build_dir/orb-solver-tests.log"
+python3 ios/tools/verify_assist_recovery.py "$build_dir/orb-solver-tests.log"
 "$clang_path" -isysroot "$sdk_path" -std=c++17 -O2 -Wall -Wextra -Werror -Iios/src \
     ios/tests/orb_shape_guidance_tests.cpp "$build_dir/PHOrbModel.o" \
     "$build_dir/PHBattleModel.o" "$build_dir/PHInputModel.o" -lc++ -o "$build_dir/orb-shape-guidance-tests"

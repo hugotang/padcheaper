@@ -257,6 +257,12 @@ typedef struct {
     uint8_t colors[6], awakenings[6], latents[6], providers[5];
     uint8_t unknownMembers, retainedAssists, dungeonFlags;
     bool valid, fresh;
+    // Optional ordinary-solo recovery-turn evidence. Zero preserves the
+    // original full-L policy for old/unknown captures and unmatchable recovery.
+    uint64_t leaderSignature;
+    PHOrbGoalSet leaderGoals;
+    uint8_t heartFourProviders;
+    bool leaderGoalsKnown, heartFourKnown, turnEndTickKnown;
 } PHOrbAssistRecoveryState;
 
 // Current enemy countermeasures, captured again for this action. This is not
@@ -480,6 +486,7 @@ bool PHOrbGoalsValid(const PHOrbGoalSet *goals);
 // cells. Other goals may overlap these groups and are not added to this bound.
 unsigned PHOrbRequiredShapeOrbs(const PHOrbGoalSet *goals, unsigned color);
 unsigned PHOrbCoveredRecoveryL(const PHOrbBoard *board, const PHOrbGoalSet *goals, const PHOrbAssistRecoveryState *recovery, unsigned *minimumTurns);
+unsigned PHOrbAssistRecoveryTargetTurns(const PHOrbAssistRecoveryState *recovery);
 bool PHOrbShapeInventoryAvailable(const PHOrbBoard *board, const PHOrbGoalSet *goals);
 bool PHOrbSameAssistRecovery(const PHOrbAssistRecoveryState *a, const PHOrbAssistRecoveryState *b);
 bool PHOrbSameEnemyCombo(const PHOrbEnemyComboState *a, const PHOrbEnemyComboState *b);

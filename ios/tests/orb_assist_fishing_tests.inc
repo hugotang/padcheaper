@@ -102,6 +102,18 @@ static void AssistFishingTests() {
     }
     auto board = AssistFishingFiveBoard(); auto options = AssistFishingOptions();
     auto evidence = AssistFishingEvidence(); auto witness = AssistFishingFiveWitness();
+    {
+        auto five = evidence; five.turns = 5; five.turnEndTickKnown = true;
+        PHOrbEvaluation result{};
+        Check(PHOrbEvaluateAssistFishing(board,witness,options,five,result),
+            "multi-take replay accepts four L turns plus the verified normal tick without inflating L credit");
+        five.fresh = true;
+        Check(!PHOrbEvaluateAssistFishing(board,witness,options,five,result),
+            "fresh duration revokes a previously sufficient five-turn fishing route");
+        five.fresh = false; five.turnEndTickKnown = false;
+        Check(!PHOrbEvaluateAssistFishing(board,witness,options,five,result),
+            "unknown tick evidence cannot reuse a route that relies on normal expiry");
+    }
     PHOrbBoard replay{}; PHOrbEvaluation evaluation{};
     const auto original = board;
     Check(PHOrbReplayAssistFishing(board,witness,10,replay) && replay.tokens[15] == board.tokens[7],

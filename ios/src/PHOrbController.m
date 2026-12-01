@@ -817,7 +817,7 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     NSString *assistMessage = state[@"assistRecoveryMessage"];
     NSString *assistStatus = state[@"assistRecoveryStatus"];
     self.assistRecoveryDescription.text = assistMessage.length ? assistMessage : assistStatus.length ? assistStatus :
-        @"僅限單人連續模式：按目前有效潛覺及 L 覺醒補足解除組數，保留原有形狀與心珠要求。資料或珠數不足時停止；尚不支援省略輸出形狀的耐久回合。";
+        @"單人武裝回復：按有效潛覺與 L 覺醒選色；完整確認雙隊長條件時暫時簡化一般輸出目標，受傷時優先配合有效心四回復。固定攻略保留必要條件；解除後恢復原目標。";
     self.assistRecoveryDescription.textColor = assistMessage.length ? UIColor.systemRedColor : UIColor.secondaryLabelColor;
     self.ignoreComboAbsorb.on = [state[@"ignoreComboAbsorb"] boolValue];
     self.ignoreComboAbsorb.enabled = !activity && !eight && !profile[@"fixedPlan"] &&

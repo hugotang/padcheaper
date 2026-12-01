@@ -5,7 +5,9 @@ static PHOrbSnapshot CaptureAssist(FixtureSkillEngine *engine) {
     Check([engine readAssistRecovery:&state frame:Frame() reason:nil], "action-specific assist capture succeeds");
     return state;
 }
+#include "orb_assist_recovery_turn_native_tests.inc"
 static void AssistNativeTests() {
+    AssistRecoveryTurnNativeTests();
     ObservationVariantFixture(); FixtureSkillEngine *variantEngine=[FixtureSkillEngine new];
     PHOrbSnapshot variantState=CaptureAssist(variantEngine);
     Check(variantState.assistRecovery.perColor[3]==2 && variantState.assistRecovery.perColor[4]==2 &&

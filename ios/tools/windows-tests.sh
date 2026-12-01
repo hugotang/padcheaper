@@ -36,6 +36,7 @@ solver_tests() {
     tail -1 "$out.log"
 }
 solver_tests ios "$build_dir/solver"
+python ios/tools/verify_assist_recovery.py "$build_dir/solver.log"
 
 # Private scoring contract: the test includes the solver implementation so
 # alternate hints can be checked without exporting implementation details.
