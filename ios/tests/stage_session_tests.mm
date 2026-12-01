@@ -15,6 +15,7 @@ static void Check(bool value, const char *why) {
     PHStageState page;
     PHOrbSnapshot battle;
     std::vector<PHStageAction> actions;
+    std::vector<uint16_t> actionFloors;
     unsigned starts, stops, cancels, reads, resumes;
     bool automatic, busy, reject, deferred, unreadable, inputPending, inputStaged, failRelease, failRestore, rejectStrategy, battleInputFault;
     bool rejectTeamConfig;
@@ -38,7 +39,7 @@ static void Check(bool value, const char *why) {
 - (PHStageActionResult)perform:(PHStageAction)a floor:(uint16_t)floor expected:(const PHStageState *)s reason:(NSString **)reason {
     if (reject) return PHStageActionRejected;
     if (deferred) return PHStageActionDeferred;
-    actions.push_back(a); inputPending=inputStaged=true; return PHStageActionSent;
+    actions.push_back(a); actionFloors.push_back(floor); inputPending=inputStaged=true; return PHStageActionSent;
 }
 - (BOOL)continueInput:(PHBattleFrame)f reason:(NSString **)reason {
     if (failRelease || !page.inputQuiet) return NO;
@@ -128,7 +129,7 @@ static StageFake *Fixture() {
     s.dungeon=700; s.category=0; s.helper=101; s.stamina=s.maxStamina=100;
     s.floorCount=3;
     // Canonical IDs are deliberately nonmonotonic and visible actions reverse.
-    s.floors[0]={7,9628,true,true,true,10}; s.floors[1]={3,9627,false,true,true,10}; s.floors[2]={9,9626,false,false,true,-1};
+    s.floors[0]={7,9628,true,true,true,10,{}}; s.floors[1]={3,9627,false,true,true,10,{}}; s.floors[2]={9,9626,false,false,true,-1,{}};
     auto &b=f->battle; b.identity={1,2,3,42,3,700,3,{1},0,0,0};
     b.present=b.valid=b.settled=b.ordinary=b.automation.valid=b.input.valid=true;
     b.inputManager=4; b.phase=2; b.board.width=6; b.board.height=5;
@@ -265,6 +266,8 @@ int main() { @autoreleasepool {
     #include "stage_preview_tests.inc"
     {
         #include "stage_special_session_tests.inc"
+        #include "stage_special_selection_tests.inc"
+        #include "stage_special_repeat_tests.inc"
     }
     #include "stage_clear_tips_session_tests.inc"
     {

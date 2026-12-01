@@ -31,6 +31,8 @@ typedef struct {
     uint16_t id, action;
     bool cleared, available, playable;
     int32_t stamina;
+    // Optional UTF-8 label for the Special picker; never grants input authority.
+    char name[128];
 } PHStageFloor;
 typedef struct {
     uint16_t id, action, unclearedFloors;
@@ -70,7 +72,8 @@ typedef NS_ENUM(NSInteger, PHStageAction) {
     PHStageSelectDungeon, PHStageReturnDungeons, PHStageClearTips,
     PHStageSaleOpen, PHStageSaleSelect, PHStageSaleConfirm,
     PHStageRankSkip, PHStageMonsterReveal, PHStageMonsterDismiss,
-    PHStageRewardHold, PHStageMonsterHold
+    PHStageRewardHold, PHStageMonsterHold, PHStageSelectChosenFloor,
+    PHStageRepeatFloor, PHStageRepeatDungeon
 };
 typedef NS_ENUM(NSInteger, PHStageActionResult) {
     PHStageActionRejected, PHStageActionDeferred, PHStageActionSent
@@ -119,6 +122,10 @@ typedef NS_ENUM(NSInteger, PHStageActionResult) {
 @property(nonatomic, readonly) BOOL inputStaged;
 - (void)configure:(NSDictionary *)config;
 - (void)start:(PHBattleFrame)frame time:(NSTimeInterval)time;
+// A panel choice is bound to a freshly observed Special subfloor list. nil
+// retains the ordinary first-uncleared behavior; choices are never persisted.
+// mode=repeat requires an explicit floor and a finite repeatCount (1..100).
+- (void)start:(PHBattleFrame)frame time:(NSTimeInterval)time selection:(NSDictionary *)selection;
 // Explicit Auto/Start only. YES means a stopped battle request was handled,
 // including a refusal; callers must not fall through to a different strategy.
 - (BOOL)resume:(PHBattleFrame)frame time:(NSTimeInterval)time;
@@ -128,6 +135,7 @@ typedef NS_ENUM(NSInteger, PHStageActionResult) {
 // Read-only, uncached inspection for the progression panel. Never prepares a
 // team, captures a sale basket, sends input or changes the current run.
 - (NSDictionary *)preview:(PHBattleFrame)frame;
+- (NSDictionary *)preview:(PHBattleFrame)frame selection:(NSDictionary *)selection;
 - (NSDictionary *)snapshot;
 @end
 

@@ -140,6 +140,12 @@ static inline int PHStageNextDungeon(const PHStageState &s) {
         if (s.dungeons[i].eligible && s.dungeons[i].unclearedFloors) return s.dungeons[i].id;
     return 0;
 }
+static inline bool PHStageRepeatDungeonAvailable(const PHStageState &s, uint16_t dungeon) {
+    if (s.category != PHStageSpecialCategory || !PHStageDungeonPage(s) || !dungeon || s.dungeonCount > PHStageMaxDungeons) return false;
+    for (unsigned i=0;i<s.dungeonCount;++i) if (s.dungeons[i].id == dungeon)
+        return s.dungeons[i].eligible && s.dungeons[i].action;
+    return false;
+}
 static inline bool PHStageFloorPage(const PHStageState &s) {
     return s.valid && s.stable && s.scene == 0 && s.phase == 18 && s.menu == 30 &&
         s.interactive && !s.blocked && s.floorsKnown && PHStageSoloCategory(s.category);
@@ -150,15 +156,36 @@ static inline bool PHStageReturnPage(const PHStageState &s) {
         s.floorsKnown && !s.blocked && PHStageDungeonMenu(s));
 }
 // Returns canonical first eligible floor, 0 for all clear, -1 for locked or
-// unsupported remaining floors. Available[] is the game's filtered list.
-static inline int PHStageNextFloor(const PHStageState &s) {
+// unsupported remaining floors. A starting ID bounds the canonical suffix;
+// Available[] is the game's filtered list, not the order used for progression.
+static inline int PHStageNextFloor(const PHStageState &s, uint16_t startFloor = 0) {
     if (!s.floorsKnown || !s.floorCount || s.floorCount > PHStageMaxFloors) return -1;
+    unsigned first = 0;
+    if (startFloor) {
+        while (first < s.floorCount && s.floors[first].id != startFloor) ++first;
+        if (first == s.floorCount) return -1;
+    }
     bool remaining = false;
-    for (unsigned i = 0; i < s.floorCount; ++i) if (!s.floors[i].cleared) {
+    for (unsigned i = first; i < s.floorCount; ++i) if (!s.floors[i].cleared) {
         remaining = true;
         if (s.floors[i].available && s.floors[i].playable) return s.floors[i].id;
     }
     return remaining ? -1 : 0;
+}
+static inline bool PHStageChosenFloorAvailable(const PHStageState &s, uint16_t floor, bool repeat = false) {
+    if (s.category != PHStageSpecialCategory || !PHStageFloorPage(s) || !floor || s.floorCount > PHStageMaxFloors) return false;
+    for (unsigned i=0;i<s.floorCount;++i) if (s.floors[i].id == floor) {
+        const auto &f=s.floors[i];
+        return (repeat || !f.cleared) && f.available && f.playable && f.action && f.stamina >= 0 &&
+            f.stamina <= s.stamina && f.stamina <= s.maxStamina;
+    }
+    return false;
+}
+static inline bool PHStageSameFloorOrder(const PHStageState &a, const PHStageState &b) {
+    if (!a.floorsKnown || !b.floorsKnown || a.dungeon != b.dungeon || a.category != b.category ||
+        a.floorCount != b.floorCount || !a.floorCount || a.floorCount > PHStageMaxFloors) return false;
+    for (unsigned i=0;i<a.floorCount;++i) if (a.floors[i].id != b.floors[i].id) return false;
+    return true;
 }
 static inline unsigned PHStageFloorOrdinal(const PHStageState &s, uint16_t floor) {
     if (!s.floorsKnown || s.floorCount > PHStageMaxFloors) return 0;

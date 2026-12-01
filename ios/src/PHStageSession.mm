@@ -80,13 +80,69 @@ NSString *StartPageMessage(const PHStageState &s) {
     }
     return @"請到 Stage／普通／技術／Special 地下城總清單，或點進一個地下城的子關卡清單再開始";
 }
-NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, uint16_t dungeon) {
+NSString *ScopeMessage(bool fromDungeons, uint16_t category, uint16_t filter, uint16_t dungeon, uint16_t startFloor = 0, uint16_t repeatCount = 0) {
     NSString *name = category == 12 ? @"Stage" : category == 2 ? @"技術" : category == PHStageSpecialCategory ? @"Special" : @"普通";
+    if (repeatCount) return [NSString stringWithFormat:@"Special · 單關周回\n地下城 #%u／子關卡 #%u · 共 %u 次",dungeon,startFloor,repeatCount];
+    if (!fromDungeons && startFloor) return [NSString stringWithFormat:@"Special · 僅本地下城 #%u\n從子關卡 #%u 起，推進後續未通關關卡",dungeon,startFloor];
     if (!fromDungeons && category == PHStageSpecialCategory) return [NSString stringWithFormat:@"Special · 僅本地下城 #%u 的未通關子關卡",dungeon];
     if (!fromDungeons) return [NSString stringWithFormat:@"僅本地下城 #%u 的未通關子關卡",dungeon];
     NSString *selection = filter == 9999 ? @"ALL" :
         [NSString stringWithFormat:category == 12 ? @"Stage %u" : @"篩選 %u",filter];
     return [NSString stringWithFormat:@"%@總清單 · %@\n完成一個地下城後，繼續目前篩選內的下一個",name,selection];
+}
+NSDictionary *FloorSelectionContext(const PHStageState &s) {
+    if (s.category != PHStageSpecialCategory || !PHStageFloorPage(s) || !s.floorCount || s.floorCount > PHStageMaxFloors) return nil;
+    NSMutableArray *order=[NSMutableArray arrayWithCapacity:s.floorCount];
+    for (unsigned i=0;i<s.floorCount;++i) [order addObject:@(s.floors[i].id)];
+    return @{@"header":@(s.frame.header),@"player":@(s.frame.player),@"epoch":@(s.frame.epoch),
+        @"impl":@(s.impl),@"window":@(s.window),@"handler":@(s.handler),@"category":@(s.category),
+        @"dungeon":@(s.dungeon),@"entryMode":@(s.plannedEntryMode),@"entrySource":@(s.entrySource),
+        @"filter":@(s.listFilter),@"deck":@(s.deck),@"helper":@(s.helper),@"order":order,
+        @"deckBytes":[[NSData dataWithBytes:s.deckBytes length:sizeof(s.deckBytes)] base64EncodedStringWithOptions:0]};
+}
+int RepeatCount(NSDictionary *selection, NSString **reason) {
+    if (!selection) return 0;
+    if (reason) *reason=@"請選擇推進模式，單關周回次數須為 1～100 的整數";
+    if (![selection isKindOfClass:NSDictionary.class]) return -1;
+    if (!selection[@"mode"] || [selection[@"mode"] isEqual:@"progression"]) return selection[@"repeatCount"] ? -1 : 0;
+    if (![selection[@"mode"] isEqual:@"repeat"] || ![selection[@"repeatCount"] isKindOfClass:NSNumber.class]) return -1;
+    const double value=[selection[@"repeatCount"] doubleValue];
+    return std::isfinite(value) && value >= 1 && value <= 100 && value == std::floor(value) ? int(value) : -1;
+}
+// -1 refuses an expired panel choice instead of silently selecting another row.
+int SelectedStartFloor(const PHStageState &s, NSDictionary *selection, bool repeat, NSString **reason) {
+    if (!selection) return 0;
+    if (repeat && [selection isKindOfClass:NSDictionary.class] && !selection[@"floor"]) {
+        if (reason) *reason=@"請先選擇要周回的 Special 子關卡";
+        return -1;
+    }
+    if (reason) *reason=@"所選 Special 子關卡或清單已改變，請重新選關";
+    if (![selection isKindOfClass:NSDictionary.class] ||
+        ![selection[@"context"] isEqual:FloorSelectionContext(s)] || ![selection[@"floor"] isKindOfClass:NSNumber.class]) return -1;
+    const double value=[selection[@"floor"] doubleValue];
+    if (!std::isfinite(value) || value < 1 || value > UINT16_MAX || value != std::floor(value)) return -1;
+    if (!PHStageChosenFloorAvailable(s,uint16_t(value),repeat)) {
+        if (reason) *reason=repeat ? @"周回關卡未開放、無法入場或體力不足，請重新選關" : @"所選關卡已 Clear、未開放或體力不足，請重新選關";
+        return -1;
+    }
+    if (reason) *reason=nil;
+    return int(value);
+}
+NSArray *FloorChoices(const PHStageState &s, bool repeat = false) {
+    NSMutableArray *choices=[NSMutableArray arrayWithCapacity:s.floorCount];
+    for (unsigned i=0;i<s.floorCount;++i) {
+        const auto &f=s.floors[i];
+        NSString *status=!f.available ? @"未開放" : !f.playable ? @"無法入場" :
+            f.stamina < 0 ? @"體力未確認" : [NSString stringWithFormat:@"體力 %d%@",f.stamina,
+                f.stamina > s.stamina || f.stamina > s.maxStamina ? @"（不足）" : @""];
+        if (f.cleared) status=[@"已 Clear · " stringByAppendingString:status];
+        NSString *name=std::memchr(f.name,0,sizeof(f.name)) ? [NSString stringWithUTF8String:f.name] : nil;
+        NSString *title=name.length ? [NSString stringWithFormat:@"第 %u 關 · %@ · %@",i+1,name,status] :
+            [NSString stringWithFormat:@"第 %u 關（#%u）· %@",i+1,f.id,status];
+        [choices addObject:@{@"floor":@(f.id),@"ordinal":@(i+1),@"enabled":@(PHStageChosenFloorAvailable(s,f.id,repeat)),
+            @"title":title}];
+    }
+    return choices;
 }
 struct TeamChoice {
     bool guide, applied;
@@ -117,7 +173,9 @@ struct TeamChoice {
     NSTimeInterval _now, _phaseAt, _nextRead, _pageAt, _clearTipsAt;
     uintptr_t _clearTipsWindow;
     uint16_t _clearTipsSerial;
-    uint16_t _floor, _resultPage;
+    uint16_t _floor, _resultPage, _startFloor, _repeatCount;
+    bool _resultSeen;
+    NSMutableSet *_repeatEntries;
     uint16_t _resultPhase, _presentationIndex, _presentationCount;
     uint8_t _presentationDetailPhase;
     uint32_t _revealedDrops, _dismissedDrops;
@@ -144,6 +202,7 @@ struct TeamChoice {
     NSTimeInterval _saleAt;
     NSUInteger _soldDrops;
     NSMutableSet *_finishedDungeons;
+    NSMutableSet *_finishedFloors;
 }
 - (instancetype)initWithEngine:(id<PHStageEngine>)engine battle:(id<PHStageBattleDriver>)battle
     teams:(id<PHBattleEntryTeamDriver>)teams {
@@ -220,7 +279,7 @@ struct TeamChoice {
     [self transition:Run::Battle message:@"已從目前樓層接續本場 Auto；通關後繼續原推進範圍"];
     return YES;
 }
-- (BOOL)readTeamChoice:(TeamChoice *)choice state:(const PHStageState *)state frame:(PHBattleFrame)frame
+- (BOOL)readTeamChoice:(TeamChoice *)choice state:(const PHStageState *)state frame:(PHBattleFrame)frame startFloor:(uint16_t)startFloor
     destination:(NSString **)destination reason:(NSString **)reason {
     const bool special=state->category == PHStageSpecialCategory;
     choice->guide=!special && [_config[@"stageProgression"][@"autoTeams"] boolValue];
@@ -255,7 +314,7 @@ struct TeamChoice {
             if (!profile) { *reason=@"策略綁定的隊伍已刪除或配裝不相容；請重新選用隊伍"; return NO; }
         }
         const bool parents=PHStageDungeonPage(*state);
-        const int next=parents ? PHStageNextDungeon(*state) : PHStageNextFloor(*state);
+        const int next=parents ? PHStageNextDungeon(*state) : startFloor ? int(startFloor) : PHStageNextFloor(*state);
         if (next > 0 && !CoversFloor(profile,parents ? uint16_t(next) : state->dungeon,parents ? 0 : uint16_t(next))) {
             *reason=@"目前選用的策略不適用下一個 Special 關卡；請選用相符策略或從對應地下城開始"; return NO;
         }
@@ -282,13 +341,17 @@ struct TeamChoice {
     *destination=@""; return YES;
 }
 - (void)start:(PHBattleFrame)frame time:(NSTimeInterval)time {
+    [self start:frame time:time selection:nil];
+}
+- (void)start:(PHBattleFrame)frame time:(NSTimeInterval)time selection:(NSDictionary *)selection {
     if (self.active) return;
-    if ([self resume:frame time:time]) return;
+    if (!selection && [self resume:frame time:time]) return;
     _now = time; NSString *reason = nil; PHStageState state{};
     _run=Run::Idle; _startRead=false; _last={}; _origin={}; _entry={}; _boundConfig=nil;
     _formation=nil; _teamMask=0; _useAppliedTeam=_fromDungeons=false;
     _stageProfile=nil; _autoTeams=_stageSkillsOnly=_stagePrepared=false; _stageGroup=_stageIndex=_stageOrdinal=_stageTargetFloor=0;
-    _floor=_dungeonTarget=_listFilter=0; _resultPage=UINT16_MAX;
+    _floor=_dungeonTarget=_listFilter=_startFloor=_repeatCount=0; _resultPage=UINT16_MAX;
+    _resultSeen=false; _repeatEntries=[NSMutableSet set];
     _resultPhase=_presentationIndex=UINT16_MAX; _presentationDetailPhase=UINT8_MAX;
     _presentationCount=0;
     _revealedDrops=_dismissedDrops=0; _rankSkipTapped=_rankSkipConfirmed=false; _rankSkipAt=0;
@@ -303,6 +366,7 @@ struct TeamChoice {
     _sellDrops=false; _saleStep=Sale::Unchecked; _saleBound={}; _saleExpected=0; _saleWindow=0; _saleSerial=0; _saleAt=0; _soldDrops=0;
     memset(_loadouts,0,sizeof(_loadouts)); [_history removeAllObjects];
     _finishedDungeons=[NSMutableSet set];
+    _finishedFloors=[NSMutableSet set];
     if (!std::isfinite(time) || !frame.ready || !frame.enabled) {
         _message = @"請確認總開關與自動轉珠已啟用，並等待遊戲載入及登入完成"; return;
     }
@@ -312,16 +376,21 @@ struct TeamChoice {
     if (!_startRead || (!PHStageFloorPage(state) && !PHStageDungeonPage(state))) {
         _message = reason ?: StartPageMessage(state); return;
     }
+    const int repeatCount=RepeatCount(selection,&reason);
+    if (repeatCount < 0) { _message=reason; return; }
+    const int selected=SelectedStartFloor(state,selection,repeatCount > 0,&reason);
+    if (selected < 0) { _message=reason; return; }
+    _startFloor=uint16_t(selected); _repeatCount=uint16_t(repeatCount);
     _origin = _last = state; _boundConfig = _config; _floor = 0; _entry = {};
     _sellDrops=[_config[@"stageProgression"][@"sellDrops"] isEqual:@YES];
     _fromDungeons=PHStageDungeonPage(state); _dungeonTarget=0; _listFilter=state.listFilter;
     TeamChoice choice{}; NSString *destination=nil;
-    if (![self readTeamChoice:&choice state:&state frame:frame destination:&destination reason:&reason]) { _message=reason; return; }
+    if (![self readTeamChoice:&choice state:&state frame:frame startFloor:_startFloor destination:&destination reason:&reason]) { _message=reason; return; }
     _autoTeams=choice.guide; _useAppliedTeam=choice.applied; _stageProfile=choice.profile;
     _formation=choice.formation; _teamMask=choice.mask; std::memcpy(_loadouts,choice.loadouts,sizeof(_loadouts));
     _nextRead = time + 0.20;
     [self transition:state.inputQuiet ? (_fromDungeons ? Run::Dungeons : Run::Floors) : Run::Preparing
-        message:state.inputQuiet ? (_fromDungeons ? @"核對目前總清單的未通關地下城" : @"核對本地下城的未通關樓層") :
+        message:state.inputQuiet ? (_repeatCount ? @"核對單關周回目標與目前體力" : _fromDungeons ? @"核對目前總清單的未通關地下城" : @"核對本地下城的未通關樓層") :
             @"請放開開始按鈕，等待清單可操作"];
 }
 - (BOOL)prepareStageTeam:(const PHStageState *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
@@ -372,16 +441,20 @@ struct TeamChoice {
 }
 - (void)send:(PHStageAction)action state:(const PHStageState *)state next:(Run)next message:(NSString *)message {
     NSString *reason = nil;
-    PHStageActionResult result = [_engine perform:action floor:action == PHStageSelectDungeon ? _dungeonTarget : _floor expected:state reason:&reason];
+    PHStageActionResult result = [_engine perform:action floor:(action == PHStageSelectDungeon || action == PHStageRepeatDungeon) ? _dungeonTarget : _floor expected:state reason:&reason];
     if (result == PHStageActionRejected) { [self stop:reason ?: @"原生操作條件已改變，推進已停止"]; return; }
     if (result == PHStageActionDeferred) return;
     ++_taps; [self transition:next message:message];
 }
 - (void)completeDungeon:(const PHStageState *)state {
     if (_stagePrepared) { [_teams clearStageLoadouts:NO]; _stagePrepared=false; }
-    ++_completedDungeons;
+    const bool allClear=PHStageNextFloor(*state)==0;
+    if (allClear) ++_completedDungeons;
     [_finishedDungeons addObject:@(_origin.dungeon)]; _returnTapped=false;
-    if (!_fromDungeons) { [self transition:Run::Complete message:@"本地下城已全部 Clear，推進完成"]; return; }
+    if (!_fromDungeons) {
+        [self transition:Run::Complete message:allClear ? @"本地下城已全部 Clear，推進完成" : @"所選起點之後已全部 Clear，推進完成；前面的關卡未處理"];
+        return;
+    }
     _floor=0; _entry={}; _startedAuto=_clearSeen=_entryTeamConfirmed=false;
     [self transition:PHStageDungeonPage(*state) ? Run::Dungeons : Run::Returning
         message:@"本地下城已全部 Clear，返回總清單尋找下一個"];
@@ -497,6 +570,17 @@ struct TeamChoice {
     if (state.blocked) { [self stop:reason ?: @"出現需要手動處理的原生視窗"]; return; }
     if (state.scene == 0 && !state.inputQuiet) { [self stop:@"偵測到手動操作，推進已停止"]; return; }
     if (!PHStageSameDeck(_origin,state)) { [self stop:@"目前隊伍或自用助人已改變，推進已停止"]; return; }
+    if (_startFloor && state.scene == 0 && state.phase == 18 && state.interactive &&
+        (state.category != _origin.category || state.dungeon != _origin.dungeon || state.listFilter != _listFilter ||
+            (state.floorsKnown && !PHStageSameFloorOrder(_origin,state)))) {
+        [self stop:@"所選 Special 子關卡的清單或順序已改變，請重新選關"]; return;
+    }
+    if (_startFloor && state.floorsKnown) {
+        if (!PHStageSameFloorOrder(_origin,state)) { [self stop:@"所選 Special 子關卡清單已改變，請重新選關"]; return; }
+        for (unsigned i=0;i<state.floorCount;++i) if (!state.floors[i].cleared && [_finishedFloors containsObject:@(state.floors[i].id)]) {
+            [self stop:@"本次已完成關卡的 Clear 記錄已改變，未重複進入"]; return;
+        }
+    }
     if (_fromDungeons && _origin.category == PHStageSpecialCategory && state.scene == 0 && state.phase == 18 &&
         state.interactive && state.listFilter != _listFilter) { [self stop:@"Special 總清單篩選已改變，推進已停止"]; return; }
     if (_run == Run::Dungeons || _run == Run::OpeningDungeon || _run == Run::Returning) {
@@ -511,7 +595,7 @@ struct TeamChoice {
             }
             if (state.dungeon != _dungeonTarget) { [self stop:@"開啟的地下城與本次選擇不符"]; return; }
             _origin.dungeon=_dungeonTarget; _floor=0;
-            [self transition:Run::Floors message:@"已開啟未通關地下城，核對子關卡與策略"];
+            [self transition:Run::Floors message:_repeatCount ? @"已重新開啟周回地下城，核對同一子關卡與體力" : @"已開啟未通關地下城，核對子關卡與策略"];
         } else if (_run == Run::Returning && PHStageFloorPage(state)) {
             if (state.dungeon != _origin.dungeon || PHStageNextFloor(state) != 0) {
                 [self stop:@"返回前的地下城尚未全部 Clear，推進已停止"]; return;
@@ -528,8 +612,8 @@ struct TeamChoice {
             }
             if (state.listFilter != _listFilter) { [self stop:@"總清單的 Stage／分類篩選已改變，推進已停止"]; return; }
             if (_run == Run::Returning) [self transition:Run::Dungeons message:@"已回到總清單，核對新的 Clear 記錄"];
-            int next=PHStageNextDungeon(state);
-            if (next < 0) { [self stop:@"無法確認可選的未通關地下城"]; return; }
+            int next=_repeatCount ? (PHStageRepeatDungeonAvailable(state,_origin.dungeon) ? int(_origin.dungeon) : -1) : PHStageNextDungeon(state);
+            if (next < 0) { [self stop:_repeatCount ? @"周回地下城已不在目前可入場清單，未改選其他地下城" : @"無法確認可選的未通關地下城"]; return; }
             if (!next) { [self transition:Run::Complete message:@"目前分類清單沒有可推進的未通關地下城，推進完成"]; return; }
             if ([_finishedDungeons containsObject:@(next)]) {
                 [self stop:@"已完成地下城的 Clear 記錄出現變更，未重複進入"]; return;
@@ -538,7 +622,8 @@ struct TeamChoice {
                 [self stop:@"下一個 Special 地下城不適用目前策略，未切換隊伍或進入"]; return;
             }
             _dungeonTarget=uint16_t(next); _resultTapped=false;
-            [self send:PHStageSelectDungeon state:&state next:Run::OpeningDungeon message:@"已選未通關地下城，等待子關卡清單"];
+            [self send:_repeatCount ? PHStageRepeatDungeon : PHStageSelectDungeon state:&state next:Run::OpeningDungeon
+                message:_repeatCount ? @"已選原周回地下城，等待子關卡清單" : @"已選未通關地下城，等待子關卡清單"];
             return;
         }
     }
@@ -563,7 +648,18 @@ struct TeamChoice {
         if (_entry.dungeon && !PHBattleSameIdentity(&_entry,&battle.identity)) {
             [self stop:@"戰鬥入場識別已改變，推進已停止"]; return;
         }
-        if (!_entry.dungeon) _entry = battle.identity;
+        if (!_entry.dungeon) {
+            if (_repeatCount) {
+                bool nonzero=false;
+                for (uint8_t byte : battle.identity.entryHash) nonzero |= byte != 0;
+                NSData *hash=[NSData dataWithBytes:battle.identity.entryHash length:sizeof(battle.identity.entryHash)];
+                if (!nonzero || [_repeatEntries containsObject:hash]) {
+                    [self stop:@"周回未收到新的戰鬥入場識別，未重用上一場 Auto"]; return;
+                }
+                [_repeatEntries addObject:hash];
+            }
+            _entry = battle.identity;
+        }
         if (PHOrbBattleEnded(&battle)) {
             if (!_startedAuto) { [self stop:@"沒有本次 Auto 的通關回報"]; return; }
             if (!_clearSeen) {
@@ -630,12 +726,13 @@ struct TeamChoice {
     }
     if (_run == Run::Battle || _run == Run::Results) {
         // A scene transition can hide the last battle frame. The successful
-        // native result phase is independent evidence; still require a later
-        // fresh Clear flag before any new entry.
+        // native result phase is independent evidence. Repetition additionally
+        // requires this entry's successful result; an existing Clear is not a receipt.
         if (PHStageBoundResultPhase(state.phase) && (state.resultDungeon != _origin.dungeon || state.resultFloor != _floor ||
             std::memcmp(state.resultEntryHash,_entry.entryHash,sizeof(_entry.entryHash)))) {
             [self stop:@"原生結算的關卡與本次入場不符"]; return;
         }
+        if (state.phase == 81 && _startedAuto && _entry.dungeon) _resultSeen=true;
         if (_run == Run::Battle && state.phase == 81 && _startedAuto) {
             if ([_battle stageAutomatic]) [_battle queueStop:@"本場已通關，交回原生結算"];
             _clearSeen = true; _resultPage = UINT16_MAX; _resultTapped = false;
@@ -744,6 +841,7 @@ struct TeamChoice {
         }
         if (state.menu == 30 && !state.interactive) return; // Menu entrance animation.
         if (!PHStageReturnPage(state)) { [self stop:@"結算後未回到原地下城的清單"]; return; }
+        if (_repeatCount && !_resultSeen) { [self stop:@"尚未確認本場通關結算，未計入周回或重新入場"]; return; }
         [self transition:Run::Verify message:@"核對剛完成樓層的 Clear 記錄"];
     }
     if (_run == Run::Verify) {
@@ -752,7 +850,8 @@ struct TeamChoice {
         for (unsigned i = 0; i < state.floorCount; ++i) if (state.floors[i].id == _floor) done = &state.floors[i];
         if (!done || !done->cleared) return;
         if ([_battle stageBusy]) return; // Finish any battle-owned input cleanup before another entry.
-        ++_completed; _startedAuto = _clearSeen = _entryTeamConfirmed = false; _entry = {};
+        if (_startFloor) [_finishedFloors addObject:@(_floor)];
+        ++_completed; _startedAuto = _clearSeen = _entryTeamConfirmed = _resultSeen = false; _entry = {};
         if (_stagePrepared) { [_teams clearStageLoadouts:NO]; _stagePrepared=false; }
         _clearTipsAt=0; _clearTipsWindow=0; _clearTipsSerial=0; _clearTipsTapped=false;
         _resultPhase=_presentationIndex=UINT16_MAX; _presentationDetailPhase=UINT8_MAX;
@@ -761,14 +860,29 @@ struct TeamChoice {
         _rewardHeld=false; _heldEggs=0;
         std::memset(_presentationInstances,0,sizeof(_presentationInstances));
         std::memset(_presentationCatalogs,0,sizeof(_presentationCatalogs));
-        if (PHStageNextFloor(state) == 0) { [self completeDungeon:&state]; return; }
-        if (!PHStageFloorPage(state)) { [self stop:@"原生已返回地下城清單，但仍有未通關樓層；請手動確認"]; return; }
-        [self transition:Run::Floors message:@"Clear 已更新，尋找下一個未通關樓層"];
+        if (_repeatCount) {
+            if (_completed >= _repeatCount) {
+                [self transition:Run::Complete message:[NSString stringWithFormat:@"單關周回完成：%lu／%u 次",(unsigned long)_completed,_repeatCount]];
+                return;
+            }
+            [self transition:PHStageFloorPage(state) ? Run::Floors : Run::Dungeons
+                message:[NSString stringWithFormat:@"已完成 %lu／%u 次，核對原關卡後繼續周回",(unsigned long)_completed,_repeatCount]];
+            // A returned parent may still be animating; select its bound row
+            // on the next observation, never fall through to another dungeon.
+            if (_run == Run::Dungeons) return;
+        } else {
+            if (PHStageNextFloor(state,_startFloor) == 0) { [self completeDungeon:&state]; return; }
+            if (!PHStageFloorPage(state)) { [self stop:@"原生已返回地下城清單，但仍有未通關樓層；請手動確認"]; return; }
+            [self transition:Run::Floors message:@"Clear 已更新，尋找下一個未通關樓層"];
+        }
     }
     if (_run == Run::Floors) {
         if (!PHStageFloorPage(state)) return;
         if ([_battle stageBusy]) { [self stop:@"仍有其他戰鬥操作，推進已停止"]; return; }
-        int next = PHStageNextFloor(state);
+        if (_startFloor && (_repeatCount || !_completed) && !PHStageChosenFloorAvailable(state,_startFloor,_repeatCount > 0)) {
+            [self stop:_repeatCount ? @"周回關卡未開放、無法入場或體力不足，周回已停止" : @"所選起始關卡已 Clear、未開放或體力不足，未改選其他關卡"]; return;
+        }
+        int next = _repeatCount ? int(_startFloor) : PHStageNextFloor(state,_startFloor);
         if (!next) { [self completeDungeon:&state]; return; }
         if (next < 0) { [self stop:@"剩餘樓層尚未開放或不是可入場關卡"]; return; }
         _floor = uint16_t(next);
@@ -791,7 +905,8 @@ struct TeamChoice {
             [self stop:_useAppliedTeam ? @"下一子關卡沒有符合所選套用隊伍的策略；請先選用適用的 plan／策略" :
                 @"下一樓層沒有適用的已選策略；請先設定策略"]; return;
         }
-        [self send:PHStageSelectFloor state:&state next:Run::Helper message:@"已選未通關樓層，等待原生助人／入場頁"];
+        [self send:_repeatCount ? PHStageRepeatFloor : _startFloor ? PHStageSelectChosenFloor : PHStageSelectFloor state:&state next:Run::Helper
+            message:_repeatCount ? @"已選周回關卡，等待原生助人／入場頁" : @"已選未通關樓層，等待原生助人／入場頁"];
     } else if (_run == Run::Helper) {
         if (state.phase != 18 || !state.interactive) return;
         if (state.menu == 77) { [self transition:Run::Entry message:@"核對原生入場頁"]; return; }
@@ -818,6 +933,9 @@ struct TeamChoice {
     if (![_engine finishInput:&reason]) [self stop:reason ?: @"無法恢復原生輸入"];
 }
 - (NSDictionary *)preview:(PHBattleFrame)frame {
+    return [self preview:frame selection:nil];
+}
+- (NSDictionary *)preview:(PHBattleFrame)frame selection:(NSDictionary *)selection {
     NSMutableDictionary *result = [@{@"canStart":@NO,@"scope":@"尚未確認目前遊戲清單",@"destination":@""} mutableCopy];
     if (self.active || self.inputStaged || [_battle stageBusy] || [_battle stageInputFault]) {
         result[@"message"]=@"請先停止目前操作，等待輸入恢復";
@@ -828,12 +946,12 @@ struct TeamChoice {
         result[@"destination"]=@"settings"; return result;
     }
     if (!frame.ready) { result[@"message"]=@"等待遊戲載入、登入及目前玩家資料就緒"; return result; }
-    if (_run==Run::Stopped && _resumeAvailable) {
+    if (!selection && _run==Run::Stopped && _resumeAvailable) {
         PHStageState page{}; PHOrbSnapshot battle{}; NSString *reason=nil;
         const BOOL ready=[self readResume:frame state:&page battle:&battle reason:&reason];
         if (ready || !page.valid || page.scene==1) {
             result[@"canStart"]=@(ready); result[@"resume"]=@YES;
-            result[@"scope"]=ScopeMessage(_fromDungeons,_origin.category,_listFilter,_origin.dungeon);
+            result[@"scope"]=ScopeMessage(_fromDungeons,_origin.category,_listFilter,_origin.dungeon,_startFloor,_repeatCount);
             result[@"message"]=ready ? @"可從目前樓層接續；保留開場進度及原推進範圍" : reason ?: @"等待本場盤面可操作";
             return result;
         }
@@ -844,11 +962,23 @@ struct TeamChoice {
     }
     const bool fromDungeons=PHStageDungeonPage(state);
     result[@"scope"]=ScopeMessage(fromDungeons,state.category,state.listFilter,state.dungeon);
+    const int repeatCount=RepeatCount(selection,&reason);
+    result[@"mode"]=repeatCount > 0 ? @"repeat" : @"progression";
+    result[@"repeatCount"]=@(repeatCount > 0 ? repeatCount : 0);
+    if (repeatCount > 0) result[@"scope"]=[NSString stringWithFormat:@"Special · 單關周回 · 共 %d 次\n請選定本次要重複進入的子關卡",repeatCount];
+    NSDictionary *context=FloorSelectionContext(state);
+    if (context) { result[@"floorContext"]=context; result[@"floorChoices"]=FloorChoices(state,repeatCount > 0); }
+    if (repeatCount < 0) { result[@"message"]=reason; return result; }
+    const int selected=SelectedStartFloor(state,selection,repeatCount > 0,&reason);
+    if (selected < 0) { result[@"message"]=reason; return result; }
+    const uint16_t startFloor=uint16_t(selected);
+    result[@"startFloor"]=@(startFloor);
+    result[@"scope"]=ScopeMessage(fromDungeons,state.category,state.listFilter,state.dungeon,startFloor,uint16_t(repeatCount));
     TeamChoice choice{}; NSString *destination=nil;
-    if (![self readTeamChoice:&choice state:&state frame:frame destination:&destination reason:&reason]) {
+    if (![self readTeamChoice:&choice state:&state frame:frame startFloor:startFloor destination:&destination reason:&reason]) {
         result[@"message"]=reason ?: @"隊伍或策略尚未就緒"; result[@"destination"]=destination ?: @""; return result;
     }
-    const int next=fromDungeons ? PHStageNextDungeon(state) : PHStageNextFloor(state);
+    const int next=fromDungeons ? PHStageNextDungeon(state) : repeatCount ? int(startFloor) : PHStageNextFloor(state,startFloor);
     if (next <= 0) {
         result[@"message"]=next == 0 ? @"目前範圍已沒有可進入的未通關關卡" : @"剩餘關卡尚未開放或資料未就緒";
         return result;
@@ -875,7 +1005,9 @@ struct TeamChoice {
 - (NSDictionary *)snapshot {
     return @{@"active":@(self.active),@"phase":Name(_run),@"message":_message ?: @"",
         @"lastStopReason":_run==Run::Stopped ? (_history.lastObject[@"message"] ?: @"") : @"",
-        @"scope":_boundConfig ? ScopeMessage(_fromDungeons,_origin.category,_listFilter,_origin.dungeon) : @"",
+        @"scope":_boundConfig ? ScopeMessage(_fromDungeons,_origin.category,_listFilter,_origin.dungeon,_startFloor,_repeatCount) : @"",
+        @"startFloor":@(_startFloor),@"mode":_repeatCount ? @"repeat" : @"progression",@"repeatCount":@(_repeatCount),
+        @"resultSeen":@(_resultSeen),
         @"inputStaged":@(self.inputStaged),
         @"teamMode":_useAppliedTeam ? @"applied" : @"native",@"teamName":_formation[@"title"] ?: @"",
         @"autoTeams":@(_autoTeams),@"stageGroup":@(_stageGroup),@"stageIndex":@(_stageIndex),

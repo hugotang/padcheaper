@@ -83,6 +83,111 @@ static void PHProbeStageControls(UIWindow *guest, UIWindow *overlay, UIWindow *w
     PHProbeCheck([actions isEqual:@[@"orbsStageStart"]],@"Resume dispatches through the same fresh Stage start gate");
     fixture[@"stageProgression"]=priorStage; fixture[@"stagePreview"]=preview; [controller refresh]; [window layoutIfNeeded];
     PHProbeCheck([start.titleLabel.text isEqual:@"開始推進"],@"Leaving resume scope restores the ordinary start label");
+    {
+        PHOverlayAction original=[controller valueForKey:@"action"];
+        NSDictionary *context=@{@"dungeon":@700,@"order":@[@7,@3,@9]}, *otherContext=@{@"dungeon":@701,@"order":@[@7,@3,@9]};
+        NSArray *choices=@[@{@"floor":@7,@"title":@"第 1 關（#7）· 已 Clear",@"enabled":@NO},
+            @{@"floor":@3,@"title":@"第 2 關（#3）· 體力 10",@"enabled":@YES},
+            @{@"floor":@9,@"title":@"第 3 關（#9）· 未開放",@"enabled":@NO}];
+        __block NSDictionary *currentContext=context;
+        NSMutableArray *requests=[NSMutableArray array];
+        [controller setValue:[^(NSString *action,id value) {
+            if ([action isEqual:@"orbsStageInspect"]) {
+                BOOL valid=value && [value[@"context"] isEqual:currentContext] && [value[@"floor"] isEqual:@3];
+                fixture[@"stagePreview"]=@{@"canStart":@(valid),@"scope":@"Special · 僅本地下城",
+                    @"floorContext":currentContext,@"floorChoices":choices,@"message":valid ? @"從所選關卡開始" : @"請重新選擇相符的關卡"};
+                return;
+            }
+            if ([action isEqual:@"orbsStageStart"]) [requests addObject:value ?: NSNull.null];
+            original(action,value);
+        } copy] forKey:@"action"];
+        [scroll setContentOffset:CGPointZero animated:NO]; [controller refresh]; [window layoutIfNeeded];
+        UIButton *floor=(UIButton *)PHProbeFind(window,@"padcheaper.stageFloorSelect");
+        PHProbeCheck(!floor.hidden && floor.enabled && !start.enabled && floor.menu.children.count==4,
+            @"Special floor choice remains available when the first row does not match the strategy");
+        PHProbeStageTarget(window,floor); PHProbeStageTarget(window,start);
+        NSArray<UIAction *> *items=(NSArray<UIAction *> *)floor.menu.children;
+        PHProbeCheck((items[1].attributes & UIMenuElementAttributesDisabled) && !(items[2].attributes & UIMenuElementAttributesDisabled) &&
+            (items[3].attributes & UIMenuElementAttributesDisabled),@"Clear and locked floors are disabled independently of the chosen row");
+        UIButton *choose=[UIButton buttonWithType:UIButtonTypeSystem];
+        [choose addAction:items[2] forControlEvents:UIControlEventTouchUpInside];
+        [choose sendActionsForControlEvents:UIControlEventTouchUpInside]; [window layoutIfNeeded];
+        PHProbeCheck(start.enabled && [floor.configuration.title containsString:@"#3"] &&
+            ((UIAction *)floor.menu.children[2]).state==UIMenuElementStateOn,@"Selecting a subfloor updates its title and fresh start readiness");
+        [actions removeAllObjects]; [start sendActionsForControlEvents:UIControlEventTouchUpInside];
+        PHProbeCheck([actions isEqual:@[@"orbsStageStart"]] && requests.count==1 &&
+            [requests[0][@"context"] isEqual:context] && [requests[0][@"floor"] isEqual:@3],
+            @"Start passes the exact chosen floor and observed list context");
+        currentContext=otherContext; [actions removeAllObjects];
+        [choose sendActionsForControlEvents:UIControlEventTouchUpInside];
+        [start sendActionsForControlEvents:UIControlEventTouchUpInside];
+        PHProbeCheck(!start.enabled && !actions.count && requests.count==1 && [floor.configuration.title containsString:@"重新選擇"],
+            @"A retained menu choice from another dungeon cannot turn into a fresh start");
+        UIButton *automatic=[UIButton buttonWithType:UIButtonTypeSystem];
+        [automatic addAction:(UIAction *)floor.menu.children[0] forControlEvents:UIControlEventTouchUpInside];
+        [automatic sendActionsForControlEvents:UIControlEventTouchUpInside];
+        PHProbeCheck(![controller valueForKey:@"floorSelection"],@"Automatic selection explicitly clears the expired choice");
+        [controller setValue:original forKey:@"action"]; fixture[@"stagePreview"]=preview; [controller refresh];
+        PHProbeCheck(floor.hidden,@"Other categories keep the existing automatic start without a Special selector");
+    }
+    {
+        PHOverlayAction original=[controller valueForKey:@"action"];
+        NSDictionary *context=@{@"dungeon":@700,@"order":@[@7,@3]};
+        NSMutableArray *requests=[NSMutableArray array];
+        [controller setValue:[^(NSString *action,id value) {
+            if ([action isEqual:@"orbsStageInspect"]) {
+                BOOL repeat=[value[@"mode"] isEqual:@"repeat"];
+                BOOL valid=repeat && [value[@"context"] isEqual:context] && [value[@"floor"] isEqual:@7] &&
+                    [value[@"repeatCount"] unsignedIntegerValue]>=1 && [value[@"repeatCount"] unsignedIntegerValue]<=100;
+                fixture[@"stagePreview"]=@{@"canStart":@(valid),@"mode":repeat ? @"repeat" : @"progression",
+                    @"scope":@"Special · 單關周回",@"floorContext":context,@"message":valid ? @"就緒" : @"請選擇周回關卡",
+                    @"floorChoices":@[@{@"floor":@7,@"title":@"第 1 關 · 已 Clear · 體力 10",@"enabled":@(repeat)},
+                        @{@"floor":@3,@"title":@"第 2 關 · 未開放",@"enabled":@NO}]};
+                return;
+            }
+            if ([action isEqual:@"orbsStageStart"]) [requests addObject:value ?: NSNull.null];
+            original(action,value);
+        } copy] forKey:@"action"];
+        [controller refresh]; [scroll setContentOffset:CGPointZero animated:NO]; [window layoutIfNeeded];
+        UISegmentedControl *mode=(UISegmentedControl *)PHProbeFind(window,@"padcheaper.stageRunMode");
+        UIButton *floor=(UIButton *)PHProbeFind(window,@"padcheaper.stageFloorSelect");
+        UIButton *count=(UIButton *)PHProbeFind(window,@"padcheaper.stageRepeatCount");
+        PHProbeCheck(!mode.hidden && mode.enabled && mode.selectedSegmentIndex==0 && count.hidden,
+            @"Single-floor repeat is opt-in on the Special subfloor list");
+        PHProbeStageTarget(window,mode);
+        mode.selectedSegmentIndex=1; [mode sendActionsForControlEvents:UIControlEventValueChanged];
+        [window layoutIfNeeded];
+        PHProbeCheck(!count.hidden && count.enabled && floor.menu.children.count==2 && !start.enabled &&
+            [count.configuration.title containsString:@"5 次"] && [start.configuration.title isEqual:@"開始周回"] &&
+            !(((UIAction *)floor.menu.children[0]).attributes & UIMenuElementAttributesDisabled),
+            @"Repeat defaults to five but requires an explicit floor and enables eligible Clear rows");
+        [scroll scrollRectToVisible:[count convertRect:count.bounds toView:scroll] animated:NO];
+        PHProbeStageTarget(window,count); PHProbeStageTarget(window,start);
+        UIButton *choose=[UIButton buttonWithType:UIButtonTypeSystem], *times=[UIButton buttonWithType:UIButtonTypeSystem];
+        [choose addAction:(UIAction *)floor.menu.children[0] forControlEvents:UIControlEventTouchUpInside];
+        [times addAction:(UIAction *)count.menu.children[3] forControlEvents:UIControlEventTouchUpInside];
+        [choose sendActionsForControlEvents:UIControlEventTouchUpInside]; [times sendActionsForControlEvents:UIControlEventTouchUpInside];
+        [actions removeAllObjects]; [start sendActionsForControlEvents:UIControlEventTouchUpInside];
+        PHProbeCheck(requests.count==1 && [requests[0][@"context"] isEqual:context] && [requests[0][@"floor"] isEqual:@7] &&
+            [requests[0][@"mode"] isEqual:@"repeat"] && [requests[0][@"repeatCount"] isEqual:@10],
+            @"Repeat Start submits the exact floor, original context and chosen count together");
+        NSDictionary *savedStage=fixture[@"stageProgression"];
+        fixture[@"stageProgression"]=@{@"active":@YES,@"phase":@"battle",@"mode":@"repeat",@"repeatCount":@10,
+            @"completed":@2,@"scope":@"Special · 單關周回",@"message":@"本場 Auto 執行中"};
+        [controller refresh];
+        PHProbeCheck(!mode.enabled && !count.enabled && !start.enabled && [status.text containsString:@"2／10 次周回"],
+            @"Active repeat shows run progress and prevents duplicate starts or mode/count changes");
+        [times sendActionsForControlEvents:UIControlEventTouchUpInside];
+        PHProbeCheck([[controller valueForKey:@"repeatCount"] unsignedIntegerValue]==10,
+            @"A retained count menu cannot change an active run");
+        fixture[@"stageProgression"]=savedStage; [controller refresh];
+        mode.selectedSegmentIndex=0; [mode sendActionsForControlEvents:UIControlEventValueChanged];
+        [choose sendActionsForControlEvents:UIControlEventTouchUpInside];
+        PHProbeCheck(![controller valueForKey:@"floorSelection"] && count.hidden && [start.configuration.title isEqual:@"開始推進"],
+            @"Switching to progression clears the repeat floor and ignores its stale menu action");
+        [controller setValue:original forKey:@"action"]; fixture[@"stagePreview"]=preview; [controller refresh];
+        PHProbeCheck(mode.hidden && count.hidden,@"Repeat controls disappear outside Special subfloors");
+    }
     fixture[@"busy"]=@YES;
     [actions removeAllObjects]; sale.on=NO; [sale sendActionsForControlEvents:UIControlEventValueChanged];
     PHProbeCheck(!actions.count && sale.on && !sale.enabled,@"A stale switch cannot interrupt a newly busy operation");

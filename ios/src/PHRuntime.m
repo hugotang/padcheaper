@@ -1226,7 +1226,7 @@ static void PHHandleOverlayAction(NSString *action, id value) {
         // Only the visible progression panel requests this read. It does not
         // arm a run, and its result never substitutes for Start's fresh gates.
         PHReloadConfig();
-        NSMutableDictionary *preview=[[PHStageTracker preview:PHOrbFrameContext()] mutableCopy];
+        NSMutableDictionary *preview=[[PHStageTracker preview:PHOrbFrameContext() selection:value] mutableCopy];
         NSDictionary *battle=[PHBattleTracker snapshot];
         if ([battle[@"restorePending"] boolValue] || [battle[@"pendingMask"] unsignedIntegerValue] ||
             [battle[@"fault"] boolValue] || [battle[@"restoreFailedMask"] unsignedIntegerValue]) {
@@ -1238,7 +1238,7 @@ static void PHHandleOverlayAction(NSString *action, id value) {
     if (PHStageTracker.inputStaged && ![@[@"orbsStop",@"copied",@"overlayVisible"] containsObject:action]) return;
     if ([action isEqual:@"orbsStageStart"]) {
         PHReloadConfig();
-        [PHStageTracker start:PHOrbFrameContext() time:NSProcessInfo.processInfo.systemUptime];
+        [PHStageTracker start:PHOrbFrameContext() time:NSProcessInfo.processInfo.systemUptime selection:value];
         NSDictionary *battle = [PHBattleTracker snapshot];
         if ([battle[@"restorePending"] boolValue] || [battle[@"pendingMask"] unsignedIntegerValue] ||
             [battle[@"fault"] boolValue] || [battle[@"restoreFailedMask"] unsignedIntegerValue])
@@ -1247,7 +1247,7 @@ static void PHHandleOverlayAction(NSString *action, id value) {
     }
     if ([action isEqual:@"orbsStop"]) {
         [PHOrbTracker stopByUser];
-        [PHStageTracker stop:@"已手動停止未通關推進"];
+        [PHStageTracker stop:@"已手動停止推進／周回"];
         return;
     }
     // Any new manual mutation revokes the outer run first. Read-only export

@@ -61,7 +61,7 @@ Check(f->teamPreparations==1 && f->actions.empty(),"scroll deferrals do not rebi
 for (unsigned ordinal : {4u,5u}) {
     f=Fixture(); f->page.category=f->page.plannedEntryMode=12;
     f->page.stageRouteKnown=true; f->page.stageGroup=4; f->page.stageIndex=2; f->page.floorCount=5;
-    for (unsigned i=0;i<5;++i) f->page.floors[i]={uint16_t(20-i),uint16_t(9630-i),i+1<ordinal,true,true,0};
+    for (unsigned i=0;i<5;++i) f->page.floors[i]={uint16_t(20-i),uint16_t(9630-i),i+1<ordinal,true,true,0,{}};
     s=[[PHStageSession alloc] initWithEngine:f battle:f teams:f]; [s configure:teamConfig()];
     [s start:Frame() time:1]; Tick(s,f,1.3);
     Check(s.active && f->stageLoadouts[0].bodyNumber==(ordinal==4 ? 4070 : 12960) &&

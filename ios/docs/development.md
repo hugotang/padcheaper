@@ -1,5 +1,28 @@
 # 分批開發與待驗證清單
 
+## 2026-12-01 0.5.76：Special 選關／周回，已授權編譯測試
+
+- 使用者本次明確要求「編譯測試」。將下方兩批 Special 改動升為 `0.5.76-orbs`，手動 workflow 選 `runner=macos-26`、`solver_only=false`、`ui_tests=stage`，驗證完整非 UI 回歸、sanitizer、iPhoneOS 建置與簽章及 Stage 面板。此項寫入時尚未派送新 CI；下方「未編譯」條目保留實作當時紀錄，完成後另補本版收據。
+- 已確認既有 [CI #223](https://github.com/hugotang/padcheaper/actions/runs/46423545371) attempt 1 在 `e9cad39d229c01ce7a16d95e4cde0d79298d3da2` 通過，僅涵蓋 0.5.75 及此前來源，不涵蓋本次未提交改動，也不代表已交付 0.5.75。新版將依自己的提交與 CI 結果驗證。
+- 發佈說明與手機待驗流程見 [0.5.76](release-0.5.76.md)。既有 `E:\ipa` 交付保持原樣，新版通過全部選定步驟後再建立獨立交付。
+
+## 2026-12-01 Special：固定單關周回（未編譯）
+
+- 在 Special 子關卡清單開啟「轉珠 → 推進」，選「單關周回」、固定子關卡與次數，再按「開始周回」。已 Clear 的關卡也可選；次數預設 5，可選 1／3／5／10／20／50／100。模式、關卡與次數僅存在本次面板／執行中，不保存為下次啟動設定。關卡明確綁定地下城＋子關卡，不輪流打整個地下城的所有難度。詳見 [操作說明](stage-progression.md)。
+- 每場核對新的非空入場 hash、目前選用策略、獨立套隊成功紀錄，以及與該場相符的原生 phase81 通關結算；返回原清單並重新讀到 Clear 後才計一次。既有 Clear、失敗退出、舊場結算、同一入場重播均不能計次。完成指定次數即停止，其他關卡不會被選取，也不把周回次數算成完成整個地下城。
+- 原生返回總清單時只重新開啟綁定地下城的可操作列；不走下一個未 Clear 地下城，也不使用結算頁「再戰」。新增獨立周回選關／地下城動作，沿用既有原生列、捲動、單人路由與按下／放開校驗。Special 已 Clear 列也讀原生有效體力；首通免費、後續恢復收費或折扣改變時重新計算，體力不足即停止，不補體力。BOX、未知視窗、活動關閉、手動輸入／Stop、背景、帳號／隊伍／篩選／策略變更沿用停止規則。
+- 已補 [周回 Session 案例](../tests/stage_special_repeat_tests.inc)、[原生案例](../tests/stage_special_repeat_native_fixtures.inc)、[面板案例](../tests/stage_panel_probe.inc)與 [真實 OrbSession 開場案例](../tests/orb_stage_start_tests.inc)：已 Clear／首通、連續兩場、指定次數、返回上層仍選同一地下城、新套隊與開場收據、過期入場／結算拒絕、每場出售重置、首通免費轉收費及停止條件。**案例已撰寫，尚未執行。**
+- **驗證邊界：** 已完成源碼審查；政策／資料宣告及有界名稱讀取通過 C++ `-fsyntax-only -Wall -Wextra -Werror`，16 個變更的 Objective-C／C++ 與案例檔完成詞法括號核對，案例註冊、文件連結、版本 JSON、手動 workflow 及差異空白已確認。未編譯 iOS、執行套件、派 CI、升版或打包。下一次明確「編譯測試」需跑 Stage Session／原生、OrbSession／Battle／求解器回歸及 iPhoneOS 建置，手動 workflow 至少選 `solver_only=false`、`ui_tests=stage`。手機仍須驗同一已 Clear 關卡連跑、首通免費轉收費、總清單返回、套隊／變身開場重置、出售／Next、計次停止及中斷；舊版本驗證不涵蓋本批。
+
+## 2026-12-01 Special 子關卡清單：選擇起始關卡推進（未編譯）
+
+- 推進面板新增 Special 專用「起始關卡」選單，顯示原生關卡名稱、體力及 Clear／未開放狀態。預設仍自動選第一個未 Clear；也可指定後面的可入場未通關關卡。使用目前儲存並選用的策略，策略只適用後面一關時可直接選該關，不再先被前一關的適用範圍擋住。操作見 [推進說明](stage-progression.md)。
+- 所選範圍只含本地下城、由該關起的原生資料順序；每關讀到新的 Clear 才繼續，不回頭補前面的關卡、不跨地下城。只完成後段時不把整座地下城計為已完成。面板選擇不儲存；換頁／換帳號／隊伍／篩選／關卡順序後必須重選，已 Clear、未開放、體力不足或下一關策略不適用時停止。
+- 原生指定選關新增獨立動作，沿用實際列、捲動及按下／放開校驗；一般推進仍要求第一個未 Clear。IDA 重查日服 23.6.1／107553 的 `0x1002A273C` 與 `0x1002A0994`：可選列為反向顯示清單，action `9626 + index` 讀取 `impl+43072` 的關卡 ID。名稱依 `0x1002A1EB0` → `0x10023DF24`／`0x10023D8AC`，使用 floor 記錄 +0 的共用字串 offset、跳過 `#…#`／`$…$` 前綴；採有界唯讀，名稱讀不到時用序號／ID 顯示。
+- 已補 [Session 案例](../tests/stage_special_selection_tests.inc)、[原生選關案例](../tests/stage_special_selection_native_fixtures.inc)及 [面板案例](../tests/stage_panel_probe.inc)：中途起點、反向列與非連續 ID、套隊收據／Auto、策略限定單關、Clear 延遲／倒退、完成後段、過期選單、名稱回退、體力／活動到期及手動 Stop。**案例尚未執行。**
+- **靜態核對：** Stage 資料宣告、選關政策及有界名稱讀取以 C++ `-fsyntax-only -Wall -Wextra -Werror` 檢查；13 個修改的 Objective-C／C++ 與案例檔完成詞法括號核對。已確認案例註冊、文件連結、差異空白及原始執行檔 SHA-256，既有 114 個 Stage guard 全數吻合。Foundation／UIKit／完整 Objective-C++ 未編譯，以上不是執行測試或手機成功證據。
+- **待驗證：** 下一次明確「編譯測試」需跑 Stage Session／原生、既有 Orb／Battle／求解器回歸與 iPhoneOS 編譯；有面板改動，手動 workflow 至少選 `solver_only=false`、`ui_tests=stage`。手機須驗 Special 實際名稱與選關、助人→挑戰→套隊／Auto→結算→新 Clear→下一關，以及後段完成不回頭。此批未升版、未派 CI、未編譯／執行套件或打包，既有版本的 CI 結果不涵蓋本批。
+
 ## 2026-11-30 0.5.75：珊瑚 B8 武裝無效確認、B15 面板六色四連補搜（待手動 workflow）
 
 - **B8 不是求路失敗。** `7801-1` 的 0.5.74 手機紀錄停在 `parts / target-and-recover`、Auto 第 21 回合的 `turnWaiting`：已放手，固定攻略在下一個穩定盤面讀了敵人，卻沒有讀武裝無效剩餘回合。這份 log 無法分辨當時是已解除、仍有殘留，還是敵人再次施加。

@@ -56,6 +56,35 @@ static void StageBattleStartTests() {
             "Special fixed-team strategy requires its actual native member sources");
         [session queueStop:@"end Special fixed"];
     }
+    {
+        // Re-enter the same dungeon/subfloor through the real Special bridge.
+        // A fresh entry resets opening receipts even when native pointers and
+        // the selected strategy are unchanged.
+        engine=[FakeOrbEngine new]; session=[[PHOrbSession alloc] initWithEngine:engine];
+        engine->live.identity.entryMode=1;
+        NSDictionary *light=PHStageGuideProfile(NO);
+        const uint32_t skillIDs[]={56814,38610,56842,654,56827,56827};
+        for (unsigned slot=0;slot<6;++slot) {
+            engine->live.automation.members[slot].number=[light[@"team"][slot] unsignedIntValue];
+            engine->chosenSource[slot]=PHOrbSkillBody; engine->chosenSkill[slot]=skillIDs[slot];
+        }
+        engine->stageEvolvedSkill[2]=56846;
+        const PHOrbSnapshot initial=engine->live;
+        for (unsigned run=0;run<2;++run) {
+            engine->live=initial; engine->live.identity.entryHash[0]=uint8_t(run+1); engine->chosenSkill[2]=56842;
+            state=engine->live;
+            Check([session startStageBattle:&state frame:frame selectedProfile:light reason:&reason] &&
+                ![[session snapshot][@"opening"][@"completed"] unsignedIntValue],
+                "a new Special entry in the same subfloor begins with no prior opening receipt");
+            now=NSProcessInfo.processInfo.systemUptime;
+            for (unsigned tick=0;tick<200 && [session stageAutomatic] &&
+                ![[session snapshot][@"opening"][@"completed"] unsignedIntValue];++tick) Tick(session,engine,frame);
+            Check(engine->skillOrder.size()==run+1 && engine->skillOrder.back()==2 &&
+                [[session snapshot][@"opening"][@"completed"] unsignedIntValue]==1 && !engine->stages,
+                "each independent Special run performs and confirms its own opening exactly once");
+            [session queueStop:@"between repeat entries"];
+        }
+    }
 
     // The ordinary automation read has no dedicated assist-void evidence.
     // Use the same full-plan fixture as ordinary Auto and require the bridge

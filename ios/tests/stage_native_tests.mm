@@ -133,6 +133,8 @@ static PHStageState ReadPage(id<PHStageEngine> engine) {
     Check([engine read:&s frame:Frame() reason:&reason],"native fixture is readable"); return s;
 }
 #include "stage_parent_native_fixtures.inc"
+#include "stage_special_selection_native_fixtures.inc"
+#include "stage_special_repeat_native_fixtures.inc"
 #include "stage_entry_native_fixtures.inc"
 #include "stage_clear_tips_native_fixtures.inc"
 #include "stage_sale_native_fixtures.inc"
@@ -263,6 +265,8 @@ int main() { @autoreleasepool {
     Seed(); engine=PHCreateStageEngine(); Put<uint8_t>(Header+PHStageTextGuards[0].rva,0);
     Check(![engine read:&bad frame:Frame() reason:&reason] && !writes,"independent navigation fingerprint mismatch blocks feature");
     StageParentNativeCases();
+    StageSpecialSelectionNativeCases();
+    StageSpecialRepeatNativeCases();
     StageEntryNativeCases();
     StageClearTipsNativeCases();
     StageSaleNativeCases();

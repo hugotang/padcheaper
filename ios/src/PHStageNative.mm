@@ -181,6 +181,29 @@ bool SpecialListedParent(const PHStageState &state, uintptr_t parent) {
     return PHReadMemory(state.impl+10190+2u*first,ids.data(),sizeof(uint16_t)*count) &&
         std::count(ids.begin(),ids.begin()+count,state.dungeon) == 1;
 }
+void FloorName(uintptr_t save, uintptr_t floor, char (&out)[128]) {
+    // 0x1002A1EB0 -> 0x10023DF24: floor+0 is the offset into the shared
+    // string table. 0x10023D8AC skips optional #...# and $...$ prefixes.
+    // A missing/long/invalid label falls back to the canonical ordinal in UI.
+    out[0]=0;
+    uint32_t offset=0; uintptr_t strings=0, text=0;
+    if (!Read(floor,offset) || offset >= 0x1000000 || !Read(save+PHStageStringsOffset,strings) ||
+        !Range(strings,24) || !Read(strings+16,text) || !text || text > UINTPTR_MAX-offset-256) return;
+    char bytes[256]{};
+    for (unsigned i=0;i<sizeof(bytes);++i) {
+        if (!Read(text+offset+i,bytes[i])) return;
+        if (bytes[i]) continue;
+        const char *label=bytes;
+        for (char prefix : {'#','$'}) if (*label == prefix) {
+            const char *end=std::strchr(label+1,prefix);
+            if (!end) return;
+            label=end+1;
+        }
+        const size_t length=std::strlen(label);
+        if (length && length < sizeof(out)) std::memcpy(out,label,length+1);
+        return;
+    }
+}
 bool Floors(PHStageState &s, bool availableList) {
     uintptr_t save = s.frame.header + PHSaveRVA, parent = Parent(save,s.dungeon);
     uint16_t first = 0, availableCount = 0; uint8_t kind = 0;
@@ -220,12 +243,13 @@ bool Floors(PHStageState &s, bool availableList) {
         uintptr_t p = save+PHStageFloorsOffset+220u*(first+i);
         if (!Range(p,220) || !Read(p+18,f.id) || !f.id || !Read(p+22,playable) ||
             !PHReadClearRecord(save,s.dungeon,f.id,f.cleared)) return false;
+        if (s.category == PHStageSpecialCategory && s.menu == 30) FloorName(save,p,f.name);
         for (unsigned k = 0; k < i; ++k) if (f.id == s.floors[k].id) return false;
         f.playable = playable != 0; f.stamina = -1;
         for (unsigned j = 0; j < availableCount; ++j) if (available[j] == f.id) {
             f.available = true; f.action = uint16_t(9626+j);
         }
-        if ((f.available && f.playable && !f.cleared) || (s.menu == 77 && f.id == s.floor)) {
+        if ((f.available && f.playable && (!f.cleared || s.category == PHStageSpecialCategory)) || (s.menu == 77 && f.id == s.floor)) {
             // Native effective cost accounts for first-clear zero stamina and
             // current event discounts. It cannot submit an entry or refill.
             if (!costInputsChecked && !StaminaInputs(s.frame.header,s.dungeon)) return false;
@@ -614,7 +638,10 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
             _x < rect[0]+8 || _x > rect[0]+rect[2]-8 || _y < rect[1]+8 || _y > rect[1]+rect[3]-8) return NO;
     }
     if (_action == PHStageSelectFloor && PHStageNextFloor(final) != _actionFloor) return NO;
+    if (_action == PHStageSelectChosenFloor && !PHStageChosenFloorAvailable(final,_actionFloor)) return NO;
+    if (_action == PHStageRepeatFloor && !PHStageChosenFloorAvailable(final,_actionFloor,true)) return NO;
     if (_action == PHStageSelectDungeon && PHStageNextDungeon(final) != _actionFloor) return NO;
+    if (_action == PHStageRepeatDungeon && !PHStageRepeatDungeonAvailable(final,_actionFloor)) return NO;
     if (_action == PHStageReturnDungeons) {
         int16_t rect[4]{}; uint16_t flags=0;
         if (!PHStageFloorPage(final) || PHStageNextFloor(final) != 0 ||
@@ -719,8 +746,9 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     uint16_t button = 0;
     _buttonID=0; _buttonPart=0;
     _action=action; _actionFloor=floor;
-    if (action == PHStageSelectFloor) {
-        if (!PHStageFloorPage(s) || PHStageNextFloor(s) != floor) return PHStageActionRejected;
+    if (action == PHStageSelectFloor || action == PHStageSelectChosenFloor || action == PHStageRepeatFloor) {
+        if (action != PHStageSelectFloor ? !PHStageChosenFloorAvailable(s,floor,action == PHStageRepeatFloor) :
+            (!PHStageFloorPage(s) || PHStageNextFloor(s) != floor)) return PHStageActionRejected;
         for (unsigned i=0;i<s.floorCount;++i) if (s.floors[i].id == floor) {
             const auto &f=s.floors[i];
             if (f.stamina < 0 || f.stamina > s.stamina || f.stamina > s.maxStamina) {
@@ -728,8 +756,9 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
             }
             button=f.action;
         }
-    } else if (action == PHStageSelectDungeon) {
-        if (!PHStageDungeonPage(s) || PHStageNextDungeon(s) != floor) return PHStageActionRejected;
+    } else if (action == PHStageSelectDungeon || action == PHStageRepeatDungeon) {
+        if (action == PHStageRepeatDungeon ? !PHStageRepeatDungeonAvailable(s,floor) :
+            (!PHStageDungeonPage(s) || PHStageNextDungeon(s) != floor)) return PHStageActionRejected;
         for (unsigned i=0;i<s.dungeonCount;++i) if (s.dungeons[i].id == floor) button=s.dungeons[i].action;
         if (!button) return PHStageActionRejected;
     } else if (action == PHStageReturnDungeons) {
@@ -867,7 +896,7 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         uintptr_t vtable=0;
         if (reason) *reason=[NSString stringWithFormat:@"原生按鈕 %u 的類型不符",unsigned(button)];
         if (!Read(part,vtable) || (vtable != s.frame.header+PHStageButtonVtableRVA &&
-            !(action == PHStageSelectDungeon && vtable == s.frame.header+PHStageDungeonButtonVtableRVA) &&
+            !((action == PHStageSelectDungeon || action == PHStageRepeatDungeon) && vtable == s.frame.header+PHStageDungeonButtonVtableRVA) &&
             !(action == PHStageSelectHelper && vtable == s.frame.header+PHStageFriendButtonVtableRVA))) return PHStageActionRejected;
         int16_t rect[4]{};
         auto rectangle=Calls(s.frame.header).rectangle;
@@ -919,7 +948,16 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     if (_action == PHStageSelectFloor && live.floorsKnown && PHStageNextFloor(live) != _actionFloor) {
         _releasePending=false; return NO;
     }
+    if (_action == PHStageSelectChosenFloor && !PHStageChosenFloorAvailable(live,_actionFloor)) {
+        _releasePending=false; return NO;
+    }
+    if (_action == PHStageRepeatFloor && !PHStageChosenFloorAvailable(live,_actionFloor,true)) {
+        _releasePending=false; return NO;
+    }
     if (_action == PHStageSelectDungeon && PHStageNextDungeon(live) != _actionFloor) {
+        _releasePending=false; return NO;
+    }
+    if (_action == PHStageRepeatDungeon && !PHStageRepeatDungeonAvailable(live,_actionFloor)) {
         _releasePending=false; return NO;
     }
     return [self stage:NO down:PHStageHoldAction(_action) frame:frame reason:reason];

@@ -88,7 +88,7 @@
             [[s snapshot][@"dungeonTarget"] intValue]==800,"parent list skips clear dungeons in canonical native order");
         Tick(s,f,1.6); Check(f->actions.size()==1,"pending parent selection is never resent");
         f->page.menu=f->page.requestedMenu=30; f->page.dungeon=800; f->page.floorCount=1;
-        f->page.floors[0]={3,9626,false,true,true,10}; Tick(s,f,1.9);
+        f->page.floors[0]={3,9626,false,true,true,10,{}}; Tick(s,f,1.9);
         f->battle.identity.dungeon=800; Enter(s,f,2.3);
         Check(f->starts==1,"selected parent flows through floor, helper and battle binding");
         f->battle.phase=28; Tick(s,f,5); f->page.scene=f->page.requestedScene=0;
@@ -125,7 +125,7 @@
     for (unsigned pass=0;pass<2;++pass) {
         const double t=2+10*pass; const uint16_t dungeon=uint16_t(800+100*pass);
         f->page.menu=f->page.requestedMenu=30; f->page.dungeon=dungeon; f->page.floor=0;
-        f->page.floorCount=1; f->page.floors[0]={3,9626,false,true,true,10}; Tick(s,f,t);
+        f->page.floorCount=1; f->page.floors[0]={3,9626,false,true,true,10,{}}; Tick(s,f,t);
         f->page.menu=f->page.requestedMenu=40; f->page.floor=3; Tick(s,f,t+1);
         f->page.menu=f->page.requestedMenu=77; Tick(s,f,t+2);
         f->page.scene=f->page.requestedScene=1; f->battle.phase=2;
