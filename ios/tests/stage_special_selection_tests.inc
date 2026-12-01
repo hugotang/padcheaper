@@ -115,11 +115,17 @@ for (bool scoped : {false,true}) {
     f->page.scene=f->page.requestedScene=0; f->page.phase=81; f->page.result=40;
     f->page.resultDungeon=700; f->page.resultFloor=9;
     std::memcpy(f->page.resultEntryHash,f->battle.identity.entryHash,32); Tick(s,f,6);
-    f->page.phase=18; f->page.menu=f->page.requestedMenu=30; f->page.floors[2].cleared=true; Tick(s,f,7);
+    // Keep the native result visible through the existing one-second settle
+    // delay before expecting its Next gesture and returning to the list.
+    Tick(s,f,7.2);
+    Check(f->actions.size()==4 && f->actions.back()==PHStageResult,
+        "the selected tail acknowledges settled results before the list returns");
+    f->page.phase=18; f->page.menu=f->page.requestedMenu=30; f->page.floors[2].cleared=true; Tick(s,f,8);
     Check(!s.active && [[s snapshot][@"phase"] isEqual:@"complete"] && [[s snapshot][@"completed"] intValue]==1 &&
         ![[s snapshot][@"completedDungeons"] intValue] && f->actions.size()==4 &&
         !f->page.floors[0].cleared && !f->page.floors[1].cleared,
         "finishing the selected tail neither enters earlier floors nor claims the entire dungeon is Clear");
-    [s start:Frame() time:8]; Tick(s,f,8.3);
+    [s start:Frame() time:9]; Tick(s,f,9.3);
     Check(!s.active && f->actions.size()==4,"an ordinary subsequent start does not retain the prior panel selection");
 }
+std::printf("Special selection session cases exercised: canonical suffix, fresh receipts, stale choices, scope and completion\n");

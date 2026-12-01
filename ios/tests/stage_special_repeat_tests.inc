@@ -162,3 +162,4 @@ for (unsigned scenario=0;scenario<8;++scenario) {
     Check(f->actions.back()==PHStageSelectFloor && f->actionFloors.back()==7 && ![[s snapshot][@"repeatCount"] intValue],
         "a later ordinary Start forgets the prior repeat mode, target and count"); [s stop:@"done"];
 }
+std::printf("Special repeat session cases exercised: independent entries, finite count, parent return, sale, stale receipts and stops\n");

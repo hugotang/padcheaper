@@ -67,4 +67,5 @@ static void StageSpecialRepeatNativeCases() {
         Check(![engine continueInput:Frame() reason:&reason] && writes==2,
             "expiry, disabled or redirected parent, changed row and transform-time deck changes revoke release");
     }
+    std::printf("Special repeat native cases exercised: cleared floor, paid stamina, exact parent and release revalidation\n");
 }

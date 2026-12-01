@@ -2,6 +2,7 @@
 
 ## 2026-12-01 0.5.76：Special 選關／周回，已授權編譯測試
 
+- [CI #224](https://github.com/hugotang/padcheaper/actions/runs/46588976626) attempt 1（`749ee3f8d7f7375c71245e8211efe28e2689b248`）在 Stage Session 測試的兩個斷言失敗：指定尾關案例只觀察結算 t=6，t=7 已切回清單，卻預期完成原本需等待一秒的 Next 點擊。修正案例為 t=7.2 仍在結算、明確確認 `PHStageResult`，再於 t=8 返回清單；後續 Start 時間同步順延。保留原斷言與產品等待／收據條件，沒有放寬保護。該輪未執行之後的原生／求解器／iOS／UI 步驟，失敗 log 已保存；修正後提交另開新 run。
 - 使用者本次明確要求「編譯測試」。將下方兩批 Special 改動升為 `0.5.76-orbs`，手動 workflow 選 `runner=macos-26`、`solver_only=false`、`ui_tests=stage`，驗證完整非 UI 回歸、sanitizer、iPhoneOS 建置與簽章及 Stage 面板。此項寫入時尚未派送新 CI；下方「未編譯」條目保留實作當時紀錄，完成後另補本版收據。
 - 已確認既有 [CI #223](https://github.com/hugotang/padcheaper/actions/runs/46423545371) attempt 1 在 `e9cad39d229c01ce7a16d95e4cde0d79298d3da2` 通過，僅涵蓋 0.5.75 及此前來源，不涵蓋本次未提交改動，也不代表已交付 0.5.75。新版將依自己的提交與 CI 結果驗證。
 - 發佈說明與手機待驗流程見 [0.5.76](release-0.5.76.md)。既有 `E:\ipa` 交付保持原樣，新版通過全部選定步驟後再建立獨立交付。
