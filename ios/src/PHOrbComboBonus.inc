@@ -11,7 +11,7 @@ bool CheckComboBonusCode(uintptr_t header) {
     return true;
 }
 bool CollectComboBonus(const PHOrbSnapshot &state, uint32_t key1, uint32_t key2, PHOrbComboBonusState &out,
-    unsigned additionalProviders = 0) {
+    unsigned additionalProviders = 0, const uintptr_t *capturedProfiles = nullptr, unsigned profilesKnown = 0) {
     std::memset(&out,0,sizeof(out));
     if (state.multiplayer.kind != PHOrbMultiplayerNone || !CheckComboBonusCode(state.identity.header)) return false;
     const uintptr_t impl = state.identity.impl;
@@ -133,7 +133,11 @@ bool CollectComboBonus(const PHOrbSnapshot &state, uint32_t key1, uint32_t key2,
             !PHReadPointer(address + PHBattleCardParamOffset,&actual) || actual != parameter ||
             !ObservationAttributes(address,parameter,colors)) continue;
         out.attackColors |= colors;
-        if (!awakenings || !PHReadPointer(address + PHOrbObservationProfileOffset,&profile)) continue;
+        if (!awakenings) continue;
+        if (capturedProfiles) {
+            if (!(profilesKnown & (1u << slot))) continue;
+            profile = capturedProfiles[slot];
+        } else if (!PHReadPointer(address + PHOrbObservationProfileOffset,&profile)) continue;
         for (unsigned k = 0; k < 13; ++k) {
             if (!(needed & (1u << k))) continue;
             unsigned count = 0;

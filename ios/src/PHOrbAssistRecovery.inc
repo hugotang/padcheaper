@@ -20,6 +20,7 @@ bool CheckUnmatchableRecoveryCode(uintptr_t header) {
 }
 
 #include "PHOrbAssistLeader.inc"
+#include "PHOrbHealingNative.inc"
 
 bool CollectAssistRecovery(const PHOrbSnapshot &state, uint32_t key1, uint32_t key2,
     PHOrbAssistRecoveryState &out, bool unmatchable = false) {
@@ -42,6 +43,15 @@ bool CollectAssistRecovery(const PHOrbSnapshot &state, uint32_t key1, uint32_t k
     }
     const auto weight = unmatchable ? ObservationTPAWeight : ObservationLWeight;
     out.turns = uint16_t(turns); out.fresh = (duration & 0x400u) != 0; out.dungeonFlags = rules.flags;
+    uintptr_t parameters[6]{}, profiles[6]{};
+    unsigned profilesKnown=0;
+    // One profile pointer per member/pass, shared by leader providers, heart
+    // and output awakenings, and latents. Reading it inside each consumer can
+    // absorb a mid-capture mutation and make both collections look identical.
+    for (unsigned slot=0;slot<6;++slot)
+        if (PHReadPointer(impl+PHBattleMemberOffset+slot*PHBattleMemberStride+PHOrbObservationProfileOffset,&profiles[slot]))
+            profilesKnown|=1u<<slot;
+    unsigned heartCounts[6]{}, teamRCVCounts[6]{};
     uint8_t dynamic[24]{};
     const bool grantsKnown = PHReadMemory(impl + PHOrbObservationAwakeningGrantsOffset, dynamic, sizeof(dynamic));
     bool dynamicL = false;
@@ -49,11 +59,15 @@ bool CollectAssistRecovery(const PHOrbSnapshot &state, uint32_t key1, uint32_t k
         for (unsigned i = 0; i < 6; ++i) dynamicL |= weight(dynamic[group * 12 + 4 + i]) != 0;
     if (!unmatchable) {
         out.turnEndTickKnown = true; // The policy guards include 0x100607898.
-        out.heartFourKnown = turns && grantsKnown;
-        for (unsigned group = 0; turns && grantsKnown && group < 2; ++group)
+        out.heartFourKnown = grantsKnown;
+        out.attackAwakeningsKnown=grantsKnown;
+        for (unsigned group = 0; grantsKnown && group < 2; ++group)
             for (unsigned i = 0; i < 6; ++i)
-                if (dynamic[group * 12 + 4 + i] == 29 || dynamic[group * 12 + 4 + i] == 104) out.heartFourKnown = false;
-        if (turns) CollectAssistLeaderGoals(state,key1,key2,out);
+                if (dynamic[group * 12 + 4 + i]) {
+                    out.attackAwakeningsKnown=false;
+                    if (dynamic[group * 12 + 4 + i] == 29 || dynamic[group * 12 + 4 + i] == 104) out.heartFourKnown=false;
+                }
+        CollectAssistLeaderGoals(state,key1,key2,out,profiles,profilesKnown);
     }
     for (unsigned slot = 0; slot < 6; ++slot) {
         const auto &member = state.automation.members[slot];
@@ -71,19 +85,20 @@ bool CollectAssistRecovery(const PHOrbSnapshot &state, uint32_t key1, uint32_t k
         if (state.automation.playerEffects & PHOrbPlayerAwokenBind) block |= PHOrbLAwokenBind;
         if (PHBattleDungeonDisables(&rules, PHBattleDungeonAwakeningsDisabled)) block |= PHOrbLAwakeningsDisabled;
         if (PHBattleDungeonDisables(&rules, PHBattleDungeonLatentsDisabled)) block |= PHOrbLLatentsDisabled;
-        uintptr_t parameter = 0, actual = 0, profile = 0; uint32_t id = 0;
+        uintptr_t parameter = 0, actual = 0; const uintptr_t profile=profiles[slot]; uint32_t id = 0;
         const bool cardKnown = PHReadU32(address + PHBattleCatalogIDOffset, &id) && ObservationCard(tables, id, parameter) &&
             PHReadPointer(address + PHBattleCardParamOffset, &actual) && actual == parameter;
-        // Healing awakenings and recovery latents must use one profile read
-        // per member/pass. A second read could hide a source change between
-        // the two consumers and make both captures appear equally empty.
-        const bool profileKnown = PHReadPointer(address + PHOrbObservationProfileOffset, &profile);
-        if (!unmatchable && turns && !(block & (PHOrbLBound | PHOrbLAwokenBind | PHOrbLAwakeningsDisabled))) {
-            unsigned hearts = 0;
+        const bool profileKnown = (profilesKnown&(1u<<slot))!=0;
+        if (cardKnown) parameters[slot]=parameter;
+        uint16_t attackShapes[6]{};
+        if (!unmatchable && !(block & (PHOrbLBound | PHOrbLAwokenBind | PHOrbLAwakeningsDisabled))) {
             if (!cardKnown || !profileKnown ||
-                !ObservationAwakenings(address,parameter,profile,tables,member,key1,key2,hearts,
-                    +[](unsigned a){ return a == 29 ? 1u : a == 104 ? 2u : 0u; })) out.heartFourKnown = false;
-            else if (hearts) out.heartFourProviders |= uint8_t(1u << slot);
+                !ObservationAwakenings(address,parameter,profile,tables,member,key1,key2,heartCounts[slot],
+                    +[](unsigned a){ return a == 29 ? 1u : a == 104 ? 2u : 0u; },&teamRCVCounts[slot],
+                    +[](unsigned a){ return unsigned(a==47); },attackShapes)) {
+                out.heartFourKnown=false; out.attackAwakeningsKnown=false;
+            }
+            else if (heartCounts[slot]) out.heartFourProviders |= uint8_t(1u << slot);
         }
         if (!profileKnown || !ObservationLatents(profile, out.latents[slot], unmatchable ? 41 : 48))
             block |= PHOrbLUnknownLatents;
@@ -94,7 +109,15 @@ bool CollectAssistRecovery(const PHOrbSnapshot &state, uint32_t key1, uint32_t k
         else if (dynamicL) block |= PHOrbLDynamicAwakenings;
         else if (!count) block |= PHOrbLNoAwakening;
         else out.awakenings[slot] = uint8_t(count);
-        if (!cardKnown || !ObservationAttributes(address, parameter, out.colors[slot])) block |= PHOrbLUnknownAttributes;
+        if (!cardKnown || !ObservationAttributes(address, parameter, out.colors[slot])) {
+            block |= PHOrbLUnknownAttributes; out.attackAwakeningsKnown=false;
+        }
+        if (!unmatchable) for (unsigned c=0;c<5;++c) {
+            const unsigned fours=out.attackFour[c]+((out.colors[slot]&(1u<<c)) ? attackShapes[0] : 0);
+            const unsigned columns=out.attackColumn[c]+((out.colors[slot]&(1u<<c)) ? attackShapes[c+1] : 0);
+            if (fours>255 || columns>255) out.attackAwakeningsKnown=false;
+            else { out.attackFour[c]=uint8_t(fours); out.attackColumn[c]=uint8_t(columns); }
+        }
         const unsigned definitive = PHOrbLInactive | PHOrbLBound | PHOrbLAwokenBind | PHOrbLAwakeningsDisabled |
             PHOrbLLatentsDisabled | PHOrbLNoLatent | PHOrbLNoAwakening;
         if (block && !(block & definitive)) out.unknownMembers |= 1u << slot;
@@ -103,6 +126,7 @@ bool CollectAssistRecovery(const PHOrbSnapshot &state, uint32_t key1, uint32_t k
             out.perColor[color] += out.awakenings[slot]; out.providers[color] |= 1u << slot;
         }
     }
+    if (!unmatchable) CollectHealingBaseline(state,key1,key2,tables,parameters,heartCounts,teamRCVCounts,out);
     out.valid = true;
     return true;
 }

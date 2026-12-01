@@ -39,6 +39,8 @@ static void CoralB15PanelFourTests() {
         "focused retry cannot certify the historical five-of-six candidate or ignore its displaced thorn");
     PHOrbRoute result{}; std::atomic_bool cancel{false};
     const auto status = PHOrbSolve(board,options,cancel,result);
+    Check(result.sixFourGuidePasses && result.sixFourGuideCandidates,
+        "the original poison/thorn manual panel board enters the bounded six-four guide");
     Check(PHOrbHasSearchCandidate(status,result) && result.count <= options.steps+1 &&
         PHOrbEvaluateRoute(board,result,options,value,damage,contacts) && result.goalsMet == value.goalsMet &&
         result.goalCount == options.goals.count && result.matchedGoals == value.matchedGoals &&

@@ -101,7 +101,7 @@ public:
         for (_active = 0; _active < _contexts.size(); ++_active)
             if (AssistGoalsEqual(_contexts[_active].goals,goals)) return _contexts[_active];
         _contexts.push_back(MakeContext(_board,goals,true,_options.allowPoisonWithHeartFour,
-            _options.diagonal,{},_options.fishCell,0,_options.fixedBoard));
+            _options.diagonal,{},_options.fishCell,0,_options.fixedBoard,_options.healing,_options.attack));
         return _contexts.back();
     }
     Score score(const Cells &cells) {
@@ -672,7 +672,7 @@ bool PHOrbEvaluateMultiFishingBoard(const PHOrbBoard &board, unsigned fishCell,
     if (!MultiFishingBoardValid(board,int(fishCell),options.allowThornFishing) || !PHOrbGoalsValid(&options.goals) ||
         !TimedFishingActivitySupported(options.activity) || (!FixedBoardValid(board,options.fixedBoard) || options.fixedBoard.unmatchableRecoveryColors)) return false;
     try {
-        auto context = MakeContext(board,options.goals,false,options.allowPoisonWithHeartFour,options.diagonal,{},int(fishCell),0,options.fixedBoard);
+        auto context = MakeContext(board,options.goals,false,options.allowPoisonWithHeartFour,options.diagonal,{},int(fishCell),0,options.fixedBoard,options.healing,options.attack);
         Cells cells{}; std::copy(board.types,board.types + board.width * board.height,cells.begin());
         result = MultiFishingScore(cells,context,fishCell,board.spinnerColors).result;
         return true;

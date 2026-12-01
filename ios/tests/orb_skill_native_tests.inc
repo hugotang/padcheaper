@@ -510,6 +510,39 @@ static void SkillNativeTests() {
         Check(result==(scenario==4 ? PHOrbSkillRejected : PHOrbSkillUnavailable) && deficit==(scenario==0 ? 1u : scenario==2 ? 2u : 0u) &&
             !skillStartCalls && !writes,"typed charge deficit comes only from a native refusal for the exact body, never the refusal text");
     }
+    for (unsigned scenario=0;scenario<7;++scenario) {
+        SkillFixture(); engine=[FixtureSkillEngine new]; skillAvailable=false;
+        const uintptr_t member=Impl+PHBattleMemberOffset+PHBattleMemberStride;
+        Put<uint16_t>(member+1438,300); Put<uint16_t>(member+PHBattleAssistIDOffset,300);
+        Protected(member+472,172,0x6a875a8b);
+        const unsigned charge=scenario==1 || scenario==4 ? 2 : 1;
+        Protected(member+PHBattleChargeOffset,charge,0x6a875a8b);
+        Put<uint32_t>(member+PHBattleChargeShadowOffset,charge^0x68fb65ceu);
+        readinessFixture={67077,66859,2,17};
+        Check([engine readAutomation:&state frame:Frame() reason:&reason] && state.automation.members[1].assistCatalogID,
+            "equipped but uncharged assist remains present in the native body-deficit fixture");
+        NSUInteger deficit=99;
+        const PHOrbSkillRequest request={scenario==5 ? PHOrbSkillAutomatic : scenario==6 ? PHOrbSkillAssist : PHOrbSkillBody,
+            scenario>=3 ? 0u : scenario==2 ? 67078u : 67077u};
+        Check([engine useSkill:1 request:request expected:&state frame:Frame() bodyChargeDeficit:&deficit reason:&reason]==PHOrbSkillUnavailable &&
+            deficit==(scenario==0 || scenario==3 ? 1u : 0u) && !skillStartCalls && !writes,
+            "body deficit accepts current-body or exact-ID rules with an uncharged assist, never full CD, wrong ID or other sources");
+    }
+    for (unsigned turns:{2u,4u}) {
+        SkillFixture(); engine=[FixtureSkillEngine new];
+        Put<uint16_t>(Impl+PHOrbUnmatchableDurationOffset,3);
+        Protected(Impl+PHOrbUnmatchableColorsOffset,50,0x6a875a8b);
+        Check([engine readAutomation:&state frame:Frame() reason:&reason] && state.unmatchableKnown &&
+            state.unmatchableTurns==3 && state.board.unmatchableColors==50,
+            "pending native skill captures the current unmatchable duration and colors");
+        Put<uint16_t>(Impl+PHOrbUnmatchableDurationOffset,uint16_t(turns));
+        PHOrbSnapshot changed{};
+        Check([engine readAutomation:&changed frame:Frame() reason:&reason] && changed.unmatchableTurns==turns &&
+            changed.board.unmatchableColors==state.board.unmatchableColors && !PHOrbSameAutomation(&state,&changed) &&
+            [engine useSkill:1 expected:&state frame:Frame() reason:&reason]==PHOrbSkillRejected &&
+            !canUseCalls && !readinessCalls && !skillStartCalls && !writes,
+            "changed duration with identical blocked colors invalidates native skill evidence before any getter or activation");
+    }
     for (int cooldown : {5, 6}) {
         SkillFixture(); engine = [FixtureSkillEngine new]; skillAvailable = false;
         const uintptr_t member = Impl + PHBattleMemberOffset + 2 * PHBattleMemberStride;

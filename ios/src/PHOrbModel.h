@@ -1,5 +1,6 @@
 #pragma once
 #include "PHBattleModel.h"
+#include "PHOrbHealing.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -52,6 +53,9 @@ typedef struct {
     uint8_t heartMatches; // Valid first-removal heart groups, excluding cascades.
     bool goalsMet, hazardsSafe;
     uint8_t mortalPoisonErased; // Subset of poisonErased; maxima are independent across spinner phases.
+    uint32_t healingEstimate, healingProgress, healingTarget; // First wave preference; never safety/goal evidence.
+    uint32_t attackShapeValue; // Effective-awakening heuristic, never native damage.
+    bool minimalRoute, attackPreference;
 } PHOrbEvaluation;
 
 // Top row first. Coordinates belong to cells; tokens and orb data move.
@@ -263,6 +267,9 @@ typedef struct {
     PHOrbGoalSet leaderGoals;
     uint8_t heartFourProviders;
     bool leaderGoalsKnown, heartFourKnown, turnEndTickKnown;
+    PHOrbHealingState healing;
+    uint8_t attackFour[5], attackColumn[5];
+    bool attackAwakeningsKnown;
 } PHOrbAssistRecoveryState;
 
 // Current enemy countermeasures, captured again for this action. This is not
@@ -388,7 +395,7 @@ typedef struct {
     PHOrbBattleObservation observation;
     PHOrbAssistRecoveryState assistRecovery;
     // Same provider layout; awakenings are effective TPA (27/96), latents 41.
-    // Used only by explicitly opted-in single-player fixed-board recovery.
+    // Used by fresh single-player common/fixed-board recovery proofs.
     PHOrbAssistRecoveryState unmatchableRecovery;
     PHOrbEnemyComboState enemyCombo;
     PHOrbFixedPlanState fixedPlan;
@@ -399,6 +406,7 @@ typedef struct {
     uint8_t orbMotion[PHOrbMaxCells];
     bool orbMotionKnown;
     bool verifyFixedRelease;
+    bool verifyTeamRelease; // Completed solo route; cleanup must clear this gate.
 } PHOrbSnapshot;
 
 enum { PHOrbRouteMaxFishingExchanges = 6 };

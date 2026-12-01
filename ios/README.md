@@ -2,6 +2,8 @@
 
 來源版本與功能描述以 [release.json](release.json) 為準；各版變更、驗證與交付紀錄見 [CHANGELOG](CHANGELOG.md)，待驗證的改動見 [開發紀錄](docs/development.md)。
 
+候選 **0.5.78-orbs**：共用隊伍條件、不可消四連回復、首批回血估值與 B15 搜尋改善；本機可攜測試已通過，完整非 UI CI／iPhoneOS 建置待執行，尚未交付。七點改善的本版範圍見 [版本說明](docs/release-0.5.78.md)。
+
 目前交付 **0.5.77-orbs**：共用武裝回復回合依雙隊長條件選 L，受傷時安排心四或一般心連消。[CI #228](https://github.com/hugotang/padcheaper/actions/runs/46616843121) 完整非 UI／sanitizer、iPhoneOS／簽章、瀏覽器及四輪 GUI 通過；手機待驗。見 [版本說明](docs/release-0.5.77.md)及 [收據](research/verification-0.5.77.json)。
 
 前次交付 **0.5.76-orbs**：Special 子關卡清單可選推進起點，或選固定關卡與有限次數周回。[CI #226](https://github.com/hugotang/padcheaper/actions/runs/46593862986) 完整非 UI、sanitizer、iPhoneOS 編譯／簽章及 Stage 專項 UI 通過；瀏覽器／完整 GUI 矩陣略過，手機待驗。操作及驗證範圍見 [版本說明](docs/release-0.5.76.md)及 [收據](research/verification-0.5.76.json)。

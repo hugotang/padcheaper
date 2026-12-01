@@ -888,8 +888,13 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     }
     if (!available) {
         const auto &observed = checked.automation.members[slot];
-        if (deficit && known && request.source == PHOrbSkillBody && request.skill &&
-            readiness.baseSkill == int32_t(request.skill) && !observed.assistCatalogID && !readiness.assistSkill &&
+        // A below-body-CD member may still have an equipped, uncharged
+        // assist. Body rules with skill==0 bind the current native body above,
+        // just like ordinary activation; automatic/assist sources do not gain
+        // a body deficit. Callers retain their fallback eligibility rules.
+        if (deficit && known && request.source == PHOrbSkillBody && !chosenAssist &&
+            readiness.baseSkill > 0 && readiness.baseSkill < 0x20000 &&
+            (!request.skill || readiness.baseSkill == int32_t(request.skill)) &&
             observed.charge < readiness.baseCooldown) *deficit = NSUInteger(readiness.baseCooldown - observed.charge);
         NSString *cause = !known ? @"遊戲判定技能不可用，冷卻明細未取得" :
             !readiness.baseSkill || !readiness.totalCooldown ? @"未取得可使用的本體技能" :
@@ -1056,12 +1061,13 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     // Revalidate the policy evidence after coordinate conversion, at the
     // last boundary before input. Cleanup releases remain possible on failure.
     if ((down && (expected->assistRecovery.valid || expected->unmatchableRecovery.valid || expected->enemyCombo.valid || expected->fixedPlan.valid)) ||
-        (!down && (expected->enemyCombo.avoidAttributeColors || expected->verifyFixedRelease))) {
+        (!down && (expected->enemyCombo.avoidAttributeColors || expected->verifyFixedRelease || expected->verifyTeamRelease))) {
         PHOrbSnapshot final{};
         NSString *finalReason = nil;
         const bool eight = multiplayer && _eightAuto && expected->eight.valid && PHOrbSameEightMatch(&_eightMatch,expected);
         const BOOL readFinal = (!multiplayer || eight) && [self readAutomation:&final frame:frame reason:&finalReason];
         if (!readFinal || (expected->verifyFixedRelease && (!expected->fixedPlan.valid || multiplayer)) ||
+            (expected->verifyTeamRelease && (multiplayer || (!expected->assistRecovery.valid && !expected->unmatchableRecovery.valid))) ||
             !PHOrbSameTurn(&live, &final) || final.phase != 2 || final.dragged != live.dragged ||
             final.moves != live.moves || !PHOrbSamePlanBoard(&live.board, &final.board) ||
             !final.ordinary || final.boardTransition || !PHOrbSameLeaders(&live, &final) ||

@@ -8,7 +8,7 @@
 // ceiling. It never retries, starts a gesture, or alters any native clock.
 static inline unsigned PHOrbAttackQualityBudget(bool solo, bool recovery, bool cancelled,
     const PHOrbSolveOptions &options, PHOrbSolveStatus status, const PHOrbRoute &route, uint64_t elapsedMS) {
-    if (!solo || recovery || cancelled || options.fixedBoard.mode != PHOrbFixedBoardMode::FourAttack ||
+    if (!solo || recovery || cancelled || options.healing.target || options.fixedBoard.mode != PHOrbFixedBoardMode::FourAttack ||
         status != PHOrbSolveStatus::Solved || !PHOrbHasSearchCandidate(status,route) ||
         !route.goalsMet || !route.hazardsSafe || route.fishing || elapsedMS >= PHOrbSoloRetryMilliseconds) return 0;
     return std::min(options.milliseconds,unsigned(PHOrbSoloRetryMilliseconds-elapsedMS));

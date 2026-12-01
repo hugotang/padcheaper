@@ -1,0 +1,195 @@
+// Bounded equal-colour swap: these cases exercise planning and receipts,
+// independently of finding a difficult path. No guest code is executed.
+static void CommonTeamBoard(FixedTestEngine *e, bool blocked) {
+    const uint8_t cells[]={1,1,1,1,2,3, 4,4,4,4,3,2, 5,5,5,5,2,3,
+        2,3,2,3,2,3, 0,0,0,0,3,2};
+    auto &s=e->live; auto &b=s.board;
+    std::copy(std::begin(cells),std::end(cells),b.types);
+    b.fixedStart=25; b.tapeMask=((UINT64_C(1)<<30)-1)&~(UINT64_C(3)<<24);
+    for (unsigned i=0;i<30;++i) b.flags[i]=(b.tapeMask&(UINT64_C(1)<<i)) ? PHOrbFlagTape : 0;
+    b.unmatchableColors=blocked ? 50 : 0; s.unmatchableTurns=blocked ? 3 : 0;
+    s.automation.hp=500;
+    auto &a=s.assistRecovery; a={};
+    a.valid=a.leaderGoalsKnown=a.heartFourKnown=a.attackAwakeningsKnown=true;
+    a.leaderSignature=77; a.heartFourProviders=2; a.attackFour[0]=2; a.attackColumn[1]=1;
+    a.leaderGoals.count=2; a.leaderGoals.items[0]={PHOrbGoalMatch,1,1,3};
+    a.leaderGoals.items[1]={PHOrbGoalMatch,2,1,3};
+    a.healing={100,150,88,true};
+    auto &r=s.unmatchableRecovery; r={}; r.valid=true; r.turns=s.unmatchableTurns;
+    r.providers[0]=1; r.perColor[0]=3; r.colors[0]=3; r.awakenings[0]=3; r.latents[0]=1;
+    r.numbers[0]=s.automation.members[0].number;
+}
+static NSMutableDictionary *CommonRescueRule() {
+    auto r=[PHOrbDefaultSkillRule() mutableCopy];
+    // Existing templates commonly leave skill=0: use the current body skill.
+    r[@"required"]=@YES; r[@"source"]=@"body"; r[@"skill"]=@0;
+    r[@"obstacle"]=@"unmatchable"; r[@"unmatchableColors"]=@63;
+    r[@"intervalMode"]=@"accepted"; r[@"group"]=@3;
+    return r;
+}
+static NSDictionary *CommonTurnSettings(NSArray *rules=@[]) {
+    auto settings=[AssistSettings(NO,@[@{@"kind":@"four",@"colors":@1,@"count":@1,@"length":@0},
+        @{@"kind":@"column",@"colors":@2,@"count":@1,@"length":@0}],rules) mutableCopy];
+    settings[@"recovery"]=@{@"hpAtMost":@60,@"groups":@1,@"shape":@"four"};
+    return settings;
+}
+static void CommonTeamTurnSessionTests() {
+    for (unsigned variant=0;variant<4;++variant) {
+        auto e=[FixedTestEngine new]; CommonTeamBoard(e,false);
+        // An OR leader is a different native proof; neither display number
+        // nor saved recipe can turn this into a paired AND requirement.
+        if (variant&1) {
+            e->live.assistRecovery.leaderGoals.count=1;
+            e->live.assistRecovery.leaderGoals.items[0]={PHOrbGoalMatch,3,1,3};
+            for (auto &m:e->live.automation.members) m.number+=200;
+            for (unsigned i=0;i<4;++i) e->live.board.types[i]=uint8_t(2+i%2);
+        }
+        PHOrbSession *s=nil;
+        if (variant<2) s=AssistSession(e,CommonTurnSettings());
+        else {
+            NSString *identifier=variant==2 ? @"generic-pair-template" : @"generic-or-template";
+            NSDictionary *profile=@{@"id":identifier,@"name":@"共用規劃案例",@"team":@[@0,@0,@0,@0,@0,@0],
+                @"dungeon":@0,@"floor":@0,@"settings":CommonTurnSettings()};
+            s=[[PHOrbSession alloc] initWithEngine:e];
+            Check([s configureProfiles:@{@"schema":@1,@"selected":variant==2 ? identifier : @"",
+                @"autoSelect":@(variant==3),@"profiles":@[profile]}],"arbitrary saved templates import without migration");
+            Tick(s,e,Frame()); [s queueAutomatic];
+        }
+        Check(UntilPhase(s,e,@"turnWaiting") && e->releases==1 && e->skillOrder.empty(),
+            "current native AND/OR team goals and healing work with unrelated member numbers");
+        NSDictionary *p=s.snapshot[@"goalPlan"], *evaluation=s.snapshot[@"searchTrace"][@"evaluation"];
+        Check([p[@"teamTurnActive"] boolValue] && ![p[@"teamTurnRecovery"] boolValue] &&
+            [p[@"healingPreferenceActive"] boolValue] && [evaluation[@"attackShapeHeuristic"] unsignedIntValue]>0 &&
+            [s.snapshot[@"searchTrace"][@"turnObjectives"][@"teamTurnOriginalGoals"] count]==2,
+            "ordinary templates retain their original recipe in diagnostics and use current awakening preferences");
+        if (variant>=2) Check([s.snapshot[@"activeProfile"][@"id"] isEqual:
+            variant==2 ? @"generic-pair-template" : @"generic-or-template"],
+            "explicit and automatic saved-profile selection both reach the common planner");
+        [s queueStop:@"common team fixture complete"];
+    }
+    for (unsigned fault=0;fault<5;++fault) {
+        auto e=[FixedTestEngine new]; CommonTeamBoard(e,false);
+        auto s=AssistSession(e,CommonTurnSettings());
+        Check(UntilPhase(s,e,@"arming"),"common source fixture reaches pre-touch boundary");
+        if (fault==0) --e->live.automation.hp;
+        if (fault==1) ++e->live.assistRecovery.healing.signature;
+        if (fault==2) e->live.assistRecovery.attackFour[0]=0;
+        if (fault==3) e->live.assistRecovery.healing.known=false;
+        if (fault==4) { UntilDragging(s,e); --e->live.automation.hp; }
+        Check(UntilPhase(s,e,@"stopped") && !e->live.dragged && e->releases==(fault==4 ? 1u : 0u) &&
+            [s.snapshot[@"completed"] isEqual:@0],
+            "HP or current recovery/output source changes revoke plans and permit only owned cleanup");
+    }
+    for (unsigned fault=0;fault<11;++fault) {
+        auto e=[FixedTestEngine new]; CommonTeamBoard(e,true);
+        auto rule=CommonRescueRule(); NSMutableArray *rules=[NSMutableArray arrayWithObject:rule];
+        e->chosenSource[0]=PHOrbSkillBody; e->chosenSkill[0]=1000;
+        e->minimumSkillCharge[0]=2; e->live.automation.members[0].charge=1;
+        e->live.automation.members[0].assistCatalogID=300;
+        if (fault==1) e->live.unmatchableRecovery.providers[0]=0;
+        if (fault==2) e->live.unmatchableRecovery.perColor[0]=2;
+        if (fault==3) e->unknownUnmatchable=YES;
+        if (fault==4) rule[@"source"]=@"assist";
+        if (fault==5) { rule[@"status"]=@"awoken_bind"; e->live.automation.playerEffects=PHOrbPlayerAwokenBind; }
+        if (fault==6) {
+            auto second=[PHOrbDefaultSkillRule() mutableCopy]; second[@"required"]=@YES; second[@"slot"]=@2;
+            [rules addObject:second]; e->unavailableSkills[1]=YES;
+        }
+        if (fault==7) { e->live.board.types[1]=2; e->live.board.types[2]=3; }
+        if (fault==9) rule[@"skill"]=@1000;
+        auto s=AssistSession(e,CommonTurnSettings(rules));
+        if (fault==8 || fault==10) {
+            Check(UntilPhase(s,e,@"skillArming"),"stale native refusal fixture reaches skill attempt");
+            Tick(s,e,Frame());
+            if (fault==8) --e->live.automation.hp;
+            else {
+                --e->live.unmatchableTurns;
+                e->live.unmatchableRecovery.turns=e->live.unmatchableTurns;
+            }
+        }
+        if (fault && fault!=9) Check(UntilPhase(s,e,@"stopped") && !e->stages && e->skillOrder.empty(),
+            "absent/short/unknown providers, wrong source/status, another required rule, missing water or stale HP/duration refusal stop before touch");
+        else {
+            Check(UntilPhase(s,e,@"turnWaiting") && e->releases==1 && e->skillAttempts==1 && e->skillOrder.empty(),
+                "current-body and exact-ID rescue rules may use a freshly proven first-fire-four cascade");
+            NSDictionary *evaluation=[s.snapshot[@"executionHistory"] lastObject][@"releaseEvaluation"];
+            Check([evaluation[@"goalsMet"] boolValue] && [evaluation[@"unmatchableRecoveryPredicted"] boolValue] &&
+                [evaluation[@"recoveredColors"] isEqual:@50] && [evaluation[@"minimalRecoveryRoute"] boolValue] &&
+                ![s.snapshot[@"goalPlan"][@"healingPreferenceActive"] boolValue] &&
+                [s.snapshot[@"confirmedSkillRules"] isEqual:@0] &&
+                [s.snapshot[@"ruleTiming"][@"ruleLastUseTurns"][0] isEqual:@0] &&
+                [s.snapshot[@"ruleTiming"][@"groupLastUseTurns"][2] isEqual:@0],
+                "cascade proof retains leader/hearts, excludes first-wave heal credit and never fabricates skill completion/timing");
+        }
+        [s queueStop:@"common recovery fixture complete"];
+    }
+    for (unsigned changed=0;changed<2;++changed) {
+        auto e=[FixedTestEngine new]; CommonTeamBoard(e,true);
+        auto required=CommonRescueRule(), optional=CommonRescueRule();
+        optional[@"required"]=@NO; optional[@"slot"]=@2; optional[@"group"]=@0;
+        for (unsigned slot=0;slot<2;++slot) {
+            e->chosenSource[slot]=PHOrbSkillBody; e->chosenSkill[slot]=1000+slot;
+            e->minimumSkillCharge[slot]=2; e->live.automation.members[slot].charge=1;
+        }
+        auto s=AssistSession(e,CommonTurnSettings(@[required,optional]));
+        Check(UntilPhase(s,e,@"skillArming"),"required rescue reaches its own native attempt before the optional rule");
+        Tick(s,e,Frame());
+        if (changed) --e->live.automation.hp;
+        Check(UntilPhase(s,e,@"skillArming") && e->skillAttempts==1,
+            "optional rescue is still evaluated after the required body's cooldown refusal");
+        if (changed) Check(UntilPhase(s,e,@"stopped") && !e->stages && e->skillAttempts==2,
+            "a newer optional-rule refusal cannot refresh the required rule's stale HP evidence");
+        else Check(UntilPhase(s,e,@"turnWaiting") && e->releases==1 && e->skillAttempts==2,
+            "an optional refusal in the unchanged state leaves the required rule's valid fallback available");
+        Check(e->skillOrder.empty() && [s.snapshot[@"confirmedSkillRules"] isEqual:@0],
+            "neither refusal creates a native skill-use receipt");
+        [s queueStop:@"rule-bound refusal fixture complete"];
+    }
+    {
+        auto e=[FixedTestEngine new]; CommonTeamBoard(e,true);
+        e->live.assistRecovery.turns=3;
+        e->live.assistRecovery.providers[3]=1; e->live.assistRecovery.perColor[3]=3;
+        auto settings=[CommonTurnSettings() mutableCopy]; settings[@"assistRecoveryL"]=@YES;
+        auto s=AssistSession(e,settings);
+        Check(UntilPhase(s,e,@"stopped") && !e->stages &&
+            [s.snapshot[@"goalPlan"][@"assistRecoveryBlocker"] isEqual:@"simultaneous-unmatchable-recovery"] &&
+            [s.snapshot[@"goalPlan"][@"unmatchableRecoveryActive"] boolValue],
+            "simultaneous latent mechanisms stop in planning instead of losing the four or entering unsupported input");
+    }
+    for (unsigned held=0;held<2;++held) {
+        auto e=[FixedTestEngine new]; CommonTeamBoard(e,true);
+        auto s=AssistSession(e,CommonTurnSettings());
+        Check(UntilPhase(s,e,@"arming"),"common latent source fixture reaches pre-touch boundary");
+        if (held) UntilDragging(s,e);
+        e->live.unmatchableRecovery.providers[0]=2;
+        Check(UntilPhase(s,e,@"stopped") && !e->live.dragged && e->releases==held &&
+            [s.snapshot[@"completed"] isEqual:@0] &&
+            [s.snapshot[@"unmatchableRecoveryTrace"][@"status"] isEqual:@"changed-before-release"],
+            "common latent provider changes revoke both armed and held routes without a successful puzzle receipt");
+    }
+    for (unsigned outcome=0;outcome<3;++outcome) {
+        auto e=[FixedTestEngine new]; CommonTeamBoard(e,true);
+        auto s=AssistSession(e,CommonTurnSettings());
+        Check(UntilPhase(s,e,@"turnWaiting"),"common latent fixture confirms first native release");
+        FixedSettledTurn(s,e);
+        if (!outcome) {
+            e->live.unmatchableTurns=0; e->live.board.unmatchableColors=0; e->live.unmatchableRecovery.turns=0;
+        }
+        if (outcome==2) e->live.unmatchableKnown=false;
+        if (!outcome) Check(NextOrbTurn(s,e) && e->releases==2,"observed clear permits the next ordinary turn");
+        else Check(UntilPhase(s,e,@"stopped") && e->releases==1,"remaining, reapplied or unreadable effect stops before another route");
+        NSDictionary *receipt=s.snapshot[@"executionHistory"][0][@"unmatchableRecovery"];
+        Check([receipt[@"actualConfirmed"] boolValue]==!outcome && ![receipt[@"latentOnlyAmountConfirmed"] boolValue],
+            "current observed clear is bound to the released turn without attributing natural expiration to latent recovery");
+        [s queueStop:@"common receipt fixture complete"];
+    }
+    // No recovery provider is optional when no rescue rule requires a clear:
+    // an unrelated blocked colour must not stop an otherwise legal route.
+    auto e=[FixedTestEngine new]; CommonTeamBoard(e,false);
+    e->live.board.unmatchableColors=8; e->live.unmatchableTurns=3;
+    e->live.unmatchableRecovery={};
+    auto s=AssistSession(e,CommonTurnSettings());
+    Check(UntilPhase(s,e,@"turnWaiting") && ![s.snapshot[@"goalPlan"][@"unmatchableRecoveryActive"] boolValue],
+        "unrelated blocked colour with no required rescue retains ordinary match rules and the existing legal goals");
+    [s queueStop:@"optional recovery fixture complete"];
+}

@@ -134,7 +134,7 @@ struct AssistLeaderReader {
 };
 
 bool CollectAssistLeaderGoals(const PHOrbSnapshot &state, uint32_t key1, uint32_t key2,
-    PHOrbAssistRecoveryState &out) {
+    PHOrbAssistRecoveryState &out, const uintptr_t profiles[6], unsigned profilesKnown) {
     ObservationTables tables{}; PHOrbComboBonusState providers{};
     PHBattleDungeonMemberRules rules{}; uint8_t leaderFlags = 0;
     if (!state.leadersValid || !ReadObservationTables(state.identity.header,tables) ||
@@ -159,7 +159,7 @@ bool CollectAssistLeaderGoals(const PHOrbSnapshot &state, uint32_t key1, uint32_
             !PHReadU32(parameter + PHOrbLeaderSkillOffset,&skill) || !scan.skill(skill)) return false;
         skills[index] = skill; ids[index] = id; parameters[index++] = parameter;
     }
-    if (!CollectComboBonus(state,key1,key2,providers,scan.requiredProviders)) return false;
+    if (!CollectComboBonus(state,key1,key2,providers,scan.requiredProviders,profiles,profilesKnown)) return false;
     AssistLeaderReader reader{tables,providers,{},UINT64_C(14695981039346656037),32,0};
     for (uint32_t skill : skills) if (!reader.skill(skill)) return false;
     if (reader.signature != scan.signature) return false;

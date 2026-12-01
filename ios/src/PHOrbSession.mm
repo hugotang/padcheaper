@@ -546,6 +546,9 @@ struct EightPreparationState {
     PHOrbSnapshot _oneShotOrigin;
     PHOrbAutoRunState _auto;
     PHOrbSnapshot _skillBefore;
+    PHOrbSnapshot _unmatchableSkillRefusal;
+    NSUInteger _unmatchableRefusalRule;
+    bool _unmatchableRecoveryRequired;
     NSUInteger _skillRule, _decisionTurn, _recoveryTurn;
     NSUInteger _observedTurn, _decisionObservedTurn;
     NSUInteger _ruleLastUseTurns[PHOrbMaxSkillRules], _groupLastUseTurns[PHOrbMaxSkillGroups];
@@ -844,6 +847,9 @@ struct EightPreparationState {
     if (_fixedOnceActive && ![self checkFixedOnce:&_preview beforeTouch:YES]) return;
     const bool fixedBoard = _fixedOnceActive || (_auto.active() && _activeProfile[@"fixedPlan"]);
     const bool assistForBoard = fixedBoard ? [_fixedStage[@"board"][@"assistRecoveryL"] boolValue] : _assistRecoveryL;
+    const bool healingForBoard = (_auto.active() || _fixedOnceActive) && !_auto.eight() &&
+        !_activeProfile[@"activity"] && _preview.multiplayer.kind==PHOrbMultiplayerNone &&
+        PHBattleIsSinglePlayer(_preview.identity.entryMode,_preview.identity.multiplayer);
     _preview.assistRecovery = {};
     _preview.unmatchableRecovery = {};
     _unmatchableTrace = @{};
@@ -899,6 +905,10 @@ struct EightPreparationState {
             _goalPlan = [plan copy];
             [self recordPlanningStatus:@"assist-unavailable" reason:_message]; return;
         }
+    } else if (healingForBoard) {
+        // An optional estimate cannot turn a formerly available plan into a
+        // stop. Once selected, however, its sources and HP are revalidated.
+        [self readAssistRecovery:&_preview reason:nil];
     }
     if (fixedBoard) {
         if (![self prepareUnmatchableRecovery:&_preview]) {
@@ -909,6 +919,31 @@ struct EightPreparationState {
     } else if (_auto.eight()) {
         _goalPlan = [self planEightBoard:&_preview options:&options];
     }
+    if (healingForBoard && !fixedBoard) {
+        if (_preview.board.unmatchableColors &&
+            ![self prepareGeneralUnmatchableRecovery:&_preview required:_unmatchableRecoveryRequired] && _unmatchableRecoveryRequired) {
+            NSMutableDictionary *plan=[_goalPlan mutableCopy]; plan[@"available"]=@NO; plan[@"message"]=_message;
+            _goalPlan=[plan copy];
+            [self recordPlanningStatus:@"unmatchable-recovery-unavailable" reason:_message]; return;
+        }
+        _goalPlan=PHOrbPlanForTeamTurn(_goalPlan,&_preview,
+            (assistForBoard && _preview.assistRecovery.turns) || _preview.unmatchableRecovery.valid);
+        if (_preview.unmatchableRecovery.valid) {
+            const unsigned colors=[_unmatchableTrace[@"eligibleColors"] unsignedIntValue];
+            _goalPlan=PHOrbPlanForUnmatchableTurn(_goalPlan,&_preview,colors);
+            options.fixedBoard.unmatchableRecoveryColors=uint8_t(colors);
+            options.fixedBoard.generalUnmatchableRecovery=true;
+        }
+        if ([_goalPlan[@"teamTurnActive"] boolValue]) {
+            options.attack.minimal=[_goalPlan[@"teamTurnRecovery"] boolValue];
+            if (!options.attack.minimal && _preview.assistRecovery.attackAwakeningsKnown) for (unsigned c=0;c<5;++c) {
+                options.attack.four[c]=_preview.assistRecovery.attackFour[c];
+                options.attack.column[c]=_preview.assistRecovery.attackColumn[c];
+            }
+        }
+    }
+    if (healingForBoard && fixedBoard)
+        _goalPlan=PHOrbPlanForTeamTurn(_goalPlan,&_preview,YES);
     if ((_auto.active() || _fixedOnceActive) && !_auto.eight() && assistForBoard && !_activeProfile[@"activity"])
         _goalPlan = PHOrbPlanForAssistRecoveryTurn(_goalPlan,&_preview);
     if (!fixedBoard && !_auto.eight())
@@ -985,6 +1020,13 @@ struct EightPreparationState {
         if (previous) trace[@"previousOutcome"] = previous;
         _assistTrace = [trace copy];
     } else _assistTrace = @{};
+    _goalPlan=PHOrbPlanWithHealingPreference(_goalPlan,&_preview,healingForBoard &&
+        options.fixedBoard.mode!=PHOrbFixedBoardMode::OneCombo && options.fixedBoard.mode!=PHOrbFixedBoardMode::LOnly &&
+        !options.fixedBoard.unmatchableRecoveryColors);
+    if ([_goalPlan[@"healingPreferenceActive"] boolValue])
+        options.healing={[_goalPlan[@"healingNormalRCV"] doubleValue],[_goalPlan[@"healingFourRCV"] doubleValue],
+            [_goalPlan[@"healingTarget"] unsignedIntValue]};
+    else if (!assistForBoard && ![_goalPlan[@"teamTurnActive"] boolValue]) _preview.assistRecovery={};
     if ([_goalMode isEqual:@"manual"] && _preview.automation.valid &&
         (_preview.automation.members[0].temporaryTurns || _preview.automation.members[5].temporaryTurns)) {
         NSMutableDictionary *plan = [_goalPlan mutableCopy];
@@ -1027,8 +1069,8 @@ struct EightPreparationState {
         lightOnly && lightGoals==1 && !_preview.board.spinnerMask && !thorns;
     if (options.fixedBoard.unmatchableRecoveryColors && options.goals.bonusFirstWave) {
         _solveOptions=options;
-        NSMutableDictionary *plan=[_goalPlan mutableCopy]; plan[@"available"]=@NO; _goalPlan=[plan copy];
         [self queueStop:@"不可消回復的後續連鎖尚未支援本盤所需的首批 Combo 加算條件，未開始轉珠"];
+        NSMutableDictionary *plan=[_goalPlan mutableCopy]; plan[@"available"]=@NO; plan[@"message"]=_message; _goalPlan=[plan copy];
         [self recordPlanningStatus:@"unmatchable-recovery-bonus-unsupported" reason:_message]; return;
     }
     const bool multiplayer = !PHBattleIsSinglePlayer(_live.identity.entryMode, _live.identity.multiplayer);
@@ -1222,10 +1264,9 @@ struct EightPreparationState {
             NSDictionary *details = trial.retryFocusGoal < trial.goals.count ?
                 @{@"soloRetry":@YES, @"focusFourColors":@(trial.goals.items[trial.retryFocusGoal].colors)} : @{@"soloRetry":@YES};
             const auto status = solveAttempt(trial, candidate, details);
-            if (status == PHOrbSolveStatus::Solved && candidate.goalsMet && candidate.hazardsSafe) {
-                route = candidate; result = status; selectedAttemptIndex = NSInteger(attempts.count) - 1;
-            } else if (candidate.matchedGoals > route.matchedGoals) {
-                route = candidate; result = status; selectedAttemptIndex = NSInteger(attempts.count) - 1;
+            if (PHOrbPreferSearchCandidate(status,candidate,result,route,&trial.goals,&selectedOptions.goals)) {
+                route = candidate; result = status; selectedOptions = trial;
+                selectedAttemptIndex = NSInteger(attempts.count) - 1;
             }
         }
         // Rank after the ordinary search fails. Combo can need an off-shape
@@ -1970,8 +2011,14 @@ struct EightPreparationState {
             [self queueStop:[self stageAbsorbFailure:@"放手前避色盤面已改變，取消本次光 L"]];
         if (_releaseComplete && _fixedOnceActive && !SameFishingPosition(current,_expected,_route))
             [self queueStop:@"跟隨模板：放手前盤面已改變，取消本次轉珠"];
+        if (_releaseComplete && (_preview.assistRecovery.valid || _preview.unmatchableRecovery.valid)) {
+            if ([self validateAssistRecovery:&current] && [self validateUnmatchableRecovery:&current] &&
+                !SameFishingPosition(current,_expected,_route))
+                [self queueStop:@"放手前隊伍規劃的盤面已改變，取消本次路徑"];
+        }
         current.verifyFixedRelease = _releaseComplete && _fixedOnceActive;
-        const bool guardedRelease = _releaseComplete && (_stageAvoidColors || current.verifyFixedRelease);
+        current.verifyTeamRelease = _releaseComplete && (_preview.assistRecovery.valid || _preview.unmatchableRecovery.valid);
+        const bool guardedRelease = _releaseComplete && (_stageAvoidColors || current.verifyFixedRelease || current.verifyTeamRelease);
         if (!guardedRelease) current.enemyCombo.avoidAttributeColors = 0;
         _expected = current;
         // Use the dragged orb's actual cell when a partial move was rejected.

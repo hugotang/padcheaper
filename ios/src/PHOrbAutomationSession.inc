@@ -1,6 +1,7 @@
 // Single-player Auto: bind, observe, choose, then dispatch on the native frame.
 // Engine arming, source validation and gesture ownership remain explicit.
 - (void)resetRuleTiming {
+    _unmatchableSkillRefusal={}; _unmatchableRefusalRule=NSNotFound; _unmatchableRecoveryRequired=false;
     ++_skillEvidenceTimingEpoch;
     _observedTurn = 0;
     _historyPuzzleStarted = false;
@@ -392,6 +393,7 @@
     }
     if (_phase == PHOrbSessionPhase::TurnWaiting) {
         if (![self confirmAssistRecoveryResult:&_live]) return;
+        if (_solveOptions.fixedBoard.generalUnmatchableRecovery && ![self confirmUnmatchableRecoveryResult:&_live]) return;
         ++_auto.turn;
         [self waitForAutomationBoard]; return;
     }
@@ -473,7 +475,10 @@
             @"位置 %u 暫時變身已結束，恢復原技能循環", slot + 1]];
     }
     _temporaryMask = temporaryMask;
-    if (_decisionTurn != _auto.turn) [_skillAttemptContexts removeAllObjects];
+    if (_decisionTurn != _auto.turn) {
+        [_skillAttemptContexts removeAllObjects]; _unmatchableSkillRefusal={}; _unmatchableRefusalRule=NSNotFound;
+    }
+    _unmatchableRecoveryRequired=false;
     [_ruleDecisions removeAllObjects]; _decisionTurn = _auto.turn; _decisionObservedTurn = _observedTurn;
     _decisionRules = _skillRules; _decisionState = _live;
     [_decisionContexts removeAllObjects];
@@ -545,9 +550,24 @@
     if (unmetRequired) {
         for (NSUInteger i = 0; i < _skillRules.count; ++i) if (unmetRequired & (1u << i)) {
             NSDictionary *rule = _skillRules[i], *attempt = _skillAttemptContexts[@(i)];
+            if (unmetRequired==(1u<<i) && (_unavailableRules&(1u<<i)) &&
+                _unmatchableRefusalRule==i &&
+                [rule[@"obstacle"] isEqual:@"unmatchable"] && [rule[@"status"] isEqual:@"none"] &&
+                [rule[@"enemy"] isEqual:@"none"] && [rule[@"source"] isEqual:@"body"] &&
+                [attempt[@"bodyChargeDeficit"] unsignedIntegerValue]>0 &&
+                PHOrbSameAutomation(&_unmatchableSkillRefusal,&_live) && [self generalUnmatchableBoardSupported:&_live]) {
+                // This defers the failed rescue to a mandatory puzzle proof;
+                // it is not a skill receipt, cooldown tick or permission to stall.
+                if (![self prepareGeneralUnmatchableRecovery:&_live required:YES]) return;
+                _unmatchableRecoveryRequired=true;
+                _ruleDecisions[i]=[_ruleDecisions[i] stringByAppendingString:@"；改試當前有效潛覺四連解除，完整路徑仍須通過驗證"];
+                break;
+            }
             if (_stageLightQuick && unmetRequired == (1u << i) && (_unavailableRules & (1u << i)) &&
                 [rule[@"enemy"] isEqual:@"attribute_absorb"] && [rule[@"source"] isEqual:@"body"] &&
                 [rule[@"slot"] isEqual:@2] && [rule[@"skill"] isEqual:@38610] && [attempt[@"bodyChargeDeficit"] isEqual:@1] &&
+                !_stageAbsorbRefusal.automation.members[1].assistCatalogID &&
+                !_stageAbsorbRefusal.automation.members[1].sourceCatalogIDs[1] &&
                 _live.automation.window && PHOrbSameAutomation(&_stageAbsorbRefusal,&_live) &&
                 PHOrbStageAttributeAvoidanceAllowed(&_live,_live.automation.attributeAbsorbColors) && PHOrbCanPreview(&_live)) {
                 _stageAvoidColors = _live.automation.attributeAbsorbColors;
@@ -675,13 +695,19 @@
         NSDictionary *rule = _skillRules[_skillRule];
         const PHOrbSkillRequest request = PHOrbRequestForRule(rule);
         NSUInteger deficit = 0;
-        const bool stageAbsorb = _stageLightQuick && [rule[@"enemy"] isEqual:@"attribute_absorb"] &&
+        const bool readBodyDeficit = ((_stageLightQuick && [rule[@"enemy"] isEqual:@"attribute_absorb"]) ||
+            [rule[@"obstacle"] isEqual:@"unmatchable"]) &&
             [_engine respondsToSelector:@selector(useSkill:request:expected:frame:bodyChargeDeficit:reason:)];
-        PHOrbSkillResult result = stageAbsorb ?
+        PHOrbSkillResult result = readBodyDeficit ?
             [_engine useSkill:slot request:request expected:&_skillBefore frame:frame bodyChargeDeficit:&deficit reason:&reason] :
             [_engine useSkill:slot request:request expected:&_skillBefore frame:frame reason:&reason];
         if (result == PHOrbSkillUnavailable && deficit) {
             _stageAbsorbRefusal = current;
+            // Optional attempts must not replace the required rule's older
+            // capture and make a stale refusal look current again.
+            if ([rule[@"required"] boolValue] && [rule[@"obstacle"] isEqual:@"unmatchable"]) {
+                _unmatchableSkillRefusal=current; _unmatchableRefusalRule=_skillRule;
+            }
             NSMutableDictionary *attempt = [_skillAttemptContexts[@(_skillRule)] mutableCopy];
             attempt[@"bodyChargeDeficit"] = @(deficit);
             _skillAttemptContexts[@(_skillRule)] = [attempt copy]; _decisionContexts[_skillRule] = _skillAttemptContexts[@(_skillRule)];

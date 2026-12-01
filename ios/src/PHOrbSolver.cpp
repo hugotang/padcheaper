@@ -35,16 +35,18 @@ bool ActivityValid(const PHOrbBoard &board, const PHOrbActivityObjective &a) {
 bool FixedBoardValid(const PHOrbBoard &board, const PHOrbFixedBoardPolicy &policy) {
     if (policy.unmatchableRecoveryColors) {
         const unsigned mask = board.unmatchableColors;
-        if (!mask || (mask & (mask - 1)) || mask > 32 || (policy.unmatchableRecoveryColors & mask) ||
+        if (!mask || mask>63 || (!policy.generalUnmatchableRecovery && ((mask & (mask - 1)) || mask>32)) ||
+            (policy.unmatchableRecoveryColors & mask) ||
             (board.spinnerColors & ~63u) || (board.minErase && board.minErase != 3) || board.minMatch > 3) return false;
         for (unsigned i=0;i<unsigned(board.width)*board.height;++i)
             if (board.types[i] >= 6 || (board.flags[i] & (PHOrbFlagThorn | PHOrbFlagNail | PHOrbFlagCombo))) return false;
     }
     return unsigned(policy.mode) <= unsigned(PHOrbFixedBoardMode::LOnly) && policy.forbiddenMatchColors <= 31 &&
-        policy.firstColors <= 63 && !(policy.unmatchableRecoveryColors & ~5u) &&
+        policy.firstColors <= 63 && !(policy.unmatchableRecoveryColors & ~(policy.generalUnmatchableRecovery ? 31u : 5u)) &&
+        (!policy.generalUnmatchableRecovery || (policy.mode==PHOrbFixedBoardMode::Normal && policy.unmatchableRecoveryColors)) &&
         (!policy.requireSixColorFours || (policy.mode == PHOrbFixedBoardMode::FourAttack &&
             policy.firstColors == 63 && policy.requireHeartFour && !policy.unmatchableRecoveryColors)) &&
-        (!policy.unmatchableRecoveryColors || (policy.mode == PHOrbFixedBoardMode::FourAttack &&
+        (!policy.unmatchableRecoveryColors || policy.generalUnmatchableRecovery || (policy.mode == PHOrbFixedBoardMode::FourAttack &&
             policy.firstColors == 63 && policy.requireHeartFour));
 }
 unsigned Count(Bits bits) { return unsigned(__builtin_popcountll(bits)); }
@@ -104,6 +106,8 @@ struct Context {
     bool diagonal = false;
     PHOrbActivityObjective activity{};
     PHOrbFixedBoardPolicy fixedBoard{};
+    PHOrbHealingObjective healing{};
+    PHOrbAttackObjective attack{};
     Bits blocked = 0, boardMask = 0, leftEdge = 0, rightEdge = 0;
     int fishColor = -1;
     uint16_t fishColors = 0; // A displaced fixed orb must belong to this table.
@@ -195,13 +199,24 @@ void AddPattern(std::vector<Pattern> &patterns, Bits cells, unsigned w, unsigned
 
 Context MakeContext(const PHOrbBoard &board, const PHOrbGoalSet &goals, bool guidance = true,
                     bool allowPoisonWithHeartFour = false, bool diagonal = false, PHOrbActivityObjective activity = {},
-                    int fishCell = -1, unsigned fishColor = 0, PHOrbFixedBoardPolicy fixedBoard = {}) {
+                    int fishCell = -1, unsigned fishColor = 0, PHOrbFixedBoardPolicy fixedBoard = {},
+                    PHOrbHealingObjective healing = {}, PHOrbAttackObjective attack = {}) {
     const unsigned w = board.width, h = board.height;
     Context context{w, h, goals, {}};
     context.allowPoisonWithHeartFour = allowPoisonWithHeartFour;
     context.diagonal = diagonal;
     context.activity = activity;
     context.fixedBoard = fixedBoard;
+    context.attack = attack;
+    // Positive enhancement is omitted. Any weakened token can change colour
+    // during fishing, so disable the estimate for the whole captured board.
+    if (PHOrbHealingValid(healing) && !activity.firstWaveOnly && !fixedBoard.unmatchableRecoveryColors) {
+        context.healing=healing;
+        for (unsigned i=0;i<w*h;++i) {
+            float value=0; std::memcpy(&value,&board.enhancement[i],4);
+            if (value<0) { context.healing={}; break; }
+        }
+    }
     context.minErase = board.minErase ? board.minErase : 3;
     context.minMatch = board.minMatch;
     context.unmatchable = board.unmatchableColors;
@@ -755,6 +770,7 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
     unsigned firstNativeGroup = size;
     bool firstGroupRecovers = false;
     unsigned attackContribution[6]{};
+    double heartEstimate=0;
     for (unsigned i = 0; i < size; ++i) {
         colors[cells[i]] |= Bits(1) << i;
         if (i % width + 1 < width && cells[i] == cells[i + 1]) ++score.potential;
@@ -814,6 +830,14 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
                 ++result.resolvedFours;
                 if (!wave) { ++result.firstWaveFours; result.firstWaveFourColors |= uint8_t(1u << color); }
             }
+            if (!wave && color<5) {
+                if (count==4) result.attackShapeValue+=context.attack.four[color];
+                if (count==height) {
+                    Bits column=0;
+                    for (unsigned y=0;y<height;++y) column|=Bits(1)<<(y*width+start%width);
+                    if (column==group) result.attackShapeValue+=context.attack.column[color];
+                }
+            }
             if (!wave || !context.activity.firstWaveOnly) {
                 ++result.combos; result.erased += uint8_t(count); matchedColors |= 1u << color;
             }
@@ -833,7 +857,10 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
             }
             if (color == PHOrbPoison || color == PHOrbMortalPoison) result.poisonErased += uint8_t(count);
             if (color == PHOrbMortalPoison) result.mortalPoisonErased += uint8_t(count);
-            if (!wave && color == 5) ++result.heartMatches;
+            if (!wave && color == 5) {
+                ++result.heartMatches;
+                heartEstimate+=PHOrbHeartGroupEstimate(context.healing,count);
+            }
             if (!wave && color == 5 && count == 4) {
                 bool horizontal = true, vertical = true; Bits rest = group & ~(Bits(1) << start);
                 while (rest) {
@@ -848,7 +875,9 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
                 if (!(goal.colors & (1u << color))) continue;
                 const bool recoveredFour = wave && result.unmatchableRecovered && goal.kind == PHOrbGoalFour &&
                     (context.unmatchable & (1u << color)) && count == 4;
-                bool hit = recoveredFour || (goal.kind == PHOrbGoalMatch ? count >= goal.length :
+                const bool recoveredShape = wave && result.unmatchableRecovered && context.fixedBoard.generalUnmatchableRecovery &&
+                    (context.unmatchable & (1u<<color)) && ShapeGoal(goal.kind) && ShapeMatches(group,goal,context.patterns[g]);
+                bool hit = recoveredFour || recoveredShape || (goal.kind == PHOrbGoalMatch ? count >= goal.length :
                     goal.kind == PHOrbGoalExact ? !wave && count == goal.length :
                     !wave && ShapeGoal(goal.kind) && ShapeMatches(group, goal, context.patterns[g]));
                 // Native column-awakening activation requires a single-column
@@ -857,7 +886,8 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
                 if (hit) { ++result.goalHits[g]; if (!wave) used[g] |= group; }
             }
         }
-        if (recovery && !wave && firstGroupRecovers && Count(context.unmatchable & 63u) == 1) {
+        if (recovery && !wave && firstGroupRecovers &&
+            (context.fixedBoard.generalUnmatchableRecovery || Count(context.unmatchable & 63u) == 1)) {
             unmatchable = 0;
             result.unmatchableRecovered = true;
         }
@@ -877,6 +907,11 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
             while (target >= 0) cells[unsigned(target--) * width + column] = Empty;
         }
     }
+    result.healingEstimate=PHOrbHealingEstimate(heartEstimate,result.firstWaveCombos);
+    result.healingProgress=std::min(result.healingEstimate,context.healing.target);
+    result.healingTarget=context.healing.target;
+    result.minimalRoute=context.attack.minimal;
+    for (unsigned c=0;c<5;++c) result.attackPreference |= context.attack.four[c] || context.attack.column[c];
     for (unsigned g = 0; g < context.goals.count; ++g) {
         const auto &goal = context.goals.items[g];
         if (goal.kind == PHOrbGoalCombo) result.goalHits[g] = context.goals.comboFirstWave ? result.firstWaveCombos : result.combos;
@@ -1040,6 +1075,9 @@ Score Evaluate(Cells cells, const Context &context) {
         a.unmatchedBombs = std::max(a.unmatchedBombs, b.unmatchedBombs);
         a.heartFours = std::min(a.heartFours, b.heartFours);
         a.heartMatches = std::min(a.heartMatches, b.heartMatches);
+        a.healingEstimate=std::min(a.healingEstimate,b.healingEstimate);
+        a.healingProgress=std::min(a.healingProgress,b.healingProgress);
+        a.attackShapeValue=std::min(a.attackShapeValue,b.attackShapeValue);
         a.hazardsSafe &= b.hazardsSafe;
         for (unsigned g = 0; g < context.goals.count; ++g) {
             a.goalHits[g] = std::min(a.goalHits[g], b.goalHits[g]);
@@ -1091,7 +1129,9 @@ bool SameCycleEvaluation(const PHOrbEvaluation &a, const PHOrbEvaluation &b) {
         a.activityValue == b.activityValue && same(a.retainedAfterConversion,b.retainedAfterConversion) &&
         a.preparationReady == b.preparationReady && a.poisonErased == b.poisonErased &&
         a.unmatchedBombs == b.unmatchedBombs && a.heartFours == b.heartFours && a.heartMatches == b.heartMatches &&
-        a.goalsMet == b.goalsMet && a.hazardsSafe == b.hazardsSafe && a.mortalPoisonErased == b.mortalPoisonErased;
+        a.goalsMet == b.goalsMet && a.hazardsSafe == b.hazardsSafe && a.mortalPoisonErased == b.mortalPoisonErased &&
+        a.healingEstimate == b.healingEstimate && a.healingProgress == b.healingProgress && a.healingTarget == b.healingTarget &&
+        a.attackShapeValue==b.attackShapeValue && a.minimalRoute==b.minimalRoute && a.attackPreference==b.attackPreference;
 }
 
 bool SimplifyIdentityCycles(const PHOrbBoard &board, const PHOrbSolveOptions &options, const Context &context,
@@ -1208,11 +1248,25 @@ bool Better(const Node &a, const Node &b, bool thornComboPriority, bool allowPoi
     if (ar.unmatchedBombs != br.unmatchedBombs) return ar.unmatchedBombs < br.unmatchedBombs;
     if (!allowPoisonWithHeartFour && ar.poisonErased != br.poisonErased) return ar.poisonErased < br.poisonErased;
     if (ar.goalsMet != br.goalsMet) return ar.goalsMet;
-    if (!ar.goalsMet && fixedBoard.mode != PHOrbFixedBoardMode::Normal &&
+    if (!ar.goalsMet && (fixedBoard.mode != PHOrbFixedBoardMode::Normal || fixedBoard.unmatchableRecoveryColors) &&
         a.score.fixedProgress != b.score.fixedProgress) return a.score.fixedProgress > b.score.fixedProgress;
     if (!ar.goalsMet && a.score.progress != b.score.progress) return a.score.progress > b.score.progress;
     if (fixedBoard.forbiddenMatchColors && ar.fixedBoardSatisfied != br.fixedBoardSatisfied) return ar.fixedBoardSatisfied;
     if (!thornComboPriority && a.thornDamage != b.thornDamage) return a.thornDamage < b.thornDamage;
+    // Healing is a capped preference between complete legal candidates.
+    // It cannot compensate for a missing mechanic/leader/user clause, nor
+    // authorize more poison or thorn damage under Combo-priority policies.
+    if (ar.goalsMet && br.goalsMet && ((ar.healingTarget && ar.healingTarget == br.healingTarget) ||
+        ar.minimalRoute || br.minimalRoute || ar.attackPreference || br.attackPreference)) {
+        if (a.thornDamage != b.thornDamage) return a.thornDamage < b.thornDamage;
+        if (ar.poisonErased != br.poisonErased) return ar.poisonErased < br.poisonErased;
+        if (ar.mortalPoisonErased != br.mortalPoisonErased) return ar.mortalPoisonErased < br.mortalPoisonErased;
+        if (ar.healingProgress != br.healingProgress) return ar.healingProgress > br.healingProgress;
+    }
+    if (ar.goalsMet && br.goalsMet) {
+        if (ar.minimalRoute && br.minimalRoute && a.length!=b.length) return a.length<b.length;
+        if (ar.attackShapeValue!=br.attackShapeValue) return ar.attackShapeValue>br.attackShapeValue;
+    }
     if (fixedBoard.mode == PHOrbFixedBoardMode::FourAttack && ar.firstWaveFours != br.firstWaveFours)
         return ar.firstWaveFours > br.firstWaveFours;
     if (fixedBoard.mode == PHOrbFixedBoardMode::SixColorStall && ar.resolvedFours != br.resolvedFours)
@@ -1505,7 +1559,7 @@ bool PHOrbEvaluateWithOptions(const PHOrbBoard &board, const PHOrbSolveOptions &
         (options.fixedBoard.unmatchableRecoveryColors && (options.activity.firstWaveOnly || options.goals.bonusFirstWave || options.fishCell>=0))) return false;
     try {
         Cells cells{}; std::copy(board.types,board.types + board.width * board.height,cells.begin());
-        result = Evaluate(cells,MakeContext(board,options.goals,false,options.allowPoisonWithHeartFour,options.diagonal,options.activity,-1,0,options.fixedBoard)).result;
+        result = Evaluate(cells,MakeContext(board,options.goals,false,options.allowPoisonWithHeartFour,options.diagonal,options.activity,-1,0,options.fixedBoard,options.healing,options.attack)).result;
         return true;
     } catch (...) { return false; }
 }
@@ -1552,7 +1606,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         std::array<uint32_t, 128> damageTable{};
         for (unsigned p = 1; p < damageTable.size(); ++p) damageTable[p] = PHOrbThornDamage(p, t.maximumHP);
         const Context context = MakeContext(board, options.goals, true, options.allowPoisonWithHeartFour, options.diagonal, options.activity,
-            options.fishCell, options.fishColor, options.fixedBoard);
+            options.fishCell, options.fishColor, options.fixedBoard,options.healing,options.attack);
         const Bits blocked = PHOrbBlockedCells(&board);
         // Shape guidance and shared spinner phases cost more than combo-only
         // evaluation. Check the clock between each such candidate.
@@ -1606,6 +1660,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         unsigned sixFourRepairPasses = 0, sixFourRepairCandidates = 0;
         unsigned sixFourGuidePasses = 0, sixFourGuideCandidates = 0;
         const bool sixFourRepair = !attackPrefix && SixFourRepairEligible(board,options);
+        const bool sixFourPanel = !attackPrefix && SixFourPanelGuideEligible(board,options);
         SixFourSeeds repairSeeds(sixFourRepair);
         bool collectRepairSeeds = sixFourRepair;
         EvaluationCache evaluationCache(UseEvaluationCache(context));
@@ -1626,7 +1681,10 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         const bool retain = (context.shapeGoals || context.colorRecovery || comboSearch) && options.backtrackLimit && remainingSteps >= 12;
         const bool ordinary = options.fishCell < 0 && !context.activity.firstWaveOnly &&
             context.fixedBoard.mode == PHOrbFixedBoardMode::Normal;
-        const bool firstSolution = options.stopAtFirstSolution && ordinary && options.goals.count && !attackPrefix;
+        bool attackPreference=false;
+        for (unsigned c=0;c<5;++c) attackPreference |= context.attack.four[c] || context.attack.column[c];
+        const bool firstSolution = options.stopAtFirstSolution && ordinary && options.goals.count && !attackPrefix &&
+            !context.healing.target && !attackPreference;
         const unsigned comboUpper = context.variants > 1 && !ordinary ?
             size / std::max(context.minErase,context.minMatch) : inventory.comboUpper;
         // A lone L can be trapped by phase-specific hints just like two shapes.
@@ -1665,10 +1723,11 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         // contact candidates to have been seen keeps the later contact pass
         // gated exactly as before.
         const auto cannotImprove = [&](unsigned depth) {
-            if (!found || context.activity.firstWaveOnly || context.fixedBoard.mode == PHOrbFixedBoardMode::FourAttack || depth + 2 <= best.length) return false;
+            if (!found || context.activity.firstWaveOnly || best.score.result.attackPreference ||
+                context.fixedBoard.mode == PHOrbFixedBoardMode::FourAttack || depth + 2 <= best.length) return false;
             const auto &r = best.score.result;
             return r.hazardsSafe && r.goalsMet && !r.unmatchedBombs && !r.poisonErased && !best.thornDamage &&
-                r.combos >= comboUpper && (hadContactCandidates || !contactsPossible);
+                r.combos >= comboUpper && r.healingProgress >= context.healing.target && (hadContactCandidates || !contactsPossible);
         };
         auto search = [&](const Context &scoring, unsigned firstDepth, unsigned focus,
                           Clock::time_point passDeadline, bool saveFrontiers, bool noContacts = false,
@@ -1819,9 +1878,10 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             search(baseline, startDepth, primaryFocus, primaryDeadline, false);
         }
         bool guidedSolution = false;
-        if (sixFourRepair && !(board.spinnerColors & ~63u)) {
+        if ((sixFourRepair || sixFourPanel) && !(board.spinnerColors & ~63u)) {
             guidedSolution = SearchSixFourGuide(board,options,context,cancel,start,deadline,
-                best,found,evaluated,exploredDepth,passes,sixFourGuidePasses,sixFourGuideCandidates,evaluationCache);
+                best,found,evaluated,exploredDepth,passes,sixFourGuidePasses,sixFourGuideCandidates,evaluationCache,sixFourPanel);
+            hadContactCandidates |= found && best.thornContacts;
         }
         if (!guidedSolution) {
             beam = starts;
@@ -1841,7 +1901,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             const bool qualityGoal = improveFours() && FixedFourQualityGoal(context,
                 best.score.result.firstWaveFours,fourUpper,qualityGoals,qualityFocus);
             if (qualityGoal) recovery = MakeContext(board,qualityGoals,true,options.allowPoisonWithHeartFour,
-                options.diagonal,options.activity,options.fishCell,options.fishColor,options.fixedBoard);
+                options.diagonal,options.activity,options.fishCell,options.fishColor,options.fixedBoard,options.healing,options.attack);
             recovery.colorGuidance = context.colorRecovery || context.fixedColorGuidance;
             // Retain the original full recovery direction. First-removal
             // templates cannot represent every cascade around fixed thorns;
@@ -1899,7 +1959,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             const bool qualityGoal = improveFours() && FixedFourQualityGoal(context,
                 best.score.result.firstWaveFours,fourUpper,qualityGoals,qualityFocus);
             if (qualityGoal) revisit = MakeContext(board,qualityGoals,true,options.allowPoisonWithHeartFour,
-                options.diagonal,options.activity,options.fishCell,options.fishColor,options.fixedBoard);
+                options.diagonal,options.activity,options.fishCell,options.fishColor,options.fixedBoard,options.healing,options.attack);
             revisit.colorGuidance = context.colorRecovery || context.fixedColorGuidance;
             revisit.thornColorGuidance = !colorMovements.empty();
             if (ordinaryShapeRecovery) {

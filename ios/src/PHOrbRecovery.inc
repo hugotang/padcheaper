@@ -71,7 +71,10 @@ NSDictionary *PHOrbPlanWithRecovery(NSDictionary *plan, NSDictionary *settings, 
         // The same matches may meet both requirements; retain the stronger count.
         heart.count = MAX(heart.count, base.items[same].count); base.items[same] = heart;
     }
-    if (state->board.unmatchableColors & 32u)
+    // A validated latent plan may clear blocked hearts before a later
+    // existing-orb cascade. Inventory still applies and the solver must prove
+    // the actual heart groups after that clear in every spinner phase.
+    if ((state->board.unmatchableColors & 32u) && ![plan[@"unmatchableRecoveryActive"] boolValue])
         return RecoveryBlocked(result, @"低血心珠：心珠目前不可消，請先解除效果");
     unsigned erase = state->board.minErase ? state->board.minErase : 3;
     if (four && (erase > 4 || state->board.minMatch > 4))

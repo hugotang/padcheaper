@@ -24,13 +24,20 @@ struct PHOrbFixedBoardPolicy {
     PHOrbFixedBoardMode mode = PHOrbFixedBoardMode::Normal;
     uint8_t firstColors = 0; // Required basic-color mask in the first removal.
     bool requireHeartFour = false;
-    // Fresh native latent41/TPA evidence authorizes these fire/wood providers.
-    // Only one blocked colour/turn, recovered by the first native-order group.
+    // Fresh native latent41/TPA evidence authorizes these provider colours.
+    // Fixed B2 permits fire/wood and one blocked colour/turn. Common solo
+    // recovery requires the first native-order four to cover the full effect.
     uint8_t unmatchableRecoveryColors = 0;
     // Explicit burst contract: one first-removal four in EACH basic colour.
     // A total of six fours, or six colours plus only a heart four, is not enough.
     bool requireSixColorFours = false;
     uint8_t forbiddenMatchColors = 0;
+    bool generalUnmatchableRecovery = false; // Common solo recovery, separate from the fixed B2 contract.
+};
+
+struct PHOrbAttackObjective {
+    uint8_t four[5]{}, column[5]{}; // Effective provider weights, not damage.
+    bool minimal = false; // Recovery turn: satisfy requirements and shorten.
 };
 
 struct PHOrbSolveOptions {
@@ -47,7 +54,7 @@ struct PHOrbSolveOptions {
     bool allowThornFishing = false; // Opt-in single-player multi-take planner; same HP/recovery gates.
     bool diagonal = false; // Eight-way gesture moves; never diagonal matching.
     PHOrbActivityObjective activity{}; // Heuristic weights, separate from native scoring.
-    PHOrbFixedBoardPolicy fixedBoard{}; // Bound by the active fixed-team stage only.
+    PHOrbFixedBoardPolicy fixedBoard{}; // Fixed stage or a fresh common latent-recovery contract.
     // May route through the board's only unlocked spinner once, taking out
     // fishColor. fishCell < 0 keeps every spinner cell closed.
     int fishCell = -1;
@@ -57,6 +64,8 @@ struct PHOrbSolveOptions {
     // goals/hazards still apply; this is not a globally shortest-path proof.
     bool stopAtFirstSolution = false;
     unsigned retryFocusGoal = PHOrbMaxGoals;
+    PHOrbHealingObjective healing{}; // Optional supported solo baseline; hard goals/hazards always win.
+    PHOrbAttackObjective attack{};
 };
 
 enum class PHOrbSearchQuality { Fast, Balanced, Thorough };

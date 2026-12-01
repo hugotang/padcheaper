@@ -266,7 +266,8 @@ static void Check(bool ok, const char *message) { if (!ok) { std::fprintf(stderr
     *deficit=0;
     PHOrbSkillResult result=[self useSkill:slot request:request expected:expected frame:frame reason:reason];
     if (slot<6 && result==PHOrbSkillUnavailable && request.source==PHOrbSkillBody && chosenSource[slot]==request.source &&
-        request.skill==chosenSkill[slot] && minimumSkillCharge[slot]>live.automation.members[slot].charge)
+        chosenSkill[slot]>0 && chosenSkill[slot]<0x20000 && (!request.skill || request.skill==chosenSkill[slot]) &&
+        minimumSkillCharge[slot]>live.automation.members[slot].charge)
         *deficit=minimumSkillCharge[slot]-live.automation.members[slot].charge;
     return result;
 }
@@ -592,6 +593,7 @@ static void UntilDragging(PHOrbSession *session, FakeOrbEngine *engine) {
 #include "orb_fixed_limit_session_tests.inc"
 #include "orb_fixed_state_session_tests.inc"
 #include "orb_unmatchable_session_tests.inc"
+#include "orb_team_turn_session_tests.inc"
 #include "orb_attack_quality_session_tests.inc"
 #include "orb_stage_start_tests.inc"
 #include "orb_stage_light_session_tests.inc"
@@ -612,6 +614,7 @@ int main() {
         FixedEffectPreparationSessionTests();
         FixedThresholdAndLoopSessionTests();
         UnmatchableSessionTests();
+        CommonTeamTurnSessionTests();
         AttackQualitySessionTests();
         ReadinessStopSessionTests();
         if (failures) return 1;

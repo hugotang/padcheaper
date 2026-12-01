@@ -2,7 +2,9 @@
 #import <CoreFoundation/CoreFoundation.h>
 #include "PHOrbLeaderGenerated.h"
 #include <math.h>
+#include <string.h>
 #include "PHOrbAssistPlanning.inc"
+#include "PHOrbTurnPlanning.inc"
 
 NSArray<NSString *> *PHOrbGoalKinds(void) {
     return @[@"combo", @"colors", @"match", @"l", @"cross", @"t", @"square", @"row", @"column", @"four", @"exact", @"pure_column"];
@@ -103,6 +105,7 @@ NSDictionary *PHOrbClosestFailedAttempt(NSArray<NSDictionary *> *attempts, NSArr
 }
 
 #include "PHOrbRecovery.inc"
+#include "PHOrbHealingPlanning.inc"
 
 NSDictionary *PHOrbPlanForLeaderCatalog(const PHOrbSnapshot *state, NSDictionary *catalog) {
     NSMutableArray *goals = [NSMutableArray array], *leaders = [NSMutableArray array];

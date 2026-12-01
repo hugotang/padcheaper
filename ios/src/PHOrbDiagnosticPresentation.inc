@@ -245,7 +245,7 @@ NSDictionary *ThornBudgetTrace(const PHOrbSolveOptions &options) {
         @"pendingDamage":t.known ? @(t.pendingDamage) : NSNull.null,
         @"maximumAdditionalDamage":valid ? @(t.hp - t.pendingDamage - 1) : NSNull.null,
         @"recoveryPolicy":options.allowThornsWithHeartMatch ? @"first-wave-heart-match" : @"first-wave-heart-four",
-        @"healingEstimated":@NO, @"healingCreditedToBudget":@NO};
+        @"healingEstimated":@(PHOrbHealingValid(options.healing)), @"healingCreditedToBudget":@NO};
 }
 NSDictionary *EvaluationTrace(const PHOrbEvaluation &value, const PHOrbGoalSet &goals) {
     NSMutableArray *hits = [NSMutableArray array], *retained = [NSMutableArray array];
@@ -265,6 +265,10 @@ NSDictionary *EvaluationTrace(const PHOrbEvaluation &value, const PHOrbGoalSet &
         @"linkGroups":@[@(value.linkGroups[0]),@(value.linkGroups[1]),@(value.linkGroups[2]),@(value.linkGroups[3]),@(value.linkGroups[4]),@(value.linkGroups[5])],
         @"hazardsSafe":@(value.hazardsSafe), @"poisonErased":@(value.poisonErased),
         @"mortalPoisonErased":@(value.mortalPoisonErased),
+        @"baselineHeartHealingEstimate":@(value.healingEstimate), @"healingPreferenceProgress":@(value.healingProgress),
+        @"healingPreferenceTarget":@(value.healingTarget), @"healingPreferenceActive":@(value.healingTarget!=0),
+        @"healingIsSurvivalBound":@NO,
+        @"attackShapeHeuristic":@(value.attackShapeValue), @"minimalRecoveryRoute":@(value.minimalRoute),
         @"unmatchedBombs":@(value.unmatchedBombs), @"heartFours":@(value.heartFours), @"heartMatches":@(value.heartMatches)};
 }
 NSDictionary *FixedConstraintTrace(const PHOrbEvaluation &value, const PHOrbFixedBoardPolicy &policy,
@@ -282,7 +286,7 @@ NSDictionary *FixedConstraintTrace(const PHOrbEvaluation &value, const PHOrbFixe
     const unsigned recoveryColor=policy.unmatchableRecoveryColors ? board.unmatchableColors & 63u : 0;
     const unsigned firstRequired=policy.firstColors & ~recoveryColor;
     const unsigned missing=firstRequired & ~value.firstWaveColors & 63u;
-    const unsigned recoveryMissing=recoveryColor & ~value.recoveredColors;
+    const unsigned recoveryMissing=recoveryColor & policy.firstColors & ~value.recoveredColors;
     const unsigned exact=policy.mode==PHOrbFixedBoardMode::OneCombo ? 3 : policy.mode==PHOrbFixedBoardMode::LOnly ? 5 : 0;
     NSArray *colorNames=@[@"火",@"水",@"木",@"光",@"闇",@"心"];
     NSMutableArray *missingNames=[NSMutableArray array];
@@ -308,7 +312,8 @@ NSDictionary *FixedConstraintTrace(const PHOrbEvaluation &value, const PHOrbFixe
         [deficits addObject:@{@"kind":@"absorbed-colors",@"matchedMask":@(value.resolvedAttackColors & policy.forbiddenMatchColors)}];
     if (!value.fixedBoardSatisfied && !deficits.count)
         [deficits addObject:@{@"kind":@"phase-constraint"}];
-    return @{@"valid":@YES,@"applicable":@(policy.mode!=PHOrbFixedBoardMode::Normal || policy.firstColors || policy.requireHeartFour || policy.forbiddenMatchColors),
+    return @{@"valid":@YES,@"applicable":@(policy.mode!=PHOrbFixedBoardMode::Normal || policy.firstColors || policy.requireHeartFour || policy.forbiddenMatchColors || policy.unmatchableRecoveryColors),
+        @"generalUnmatchableRecovery":@(policy.generalUnmatchableRecovery),
         @"scope":scope ?: @"all-shared-spinner-phases",@"mode":mode,@"satisfied":@(value.fixedBoardSatisfied),
         @"requiredColors":@(policy.firstColors),@"requiredFirstColors":@(firstRequired),@"firstColorsInEveryPhase":@(value.firstWaveColors),
         @"unmatchableRecoveryColors":@(policy.unmatchableRecoveryColors),@"requiredRecoveryColor":@(recoveryColor),

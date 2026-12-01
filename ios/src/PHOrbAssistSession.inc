@@ -14,6 +14,8 @@
         @"heartFourKnown":@(state->heartFourKnown),
         @"heartFourProviders":@(state->heartFourProviders), @"turnEndTickKnown":@(state->turnEndTickKnown),
         @"turn":@(_auto.turn), @"actualConfirmed":@NO, @"survivalKnown":@NO, @"healingKnown":@NO,
+        @"healingEstimateKnown":@(state->healing.known), @"healingNormalRCV":@(state->healing.normal),
+        @"healingFourRCV":@(state->healing.four), @"attackAwakeningsKnown":@(state->attackAwakeningsKnown),
         @"nativeQueueCapacityConfirmed":@NO};
 }
 - (BOOL)bindingNeedsAssistRecovery {
@@ -27,7 +29,9 @@
 - (BOOL)readAssistRecovery:(PHOrbSnapshot *)state reason:(NSString **)reason {
     state->assistRecovery = {};
     if (![_engine respondsToSelector:@selector(readAssistRecovery:frame:reason:)] ||
-        ![_engine readAssistRecovery:state frame:_frame reason:reason] || !state->assistRecovery.valid) return NO;
+        ![_engine readAssistRecovery:state frame:_frame reason:reason] || !state->assistRecovery.valid) {
+        state->assistRecovery={}; return NO;
+    }
     _assistCheckedAt = _now;
     return YES;
 }
@@ -51,8 +55,10 @@
 }
 - (BOOL)validateAssistRecovery:(PHOrbSnapshot *)state {
     if (!_preview.assistRecovery.valid) return YES;
-    if ([_goalPlan[@"assistRecoveryHPDependent"] boolValue] && !PHOrbSamePlayerState(&_preview,state)) {
-        NSString *reason = @"武裝回復回合的 HP、上限或覺醒狀態已改變，請重新規劃回血目標";
+    if (([_goalPlan[@"assistRecoveryHPDependent"] boolValue] || [_goalPlan[@"healingPreferenceActive"] boolValue] ||
+        [_goalPlan[@"teamTurnHPDependent"] boolValue]) &&
+        !PHOrbSamePlayerState(&_preview,state)) {
+        NSString *reason = @"回血規劃的 HP、上限或覺醒狀態已改變，請重新規劃";
         NSMutableDictionary *trace = [_assistTrace mutableCopy];
         trace[@"status"] = @"changed-before-release"; trace[@"actualConfirmed"] = @NO; trace[@"reason"] = reason;
         trace[@"observedHPKnown"] = @(state->automation.hpKnown);
@@ -66,7 +72,7 @@
         trace[@"status"] = @"changed-before-release"; trace[@"actualConfirmed"] = @NO;
         trace[@"observedMechanism"] = [self assistRecoveryTrace:&state->assistRecovery status:@"changed"];
         _assistTrace = [trace copy];
-        [self queueStop:@"武裝無效、有效 L 或提供隊員已改變，請重新開始"]; return NO;
+        [self queueStop:@"隊長、有效覺醒、武裝無效或回血來源已改變，請重新規劃"]; return NO;
     }
     return YES;
 }

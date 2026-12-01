@@ -5,10 +5,13 @@
 // with all original shared phases, and then the ordinary route replay.
 struct SixFourGuideNode {
     Cells cells{};
+    Cells thorns{};
     std::array<Bits,PHOrbBasicTypes> colors{};
     std::array<uint16_t,PHOrbBasicTypes> values{}, layouts{};
     std::array<uint8_t,PHOrbMaxSteps+1> path{};
     unsigned score = 0;
+    uint32_t thornDamage=0;
+    uint8_t thornContacts=0;
     uint64_t key = 0;
     uint8_t length = 1, mask = 0;
 };
@@ -19,10 +22,11 @@ class SixFourGuide {
     const std::vector<Pattern> &_patterns;
     std::array<Bits,PHOrbBasicTypes> _possible{};
     std::vector<Entry> _cache;
+    bool _detailedKey;
     unsigned _distanceWeight = 40, _holeWeight = 150, _borderWeight = 150, _hitBonus = 500, _focus = PHOrbBasicTypes;
 public:
-    explicit SixFourGuide(const Context &context) : _context(context), _patterns(context.patterns[0]),
-        _cache(PHOrbBasicTypes * 4096) {
+    explicit SixFourGuide(const Context &context, bool detailedKey=false) : _context(context), _patterns(context.patterns[0]),
+        _cache(PHOrbBasicTypes * 4096), _detailedKey(detailedKey) {
         for (unsigned phase=0;phase<context.variants;++phase)
             for (Bits rest=context.dynamicSpinners;rest;rest&=rest-1) {
                 const unsigned cell=unsigned(__builtin_ctzll(rest));
@@ -98,25 +102,51 @@ public:
             node.key^=node.colors[c]; node.key*=UINT64_C(1099511628211);
         }
         node.key^=node.path[node.length-1]; node.key*=UINT64_C(1099511628211);
+        if (_detailedKey) for (unsigned i=0;i<_context.width*_context.height;++i) {
+            node.key^=uint64_t(node.thorns[i]) | (uint64_t(node.cells[i])<<8);
+            node.key*=UINT64_C(1099511628211);
+        }
+        if (_detailedKey) { node.key^=node.thornDamage; node.key*=UINT64_C(1099511628211); }
         node.score+=_hitBonus*Count(node.mask);
     }
 };
 
+// Ordinary six singleton fours, including poison and displaced thorn tokens.
+// Segment repair/transport keep their original hazard-free eligibility.
+bool SixFourPanelGuideEligible(const PHOrbBoard &board, const PHOrbSolveOptions &o) {
+    if (o.fixedBoard.mode!=PHOrbFixedBoardMode::Normal || o.fixedBoard.unmatchableRecoveryColors ||
+        !o.recoveryPasses || o.fishCell>=0 || o.activity.firstWaveOnly || o.activity.preparation || o.activity.colors ||
+        board.unmatchableColors || (board.spinnerColors&~63u) || (board.minErase && board.minErase!=3) ||
+        board.minMatch>3 || o.goals.count!=6) return false;
+    unsigned colors=0;
+    for (const auto &g:o.goals.items) {
+        if (g.kind!=PHOrbGoalFour || g.count!=1 || g.length || !g.colors || g.colors>32 ||
+            (g.colors&(g.colors-1)) || (colors&g.colors)) return false;
+        colors|=g.colors;
+    }
+    for (unsigned i=0;i<unsigned(board.width)*board.height;++i)
+        if (board.flags[i]&(PHOrbFlagNail|PHOrbFlagCombo)) return false;
+    return colors==63;
+}
+
 bool SearchSixFourGuide(const PHOrbBoard &board, const PHOrbSolveOptions &options, const Context &context,
     const std::atomic_bool &cancel, Clock::time_point start, Clock::time_point deadline, Node &best, bool &found,
     unsigned &evaluated, unsigned &exploredDepth, unsigned &passes, unsigned &guidePasses,
-    unsigned &guideCandidates, EvaluationCache &cache) {
-    SixFourGuide guide(context);
+    unsigned &guideCandidates, EvaluationCache &cache, bool panel=false) {
+    SixFourGuide guide(context,panel);
     const unsigned size=context.width*context.height;
     const auto interrupted=[&]() { return cancel.load(std::memory_order_relaxed) || Clock::now()>=deadline; };
     std::vector<SixFourGuideNode> beam, next;
     beam.reserve(std::max(size,options.beam)); next.reserve(options.beam*(options.diagonal ? 8u:4u));
     VisitedSet visited(options.beam*(options.diagonal ? 8u:4u));
     std::array<unsigned,PHOrbBasicTypes> inventory{};
-    for (unsigned i=0;i<size;++i) if (!(context.dynamicSpinners&(Bits(1)<<i))) ++inventory[board.types[i]];
+    for (unsigned i=0;i<size;++i) if (board.types[i]<PHOrbBasicTypes && !(context.dynamicSpinners&(Bits(1)<<i))) ++inventory[board.types[i]];
     unsigned rare=0;
     for (unsigned c=1;c<PHOrbBasicTypes;++c) if (inventory[c]<inventory[rare]) rare=c;
-    bool transportEligible=!options.diagonal && inventory[rare]==4;
+    bool transportEligible=!panel && !options.diagonal && inventory[rare]==4;
+    const auto &t=options.thorns;
+    const bool budgetKnown=t.known && t.hp && t.hp<=t.maximumHP && t.maximumHP<=INT32_MAX && t.pendingDamage<t.hp;
+    const uint32_t thornBudget=budgetKnown ? t.hp-t.pendingDamage-1 : 0;
     // A stationary orb on tape/locked spinner needs a different target set.
     // Preserve the ordinary template passes for those boards.
     for (unsigned i=0;i<size;++i)
@@ -128,7 +158,8 @@ bool SearchSixFourGuide(const PHOrbBoard &board, const PHOrbSolveOptions &option
     // (the recorded B5 diagonal board reaches its winner in a later pass).
     // Other boards retain their reservation. Completed unsuccessful passes
     // still leave any unused time to the general search and repair.
-    if (!transportEligible && !options.diagonal) deadline=start+(deadline-start)*2/3;
+    if (panel) deadline=start+(deadline-start)/2;
+    else if (!transportEligible && !options.diagonal) deadline=start+(deadline-start)*2/3;
     SixFourTransport transport(context,rare);
     for (unsigned pass=0;pass<48 && !interrupted();++pass) {
         // Keep the first ordinary opportunities and the full diagonal policy.
@@ -138,11 +169,11 @@ bool SearchSixFourGuide(const PHOrbBoard &board, const PHOrbSolveOptions &option
         // two rare-colour passes before resuming
         // ordinary guidance. All setup and exploration share this deadline.
         const bool transportPass=transportEligible && pass>=2;
-        const bool rarePass=!options.diagonal && inventory[rare]>4 && (pass==2 || pass==3);
+        const bool rarePass=panel ? pass==0 || pass==1 : !options.diagonal && inventory[rare]>4 && (pass==2 || pass==3);
         constexpr unsigned cycle=2*(PHOrbBasicTypes+1);
         const unsigned transportPassIndex=pass>=2 ? pass-2 : 0;
         const unsigned hintPass=transportPass ? transportPassIndex<2*cycle ? transportPassIndex%cycle :
-            cycle+(transportPassIndex-2*cycle)/2 : rarePass ? pass-2 :
+            cycle+(transportPassIndex-2*cycle)/2 : rarePass ? (panel ? pass : pass-2) :
             !options.diagonal && inventory[rare]>4 && pass>=4 ? pass-2 : pass;
         const bool held=transportPass && (transportPassIndex<cycle ||
             (transportPassIndex>=2*cycle && !(transportPassIndex&1)));
@@ -150,8 +181,11 @@ bool SearchSixFourGuide(const PHOrbBoard &board, const PHOrbSolveOptions &option
         ++passes; ++guidePasses; guide.pass(hintPass);
         SixFourGuideNode initial;
         std::copy_n(board.types,size,initial.cells.begin());
-        for (unsigned i=0;i<size;++i) if (!(context.dynamicSpinners&(Bits(1)<<i)))
-            initial.colors[initial.cells[i]]|=Bits(1)<<i;
+        for (unsigned i=0;i<size;++i) {
+            if (initial.cells[i]<PHOrbBasicTypes && !(context.dynamicSpinners&(Bits(1)<<i)))
+                initial.colors[initial.cells[i]]|=Bits(1)<<i;
+            initial.thorns[i]=board.flags[i]&PHOrbFlagThorn ? board.thornDamage[i] : 0;
+        }
         for (unsigned c=0;c<PHOrbBasicTypes;++c) guide.color(initial,c);
         beam.clear();
         for (unsigned i=0;i<size;++i) if (PHOrbCanStartAt(&board,i) &&
@@ -169,12 +203,18 @@ bool SearchSixFourGuide(const PHOrbBoard &board, const PHOrbSolveOptions &option
                 while (neighbors) {
                     const unsigned cell=unsigned(__builtin_ctzll(neighbors)); neighbors&=neighbors-1;
                     auto child=parent; child.path[child.length++]=uint8_t(cell);
+                    if (child.thorns[cell]) {
+                        const uint32_t damage=PHOrbThornDamage(child.thorns[cell],t.maximumHP);
+                        if (!budgetKnown || uint64_t(child.thornDamage)+damage>thornBudget) continue;
+                        child.thornDamage+=damage; ++child.thornContacts;
+                    }
                     const unsigned a=child.cells[current], b=child.cells[cell];
                     std::swap(child.cells[current],child.cells[cell]);
+                    std::swap(child.thorns[current],child.thorns[cell]);
                     if (a!=b) {
                         const Bits moved=(Bits(1)<<current)|(Bits(1)<<cell);
-                        child.colors[a]^=moved; child.colors[b]^=moved;
-                        guide.color(child,a); guide.color(child,b);
+                        if (a<PHOrbBasicTypes) { child.colors[a]^=moved; guide.color(child,a); }
+                        if (b<PHOrbBasicTypes) { child.colors[b]^=moved; guide.color(child,b); }
                     }
                     guide.total(child); ++evaluated; ++guideCandidates;
                     exploredDepth=std::max(exploredDepth,depth+1);
@@ -182,9 +222,15 @@ bool SearchSixFourGuide(const PHOrbBoard &board, const PHOrbSolveOptions &option
                     if (child.score>partial.score) partial=child;
                     if (child.mask==63) {
                         Node candidate; candidate.cells=child.cells; candidate.path=child.path; candidate.length=child.length;
+                        candidate.thorns=child.thorns; candidate.thornDamage=child.thornDamage; candidate.thornContacts=child.thornContacts;
                         candidate.score=Evaluate(candidate.cells,context); ++cache.calls;
+                        if (candidate.thornContacts && !PHOrbThornRecoverySatisfied(candidate.score.result,options))
+                            candidate.score.result.hazardsSafe=false;
                         if (candidate.score.result.goalsMet && candidate.score.result.hazardsSafe) {
-                            best=candidate; found=true; return true;
+                            if (!found || Better(candidate,best,options.thornComboPriority,context.allowPoisonWithHeartFour,
+                                context.activity,true,context.fixedBoard)) { best=candidate; found=true; }
+                            if (!context.healing.target && !candidate.score.result.attackPreference &&
+                                !context.attack.minimal) return true;
                         }
                     }
                     if (transportPass) {
@@ -221,8 +267,11 @@ bool SearchSixFourGuide(const PHOrbBoard &board, const PHOrbSolveOptions &option
         }
         if (partial.length>1 && !interrupted()) {
             Node candidate; candidate.cells=partial.cells; candidate.path=partial.path; candidate.length=partial.length;
+            candidate.thorns=partial.thorns; candidate.thornDamage=partial.thornDamage; candidate.thornContacts=partial.thornContacts;
             candidate.score=Evaluate(candidate.cells,context); ++cache.calls;
-            if (!found || Better(candidate,best,false,context.allowPoisonWithHeartFour,context.activity,true,context.fixedBoard)) {
+            if (candidate.thornContacts && !PHOrbThornRecoverySatisfied(candidate.score.result,options))
+                candidate.score.result.hazardsSafe=false;
+            if (!found || Better(candidate,best,options.thornComboPriority,context.allowPoisonWithHeartFour,context.activity,true,context.fixedBoard)) {
                 best=candidate; found=true;
             }
         }

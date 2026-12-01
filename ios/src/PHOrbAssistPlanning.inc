@@ -43,7 +43,10 @@ NSDictionary *PHOrbPlanForAssistRecoveryTurn(NSDictionary *plan, const PHOrbSnap
         state->automation.maximumHP && state->automation.hp <= state->automation.maximumHP;
     const BOOL injured = hpKnown && state->automation.hp < state->automation.maximumHP;
     const BOOL keep = [plan[@"assistRecoveryKeepGoals"] boolValue];
-    BOOL reduced = !keep && state->board.minMatch <= 3 && hpKnown && evidence->heartFourKnown && evidence->leaderGoalsKnown &&
+    // An earlier planner may have added a mandatory latent four. It is not
+    // an output preference and cannot be removed by this second reduction.
+    BOOL reduced = !keep && ![plan[@"unmatchableRecoveryActive"] boolValue] &&
+        state->board.minMatch <= 3 && hpKnown && evidence->heartFourKnown && evidence->leaderGoalsKnown &&
         evidence->leaderSignature && PHOrbGoalsValid(&evidence->leaderGoals);
     PHOrbGoalSet goals = {0};
     for (unsigned i = 0; i < base.count; ++i) {
@@ -135,6 +138,9 @@ NSDictionary *PHOrbPlanWithAssistRecovery(NSDictionary *plan, BOOL enabled, cons
         result[@"assistRecoveryMessage"] = @"目前沒有武裝無效，使用原有目標"; return [result copy];
     }
     result[@"assistRecoveryActive"] = @YES;
+    if ([plan[@"unmatchableRecoveryActive"] boolValue])
+        return AssistBlocked(result, @"simultaneous-unmatchable-recovery",
+            @"武裝無效與不可消的同回合潛覺回復尚未支援，已停止；請先使用對應技能或手動處理");
     if (evidence->dungeonFlags & 8u)
         return AssistBlocked(result, @"assist-prohibited", @"關卡禁止武裝，不能以 L 回復；已停止");
     if ((state->board.minErase ?: 3) > 3 || state->board.minMatch > 5)

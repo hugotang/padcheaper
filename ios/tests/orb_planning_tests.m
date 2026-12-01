@@ -12,6 +12,7 @@ static NSDictionary *Profile(NSArray *goals) { return @{@"goals":goals, @"warnin
 #include "orb_assist_planning_tests.inc"
 #include "orb_enemy_combo_planning_tests.inc"
 #include "orb_total_combo_planning_tests.inc"
+#include "orb_team_turn_planning_tests.inc"
 #include "orb_leader_fixture.h"
 
 static void MultiplayerLeaderPlanningTests(void) {
@@ -105,6 +106,7 @@ static void MultiplayerLeaderPlanningTests(void) {
 
 int main(void) {
     @autoreleasepool {
+        TeamTurnPlanningTests();
         PHOrbGoalSet goals = {0};
         NSArray *manual = @[Goal(@"l", 4, 1, 0), Goal(@"cross", 32, 1, 0), Goal(@"combo", 0, 7, 0)];
         Check(PHOrbReadGoals(manual, &goals) && goals.count == 3 && [PHOrbGoalsJSON(&goals) isEqual:manual],

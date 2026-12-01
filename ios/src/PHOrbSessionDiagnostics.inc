@@ -48,6 +48,13 @@
     trace[@"reason"] = reason ?: @""; trace[@"planAvailable"] = _goalPlan[@"available"] ?: @NO;
     trace[@"goalsKnown"] = @(goalsKnown); trace[@"goals"] = PHOrbGoalsJSON(&goals);
     trace[@"goalCount"] = @(goals.count);
+    trace[@"turnObjectives"]=[_goalPlan dictionaryWithValuesForKeys:@[@"goalPriorityOrder",@"teamTurnActive",@"teamTurnRecovery",
+        @"teamTurnOriginalGoals",@"teamTurnLeaderGoals",@"teamTurnLeaderReduced",@"teamTurnReason",@"healingPreferenceActive",@"healingEstimateReason",
+        @"healingTarget",@"healingNormalRCV",@"healingFourRCV",@"healingEstimateScope",@"healingSurvivalAuthorized"]];
+    NSMutableArray *fours=[NSMutableArray array], *columns=[NSMutableArray array];
+    for (unsigned c=0;c<5;++c) { [fours addObject:@(_solveOptions.attack.four[c])]; [columns addObject:@(_solveOptions.attack.column[c])]; }
+    trace[@"attackPreference"]=@{@"fourWeights":fours,@"columnWeights":columns,@"minimal":@(_solveOptions.attack.minimal),
+        @"damageEstimated":@NO};
     const bool fishingOnce = _oneShot && _oneShotBound && PHOrbSameTurn(&_oneShotOrigin,&_preview);
     trace[@"fishingEligibilityReason"] = _solveOptions.fixedBoard.unmatchableRecoveryColors ? @"unmatchable-recovery-ordinary-only" :
         FishingEligibilityReason(_preview,fishingOnce,_auto.active());

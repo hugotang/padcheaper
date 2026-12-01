@@ -226,8 +226,9 @@ static void AssistSessionTests() {
 
     engine = [FakeOrbEngine new]; SetAssistBoard(engine); engine->failAssist = YES;
     session = AssistSession(engine,AssistSettings(NO));
-    Check(UntilPhase(session,engine,@"turnWaiting") && !engine->assistReads,
-        "disabled policy is independent of unsupported action reads");
+    Check(UntilPhase(session,engine,@"turnWaiting") && engine->assistReads &&
+        ![session.snapshot[@"goalPlan"][@"teamTurnActive"] boolValue],
+        "unavailable optional common evidence retains ordinary goals when assist recovery is disabled");
     [session queueStop:@"end disabled policy"];
     engine = [FakeOrbEngine new]; SetAssistBoard(engine); engine->failAssist = YES;
     session = [[PHOrbSession alloc] initWithEngine:engine]; [session configureSettings:AssistSettings(YES)];

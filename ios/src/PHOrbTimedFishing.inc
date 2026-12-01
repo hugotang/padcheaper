@@ -26,7 +26,7 @@ bool TimedFishingActivitySupported(const PHOrbActivityObjective &a) {
 Context TimedFishingContext(const PHOrbBoard &board, const PHOrbSolveOptions &options, bool guidance) {
     auto view = board; view.spinnerMask = 0; view.spinnerColors = 0;
     return MakeContext(view, options.goals, guidance, options.allowPoisonWithHeartFour,
-        options.diagonal, {}, options.fishCell, 0, options.fixedBoard);
+        options.diagonal, {}, options.fishCell, 0, options.fixedBoard,options.healing,options.attack);
 }
 
 unsigned TimedComboCapacity(const Inventory &inventory, const Context &context) {
@@ -156,6 +156,9 @@ void MergeTimedFishingEvaluation(PHOrbEvaluation &worst, const PHOrbEvaluation &
     worst.firstWaveFourColors &= value.firstWaveFourColors;
     worst.heartFours = std::min(worst.heartFours,value.heartFours);
     worst.heartMatches = std::min(worst.heartMatches,value.heartMatches);
+    worst.healingEstimate=std::min(worst.healingEstimate,value.healingEstimate);
+    worst.healingProgress=std::min(worst.healingProgress,value.healingProgress);
+    worst.attackShapeValue=std::min(worst.attackShapeValue,value.attackShapeValue);
     worst.poisonErased = std::max(worst.poisonErased,value.poisonErased);
     worst.mortalPoisonErased = std::max(worst.mortalPoisonErased,value.mortalPoisonErased);
     worst.unmatchedBombs = std::max(worst.unmatchedBombs,value.unmatchedBombs);

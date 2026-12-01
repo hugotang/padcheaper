@@ -133,20 +133,31 @@ bool ObservationAttributes(uintptr_t member, uintptr_t parameter, uint8_t &color
 
 bool ObservationAwakenings(uintptr_t member, uintptr_t parameter, uintptr_t profile,
     const ObservationTables &tables, const PHOrbSkillMember &skill, uint32_t key1, uint32_t key2,
-    unsigned &count, unsigned (*weight)(unsigned) = ObservationLWeight) {
+    unsigned &count, unsigned (*weight)(unsigned) = ObservationLWeight,
+    unsigned *secondary = nullptr, unsigned (*secondWeight)(unsigned) = nullptr,
+    uint16_t *attackShapes = nullptr) {
     uint8_t unlocked = 0;
     uint16_t awakenings[10]{};
     if (!PHReadU8(member + 1286, &unlocked) || int8_t(unlocked) < 0 ||
         !PHReadMemory(parameter + 748, awakenings, sizeof(awakenings))) return false;
     count = 0;
-    for (unsigned i = 0; i < std::min(unsigned(unlocked), 10u); ++i) count += weight(awakenings[i]);
+    if (secondary) *secondary=0;
+    if (attackShapes) std::fill_n(attackShapes,6,0);
+    const auto add=[&](unsigned id) {
+        count+=weight(id); if (secondary && secondWeight) *secondary+=secondWeight(id);
+        if (attackShapes) {
+            attackShapes[0]+=id==27 ? 1 : id==96 ? 2 : 0;
+            if (id>=149 && id<=153) ++attackShapes[1+id-149];
+        }
+    };
+    for (unsigned i = 0; i < std::min(unsigned(unlocked), 10u); ++i) add(awakenings[i]);
     if (profile) {
         uint32_t superAwakening = 0; uint16_t level = 0, superCount = 0, sync = 0;
         if (profile > UINTPTR_MAX - 20 || !PHReadU32(profile + 16, &superAwakening) ||
             !PHReadU16(member + 1296, &level) || !PHReadU16(parameter + 782, &superCount) ||
             !PHReadU16(parameter + 788, &sync)) return false;
         if (superAwakening >= 116 && superAwakening <= 120) superAwakening -= 94;
-        if (level >= 100 || (!superCount && sync && superAwakening == sync)) count += weight(superAwakening);
+        if (level >= 100 || (!superCount && sync && superAwakening == sync)) add(superAwakening);
     }
     if (int16_t(skill.assistCatalogID) > 0) {
         uintptr_t assist = 0; uint8_t available = 0; uint32_t assistID = 0;
@@ -157,16 +168,16 @@ bool ObservationAwakenings(uintptr_t member, uintptr_t parameter, uintptr_t prof
         for (unsigned i = 0; i < std::min(unsigned(available & 127u), 10u) && int16_t(awakenings[i]) > 0; ++i)
             equip |= awakenings[i] == 49;
         if (equip) for (unsigned i = 0; i < std::min(unsigned(available & 127u), 10u); ++i)
-            count += weight(awakenings[i]);
+            add(awakenings[i]);
     }
     for (unsigned i = 0; i < 9; ++i) {
         uint32_t added = 0;
         if (!Decode(member + PHOrbObservationAddedAwakeningsOffset + 16 * i, key1, key2, 0x6a875a8bu, added)) return false;
         const int16_t awakening = int16_t(added);
         if (added != uint16_t(awakening) && added != uint32_t(int32_t(awakening))) return false;
-        if (awakening > 0) count += weight(unsigned(awakening));
+        if (awakening > 0) add(unsigned(awakening));
     }
-    return count <= UINT8_MAX;
+    return count <= UINT8_MAX && (!secondary || *secondary<=UINT8_MAX);
 }
 
 void CollectObservation(const PHOrbSnapshot &state, uint32_t key1, uint32_t key2, PHOrbBattleObservation &out) {

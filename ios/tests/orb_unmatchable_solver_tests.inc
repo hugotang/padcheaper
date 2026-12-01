@@ -68,4 +68,30 @@ static void UnmatchableSolverTests() {
     board.spinnerMask=UINT64_C(1)<<4; board.spinnerColors=63; options.fishCell=4;
     Check(!PHOrbEvaluateWithOptions(board,options,value) && !PHOrbEvaluateMultiFishingBoard(board,4,options,value),
         "single and multi fishing public replay APIs reject the new recovery policy");
+
+    // Common templates: water/dark/hearts are blocked; fire is consumed first.
+    // The three blocked rows then fall and become actual cascade groups.
+    auto general=FixedBoardFixture(6,5,{
+        1,1,1,1,2,3,
+        4,4,4,4,3,2,
+        5,5,5,5,2,3,
+        2,3,2,3,2,3,
+        0,0,0,0,3,2});
+    general.unmatchableColors=50;
+    PHOrbSolveOptions common; common.fixedBoard.unmatchableRecoveryColors=1;
+    common.fixedBoard.generalUnmatchableRecovery=true;
+    common.goals=Goals(PHOrbGoalMatch,1,1,3);
+    common.goals.items[common.goals.count++]={PHOrbGoalMatch,2,1,3};
+    common.goals.items[common.goals.count++]={PHOrbGoalFour,32,1,0};
+    common.goals.items[common.goals.count++]={PHOrbGoalFour,1,1,0};
+    Check(PHOrbEvaluateWithOptions(general,common,value) && value.unmatchableRecovered && value.goalsMet &&
+        value.recoveredColors==50 && !(value.firstWaveColors&50) && !value.heartFours && !value.heartMatches &&
+        value.recoveryHeartFours==1,"one eligible first fire four clears every blocked color before actual existing-orb cascades");
+    auto noWater=general; noWater.types[1]=2; noWater.types[2]=3;
+    Check(PHOrbEvaluateWithOptions(noWater,common,value) && value.unmatchableRecovered && !value.goalsMet,
+        "fire recovery alone does not certify the paired leader without a later water match");
+    auto wrong=common; wrong.fixedBoard.unmatchableRecoveryColors=2;
+    Check(!PHOrbEvaluateWithOptions(general,wrong,value),"a currently blocked provider color cannot clear itself");
+    common.goals.bonusFirstWave=true;
+    Check(!PHOrbEvaluateWithOptions(general,common,value),"unimplemented first-wave bonus recovery combinations remain unavailable");
 }

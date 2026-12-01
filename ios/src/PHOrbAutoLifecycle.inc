@@ -225,6 +225,7 @@
     [self beginSoloAutomatic];
 }
 - (void)beginSoloAutomatic {
+    _unmatchableSkillRefusal={}; _unmatchableRefusalRule=NSNotFound; _unmatchableRecoveryRequired=false;
     _fixedOnceStep = nil;
     _stageAvoidColors=0;
     _stageTracksStop=false; _stageStopReason=nil;

@@ -1,0 +1,215 @@
+{
+  "schema": 1,
+  "date": "2026-12-01",
+  "status": "portable-tests-passed-awaiting-macos-ci",
+  "target": "jp.gungho.pad-ios-23.6.1-107553",
+  "sourceBase": "d3cfab89ea39e534fa2e448ae8b00647cf449f25",
+  "scope": "Common ordinary solo Auto templates; compatible fixed-step healing preferences preserve all stage contracts. No multiplayer expansion.",
+  "attachment": {
+    "id": "3717186d-81cd-443e-beb8-10a8484e6da6",
+    "sha256": "a55048e922e26e8e8a48599f812e8a19abad6ec8ebd2e4af29a9ea29d30275b7",
+    "version": "0.5.77-orbs",
+    "dungeon": 7833,
+    "floor": 1,
+    "wave": 5,
+    "autoTurn": 12,
+    "hp": 736584,
+    "maximumHP": 1155576,
+    "unmatchableColors": 50,
+    "blockedColorNames": [
+      "water",
+      "dark",
+      "heart"
+    ],
+    "spinnerMask": 536870913,
+    "stoppedBeforePlanning": true,
+    "requiredRule": 2,
+    "slot": 2,
+    "number": 14408,
+    "bodySkill": 67077,
+    "charge": 1,
+    "bodyCooldown": 2,
+    "retainedSearch": {
+      "turn": 11,
+      "wave": 4,
+      "status": "solved",
+      "isCurrentBoard": false
+    },
+    "currentFullBoardAvailable": false,
+    "currentLatent41ProvidersProvedByAttachment": false,
+    "findings": "Current rule decisions provide counts, not a complete current row-major board. Do not reuse the prior-wave search or invent the current latent provider."
+  },
+  "native": {
+    "input": "build/ios-address-23.6.1/23.6.1/pad",
+    "sha256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
+    "functions": [
+      {
+        "va": "0x1005f3a90",
+        "bytes": 144,
+        "sha256": "465150de874ff6d6685585cf0e954e22b4eeb4afc0455304561051eefaf5cd21",
+        "guarded": true
+      },
+      {
+        "va": "0x100070d64",
+        "bytes": 144,
+        "sha256": "a5cd55b633e6f2cf7be727faeb4da18bc4c3caf1571117401a2646a836a880f5",
+        "guarded": true
+      },
+      {
+        "va": "0x1005ac76c",
+        "bytes": 6964,
+        "sha256": "baef18ceb7c6715705c8b521c54e804c861283228a0b7f8c7bb98a6e7d639cb0",
+        "guarded": true
+      },
+      {
+        "va": "0x10061176c",
+        "bytes": 2016,
+        "sha256": "c74e7f5b862c867b313e011ae4dfe7379d560c2647473334e78e9aff7d178ae8",
+        "guarded": true
+      },
+      {
+        "va": "0x10056d2a0",
+        "bytes": 284,
+        "sha256": "b68c3974016edfcf64540cda16d206de99b993e121f3dbe15c64d1f03502d29e",
+        "guarded": true
+      },
+      {
+        "va": "0x10056cccc",
+        "bytes": 148,
+        "sha256": "510b0173754ca578f05ea68b7f37cc71b2623d6ed42545de3acb670e75b0ac36",
+        "guarded": true
+      },
+      {
+        "va": "0x10006a370",
+        "bytes": 3328,
+        "sha256": "35510ccbba92def0f0f82ce0ba8ed3693c6bc77a2640c187f2343dca336c8473",
+        "guarded": false
+      },
+      {
+        "va": "0x100570f74",
+        "bytes": 132,
+        "sha256": "0140cb68c05495fdb446e0cbfa1db786b11394d0e4fc1d291680e45755daf272",
+        "guarded": false
+      },
+      {
+        "va": "0x100571170",
+        "bytes": 120,
+        "sha256": "a73aba83ffdaefcf1af8156327574c392e591c3f6fdc4eed49e9d3991e723975",
+        "guarded": false
+      },
+      {
+        "va": "0x100071000",
+        "bytes": 224,
+        "sha256": "b978bf1141af1448c6896a95ade1e6c625e89950302bdaa04cb68f49768fa981",
+        "guarded": false
+      },
+      {
+        "va": "0x1000710e0",
+        "bytes": 152,
+        "sha256": "ef53ebb8c07ec981f14028e539f695a09da014758836c56a6827e046c50cd64d",
+        "guarded": false
+      },
+      {
+        "va": "0x1005a069c",
+        "bytes": 240,
+        "sha256": "d9f80b65b52ec881dd906f95dd280464cf39c3c63ffa9c1c77f4f159076b7485",
+        "guarded": false
+      },
+      {
+        "va": "0x1005fc954",
+        "bytes": 22788,
+        "sha256": "840fb55aa687924e7ec96c6ab69a57251ccf7865eb7a3010d30b6f82ac83b431",
+        "guarded": false
+      },
+      {
+        "va": "0x1005cdcc4",
+        "bytes": 564,
+        "sha256": "2444f93c01051d5a3a1365f73ca001465d3bda43da353430ef2c94e33ce694e2",
+        "guarded": false
+      }
+    ],
+    "guardHeader": "ios/src/PHOrbHealingGuards.h",
+    "guardSlices": 155,
+    "reproduce": "python ios/tools/generate_healing_guards.py build/ios-address-23.6.1/23.6.1/pad --check",
+    "generator": "ios/tools/generate_healing_guards.py",
+    "reads": "Six coalesced bounded code reads for the optional RCV estimator, only when injured; no native getters, writes or previous-removal caches."
+  },
+  "nativeFindings": [
+    "0x1005F3A90 reads raw or protected signed64 member RCV at +1368/+1384 selected by +1285, with impl+753240 fixed override. Fixed override and out-of-range/negative RCV disable the estimate.",
+    "0x1005AC76C heart branch applies only the current owner effective awakening29 as 1.5^count, with 104 mapped to two; 0x100070D64 applies team awakening47 at 1+0.2*count and direct badge factor.",
+    "0x1005AC76C and 0x10061176C consume conditional RCV lanes. HealingModifierEnvelope rejects unknown reductions or malformed factors; positive unmodelled factors are omitted. Conditional RCV leader records remain unsupported.",
+    "Recovery effect uses protected signed16 duration at impl+737248, packed delay+737264, protected float+737232. Member previous-removal +924/+928/+932 caches are never used.",
+    "0x10056D2A0 and 0x10056CCCC read badge kinds4/17/20 field2,22/23 field3,27/28/30 field8. All bounded catalog records are checked for nonnegative direct RCV amounts; positive additions are omitted.",
+    "0x1005CDCC4 consumes the full remaining packed unmatchable duration at impl+739284 and clears via 0x10056648C when amount covers it. Existing guarded TPA/latent41 provider, first-group entry and dispatch chain are reused; only the first isolated eligible group with initially empty queue is credited.",
+    "Leader #14360 skill67013 children67014/67015: type271 awakening133 and static type129 RCV. Guarded pair trigger at 0x1005FE21C checks both fire and water against consumed colors; this is AND, not OR. Effective water column150 is optional output when not itself a leader requirement.",
+    "Native typed body cooldown deficit also reports an equipped but uncharged assist after validating the current selected body. source=body,skill=0 uses the current native body; explicit wrong IDs and automatic/assist sources do not receive a deficit. Stage attribute-absorb workaround retains its no-assist scope. No native activation occurs on refusal."
+  ],
+  "contracts": {
+    "leader": "Complete current native clauses and providers, no template/card IDs. True OR remains OR; paired AND keeps both. Unsupported clauses retain original goals.",
+    "output": "Only single-group four and ordinary column recipes become optional in common planning. Stronger/exact/pure-column/multigroup/Combo/color goals remain hard. Effective 27/96 and149..153 weights are heuristic, not damage.",
+    "healing": "Add compatible heart goals even when leader/output reduction or numeric estimation is unavailable, preserving every original goal. Fixed no-fours uses ordinary hearts; strict one-combo/L-only keeps its contract. Goal capacity conflicts stop. Numeric baseline is first-wave only with owner-specific four factor and actual first-wave Combo; cap at missing HP. Skip weakened tokens, blocked hearts, unavailable sources and unmatchable recovery. Never credit hazard budgets or assert survival.",
+    "unmatchable": "Ordinary solo Auto, basic6-color nonhazard board, minErase3/minMatch<=3. First native-order isolated eligible four must cover full remaining turns without normal-tick credit. Unblock only later existing-orb cascades; every shared spinner phase must meet all goals. No fishing or bonusFirstWave combinations. Simultaneous assist/unmatchable latent recovery is explicitly blocked with all mandatory goals retained.",
+    "requiredRescue": "Only sole unmet required unmatchable body rule with status/enemy none, explicit native positive cooldown deficit and same automation including known unmatchable duration can defer to newly captured latent proof. Refusal is bound to its required rule index; optional refusals cannot refresh it. Other required rules stay blocking. No skill/cooldown/group receipt is fabricated.",
+    "optionalAbsentProvider": "No mandatory rescue and no provider preserves ordinary blocked-color rules and goals; unrelated unmatchable colors need not stop legal play.",
+    "sourceIdentity": "One profile pointer per member per whole capture, shared across leader providers, heart/output awakenings and latents. Double capture, preview/input/complete-release revalidation. Cleanup release remains available.",
+    "afterTurn": "Same battle/input/generation/turn completed release followed by stable known turns0/colors0. Reapplied, remaining or unknown stops; no latent-only attribution.",
+    "b15": "Ordinary six distinct singleton fours may use bounded guide with guarded special-color indexing and moving-thorn cost. Reserve at most half original budget; existing segment-repair/transport eligibility unchanged. Recorded original board and independent oracle remain required; Local MinGW found6/6,44 steps within2000ms with independent six-phase replay; macOS and device verification separate."
+  },
+  "validation": {
+    "sourceReview": true,
+    "cppSyntaxOnly": true,
+    "objcLexicalOnly": true,
+    "iosCompiled": false,
+    "testSuitesRun": false,
+    "solverExecuted": true,
+    "ciDispatched": false,
+    "packaged": false,
+    "deviceVerified": false,
+    "nativeHashesAndGuardsChecked": true,
+    "lexicallyBalancedSourceFiles": 41,
+    "newDocLinksExist": 2,
+    "awakeningReaderSyntaxOnly": true,
+    "workflowManualOnly": true,
+    "portableTestSuitesRun": true
+  },
+  "pending": [
+    "Authorized build/test: complete native/planning/Session/model/solver regressions, ASan/UBSan and iPhoneOS arm64 CI. No UI modified; ui_tests=none is a skip, not a pass.",
+    "Confirm Coral B15 actual goal count and independent all-phase replay on macOS; local MinGW solved6/6.",
+    "Device: native unmatchable clear timing, actual leader attack/shield and recovery, current provider capture, stable zero after turn, and per-input read/gesture latency.",
+    "Fresh device log needed for actual B6 row-major board and effective latent41 providers; attachment alone does not prove a route."
+  ],
+  "cases": [
+    "orb_team_turn_planning_tests.inc: OR/AND, hard square, full/injured/unknown, explicit lowHP blocked-heart cascade and inventory, insufficient duration, additive unknown-leader/fixed healing, strict single-group and multiplayer exclusions, goal capacity conflict, simultaneous recovery keeps goals and blocks explicitly.",
+    "orb_team_turn_session_tests.inc: direct settings and arbitrary manual/auto-selected profile IDs, source changes armed/held, current-body and exact-ID cooldown fallback/refusals, stale duration and optional-refusal overwrite, unchanged optional refusal remains eligible, simultaneous mechanisms, provider revocation, release/after-turn outcomes, no fabricated skill timing.",
+    "orb_healing_native_tests.inc: raw/protected RCV, current debuff, inactive descriptor zero factors, unknown reductions, guard/badge/source mutations, shared profile race, output awakening suppression/attributes.",
+    "orb_healing_policy_tests.inc: owner-only four versus seven, two fours, finite/saturation bounds, exact first-wave counts, safety/goal/heal/output ordering and transitivity.",
+    "orb_unmatchable_solver_tests.inc: hand-constructed water/dark/heart cascade, mandatory paired water, blocked provider and unsupported first-wave bonus.",
+    "orb_assist_native_tests.inc: completed release rechecks sources after coordinate conversion; cleanup release remains possible.",
+    "orb_coral_b15_solver_tests.inc: retain exact original board and independent six-phase oracle; guide observation is not proof of a solved board.",
+    "orb_skill_native_tests.inc: exact/current body CD with equipped uncharged assist, full CD, wrong ID and automatic/assist source exclusions; changed unmatchable duration with identical colors rejects before native getters; no skill start/write."
+  ],
+  "portableResults": {
+    "b15": {
+      "solved": true,
+      "goals": 6,
+      "total": 6,
+      "steps": 44,
+      "budgetMS": 2000,
+      "elapsedMS": 2000,
+      "independentPhases": 6
+    },
+    "model": "passed",
+    "solver": "passed",
+    "shapeGuidance": "passed",
+    "publicAPI": "passed",
+    "b4": {
+      "routes": 24,
+      "phases": 144
+    },
+    "b5": {
+      "routes": 24,
+      "phases": 144
+    },
+    "deviceVerified": false
+  }
+}

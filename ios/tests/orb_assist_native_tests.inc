@@ -6,7 +6,9 @@ static PHOrbSnapshot CaptureAssist(FixtureSkillEngine *engine) {
     return state;
 }
 #include "orb_assist_recovery_turn_native_tests.inc"
+#include "orb_healing_native_tests.inc"
 static void AssistNativeTests() {
+    HealingNativeTests();
     AssistRecoveryTurnNativeTests();
     ObservationVariantFixture(); FixtureSkillEngine *variantEngine=[FixtureSkillEngine new];
     PHOrbSnapshot variantState=CaptureAssist(variantEngine);
@@ -129,6 +131,13 @@ static void AssistNativeTests() {
     Check(![engine stageCell:0 down:YES beginning:NO expected:&state frame:Frame() reason:&inputReason] &&
         !changeAssistDuringCoordinateRead && writes == completedWrites && [inputReason containsString:@"武裝無效"],
         "a stale held route never emits another hold");
+    Put<uint16_t>(Impl+PHOrbObservationAssistVoidOffset,8);
+    Check([engine readAssistRecovery:&state frame:Frame() reason:nil],"fresh team evidence can be read for completed release");
+    state.verifyTeamRelease=true; changeAssistDuringCoordinateRead=true;
+    Check(![engine stageCell:0 down:NO beginning:NO expected:&state frame:Frame() reason:nil] &&
+        !changeAssistDuringCoordinateRead && writes==completedWrites,
+        "a completed team route rechecks current sources after coordinates before releasing");
+    state.verifyTeamRelease=false;
     Check([engine stageCell:0 down:NO beginning:NO expected:&state frame:Frame() reason:nil],
         "cleanup release remains available after mechanism evidence changed");
     NativeInputFrame(); Put<uintptr_t>(Impl + PHBattleDragPointerOffset, 0);

@@ -79,7 +79,7 @@ jobs:
         run: |
           mkdir -p build/standalone-solver/include build/standalone-solver/pazusoba
           cp "$RUNNER_TEMP/libOrbSolver.a" "$RUNNER_TEMP/solver-regression.log" "$RUNNER_TEMP/session-regression.log" build/standalone-solver/
-          cp ios/src/{PHOrbSolver,PHOrbAttackQuality,PHOrbSearchAttempt,PHOrbModel,PHBattleModel,PHInputModel,PHBattlePreset,PHBattlePolicy,PHBattleMemberState}.h build/standalone-solver/include/
+          cp ios/src/{PHOrbSolver,PHOrbAttackQuality,PHOrbSearchAttempt,PHOrbModel,PHOrbHealing,PHBattleModel,PHInputModel,PHBattlePreset,PHBattlePolicy,PHBattleMemberState}.h build/standalone-solver/include/
           cp LICENSE build/standalone-solver/
           cp ios/third_party/pazusoba/{LICENSE,NOTICE.md} build/standalone-solver/pazusoba/
           git rev-parse HEAD > build/standalone-solver/source-commit.txt

@@ -463,6 +463,7 @@ bool PHOrbSameSkillState(const PHOrbAutomationState *before, const PHOrbAutomati
 bool PHOrbSameAutomation(const PHOrbSnapshot *a, const PHOrbSnapshot *b) {
     if (!PHOrbSameTurn(a, b) || a->boardTransition || b->boardTransition || !PHOrbSameLeaders(a, b) || a->phase != b->phase ||
         a->moves != b->moves || a->obstacles != b->obstacles || a->ordinary != b->ordinary || a->unmatchableKnown != b->unmatchableKnown ||
+        (a->unmatchableKnown && a->unmatchableTurns != b->unmatchableTurns) ||
         !PHOrbSamePlanBoard(&a->board, &b->board) || !PHOrbSamePlayerState(a, b)) return false;
     if (a->multiplayer.kind == PHOrbMultiplayerEight && (!PHOrbSameEightTeam(&a->eight, &b->eight) ||
         a->eightReceipt.valid != b->eightReceipt.valid || (a->eightReceipt.valid &&
@@ -607,7 +608,12 @@ bool PHOrbSameAssistRecovery(const PHOrbAssistRecoveryState *a, const PHOrbAssis
         a->leaderGoals.bonusFirstWave != b->leaderGoals.bonusFirstWave ||
         memcmp(a->leaderGoals.items, b->leaderGoals.items, sizeof(a->leaderGoals.items)) ||
         a->heartFourProviders != b->heartFourProviders ||
-        a->heartFourKnown != b->heartFourKnown || a->turnEndTickKnown != b->turnEndTickKnown) return false;
+        a->heartFourKnown != b->heartFourKnown || a->turnEndTickKnown != b->turnEndTickKnown ||
+        a->healing.known != b->healing.known || a->healing.signature != b->healing.signature ||
+        a->healing.normal != b->healing.normal || a->healing.four != b->healing.four ||
+        a->attackAwakeningsKnown != b->attackAwakeningsKnown ||
+        memcmp(a->attackFour,b->attackFour,sizeof(a->attackFour)) ||
+        memcmp(a->attackColumn,b->attackColumn,sizeof(a->attackColumn))) return false;
     return !memcmp(a->perColor, b->perColor, sizeof(a->perColor)) &&
         !memcmp(a->providers, b->providers, sizeof(a->providers)) &&
         !memcmp(a->blockers, b->blockers, sizeof(a->blockers)) &&

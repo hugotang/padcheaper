@@ -27,7 +27,9 @@ static bool SameEvaluation(const PHOrbEvaluation &a, const PHOrbEvaluation &b) {
         SameArray(a.largestGroups, b.largestGroups) && a.activityValue == b.activityValue &&
         SameArray(a.retainedAfterConversion, b.retainedAfterConversion) && a.preparationReady == b.preparationReady &&
         a.poisonErased == b.poisonErased && a.unmatchedBombs == b.unmatchedBombs && a.heartFours == b.heartFours && a.heartMatches == b.heartMatches &&
-        a.goalsMet == b.goalsMet && a.hazardsSafe == b.hazardsSafe && a.mortalPoisonErased == b.mortalPoisonErased;
+        a.goalsMet == b.goalsMet && a.hazardsSafe == b.hazardsSafe && a.mortalPoisonErased == b.mortalPoisonErased &&
+        a.healingEstimate==b.healingEstimate && a.healingProgress==b.healingProgress && a.healingTarget==b.healingTarget &&
+        a.attackShapeValue==b.attackShapeValue && a.attackPreference==b.attackPreference && a.minimalRoute==b.minimalRoute;
 }
 
 static bool SameScore(const Score &a, const Score &b) {
@@ -403,8 +405,10 @@ static void FixedFourQualityPolicyTests() {
 }
 
 #include "orb_six_four_repair_tests.inc"
+#include "orb_healing_policy_tests.inc"
 
 int main() {
+    HealingPolicyTests();
     SixFourRepairTests();
     FixedBoardScoreTests();
     FixedFirstColorGuidanceTests();

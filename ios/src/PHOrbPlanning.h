@@ -16,6 +16,10 @@ FOUNDATION_EXPORT NSString *PHOrbRecoveryDescription(NSDictionary *settings);
 // mode. Base goals are retained for later editing; no healing is simulated.
 FOUNDATION_EXPORT NSDictionary *PHOrbPlanWithRecovery(NSDictionary *plan, NSDictionary *settings,
                                                       const PHOrbSnapshot *state, BOOL automatic);
+FOUNDATION_EXPORT NSDictionary *PHOrbPlanWithHealingPreference(NSDictionary *plan,
+    const PHOrbSnapshot *state, BOOL enabled);
+FOUNDATION_EXPORT NSDictionary *PHOrbPlanForTeamTurn(NSDictionary *plan, const PHOrbSnapshot *state, BOOL recovery);
+FOUNDATION_EXPORT NSDictionary *PHOrbPlanForUnmatchableTurn(NSDictionary *plan, const PHOrbSnapshot *state, unsigned colors);
 // Shared solo recovery turn. A complete current leader proof permits reducing
 // ordinary output goals; fixed plans mark assistRecoveryKeepGoals. HP healing
 // also applies without a leader proof. Call before enemy/total Combo planning.

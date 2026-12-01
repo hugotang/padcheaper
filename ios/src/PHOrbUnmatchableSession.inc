@@ -17,6 +17,41 @@
         if (state->board.types[i]>=6 || (state->board.flags[i]&(PHOrbFlagThorn|PHOrbFlagNail|PHOrbFlagCombo))) return NO;
     return YES;
 }
+- (BOOL)generalUnmatchableBoardSupported:(const PHOrbSnapshot *)state {
+    if (!_auto.active() || _auto.eight() || _activeProfile[@"activity"] || _activeProfile[@"fixedPlan"] ||
+        !state->unmatchableKnown || !state->unmatchableTurns || !state->board.unmatchableColors ||
+        state->board.unmatchableColors>63 || state->identity.sourceMode || state->multiplayer.kind!=PHOrbMultiplayerNone ||
+        state->multiplayerDisabled || !PHBattleIsSinglePlayer(state->identity.entryMode,state->identity.multiplayer) ||
+        !PHOrbBoardValid(&state->board) || (state->board.spinnerColors&~63u) ||
+        (state->board.minErase && state->board.minErase!=3) || state->board.minMatch>3) return NO;
+    for (unsigned i=0;i<unsigned(state->board.width)*state->board.height;++i)
+        if (state->board.types[i]>=6 || (state->board.flags[i]&(PHOrbFlagThorn|PHOrbFlagNail|PHOrbFlagCombo))) return NO;
+    return YES;
+}
+- (BOOL)prepareGeneralUnmatchableRecovery:(PHOrbSnapshot *)state required:(BOOL)required {
+    state->unmatchableRecovery={};
+    NSString *reason=nil;
+    if (![self generalUnmatchableBoardSupported:state]) {
+        reason=@"目前不可消盤面尚不支援潛覺回復規劃";
+    } else if (![self readUnmatchableRecovery:state reason:&reason]) {
+        reason=reason ?: @"缺少可核對的原生不可消回復資料";
+    }
+    unsigned colors=0;
+    for (unsigned c=0;!reason && c<5;++c) if (!(state->board.unmatchableColors&(1u<<c)) &&
+        state->unmatchableRecovery.providers[c] && state->unmatchableRecovery.perColor[c]>=state->unmatchableTurns)
+        colors|=1u<<c;
+    if (!reason && !colors) reason=@"未確認能以可消屬性四連覆蓋剩餘回合的二體攻擊／不可消回復潛覺";
+    NSMutableDictionary *trace=[[self unmatchableRecoveryTrace:state status:colors ? @"planned" : @"no-provider"] mutableCopy];
+    trace[@"scope"]=@"solo-current-team-first-native-four-full-duration-existing-orb-cascade";
+    trace[@"eligibleColors"]=@(colors); trace[@"general"]=@YES; trace[@"requiredSkillFallback"]=@(required);
+    trace[@"reason"]=reason ?: @""; _unmatchableTrace=trace;
+    if (!colors) {
+        state->unmatchableRecovery={};
+        if (required) [self queueStop:[reason stringByAppendingString:@"，已停止"]];
+        return NO;
+    }
+    return YES;
+}
 - (NSDictionary *)unmatchableRecoveryTrace:(const PHOrbSnapshot *)state status:(NSString *)status {
     const auto &r=state->unmatchableRecovery;
     NSMutableArray *members=[NSMutableArray array], *amounts=[NSMutableArray array], *providers=[NSMutableArray array];
@@ -30,16 +65,24 @@
         @"actualConfirmed":@NO,@"latentOnlyAmountConfirmed":@NO,@"nativeQueueCapacityConfirmed":@NO,
         @"survivalKnown":@NO,@"fishingSupported":@NO};
 }
-- (BOOL)captureUnmatchableRecovery:(PHOrbSnapshot *)state {
-    state->unmatchableRecovery={}; NSString *reason=nil;
+- (BOOL)readUnmatchableRecovery:(PHOrbSnapshot *)state reason:(NSString **)reason {
+    state->unmatchableRecovery={};
     if (![_engine respondsToSelector:@selector(readUnmatchableRecovery:frame:reason:)] ||
-        ![_engine readUnmatchableRecovery:state frame:_frame reason:&reason] || !state->unmatchableRecovery.valid) {
+        ![_engine readUnmatchableRecovery:state frame:_frame reason:reason] || !state->unmatchableRecovery.valid ||
+        !state->unmatchableKnown || state->unmatchableRecovery.turns!=state->unmatchableTurns) {
+        state->unmatchableRecovery={}; return NO;
+    }
+    _unmatchableCheckedAt=_now; return YES;
+}
+- (BOOL)captureUnmatchableRecovery:(PHOrbSnapshot *)state {
+    NSString *reason=nil;
+    if (![self readUnmatchableRecovery:state reason:&reason]) {
         NSMutableDictionary *trace=[(_unmatchableTrace ?: @{}) mutableCopy];
         trace[@"status"]=@"unavailable"; trace[@"known"]=@NO; trace[@"actualConfirmed"]=@NO;
         trace[@"reason"]=reason ?: @"缺少可核對的原生不可消回復資料"; _unmatchableTrace=[trace copy];
         [self queueStop:trace[@"reason"]]; return NO;
     }
-    _unmatchableCheckedAt=_now; return YES;
+    return YES;
 }
 - (BOOL)prepareUnmatchableRecovery:(PHOrbSnapshot *)state {
     state->unmatchableRecovery={}; _unmatchableTrace=@{};
@@ -64,7 +107,8 @@
 - (BOOL)validateUnmatchableRecovery:(PHOrbSnapshot *)state {
     if (!_preview.unmatchableRecovery.valid) return YES;
     if (![self captureUnmatchableRecovery:state]) return NO;
-    if (![self unmatchableBoardSupported:state] ||
+    if (!([_unmatchableTrace[@"general"] boolValue] ? [self generalUnmatchableBoardSupported:state] :
+        [self unmatchableBoardSupported:state]) ||
         state->board.unmatchableColors!=_preview.board.unmatchableColors ||
         !PHOrbSameAssistRecovery(&_preview.unmatchableRecovery,&state->unmatchableRecovery)) {
         NSMutableDictionary *trace=[_unmatchableTrace mutableCopy];
@@ -77,9 +121,11 @@
 - (BOOL)confirmUnmatchableRecoveryResult:(const PHOrbSnapshot *)state {
     if (!_solveOptions.fixedBoard.unmatchableRecoveryColors) return YES;
     NSDictionary *last=_executionHistory.lastObject;
-    const bool context=last[@"fixedPlanAfterTurn"] && [last[@"releaseConfirmed"] boolValue] &&
+    const bool context=(_solveOptions.fixedBoard.generalUnmatchableRecovery || last[@"fixedPlanAfterTurn"]) &&
+        [last[@"releaseConfirmed"] boolValue] && [last[@"status"] isEqual:@"released"] &&
         [last[@"generation"] isEqual:@(_generation)] && [last[@"turn"] isEqual:@(_auto.turn)] &&
-        PHBattleSameIdentity(&_preview.identity,&state->identity) && _preview.inputManager==state->inputManager;
+        PHBattleSameIdentity(&_preview.identity,&state->identity) && _preview.inputManager==state->inputManager &&
+        state->wave>=_preview.wave && state->wave-_preview.wave<=1;
     const bool clear=context && state->unmatchableKnown && !state->unmatchableTurns && !state->board.unmatchableColors;
     NSMutableDictionary *trace=[_unmatchableTrace mutableCopy];
     trace[@"status"]=clear ? @"observed-clear" : @"unconfirmed-after-turn"; trace[@"actualConfirmed"]=@(clear);
@@ -93,6 +139,6 @@
         NSMutableDictionary *record=[last mutableCopy]; record[@"unmatchableRecovery"]=_unmatchableTrace;
         _executionHistory[_executionHistory.count-1]=[record copy];
     }
-    if (!clear) { [self queueStop:@"轉珠後尚未確認不可消已解除，可能殘留或再次施加；已停止固定計畫"]; return NO; }
+    if (!clear) { [self queueStop:@"轉珠後尚未確認不可消已解除，可能殘留或再次施加；已停止"]; return NO; }
     return YES;
 }

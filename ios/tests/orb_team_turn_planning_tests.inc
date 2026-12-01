@@ -1,0 +1,92 @@
+static void TeamTurnPlanningTests(void) {
+    PHOrbSnapshot s=RecoverySizedBoard(6,5,0);
+    s.automation.hp=500; s.automation.maximumHP=1000;
+    PHOrbAssistRecoveryState *e=&s.assistRecovery;
+    e->valid=e->heartFourKnown=e->leaderGoalsKnown=e->attackAwakeningsKnown=true;
+    e->leaderSignature=88; e->heartFourProviders=2;
+    e->leaderGoals.count=1; e->leaderGoals.items[0]=(PHOrbGoal){PHOrbGoalMatch,3,1,3};
+    e->healing=(PHOrbHealingState){1000,1500,91,true};
+    NSDictionary *base=RecoveryBase(@[Goal(@"four",1,1,0),Goal(@"column",2,1,0),Goal(@"square",4,1,0)]);
+    NSDictionary *p=PHOrbPlanForTeamTurn(base,&s,NO);
+    Check([p[@"teamTurnActive"] boolValue] && [p[@"goals"] containsObject:Goal(@"match",3,1,3)] &&
+        [p[@"goals"] containsObject:Goal(@"four",32,1,0)] && [p[@"goals"] containsObject:Goal(@"square",4,1,0)] &&
+        ![p[@"goals"] containsObject:Goal(@"column",2,1,0)] && [p[@"teamTurnOriginalGoals"] isEqual:base[@"goals"]],
+        "all templates can keep a true OR leader and hard square while making simple output shapes optional");
+    NSDictionary *h=PHOrbPlanWithHealingPreference(p,&s,YES);
+    Check([h[@"healingPreferenceActive"] boolValue] && [h[@"healingTarget"] isEqual:@500] &&
+        [h[@"goals"] isEqual:p[@"goals"]] && ![h[@"healingSurvivalAuthorized"] boolValue],
+        "numeric healing preference preserves every assembled requirement");
+    e->leaderGoals.count=2; e->leaderGoals.items[0]=(PHOrbGoal){PHOrbGoalMatch,1,1,3};
+    e->leaderGoals.items[1]=(PHOrbGoal){PHOrbGoalMatch,2,1,3};
+    s.board.unmatchableColors=50; s.unmatchableKnown=true; s.unmatchableTurns=3;
+    s.unmatchableRecovery.valid=true; s.unmatchableRecovery.turns=3;
+    s.unmatchableRecovery.providers[0]=1; s.unmatchableRecovery.perColor[0]=3;
+    p=PHOrbPlanForUnmatchableTurn(PHOrbPlanForTeamTurn(base,&s,YES),&s,1);
+    Check([p[@"goals"] containsObject:Goal(@"match",1,1,3)] && [p[@"goals"] containsObject:Goal(@"match",2,1,3)] &&
+        [p[@"goals"] containsObject:Goal(@"four",1,1,0)] && [p[@"teamTurnRecovery"] boolValue],
+        "fire latent recovery does not erase the paired leader's water requirement or recovered-heart goal");
+    Check(![PHOrbPlanWithHealingPreference(p,&s,YES)[@"healingPreferenceActive"] boolValue],
+        "blocked hearts never receive a first-wave healing estimate");
+    PHOrbSnapshot simultaneous=s;
+    simultaneous.assistRecovery.turns=3;
+    simultaneous.assistRecovery.providers[3]=1; simultaneous.assistRecovery.perColor[3]=3;
+    NSDictionary *combined=PHOrbPlanForAssistRecoveryTurn(p,&simultaneous);
+    Check([combined[@"goals"] isEqual:p[@"goals"]] && ![combined[@"assistRecoveryLeaderReduced"] boolValue] &&
+        [combined[@"goals"] containsObject:Goal(@"four",1,1,0)],
+        "assist simplification preserves an already mandatory latent four, leader and heart goals");
+    combined=PHOrbPlanWithAssistRecovery(combined,YES,&simultaneous,YES);
+    Check(![combined[@"available"] boolValue] &&
+        [combined[@"assistRecoveryBlocker"] isEqual:@"simultaneous-unmatchable-recovery"] &&
+        [combined[@"goals"] isEqual:p[@"goals"]],
+        "simultaneous assist and unmatchable latent recovery stops explicitly with the complete requirements retained");
+    for (unsigned i=0;i<4;++i) s.board.types[i]=5;
+    NSDictionary *low=@{@"hpAtMost":@60,@"groups":@1,@"shape":@"four"};
+    Check([PHOrbPlanWithRecovery(p,low,&s,YES)[@"available"] boolValue] &&
+        ![PHOrbPlanWithRecovery(base,low,&s,YES)[@"available"] boolValue],
+        "explicit low-HP recovery allows later blocked hearts only with a validated latent plan");
+    s.board.types[0]=0;
+    Check(![PHOrbPlanWithRecovery(p,low,&s,YES)[@"available"] boolValue],
+        "latent clear cannot create missing heart inventory or borrow future skyfall");
+    s.unmatchableRecovery.perColor[0]=2;
+    Check(![PHOrbPlanForUnmatchableTurn(base,&s,1)[@"unmatchableRecoveryActive"] boolValue],
+        "a provider covering only part of the effect cannot authorize recovered goals");
+    s.board.unmatchableColors=0;
+    for (unsigned fault=0;fault<5;++fault) {
+        PHOrbSnapshot changed=s; NSMutableDictionary *fixed=[base mutableCopy];
+        if (!fault) fixed[@"assistRecoveryKeepGoals"]=@YES;
+        if (fault==1) changed.assistRecovery.leaderGoalsKnown=false;
+        if (fault==2) changed.assistRecovery.attackAwakeningsKnown=false;
+        if (fault==3) changed.multiplayer.kind=PHOrbMultiplayerThreeSolo;
+        if (fault==4) changed.automation.hpKnown=false;
+        NSDictionary *retained=PHOrbPlanForTeamTurn(fixed,&changed,YES);
+        for (NSDictionary *goal in base[@"goals"]) Check([retained[@"goals"] containsObject:goal],
+            "fixed contracts, unknown providers/leaders/HP and multiplayer never weaken saved goals");
+        Check(![retained[@"teamTurnLeaderReduced"] boolValue],"unknown or fixed clauses never claim reduced leader goals");
+        if (fault<3) Check([retained[@"goals"] containsObject:Goal(@"four",32,1,0)],
+            "compatible fixed and unknown-leader recipes still add effective heart-four healing");
+        else Check([retained[@"goals"] isEqual:base[@"goals"]],"unknown HP and multiplayer retain the exact recipe");
+    }
+    NSMutableDictionary *fixed=[RecoveryBase(@[Goal(@"colors",63,6,0)]) mutableCopy];
+    fixed[@"assistRecoveryKeepGoals"]=@YES; fixed[@"assistRecoveryHeartPolicy"]=@"match";
+    p=PHOrbPlanForTeamTurn(fixed,&s,YES);
+    Check([p[@"goals"] isEqual:@[Goal(@"colors",63,6,0),Goal(@"match",32,1,3)]],
+        "fixed stall healing uses a plain heart group even when a heart-four provider exists and assist void is absent");
+    fixed[@"assistRecoveryHeartPolicy"]=@"keep";
+    Check([PHOrbPlanForTeamTurn(fixed,&s,YES)[@"goals"] isEqual:fixed[@"goals"]],
+        "strict one-combo and L-only policies never acquire an extra healing group");
+    PHOrbSnapshot noProof=s; noProof.assistRecovery.leaderGoalsKnown=false;
+    noProof.assistRecovery.heartFourProviders=0; noProof.assistRecovery.healing=(PHOrbHealingState){0};
+    p=PHOrbPlanForTeamTurn(base,&noProof,NO);
+    Check([p[@"goals"] containsObject:Goal(@"match",32,1,3)] && ![p[@"teamTurnLeaderReduced"] boolValue],
+        "unknown leader and numeric RCV do not suppress additive ordinary heart healing");
+    fixed[@"goals"]=@[Goal(@"square",1,1,0),Goal(@"square",2,1,0),Goal(@"square",4,1,0),
+        Goal(@"cross",8,1,0),Goal(@"cross",16,1,0),Goal(@"exact",1,1,5)];
+    fixed[@"assistRecoveryHeartPolicy"]=@"auto";
+    Check(![PHOrbPlanForTeamTurn(fixed,&s,YES)[@"available"] boolValue],
+        "a full hard-goal set reports the new healing conflict instead of silently omitting required recovery");
+    s.automation.hp=1000;
+    Check(![PHOrbPlanWithHealingPreference(base,&s,YES)[@"healingPreferenceActive"] boolValue],"full HP has no numeric recovery target");
+    e->leaderGoals.count=1; e->leaderGoals.items[0]=(PHOrbGoal){PHOrbGoalFour,32,1,0};
+    Check([PHOrbPlanForTeamTurn(base,&s,NO)[@"goals"] containsObject:Goal(@"four",32,1,0)],
+        "leader-required hearts remain mandatory at full HP");
+}
