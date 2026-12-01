@@ -1,10 +1,10 @@
 # PADCheaper iOS 版本紀錄
 
-## 0.5.76-orbs（2026-12-01，編譯測試準備中）
+## 0.5.76-orbs（2026-12-01，選定範圍 CI 通過並交付）
 
 - Special 子關卡清單可指定未通關推進的起點，依原生順序只完成本地下城的後續關卡。
 - 新增固定單關周回，可選已 Clear 子關卡與有限次數；每場重新核對入場、套隊、成功結果及體力，完成指定次數停止。
-- 本次選完整非 UI 回歸、iPhoneOS 建置及 Stage 專項 UI；尚未宣告通過。詳見 [版本說明](docs/release-0.5.76.md)。
+- [CI #226](https://github.com/hugotang/padcheaper/actions/runs/46593862986) 完整非 UI 回歸、sanitizer、iPhoneOS 建置／簽章及 Stage 專項 UI 通過並交付；瀏覽器／完整 GUI 矩陣略過，手機待驗。詳見 [版本說明](docs/release-0.5.76.md)。
 
 ## 0.5.73-orbs（2026-11-29，選定範圍 CI 通過並交付）
 

@@ -1,5 +1,12 @@
 # 分批開發與待驗證清單
 
+## 2026-12-01 0.5.76：Special 選關／單關周回，編譯測試及交付完成
+
+- [CI #226](https://github.com/hugotang/padcheaper/actions/runs/46593862986) attempt 1 在 `7e43da9f4fafa8c3cf6f8c6af5d87e21914f475b` 通過完整非 UI 原生／Battle／OrbSession／Stage／Profiles／求解器、ASan／UBSan、iPhoneOS arm64 編譯及簽章、Stage 專項模擬器 UI。瀏覽器及完整四輪 GUI 矩陣按 `ui_tests=stage` 略過，未列為通過。新增的起點／周回／新套隊／新開場／結果計次／返回同一地城／體力與停止案例已在本次來源執行；詳見 [收據](../research/verification-0.5.76.json)。
+- 先前 #224 attempt 1 的兩個失敗來自尾關測試未等待結算點擊；修正時序並明確檢查 Next。#225 完整非 UI／編譯通過，但 UI 發現模式切換鈕只有 32pt，已提高最低高度優先級；另將 Start 點擊檢查移至選好關卡、正確啟用後。從新提交重新跑完整選定範圍，失敗 log／artifact 與來源保留於交付證據，沒有放寬產品等待、原生輸入或成功收據條件。
+- 已建立 `E:\ipa\PADCheaper-0.5.76-orbs`、同名 ZIP 與 SHA-256。核對 405 個檔案雜湊、406 個 ZIP 項目／CRC 及 38 個目前操作文件連結；GitHub artifact 的提交、attempt、建立時間與 ZIP digest 一致。交付物內保留建置當時文件快照；最終狀態以 `START-HERE-0.5.76.md` 及根目錄 `verification.json` 為準。以下「未編譯」條目為當時歷史，已由本節完成狀態接續。
+- 手機待驗：Special 實際關卡名稱／起點、助人／挑戰、每場套隊與變身開場、同關兩場結算、總清單返回、出售／Next／Clear、指定次數停止、首通免費轉收費及手動中斷。自動測試不證明手機技能、傷害、生存或全關卡通關，`device_verified=false`。
+
 ## 2026-12-01 0.5.76：Special 選關／周回，已授權編譯測試
 
 - [CI #225](https://github.com/hugotang/padcheaper/actions/runs/46589244649) attempt 1（`0b2a7a36d1cc9735c48de9136e30a3c658a9b732`）完整非 UI 回歸、sanitizer、iPhoneOS arm64 建置與簽章通過；Stage 模擬器面板有 3 個點擊目標斷言失敗。報告確認模式切換鈕實際高 32pt，原 44pt 限制與 UIKit 內建高度偏好同優先級；提高為 999，顯示時保留 44pt、隱藏時仍讓 stack 的 1000 級零高度生效。另兩項是尚未選關的 Start 正確停用、hitTest 落在容器，測試改為選好關卡與次數後再核對同一按鈕的尺寸／遮切／點擊，不改停用條件。新增選關與周回就緒畫面；失敗 artifact／報告已保存，未交付此輪 dylib，修正後另開新 run。

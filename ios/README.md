@@ -2,9 +2,9 @@
 
 來源版本與功能描述以 [release.json](release.json) 為準；各版變更、驗證與交付紀錄見 [CHANGELOG](CHANGELOG.md)，待驗證的改動見 [開發紀錄](docs/development.md)。
 
-來源 **0.5.76-orbs** 正準備編譯測試：Special 子關卡清單可選推進起點，或選固定關卡與有限次數周回。操作及驗證範圍見 [版本說明](docs/release-0.5.76.md)；完成 CI 及套件核對後另記交付。
+目前交付 **0.5.76-orbs**：Special 子關卡清單可選推進起點，或選固定關卡與有限次數周回。[CI #226](https://github.com/hugotang/padcheaper/actions/runs/46593862986) 完整非 UI、sanitizer、iPhoneOS 編譯／簽章及 Stage 專項 UI 通過；瀏覽器／完整 GUI 矩陣略過，手機待驗。操作及驗證範圍見 [版本說明](docs/release-0.5.76.md)及 [收據](research/verification-0.5.76.json)。
 
-目前交付 **0.5.73-orbs**：停止後手動過層續跑、雙轉轉光L搜尋與特殊等級首次入場套隊。[CI 219](https://github.com/hugotang/padcheaper/actions/runs/46266922646)完整非UI、sanitizer、iPhoneOS／簽章及Stage專項UI通過，瀏覽器／完整GUI矩陣略過，手機待驗；見 [版本說明](docs/release-0.5.73.md)。
+前次交付 **0.5.73-orbs**：停止後手動過層續跑、雙轉轉光L搜尋與特殊等級首次入場套隊。[CI 219](https://github.com/hugotang/padcheaper/actions/runs/46266922646)完整非UI、sanitizer、iPhoneOS／簽章及Stage專項UI通過，瀏覽器／完整GUI矩陣略過，手機待驗；見 [版本說明](docs/release-0.5.73.md)。
 
 前次交付 **0.5.72-orbs** 已通過 [CI 217](https://github.com/hugotang/padcheaper/actions/runs/46256035550) 完整非UI、sanitizer、iPhoneOS編譯與簽章：內建Stage光L快速搜尋與EXP／稀有蛋長按。瀏覽器與GUI略過，手機待驗；詳見 [版本說明](docs/release-0.5.72.md)。Stage5-2-5解吸收冷卻空檔仍待處理，不能當作已修復。
 

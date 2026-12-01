@@ -1,0 +1,183 @@
+{
+  "version": "0.5.76-orbs",
+  "checkedOn": "2026-12-01",
+  "status": "build-verified-delivered-device-pending",
+  "commit": "7e43da9f4fafa8c3cf6f8c6af5d87e21914f475b",
+  "buildVerified": true,
+  "testSuitesExecuted": true,
+  "delivered": true,
+  "deviceVerified": false,
+  "ci": {
+    "number": 226,
+    "attempt": 1,
+    "url": "https://github.com/hugotang/padcheaper/actions/runs/46593862986",
+    "conclusion": "success",
+    "steps": {
+      "Set up job": "success",
+      "Checkout": "success",
+      "Show iOS SDK toolchain": "success",
+      "Validate target and run protocol tests": "success",
+      "Compile arm64 iPhoneOS dylib": "success",
+      "Record selected UI coverage": "success",
+      "Preserve Coral search acceptance results": "success",
+      "Verify editor save and mobile interactions": "skipped",
+      "Upload editor browser diagnostics": "skipped",
+      "Inspect Mach-O and signature": "success",
+      "Upload dylib and installation notes": "success",
+      "Verify floating GUI in iOS Simulator": "success",
+      "Upload GUI probe diagnostics": "success",
+      "Build summary": "success",
+      "Post Checkout": "success",
+      "Complete job": "success"
+    },
+    "logSHA256": "bd5be2a893a851e9e1cd6556eb15762efa67d19762e905cf45195d437bbc5bdf"
+  },
+  "verifiedArtifacts": [
+    {
+      "name": "PADCheaper-iOS-arm64-226",
+      "id": 15462291292,
+      "createdAt": "2026-12-01T07:19:27Z",
+      "attempt": 1,
+      "archiveSHA256": "fd70b03a69c95182d4061bfe7e36344acd7528e395bef0e79ee0bcee6795feff",
+      "files": 367
+    },
+    {
+      "name": "PADCheaper-Coral-acceptance-226",
+      "id": 15462381085,
+      "createdAt": "2026-12-01T07:19:20Z",
+      "attempt": 1,
+      "archiveSHA256": "47d346c046dea1b3a4c55415bf84fce7b3dc9ccf138257056de2306d0f83730c",
+      "files": 4
+    },
+    {
+      "name": "PADCheaper-GUI-probe-226",
+      "id": 15462087701,
+      "createdAt": "2026-12-01T07:26:04Z",
+      "attempt": 1,
+      "archiveSHA256": "66b3734e1a61ccfcff0d65a796e83e52d6104b1fa64ddc91cdc1c3b618514644",
+      "files": 7
+    }
+  ],
+  "artifact": {
+    "path": "E:\\padcheaper\\build\\verify-0.5.76\\ci226\\artifact",
+    "sha256": "9ffac48f7b28bd08cf45b828b6fd5f1f61812abdb79fbff6d148a55d87e73b85",
+    "sizeBytes": 12674000,
+    "architecture": "arm64",
+    "platform": "iPhoneOS",
+    "minimumIOS": "15.0",
+    "signatureVerifiedByCI": true
+  },
+  "uiCoverage": {
+    "selected": "stage",
+    "stageControls": "passed",
+    "fullGUIMatrix": "skipped",
+    "editorBrowser": "skipped",
+    "intentionallySkippedSteps": [
+      "Upload editor browser diagnostics",
+      "Verify editor save and mobile interactions"
+    ]
+  },
+  "guiReports": {
+    "legacy-probe.json": {
+      "scope": "stage",
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "stageHitTests": 13
+    }
+  },
+  "testMarkers": [
+    "Special selection session cases exercised:",
+    "Special repeat session cases exercised:",
+    "Special repeat native cases exercised:",
+    "stage session: 0 failures",
+    "stage native: 0 failures",
+    "Orb rules tests: passed",
+    "Orb profiles tests: passed",
+    "Orb solver/model tests: passed",
+    "Private shape guidance tests: passed",
+    "Sanitized solve tests: 0 failures",
+    "Orb native tests: passed",
+    "Orb session tests: passed",
+    "Orb planning tests: passed",
+    "Native battle provider tests: passed",
+    "Battle session tests: passed",
+    "Bundle identity and configuration tests: passed",
+    "Simulator overlay probe passed; scope=stage"
+  ],
+  "coralOracles": {
+    "B4": {
+      "floor": 4,
+      "routes": 24,
+      "phases": 144,
+      "passed": true,
+      "scope": "legal paths and exact first-removal groups; no damage or native timing",
+      "sha256": "39d255d6855902ca94af6ef48cfd6f7f1a64d342683e9863bceae58e63d7f25c"
+    },
+    "B5": {
+      "floor": 5,
+      "routes": 24,
+      "phases": 144,
+      "passed": true,
+      "scope": "legal paths and exact first-removal groups; no damage or native timing",
+      "sha256": "598673c3cd75d509a897f52ac17243e6251eb833d773dd31efa7aee6554ba1fa"
+    }
+  },
+  "earlierFailedCI": [
+    {
+      "number": 224,
+      "attempt": 1,
+      "headSha": "749ee3f8d7f7375c71245e8211efe28e2689b248",
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46588976626",
+      "conclusion": "failure"
+    },
+    {
+      "number": 225,
+      "attempt": 1,
+      "headSha": "0b2a7a36d1cc9735c48de9136e30a3c658a9b732",
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46589244649",
+      "conclusion": "failure"
+    }
+  ],
+  "inheritedSearchEvidence": [
+    "build\tValidate target and run protocol tests\t2026-12-01T06:54:49.8432110Z Coral B15 panel retry: focus=5 status=1 goals=3/6 steps=18 elapsed=2000 ms",
+    "build\tValidate target and run protocol tests\t2026-12-01T06:54:49.8447370Z Recorded B5 four-heart cell=7 status=0 plans=1 evaluated=2298 steps=27 ms=15 guide=14228 checks=2298",
+    "build\tValidate target and run protocol tests\t2026-12-01T06:54:49.8448990Z Recorded B5 four-heart cell=20 status=0 plans=1 evaluated=1 steps=17 ms=4 guide=9230 checks=1"
+  ],
+  "buildFindings": [
+    {
+      "run": 224,
+      "kind": "fixture",
+      "change": "Wait for settled result and assert its Next gesture before returning the selected tail to its list."
+    },
+    {
+      "run": 225,
+      "kind": "UI and fixture",
+      "change": "Raise mode minimum-height priority above UIKit intrinsic height; test Start hits only after a valid choice enables it. Added chosen-floor and repeat-ready screenshots."
+    }
+  ],
+  "localTests": {
+    "releaseMetadata": 7,
+    "packageCoverage": 3,
+    "portableSolver": "not repeated locally; exact-source macOS CI required"
+  },
+  "pendingVerification": [
+    "Device Special names, chosen suffix and fixed-floor repeat through helper/Challenge and fresh team/opening receipts",
+    "Device two successful independent entries, parent return to same dungeon, sale/Next/Clear, exact count and Stop",
+    "Device first-clear-free to paid stamina, expiry and interruption stops",
+    "Device skills, timing, damage, survival and full clears"
+  ],
+  "limitations": [
+    "Synthetic native memory, Session and simulator checks do not establish phone gameplay.",
+    "Passing solver contracts does not mean every recorded board was solved. The inherited B15 panel retry retains its measured result in inheritedSearchEvidence.",
+    "Browser and full four-launch GUI matrix intentionally skipped."
+  ],
+  "delivery": {
+    "directory": "E:\\ipa\\PADCheaper-0.5.76-orbs",
+    "zip": "E:\\ipa\\PADCheaper-0.5.76-orbs.zip",
+    "zipSHA256": "936a6b71b17dcfb4e9680bf9bf78682f1ec48f0b23e206ea04c5fd64e4ad2ff8",
+    "packageFileHashesVerified": 405,
+    "zipEntriesVerified": 406,
+    "relativeLinksChecked": 38
+  }
+}

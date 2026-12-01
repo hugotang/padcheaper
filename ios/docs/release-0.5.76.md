@@ -1,6 +1,6 @@
 # 0.5.76-orbs：Special 指定起點與固定單關周回
 
-本版對應日服 PAD **23.6.1／107553**、arm64、最低 iOS 15.0。使用者於 2026-12-01 要求編譯測試；本文件首次寫入時正在準備手動 CI，尚未宣告通過或交付。完成狀態見 [開發紀錄](development.md)及交付包根目錄的 `verification.json`。
+本版對應日服 PAD **23.6.1／107553**、arm64、最低 iOS 15.0。2026-12-01 已完成 [CI #226](https://github.com/hugotang/padcheaper/actions/runs/46593862986) attempt 1 與套件核對並交付。建置來源 `7e43da9f4fafa8c3cf6f8c6af5d87e21914f475b`；完整證據見 [驗證收據](../research/verification-0.5.76.json)及 [開發紀錄](development.md)。手機驗證仍待完成。
 
 ## 操作
 
@@ -15,6 +15,6 @@
 
 ## 驗證範圍
 
-手動 workflow 使用 `runner=macos-26`、`solver_only=false`、`ui_tests=stage`，執行完整非 UI 原生／Session／Profiles／求解器回歸、ASan／UBSan、iPhoneOS arm64 建置與簽章，以及 Stage 專項模擬器面板。瀏覽器及完整四輪 GUI 矩陣不在本次 UI 範圍，略過不算通過。
+手動 workflow 使用 `runner=macos-26`、`solver_only=false`、`ui_tests=stage`，完整非 UI 原生／Session／Profiles／求解器回歸、ASan／UBSan、iPhoneOS arm64 建置與簽章，以及 Stage 專項模擬器面板均已通過。瀏覽器及完整四輪 GUI 矩陣不在本次 UI 範圍，略過不算通過。
 
-本批新增選關、過期選單、已 Clear 周回、返回總清單、新入場及套隊收據、結果計次、每場出售重置、開場重置、首通免費轉收費和停止案例。首次寫入時這些案例尚未執行。手機仍須確認實際名稱與點選、助人／挑戰、套隊與變身開場、兩次完整結算及計次、低體力／Stop，以及技能效果、生存與通關；CI 不能替代這些實機結果。
+本批新增選關、過期選單、已 Clear 周回、返回總清單、新入場及套隊收據、結果計次、每場出售重置、開場重置、首通免費轉收費和停止案例。這些案例已在本版 CI 執行並通過。建置過程修正了選關案例的結算等待時序、iOS 26 模式切換鈕的 44pt 高度優先級，以及尚未選關時停用 Start 的測試時機；均從新提交重新驗證。手機仍須確認實際名稱與點選、助人／挑戰、套隊與變身開場、兩次完整結算及計次、低體力／Stop，以及技能效果、生存與通關；CI 不能替代這些實機結果。
