@@ -1,10 +1,10 @@
 # PADCheaper iOS 版本紀錄
 
-## 0.5.77-orbs（2026-12-01，編譯測試準備中）
+## 0.5.77-orbs（2026-12-01，完整 CI 通過並交付）
 
 - 所有啟用武裝回復 L 的單人模板共用雙隊長條件與有效 L 色規劃；受傷追加有效心四或一般心連消，解除後恢復原目標。
 - 非 fresh 正常回合扣減與 L 回復分開記錄；固定攻略保留階段規則，未知條件保留原目標。
-- 本次選完整非 UI／sanitizer、iPhoneOS／簽章、瀏覽器及四輪 GUI；尚未宣告 CI 通過。詳見 [版本說明](docs/release-0.5.77.md)。
+- [CI #228](https://github.com/hugotang/padcheaper/actions/runs/46616843121) 完整非 UI／sanitizer、iPhoneOS／簽章、瀏覽器及四輪 GUI 通過並交付；附件滿血／受傷原盤求解與獨立重播通過，手機待驗。詳見 [版本說明](docs/release-0.5.77.md)。
 
 ## 0.5.76-orbs（2026-12-01，選定範圍 CI 通過並交付）
 

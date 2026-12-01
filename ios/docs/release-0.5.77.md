@@ -1,6 +1,6 @@
 # 0.5.77-orbs：共用武裝回復回合與 HP 回血
 
-本版對應日服 PAD **23.6.1／107553**、arm64、最低 iOS 15.0。使用者於 2026-12-01 要求編譯測試；本文件首次寫入時正在準備手動 CI，尚未宣告通過或交付。完成狀態見 [開發紀錄](development.md)及交付包根目錄的 `verification.json`。
+本版對應日服 PAD **23.6.1／107553**、arm64、最低 iOS 15.0。2026-12-01 已完成 [CI #228](https://github.com/hugotang/padcheaper/actions/runs/46616843121) attempt 1 與套件核對並交付。建置來源 `e1a6a1145eabd274c4758f74e2993655b995e7aa`；詳見 [驗證收據](../research/verification-0.5.77.json)及 [開發紀錄](development.md)。手機驗證仍待完成。
 
 所有啟用「武裝無效時補 L」的單人模板共用這次改動。完整辨識目前雙隊長條件後，武裝回復回合可暫時省去單組一般輸出形狀，加入真正需要的隊長條件與有效回復 L，解除後恢復儲存的原目標。未知條件保留原目標；固定攻略保留其階段條件、留珠與敵人對策。
 
@@ -8,6 +8,6 @@
 
 非 fresh 的正常回合扣減與 L 回復量分開記錄；已核對原生扣減路徑時，剩 5 回合可用 L4＋正常扣減1，至少仍需一個有效 L。執行前與持珠中重驗 HP、隊長與回復來源，下一個穩定回合實讀武裝無效為 0 才繼續。詳細機制見 [武裝回復](assist-recovery.md)。
 
-手動 workflow 選 `runner=macos-26`、`solver_only=false`、`ui_tests=full`，執行完整非 UI 原生／Session／Profiles／求解器、ASan／UBSan、iPhoneOS arm64 建置／簽章、瀏覽器及 scene／legacy 各首次開啟與重啟的四輪模擬器 UI。新增附件雙轉轉原盤滿血／受傷實際求解，以及獨立首消、相位和危險珠重播；測試用盤面不會嵌入 runtime。
+手動 workflow 選 `runner=macos-26`、`solver_only=false`、`ui_tests=full`，完整非 UI 原生／Session／Profiles／求解器、ASan／UBSan、iPhoneOS arm64 建置／簽章、瀏覽器及 scene／legacy 各首次開啟與重啟的四輪模擬器 UI 均已通過。新增附件雙轉轉原盤滿血／受傷實際求解，以及獨立首消、相位和危險珠重播；測試用盤面不會嵌入 runtime。macOS CI 實測滿血 15 步／258 ms；受傷心四 12 步／300 ms，兩條路徑共 6 個共享轉轉相位獨立重播通過。
 
 手機仍須驗兩種 L、受傷心四、真實回合扣減／解除、下一回合恢復原目標、固定攻略與持珠期間讀取耗時。離線求解和模擬器不證明隊長倍率、減傷、回血量、生存或通關。

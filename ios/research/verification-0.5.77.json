@@ -1,0 +1,254 @@
+{
+  "version": "0.5.77-orbs",
+  "checkedOn": "2026-12-01",
+  "status": "build-verified-delivered-device-pending",
+  "commit": "e1a6a1145eabd274c4758f74e2993655b995e7aa",
+  "buildVerified": true,
+  "testSuitesExecuted": true,
+  "delivered": true,
+  "deviceVerified": false,
+  "ci": {
+    "number": 228,
+    "attempt": 1,
+    "url": "https://github.com/hugotang/padcheaper/actions/runs/46616843121",
+    "conclusion": "success",
+    "steps": {
+      "Set up job": "success",
+      "Checkout": "success",
+      "Show iOS SDK toolchain": "success",
+      "Validate target and run protocol tests": "success",
+      "Compile arm64 iPhoneOS dylib": "success",
+      "Record selected UI coverage": "success",
+      "Preserve Coral search acceptance results": "success",
+      "Verify editor save and mobile interactions": "success",
+      "Upload editor browser diagnostics": "success",
+      "Inspect Mach-O and signature": "success",
+      "Upload dylib and installation notes": "success",
+      "Verify floating GUI in iOS Simulator": "success",
+      "Upload GUI probe diagnostics": "success",
+      "Build summary": "success",
+      "Post Checkout": "success",
+      "Complete job": "success"
+    },
+    "logSHA256": "eab04d0546113f647b3778114a28b2efdc9d9de3d9ab18215308501b832616fd"
+  },
+  "verifiedArtifacts": [
+    {
+      "name": "PADCheaper-iOS-arm64-228",
+      "id": 15473077184,
+      "createdAt": "2026-12-01T09:56:51Z",
+      "attempt": 1,
+      "archiveSHA256": "4af50e2118f2a17a76ef3050c5dabb0b1b5a544913368e2f4aff21275cfefff0",
+      "files": 369
+    },
+    {
+      "name": "PADCheaper-Coral-acceptance-228",
+      "id": 15473630441,
+      "createdAt": "2026-12-01T09:56:11Z",
+      "attempt": 1,
+      "archiveSHA256": "e8904466f841d7b9df1f09df7e30d590c9d1aeef64ea6e6c304c44638c5ee3f6",
+      "files": 4
+    },
+    {
+      "name": "PADCheaper-GUI-probe-228",
+      "id": 15473641893,
+      "createdAt": "2026-12-01T10:06:34Z",
+      "attempt": 1,
+      "archiveSHA256": "35f06b015cb116a5b682e4e29ef34c11499f3d81cf52d498409ac4e77157daed",
+      "files": 113
+    },
+    {
+      "name": "PADCheaper-Editor-browser-228",
+      "id": 15473007461,
+      "createdAt": "2026-12-01T09:56:46Z",
+      "attempt": 1,
+      "archiveSHA256": "2e0ca91b54358b5e711da8b6dd06d988514cb438ca60de3bf22ba7431c700205",
+      "files": 18
+    }
+  ],
+  "artifact": {
+    "path": "E:\\padcheaper\\build\\verify-0.5.77\\ci228\\artifact",
+    "sha256": "cfe950acc107ecff6d3913e9789354b362f5e72ebc80d01d437e6fdc6238b695",
+    "sizeBytes": 12691376,
+    "architecture": "arm64",
+    "platform": "iPhoneOS",
+    "minimumIOS": "15.0",
+    "signatureVerifiedByCI": true
+  },
+  "uiCoverage": {
+    "selected": "full",
+    "stageControls": "passed",
+    "fullGUIMatrix": "passed",
+    "editorBrowser": "passed",
+    "intentionallySkippedSteps": []
+  },
+  "guiReports": {
+    "overlay-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full"
+    },
+    "overlay-restart-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full"
+    },
+    "legacy-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full"
+    },
+    "legacy-restart-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full"
+    }
+  },
+  "testMarkers": [
+    "stage session: 0 failures",
+    "stage native: 0 failures",
+    "Orb rules tests: passed",
+    "Orb profiles tests: passed",
+    "Orb solver/model tests: passed",
+    "Private shape guidance tests: passed",
+    "Sanitized solve tests: 0 failures",
+    "Orb native tests: passed",
+    "Orb session tests: passed",
+    "Orb planning tests: passed",
+    "Native battle provider tests: passed",
+    "Battle session tests: passed",
+    "Bundle identity and configuration tests: passed",
+    "Editor browser checks passed:",
+    "Assist recovery independent replay:"
+  ],
+  "coralOracles": {
+    "B4": {
+      "floor": 4,
+      "routes": 24,
+      "phases": 144,
+      "passed": true,
+      "scope": "legal paths and exact first-removal groups; no damage or native timing",
+      "sha256": "0e5502d58330ce061b73a3557e4d1cb361391fa2dbc66db9efbd32f8cfaf0f3a"
+    },
+    "B5": {
+      "floor": 5,
+      "routes": 24,
+      "phases": 144,
+      "passed": true,
+      "scope": "legal paths and exact first-removal groups; no damage or native timing",
+      "sha256": "2a9d5a582e9ac598dd9ae90d9cf98763b67e8915a6b7d427b073bc0231a1127e"
+    }
+  },
+  "assistRecoveryAcceptance": {
+    "passed": true,
+    "routes": 2,
+    "phases": 6,
+    "scope": "captured ordinary paths, first-removal fire/water/recovery L, injured heart four and hazards; device unverified",
+    "results": [
+      {
+        "injured": false,
+        "budgetMS": 800,
+        "elapsedMS": 258,
+        "status": 0,
+        "replayed": true,
+        "goalsMet": true,
+        "hazardsSafe": true,
+        "firstColors": 35,
+        "heartFours": 0,
+        "path": [
+          21,
+          15,
+          22,
+          27,
+          20,
+          19,
+          24,
+          18,
+          13,
+          8,
+          3,
+          4,
+          9,
+          2,
+          7,
+          14
+        ]
+      },
+      {
+        "injured": true,
+        "budgetMS": 800,
+        "elapsedMS": 300,
+        "status": 0,
+        "replayed": true,
+        "goalsMet": true,
+        "hazardsSafe": true,
+        "firstColors": 35,
+        "heartFours": 1,
+        "path": [
+          8,
+          3,
+          9,
+          15,
+          22,
+          27,
+          20,
+          13,
+          19,
+          12,
+          7,
+          13,
+          18
+        ]
+      }
+    ]
+  },
+  "earlierFailedCI": [
+    {
+      "number": 227,
+      "attempt": 1,
+      "headSha": "00bb85ae645f06df8bb9ec3a7d37f87c089dd4ad",
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46615214195",
+      "conclusion": "failure"
+    }
+  ],
+  "localTests": {
+    "releaseMetadata": 7,
+    "packageCoverage": 3,
+    "portableSolver": "passed on MinGW; sanitizer runtime only on CI",
+    "assistRecovery": {
+      "passed": true,
+      "routes": 2,
+      "phases": 6,
+      "scope": "captured ordinary paths, first-removal fire/water/recovery L, injured heart four and hazards; device unverified"
+    }
+  },
+  "buildFindings": [
+    {
+      "run": 227,
+      "kind": "source consistency",
+      "descriptionZH": "CI #227 揭露新增回血讀取與潛覺各自讀取 profile，可能掩蓋收集中途來源變更；改為同次收集共用單一 profile 讀取，保留雙次證據比對，並保留失敗 log。修正後另開新提交執行完整 CI。"
+    }
+  ],
+  "pendingVerification": [
+    "Device water/light L, actual leader multiplier/shield and assist-void duration clearance",
+    "Device injured heart four/healing, saved goals restored on next turn, fixed-plan steps and held-input read cost",
+    "Device native timing, damage, healing amount, survival and full clears"
+  ],
+  "limitations": [
+    "Synthetic native memory/Session, desktop solver and simulator UI do not establish phone gameplay.",
+    "Leader clauses without complete supported proof retain original goals; fixed-stage constraints remain.",
+    "Healing shapes do not predict recovered HP or survival."
+  ],
+  "delivery": {
+    "directory": "E:\\ipa\\PADCheaper-0.5.77-orbs",
+    "zip": "E:\\ipa\\PADCheaper-0.5.77-orbs.zip",
+    "zipSHA256": "11e74991b072c6bd39e8168accd50b97eec0476f0f5a773837a2e9841e647570",
+    "packageFileHashesVerified": 523,
+    "zipEntriesVerified": 524,
+    "relativeLinksChecked": 18
+  }
+}

@@ -1,5 +1,13 @@
 # 分批開發與待驗證清單
 
+## 2026-12-01 0.5.77：武裝回復與 HP 回血，完整編譯測試及交付完成
+
+- [CI #228](https://github.com/hugotang/padcheaper/actions/runs/46616843121) attempt 1 在 `e1a6a1145eabd274c4758f74e2993655b995e7aa` 通過完整非 UI 原生／Battle／OrbSession／Stage／Profiles／求解器、ASan／UBSan、iPhoneOS arm64 編譯／簽章、瀏覽器及 scene／legacy 各首次開啟與重啟共四輪模擬器 UI。新增 planner／native／Session／固定攻略／fishing／solver／面板案例已執行，詳見 [收據](../research/verification-0.5.77.json)。
+- macOS CI 附件原盤：滿血 15 步／258 ms；受傷心四 12 步／300 ms，均在原 800 ms 預算內完成；獨立重播兩條路線、共 6 個共享轉轉相位，確認首消火水、回復 L、受傷心四及危險珠規則。這是離線路徑證據，不能推定手機傷害／回血量或持珠耗時。
+- CI #227 揭露新增回血讀取與潛覺各自讀取 profile，可能掩蓋收集中途來源變更；改為同次收集共用單一 profile 讀取，保留雙次證據比對，並保留失敗 log。修正後另開新提交執行完整 CI。
+- 已建立 `E:\ipa\PADCheaper-0.5.77-orbs`、同名 ZIP 與 SHA-256；核對 523 個檔案雜湊、524 個 ZIP 項目／CRC、18 個目前操作文件連結。artifact 的來源提交、attempt、建立時間及 GitHub ZIP digest 一致，0.5.76 交付保留原樣。套件保留建置當時文件快照，最終狀態以 `START-HERE-0.5.77.md` 和根目錄 `verification.json` 為準。
+- 手機待驗：水／光兩種 L、實際隊長倍率／盾、正常回合扣減與解除、受傷心四、下一回合恢復原目標、固定攻略及持珠讀取耗時。`device_verified=false`；下方「未編譯」為歷史來源階段紀錄。
+
 ## 2026-12-01 0.5.77：共用武裝回復回合，已授權編譯測試
 
 - [CI #227](https://github.com/hugotang/padcheaper/actions/runs/46615214195) attempt 1（`00bb85ae645f06df8bb9ec3a7d37f87c089dd4ad`）附件求解／獨立重播、solver／sanitizer 已通過，原生資料變動案例失敗。新增心四讀取先取一次 profile，稍後潛覺再取一次，可能讓第一次收集中途變更的來源被吸收，兩次結果同為無潛覺。改為每格每次收集共用同一個 profile 讀取，讓回血／潛覺來源一致，保留雙次收集比對；案例另記變更編號並確認變更已觸發。該輪未建置 dylib，失敗 log 保留，修正後由新提交重跑完整範圍。
