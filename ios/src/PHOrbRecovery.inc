@@ -31,8 +31,10 @@ NSDictionary *PHOrbPlanWithRecovery(NSDictionary *plan, NSDictionary *settings, 
     if (!PHOrbRecoveryValid(settings)) return RecoveryBlocked(result, @"低血心珠設定無效，請重新儲存");
     PHOrbGoalSet base = {0};
     if (!PHOrbReadGoals(plan[@"goals"], &base)) return RecoveryBlocked(result, @"原有盤面目標無法確認，已停止");
-    result[@"baseGoals"] = PHOrbGoalsJSON(&base);
-    result[@"goals"] = result[@"baseGoals"];
+    // Common turn planning already added conditional healing. Keep the saved
+    // recipe as the editable source, while solving its assembled goals.
+    result[@"baseGoals"] = plan[@"teamTurnOriginalGoals"] ?: PHOrbGoalsJSON(&base);
+    result[@"goals"] = PHOrbGoalsJSON(&base);
     // Unsupported leader clauses remain blocking; recovery must not replace them.
     if (![plan[@"available"] boolValue]) return [result copy];
     unsigned hpLimit = [settings[@"hpAtMost"] unsignedIntValue];
@@ -62,6 +64,14 @@ NSDictionary *PHOrbPlanWithRecovery(NSDictionary *plan, NSDictionary *settings, 
     for (; same < base.count; ++same) {
         PHOrbGoal *goal = &base.items[same];
         if (goal->kind == heart.kind && goal->colors == heart.colors && goal->length == heart.length) break;
+        if (goal->colors != heart.colors) continue;
+        // A stronger four may replace the added ordinary heart match only
+        // when it covers every group and its minimum size. Conversely an
+        // existing four already covers a no-stronger ordinary requirement.
+        if (heart.kind == PHOrbGoalFour && goal->kind == PHOrbGoalMatch &&
+            goal->length <= 4 && goal->count <= heart.count) break;
+        if (heart.kind == PHOrbGoalMatch && goal->kind == PHOrbGoalFour &&
+            heart.length <= 4 && goal->count >= heart.count) { heart = *goal; break; }
     }
     if (same == base.count) {
         if (base.count == PHOrbMaxGoals)

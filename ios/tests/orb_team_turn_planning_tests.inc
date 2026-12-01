@@ -89,4 +89,32 @@ static void TeamTurnPlanningTests(void) {
     e->leaderGoals.count=1; e->leaderGoals.items[0]=(PHOrbGoal){PHOrbGoalFour,32,1,0};
     Check([PHOrbPlanForTeamTurn(base,&s,NO)[@"goals"] containsObject:Goal(@"four",32,1,0)],
         "leader-required hearts remain mandatory at full HP");
+
+    // The shared injured-heart goal and an explicit low-HP policy form one
+    // conjunction; neither becomes the user's saved editable recipe.
+    PHOrbSnapshot injured=RecoveryBoard(); injured.assistRecovery.valid=true;
+    NSDictionary *empty=RecoveryBase(@[]);
+    NSDictionary *common=PHOrbPlanForTeamTurn(empty,&injured,NO);
+    for (unsigned groups=1;groups<=2;++groups) {
+        NSDictionary *policy=@{@"hpAtMost":@40,@"groups":@(groups),@"shape":@"match"};
+        NSDictionary *merged=PHOrbPlanWithRecovery(common,policy,&injured,YES);
+        Check([merged[@"available"] boolValue] && [merged[@"goals"] isEqual:@[Goal(@"match",32,groups,3)]] &&
+            [merged[@"baseGoals"] isEqual:@[]] && [empty[@"goals"] isEqual:@[]],
+            "shared and explicit heart counts merge without persisting a conditional goal into the editable recipe");
+    }
+    NSDictionary *fourPolicy=@{@"hpAtMost":@40,@"groups":@1,@"shape":@"four"};
+    NSDictionary *merged=PHOrbPlanWithRecovery(common,fourPolicy,&injured,YES);
+    Check([merged[@"available"] boolValue] && [merged[@"goals"] isEqual:@[Goal(@"four",32,1,0)]] &&
+        [merged[@"baseGoals"] isEqual:@[]],"explicit heart four replaces a fully covered shared ordinary match");
+    NSDictionary *twoMatches=RecoveryBase(@[Goal(@"match",32,2,3)]);
+    merged=PHOrbPlanWithRecovery(twoMatches,fourPolicy,&injured,YES);
+    Check([merged[@"goals"] isEqual:@[Goal(@"match",32,2,3),Goal(@"four",32,1,0)]],
+        "one four never drops a stronger two-group heart requirement");
+    NSDictionary *longMatch=RecoveryBase(@[Goal(@"match",32,1,5)]);
+    Check([PHOrbPlanWithRecovery(longMatch,fourPolicy,&injured,YES)[@"goals"] count]==2,
+        "a four never replaces a longer heart-match requirement");
+    NSDictionary *oneFour=RecoveryBase(@[Goal(@"four",32,1,0)]);
+    NSDictionary *matchPolicy=@{@"hpAtMost":@40,@"groups":@1,@"shape":@"match"};
+    Check([PHOrbPlanWithRecovery(oneFour,matchPolicy,&injured,YES)[@"goals"] isEqual:oneFour[@"goals"]],
+        "an existing heart four already covers a single ordinary low-HP heart group");
 }

@@ -2,6 +2,7 @@
 
 ## 2026-12-01 0.5.78：共用隊伍規劃與回血，已授權編譯測試
 
+- [CI #231](https://github.com/hugotang/padcheaper/actions/runs/46658764015) attempt 1（`fe2fc3a7c9a91b6ad1bfcc2d77b6bcd157b2c412`）新增共用 Session 案例已執行，既有低血回血的三個斷言失敗：共用追加的心三被當成可編輯基礎配方，明訂心四也保留了冗餘的心三在首項。修正來源讓 `baseGoals` 保留原配方、求路仍使用完整臨時目標；心四只在完全覆蓋組數／長度時合併普通心連，較多組或較長要求保留。保留既有斷言，另補 planner 組合案例；該輪未建置 dylib，失敗證據已保存，修正提交重跑。
 - [CI #230](https://github.com/hugotang/padcheaper/actions/runs/46656975518) attempt 1（`5cc963bf172ba7e89cc73acd6222f48c926dc46e`）通過 solver、ASan／UBSan 與原生來源測試，B15 在 macOS 也求得6/6、44步／2000ms；新增 Session 案例四個 `auto=[... mutableCopy]` 被 Clang `-Wauto-var-id` 擋下。改用明確 `NSMutableDictionary *`，保留嚴格警告與所有斷言；該輪未建置 dylib，失敗 log／artifact 已保存，修正提交另跑完整範圍。前一輪 #229 在 macos-26 排隊超過13分鐘仍無 runner，確認未執行後取消；#230 起使用既有支援的 macos-15。
 - 使用者明確要求將已實作的七點改善範圍納入編譯測試。七點是分階段方向，本版包含首批回血估值、共用隊長／機制與目標優先級、有效四消／縱列偏好、B15 搜尋及回合診斷；完整傷害／敵人階段模型、短期技能安排、獨立周回速度設定及完整入場前能力總覽仍未完成。詳見 [本版範圍表](release-0.5.78.md)。
 - 本機 MinGW 可攜模型／solver、形狀引導、API smoke、B4／B5 原盤驗收通過。B15 原盤於 2000 ms 預算內求得 **6/6、44 步**，六個共享相位獨立回放通過；B4／B5 各 24 條路線、144 相位獨立重播通過。此結果不代表手機效能或實際通關。

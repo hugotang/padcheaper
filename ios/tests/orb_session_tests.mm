@@ -615,6 +615,9 @@ int main() {
         FixedThresholdAndLoopSessionTests();
         UnmatchableSessionTests();
         CommonTeamTurnSessionTests();
+        RecoverySessionTests();
+        if (failures) return 1;
+        std::printf("Common team-turn and low-HP Session integration: passed\n");
         AttackQualitySessionTests();
         ReadinessStopSessionTests();
         if (failures) return 1;
@@ -935,7 +938,6 @@ int main() {
         AssistFallbackSessionTests();
         SurvivalSessionTests();
         SkillEvidenceSessionTests();
-        RecoverySessionTests();
         OrbEffectSessionTests();
         FailureMessageSessionTests();
         PoisonHeartFourSessionTests();
