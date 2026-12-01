@@ -20,7 +20,7 @@ static void CommonTeamBoard(FixedTestEngine *e, bool blocked) {
     r.numbers[0]=s.automation.members[0].number;
 }
 static NSMutableDictionary *CommonRescueRule() {
-    auto r=[PHOrbDefaultSkillRule() mutableCopy];
+    NSMutableDictionary *r=[PHOrbDefaultSkillRule() mutableCopy];
     // Existing templates commonly leave skill=0: use the current body skill.
     r[@"required"]=@YES; r[@"source"]=@"body"; r[@"skill"]=@0;
     r[@"obstacle"]=@"unmatchable"; r[@"unmatchableColors"]=@63;
@@ -28,7 +28,7 @@ static NSMutableDictionary *CommonRescueRule() {
     return r;
 }
 static NSDictionary *CommonTurnSettings(NSArray *rules=@[]) {
-    auto settings=[AssistSettings(NO,@[@{@"kind":@"four",@"colors":@1,@"count":@1,@"length":@0},
+    NSMutableDictionary *settings=[AssistSettings(NO,@[@{@"kind":@"four",@"colors":@1,@"count":@1,@"length":@0},
         @{@"kind":@"column",@"colors":@2,@"count":@1,@"length":@0}],rules) mutableCopy];
     settings[@"recovery"]=@{@"hpAtMost":@60,@"groups":@1,@"shape":@"four"};
     return settings;
@@ -92,7 +92,7 @@ static void CommonTeamTurnSessionTests() {
         if (fault==4) rule[@"source"]=@"assist";
         if (fault==5) { rule[@"status"]=@"awoken_bind"; e->live.automation.playerEffects=PHOrbPlayerAwokenBind; }
         if (fault==6) {
-            auto second=[PHOrbDefaultSkillRule() mutableCopy]; second[@"required"]=@YES; second[@"slot"]=@2;
+            NSMutableDictionary *second=[PHOrbDefaultSkillRule() mutableCopy]; second[@"required"]=@YES; second[@"slot"]=@2;
             [rules addObject:second]; e->unavailableSkills[1]=YES;
         }
         if (fault==7) { e->live.board.types[1]=2; e->live.board.types[2]=3; }
@@ -149,7 +149,7 @@ static void CommonTeamTurnSessionTests() {
         auto e=[FixedTestEngine new]; CommonTeamBoard(e,true);
         e->live.assistRecovery.turns=3;
         e->live.assistRecovery.providers[3]=1; e->live.assistRecovery.perColor[3]=3;
-        auto settings=[CommonTurnSettings() mutableCopy]; settings[@"assistRecoveryL"]=@YES;
+        NSMutableDictionary *settings=[CommonTurnSettings() mutableCopy]; settings[@"assistRecoveryL"]=@YES;
         auto s=AssistSession(e,settings);
         Check(UntilPhase(s,e,@"stopped") && !e->stages &&
             [s.snapshot[@"goalPlan"][@"assistRecoveryBlocker"] isEqual:@"simultaneous-unmatchable-recovery"] &&
