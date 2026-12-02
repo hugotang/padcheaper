@@ -615,8 +615,11 @@ int main() {
         FixedThresholdAndLoopSessionTests();
         UnmatchableSessionTests();
         CommonTeamTurnSessionTests();
+        TeamAttackAndShieldSessionTests();
+        OtherTemplateShieldSessionTests();
         RecoverySessionTests();
         if (failures) return 1;
+        std::printf("Team attack and shield fallback Session tests: passed\n");
         std::printf("Common team-turn and low-HP Session integration: passed\n");
         AttackQualitySessionTests();
         ReadinessStopSessionTests();

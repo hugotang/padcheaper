@@ -5,31 +5,49 @@ struct AssistLeaderReader {
     const PHOrbComboBonusState &providers;
     unsigned skillUses;
     PHOrbGoalSet goals{};
+    PHOrbGoalSet shieldGoals{};
+    unsigned shieldMinimumCombo = 0;
     uint64_t signature = UINT64_C(14695981039346656037);
     unsigned budget = 32;
     unsigned requiredProviders = 0;
     unsigned minimumTotalCombo = 0, minimumSkillUses = 0;
-    bool complete = true, overflow = false;
+    bool complete = true, attackFloorKnown = true, shieldComplete = true, overflow = false, shieldOverflow = false;
+    bool missingProvider = false, attackUnavailable = false, shieldUnavailable = false;
 
     void mix(uint64_t value) {
         for (unsigned i = 0; i < 8; ++i) { signature ^= uint8_t(value >> (8 * i)); signature *= UINT64_C(1099511628211); }
     }
-    bool add(unsigned kind, unsigned colors, unsigned count = 1, unsigned length = 0) {
+    bool merge(PHOrbGoalSet &set, unsigned kind, unsigned colors, unsigned count, unsigned length) {
         if (kind > PHOrbGoalPureColumn || colors > 63 || !count || count > 14 || length > PHOrbMaxCells) return false;
-        for (unsigned i = 0; i < goals.count; ++i) {
-            auto &g = goals.items[i];
+        for (unsigned i = 0; i < set.count; ++i) {
+            auto &g = set.items[i];
             if (g.kind == kind && g.colors == colors && g.length == length) {
-                g.count = uint8_t(std::max(unsigned(g.count),count)); return PHOrbGoalsValid(&goals);
+                g.count = uint8_t(std::max(unsigned(g.count),count)); return PHOrbGoalsValid(&set);
             }
         }
-        if (goals.count == PHOrbMaxGoals) { overflow = true; return false; }
-        goals.items[goals.count++] = {uint8_t(kind),uint8_t(colors),uint8_t(count),uint8_t(length)};
-        return PHOrbGoalsValid(&goals);
+        if (set.count == PHOrbMaxGoals) return false;
+        set.items[set.count++] = {uint8_t(kind),uint8_t(colors),uint8_t(count),uint8_t(length)};
+        return PHOrbGoalsValid(&set);
+    }
+    bool add(unsigned kind, unsigned colors, unsigned count = 1, unsigned length = 0) {
+        if (merge(goals,kind,colors,count,length)) return true;
+        if (goals.count == PHOrbMaxGoals) overflow = true;
+        return false;
+    }
+    // Shield fields of the supported native record layouts.
+    static bool grantsShield(const SkillDiagnosticRecord &r) {
+        switch (r.type) {
+            case 151: case 169: case 271: case 285: return r.params[2] > 0;
+            case 170: case 182: case 193: return r.params[3] > 0;
+            case 171: return r.params[6] > 0;
+            case 235: return r.params[4] > 0;
+            default: return false;
+        }
     }
     bool colors(unsigned mask, unsigned count) {
         if (!mask || mask > 63 || !count || count > unsigned(__builtin_popcount(mask))) return false;
         const unsigned available = mask & (providers.attackColors | 32u);
-        if (unsigned(__builtin_popcount(available)) < count) return false;
+        if (unsigned(__builtin_popcount(available)) < count) { missingProvider = true; return false; }
         if (count <= 2 && unsigned(__builtin_popcount(available)) == count) {
             for (unsigned c = 0; c < 6; ++c)
                 if ((available & (1u << c)) && !add(PHOrbGoalMatch,1u << c,1,3)) return false;
@@ -41,30 +59,34 @@ struct AssistLeaderReader {
     }
     bool awakening(unsigned id) {
         requiredProviders |= ComboProviderBit(id);
+        auto active = [&](unsigned value) {
+            if (!value) missingProvider = true;
+            return value != 0;
+        };
         const unsigned ids[] = {27,48,60,78,126};
         const unsigned shapes[] = {PHOrbGoalFour,PHOrbGoalSquare,PHOrbGoalL,PHOrbGoalCross,PHOrbGoalT};
         for (unsigned i = 0; i < 5; ++i) if (id == ids[i]) {
-            return providers.awakeningColors[i] && add(shapes[i],providers.awakeningColors[i]);
+            return active(providers.awakeningColors[i]) && add(shapes[i],providers.awakeningColors[i]);
         }
         if (id >= 149 && id <= 153) {
             const unsigned mask = 1u << (id - 149);
-            return (providers.columnColors & mask) && add(PHOrbGoalPureColumn,mask);
+            return active(providers.columnColors & mask) && add(PHOrbGoalPureColumn,mask);
         }
         if (id >= 133 && id <= 135) {
             const unsigned masks[] = {3,6,5}, index = id - 133;
-            return (providers.pairedAwakenings & (1u << index)) && colors(masks[index],2);
+            return active(providers.pairedAwakenings & (1u << index)) && colors(masks[index],2);
         }
         if (id >= 79 && id <= 81) {
             const unsigned count = id - 76, available = providers.attackColors & 31u;
             const unsigned owners = providers.rainbowOwnerColors[id - 79] & available;
-            if (!owners || !colors(available,count)) return false;
+            if (!active(owners) || !active(unsigned(__builtin_popcount(available)) >= count) || !colors(available,count)) return false;
             // If the threshold could be met entirely by other members'
             // attributes, require one attacking color of an effective holder.
             return unsigned(__builtin_popcount(available & ~owners)) < count || add(PHOrbGoalMatch,owners,1,3);
         }
         if (id >= 73 && id <= 77) {
             const unsigned color = 1u << (id - 73);
-            return (providers.colorComboColors & providers.attackColors & color) && add(PHOrbGoalMatch,color,2,3);
+            return active(providers.colorComboColors & providers.attackColors & color) && add(PHOrbGoalMatch,color,2,3);
         }
         return false; // No proof of effective providers/activation for this ID.
     }
@@ -89,15 +111,33 @@ struct AssistLeaderReader {
         // siblings even when one condition here lacks a provider or a model.
         const PHOrbGoalSet accumulated = goals;
         goals = {};
+        missingProvider = false;
         const bool supported = clause(r);
         const PHOrbGoalSet additions = goals;
         goals = accumulated;
         if (supported) {
+            const bool shield = grantsShield(r);
+            if (shield && r.type == 169)
+                shieldMinimumCombo = std::max(shieldMinimumCombo,unsigned(p[0]));
             for (unsigned i=0;i<additions.count;++i) {
                 const auto &g = additions.items[i];
                 if (!add(g.kind,g.colors,g.count,g.length)) complete = false;
+                if (shield && !merge(shieldGoals,g.kind,g.colors,g.count,g.length)) shieldOverflow = true;
             }
-        } else complete = false;
+        } else {
+            complete = false;
+            const bool shield = grantsShield(r);
+            if (missingProvider && shield) shieldUnavailable = true;
+            if (missingProvider && !shield) attackUnavailable = true;
+            // These leaves cannot change the board trigger of an independent
+            // shield. Its effective providers are still read on this turn.
+            const bool nonShield = r.type == 270 || r.type == 213 || (missingProvider && !shield) ||
+                ((r.type == 271 || r.type == 285) && r.params[2] == 0);
+            if (!nonShield) shieldComplete = false;
+            // A bind-resistance grant adds no orb trigger of its own. Keep
+            // the saved recipe on the first pass and use the live providers.
+            if (!(r.type == 213 && p[2] == 52)) attackFloorKnown = false;
+        }
         return true;
     }
     bool clause(const SkillDiagnosticRecord &r) {
@@ -154,8 +194,10 @@ struct AssistLeaderReader {
                     ++counts[unsigned(__builtin_ctz(unsigned(p[i])))]; ++groups;
                 }
                 if (!groups || p[n] != int(groups)) return false;
-                for (unsigned c = 0; c < 6; ++c) if (counts[c] &&
-                    ((c < 5 && !(providers.attackColors & (1u << c))) || !add(PHOrbGoalMatch,1u << c,counts[c],3))) return false;
+                for (unsigned c = 0; c < 6; ++c) if (counts[c]) {
+                    if (c < 5 && !(providers.attackColors & (1u << c))) { missingProvider = true; return false; }
+                    if (!add(PHOrbGoalMatch,1u << c,counts[c],3)) return false;
+                }
                 return true;
             }
             case 193: return tail(4) && p[3] <= 100 && add(PHOrbGoalL,p[0]);
@@ -209,7 +251,8 @@ bool CollectAssistLeaderGoals(const PHOrbSnapshot &state, uint32_t key1, uint32_
     AssistLeaderReader reader{tables,providers,state.automation.skillUses};
     for (uint32_t skill : skills) if (!reader.skill(skill)) return false;
     if (reader.signature != scan.signature) return false;
-    if (!reader.complete && !reader.goals.count && !reader.minimumTotalCombo && !reader.minimumSkillUses && !reader.overflow) return false;
+    if (!reader.complete && !reader.goals.count && !reader.minimumTotalCombo && !reader.minimumSkillUses && !reader.overflow &&
+        !reader.shieldUnavailable && !reader.attackUnavailable) return false;
     reader.mix(providers.sourceSignature);
     reader.mix(providers.attackColors); reader.mix(providers.pairedAwakenings); reader.mix(providers.columnColors);
     for (unsigned mask : providers.awakeningColors) reader.mix(mask);
@@ -218,6 +261,13 @@ bool CollectAssistLeaderGoals(const PHOrbSnapshot &state, uint32_t key1, uint32_
     if (reader.minimumSkillUses) reader.mix(state.automation.skillUses);
     for (unsigned i = 0; i < 2; ++i) { reader.mix(ids[i]); reader.mix(parameters[i]); }
     out.leaderGoals = reader.goals; out.leaderSignature = reader.signature;
+    out.leaderShieldGoals = reader.shieldGoals;
+    out.leaderShieldMinimumCombo = uint8_t(reader.shieldMinimumCombo);
+    out.leaderAttackFloorKnown = reader.attackFloorKnown && !reader.overflow;
+    out.leaderShieldKnown = reader.shieldComplete && !reader.shieldOverflow &&
+        (reader.shieldGoals.count || reader.shieldMinimumCombo);
+    out.leaderAttackUnavailable = reader.attackUnavailable || state.automation.skillUses < reader.minimumSkillUses;
+    out.leaderShieldUnavailable = reader.shieldUnavailable;
     out.leaderGoalsKnown = reader.complete;
     out.leaderGoalsPartial = !reader.complete;
     out.leaderGoalOverflow = reader.overflow;

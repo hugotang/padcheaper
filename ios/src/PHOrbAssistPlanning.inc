@@ -54,6 +54,9 @@ NSDictionary *PHOrbPlanForAssistRecoveryTurn(NSDictionary *plan, const PHOrbSnap
         !state->assistRecovery.valid || !state->assistRecovery.turns || (state->assistRecovery.dungeonFlags & 8u) ||
         (state->board.minErase ?: 3) != 3 || state->board.minMatch > 5) return plan;
     const PHOrbAssistRecoveryState *evidence = &state->assistRecovery;
+    // The common fallback already contains the current leader and latent
+    // requirements. PHOrbPlanWithAssistRecovery still adds the required L.
+    if ([plan[@"teamTurnTier"] isEqual:@"shield"] || [plan[@"teamTurnTier"] isEqual:@"leader-attack"]) return plan;
     const BOOL hpKnown = state->automation.hpKnown && state->automation.hp &&
         state->automation.maximumHP && state->automation.hp <= state->automation.maximumHP;
     const BOOL injured = hpKnown && state->automation.hp < state->automation.maximumHP;

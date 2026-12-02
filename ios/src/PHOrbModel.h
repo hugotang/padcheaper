@@ -265,7 +265,9 @@ typedef struct {
     // Optional ordinary-solo recovery-turn evidence. Zero preserves the
     // original full-L policy for old/unknown captures and unmatchable recovery.
     uint64_t leaderSignature;
-    PHOrbGoalSet leaderGoals;
+    PHOrbGoalSet leaderGoals, leaderShieldGoals;
+    uint8_t leaderShieldMinimumCombo;
+    bool leaderShieldKnown, leaderAttackFloorKnown, leaderAttackUnavailable, leaderShieldUnavailable;
     uint8_t heartFourProviders, leaderMinimumTotalCombo, leaderMinimumSkillUses;
     bool leaderGoalsKnown, leaderGoalsPartial, leaderGoalOverflow, heartFourKnown, turnEndTickKnown;
     PHOrbHealingState healing;

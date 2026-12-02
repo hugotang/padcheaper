@@ -25,6 +25,7 @@ static void AssistRecoveryTurnNativeTests() {
         const unsigned masks[] = {3,6,5}; unsigned colors = 0;
         for (unsigned i = 0; i < e.leaderGoals.count; ++i) colors |= e.leaderGoals.items[i].colors;
         Check(e.leaderGoalsKnown && e.leaderSignature && e.leaderGoals.count == 2 && colors == masks[pair] &&
+            e.leaderShieldKnown && e.leaderShieldGoals.count == 2 && e.leaderAttackFloorKnown &&
             e.heartFourKnown && e.heartFourProviders == 1 && e.turnEndTickKnown && !e.fresh &&
             PHOrbAssistRecoveryTargetTurns(&e) == 4 && !writes && !readinessCalls,
             "current pair leaders, effective heart-plus and non-fresh native tick work without any template/card ID");
@@ -56,6 +57,9 @@ static void AssistRecoveryTurnNativeTests() {
         if (scenario <= 2) Check(!e.leaderGoalsKnown && e.leaderGoalsPartial && e.leaderSignature &&
             e.leaderGoals.count == 2 && !e.healing.known,
             "an unmet skill-use threshold or an unsupported sibling preserves both proven attack colors without authorizing relaxation");
+        else if (scenario == 4 || scenario == 5) Check(e.leaderGoalsPartial && e.leaderSignature &&
+            e.leaderShieldUnavailable && !e.leaderShieldKnown,
+            "missing paired providers and awoken bind cannot authorize a generic damage-reduction route");
         else if (scenario < 9) Check(!e.leaderGoalsKnown && !e.leaderGoalsPartial && !e.leaderSignature,
             "a cyclic record, no evidenced orb predicate, invalid leader or guard mismatch supplies no partial proof");
         if (scenario == 5 || scenario == 6 || scenario == 9)
@@ -84,12 +88,14 @@ static void AssistRecoveryTurnNativeTests() {
     SetSkillRecord(902,170,{31,4,100,82});
     state = CaptureAssist(engine);
     Check(state.assistRecovery.leaderGoalsKnown && state.assistRecovery.leaderGoals.count == 1 &&
-        state.assistRecovery.leaderGoals.items[0].kind == PHOrbGoalColors && state.assistRecovery.leaderGoals.items[0].count == 5,
+        state.assistRecovery.leaderGoals.items[0].kind == PHOrbGoalColors && state.assistRecovery.leaderGoals.items[0].count == 5 &&
+        state.assistRecovery.leaderShieldKnown && state.assistRecovery.leaderShieldGoals.items[0].count == 4,
         "Himmel-style five-color offense implies the four-color shield in one goal");
     Put<uint16_t>(row+750,0);
     state = CaptureAssist(engine);
     Check(!state.assistRecovery.leaderGoalsKnown && state.assistRecovery.leaderGoalsPartial &&
-        state.assistRecovery.leaderGoals.count == 1 && state.assistRecovery.leaderGoals.items[0].count == 4,
+        state.assistRecovery.leaderGoals.count == 1 && state.assistRecovery.leaderGoals.items[0].count == 4 &&
+        state.assistRecovery.leaderShieldKnown && state.assistRecovery.leaderAttackUnavailable,
         "a missing rainbow provider keeps the later independent four-color shield");
     SetSkillRecord(901,271,{(1<<12)|1,15000,0,0}); Put<uint16_t>(row+750,96);
     state = CaptureAssist(engine);
@@ -101,11 +107,12 @@ static void AssistRecoveryTurnNativeTests() {
     state = CaptureAssist(engine);
     const auto beforeThirdUse = state.assistRecovery;
     Check(beforeThirdUse.leaderGoalsPartial && beforeThirdUse.leaderMinimumSkillUses == 3 &&
+        beforeThirdUse.leaderAttackUnavailable && beforeThirdUse.leaderShieldKnown &&
         beforeThirdUse.leaderGoals.count == 1 && beforeThirdUse.leaderGoals.items[0].kind == PHOrbGoalMatch &&
         beforeThirdUse.leaderGoals.items[0].count == 2 && beforeThirdUse.leaderGoals.items[0].colors == 16,
         "CIEL's effective dark-combo-plus still activates its shield at two skill uses");
     Protected(Impl + PHOrbSkillUsesOffset,3,0x6a875a8b); state = CaptureAssist(engine);
-    Check(state.assistRecovery.leaderGoalsKnown && !state.assistRecovery.leaderGoalsPartial &&
+    Check(state.assistRecovery.leaderGoalsKnown && !state.assistRecovery.leaderGoalsPartial && !state.assistRecovery.leaderAttackUnavailable &&
         !PHOrbSameAssistRecovery(&beforeThirdUse,&state.assistRecovery),
         "the third native skill use satisfies the separate attack gate and invalidates the previous proof");
     SetSkillRecord(900,138,{903,901,902}); SetSkillRecord(903,213,{0,256,52});
@@ -113,9 +120,29 @@ static void AssistRecoveryTurnNativeTests() {
     Put<uint8_t>(helper+1286,1); Put<uint16_t>(helperRow+748,153);
     state = CaptureAssist(engine);
     Check(state.assistRecovery.leaderGoalsPartial && state.assistRecovery.leaderMinimumTotalCombo == 15 &&
+        state.assistRecovery.leaderShieldKnown && state.assistRecovery.leaderShieldMinimumCombo == 0 &&
+        state.assistRecovery.leaderAttackFloorKnown &&
         state.assistRecovery.leaderGoals.count == 1 && state.assistRecovery.leaderGoals.items[0].kind == PHOrbGoalPureColumn &&
         state.assistRecovery.leaderGoals.items[0].colors == 16,
         "an unmodelled grant before Nosferado's Dark-column shield and total-15 attack keeps both conditions");
+    // Actual leaf layouts for #14038 and #14065, with unrelated fixture skill IDs.
+    SetSkillRecord(900,138,{901,902,903}); SetSkillRecord(901,171,{8,32,0,0,2,100,82});
+    SetSkillRecord(902,165,{40,2,100,500}); SetSkillRecord(903,271,{16,25000,0,2,32000000});
+    SetSkillRecord(904,138,{901,905,906}); SetSkillRecord(905,206,{8,32,0,0,0,2,4});
+    SetSkillRecord(906,271,{16,13000,0,0,0,200}); Put<uint32_t>(helperRow+PHOrbLeaderSkillOffset,904);
+    Put<uint8_t>(row+12,3); Put<uint16_t>(row+750,126);
+    state=CaptureAssist(engine);
+    const auto &uryu=state.assistRecovery;
+    Check(uryu.leaderGoalsKnown && uryu.leaderGoals.count==3 && uryu.leaderGoals.items[2].kind==PHOrbGoalT &&
+        uryu.leaderShieldKnown && uryu.leaderShieldGoals.count==2 && uryu.leaderShieldGoals.items[0].colors==8 &&
+        uryu.leaderShieldGoals.items[1].colors==32 && uryu.leaderShieldGoals.items[1].length==3,
+        "both actual light/heart shields require one match per color while only the attack needs an effective T");
+    Put<uint32_t>(helperRow+PHOrbLeaderSkillOffset,900);
+    SetSkillRecord(900,138,{901,902}); SetSkillRecord(901,169,{7,100,75}); SetSkillRecord(902,66,{15,15000});
+    state=CaptureAssist(engine);
+    Check(state.assistRecovery.leaderShieldKnown && !state.assistRecovery.leaderShieldGoals.count &&
+        state.assistRecovery.leaderShieldMinimumCombo==7 && state.assistRecovery.leaderMinimumTotalCombo==15,
+        "a shield may depend only on total Combo and can have a lower threshold than the attack");
     SetSkillRecord(900,138,{901,902,903,904,905,906,907});
     for (unsigned i=0;i<7;++i) SetSkillRecord(901+i,235,{1<<int(i%6),0,i<6 ? 4 : 5,100});
     state = CaptureAssist(engine);

@@ -33,6 +33,140 @@ static NSDictionary *CommonTurnSettings(NSArray *rules=@[]) {
     settings[@"recovery"]=@{@"hpAtMost":@60,@"groups":@1,@"shape":@"four"};
     return settings;
 }
+static void TeamAttackAndShieldSessionTests() {
+    for (NSString *profileName in @[@"team-plan.json",@"team-plan-heart-l.json"]) {
+        NSDictionary *profile=UryuStartupProfile(profileName);
+        if (!profile) continue;
+        for (unsigned example=0;example<4;++example) {
+            auto e=[FixedTestEngine new]; CommonTeamBoard(e,false);
+            auto &s=e->live; auto &b=s.board; auto &leader=s.assistRecovery;
+            leader.leaderShieldKnown=leader.leaderAttackFloorKnown=true;
+            leader.leaderShieldGoals.count=2;
+            leader.leaderShieldGoals.items[0]={PHOrbGoalMatch,8,1,3};
+            leader.leaderShieldGoals.items[1]={PHOrbGoalMatch,32,1,3};
+            leader.leaderGoals=leader.leaderShieldGoals;
+            leader.leaderGoals.items[leader.leaderGoals.count++]={PHOrbGoalT,8,1,0};
+            unsigned start=4,end=3;
+            if (example<2) {
+                for (unsigned i=0;i<30;++i) b.types[i]=uint8_t((i%6+2*(i/6))%3);
+                for (unsigned i : {0u,1u,2u,7u,13u}) b.types[i]=3;
+                for (unsigned i : {24u,25u,26u}) b.types[i]=5;
+                if (example==0) {
+                    s.automation.hp=s.automation.maximumHP;
+                    if ([profileName isEqual:@"team-plan-heart-l.json"]) b.types[12]=b.types[18]=5;
+                    else b.types[27]=5;
+                }
+            } else {
+                std::fill_n(b.types,30,3); b.types[0]=b.types[8]=5;
+                if (example==2) b.types[1]=5; // One swap joins three hearts on the 27-light board.
+                start=8; end=2;
+                s.enemyCombo.turns[0]=3; s.enemyCombo.thresholds[0]=5;
+                s.automation.enemyEffects=PHOrbEnemyComboAbsorb;
+            }
+            auto &bonus=s.enemyCombo.bonus;
+            bonus.valid=true; bonus.count=2; bonus.attackColors=bonus.awakeningColors[4]=8;
+            bonus.effects[0]={16,2,PHOrbComboAwakenings,0,1,{}};
+            bonus.effects[1]={1,4,PHOrbComboGroups,1,2,{3,5,255,255,255}};
+            b.fixedStart=uint8_t(start);
+            b.tapeMask=((UINT64_C(1)<<30)-1) & ~((UINT64_C(1)<<start)|(UINT64_C(1)<<end));
+            for (unsigned i=0;i<30;++i) b.flags[i]=(b.tapeMask&(UINT64_C(1)<<i)) ? PHOrbFlagTape : 0;
+            NSMutableDictionary *settings=[profile[@"settings"] mutableCopy];
+            settings[@"rules"]=@[]; // Board after the skill phase.
+            auto session=AssistSession(e,settings);
+            const bool solved=example<3;
+            bool reached=UntilPhase(session,e,solved ? @"turnWaiting" : @"stopped");
+            NSDictionary *trace=session.snapshot[@"searchTrace"], *objectives=trace[@"turnObjectives"];
+            NSString *tier=example==0 ? @"recipe" : example==1 ? @"leader-attack" : @"shield";
+            if (!reached || ![objectives[@"teamTurnTier"] isEqual:tier])
+                std::fprintf(stderr,"Team fallback %s board=%u phase=%s tier=%s reason=%s\n",profileName.UTF8String,example,
+                    [session.snapshot[@"phase"] UTF8String],[[objectives[@"teamTurnTier"] description] UTF8String],
+                    [[trace[@"reason"] description] UTF8String]);
+            Check(reached && e->releases==unsigned(solved) && [objectives[@"teamTurnTier"] isEqual:tier] &&
+                [objectives[@"teamTurnOriginalGoals"] isEqual:settings[@"goals"]] && [session.snapshot[@"autoTurn"] unsignedIntValue]<=1,
+                "both real Uryu recipes prefer attack, keep a possible T with three hearts, defend with 27 light or stop at two hearts");
+            if (example==2) Check([trace[@"enemyCountermeasure"][@"bonusSources"] isEqual:@[@0,@4,@0,@0]] &&
+                [trace[@"evaluation"][@"firstWaveCombos"] isEqual:@2] && [trace[@"evaluation"][@"goalsMet"] boolValue],
+                "shield consumes light and three hearts in the same wave and only credits the helper's four Combo");
+            if (example==3) Check(!e->stages,"no input is staged when the minimum shield fails");
+            [session queueStop:@"team fallback fixture complete"];
+        }
+    }
+    // An unrelated custom team with a Combo-only shield. The saved target
+    // exceeds the planner limit, so the attack can fail before a solver runs.
+    auto e=[FixedTestEngine new]; CommonTeamBoard(e,false);
+    auto &leader=e->live.assistRecovery;
+    leader.leaderGoals={}; leader.leaderShieldKnown=leader.leaderAttackFloorKnown=true;
+    leader.leaderMinimumTotalCombo=16; leader.leaderShieldMinimumCombo=2;
+    e->live.enemyCombo.bonus.valid=true;
+    NSMutableDictionary *settings=[AssistSettings(NO) mutableCopy]; settings[@"minimumTotalCombo"]=@20;
+    auto session=AssistSession(e,settings);
+    Check(UntilPhase(session,e,@"turnWaiting") && e->releases==1 &&
+        [session.snapshot[@"minimumTotalCombo"] isEqual:@20] && [session.snapshot[@"searchTrace"][@"totalCombo"][@"target"] isEqual:@2] &&
+        [session.snapshot[@"goalPlan"][@"teamTurnTier"] isEqual:@"shield"],"Combo-only shield retries planning blockers on an unrelated team");
+    [session queueStop:@"custom shield fixture complete"];
+}
+static void OtherTemplateShieldSessionTests() {
+    NSArray<NSString *> *files=@[@"himmel-gamewith-545672/team-plan.json",@"magnard-gamewith-589197/team-plan.json",
+        @"maomao-gamewith-584352/recommended.team-plan.json",@"maomao-gamewith-584352/duo.team-plan.json",
+        @"halloween-ciel-gamewith-579537/recommended.team-plan.json",@"halloween-ciel-gamewith-579537/kenpachi-1.team-plan.json",
+        @"halloween-ciel-gamewith-579537/kenpachi-2.team-plan.json"];
+    for (NSString *file in files) {
+        NSData *data=[NSData dataWithContentsOfFile:[@"ios/templates" stringByAppendingPathComponent:file]];
+        NSDictionary *profile=data ? PHOrbProfileFromPlan([NSJSONSerialization JSONObjectWithData:data options:0 error:NULL],NULL) : nil;
+        Check(profile!=nil,"ordinary built-in team plan loads from disk");
+        if (!profile) continue;
+        auto e=[FixedTestEngine new]; CommonTeamBoard(e,false);
+        auto &s=e->live; auto &b=s.board; auto &leader=s.assistRecovery;
+        leader.leaderAttackFloorKnown=leader.leaderShieldKnown=true;
+        leader.leaderGoals={}; leader.leaderShieldGoals={};
+        for (unsigned i=0;i<30;++i) b.types[i]=uint8_t((i%6+i/6)%2);
+        unsigned start=28, end=29;
+        NSString *expected=@"shield";
+        if ([file hasPrefix:@"himmel"]) {
+            for (unsigned i=0;i<30;++i) b.types[i]=uint8_t((i/6)%4);
+            leader.leaderGoals.items[leader.leaderGoals.count++]={PHOrbGoalColors,31,5,0};
+            leader.leaderShieldGoals.items[leader.leaderShieldGoals.count++]={PHOrbGoalColors,31,4,0};
+        } else if ([file hasPrefix:@"magnard"]) {
+            for (unsigned i=0;i<30;++i) b.types[i]=uint8_t((i/6)%2);
+            leader.leaderShieldGoals.items[leader.leaderShieldGoals.count++]={PHOrbGoalMatch,1,1,3};
+            leader.leaderShieldGoals.items[leader.leaderShieldGoals.count++]={PHOrbGoalMatch,2,1,3};
+            leader.leaderGoals=leader.leaderShieldGoals; expected=@"leader-attack";
+        } else if ([file hasPrefix:@"maomao"]) {
+            for (unsigned i=0;i<30;i+=6) b.types[i]=4;
+            leader.leaderShieldGoals.items[leader.leaderShieldGoals.count++]={PHOrbGoalMatch,20,1,5};
+            if ([file containsString:@"recommended"]) {
+                leader.leaderShieldGoals.items[leader.leaderShieldGoals.count++]={PHOrbGoalPureColumn,16,1,0};
+                leader.leaderMinimumTotalCombo=15;
+                leader.leaderGoalsKnown=false; leader.leaderGoalsPartial=true;
+            }
+            leader.leaderGoals=leader.leaderShieldGoals;
+            leader.leaderGoals.items[leader.leaderGoals.count++]={PHOrbGoalPureColumn,4,1,0};
+        } else {
+            for (unsigned i : {0u,1u,2u,12u,13u,14u}) b.types[i]=4;
+            leader.leaderShieldGoals.items[leader.leaderShieldGoals.count++]={PHOrbGoalMatch,16,2,3};
+            if ([file containsString:@"recommended"]) {
+                for (unsigned i : {24u,25u,26u}) b.types[i]=5;
+                leader.leaderShieldGoals.items[leader.leaderShieldGoals.count++]={PHOrbGoalMatch,32,1,3};
+            }
+            s.automation.skillUses=2; leader.leaderMinimumSkillUses=3; leader.leaderAttackUnavailable=true;
+            leader.leaderAttackFloorKnown=leader.leaderGoalsKnown=false; leader.leaderGoalsPartial=true;
+            leader.leaderGoals=leader.leaderShieldGoals;
+        }
+        b.fixedStart=uint8_t(start); b.tapeMask=((UINT64_C(1)<<30)-1) & ~((UINT64_C(1)<<start)|(UINT64_C(1)<<end));
+        for (unsigned i=0;i<30;++i) b.flags[i]=(b.tapeMask&(UINT64_C(1)<<i)) ? PHOrbFlagTape : 0;
+        s.enemyCombo.bonus.valid=true;
+        NSMutableDictionary *settings=[profile[@"settings"] mutableCopy]; settings[@"rules"]=@[];
+        auto session=AssistSession(e,settings);
+        const bool reached=UntilPhase(session,e,@"turnWaiting");
+        NSDictionary *p=session.snapshot[@"goalPlan"];
+        if (!reached || ![p[@"teamTurnTier"] isEqual:expected])
+            std::fprintf(stderr,"Team recipe %s phase=%s tier=%s reason=%s\n",file.UTF8String,[session.snapshot[@"phase"] UTF8String],
+                [[p[@"teamTurnTier"] description] UTF8String],[[session.snapshot[@"searchTrace"][@"reason"] description] UTF8String]);
+        Check(reached && e->releases==1 && [p[@"teamTurnTier"] isEqual:expected] && [p[@"teamTurnOriginalGoals"] isEqual:settings[@"goals"]] &&
+            [session.snapshot[@"searchTrace"][@"evaluation"][@"goalsMet"] boolValue],"each built-in solo recipe releases its own minimum goals");
+        [session queueStop:@"template shield fixture complete"];
+    }
+}
 static void CommonTeamTurnSessionTests() {
     for (unsigned variant=0;variant<4;++variant) {
         auto e=[FixedTestEngine new]; CommonTeamBoard(e,false);

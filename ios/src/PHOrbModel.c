@@ -606,6 +606,12 @@ bool PHOrbSameAssistRecovery(const PHOrbAssistRecoveryState *a, const PHOrbAssis
         a->leaderGoalsKnown != b->leaderGoalsKnown || a->leaderGoalsPartial != b->leaderGoalsPartial ||
         a->leaderGoalOverflow != b->leaderGoalOverflow || a->leaderMinimumTotalCombo != b->leaderMinimumTotalCombo ||
         a->leaderMinimumSkillUses != b->leaderMinimumSkillUses ||
+        a->leaderShieldMinimumCombo != b->leaderShieldMinimumCombo ||
+        a->leaderAttackFloorKnown != b->leaderAttackFloorKnown ||
+        a->leaderShieldKnown != b->leaderShieldKnown || a->leaderAttackUnavailable != b->leaderAttackUnavailable ||
+        a->leaderShieldUnavailable != b->leaderShieldUnavailable ||
+        a->leaderShieldGoals.count != b->leaderShieldGoals.count ||
+        memcmp(a->leaderShieldGoals.items, b->leaderShieldGoals.items, sizeof(a->leaderShieldGoals.items)) ||
         a->leaderGoals.count != b->leaderGoals.count ||
         a->leaderGoals.comboFirstWave != b->leaderGoals.comboFirstWave ||
         a->leaderGoals.bonusFirstWave != b->leaderGoals.bonusFirstWave ||

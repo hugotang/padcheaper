@@ -840,6 +840,30 @@ struct EightPreparationState {
         evaluation.goalsMet && evaluation.hazardsSafe && contacts == _route.thornContacts;
 }
 - (void)beginSolve {
+    [self beginSolveWithTeamFallback:nil];
+}
+- (BOOL)tryNextTeamTurnPlan:(NSString *)status goals:(NSArray *)goals {
+    NSString *tier = _goalPlan[@"teamTurnTier"];
+    const auto &leader = _preview.assistRecovery;
+    if (!_auto.active() || _auto.eight() || _fixedOnceActive || _activeProfile[@"fixedPlan"] || _activeProfile[@"activity"] ||
+        ![_goalPlan[@"teamTurnLeaderRequired"] boolValue] || [tier isEqual:@"shield"] ||
+        !PHOrbCanPreview(&_live) || !PHOrbSameAutomation(&_preview,&_live)) return NO;
+    const BOOL shield = leader.leaderShieldKnown && !leader.leaderShieldUnavailable;
+    const BOOL distinctAttack = !shield || leader.leaderMinimumTotalCombo != leader.leaderShieldMinimumCombo ||
+        ![PHOrbGoalsJSON(&leader.leaderGoals) isEqual:PHOrbGoalsJSON(&leader.leaderShieldGoals)];
+    const BOOL recipeAddsGoals = [_goalPlan[@"teamTurnGoalLimit"] boolValue] ||
+        _minimumTotalCombo > leader.leaderMinimumTotalCombo || [_goalPlan[@"teamTurnRecipeAddsGoals"] boolValue];
+    NSString *next = nil;
+    if ([tier isEqual:@"recipe"] && leader.leaderAttackFloorKnown && !leader.leaderAttackUnavailable &&
+        (leader.leaderGoals.count || leader.leaderMinimumTotalCombo) && recipeAddsGoals)
+        next = @"leader-attack";
+    else if (shield && (distinctAttack || ([tier isEqual:@"recipe"] && recipeAddsGoals))) next = @"shield";
+    if (!next) return NO;
+    [self beginSolveWithTeamFallback:@{@"tier":next, @"status":status, @"goals":goals ?: @[],
+        @"signature":@(leader.leaderSignature)}];
+    return YES;
+}
+- (void)beginSolveWithTeamFallback:(NSDictionary *)failedAttack {
     if (_auto.active()) [self cancelWorker]; // Each automatic route has its own UI/worker generation.
     // Progress belongs to the candidate below, not the previously executed
     // route. Clear it even when planning or the new search fails.
@@ -921,6 +945,19 @@ struct EightPreparationState {
         _goalPlan = [self planEightBoard:&_preview options:&options];
     }
     if (healingForBoard && !fixedBoard) {
+        if (failedAttack) {
+            if (!_preview.assistRecovery.valid || !_preview.assistRecovery.leaderSignature ||
+                _preview.assistRecovery.leaderSignature != [failedAttack[@"signature"] unsignedLongLongValue]) {
+                NSString *reason = @"重新求路時隊長發動來源已改變，已停止";
+                [self recordPlanningStatus:@"leader-source-changed" reason:reason];
+                [self queueStop:reason]; return;
+            }
+            NSMutableDictionary *plan = [_goalPlan mutableCopy];
+            plan[@"teamTurnTier"] = failedAttack[@"tier"];
+            plan[@"teamTurnAttackStatus"] = failedAttack[@"status"];
+            plan[@"teamTurnAttackGoals"] = failedAttack[@"goals"];
+            _goalPlan = [plan copy];
+        }
         if (_preview.board.unmatchableColors &&
             ![self prepareGeneralUnmatchableRecovery:&_preview required:_unmatchableRecoveryRequired] && _unmatchableRecoveryRequired) {
             NSMutableDictionary *plan=[_goalPlan mutableCopy]; plan[@"available"]=@NO; plan[@"message"]=_message;
@@ -957,7 +994,10 @@ struct EightPreparationState {
         _goalPlan = [plan copy];
     }
     if (!_auto.eight()) _preview.enemyCombo = {}; // Only this planning pass may provide fresh Combo evidence.
-    const NSUInteger totalCombo = MAX(_minimumTotalCombo, [_goalPlan[@"teamTurnLeaderMinimumCombo"] unsignedIntegerValue]);
+    const bool leaderMinimum = [_goalPlan[@"teamTurnTier"] isEqual:@"shield"] || [_goalPlan[@"teamTurnTier"] isEqual:@"leader-attack"];
+    // A saved total-Combo target belongs to the offensive recipe. A shield
+    // with a Combo trigger and the current enemy counter keep their own minima.
+    const NSUInteger totalCombo = MAX(leaderMinimum ? NSUInteger(0) : _minimumTotalCombo, [_goalPlan[@"teamTurnLeaderMinimumCombo"] unsignedIntegerValue]);
     if ((_auto.active() || _fixedOnceActive) && !_auto.eight() && (!fixedBoard || [self fixedAttackBoard])) {
         const bool ignore = _ignoreComboAbsorb && !fixedBoard &&
             !_activeProfile[@"activity"] && _preview.multiplayer.kind == PHOrbMultiplayerNone &&
@@ -1046,6 +1086,12 @@ struct EightPreparationState {
         [MultiFishingEligibilityReason(_preview,boundFishingOnce,_auto.active(),options.allowThornFishing) isEqual:@"eligible"];
     if ((![_goalPlan[@"available"] boolValue] && !assistFishingOnly) ||
         !PHOrbReadGoals(assistFishingOnly ? _goalPlan[@"assistRecoveryBaseGoals"] : _goalPlan[@"goals"], &options.goals)) {
+        NSString *assist = _goalPlan[@"assistRecoveryBlocker"], *combo = _goalPlan[@"totalComboBlocker"], *enemy = _goalPlan[@"enemyCounterBlocker"];
+        const BOOL shapeBlocked = [_goalPlan[@"teamTurnGoalLimit"] boolValue] || [_goalPlan[@"recoveryActive"] boolValue] ||
+            [assist isEqual:@"insufficient-inventory"] || [assist isEqual:@"goal-limit"] ||
+            [combo isEqual:@"total-combo-limit"] || [combo isEqual:@"total-combo-goal-limit"] ||
+            [enemy isEqual:@"combo-limit"] || [enemy isEqual:@"goal-limit"];
+        if (shapeBlocked && [self tryNextTeamTurnPlan:@"planning-blocked" goals:_goalPlan[@"goals"]]) return;
         _phase = PHOrbSessionPhase::Blocked; _message = _goalPlan[@"message"] ?: @"求路目標無法解析";
         [self recordPlanningStatus:@"planning-blocked" reason:_message];
         if (_auto.eight()) [self rememberEightBlock:_goalPlan];
@@ -1072,6 +1118,7 @@ struct EightPreparationState {
         lightOnly && lightGoals==1 && !_preview.board.spinnerMask && !thorns;
     if (options.fixedBoard.unmatchableRecoveryColors && options.goals.bonusFirstWave) {
         _solveOptions=options;
+        if ([self tryNextTeamTurnPlan:@"unmatchable-recovery-bonus-unsupported" goals:_goalPlan[@"goals"]]) return;
         [self queueStop:@"不可消回復的後續連鎖尚未支援本盤所需的首批 Combo 加算條件，未開始轉珠"];
         NSMutableDictionary *plan=[_goalPlan mutableCopy]; plan[@"available"]=@NO; plan[@"message"]=_message; _goalPlan=[plan copy];
         [self recordPlanningStatus:@"unmatchable-recovery-bonus-unsupported" reason:_message]; return;
@@ -1128,6 +1175,7 @@ struct EightPreparationState {
             if (board.spinnerMask & (UINT64_C(1) << i)) { inspected.fishCell = int(i); break; }
         const auto shape = PHOrbInspectMonochromeTemplate(board,inspected);
         if (shape.eligible && shape.minimumExchanges > PHOrbMultiFishingMaxExchanges) {
+            if ([self tryNextTeamTurnPlan:@"exact-four-separator-bound" goals:_goalPlan[@"goals"]]) return;
             NSString *message = MonochromeGeometryFailureMessage(options.goals,shape.minimumExchanges);
             [self recordPlanningStatus:@"no-route" reason:message];
             NSMutableDictionary *trace = [_searchTrace mutableCopy];
@@ -1681,6 +1729,11 @@ struct EightPreparationState {
             if (result != PHOrbSolveStatus::Solved) trace[@"reason"] = failureMessage;
             session->_searchTrace = [trace copy];
             [session rememberFailedSearch];
+            // Rebuild from the saved recipe so enemy absorption, total Combo
+            // (including its bonus sources), low HP and hazards are all checked
+            // again for the shield goals. No new skill turn is started here.
+            if ((explainSearchFailure || result == PHOrbSolveStatus::IncompatibleGoals) &&
+                [session tryNextTeamTurnPlan:SolveStatusName(result) goals:PHOrbGoalsJSON(&checkedOptions.goals)]) return;
             // A failed preferred preparation is not an output failure: output
             // was never searched on this board, so fall back instead of stopping.
             const bool priorityPreparation = session->_eightPrep.active && session->_eightPrep.priority;
