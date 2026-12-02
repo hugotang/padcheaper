@@ -1,0 +1,1157 @@
+{
+  "version": "0.5.79-orbs",
+  "commit": "5478358a125ae567b0b92ed55ff6f42c7df95365",
+  "buildVerified": true,
+  "testSuitesExecuted": true,
+  "deviceVerified": false,
+  "ci": {
+    "number": 239,
+    "attempt": 1,
+    "url": "https://github.com/hugotang/padcheaper/actions/runs/46834657463",
+    "runner": "macos-15",
+    "conclusion": "success",
+    "steps": {
+      "Set up job": "success",
+      "Checkout": "success",
+      "Show iOS SDK toolchain": "success",
+      "Validate target and run protocol tests": "success",
+      "Compile arm64 iPhoneOS dylib": "success",
+      "Record selected UI coverage": "success",
+      "Preserve Coral search acceptance results": "success",
+      "Verify editor save and mobile interactions": "skipped",
+      "Upload editor browser diagnostics": "skipped",
+      "Inspect Mach-O and signature": "success",
+      "Upload dylib and installation notes": "success",
+      "Verify floating GUI in iOS Simulator": "skipped",
+      "Upload GUI probe diagnostics": "skipped",
+      "Build summary": "success",
+      "Post Checkout": "success",
+      "Complete job": "success"
+    },
+    "ui": "none",
+    "skipped": [
+      "Upload GUI probe diagnostics",
+      "Upload editor browser diagnostics",
+      "Verify editor save and mobile interactions",
+      "Verify floating GUI in iOS Simulator"
+    ],
+    "logSHA256": "f1345220f2b015ec3f587889465aafffa4db31acb91dd99d719b0a3ef302b8e2"
+  },
+  "binary": {
+    "sha256": "94f6b68276d10f42eca5512c1030110b2cab84a3b7932e35ee2ecb453cead4d7",
+    "size": 12777200,
+    "architecture": "arm64",
+    "platform": "iPhoneOS",
+    "minimumIOS": "15.0",
+    "signatureVerified": true
+  },
+  "artifacts": [
+    {
+      "name": "PADCheaper-iOS-arm64-239",
+      "id": 15582193909,
+      "createdAt": "2026-12-02T08:09:00Z",
+      "sha256": "21d894d4181cca8fc3937b2310794f5ca15eb4e9cfe2e7c1f6813bfd1c250fb5"
+    },
+    {
+      "name": "PADCheaper-Coral-acceptance-239",
+      "id": 15581974467,
+      "createdAt": "2026-12-02T08:08:56Z",
+      "sha256": "70b1e2e9d13c6658910d0d883548f9495b1b15ea9faa8b2b8e2baf2bea332a4a"
+    }
+  ],
+  "attachment": {
+    "attachmentSHA256": "c99116b44494c221db3f2d11a662459e9e38e4caf0770ce27e9169701673d2fb",
+    "game": "23.6.1/107553",
+    "version": "0.5.78-orbs",
+    "dungeon": 7833,
+    "floor": 1,
+    "wave": 4,
+    "autoTurn": 11,
+    "hp": 346601,
+    "maxHP": 462134,
+    "missingHP": 115533,
+    "recordedAssistClear": true,
+    "unmatchableColors": 0,
+    "solverBudgetMS": 800,
+    "stepLimit": 48,
+    "beam": 512,
+    "spinnerIndices": [
+      0,
+      29
+    ],
+    "observedSpinnerColor": 5,
+    "testWaterTPAWeight": 1,
+    "weightSource": "Explicit fixture weight. Prior build did not capture per-color attack weights at release.",
+    "previousRoute": {
+      "path": [
+        22,
+        21,
+        14,
+        7,
+        8,
+        9,
+        14,
+        20,
+        13,
+        8,
+        14,
+        21
+      ],
+      "phases": [
+        {
+          "spinner": 1,
+          "combos": 6,
+          "waterFour": true,
+          "healing": 33885
+        },
+        {
+          "spinner": 4,
+          "combos": 6,
+          "waterFour": false,
+          "healing": 33885
+        },
+        {
+          "spinner": 5,
+          "combos": 6,
+          "waterFour": false,
+          "healing": 33885
+        }
+      ]
+    },
+    "referenceOnly": {
+      "path": [
+        22,
+        21,
+        14,
+        7,
+        8,
+        9,
+        14,
+        20,
+        13,
+        8,
+        14,
+        21,
+        22,
+        17,
+        23,
+        28,
+        22,
+        21
+      ],
+      "phases": [
+        {
+          "spinner": 1,
+          "combos": 6,
+          "waterFour": true,
+          "healing": 33885
+        },
+        {
+          "spinner": 4,
+          "combos": 6,
+          "waterFour": true,
+          "healing": 33885
+        },
+        {
+          "spinner": 5,
+          "combos": 6,
+          "waterFour": true,
+          "healing": 33885
+        }
+      ]
+    },
+    "windows": [
+      {
+        "missingHP": 115533,
+        "budgetMS": 800,
+        "elapsedMS": 340,
+        "replayed": true,
+        "healing": 48242,
+        "waterFour": true,
+        "firstWaveCombos": 6,
+        "path": [
+          22,
+          17,
+          11,
+          10,
+          9,
+          14,
+          13,
+          8,
+          1,
+          2,
+          7,
+          8,
+          1,
+          2,
+          7,
+          13,
+          19,
+          24,
+          25,
+          19,
+          13,
+          7,
+          2,
+          9,
+          10,
+          11,
+          16,
+          22,
+          21,
+          20,
+          27,
+          21,
+          22,
+          17,
+          11,
+          10,
+          9,
+          2,
+          1,
+          8,
+          9
+        ],
+        "phases": [
+          {
+            "spinner": 1,
+            "combos": 6,
+            "healing": 48242,
+            "waterFour": true
+          },
+          {
+            "spinner": 4,
+            "combos": 6,
+            "healing": 48242,
+            "waterFour": true
+          },
+          {
+            "spinner": 5,
+            "combos": 6,
+            "healing": 48242,
+            "waterFour": true
+          }
+        ]
+      },
+      {
+        "missingHP": 33885,
+        "budgetMS": 800,
+        "elapsedMS": 180,
+        "replayed": true,
+        "healing": 33885,
+        "waterFour": true,
+        "firstWaveCombos": 6,
+        "path": [
+          2,
+          7,
+          8,
+          9,
+          14,
+          13,
+          7,
+          1,
+          8,
+          9,
+          16,
+          21,
+          14,
+          9,
+          10,
+          17
+        ],
+        "phases": [
+          {
+            "spinner": 1,
+            "combos": 6,
+            "healing": 33885,
+            "waterFour": true
+          },
+          {
+            "spinner": 4,
+            "combos": 6,
+            "healing": 33885,
+            "waterFour": true
+          },
+          {
+            "spinner": 5,
+            "combos": 6,
+            "healing": 33885,
+            "waterFour": true
+          }
+        ]
+      }
+    ]
+  },
+  "magnardB5MacOS": [
+    {
+      "missingHP": 115533,
+      "budgetMS": 800,
+      "elapsedMS": 425,
+      "replayed": true,
+      "healing": 48242,
+      "waterFour": true,
+      "firstWaveCombos": 6,
+      "path": [
+        22,
+        17,
+        11,
+        10,
+        9,
+        14,
+        13,
+        8,
+        1,
+        2,
+        7,
+        8,
+        1,
+        2,
+        7,
+        13,
+        19,
+        24,
+        25,
+        19,
+        13,
+        7,
+        2,
+        9,
+        10,
+        11,
+        16,
+        22,
+        21,
+        20,
+        27,
+        21,
+        22,
+        17,
+        11,
+        10,
+        9,
+        2,
+        1,
+        8,
+        9
+      ],
+      "phases": [
+        {
+          "spinner": 1,
+          "combos": 6,
+          "healing": 48242,
+          "waterFour": true
+        },
+        {
+          "spinner": 4,
+          "combos": 6,
+          "healing": 48242,
+          "waterFour": true
+        },
+        {
+          "spinner": 5,
+          "combos": 6,
+          "healing": 48242,
+          "waterFour": true
+        }
+      ]
+    },
+    {
+      "missingHP": 33885,
+      "budgetMS": 800,
+      "elapsedMS": 238,
+      "replayed": true,
+      "healing": 33885,
+      "waterFour": true,
+      "firstWaveCombos": 6,
+      "path": [
+        2,
+        7,
+        8,
+        9,
+        14,
+        13,
+        7,
+        1,
+        8,
+        9,
+        16,
+        21,
+        14,
+        9,
+        10,
+        17
+      ],
+      "phases": [
+        {
+          "spinner": 1,
+          "combos": 6,
+          "healing": 33885,
+          "waterFour": true
+        },
+        {
+          "spinner": 4,
+          "combos": 6,
+          "healing": 33885,
+          "waterFour": true
+        },
+        {
+          "spinner": 5,
+          "combos": 6,
+          "healing": 33885,
+          "waterFour": true
+        }
+      ]
+    }
+  ],
+  "assistRecoveryReplay": {
+    "passed": true,
+    "routes": 2,
+    "phases": 6,
+    "scope": "captured ordinary paths, first-removal fire/water/recovery L, injured heart four and hazards; device unverified"
+  },
+  "coralMacOS": {
+    "B4": {
+      "floor": 4,
+      "routes": 24,
+      "phases": 144,
+      "passed": true,
+      "scope": "legal paths and exact first-removal groups; no damage or native timing"
+    },
+    "B5": {
+      "floor": 5,
+      "routes": 24,
+      "phases": 144,
+      "passed": true,
+      "scope": "legal paths and exact first-removal groups; no damage or native timing"
+    }
+  },
+  "coralB15": {
+    "macOS": {
+      "solved": true,
+      "goals": 6,
+      "steps": 44,
+      "elapsedMS": 2000,
+      "budgetMS": 2000
+    },
+    "windows": {
+      "solved": true,
+      "goals": 6,
+      "steps": 44,
+      "elapsedMS": 2000,
+      "budgetMS": 2000
+    }
+  },
+  "runtimeScope": "Ordinary solo Auto. Fixed stages follow their existing step contracts.",
+  "verificationLimits": [
+    "The attachment records assist void, and does not contain a full unmatchable-recovery board.",
+    "Shieldless offense requires strictly positive projected HP on a verified no-skyfall final wave with only ordinary supported attacks. Unknown incoming damage selects a shield. Outgoing damage and other incoming attack patterns are unverified.",
+    "Device activation, clear timing, healing and damage remain pending."
+  ],
+  "lightHeartWindows": {
+    "placements": 4060,
+    "attack": 0,
+    "shield": 454,
+    "firstWaveShield": 38,
+    "examples": [
+      {
+        "hearts": [
+          0,
+          13,
+          29
+        ],
+        "path": [
+          29,
+          23,
+          17,
+          11,
+          10,
+          9,
+          8,
+          7,
+          13,
+          14,
+          8,
+          2,
+          1,
+          7,
+          8,
+          2
+        ],
+        "firstWaveCombo": 2
+      },
+      {
+        "hearts": [
+          5,
+          17,
+          24
+        ],
+        "path": [
+          24,
+          18,
+          12,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "firstWaveCombo": 2
+      },
+      {
+        "hearts": [
+          1,
+          10,
+          21
+        ],
+        "path": [
+          21,
+          15,
+          9,
+          10,
+          4,
+          3,
+          9,
+          8,
+          2
+        ],
+        "firstWaveCombo": 2
+      }
+    ],
+    "sampledSearches": 4060,
+    "missed": 0,
+    "board": "6x5, 27 light and 3 hearts, free start, no spinner/tape/hazard; independent swap and first-wave heart-line verification for each returned route"
+  },
+  "teamSessionTests": {
+    "templates": 9,
+    "customComboShield": true,
+    "attackWithThreeHearts": true,
+    "threeHeartShield": true,
+    "missingShieldStops": true,
+    "explicitLowHPStillRequired": true,
+    "conditionalComboRecalculated": true
+  },
+  "enemyTurnChecks": {
+    "nativeMemoryFixtures": true,
+    "sessionIntegration": true,
+    "attacks": [
+      "ordinary",
+      "multihit 15",
+      "attack percent 47",
+      "fallback 82",
+      "attached hit"
+    ],
+    "scope": "Spawn-bound ordinary enemies on no-skyfall final waves",
+    "strongestRareRow": true,
+    "sumsEveryEnemy": true,
+    "countsLongCountdown": true,
+    "pendingLoss": true,
+    "strictSurvival": true,
+    "firstWaveHeartFloor": true,
+    "sourceRaceBeforeTouch": true,
+    "sourceRaceDuringDrag": true,
+    "deviceVerified": false,
+    "shieldProviderUnavailable": [
+      {
+        "hp": 601,
+        "damageUpper": 600,
+        "outcome": "unshielded-attack"
+      },
+      {
+        "hp": 601,
+        "damageUpper": null,
+        "outcome": "stopped-before-input"
+      },
+      {
+        "hp": 600,
+        "damageUpper": 600,
+        "oneHeartHealLower": 0,
+        "outcome": "stopped-before-input"
+      }
+    ],
+    "gameImage": {
+      "version": "23.6.1/107553",
+      "sha256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
+      "additionalGuardSlices": 9
+    }
+  },
+  "catalogLeaderChecks": {
+    "catalogSHA256": "541f54e3cc37b6764c382ef8c3d803615790b18250504cc03fbf37ae9c134c26",
+    "checkedRecipes": 9,
+    "checkedPairs": 7,
+    "cases": 18,
+    "scope": "Actual pinned skill rows and transformed leader IDs; synthetic effective providers; no device execution.",
+    "results": [
+      {
+        "template": "halloween-ciel-gamewith-579537/kenpachi-1.team-plan.json",
+        "leaders": [
+          14184,
+          14190
+        ],
+        "skills": [
+          65745,
+          65762
+        ],
+        "attackAndShieldGoals": [
+          [
+            2,
+            16,
+            2,
+            3
+          ]
+        ],
+        "shieldGoals": [
+          [
+            2,
+            16,
+            2,
+            3
+          ]
+        ],
+        "pureAttackGoals": [
+          [
+            2,
+            16,
+            2,
+            3
+          ]
+        ],
+        "minimumAttackCombo": 0,
+        "verifiedSkillUseCounts": [
+          2,
+          3
+        ]
+      },
+      {
+        "template": "halloween-ciel-gamewith-579537/kenpachi-2.team-plan.json",
+        "leaders": [
+          14184,
+          14190
+        ],
+        "skills": [
+          65745,
+          65762
+        ],
+        "attackAndShieldGoals": [
+          [
+            2,
+            16,
+            2,
+            3
+          ]
+        ],
+        "shieldGoals": [
+          [
+            2,
+            16,
+            2,
+            3
+          ]
+        ],
+        "pureAttackGoals": [
+          [
+            2,
+            16,
+            2,
+            3
+          ]
+        ],
+        "minimumAttackCombo": 0,
+        "verifiedSkillUseCounts": [
+          2,
+          3
+        ]
+      },
+      {
+        "template": "halloween-ciel-gamewith-579537/recommended.team-plan.json",
+        "leaders": [
+          14035,
+          14184
+        ],
+        "skills": [
+          64670,
+          65745
+        ],
+        "attackAndShieldGoals": [
+          [
+            2,
+            16,
+            2,
+            3
+          ],
+          [
+            2,
+            32,
+            1,
+            3
+          ],
+          [
+            9,
+            16,
+            1,
+            0
+          ]
+        ],
+        "shieldGoals": [
+          [
+            2,
+            16,
+            2,
+            3
+          ],
+          [
+            2,
+            32,
+            1,
+            3
+          ]
+        ],
+        "pureAttackGoals": [
+          [
+            9,
+            16,
+            1,
+            0
+          ]
+        ],
+        "minimumAttackCombo": 0,
+        "verifiedSkillUseCounts": [
+          2,
+          3
+        ]
+      },
+      {
+        "template": "himmel-gamewith-545672/team-plan.json",
+        "leaders": [
+          13413,
+          13922
+        ],
+        "skills": [
+          60259,
+          65375
+        ],
+        "attackAndShieldGoals": [
+          [
+            1,
+            31,
+            5,
+            0
+          ]
+        ],
+        "shieldGoals": [
+          [
+            1,
+            31,
+            4,
+            0
+          ]
+        ],
+        "pureAttackGoals": [
+          [
+            1,
+            31,
+            5,
+            0
+          ]
+        ],
+        "minimumAttackCombo": 0,
+        "verifiedSkillUseCounts": [
+          2,
+          3
+        ]
+      },
+      {
+        "template": "ishida-uryu-gamewith-574233/team-plan-heart-l.json",
+        "leaders": [
+          14038,
+          14065
+        ],
+        "skills": [
+          64791,
+          64920
+        ],
+        "attackAndShieldGoals": [
+          [
+            2,
+            8,
+            1,
+            3
+          ],
+          [
+            2,
+            32,
+            1,
+            3
+          ],
+          [
+            5,
+            8,
+            1,
+            0
+          ]
+        ],
+        "shieldGoals": [
+          [
+            2,
+            8,
+            1,
+            3
+          ],
+          [
+            2,
+            32,
+            1,
+            3
+          ]
+        ],
+        "pureAttackGoals": [
+          [
+            5,
+            8,
+            1,
+            0
+          ]
+        ],
+        "minimumAttackCombo": 0,
+        "verifiedSkillUseCounts": [
+          2,
+          3
+        ]
+      },
+      {
+        "template": "ishida-uryu-gamewith-574233/team-plan.json",
+        "leaders": [
+          14038,
+          14065
+        ],
+        "skills": [
+          64791,
+          64920
+        ],
+        "attackAndShieldGoals": [
+          [
+            2,
+            8,
+            1,
+            3
+          ],
+          [
+            2,
+            32,
+            1,
+            3
+          ],
+          [
+            5,
+            8,
+            1,
+            0
+          ]
+        ],
+        "shieldGoals": [
+          [
+            2,
+            8,
+            1,
+            3
+          ],
+          [
+            2,
+            32,
+            1,
+            3
+          ]
+        ],
+        "pureAttackGoals": [
+          [
+            5,
+            8,
+            1,
+            0
+          ]
+        ],
+        "minimumAttackCombo": 0,
+        "verifiedSkillUseCounts": [
+          2,
+          3
+        ]
+      },
+      {
+        "template": "magnard-gamewith-589197/team-plan.json",
+        "leaders": [
+          14360,
+          14360
+        ],
+        "skills": [
+          67013,
+          67013
+        ],
+        "attackAndShieldGoals": [
+          [
+            2,
+            1,
+            1,
+            3
+          ],
+          [
+            2,
+            2,
+            1,
+            3
+          ]
+        ],
+        "shieldGoals": [
+          [
+            2,
+            1,
+            1,
+            3
+          ],
+          [
+            2,
+            2,
+            1,
+            3
+          ]
+        ],
+        "pureAttackGoals": [
+          [
+            2,
+            1,
+            1,
+            3
+          ],
+          [
+            2,
+            2,
+            1,
+            3
+          ]
+        ],
+        "minimumAttackCombo": 0,
+        "verifiedSkillUseCounts": [
+          2,
+          3
+        ]
+      },
+      {
+        "template": "maomao-gamewith-584352/duo.team-plan.json",
+        "leaders": [
+          14238,
+          14234
+        ],
+        "skills": [
+          66038,
+          66012
+        ],
+        "attackAndShieldGoals": [
+          [
+            2,
+            20,
+            1,
+            5
+          ],
+          [
+            11,
+            4,
+            1,
+            0
+          ]
+        ],
+        "shieldGoals": [
+          [
+            2,
+            20,
+            1,
+            5
+          ]
+        ],
+        "pureAttackGoals": [
+          [
+            11,
+            4,
+            1,
+            0
+          ]
+        ],
+        "minimumAttackCombo": 0,
+        "verifiedSkillUseCounts": [
+          2,
+          3
+        ]
+      },
+      {
+        "template": "maomao-gamewith-584352/recommended.team-plan.json",
+        "leaders": [
+          14238,
+          14255
+        ],
+        "skills": [
+          66038,
+          66180
+        ],
+        "attackAndShieldGoals": [
+          [
+            2,
+            20,
+            1,
+            5
+          ],
+          [
+            11,
+            4,
+            1,
+            0
+          ],
+          [
+            11,
+            16,
+            1,
+            0
+          ]
+        ],
+        "shieldGoals": [
+          [
+            2,
+            20,
+            1,
+            5
+          ],
+          [
+            11,
+            16,
+            1,
+            0
+          ]
+        ],
+        "pureAttackGoals": [
+          [
+            11,
+            4,
+            1,
+            0
+          ]
+        ],
+        "minimumAttackCombo": 15,
+        "verifiedSkillUseCounts": [
+          2,
+          3
+        ]
+      }
+    ]
+  },
+  "coralWindows": {
+    "B4": {
+      "floor": 4,
+      "routes": 24,
+      "phases": 144,
+      "passed": true,
+      "scope": "legal paths and exact first-removal groups; no damage or native timing"
+    },
+    "B5": {
+      "floor": 5,
+      "routes": 24,
+      "phases": 144,
+      "passed": true,
+      "scope": "legal paths and exact first-removal groups; no damage or native timing"
+    }
+  },
+  "earlierRuns": [
+    {
+      "conclusion": "failure",
+      "databaseId": 46832299536,
+      "event": "workflow_dispatch",
+      "headSha": "d02ab2fa5d39203e0c26a064f1b75d9374a30c98",
+      "number": 238,
+      "status": "completed",
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46832299536",
+      "scope": "The native enemy-turn bound passed. An available pure attack with 601 HP against 600 damage stopped before forecasting when there was no shield provider. The blocked plan erased the leader snapshot. The repaired Session also tests a missing bound and exact lethal damage on the same board.",
+      "failedLogSHA256": "d77cbf0ab2a32815e572ad350cbb12e4e44af4c536d397baef8b005d1ce0a5fd"
+    },
+    {
+      "conclusion": "success",
+      "databaseId": 46823356499,
+      "event": "workflow_dispatch",
+      "headSha": "190d26e75f50c7788b2aadae595994dfd14e9526",
+      "number": 237,
+      "status": "completed",
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46823356499",
+      "scope": "Verified full non-UI suites, iPhoneOS arm64 and repaired Coral acceptance before the enemy-turn bound. Superseded for delivery."
+    },
+    {
+      "conclusion": "failure",
+      "databaseId": 46817809729,
+      "event": "workflow_dispatch",
+      "headSha": "3583829450c95e9019d8f11973cbc8da30cc17c5",
+      "number": 236,
+      "status": "completed",
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46817809729",
+      "scope": "The nine solo recipes and the custom Combo shield passed. Coral B4 0.5.59 turn 12 found five of the six required independent fours in all three 800 ms trials. The build stopped before compiling the dylib.",
+      "failedProbe": [
+        {
+          "trial": 0,
+          "steps": 48,
+          "elapsedMS": 800,
+          "guidePasses": 24,
+          "firstFourColors": 47,
+          "firstCombos": 6
+        },
+        {
+          "trial": 1,
+          "steps": 48,
+          "elapsedMS": 800,
+          "guidePasses": 24,
+          "firstFourColors": 47,
+          "firstCombos": 6
+        },
+        {
+          "trial": 2,
+          "steps": 48,
+          "elapsedMS": 800,
+          "guidePasses": 23,
+          "firstFourColors": 47,
+          "firstCombos": 6
+        }
+      ]
+    },
+    {
+      "conclusion": "cancelled",
+      "databaseId": 46816870182,
+      "event": "workflow_dispatch",
+      "headSha": "eed6eced8a9f84a7f6f63910da5a6cf96c2f01a4",
+      "number": 235,
+      "status": "completed",
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46816870182",
+      "scope": "Superseded by the solver fix for two ordinary minimum-color matches."
+    },
+    {
+      "conclusion": "cancelled",
+      "databaseId": 46816485644,
+      "event": "workflow_dispatch",
+      "headSha": "9315a7907d8b9e8e8f9ae13b0268e1eacea19605",
+      "number": 234,
+      "status": "completed",
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46816485644",
+      "scope": "Superseded by bounded board fixture start-cell correction and explicit low-HP coverage."
+    },
+    {
+      "conclusion": "success",
+      "databaseId": 46810750800,
+      "event": "workflow_dispatch",
+      "headSha": "243c5ff06aaa1fa52f3e3181c3e68e8e8fa4bead",
+      "number": 233,
+      "status": "completed",
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46810750800",
+      "scope": "Verified the earlier recovery and composite leader changes before defense tiers."
+    }
+  ],
+  "delivered": true,
+  "delivery": {
+    "directory": "E:\\ipa\\PADCheaper-0.5.79-orbs",
+    "zip": "E:\\ipa\\PADCheaper-0.5.79-orbs.zip",
+    "zipSHA256": "261cded8218fad1c249492200c9ce0056d10e5f156038bb55acc3ba9233e607b",
+    "packageFileHashesVerified": 390,
+    "zipEntriesVerified": 391,
+    "guideLinksVerified": 6
+  }
+}

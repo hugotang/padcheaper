@@ -1,11 +1,12 @@
 # PADCheaper iOS 版本紀錄
 
-## 0.5.79-orbs（2026-12-02）
+## 0.5.79-orbs（2026-12-02 交付）
 
 - 一般單人 Auto 攻守衝突時，按同回合可核對的敵傷上限與放手 HP 下限決定是否無盾進攻。持平或敵傷未知時改求最低隊長盾。適用範圍為無天降終層的普通攻擊、倍率攻擊和連擊。[敵傷預判](docs/enemy-countermeasures.md)
 
 - 一般單人 Auto 按當回合雙隊長、有效覺醒與用技次數，合併已確認的進攻、減傷及總 Combo 條件。涵蓋 Himmel、萬聖 CIEL、猫猫助人等模板。[各模板條件](docs/team-turn-planning.md)
 - 解除回合達成必要消法後，比較危險珠、有效回血及攻擊覺醒。同一時限內可補搜獨立四消。武裝無效 B5 原盤與禁消解除後的盤內連鎖均有回歸案例。[版本說明](docs/release-0.5.79.md)
+- 完整非 UI 回歸、ASan／UBSan、iPhoneOS arm64 編譯與簽章通過。九份模板的攻守條件、敵傷與首消回血邊界皆已驗證。瀏覽器與模擬器 UI 略過，實際承傷待手機驗證。[CI #239](https://github.com/hugotang/padcheaper/actions/runs/46834657463) · [驗證收據](research/verification-0.5.79.json)
 
 ## 0.5.78-orbs（2026-12-02 交付）
 
