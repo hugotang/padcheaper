@@ -1091,7 +1091,9 @@ struct EightPreparationState {
     if ([_goalPlan[@"healingPreferenceActive"] boolValue])
         options.healing={[_goalPlan[@"healingNormalRCV"] doubleValue],[_goalPlan[@"healingFourRCV"] doubleValue],
             [_goalPlan[@"healingTarget"] unsignedIntValue]};
-    else if (!assistForBoard && ![_goalPlan[@"teamTurnActive"] boolValue]) _preview.assistRecovery={};
+    // A blocked recipe still needs its leader evidence to try the attack-only route.
+    else if (!assistForBoard && ![_goalPlan[@"teamTurnActive"] boolValue] &&
+        ![_goalPlan[@"teamTurnLeaderRequired"] boolValue]) _preview.assistRecovery={};
     if ([_goalMode isEqual:@"manual"] && _preview.automation.valid &&
         (_preview.automation.members[0].temporaryTurns || _preview.automation.members[5].temporaryTurns)) {
         NSMutableDictionary *plan = [_goalPlan mutableCopy];

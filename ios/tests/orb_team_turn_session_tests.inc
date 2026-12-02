@@ -110,7 +110,7 @@ static void TeamAttackAndShieldSessionTests() {
 static void EnemyTurnDecisionSessionTests() {
     // From cell 14 one can swap with 8 to preserve a light T, or with
     // 15 to complete the shield triple at 12..14 and break the T.
-    for (unsigned example=0;example<11;++example) {
+    for (unsigned example=0;example<12;++example) {
         auto e=[FixedTestEngine new]; CommonTeamBoard(e,false);
         auto &s=e->live; auto &b=s.board; auto &leader=s.assistRecovery;
         const bool healExample=example==3 || example==4;
@@ -132,6 +132,7 @@ static void EnemyTurnDecisionSessionTests() {
         s.enemyTurn.known=example!=2 && example!=10;
         s.enemyTurn.enemies=1; s.enemyTurn.damageUpper=healExample ? 700 : 600; s.enemyTurn.source[0]=42;
         s.enemyTurn.oneHeartHealLower=example==3 ? 101 : example==4 ? 100 : 700;
+        if (example==11) { s.automation.hp=600; s.enemyTurn.oneHeartHealLower=0; }
         if (example==6) s.enemyTurn.pendingDamage=1;
         NSMutableDictionary *settings=[AssistSettings(NO,@[@{@"kind":@"t",@"colors":@8,@"count":@1,@"length":@0}]) mutableCopy];
         if (example==7) settings[@"recovery"]=@{@"hpAtMost":@70,@"groups":@1,@"shape":@"four"};
@@ -141,7 +142,7 @@ static void EnemyTurnDecisionSessionTests() {
             if (example==8) UntilDragging(session,e);
             e->live.enemyTurn.known=false;
         }
-        const bool stopped=example==7 || example==8 || example==10;
+        const bool stopped=example==7 || example==8 || example>=10;
         const bool attack=example==0 || example==3 || example==9;
         const bool reached=UntilPhase(session,e,stopped ? @"stopped" : @"turnWaiting");
         NSDictionary *plan=session.snapshot[@"goalPlan"];
@@ -150,6 +151,13 @@ static void EnemyTurnDecisionSessionTests() {
                 [session.snapshot[@"phase"] UTF8String],[[plan description] UTF8String]);
         Check(reached && (stopped || ([plan[@"teamTurnTier"] isEqual:attack ? @"unshielded-attack" : @"shield"] &&
             e->releases==1)),"same board chooses shieldless attack only with a strictly positive projected HP");
+        if (example>=9) {
+            NSDictionary *threat=plan[@"teamTurnThreat"];
+            Check([threat[@"known"] isEqual:@(example!=10)] && [threat[@"hp"] isEqual:@(s.automation.hp)] &&
+                (example==9 || (!e->stages && [plan[@"teamTurnAttackStatus"] isEqual:
+                    example==10 ? @"unknown-enemy-turn" : @"lethal-bound"])),
+                "an unavailable shield still evaluates current enemy damage before attacking or stopping");
+        }
         if (example==0 || example==3) {
             NSDictionary *eval=[session.snapshot[@"executionHistory"] lastObject][@"releaseEvaluation"];
             Check([eval[@"goalsMet"] boolValue] && ([eval[@"heartMatches"] unsignedIntValue]>0)==healExample &&
