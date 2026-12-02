@@ -32,6 +32,8 @@ struct HealingLeaderReader {
     double factors[6]{1,1,1,1,1,1};
     uint64_t signature = UINT64_C(14695981039346656037);
     unsigned budget = 32;
+    bool conditionalBonus = false;
+    double floorScale = 1;
     void mix(uint64_t value) {
         for (unsigned i=0;i<8;++i) { signature ^= uint8_t(value>>(8*i)); signature *= UINT64_C(1099511628211); }
     }
@@ -59,11 +61,14 @@ struct HealingLeaderReader {
                 attrs=unsigned(p[0]); kinds=unsigned(p[1]); percent=p[4] ? unsigned(p[4]) : 100; break;
             case 185:
                 attrs=unsigned(p[1]); kinds=unsigned(p[2]); percent=p[5] ? unsigned(p[5]) : 100; break;
-            case 165: if (p[3]) return false; break;
-            case 193: if (p[2]) return false; break;
-            case 151: if (p[1]) return false; break;
-            case 235: if (p[7]) return false; break;
-            case 271: case 285: if (p[5]) return false; break;
+            case 165: case 193: case 151: case 235: case 271: case 285: case 270: {
+                const int conditional = r.type==165 ? p[3] : r.type==235 ? p[7] :
+                    (r.type==271 || r.type==285) ? p[5] : r.type==151 ? p[1] : p[2];
+                if (conditional && (conditional<100 || conditional>100000)) return false;
+                conditionalBonus |= conditional != 0;
+                if (conditional) floorScale *= double(conditional)/100;
+                break;
+            }
             case 178: case 162: case 197: case 109: case 219: case 200:
             case 182: case 192: case 194: case 199: case 170: case 171:
             case 201: case 206: case 220: case 221: case 209:
@@ -90,11 +95,18 @@ bool HealingModifierEnvelope(uintptr_t impl, HealingLeaderReader &reader) {
         uint32_t bits=0; float value=0;
         std::memcpy(&bits,bytes+offset-begin,4); std::memcpy(&value,&bits,4);
         reader.mix(offset); reader.mix(bits);
+        if (value>1) {
+            // Repeated native RCV triggers raise a factor to a run-time power.
+            const bool repeats = offset==744772+332 || offset==744772+352+332 || offset==745472+40;
+            reader.floorScale *= repeats ? HUGE_VAL : double(value);
+        }
         return std::isfinite(value) && ((zeroInactive && value==0) || (value>=1 && value<=1000));
     };
     auto percent=[&](unsigned offset) {
         int16_t value=0; std::memcpy(&value,bytes+offset-begin,2);
-        reader.mix(offset); reader.mix(uint16_t(value)); return value>=100;
+        reader.mix(offset); reader.mix(uint16_t(value));
+        if (value>100) reader.floorScale *= double(value)/100;
+        return value>=100;
     };
     auto word=[&](unsigned offset) {
         uint16_t value=0; std::memcpy(&value,bytes+offset-begin,2); reader.mix(offset); reader.mix(value); return value;
@@ -134,6 +146,7 @@ bool HealingBadgeEnvelope(uintptr_t header, uint32_t key1, uint32_t key2, Healin
         !PHReadU16(header+PHSaveRVA+0x24e8,&count) || !count || count>256 ||
         table>UINTPTR_MAX-(size_t(count)+1)*180 || end!=table+(size_t(count)+1)*180) return false;
     reader.mix(table); reader.mix(count);
+    double maximumFactor=1;
     for (unsigned i=0;i<count;++i) {
         uint32_t kind=0, amount=0;
         if (!Decode(table+180*i,key1,key2,0x6a875a8bu,kind)) return false;
@@ -141,8 +154,10 @@ bool HealingBadgeEnvelope(uintptr_t header, uint32_t key1, uint32_t key2, Healin
             kind==27 || kind==28 || kind==30 ? 8 : 0;
         reader.mix(kind);
         if (field && (!Decode(table+180*i+16*field,key1,key2,0x6a875a8bu,amount) || int32_t(amount)<0)) return false;
+        if (field) maximumFactor=std::max(maximumFactor,1.0+(field==2 ? amount : amount%1000)/100.0);
         reader.mix(amount);
     }
+    reader.floorScale *= maximumFactor;
     return true;
 }
 
@@ -176,13 +191,14 @@ bool CollectHealingBaseline(const PHOrbSnapshot &state, uint32_t key1, uint32_t 
         if (!std::isfinite(value) || value<0 || value>1000) return false;
         effect=value;
     }
+    bool ordinaryMembers=true;
     for (unsigned slot=0;slot<6;++slot) {
         const auto &m=state.automation.members[slot]; if (!m.active) continue;
         // Bind recovery can change RCV midway through removal; not estimated.
         if (m.bound || m.temporaryTurns || !parameters[slot]) return false;
         const uintptr_t address=impl+PHBattleMemberOffset+slot*PHBattleMemberStride;
-        uint8_t protectedStats=0, rawTypes[3]{}; uint16_t addedTypes=0;
-        if (!PHReadU8(address+1285,&protectedStats) || protectedStats>1 ||
+        uint8_t active=0, protectedStats=0, rawTypes[3]{}; uint16_t addedTypes=0;
+        if (!PHReadU8(address,&active) || !PHReadU8(address+1285,&protectedStats) || protectedStats>1 ||
             !ObservationAttributes(address,parameters[slot],colors[slot]) ||
             !PHReadMemory(parameters[slot]+80,rawTypes,2) || !PHReadU8(parameters[slot]+178,&rawTypes[2]) ||
             !PHReadU16(address+1460,&addedTypes)) return false;
@@ -194,6 +210,7 @@ bool CollectHealingBaseline(const PHOrbSnapshot &state, uint32_t key1, uint32_t 
             rcv[slot]=int64_t(uint64_t(low)|(uint64_t(high)<<32));
         } else if (!PHReadMemory(address+1368,&rcv[slot],8)) return false;
         if (rcv[slot]<0 || rcv[slot]>INT32_MAX) return false;
+        ordinaryMembers &= active==1;
         team+=teamCounts[slot];
     }
     HealingLeaderReader reader{tables,colors,types};
@@ -210,6 +227,30 @@ bool CollectHealingBaseline(const PHOrbSnapshot &state, uint32_t key1, uint32_t 
         result.normal+=value; result.four+=value*std::pow(1.5,hearts[i]);
     }
     if (!PHOrbHealingValid({result.normal,result.four,1})) return false;
+    // The native group accumulator starts at the protected team RCV, while
+    // the Combo recalculation sums the individual members. A single group
+    // can credit only the smaller of the two, with no awakening/leader bonus.
+    // Both integers are exactly representable in the validated float range.
+    uint32_t low=0, high=0, adjustment=0;
+    int64_t members=0;
+    bool nonreducing=effect>=1;
+    for (unsigned i=0;i<6;++i) {
+        members+=rcv[i];
+        nonreducing &= reader.factors[i]>=1;
+    }
+    // Leave headroom for orb, group and Combo multiplication on a bounded
+    // no-skyfall board. Ignore extreme or repeatedly compounding sources.
+    if (ordinaryMembers && nonreducing && members>0 && members<=0x100000 &&
+        !(state.board.unmatchableColors&32) && !(PHOrbBoardObstacles(&state)&PHOrbObstacleWeakened) &&
+        reader.floorScale*result.four<=double(UINT32_MAX) &&
+        Decode(impl+753424,key1,key2,0x766cfc6du,low) && low && low<=0x100000 &&
+        Decode(impl+753440,key1,key2,0x766cfc6du,high) && !high &&
+        PHReadU32(impl+753280,&adjustment) && !adjustment) {
+        out.oneHeartHealLower=uint32_t(std::min<int64_t>(low,members));
+        reader.mix(low);
+        out.heartFloorSignature=reader.signature;
+    }
+    if (reader.conditionalBonus) return false;
     result.known=true; result.signature=reader.signature; out.healing=result;
     return true;
 }

@@ -24,6 +24,7 @@ static void HealingNativeFixture() {
     Put<uintptr_t>(Header+PHSaveRVA+0xa0,badge); Put<uintptr_t>(Header+PHSaveRVA+0xb0,badge+360);
     Put<uint16_t>(Header+PHSaveRVA+0x24e8,1); Protected(badge,4,0x6a875a8b); Protected(badge+32,25,0x6a875a8b);
     Protected(Impl+753240,0,0x766cfc6d); Protected(Impl+737248,0,0x6a875a8b); Put<uint16_t>(Impl+737264,0);
+    Protected(Impl+753424,550,0x766cfc6d); Protected(Impl+753440,0,0x766cfc6d);
     for (unsigned slot=0;slot<6;++slot) {
         const uintptr_t m=Impl+PHBattleMemberOffset+slot*PHBattleMemberStride;
         Put<uint8_t>(m+1285,0); Put<int64_t>(m+1368,slot ? 100 : 200);
@@ -34,6 +35,8 @@ static void HealingNativeTests() {
     auto state=CaptureAssist(engine); const auto normal=state.assistRecovery.healing;
     Check(normal.known && normal.signature && normal.normal>0 && normal.four>normal.normal && !writes,
         "native RCV and effective owner heart-plus yield an optional read-only baseline");
+    Check(state.assistRecovery.oneHeartHealLower==550 && state.assistRecovery.heartFloorSignature,
+        "one-heart-group lower bound takes the smaller verified team and member RCV");
     const uintptr_t member=Impl+PHBattleMemberOffset;
     Put<uint8_t>(member+1285,1); Protected(member+1368,200,0x766cfc6d); Protected(member+1384,0,0x766cfc6d);
     state=CaptureAssist(engine);
@@ -41,7 +44,8 @@ static void HealingNativeTests() {
         state.assistRecovery.healing.four==normal.four,"protected and raw native 64-bit RCV decode identically");
     Protected(Impl+737248,2,0x6a875a8b); Protected(Impl+737232,UINT32_C(0x3f000000),0x6a875a8b);
     state=CaptureAssist(engine);
-    Check(state.assistRecovery.healing.known && state.assistRecovery.healing.normal==normal.normal/2,
+    Check(state.assistRecovery.healing.known && state.assistRecovery.healing.normal==normal.normal/2 &&
+        !state.assistRecovery.oneHeartHealLower,
         "active recovery debuff scales both ordinary and owner-specific heart coefficients");
     HealingNativeFixture(); engine=[FixtureSkillEngine new];
     Put<uint16_t>(Impl+745840,0); Put<float>(Impl+745844,0);
@@ -67,8 +71,25 @@ static void HealingNativeTests() {
         Check(state.assistRecovery.valid && !state.assistRecovery.healing.known &&
             !PHOrbSameAssistRecovery(&before.assistRecovery,&state.assistRecovery),
             "unmodelled reductions, conditional leaders, dynamic grants and corrupt sources disable estimates and revoke prior evidence");
+        Check(state.assistRecovery.oneHeartHealLower==(fault==2 ? 550u : 0u),
+            "positive conditional RCV preserves only the base floor, while unverified reductions remove it");
         Check(![engine stageCell:0 down:YES beginning:YES expected:&before frame:Frame() reason:nil] && !writes,
             "optional healing source changes still fail the last native input boundary");
+    }
+    for (unsigned fault=0;fault<6;++fault) {
+        HealingNativeFixture(); engine=[FixtureSkillEngine new];
+        if (!fault) Protected(Impl+753424,800,0x766cfc6d);
+        if (fault==1) Protected(Impl+753440,1,0x766cfc6d);
+        if (fault==2) Put<int32_t>(Impl+753280,-1);
+        if (fault==3) Put<int64_t>(member+1368,INT32_MAX);
+        if (fault==4) Put<float>(Impl+744772+332,3);
+        if (fault==5) {
+            const auto token=Load<uintptr_t>(reinterpret_cast<const uint8_t *>(Impl+PHOrbTableOffset));
+            Put<float>(token+8,-1);
+        }
+        state=CaptureAssist(engine);
+        Check(state.assistRecovery.oneHeartHealLower==(fault ? 0u : 700u),
+            "member RCV caps the floor, while large values, reductions or weakened orbs revoke heal credit");
     }
     // The same profile pointer supplies leader providers, heart/output
     // awakenings and latents. A read between those consumers must not hide

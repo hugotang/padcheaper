@@ -398,6 +398,7 @@ static void ReadIssueNativeTests() {
 #include "orb_enemy_parts_native_tests.inc"
 #include "orb_enemy_threat_native_tests.inc"
 #include "orb_dungeon_native_tests.inc"
+#include "orb_enemy_turn_native_tests.inc"
 #include "orb_effect_native_tests.inc"
 #include "orb_thorn_native_tests.inc"
 #include "orb_diagonal_native_tests.inc"
@@ -558,6 +559,7 @@ int main() {
         EnemyComboNativeTests();
         EnemyPartsNativeTests();
         EnemyThreatNativeTests();
+        EnemyTurnNativeTests();
         DungeonNativeTests();
         SurvivalNativeTests();
         OrbEffectNativeTests();

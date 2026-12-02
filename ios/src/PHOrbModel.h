@@ -31,6 +31,7 @@ typedef struct {
     uint8_t count; PHOrbGoal items[PHOrbMaxGoals];
     bool comboFirstWave; // Internal enemy policy; never serialized as a saved goal.
     bool bonusFirstWave; // First-removal bonus triggers; columns must have no removed side branches.
+    bool firstWaveHearts; // The ordinary heart-match goal supplies a release HP lower bound.
 } PHOrbGoalSet;
 
 typedef struct {
@@ -265,15 +266,27 @@ typedef struct {
     // Optional ordinary-solo recovery-turn evidence. Zero preserves the
     // original full-L policy for old/unknown captures and unmatchable recovery.
     uint64_t leaderSignature;
-    PHOrbGoalSet leaderGoals, leaderShieldGoals;
+    PHOrbGoalSet leaderGoals, leaderShieldGoals, leaderAttackGoals;
+    uint8_t leaderAttackMinimumCombo;
+    bool leaderAttackGoalsKnown;
     uint8_t leaderShieldMinimumCombo;
     bool leaderShieldKnown, leaderAttackFloorKnown, leaderAttackUnavailable, leaderShieldUnavailable;
     uint8_t heartFourProviders, leaderMinimumTotalCombo, leaderMinimumSkillUses;
     bool leaderGoalsKnown, leaderGoalsPartial, leaderGoalOverflow, heartFourKnown, turnEndTickKnown;
     PHOrbHealingState healing;
+    uint32_t oneHeartHealLower;
+    uint64_t heartFloorSignature;
     uint8_t attackFour[5], attackColumn[5];
     bool attackAwakeningsKnown;
 } PHOrbAssistRecoveryState;
+
+// One ordinary enemy turn, including the outcome in which the last spawn dies.
+// The digest binds both captures and every subsequent use to the same sources.
+typedef struct {
+    uint8_t source[32], enemies;
+    uint32_t damageUpper, pendingDamage, oneHeartHealLower;
+    bool known;
+} PHOrbEnemyTurnBound;
 
 // Current enemy countermeasures, captured again for this action. This is not
 // an enemy AI forecast. Raw durations retain flags for exact race checks.
@@ -398,6 +411,7 @@ typedef struct {
     PHOrbMultiplayerState multiplayer;
     PHOrbBattleObservation observation;
     PHOrbAssistRecoveryState assistRecovery;
+    PHOrbEnemyTurnBound enemyTurn;
     // Same provider layout; awakenings are effective TPA (27/96), latents 41.
     // Used by fresh single-player common/fixed-board recovery proofs.
     PHOrbAssistRecoveryState unmatchableRecovery;
@@ -501,6 +515,8 @@ unsigned PHOrbCoveredRecoveryL(const PHOrbBoard *board, const PHOrbGoalSet *goal
 unsigned PHOrbAssistRecoveryTargetTurns(const PHOrbAssistRecoveryState *recovery);
 bool PHOrbShapeInventoryAvailable(const PHOrbBoard *board, const PHOrbGoalSet *goals);
 bool PHOrbSameAssistRecovery(const PHOrbAssistRecoveryState *a, const PHOrbAssistRecoveryState *b);
+bool PHOrbSameEnemyTurnBound(const PHOrbEnemyTurnBound *a, const PHOrbEnemyTurnBound *b);
+bool PHOrbCanTakeEnemyTurn(const PHOrbSnapshot *state, bool firstWaveHearts);
 bool PHOrbSameEnemyCombo(const PHOrbEnemyComboState *a, const PHOrbEnemyComboState *b);
 bool PHOrbSameFixedPlan(const PHOrbFixedPlanState *a, const PHOrbFixedPlanState *b);
 // Zero means no additional Combo goal. False means evidence is unavailable.

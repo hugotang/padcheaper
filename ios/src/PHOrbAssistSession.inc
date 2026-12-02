@@ -16,6 +16,8 @@
         @"leaderGoals":PHOrbGoalsJSON(&state->leaderGoals),
         @"leaderShieldGoals":PHOrbGoalsJSON(&state->leaderShieldGoals), @"leaderShieldMinimumCombo":@(state->leaderShieldMinimumCombo),
         @"leaderShieldKnown":@(state->leaderShieldKnown), @"leaderShieldUnavailable":@(state->leaderShieldUnavailable),
+        @"leaderAttackGoalsKnown":@(state->leaderAttackGoalsKnown), @"leaderAttackGoals":PHOrbGoalsJSON(&state->leaderAttackGoals),
+        @"leaderAttackMinimumCombo":@(state->leaderAttackMinimumCombo),
         @"leaderAttackUnavailable":@(state->leaderAttackUnavailable),
         @"heartFourKnown":@(state->heartFourKnown),
         @"heartFourProviders":@(state->heartFourProviders), @"turnEndTickKnown":@(state->turnEndTickKnown),
@@ -79,6 +81,11 @@
         trace[@"observedMechanism"] = [self assistRecoveryTrace:&state->assistRecovery status:@"changed"];
         _assistTrace = [trace copy];
         [self queueStop:@"隊長、有效覺醒、武裝無效或回血來源已改變，請重新規劃"]; return NO;
+    }
+    if (_preview.enemyTurn.known && (![_engine respondsToSelector:@selector(readEnemyTurnBound:frame:)] ||
+        ![_engine readEnemyTurnBound:state frame:_frame] || !PHOrbSameEnemyTurnBound(&_preview.enemyTurn,&state->enemyTurn))) {
+        if (!_startSent && !state->dragged && [self tryNextTeamTurnPlan:@"enemy-turn-source-changed" goals:_goalPlan[@"goals"]]) return NO;
+        [self queueStop:@"敵傷或回血來源已改變，撤下本回合的無盾進攻"]; return NO;
     }
     return YES;
 }

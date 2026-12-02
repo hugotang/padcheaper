@@ -13,7 +13,7 @@ static void MagnardB5RecoveryAttackTests() {
     auto options = PHOrbOptionsForQuality(PHOrbSearchQuality::Thorough);
     options.diagonal = options.thornComboPriority = options.allowThornsWithHeartMatch = options.allowPoisonWithHeartFour = true;
     options.goals = {4, {{PHOrbGoalMatch,1,1,3}, {PHOrbGoalMatch,2,1,3},
-        {PHOrbGoalFour,32,1,0}, {PHOrbGoalL,10,1,0}}, true, true};
+        {PHOrbGoalFour,32,1,0}, {PHOrbGoalL,10,1,0}}, true, true, false};
     options.healing = {6381,12048.1875,115533};
     options.attack.minimal = true;
     options.attack.four[1] = 1; // Fixture weight. 0.5.78 did not retain per-colour weights here.
@@ -71,6 +71,18 @@ static void MagnardB5RecoveryAttackTests() {
 }
 
 static void AssistRecoveryTurnSolverTests() {
+    PHOrbSnapshot turn{};
+    turn.automation.valid=turn.automation.hpKnown=true;
+    turn.automation.hp=600; turn.automation.maximumHP=1000;
+    turn.enemyTurn.known=true; turn.enemyTurn.enemies=2;
+    turn.enemyTurn.damageUpper=900; turn.enemyTurn.pendingDamage=99;
+    turn.enemyTurn.oneHeartHealLower=UINT32_MAX;
+    Check(PHOrbCanTakeEnemyTurn(&turn,true) && !PHOrbCanTakeEnemyTurn(&turn,false),
+        "a guaranteed heart group is capped to maximum HP before outstanding and combined enemy damage");
+    ++turn.enemyTurn.pendingDamage;
+    Check(!PHOrbCanTakeEnemyTurn(&turn,true),"a full heal cannot survive exact capped lethal damage");
+    turn.enemyTurn.pendingDamage=600; turn.enemyTurn.damageUpper=0;
+    Check(!PHOrbCanTakeEnemyTurn(&turn,true),"unsettled damage that is already lethal cannot borrow future hearts");
     // Explicit release layouts verify overlap: the same water L satisfies the
     // water attack, while a light L still needs a separate water match.
     for (unsigned light = 0; light < 2; ++light) {

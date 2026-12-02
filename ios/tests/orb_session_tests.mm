@@ -115,6 +115,7 @@ static void Check(bool ok, const char *message) { if (!ok) { std::fprintf(stderr
     if (!live.present) multiplayerLatched = NO;
     if (live.multiplayerDisabled) multiplayerLatched = YES;
     *state = live; state->multiplayerDisabled |= multiplayerLatched;
+    state->enemyTurn = {};
     const bool multiplayerMetadata = live.multiplayer.kind != PHOrbMultiplayerNone && !PHOrbMultiplayerWindow(&live);
     if ((omitResolvingBoard && live.phase != 2) || live.boardTransition || multiplayerMetadata) {
         std::fill(std::begin(state->board.types), std::end(state->board.types), 0);
@@ -174,6 +175,10 @@ static void Check(bool ok, const char *message) { if (!ok) { std::fprintf(stderr
             evidence.retainedAssists |= 1u << slot;
     }
     return state->assistRecovery.valid;
+}
+- (BOOL)readEnemyTurnBound:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame {
+    state->enemyTurn=live.enemyTurn;
+    return frame.ready && frame.enabled && !staged && live.enemyTurn.known;
 }
 - (BOOL)readEnemyCombo:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
     ++enemyComboReads; state->enemyCombo = {};
@@ -616,9 +621,11 @@ int main() {
         UnmatchableSessionTests();
         CommonTeamTurnSessionTests();
         TeamAttackAndShieldSessionTests();
+        EnemyTurnDecisionSessionTests();
         OtherTemplateShieldSessionTests();
         RecoverySessionTests();
         if (failures) return 1;
+        std::printf("Verified enemy-turn attack/shield Session tests: passed\n");
         std::printf("Team attack and shield fallback Session tests: passed\n");
         std::printf("Common team-turn and low-HP Session integration: passed\n");
         AttackQualitySessionTests();

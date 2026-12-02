@@ -1,33 +1,47 @@
 // Common solo plans use current native evidence, never a team/template ID.
 NSDictionary *PHOrbPlanForTeamTurn(NSDictionary *plan, const PHOrbSnapshot *state, BOOL recovery) {
     PHOrbGoalSet base={0};
+    const BOOL asksAttack = [plan[@"teamTurnTier"] isEqual:@"unshielded-attack"];
+    const BOOL asksShield = [plan[@"teamTurnTier"] isEqual:@"shield"];
+    NSDictionary *(^unavailable)(void) = ^NSDictionary *{
+        return (asksAttack || asksShield) ? AssistBlocked([plan mutableCopy],@"leader-evidence-unavailable",
+            @"這次求路缺少可確認的隊長或敵傷條件，已停止") : plan;
+    };
     const BOOL catalogBlocked = ![plan[@"available"] boolValue] && [plan[@"unsupported"] count] > 0;
     if (!state || (![plan[@"available"] boolValue] && !catalogBlocked) || !PHOrbReadGoals(plan[@"goals"],&base) ||
         !PHOrbCanPreview(state) || !state->automation.valid || state->automation.busy ||
         state->multiplayer.kind!=PHOrbMultiplayerNone || state->identity.sourceMode ||
-        !PHBattleIsSinglePlayer(state->identity.entryMode,state->identity.multiplayer)) return plan;
+        !PHBattleIsSinglePlayer(state->identity.entryMode,state->identity.multiplayer)) return unavailable();
     const PHOrbAssistRecoveryState *e=&state->assistRecovery;
-    if (!e->valid || (state->board.minErase ?: 3)!=3 || state->board.minMatch>3) return plan;
+    if (!e->valid || (state->board.minErase ?: 3)!=3 || state->board.minMatch>3) return unavailable();
     const BOOL hpKnown = state->automation.hpKnown;
-    if (hpKnown && (!state->automation.hp || state->automation.hp > state->automation.maximumHP)) return plan;
+    if (hpKnown && (!state->automation.hp || state->automation.hp > state->automation.maximumHP)) return unavailable();
     const BOOL keepGoals = [plan[@"assistRecoveryKeepGoals"] boolValue];
     const BOOL requireLeaders = !keepGoals && AssistHasLeaderConditions(e);
     const BOOL reduced = requireLeaders && e->leaderGoalsKnown && hpKnown && e->heartFourKnown && e->attackAwakeningsKnown;
-    if (requireLeaders && e->leaderShieldUnavailable)
-        return AssistBlocked([plan mutableCopy],@"leader-shield-unavailable",@"本回合的隊長減傷缺少有效發動來源，已停止");
+    const BOOL unshielded = requireLeaders && asksAttack && e->leaderAttackGoalsKnown &&
+        PHOrbGoalsValid(&e->leaderAttackGoals) && (e->leaderAttackGoals.count || e->leaderAttackMinimumCombo) &&
+        PHOrbCanTakeEnemyTurn(state,true);
+    if (requireLeaders && !unshielded && e->leaderShieldUnavailable) {
+        NSMutableDictionary *blocked=[plan mutableCopy];
+        blocked[@"teamTurnTier"]=plan[@"teamTurnTier"] ?: @"recipe";
+        blocked[@"teamTurnLeaderRequired"]=@YES;
+        return AssistBlocked(blocked,@"leader-shield-unavailable",@"本回合的隊長減傷缺少有效發動來源");
+    }
     const BOOL shieldKnown = requireLeaders && e->leaderShieldKnown &&
         PHOrbGoalsValid(&e->leaderShieldGoals) && (e->leaderShieldGoals.count || e->leaderShieldMinimumCombo);
+    if ((asksAttack && !unshielded) || (asksShield && !shieldKnown)) return unavailable();
     const BOOL attackKnown = requireLeaders && e->leaderAttackFloorKnown && !e->leaderAttackUnavailable &&
         !e->leaderGoalOverflow && (e->leaderGoals.count || e->leaderMinimumTotalCombo);
-    if (catalogBlocked && !attackKnown && !shieldKnown) return plan;
-    const BOOL shieldOnly = shieldKnown && ([plan[@"teamTurnTier"] isEqual:@"shield"] || e->leaderAttackUnavailable ||
+    if (catalogBlocked && !attackKnown && !shieldKnown && !unshielded) return plan;
+    const BOOL shieldOnly = !unshielded && shieldKnown && ([plan[@"teamTurnTier"] isEqual:@"shield"] || e->leaderAttackUnavailable ||
         e->leaderGoalOverflow || (catalogBlocked && !attackKnown));
-    if (requireLeaders && !shieldOnly && (e->leaderGoalOverflow || e->leaderAttackUnavailable))
+    if (requireLeaders && !shieldOnly && !unshielded && (e->leaderGoalOverflow || e->leaderAttackUnavailable))
         return AssistBlocked([plan mutableCopy],e->leaderGoalOverflow ? @"leader-goal-limit" : @"leader-attack-unavailable",
             e->leaderGoalOverflow ? @"隊長技能的必要消法超過 6 項，已停止" : @"當回合進攻無法發動，也未能確認可用的隊長減傷");
-    const BOOL leaderAttackOnly = !shieldOnly && attackKnown && (catalogBlocked || [plan[@"teamTurnTier"] isEqual:@"leader-attack"]);
-    const BOOL useRecipe = !shieldOnly && !leaderAttackOnly;
-    const PHOrbGoalSet *leaderGoals = shieldOnly ? &e->leaderShieldGoals : &e->leaderGoals;
+    const BOOL leaderAttackOnly = !shieldOnly && !unshielded && attackKnown && (catalogBlocked || [plan[@"teamTurnTier"] isEqual:@"leader-attack"]);
+    const BOOL useRecipe = !shieldOnly && !leaderAttackOnly && !unshielded;
+    const PHOrbGoalSet *leaderGoals = shieldOnly ? &e->leaderShieldGoals : unshielded ? &e->leaderAttackGoals : &e->leaderGoals;
     const BOOL injured=hpKnown && state->automation.hp<state->automation.maximumHP;
     const BOOL addHealing=injured && useRecipe && ![plan[@"assistRecoveryHeartPolicy"] isEqual:@"keep"];
     BOOL rankAttack = NO;
@@ -50,7 +64,7 @@ NSDictionary *PHOrbPlanForTeamTurn(NSDictionary *plan, const PHOrbSnapshot *stat
     NSMutableDictionary *result=[plan mutableCopy];
     result[@"available"] = @YES;
     result[@"teamTurnActive"]=@YES;
-    result[@"teamTurnTier"]=shieldOnly ? @"shield" : leaderAttackOnly ? @"leader-attack" : @"recipe";
+    result[@"teamTurnTier"]=shieldOnly ? @"shield" : unshielded ? @"unshielded-attack" : leaderAttackOnly ? @"leader-attack" : @"recipe";
     result[@"teamTurnOriginalGoals"]=plan[@"goals"];
     result[@"teamTurnLeaderRequired"]=@(requireLeaders);
     result[@"teamTurnLeaderShieldGoals"]=PHOrbGoalsJSON(&e->leaderShieldGoals);
@@ -61,6 +75,15 @@ NSDictionary *PHOrbPlanForTeamTurn(NSDictionary *plan, const PHOrbSnapshot *stat
     }
     // Unknown leader/output clauses keep the complete saved recipe. HP
     // recovery can still be added; it does not depend on reducing that recipe.
+    if (unshielded && !PHOrbCanTakeEnemyTurn(state,false)) {
+        // Search with a mandatory heart group. Actual first-wave removal is
+        // also independently checked in the replay and immediately at release.
+        if (!AssistMergeLeaderGoal(&goals,(PHOrbGoal){PHOrbGoalMatch,32,1,3})) {
+            result[@"teamTurnGoalLimit"]=@YES;
+            return AssistBlocked(result,@"goal-limit",@"必要回血與進攻條件超過六個目標");
+        }
+        result[@"teamTurnNeedsFirstHearts"]=@YES;
+    }
     if (addHealing) {
         const BOOL four=e->heartFourProviders && ![plan[@"assistRecoveryHeartPolicy"] isEqual:@"match"];
         BOOL covered=NO;
@@ -82,13 +105,16 @@ NSDictionary *PHOrbPlanForTeamTurn(NSDictionary *plan, const PHOrbSnapshot *stat
     result[@"teamTurnHPDependent"]=@YES;
     result[@"teamTurnLeaderReduced"]=@(reduced);
     result[@"teamTurnLeaderPartial"]=@(requireLeaders && e->leaderGoalsPartial);
-    result[@"teamTurnLeaderMinimumCombo"]=@(requireLeaders ? (shieldOnly ? e->leaderShieldMinimumCombo : e->leaderMinimumTotalCombo) : 0);
+    result[@"teamTurnLeaderMinimumCombo"]=@(requireLeaders ? (shieldOnly ? e->leaderShieldMinimumCombo :
+        unshielded ? e->leaderAttackMinimumCombo : e->leaderMinimumTotalCombo) : 0);
     if (shieldOnly && e->leaderAttackUnavailable) result[@"teamTurnAttackStatus"]=@"activation-unavailable";
     if (requireLeaders && e->leaderMinimumSkillUses) {
         result[@"teamTurnLeaderSkillUsesRequired"]=@(e->leaderMinimumSkillUses);
         result[@"teamTurnObservedSkillUses"]=@(state->automation.skillUses);
     }
-    if (shieldOnly)
+    if (unshielded)
+        result[@"teamTurnReason"]=@"攻守無法兼得，本回合按已核對的敵傷上限及放手 HP 下限求進攻";
+    else if (shieldOnly)
         result[@"teamTurnReason"]=@"進攻配方未能達成，這一盤改以隊長減傷條款求路";
     else if (leaderAttackOnly)
         result[@"teamTurnReason"]=@"依當回合雙隊長的攻擊與減傷條件求路";

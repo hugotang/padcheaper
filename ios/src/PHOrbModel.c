@@ -599,6 +599,24 @@ bool PHOrbShapeInventoryAvailable(const PHOrbBoard *board, const PHOrbGoalSet *g
     return true;
 }
 
+bool PHOrbSameEnemyTurnBound(const PHOrbEnemyTurnBound *a, const PHOrbEnemyTurnBound *b) {
+    return a && b && a->known && b->known && a->enemies == b->enemies &&
+        a->damageUpper == b->damageUpper && a->pendingDamage == b->pendingDamage &&
+        a->oneHeartHealLower == b->oneHeartHealLower && !memcmp(a->source,b->source,sizeof(a->source));
+}
+
+bool PHOrbCanTakeEnemyTurn(const PHOrbSnapshot *s, bool firstWaveHearts) {
+    if (!s || !s->automation.valid || !s->automation.hpKnown || !s->enemyTurn.known ||
+        !s->enemyTurn.enemies || s->enemyTurn.enemies > 8 || !s->automation.hp ||
+        s->automation.hp > s->automation.maximumHP || s->automation.maximumHP > INT32_MAX ||
+        s->enemyTurn.pendingDamage >= s->automation.hp) return false;
+    uint64_t hp = s->automation.hp;
+    if (firstWaveHearts) hp += s->enemyTurn.oneHeartHealLower;
+    if (hp > s->automation.maximumHP) hp = s->automation.maximumHP;
+    // Deduct after the cap as well as checking the pre-heal lethal boundary.
+    return hp > (uint64_t)s->enemyTurn.pendingDamage + s->enemyTurn.damageUpper;
+}
+
 bool PHOrbSameAssistRecovery(const PHOrbAssistRecoveryState *a, const PHOrbAssistRecoveryState *b) {
     if (!a || !b || !a->valid || !b->valid || a->turns != b->turns || a->fresh != b->fresh ||
         a->dungeonFlags != b->dungeonFlags || a->retainedAssists != b->retainedAssists ||
@@ -607,6 +625,9 @@ bool PHOrbSameAssistRecovery(const PHOrbAssistRecoveryState *a, const PHOrbAssis
         a->leaderGoalOverflow != b->leaderGoalOverflow || a->leaderMinimumTotalCombo != b->leaderMinimumTotalCombo ||
         a->leaderMinimumSkillUses != b->leaderMinimumSkillUses ||
         a->leaderShieldMinimumCombo != b->leaderShieldMinimumCombo ||
+        a->leaderAttackMinimumCombo != b->leaderAttackMinimumCombo || a->leaderAttackGoalsKnown != b->leaderAttackGoalsKnown ||
+        a->leaderAttackGoals.count != b->leaderAttackGoals.count ||
+        memcmp(a->leaderAttackGoals.items,b->leaderAttackGoals.items,sizeof(a->leaderAttackGoals.items)) ||
         a->leaderAttackFloorKnown != b->leaderAttackFloorKnown ||
         a->leaderShieldKnown != b->leaderShieldKnown || a->leaderAttackUnavailable != b->leaderAttackUnavailable ||
         a->leaderShieldUnavailable != b->leaderShieldUnavailable ||
@@ -620,6 +641,7 @@ bool PHOrbSameAssistRecovery(const PHOrbAssistRecoveryState *a, const PHOrbAssis
         a->heartFourKnown != b->heartFourKnown || a->turnEndTickKnown != b->turnEndTickKnown ||
         a->healing.known != b->healing.known || a->healing.signature != b->healing.signature ||
         a->healing.normal != b->healing.normal || a->healing.four != b->healing.four ||
+        a->oneHeartHealLower != b->oneHeartHealLower || a->heartFloorSignature != b->heartFloorSignature ||
         a->attackAwakeningsKnown != b->attackAwakeningsKnown ||
         memcmp(a->attackFour,b->attackFour,sizeof(a->attackFour)) ||
         memcmp(a->attackColumn,b->attackColumn,sizeof(a->attackColumn))) return false;

@@ -51,7 +51,7 @@
     trace[@"turnObjectives"]=[_goalPlan dictionaryWithValuesForKeys:@[@"goalPriorityOrder",@"teamTurnActive",@"teamTurnRecovery",
         @"teamTurnOriginalGoals",@"teamTurnLeaderGoals",@"teamTurnLeaderRequired",@"teamTurnLeaderReduced",@"teamTurnLeaderPartial",
         @"teamTurnLeaderMinimumCombo",@"teamTurnLeaderSkillUsesRequired",@"teamTurnObservedSkillUses",
-        @"teamTurnReason",@"teamTurnLeaderShieldGoals",@"teamTurnTier",
+        @"teamTurnReason",@"teamTurnLeaderShieldGoals",@"teamTurnTier",@"teamTurnThreat",@"teamTurnNeedsFirstHearts",
         @"teamTurnAttackStatus",@"teamTurnAttackGoals",@"healingPreferenceActive",@"healingEstimateReason",
         @"healingTarget",@"healingNormalRCV",@"healingFourRCV",@"healingEstimateScope",@"healingSurvivalAuthorized"]];
     NSMutableArray *fours=[NSMutableArray array], *columns=[NSMutableArray array];
@@ -71,7 +71,8 @@
     trace[@"colorRecoveryConfiguredPasses"] = @(colorOptions.recoveryPasses);
     trace[@"baseGoals"] = _goalPlan[@"enemyCounterBaseGoals"] ?: _goalPlan[@"assistRecoveryBaseGoals"] ?: trace[@"goals"];
     trace[@"totalCombo"] = @{ @"target":_goalPlan[@"totalComboTarget"] ?: @(_fixedOnceActive ||
-        [_goalPlan[@"teamTurnTier"] isEqual:@"shield"] || [_goalPlan[@"teamTurnTier"] isEqual:@"leader-attack"] ? 0 : _minimumTotalCombo),
+        [_goalPlan[@"teamTurnTier"] isEqual:@"shield"] || [_goalPlan[@"teamTurnTier"] isEqual:@"leader-attack"] ||
+        [_goalPlan[@"teamTurnTier"] isEqual:@"unshielded-attack"] ? 0 : _minimumTotalCombo),
         @"minimumActual":_goalPlan[@"totalComboRequired"] ?: @0, @"debit":_goalPlan[@"totalComboDebit"] ?: @0,
         @"bonusSources":_goalPlan[@"totalComboBonusSources"] ?: @[], @"bonusEvidence":_goalPlan[@"totalComboBonusEvidence"] ?: @{},
         @"message":_goalPlan[@"totalComboMessage"] ?: @"", @"blocker":_goalPlan[@"totalComboBlocker"] ?: @""};

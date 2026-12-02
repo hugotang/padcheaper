@@ -361,6 +361,8 @@ bool Read(PHOrbSnapshot &state, PHBattleFrame frame, NSString **reason,
 #include "PHOrbComboBonus.inc"
 #include "PHOrbAssistRecovery.inc"
 #include "PHOrbEnemyCombo.inc"
+#include "PHOrbEnemyTurnGuards.h"
+#include "PHOrbEnemyTurn.inc"
 #include "PHOrbEightNative.inc"
 #include "PHOrbFixedNative.inc"
 
@@ -631,6 +633,12 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         return NO;
     }
     return YES;
+}
+- (BOOL)readEnemyTurnBound:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame {
+    if (!state) return NO;
+    state->enemyTurn={};
+    return NSThread.isMainThread && !_staged && !_multiplayerDisabled && frame.ready && frame.enabled &&
+        frame.header && frame.header==state->identity.header && _verifiedHeader==frame.header && ReadEnemyTurnBound(*state);
 }
 - (BOOL)readUnmatchableRecovery:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
     if (!state) return NO;
@@ -1089,6 +1097,11 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
             (![self readUnmatchableRecovery:&final frame:frame reason:&finalReason] ||
              !PHOrbSameAssistRecovery(&expected->unmatchableRecovery,&final.unmatchableRecovery))) {
             if (reason) *reason = finalReason ?: @"不可消回復：輸入前提供者或效果已改變";
+            return NO;
+        }
+        if (expected->enemyTurn.known && (![self readEnemyTurnBound:&final frame:frame] ||
+            !PHOrbSameEnemyTurnBound(&expected->enemyTurn,&final.enemyTurn))) {
+            if (reason) *reason = @"輸入前的敵傷或回血來源已改變，已撤下無盾進攻";
             return NO;
         }
         if (expected->enemyCombo.valid && !eight && ![self readEnemyCombo:&final avoidingAttributeColors:expected->enemyCombo.avoidAttributeColors frame:frame reason:&finalReason]) {

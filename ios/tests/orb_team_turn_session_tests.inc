@@ -107,6 +107,59 @@ static void TeamAttackAndShieldSessionTests() {
         [session.snapshot[@"goalPlan"][@"teamTurnTier"] isEqual:@"shield"],"Combo-only shield retries planning blockers on an unrelated team");
     [session queueStop:@"custom shield fixture complete"];
 }
+static void EnemyTurnDecisionSessionTests() {
+    // From cell 14 one can swap with 8 to preserve a light T, or with
+    // 15 to complete the shield triple at 12..14 and break the T.
+    for (unsigned example=0;example<11;++example) {
+        auto e=[FixedTestEngine new]; CommonTeamBoard(e,false);
+        auto &s=e->live; auto &b=s.board; auto &leader=s.assistRecovery;
+        const bool healExample=example==3 || example==4;
+        for (unsigned i=0;i<30;++i) b.types[i]=uint8_t((i%6+2*(i/6))%3);
+        for (unsigned i : {1u,2u,3u,8u,14u}) b.types[i]=3;
+        for (unsigned i : {12u,13u,15u}) b.types[i]=healExample ? 4 : 5;
+        if (healExample) for (unsigned i : {24u,25u,26u}) b.types[i]=5;
+        b.fixedStart=15;
+        b.tapeMask=((UINT64_C(1)<<30)-1) & ~((UINT64_C(1)<<8)|(UINT64_C(1)<<14)|(UINT64_C(1)<<15));
+        for (unsigned i=0;i<30;++i) b.flags[i]=(b.tapeMask&(UINT64_C(1)<<i)) ? PHOrbFlagTape : 0;
+        leader.leaderShieldKnown=leader.leaderAttackFloorKnown=leader.leaderAttackGoalsKnown=true;
+        leader.leaderShieldGoals.items[leader.leaderShieldGoals.count++]={PHOrbGoalMatch,8,1,3};
+        leader.leaderShieldGoals.items[leader.leaderShieldGoals.count++]={PHOrbGoalMatch,uint8_t(healExample ? 16 : 32),1,3};
+        leader.leaderAttackGoals.items[leader.leaderAttackGoals.count++]={PHOrbGoalT,8,1,0};
+        leader.leaderGoals=leader.leaderShieldGoals;
+        leader.leaderGoals.items[leader.leaderGoals.count++]=leader.leaderAttackGoals.items[0];
+        s.automation.hp=example==1 || healExample || example==7 ? 600 : 601;
+        if (example>=9) { leader.leaderShieldKnown=false; leader.leaderShieldUnavailable=true; }
+        s.enemyTurn.known=example!=2 && example!=10;
+        s.enemyTurn.enemies=1; s.enemyTurn.damageUpper=healExample ? 700 : 600; s.enemyTurn.source[0]=42;
+        s.enemyTurn.oneHeartHealLower=example==3 ? 101 : example==4 ? 100 : 700;
+        if (example==6) s.enemyTurn.pendingDamage=1;
+        NSMutableDictionary *settings=[AssistSettings(NO,@[@{@"kind":@"t",@"colors":@8,@"count":@1,@"length":@0}]) mutableCopy];
+        if (example==7) settings[@"recovery"]=@{@"hpAtMost":@70,@"groups":@1,@"shape":@"four"};
+        auto session=AssistSession(e,settings);
+        if (example==5 || example==8) {
+            Check(UntilPhase(session,e,@"arming"),"stale enemy-turn fixture reaches the unshielded route");
+            if (example==8) UntilDragging(session,e);
+            e->live.enemyTurn.known=false;
+        }
+        const bool stopped=example==7 || example==8 || example==10;
+        const bool attack=example==0 || example==3 || example==9;
+        const bool reached=UntilPhase(session,e,stopped ? @"stopped" : @"turnWaiting");
+        NSDictionary *plan=session.snapshot[@"goalPlan"];
+        if (!reached || (!stopped && ![plan[@"teamTurnTier"] isEqual:attack ? @"unshielded-attack" : @"shield"]))
+            std::fprintf(stderr,"Enemy turn example %u phase %s plan %s\n",example,
+                [session.snapshot[@"phase"] UTF8String],[[plan description] UTF8String]);
+        Check(reached && (stopped || ([plan[@"teamTurnTier"] isEqual:attack ? @"unshielded-attack" : @"shield"] &&
+            e->releases==1)),"same board chooses shieldless attack only with a strictly positive projected HP");
+        if (example==0 || example==3) {
+            NSDictionary *eval=[session.snapshot[@"executionHistory"] lastObject][@"releaseEvaluation"];
+            Check([eval[@"goalsMet"] boolValue] && ([eval[@"heartMatches"] unsignedIntValue]>0)==healExample &&
+                [plan[@"teamTurnNeedsFirstHearts"] boolValue]==healExample,"only actual first-wave hearts receive the verified heal floor");
+        }
+        if (stopped) Check(![session.snapshot[@"completed"] unsignedIntValue] && e->releases==unsigned(example==8),
+            "mandatory low-HP hearts or a stale held proof cannot produce a completed attack receipt");
+        [session queueStop:@"enemy-turn fixture complete"];
+    }
+}
 static void OtherTemplateShieldSessionTests() {
     NSArray<NSString *> *files=@[@"himmel-gamewith-545672/team-plan.json",@"magnard-gamewith-589197/team-plan.json",
         @"maomao-gamewith-584352/recommended.team-plan.json",@"maomao-gamewith-584352/duo.team-plan.json",

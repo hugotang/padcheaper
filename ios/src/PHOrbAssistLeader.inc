@@ -6,6 +6,9 @@ struct AssistLeaderReader {
     unsigned skillUses;
     PHOrbGoalSet goals{};
     PHOrbGoalSet shieldGoals{};
+    PHOrbGoalSet attackGoals{};
+    unsigned attackMinimumCombo = 0;
+    bool attackClausesKnown = true, hasAttackMultiplier = false;
     unsigned shieldMinimumCombo = 0;
     uint64_t signature = UINT64_C(14695981039346656037);
     unsigned budget = 32;
@@ -42,6 +45,24 @@ struct AssistLeaderReader {
             case 171: return r.params[6] > 0;
             case 235: return r.params[4] > 0;
             default: return false;
+        }
+    }
+    // Percent 100 is neutral. Positive Combo, follow-up or RCV fields of
+    // the same record do not turn its board trigger into an ATK requirement.
+    static int attackPercent(const SkillDiagnosticRecord &r) {
+        const auto &p = r.params;
+        switch (r.type) {
+            case 151: return p[0];
+            case 66: case 169: case 193: case 270: case 271: case 285: return p[1];
+            case 109: case 165: case 170: case 182: case 192: case 194: return p[2];
+            case 171: return p[5];
+            case 235: return p[3];
+            // Static stat bonuses can be restricted to individual members.
+            // Only a verified offensive activation can justify dropping a shield.
+            case 121: case 129: case 163: case 177: case 185: case 186: return 0;
+            case 162: case 178: case 197: case 199: case 200: case 201: case 206:
+            case 209: case 219: case 220: case 221: case 223: return 0;
+            default: return -1;
         }
     }
     bool colors(unsigned mask, unsigned count) {
@@ -115,8 +136,20 @@ struct AssistLeaderReader {
         const bool supported = clause(r);
         const PHOrbGoalSet additions = goals;
         goals = accumulated;
+        const int attack = attackPercent(r);
+        const bool bindGrant = r.type == 213 && p[2] == 52;
+        if (!bindGrant && (attack < 0 || (!supported && !(missingProvider && attack >= 0 && attack <= 100))))
+            attackClausesKnown = false;
         if (supported) {
             const bool shield = grantsShield(r);
+            if (attack > 100) {
+                hasAttackMultiplier = true;
+                if (r.type == 66 || r.type == 169) attackMinimumCombo = std::max(attackMinimumCombo,unsigned(p[0]));
+                for (unsigned i=0;i<additions.count;++i) {
+                    const auto &g=additions.items[i];
+                    if (!merge(attackGoals,g.kind,g.colors,g.count,g.length)) attackClausesKnown=false;
+                }
+            }
             if (shield && r.type == 169)
                 shieldMinimumCombo = std::max(shieldMinimumCombo,unsigned(p[0]));
             for (unsigned i=0;i<additions.count;++i) {
@@ -262,9 +295,24 @@ bool CollectAssistLeaderGoals(const PHOrbSnapshot &state, uint32_t key1, uint32_
     for (unsigned i = 0; i < 2; ++i) { reader.mix(ids[i]); reader.mix(parameters[i]); }
     out.leaderGoals = reader.goals; out.leaderSignature = reader.signature;
     out.leaderShieldGoals = reader.shieldGoals;
+    out.leaderAttackGoals = reader.attackGoals;
+    out.leaderAttackMinimumCombo = uint8_t(reader.attackMinimumCombo);
+    out.leaderAttackGoalsKnown = reader.attackClausesKnown && reader.hasAttackMultiplier &&
+        state.automation.skillUses >= reader.minimumSkillUses && providers.attackColors;
+    // An attack-only turn also needs an actual attacking member/color. Shape
+    // or colour goals wholly contained in the live attack mask already imply it.
+    if (out.leaderAttackGoalsKnown) {
+        bool hits = false;
+        for (unsigned i=0;i<reader.attackGoals.count;++i) {
+            const auto &g=reader.attackGoals.items[i];
+            hits |= g.colors && !(g.colors & ~providers.attackColors);
+        }
+        if (!hits && !reader.merge(out.leaderAttackGoals,PHOrbGoalMatch,providers.attackColors,1,3))
+            out.leaderAttackGoalsKnown=false;
+    }
     out.leaderShieldMinimumCombo = uint8_t(reader.shieldMinimumCombo);
     out.leaderAttackFloorKnown = reader.attackFloorKnown && !reader.overflow;
-    out.leaderShieldKnown = reader.shieldComplete && !reader.shieldOverflow &&
+    out.leaderShieldKnown = reader.shieldComplete && !reader.shieldUnavailable && !reader.shieldOverflow &&
         (reader.shieldGoals.count || reader.shieldMinimumCombo);
     out.leaderAttackUnavailable = reader.attackUnavailable || state.automation.skillUses < reader.minimumSkillUses;
     out.leaderShieldUnavailable = reader.shieldUnavailable;

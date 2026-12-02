@@ -30,13 +30,13 @@ static unsigned AlternateShapeOracle(const PHOrbBoard &board, const PHOrbGoal &g
 static void AlternateShapeSolverTests() {
     struct Fixture { const char *name; unsigned w,h; const char *cells; PHOrbGoalSet goals; };
     const Fixture fixtures[] = {
-        {"Square-03-v0",6,5,"204500025212424005053001024200",{1, {{PHOrbGoalSquare,1,1,0}},false,false}},
-        {"Square-03-v1",6,5,"002420100350500424212520005402",{1, {{PHOrbGoalSquare,1,1,0}},false,false}},
-        {"Square-03-v2",6,5,"420122241434040221215223240422",{1, {{PHOrbGoalSquare,4,1,0}},false,false}},
-        {"DoubleT-09-v1",7,6,"531251330001450002212122151333150041214001",{1, {{PHOrbGoalT,1,2,0}},false,false}},
-        {"LCross-10-v0",7,6,"003341401044330253131111115431235431431055",{2, {{PHOrbGoalL,1,1,0},{PHOrbGoalCross,32,1,0}},false,false}},
-        {"LCross-10-v1",7,6,"550134134532134511111131352033440104143300",{2, {{PHOrbGoalL,1,1,0},{PHOrbGoalCross,32,1,0}},false,false}},
-        {"LCross-10-v2",7,6,"225503023200552415353333331053451053053211",{2, {{PHOrbGoalL,4,1,0},{PHOrbGoalCross,2,1,0}},false,false}},
+        {"Square-03-v0",6,5,"204500025212424005053001024200",{1, {{PHOrbGoalSquare,1,1,0}},false,false,false}},
+        {"Square-03-v1",6,5,"002420100350500424212520005402",{1, {{PHOrbGoalSquare,1,1,0}},false,false,false}},
+        {"Square-03-v2",6,5,"420122241434040221215223240422",{1, {{PHOrbGoalSquare,4,1,0}},false,false,false}},
+        {"DoubleT-09-v1",7,6,"531251330001450002212122151333150041214001",{1, {{PHOrbGoalT,1,2,0}},false,false,false}},
+        {"LCross-10-v0",7,6,"003341401044330253131111115431235431431055",{2, {{PHOrbGoalL,1,1,0},{PHOrbGoalCross,32,1,0}},false,false,false}},
+        {"LCross-10-v1",7,6,"550134134532134511111131352033440104143300",{2, {{PHOrbGoalL,1,1,0},{PHOrbGoalCross,32,1,0}},false,false,false}},
+        {"LCross-10-v2",7,6,"225503023200552415353333331053451053053211",{2, {{PHOrbGoalL,4,1,0},{PHOrbGoalCross,2,1,0}},false,false,false}},
     };
     std::atomic_bool cancel{false};
     for (const auto &fixture : fixtures) {

@@ -56,7 +56,8 @@ NSDictionary *PHOrbPlanForAssistRecoveryTurn(NSDictionary *plan, const PHOrbSnap
     const PHOrbAssistRecoveryState *evidence = &state->assistRecovery;
     // The common fallback already contains the current leader and latent
     // requirements. PHOrbPlanWithAssistRecovery still adds the required L.
-    if ([plan[@"teamTurnTier"] isEqual:@"shield"] || [plan[@"teamTurnTier"] isEqual:@"leader-attack"]) return plan;
+    if ([plan[@"teamTurnTier"] isEqual:@"shield"] || [plan[@"teamTurnTier"] isEqual:@"leader-attack"] ||
+        [plan[@"teamTurnTier"] isEqual:@"unshielded-attack"]) return plan;
     const BOOL hpKnown = state->automation.hpKnown && state->automation.hp &&
         state->automation.maximumHP && state->automation.hp <= state->automation.maximumHP;
     const BOOL injured = hpKnown && state->automation.hp < state->automation.maximumHP;

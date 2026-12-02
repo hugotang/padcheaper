@@ -928,7 +928,8 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
             }
             for (unsigned g = 0; g < context.goals.count; ++g) {
                 const auto &goal = context.goals.items[g];
-                if (wave && (context.activity.firstWaveOnly || context.goals.bonusFirstWave)) continue;
+                if (wave && (context.activity.firstWaveOnly || context.goals.bonusFirstWave ||
+                    (context.goals.firstWaveHearts && goal.kind==PHOrbGoalMatch && goal.colors==32))) continue;
                 if (!(goal.colors & (1u << color))) continue;
                 const bool recoveredFour = wave && result.unmatchableRecovered && goal.kind == PHOrbGoalFour &&
                     (context.unmatchable & (1u << color)) && count == 4;

@@ -835,6 +835,7 @@ struct EightPreparationState {
     if (!PHOrbReadGoals(_goalPlan[@"goals"], &options.goals)) return NO;
     options.goals.comboFirstWave = [_goalPlan[@"enemyComboFirstWave"] boolValue];
     options.goals.bonusFirstWave = [_goalPlan[@"enemyComboBonusFirstWave"] boolValue];
+    options.goals.firstWaveHearts = [_goalPlan[@"teamTurnNeedsFirstHearts"] boolValue];
     PHOrbEvaluation evaluation{}; uint32_t damage = 0; uint8_t contacts = 0;
     return PHOrbEvaluateRoute(state->board, _route, options, evaluation, damage, contacts) &&
         evaluation.goalsMet && evaluation.hazardsSafe && contacts == _route.thornContacts;
@@ -853,13 +854,18 @@ struct EightPreparationState {
         ![PHOrbGoalsJSON(&leader.leaderGoals) isEqual:PHOrbGoalsJSON(&leader.leaderShieldGoals)];
     const BOOL recipeAddsGoals = [_goalPlan[@"teamTurnGoalLimit"] boolValue] ||
         _minimumTotalCombo > leader.leaderMinimumTotalCombo || [_goalPlan[@"teamTurnRecipeAddsGoals"] boolValue];
+    const BOOL separateAttack = leader.leaderAttackGoalsKnown && (shield || leader.leaderShieldUnavailable) &&
+        (leader.leaderShieldUnavailable || leader.leaderGoalOverflow || leader.leaderMinimumTotalCombo!=leader.leaderAttackMinimumCombo ||
+        ![[NSSet setWithArray:PHOrbGoalsJSON(&leader.leaderGoals)] isEqualToSet:[NSSet setWithArray:PHOrbGoalsJSON(&leader.leaderAttackGoals)]]);
     NSString *next = nil;
-    if ([tier isEqual:@"recipe"] && leader.leaderAttackFloorKnown && !leader.leaderAttackUnavailable &&
+    if ([tier isEqual:@"recipe"] && leader.leaderAttackFloorKnown && !leader.leaderAttackUnavailable && !leader.leaderShieldUnavailable &&
         (leader.leaderGoals.count || leader.leaderMinimumTotalCombo) && recipeAddsGoals)
         next = @"leader-attack";
-    else if (shield && (distinctAttack || ([tier isEqual:@"recipe"] && recipeAddsGoals))) next = @"shield";
+    else if (separateAttack && ![tier isEqual:@"unshielded-attack"]) next=@"unshielded-attack";
+    else if (shield && (distinctAttack || [tier isEqual:@"unshielded-attack"] || ([tier isEqual:@"recipe"] && recipeAddsGoals))) next = @"shield";
     if (!next) return NO;
     [self beginSolveWithTeamFallback:@{@"tier":next, @"status":status, @"goals":goals ?: @[],
+        @"threat":_goalPlan[@"teamTurnThreat"] ?: @{},
         @"signature":@(leader.leaderSignature)}];
     return YES;
 }
@@ -876,6 +882,7 @@ struct EightPreparationState {
         !_activeProfile[@"activity"] && _preview.multiplayer.kind==PHOrbMultiplayerNone &&
         PHBattleIsSinglePlayer(_preview.identity.entryMode,_preview.identity.multiplayer);
     _preview.assistRecovery = {};
+    _preview.enemyTurn = {};
     _preview.unmatchableRecovery = {};
     _unmatchableTrace = @{};
     if (!_auto.eight()) _preview.enemyCombo = {};
@@ -956,6 +963,20 @@ struct EightPreparationState {
             plan[@"teamTurnTier"] = failedAttack[@"tier"];
             plan[@"teamTurnAttackStatus"] = failedAttack[@"status"];
             plan[@"teamTurnAttackGoals"] = failedAttack[@"goals"];
+            if ([failedAttack[@"tier"] isEqual:@"unshielded-attack"]) {
+                const bool known=[_engine respondsToSelector:@selector(readEnemyTurnBound:frame:)] &&
+                    [_engine readEnemyTurnBound:&_preview frame:_frame] && _preview.enemyTurn.known;
+                const auto &b=_preview.enemyTurn;
+                plan[@"teamTurnThreat"]=@{@"known":@(known),@"enemies":@(b.enemies),
+                    @"damageUpper":known ? @(b.damageUpper) : (id)NSNull.null,
+                    @"pendingDamage":known ? @(b.pendingDamage) : (id)NSNull.null,
+                    @"oneHeartHealLower":@(b.oneHeartHealLower),@"hp":@(_preview.automation.hp)};
+                if (!known || !PHOrbCanTakeEnemyTurn(&_preview,true)) {
+                    plan[@"teamTurnTier"]=@"shield";
+                    plan[@"teamTurnAttackStatus"]=known ? @"lethal-bound" : @"unknown-enemy-turn";
+                    _preview.enemyTurn={};
+                }
+            } else if (failedAttack[@"threat"]) plan[@"teamTurnThreat"]=failedAttack[@"threat"];
             _goalPlan = [plan copy];
         }
         if (_preview.board.unmatchableColors &&
@@ -994,7 +1015,8 @@ struct EightPreparationState {
         _goalPlan = [plan copy];
     }
     if (!_auto.eight()) _preview.enemyCombo = {}; // Only this planning pass may provide fresh Combo evidence.
-    const bool leaderMinimum = [_goalPlan[@"teamTurnTier"] isEqual:@"shield"] || [_goalPlan[@"teamTurnTier"] isEqual:@"leader-attack"];
+    const bool leaderMinimum = [_goalPlan[@"teamTurnTier"] isEqual:@"shield"] || [_goalPlan[@"teamTurnTier"] isEqual:@"leader-attack"] ||
+        [_goalPlan[@"teamTurnTier"] isEqual:@"unshielded-attack"];
     // A saved total-Combo target belongs to the offensive recipe. A shield
     // with a Combo trigger and the current enemy counter keep their own minima.
     const NSUInteger totalCombo = MAX(leaderMinimum ? NSUInteger(0) : _minimumTotalCombo, [_goalPlan[@"teamTurnLeaderMinimumCombo"] unsignedIntegerValue]);
@@ -1088,6 +1110,7 @@ struct EightPreparationState {
         !PHOrbReadGoals(assistFishingOnly ? _goalPlan[@"assistRecoveryBaseGoals"] : _goalPlan[@"goals"], &options.goals)) {
         NSString *assist = _goalPlan[@"assistRecoveryBlocker"], *combo = _goalPlan[@"totalComboBlocker"], *enemy = _goalPlan[@"enemyCounterBlocker"];
         const BOOL shapeBlocked = [_goalPlan[@"teamTurnGoalLimit"] boolValue] || [_goalPlan[@"recoveryActive"] boolValue] ||
+            [assist isEqual:@"leader-shield-unavailable"] ||
             [assist isEqual:@"insufficient-inventory"] || [assist isEqual:@"goal-limit"] ||
             [combo isEqual:@"total-combo-limit"] || [combo isEqual:@"total-combo-goal-limit"] ||
             [enemy isEqual:@"combo-limit"] || [enemy isEqual:@"goal-limit"];
@@ -1101,6 +1124,7 @@ struct EightPreparationState {
     const double available = TimeAvailable(_live);
     options.goals.comboFirstWave = [_goalPlan[@"enemyComboFirstWave"] boolValue];
     options.goals.bonusFirstWave = [_goalPlan[@"enemyComboBonusFirstWave"] boolValue];
+    options.goals.firstWaveHearts = [_goalPlan[@"teamTurnNeedsFirstHearts"] boolValue];
     // Only the exact built-in Stage light recipe opts into this search. Fresh
     // enemy planning above retains all absorption/bonus/debit requirements.
     bool lightOnly = options.goals.count >= 1 && options.goals.count <= 2;
@@ -1207,6 +1231,7 @@ struct EightPreparationState {
         multiGoalsValid = PHOrbReadGoals(_goalPlan[@"assistRecoveryBaseGoals"], &multiBaseOptions.goals);
         multiBaseOptions.goals.comboFirstWave = options.goals.comboFirstWave;
         multiBaseOptions.goals.bonusFirstWave = options.goals.bonusFirstWave;
+        multiBaseOptions.goals.firstWaveHearts = options.goals.firstWaveHearts;
     }
     NSString *const fishingEligibility = options.fixedBoard.unmatchableRecoveryColors ? @"unmatchable-recovery-ordinary-only" :
         FishingEligibilityReason(_preview,boundFishingOnce,_auto.active());
@@ -1287,6 +1312,7 @@ struct EightPreparationState {
             if (assistCandidates.count && !PHOrbReadGoals(assistCandidates[choice][@"goals"], &trial.goals)) continue;
             trial.goals.comboFirstWave = options.goals.comboFirstWave;
             trial.goals.bonusFirstWave = options.goals.bonusFirstWave;
+            trial.goals.firstWaveHearts = options.goals.firstWaveHearts;
             if (assistCandidates.count) trial.milliseconds = unsigned(options.milliseconds - spent) / unsigned(choices - choice);
             if (!trial.milliseconds) break;
             PHOrbRoute candidate{};
@@ -1779,6 +1805,10 @@ struct EightPreparationState {
             trace[@"predictedBoard"] = BoardTrace(replay);
             trace[@"colorPhases"] = ColorPhaseTrace(replay,checkedOptions,selectedMulti ? int(route.fishCell) : -1);
             trace[@"evaluation"] = FishingEvaluationTrace(evaluation,checkedOptions.goals,selectedMulti);
+            if (session->_preview.enemyTurn.known && !PHOrbCanTakeEnemyTurn(&session->_preview,evaluation.heartMatches>0)) {
+                if ([session tryNextTeamTurnPlan:@"insufficient-release-hp" goals:PHOrbGoalsJSON(&checkedOptions.goals)]) return;
+                [session queueStop:@"這條路徑的首批回血不足以承受敵傷上限"]; return;
+            }
             trace[@"fixedConstraints"] = FixedConstraintTrace(evaluation,checkedOptions.fixedBoard,board,trace[@"evaluation"][@"scope"]);
             session->_searchTrace = [trace copy];
             session->_route = route; session->_phase = PHOrbSessionPhase::Preview; session->_previewAt = session->_now;
@@ -2010,10 +2040,11 @@ struct EightPreparationState {
                     PHOrbEvaluateWithOptions(current.board,_solveOptions,evaluation);
                 [self recordExecution:@"release-check" state:&current evaluation:valid ?
                     FishingEvaluationTrace(evaluation,_solveOptions.goals,_route.fishingExchangeCount != 0) : @{@"valid":@NO}];
-                if (!valid || !evaluation.goalsMet || !evaluation.hazardsSafe ||
+                const bool survives=!_preview.enemyTurn.known || PHOrbCanTakeEnemyTurn(&current,evaluation.heartMatches>0);
+                if (!valid || !evaluation.goalsMet || !evaluation.hazardsSafe || !survives ||
                     (_route.thornContacts && !PHOrbThornRecoverySatisfied(evaluation,_solveOptions))) {
                     NSString *failure = !valid ? @"放手前無法核對實際盤面" :
-                        !evaluation.goalsMet ? @"放手前實際盤面未達成全部目標" :
+                        !survives ? @"放手前的 HP 與實際心消無法承受敵傷上限" : !evaluation.goalsMet ? @"放手前實際盤面未達成全部目標" :
                         !evaluation.hazardsSafe ? @"放手前實際盤面未通過毒／爆彈處理條件" :
                         _solveOptions.allowThornsWithHeartMatch ? @"放手前荊棘路徑缺少首消有效心珠組" : @"放手前荊棘路徑缺少首消心四連";
                     [self queueStop:[self stageAbsorbFailure:[failure stringByAppendingString:@"；已停止並放開"]]];
