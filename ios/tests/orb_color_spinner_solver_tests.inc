@@ -57,6 +57,22 @@ static bool ColorSpinnerIndependentReplay(const PHOrbBoard &board, const PHOrbRo
     return took == route.fishing;
 }
 
+static void PairedMinimumMatchSolverTests() {
+    for (auto colors : {std::pair<unsigned,unsigned>{3,5}, {0,1}}) {
+        auto board=Board(6,5,42);
+        std::fill_n(board.types,30,uint8_t(colors.first));
+        for (unsigned i : {5u,17u,24u}) board.types[i]=uint8_t(colors.second);
+        auto options=PHOrbOptionsForQuality(PHOrbSearchQuality::Thorough);
+        options.goals=Goals(PHOrbGoalMatch,1u<<colors.first,1,3);
+        options.goals.items[options.goals.count++]={PHOrbGoalMatch,uint8_t(1u<<colors.second),1,3};
+        options.goals.bonusFirstWave=true;
+        PHOrbRoute route{}; PHOrbBoard release{}; std::atomic_bool cancel{false};
+        Check(PHOrbSolve(board,options,cancel,route)==PHOrbSolveStatus::Solved &&
+            ColorSpinnerIndependentReplay(board,route,release) && Oracle(release,true)==std::make_pair(2u,30u),
+            "the two separately required colors form two real first-wave groups from three scattered minority orbs");
+    }
+}
+
 static void CheckColorSpinnerRoute(const PHOrbBoard &board, const PHOrbSolveOptions &options,
     PHOrbSolveStatus status, const PHOrbRoute &route) {
     PHOrbBoard released{};

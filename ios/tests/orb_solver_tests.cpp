@@ -271,6 +271,7 @@ int main() {
     SearchRecoveryTests();
     ColorSolverTests();
     ColorSpinnerSolverTests();
+    PairedMinimumMatchSolverTests();
     ReportedColorSpinnerSolverTests();
     NativeRuleMatrixTests();
     RecordedThornSolverTests();

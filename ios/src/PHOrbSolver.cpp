@@ -57,6 +57,7 @@ const char *ColorRecoveryReason(const PHOrbBoard &board, const PHOrbGoalSet &goa
     const unsigned run = board.minErase ? board.minErase : 3;
     if (board.minMatch > run) return "match-rule";
     bool multipleColors = false;
+    unsigned requiredMatchColors = 0;
     for (unsigned g = 0; g < goals.count; ++g) {
         const auto &goal = goals.items[g];
         if (goal.kind == PHOrbGoalColors) multipleColors |= goal.count > 1;
@@ -65,9 +66,10 @@ const char *ColorRecoveryReason(const PHOrbBoard &board, const PHOrbGoalSet &goa
             // this colour. Larger/multiple groups keep their original search.
             if (!goal.colors || (goal.colors & ~63u) || Count(goal.colors) != 1 ||
                 goal.count != 1 || goal.length < 3 || goal.length > run) return "unsupported-goal";
+            requiredMatchColors |= goal.colors;
         } else if (goal.kind != PHOrbGoalCombo) return "unsupported-goal";
     }
-    return multipleColors ? "eligible" : "no-multicolor-goal";
+    return multipleColors || Count(requiredMatchColors) >= 2 ? "eligible" : "no-multicolor-goal";
 }
 bool ShapeGoal(unsigned kind) { return (kind >= PHOrbGoalL && kind <= PHOrbGoalFour) || kind == PHOrbGoalPureColumn; }
 // PAD 23.6.1 0x1005F7CD8 classifies T/L/cross (removed count 5) and square
@@ -88,6 +90,7 @@ struct Context {
     std::array<Cells, PHOrbTypes> spinnerStates{};
     unsigned shapeGoals = 0;
     unsigned impossibleShape = PHOrbMaxGoals;
+    unsigned colorPatternGoal = PHOrbMaxGoals;
     // Ordinary multi-colour recovery may avoid spinner cells. It never opens
     // a spinner or changes exact goals; the primary objective/beam is retained.
     bool colorRecovery = false, colorGuidance = false, thornColorGuidance = false;
@@ -242,9 +245,19 @@ Context MakeContext(const PHOrbBoard &board, const PHOrbGoalSet &goals, bool gui
         for (unsigned phase = 0; phase < context.variants; ++phase)
             context.spinnerStates[phase][i] = PHOrbSpinnerType(&board, i, phase);
     }
+    context.colorRecovery = !std::strcmp(ColorRecoveryReason(board,goals,activity,fishCell),"eligible");
+    for (unsigned g = 0; g < goals.count; ++g) {
+        if (goals.items[g].kind == PHOrbGoalColors || (context.colorRecovery && goals.items[g].kind == PHOrbGoalMatch)) {
+            context.colorPatternGoal = g;
+            break;
+        }
+    }
     for (unsigned g = 0; g < goals.count; ++g) {
         auto &out = context.patterns[g];
-        const auto kind = goals.items[g].kind;
+        auto kind = goals.items[g].kind;
+        // A conjunction of minimum runs uses the same supply-distance hints
+        // as a Colors goal. One shared pattern list covers all named colors.
+        if (kind == PHOrbGoalMatch && g == context.colorPatternGoal) kind = PHOrbGoalColors;
         if (kind == PHOrbGoalCombo || kind == PHOrbGoalMatch || kind == PHOrbGoalExact) continue;
         context.shapeGoals += ShapeGoal(kind);
         if (kind == PHOrbGoalColors || kind == PHOrbGoalFour || kind == PHOrbGoalRow || kind == PHOrbGoalColumn || kind == PHOrbGoalPureColumn) {
@@ -300,7 +313,6 @@ Context MakeContext(const PHOrbBoard &board, const PHOrbGoalSet &goals, bool gui
     for (unsigned g = 0; g < goals.count; ++g)
         for (const auto &pattern : context.patterns[g])
             context.hasStableLayouts[g] |= (pattern.stableColors & goals.items[g].colors & ~context.unmatchable) != 0;
-    context.colorRecovery = !std::strcmp(ColorRecoveryReason(board,goals,activity,fishCell),"eligible");
     for (unsigned g = 0; g < goals.count; ++g) {
         const auto &goal = goals.items[g];
         if (goal.kind == PHOrbGoalColors || (context.colorRecovery && goal.kind == PHOrbGoalMatch))
@@ -582,14 +594,12 @@ void ColorGuidance(Score &score, const std::array<Bits, PHOrbTypes> &colors, con
     const unsigned firstRequired = context.fixedColorGuidance ? context.fixedBoard.firstColors : 0;
     const unsigned matched = (score.matchedColors & ~firstRequired) |
         (score.result.firstWaveColors & firstRequired);
-    unsigned patternGoal = 0;
-    while (patternGoal < context.goals.count && context.goals.items[patternGoal].kind != PHOrbGoalColors) ++patternGoal;
-    if (patternGoal == context.goals.count) return;
+    if (context.colorPatternGoal == PHOrbMaxGoals) return;
     std::array<ColorHint, PHOrbBasicTypes> hints{};
     for (unsigned c = 0; c < PHOrbBasicTypes; ++c) if (context.wantedColors & (1u << c)) {
         if (matched & (1u << c)) score.colorProgress[c] = 4096;
         else {
-            hints[c] = RepairColor(colors[c] & ~context.dynamicSpinners, context.patterns[patternGoal], c, context, movement);
+            hints[c] = RepairColor(colors[c] & ~context.dynamicSpinners, context.patterns[context.colorPatternGoal], c, context, movement);
             score.colorProgress[c] = hints[c].value;
         }
     }
