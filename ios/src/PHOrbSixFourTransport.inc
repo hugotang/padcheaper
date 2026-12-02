@@ -49,14 +49,13 @@ public:
             const Bits low=subset&(~subset+1), next=subset+low;
             subset=next|(((next^subset)>>2)/low);
         }
-        const auto offer=[&](Bits bits, unsigned current, unsigned depth) {
-            const unsigned index=rank(bits)*_size+current;
+        const auto offer=[&](unsigned index, unsigned depth) {
             if (pending[index]!=255) return;
             pending[index]=uint8_t(depth); queue.push_back(index);
         };
         for (Bits pattern:_targets) for (unsigned current=0;current<_size;++current)
             if (!(_context.blocked&(Bits(1)<<current)) && bool(pattern&(Bits(1)<<current))==held)
-                offer(pattern&~(held ? Bits(1)<<current : 0),current,0);
+                offer(rank(pattern&~(held ? Bits(1)<<current : 0))*_size+current,0);
         for (size_t at=0;at<queue.size();++at) {
             if (!(at&1023u) && interrupted()) return false;
             const unsigned index=queue[at], current=index%_size, depth=pending[index]+1;
@@ -65,8 +64,12 @@ public:
             const Bits mask=masks[index/_size];
             for (Bits rest=_moves[current];rest;rest&=rest-1) {
                 const unsigned cell=unsigned(__builtin_ctzll(rest));
-                const Bits child=(mask&(Bits(1)<<cell)) ? mask^((Bits(1)<<current)|(Bits(1)<<cell)) : mask;
-                offer(child,cell,depth);
+                // Moving the cursor past an untracked orb keeps the same
+                // subset. Only an actual exchange needs a new subset rank.
+                unsigned base=index-current;
+                if (mask&(Bits(1)<<cell))
+                    base=rank(mask^((Bits(1)<<current)|(Bits(1)<<cell)))*_size;
+                offer(base+cell,depth);
             }
         }
         if (interrupted()) return false;

@@ -33,13 +33,14 @@ public:
                 _possible[context.spinnerStates[phase][cell]] |= Bits(1)<<cell;
             }
     }
-    void pass(unsigned index) {
+    void pass(unsigned index, const std::array<unsigned,PHOrbBasicTypes> *focusOrder=nullptr) {
         const unsigned round=index/2;
         _holeWeight=index&1 ? 0 : 150;
         _distanceWeight=index&1 ? 8 : 40;
         _hitBonus=index&1 ? 0 : 500;
         _borderWeight=round>6 ? 100+50*(round%3) : 150;
         _focus=round ? (round-1)%PHOrbBasicTypes : unsigned(PHOrbBasicTypes);
+        if (focusOrder && round) _focus=(*focusOrder)[_focus];
         for (auto &entry:_cache) entry.key=UINT64_MAX;
     }
     void color(SixFourGuideNode &node, unsigned color) {
@@ -143,6 +144,13 @@ bool SearchSixFourGuide(const PHOrbBoard &board, const PHOrbSolveOptions &option
     for (unsigned i=0;i<size;++i) if (board.types[i]<PHOrbBasicTypes && !(context.dynamicSpinners&(Bits(1)<<i))) ++inventory[board.types[i]];
     unsigned rare=0;
     for (unsigned c=1;c<PHOrbBasicTypes;++c) if (inventory[c]<inventory[rare]) rare=c;
+    // When holding a different colour, transport already ranks the scarce
+    // four by its exact distance. Focus the other colours by available supply.
+    std::array<unsigned,PHOrbBasicTypes> otherFocus{0,1,2,3,4,5};
+    std::stable_sort(otherFocus.begin(),otherFocus.end(),[&](unsigned a,unsigned b) {
+        if (a==rare || b==rare) return a!=rare && b==rare;
+        return inventory[a]<inventory[b];
+    });
     bool transportEligible=!panel && !options.diagonal && inventory[rare]==4;
     const auto &t=options.thorns;
     const bool budgetKnown=t.known && t.hp && t.hp<=t.maximumHP && t.maximumHP<=INT32_MAX && t.pendingDamage<t.hp;
@@ -178,7 +186,7 @@ bool SearchSixFourGuide(const PHOrbBoard &board, const PHOrbSolveOptions &option
         const bool held=transportPass && (transportPassIndex<cycle ||
             (transportPassIndex>=2*cycle && !(transportPassIndex&1)));
         if (transportPass && !transport.build(held,cancel,deadline)) break;
-        ++passes; ++guidePasses; guide.pass(hintPass);
+        ++passes; ++guidePasses; guide.pass(hintPass,transportPass && !held ? &otherFocus : nullptr);
         SixFourGuideNode initial;
         std::copy_n(board.types,size,initial.cells.begin());
         for (unsigned i=0;i<size;++i) {
