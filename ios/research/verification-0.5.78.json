@@ -1,0 +1,299 @@
+{
+  "version": "0.5.78-orbs",
+  "checkedOn": "2026-12-02",
+  "status": "build-verified-delivered-device-pending",
+  "commit": "c361dfe0683fdfcb1e4749c817fcaaa238593352",
+  "buildVerified": true,
+  "testSuitesExecuted": true,
+  "delivered": true,
+  "deviceVerified": false,
+  "ci": {
+    "number": 232,
+    "attempt": 1,
+    "url": "https://github.com/hugotang/padcheaper/actions/runs/46664089063",
+    "conclusion": "success",
+    "runner": "macos-15",
+    "steps": {
+      "Set up job": "success",
+      "Checkout": "success",
+      "Show iOS SDK toolchain": "success",
+      "Validate target and run protocol tests": "success",
+      "Compile arm64 iPhoneOS dylib": "success",
+      "Record selected UI coverage": "success",
+      "Preserve Coral search acceptance results": "success",
+      "Verify editor save and mobile interactions": "skipped",
+      "Upload editor browser diagnostics": "skipped",
+      "Inspect Mach-O and signature": "success",
+      "Upload dylib and installation notes": "success",
+      "Verify floating GUI in iOS Simulator": "skipped",
+      "Upload GUI probe diagnostics": "skipped",
+      "Build summary": "success",
+      "Post Checkout": "success",
+      "Complete job": "success"
+    },
+    "logSHA256": "6eb89e784e3584ef5a42c383a52b86ab2760ba3bd0ac6304313821145aecce17"
+  },
+  "verifiedArtifacts": [
+    {
+      "name": "PADCheaper-iOS-arm64-232",
+      "id": 15499991010,
+      "createdAt": "2026-12-01T14:37:35Z",
+      "attempt": 1,
+      "archiveSHA256": "44911b86419064db2f5d4447778985d53af6dcedad14e80ea81cc5e7b28029dd",
+      "files": 372
+    },
+    {
+      "name": "PADCheaper-Coral-acceptance-232",
+      "id": 15500386014,
+      "createdAt": "2026-12-01T14:37:32Z",
+      "attempt": 1,
+      "archiveSHA256": "799249129b0e714d198770beb4c6f7dd9543ab7fa42d626fbbd76423522eccf8",
+      "files": 4
+    }
+  ],
+  "artifact": {
+    "path": "E:\\padcheaper\\build\\verify-0.5.78\\ci232\\artifact",
+    "sha256": "cab3fe872fec5c0339ff114aadd8e3d65434244d8cb4f802616578e0086fb993",
+    "sizeBytes": 12726112,
+    "architecture": "arm64",
+    "platform": "iPhoneOS",
+    "minimumIOS": "15.0",
+    "signatureVerifiedByCI": true,
+    "embeddedVersionVerified": true
+  },
+  "uiCoverage": {
+    "selected": "none",
+    "stageControls": "skipped",
+    "fullGUIMatrix": "skipped",
+    "editorBrowser": "skipped",
+    "intentionallySkippedSteps": [
+      "Upload GUI probe diagnostics",
+      "Upload editor browser diagnostics",
+      "Verify editor save and mobile interactions",
+      "Verify floating GUI in iOS Simulator"
+    ]
+  },
+  "testMarkers": [
+    "stage session: 0 failures",
+    "stage native: 0 failures",
+    "Orb rules tests: passed",
+    "Orb profiles tests: passed",
+    "Orb solver/model tests: passed",
+    "Private shape guidance tests: passed",
+    "Sanitized solve tests: 0 failures",
+    "Orb native tests: passed",
+    "Orb session tests: passed",
+    "Orb planning tests: passed",
+    "Common team-turn and low-HP Session integration: passed",
+    "Native battle provider tests: passed",
+    "Battle session tests: passed",
+    "Bundle identity and configuration tests: passed",
+    "Assist recovery independent replay:"
+  ],
+  "coralOracles": {
+    "B4": {
+      "floor": 4,
+      "routes": 24,
+      "phases": 144,
+      "passed": true,
+      "scope": "legal paths and exact first-removal groups; no damage or native timing",
+      "sha256": "9415794362f6b26c85cffe4063bd55f715874873027e85b3ed59ca293386482c"
+    },
+    "B5": {
+      "floor": 5,
+      "routes": 24,
+      "phases": 144,
+      "passed": true,
+      "scope": "legal paths and exact first-removal groups; no damage or native timing",
+      "sha256": "34f9f14ce723c881f0f6c547c0b27d9644f6db1eaf546b1bf9657b4f606fc87d"
+    }
+  },
+  "b15": {
+    "focus": 5,
+    "status": 0,
+    "goals": 6,
+    "total": 6,
+    "solved": true,
+    "steps": 44,
+    "elapsedMS": 2000,
+    "budgetMS": 2000,
+    "independentPhases": 6,
+    "deviceVerified": false
+  },
+  "assistRecoveryAcceptance": {
+    "passed": true,
+    "routes": 2,
+    "phases": 6,
+    "scope": "captured ordinary paths, first-removal fire/water/recovery L, injured heart four and hazards; device unverified",
+    "results": [
+      {
+        "injured": false,
+        "budgetMS": 800,
+        "elapsedMS": 276,
+        "status": 0,
+        "replayed": true,
+        "goalsMet": true,
+        "hazardsSafe": true,
+        "firstColors": 35,
+        "heartFours": 0,
+        "path": [
+          21,
+          15,
+          22,
+          27,
+          20,
+          19,
+          24,
+          18,
+          13,
+          8,
+          3,
+          4,
+          9,
+          2,
+          7,
+          14
+        ]
+      },
+      {
+        "injured": true,
+        "budgetMS": 800,
+        "elapsedMS": 321,
+        "status": 0,
+        "replayed": true,
+        "goalsMet": true,
+        "hazardsSafe": true,
+        "firstColors": 35,
+        "heartFours": 1,
+        "path": [
+          8,
+          3,
+          9,
+          15,
+          22,
+          27,
+          20,
+          13,
+          19,
+          12,
+          7,
+          13,
+          18
+        ]
+      }
+    ]
+  },
+  "earlierFailedCI": [
+    {
+      "number": 230,
+      "attempt": 1,
+      "headSha": "5cc963bf172ba7e89cc73acd6222f48c926dc46e",
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46656975518",
+      "conclusion": "failure"
+    },
+    {
+      "number": 231,
+      "attempt": 1,
+      "headSha": "fe2fc3a7c9a91b6ad1bfcc2d77b6bcd157b2c412",
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46658764015",
+      "conclusion": "failure"
+    }
+  ],
+  "earlierCancelledCI": [
+    {
+      "attempt": 1,
+      "conclusion": "cancelled",
+      "event": "workflow_dispatch",
+      "headSha": "5cc963bf172ba7e89cc73acd6222f48c926dc46e",
+      "jobs": [
+        {
+          "completedAt": "2026-12-01T13:29:56Z",
+          "conclusion": "cancelled",
+          "databaseId": 142667148006,
+          "name": "build",
+          "startedAt": "2026-12-01T13:15:53Z",
+          "status": "completed",
+          "steps": [],
+          "url": "https://github.com/hugotang/padcheaper/actions/runs/46654487659/job/142667148006"
+        },
+        {
+          "completedAt": "2026-12-01T13:15:53Z",
+          "conclusion": "skipped",
+          "databaseId": 142667150750,
+          "name": "solver",
+          "startedAt": "2026-12-01T13:15:53Z",
+          "status": "completed",
+          "steps": [],
+          "url": "https://github.com/hugotang/padcheaper/actions/runs/46654487659/job/142667150750"
+        }
+      ],
+      "number": 229,
+      "status": "completed",
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/46654487659"
+    }
+  ],
+  "localTests": {
+    "releaseMetadata": 7,
+    "packageCoverage": 3,
+    "portableSource": "5cc963bf172ba7e89cc73acd6222f48c926dc46e",
+    "portableSolverUnchanged": true,
+    "portableSolver": "passed on MinGW; ASan/UBSan only on CI",
+    "b15": {
+      "focus": 5,
+      "status": 0,
+      "goals": 6,
+      "total": 6,
+      "solved": true,
+      "steps": 44,
+      "elapsedMS": 2000,
+      "budgetMS": 2000,
+      "independentPhases": 6,
+      "deviceVerified": false
+    },
+    "assistRecovery": {
+      "passed": true,
+      "routes": 2,
+      "phases": 6,
+      "scope": "captured ordinary paths, first-removal fire/water/recovery L, injured heart four and hazards; device unverified"
+    }
+  },
+  "buildFindings": [
+    {
+      "type": "runner-queue",
+      "priorRun": "https://github.com/hugotang/padcheaper/actions/runs/46654487659",
+      "descriptionZH": "macos-26 的 CI #229 排隊超過13分鐘仍無 runner，確認尚未執行後取消；同一來源另手動派送 macos-15，保留完整非 UI／sanitizer／iPhoneOS 範圍。"
+    },
+    {
+      "type": "test-compile",
+      "run": "https://github.com/hugotang/padcheaper/actions/runs/46656975518",
+      "commit": "5cc963bf172ba7e89cc73acd6222f48c926dc46e",
+      "descriptionZH": "CI #230 的 solver／ASan／UBSan／原生來源通過，B15為6/6、44步／2000ms；新增 Session 測試四個 mutableCopy 的 auto 被 Clang -Wauto-var-id 擋下。改為明確 NSMutableDictionary *，保留警告門檻及所有案例，修正提交另跑完整範圍。"
+    },
+    {
+      "type": "recovery-integration",
+      "run": "https://github.com/hugotang/padcheaper/actions/runs/46658764015",
+      "commit": "fe2fc3a7c9a91b6ad1bfcc2d77b6bcd157b2c412",
+      "descriptionZH": "CI #231 揭露既有低血回血三個斷言失敗：共用臨時心三混入可編輯 baseGoals，明訂心四亦保留冗餘心三。修正保留原配方、只在組數與長度完全覆蓋時合併，較強多組／較長要求保留；舊斷言不變並補planner組合案例。planner與低血Session移前及早檢查，所有原有套件保留。"
+    }
+  ],
+  "pendingVerification": [
+    "Device native latent41 clear timing, current providers, leader multiplier/shield and stable post-release zero",
+    "Device actual healing, unsupported leader conditions and input/read latency",
+    "Actual attachment B6 route requires a fresh current full board and effective latent providers",
+    "Full damage/enemy model, short-term skill scheduling, separate speed mode and prebattle capability overview remain future work"
+  ],
+  "limitations": [
+    "Synthetic native memory/Session and desktop solver do not establish phone gameplay or survival.",
+    "Numeric healing is a supported first-wave baseline only; unknown reductions disable it; no hazard budget credit.",
+    "General unmatchable recovery excludes special/damaging orbs, fishing, first-wave bonus proof and simultaneous assist/unmatchable latent recovery.",
+    "Seven improvement directions are partially implemented as documented in release-0.5.78.md; not all seven are complete."
+  ],
+  "delivery": {
+    "directory": "E:\\ipa\\PADCheaper-0.5.78-orbs",
+    "zip": "E:\\ipa\\PADCheaper-0.5.78-orbs.zip",
+    "zipSHA256": "e249dc0cd9138b526d27b80d0eaf8ae28b188353f80627b9fd08adbfec0027b7",
+    "packageFileHashesVerified": 401,
+    "zipEntriesVerified": 402,
+    "relativeLinksChecked": 24
+  }
+}

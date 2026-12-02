@@ -1,5 +1,13 @@
 # 分批開發與待驗證清單
 
+## 2026-12-02 0.5.78 共用隊伍規劃、不可消與回血已交付
+
+- 手動 CI #232 第 1 次執行在 `c361dfe0683fdfcb1e4749c817fcaaa238593352` 通過原生、Battle、OrbSession、Stage、Profiles、planner 與 solver 的完整非 UI 回歸，亦通過 ASan／UBSan、iPhoneOS arm64 編譯與簽章。此批選用 `ui_tests=none`，略過瀏覽器與模擬器 UI。[CI #232](https://github.com/hugotang/padcheaper/actions/runs/46664089063) · [驗證收據](../research/verification-0.5.78.json)
+- 本輪執行了技能充能不足、剩餘禁消回合變動、解除後盤內連鎖、首批回血估值及低血目標合併等案例。CI #231 揭露的低血回歸已修正，儲存配方與當回合的臨時回血目標可分別讀回。先前 CI #229–231 的排隊與失敗紀錄見下方 12 月 1 日的開發紀錄。
+- Windows 與 macOS 都在 2000 ms 內找出 Coral B15 原盤的 **6/6、44 步**解，且六個轉轉相位皆通過獨立回放。B4、B5 各通過 24 條路線、144 個相位的回放，武裝 L 的滿血與受傷盤也已重播。
+- 已核對兩份 GitHub artifact 的來源提交、建立時間與 ZIP 雜湊。`E:\ipa\PADCheaper-0.5.78-orbs` 及同名 ZIP 通過 401 個檔案雜湊、402 個 ZIP 項目與 CRC，以及 24 個操作文件連結檢查。安裝及交付狀態見套件內的 `START-HERE-0.5.78.md` 與 `verification.json`。
+- 手機仍待驗證實際解除、隊長倍率與減傷、回血量及持珠耗時。附件 B6 缺少該回合的完整盤面與有效潛覺資料，待取得新紀錄才能重播。七點改善的本版範圍與後續項目見 [版本說明](release-0.5.78.md)。
+
 ## 2026-12-01 0.5.78：共用隊伍規劃與回血，已授權編譯測試
 
 - [CI #231](https://github.com/hugotang/padcheaper/actions/runs/46658764015) attempt 1（`fe2fc3a7c9a91b6ad1bfcc2d77b6bcd157b2c412`）新增共用 Session 案例已執行，既有低血回血的三個斷言失敗：共用追加的心三被當成可編輯基礎配方，明訂心四也保留了冗餘的心三在首項。修正來源讓 `baseGoals` 保留原配方、求路仍使用完整臨時目標；心四只在完全覆蓋組數／長度時合併普通心連，較多組或較長要求保留。保留既有斷言，另補 planner 組合案例；該輪未建置 dylib，失敗證據已保存，修正提交重跑。
