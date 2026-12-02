@@ -1113,7 +1113,7 @@ static NSDictionary *PHRuntimeSnapshot(void) {
         orbs[@"leaderContext"], orbs[@"liveLeaderPlan"]];
     diagnostics = [diagnostics stringByAppendingFormat:@"\nOrb captured search: %@ / current read valid %@; history records are retained after stopping",
         orbs[@"searchTraceRelation"], orbs[@"liveReadValid"]];
-    for (NSString *key in @[@"searchTrace", @"lastFailedSearch", @"lastFishingSuccess", @"lastAssistRecoverySuccess",
+    for (NSString *key in @[@"searchTrace", @"lastFailedSearch", @"lastFishingSuccess", @"lastAssistRecoverySuccess", @"lastUnmatchableRecoverySuccess",
         @"executionHistory", @"opening", @"battleObservation"]) {
         id trace = orbs[key];
         NSData *data = trace ? [NSJSONSerialization dataWithJSONObject:trace options:NSJSONWritingSortedKeys error:NULL] : nil;

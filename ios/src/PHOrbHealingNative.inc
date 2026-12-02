@@ -66,7 +66,8 @@ struct HealingLeaderReader {
             case 271: case 285: if (p[5]) return false; break;
             case 178: case 162: case 197: case 109: case 219: case 200:
             case 182: case 192: case 194: case 199: case 170: case 171:
-            case 201: case 206: case 220: case 221: case 209: break;
+            case 201: case 206: case 220: case 221: case 209:
+            case 66: case 169: case 223: break; // No RCV multiplier on these Combo thresholds.
             default: return false;
         }
         if (attrs>31 || kinds>65535 || percent>100000) return false;

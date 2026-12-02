@@ -1,4 +1,28 @@
 static void EnemyComboSolverTests() {
+    for (unsigned index = 0; index < 3; ++index) {
+        PHOrbComboBonusState bonus{}; bonus.valid = true; bonus.count = 1; bonus.attackColors = 31;
+        bonus.effects[0] = PHOrbComboEffect{1u << (10+index),5,PHOrbComboAwakenings,0,1,{}};
+        bonus.rainbowOwnerColors[index] = 16;
+        auto goals = Goals(PHOrbGoalColors,31,3+index);
+        Check(PHOrbGuaranteedComboBonuses(&bonus,&goals,6,5,nullptr) == (index == 2 ? 5u : 0u),
+            "a rainbow bonus requires a guaranteed attack from an effective holder");
+        goals.items[goals.count++] = {PHOrbGoalMatch,16,1,3};
+        Check(PHOrbGuaranteedComboBonuses(&bonus,&goals,6,5,nullptr) == 5,
+            "the rainbow threshold and a separate holder-color goal together prove the bonus");
+        bonus.rainbowOwnerColors[index] = 0;
+        Check(!PHOrbGuaranteedComboBonuses(&bonus,&goals,6,5,nullptr),"matching all colors cannot supply a missing awakening");
+    }
+    for (unsigned c = 0; c < 5; ++c) {
+        PHOrbComboBonusState bonus{}; bonus.valid = true; bonus.count = 1; bonus.attackColors = 31;
+        bonus.effects[0] = PHOrbComboEffect{73+c,5,PHOrbComboAwakening,0,1,{}};
+        bonus.colorComboColors = uint8_t(1u << c);
+        auto goals = Goals(PHOrbGoalMatch,1u << c,2,3);
+        Check(PHOrbGuaranteedComboBonuses(&bonus,&goals,6,5,nullptr) == 5,"two distinct groups activate their elemental combo provider");
+        goals.items[0].count = 1; goals.items[0].length = 6;
+        Check(!PHOrbGuaranteedComboBonuses(&bonus,&goals,6,5,nullptr),"one connected six is only one elemental group");
+        goals = Goals(PHOrbGoalMatch,1u << c,2,3); bonus.attackColors &= uint8_t(~(1u << c));
+        Check(!PHOrbGuaranteedComboBonuses(&bonus,&goals,6,5,nullptr),"the matched color needs a live attacker");
+    }
     for (unsigned pair = 0; pair < 3; ++pair) {
         const unsigned colors[] = {3,6,5};
         PHOrbComboBonusState bonus{}; bonus.valid = true; bonus.count = 2;

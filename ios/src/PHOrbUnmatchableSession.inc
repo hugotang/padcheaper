@@ -138,6 +138,7 @@
     if (context) {
         NSMutableDictionary *record=[last mutableCopy]; record[@"unmatchableRecovery"]=_unmatchableTrace;
         _executionHistory[_executionHistory.count-1]=[record copy];
+        if (clear) _lastUnmatchableRecoverySuccess = _executionHistory.lastObject;
     }
     if (!clear) { [self queueStop:@"轉珠後尚未確認不可消已解除，可能殘留或再次施加；已停止"]; return NO; }
     return YES;

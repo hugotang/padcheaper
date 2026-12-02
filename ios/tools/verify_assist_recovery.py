@@ -6,6 +6,11 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 PREFIX = 'Assist recovery acceptance: '
+B5_PREFIX = 'Magnard B5 recovery search: '
+L_SHAPES = [{(0, 0), (0, 1), (0, 2), (1, 2), (2, 2)},
+            {(2, 0), (2, 1), (0, 2), (1, 2), (2, 2)},
+            {(0, 0), (1, 0), (2, 0), (0, 1), (0, 2)},
+            {(0, 0), (1, 0), (2, 0), (2, 1), (2, 2)}]
 
 
 def groups(cells, width, height):
@@ -31,16 +36,49 @@ def groups(cells, width, height):
     return result
 
 
+def is_l(group, width):
+    x = min(i % width for i in group)
+    y = min(i // width for i in group)
+    return {(i % width - x, i // width - y) for i in group} in L_SHAPES
+
+
+def verify_b5(log):
+    rows = [json.loads(line.split(B5_PREFIX, 1)[1]) for line in log.splitlines() if B5_PREFIX in line]
+    assert len(rows) == 2 and {r['missingHP'] for r in rows} == {115533, 33885}
+    results = []
+    for r in rows:
+        assert r['replayed'] and r['budgetMS'] == 800
+        board = [1,5,0,1,1,1, 1,1,5,5,5,0, 1,1,0,1,0,1, 1,5,0,0,5,0, 5,1,1,1,0,1]
+        path = r['path']
+        assert 2 <= len(path) <= 49 and all(0 < i < 29 for i in path)
+        for a, b in zip(path, path[1:]):
+            assert max(abs(a % 6 - b % 6), abs(a // 6 - b // 6)) == 1
+            board[a], board[b] = board[b], board[a]
+        phases = []
+        for spinner in (1, 4, 5):
+            board[0] = board[29] = spinner
+            first = groups(board, 6, 5)
+            assert any(c == 0 for c, _ in first) and any(c == 1 and is_l(g, 6) for c, g in first)
+            hearts = [len(g) for c, g in first if c == 5]
+            assert 4 in hearts
+            base = sum((12048.1875 if n == 4 else 6381) * (1 + .25 * (n - 3)) for n in hearts)
+            healing = min(r['missingHP'], int(base * (1 + .25 * (len(first) - 1))))
+            phases.append(dict(spinner=spinner, combos=len(first), healing=healing,
+                               waterFour=any(c == 1 and len(g) == 4 for c, g in first)))
+        assert min(p['combos'] for p in phases) == r['firstWaveCombos']
+        assert min(p['healing'] for p in phases) == r['healing'] >= 33885
+        assert all(p['waterFour'] for p in phases) == r['waterFour']
+        assert r['waterFour'] or r['healing'] > 33885
+        results.append(dict(**r, phases=phases))
+    return results
+
+
 def verify(log):
     rows = [json.loads(line.split(PREFIX, 1)[1]) for line in log.splitlines() if PREFIX in line]
     assert len(rows) == 2 and {r['injured'] for r in rows} == {False, True}
     board = json.loads((ROOT / 'ios/research/assist-recovery-turn-20261201.json').read_text(encoding='utf-8'))['reportedTurn']['board']
     width, height = board['width'], board['height']
     assert (width, height) == (6, 5) and board['spinnerColors'] == 50
-    shapes = [{(0, 0), (0, 1), (0, 2), (1, 2), (2, 2)},
-              {(2, 0), (2, 1), (0, 2), (1, 2), (2, 2)},
-              {(0, 0), (1, 0), (2, 0), (0, 1), (0, 2)},
-              {(0, 0), (1, 0), (2, 0), (2, 1), (2, 2)}]
     phases = 0
     for row in rows:
         assert row['status'] == 0 and row['replayed'] and row['goalsMet'] and row['hazardsSafe']
@@ -65,17 +103,7 @@ def verify(log):
                              (len({i % width for i in g}) == 1 or len({i // width for i in g}) == 1)
                              for color, g in first)
             assert not row['injured'] or heart_four
-            found_l = False
-            for color, g in first:
-                if color not in (1, 3) or len(g) != 5:
-                    continue
-                x, y = min(i % width for i in g), min(i // width for i in g)
-                shape = {(i % width - x, i // width - y) for i in g}
-                if shape in shapes:
-                    found_l = True
-                    # Native exact shapes use the complete marked group;
-                    # an unmarked neighbouring orb is not part of that group.
-            assert found_l
+            assert any(color in (1, 3) and is_l(g, width) for color, g in first)
             current = first
             while current:
                 assert heart_four or not any(color in (7, 8) for color, _ in current)
@@ -94,4 +122,6 @@ def verify(log):
 
 
 if __name__ == '__main__':
-    print('Assist recovery independent replay: ' + json.dumps(verify(Path(sys.argv[1]).read_text(encoding='utf-8'))))
+    log = Path(sys.argv[1]).read_text(encoding='utf-8')
+    print('Assist recovery independent replay: ' + json.dumps(verify(log)))
+    print('Magnard B5 independent replay: ' + json.dumps(verify_b5(log)))

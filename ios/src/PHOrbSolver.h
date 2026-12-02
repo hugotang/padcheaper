@@ -1,6 +1,7 @@
 #pragma once
 #include "PHOrbModel.h"
 #include <atomic>
+#include <tuple>
 
 struct PHOrbActivityObjective {
     bool firstWaveOnly = false;
@@ -37,8 +38,15 @@ struct PHOrbFixedBoardPolicy {
 
 struct PHOrbAttackObjective {
     uint8_t four[5]{}, column[5]{}; // Effective provider weights, not damage.
-    bool minimal = false; // Recovery turn: satisfy requirements and shorten.
+    bool minimal = false; // Recovery turn: shorten after healing and effective attack shapes tie.
 };
+
+// Compare only fully replayed routes that satisfy the same turn's requirements.
+// Recovery L allocations may express those requirements with different goal lists.
+inline auto PHOrbTeamTurnQuality(const PHOrbEvaluation &value, uint32_t thornDamage) {
+    return std::make_tuple(-int64_t(thornDamage), -int(value.poisonErased), -int(value.mortalPoisonErased),
+        value.healingProgress, value.attackShapeValue);
+}
 
 struct PHOrbSolveOptions {
     unsigned steps = 32;

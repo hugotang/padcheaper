@@ -3,6 +3,7 @@
 static void AssistRecoveryTurnPlanningTests(void) {
     PHOrbSnapshot state = RecoverySizedBoard(6,5,0);
     SetMagnardAssistLayout(&state.board); SetMagnardAssistProof(&state.assistRecovery);
+    state.assistRecovery.attackAwakeningsKnown = true; // Model a complete provider read for reduction.
     state.automation.hp = state.automation.maximumHP = 462134;
     NSArray *saved = @[Goal(@"column",2,1,0),Goal(@"four",1,1,0),Goal(@"four",32,1,0)];
     NSDictionary *base = RecoveryBase(saved);
@@ -31,7 +32,7 @@ static void AssistRecoveryTurnPlanningTests(void) {
     Check([reduced[@"goals"] containsObject:Goal(@"match",32,1,3)] &&
         ![reduced[@"goals"] containsObject:Goal(@"four",32,1,0)],
         "known absence of effective heart-four awakening requests ordinary healing");
-    for (unsigned fault = 0; fault < 8; ++fault) {
+    for (unsigned fault = 0; fault < 9; ++fault) {
         PHOrbSnapshot bad = state;
         if (fault == 0) bad.assistRecovery.leaderSignature = 0;
         if (fault == 1) bad.assistRecovery.leaderGoalsKnown = false;
@@ -41,8 +42,14 @@ static void AssistRecoveryTurnPlanningTests(void) {
         if (fault == 5) bad.multiplayer.kind = PHOrbMultiplayerThreeSolo;
         if (fault == 6) bad.board.minErase = 4;
         if (fault == 7) bad.assistRecovery.dungeonFlags = 8;
-        Check([PHOrbPlanForAssistRecoveryTurn(base,&bad)[@"goals"] isEqual:saved],
-            "unknown leader/healing/HP, clear state and incompatible modes retain every original goal");
+        if (fault == 8) bad.assistRecovery.attackAwakeningsKnown = false;
+        NSDictionary *retained = PHOrbPlanForAssistRecoveryTurn(base,&bad);
+        if (fault == 2 || fault == 3 || fault == 8) {
+            Check(![retained[@"assistRecoveryLeaderReduced"] boolValue] &&
+                [retained[@"goals"] isEqual:[saved arrayByAddingObjectsFromArray:@[Goal(@"match",1,1,3),Goal(@"match",2,1,3)]]],
+                "known fire and water clauses are added without relaxing saved goals on an incomplete HP or awakening read");
+        } else Check([retained[@"goals"] isEqual:saved],
+            "unknown leaders, a clear effect and incompatible modes keep the original goals");
     }
     NSArray *extra = [saved arrayByAddingObject:Goal(@"square",1,1,0)];
     reduced = PHOrbPlanForAssistRecoveryTurn(RecoveryBase(extra),&state);

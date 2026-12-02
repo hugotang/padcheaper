@@ -80,18 +80,29 @@ static void UnmatchableSolverTests() {
     general.unmatchableColors=50;
     PHOrbSolveOptions common; common.fixedBoard.unmatchableRecoveryColors=1;
     common.fixedBoard.generalUnmatchableRecovery=true;
+    common.attack.minimal=true; common.attack.four[0]=2; common.attack.four[1]=7;
     common.goals=Goals(PHOrbGoalMatch,1,1,3);
     common.goals.items[common.goals.count++]={PHOrbGoalMatch,2,1,3};
     common.goals.items[common.goals.count++]={PHOrbGoalFour,32,1,0};
     common.goals.items[common.goals.count++]={PHOrbGoalFour,1,1,0};
     Check(PHOrbEvaluateWithOptions(general,common,value) && value.unmatchableRecovered && value.goalsMet &&
         value.recoveredColors==50 && !(value.firstWaveColors&50) && !value.heartFours && !value.heartMatches &&
-        value.recoveryHeartFours==1,"one eligible first fire four clears every blocked color before actual existing-orb cascades");
+        value.recoveryHeartFours==1 && value.attackFourColors==3 && value.attackShapeValue==9 &&
+        !(value.firstWaveFourColors&2) && !value.healingProgress,
+        "the first fire four clears the effect and only the later observed-model water four earns its attack weight");
     auto noWater=general; noWater.types[1]=2; noWater.types[2]=3;
-    Check(PHOrbEvaluateWithOptions(noWater,common,value) && value.unmatchableRecovered && !value.goalsMet,
+    Check(PHOrbEvaluateWithOptions(noWater,common,value) && value.unmatchableRecovered && !value.goalsMet && !(value.attackFourColors&2),
         "fire recovery alone does not certify the paired leader without a later water match");
     auto wrong=common; wrong.fixedBoard.unmatchableRecoveryColors=2;
     Check(!PHOrbEvaluateWithOptions(general,wrong,value),"a currently blocked provider color cannot clear itself");
+    common.healing={1000,1500,5000};
+    Check(PHOrbEvaluateWithOptions(general,common,value) && !value.healingTarget && !value.healingEstimate,
+        "post-clear hearts receive no first-removal healing credit even with known coefficients");
+    auto availableHearts=general; availableHearts.unmatchableColors=18;
+    Check(PHOrbEvaluateWithOptions(availableHearts,common,value) && value.goalsMet && value.heartFours &&
+        !value.recoveryHeartFours && value.healingTarget==5000 &&
+        value.healingProgress==PHOrbHealingEstimate(PHOrbHeartGroupEstimate(common.healing,4),value.firstWaveCombos),
+        "ordinary first-wave hearts remain useful during latent recovery when only water and dark are blocked");
     common.goals.bonusFirstWave=true;
     Check(!PHOrbEvaluateWithOptions(general,common,value),"unimplemented first-wave bonus recovery combinations remain unavailable");
 }

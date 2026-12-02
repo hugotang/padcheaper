@@ -96,33 +96,16 @@ bool CollectComboBonus(const PHOrbSnapshot &state, uint32_t key1, uint32_t key2,
     // unknown provider contributes nothing; it cannot make a shape activate.
     const bool awakenings = !PHBattleDungeonDisables(&dungeon, PHBattleDungeonAwakeningsDisabled) &&
         !(state.automation.playerEffects & PHOrbPlayerAwokenBind);
-    const unsigned ids[] = {27,48,60,78,126,149,150,151,152,153,133,134,135};
     // Assist recovery also checks leaders whose awakening trigger grants ATK
     // or a shield without Combo. Its caller requests the same proven providers.
     unsigned needed = additionalProviders;
     for (unsigned i = 0; i < out.count; ++i) {
         const auto &e = out.effects[i];
         if (!e.combos) continue;
-        if (e.kind == PHOrbComboAwakenings) {
-            needed |= e.condition & 31u;
-            needed |= ((e.condition >> 22) & 7u) << 10;
-        }
-        if (e.kind == PHOrbComboColumns) needed |= (e.condition & 31u) << 5;
-        if (e.kind == PHOrbComboAwakening)
-            for (unsigned k = 0; k < 13; ++k) if (e.condition == ids[k]) needed |= 1u << k;
+        if (e.kind == PHOrbComboAwakenings) needed |= e.condition & ((1u << 25) - 1);
+        if (e.kind == PHOrbComboColumns) needed |= (e.condition & 31u) << 25;
+        if (e.kind == PHOrbComboAwakening) needed |= ComboProviderBit(e.condition);
     }
-    unsigned (*weights[])(unsigned) = {
-        +[](unsigned a){return unsigned(a == 27 || a == 96);},
-        +[](unsigned a){return unsigned(a == 48 || a == 109);},
-        +[](unsigned a){return unsigned(a == 60 || a == 108);},
-        +[](unsigned a){return unsigned(a == 78 || a == 110);},
-        +[](unsigned a){return unsigned(a == 126);},
-        +[](unsigned a){return unsigned(a == 149);}, +[](unsigned a){return unsigned(a == 150);},
-        +[](unsigned a){return unsigned(a == 151);}, +[](unsigned a){return unsigned(a == 152);},
-        +[](unsigned a){return unsigned(a == 153);},
-        +[](unsigned a){return unsigned(a == 133);}, +[](unsigned a){return unsigned(a == 134);},
-        +[](unsigned a){return unsigned(a == 135);}
-    };
     for (unsigned slot = 0; slot < 6; ++slot) {
         const auto &m = state.automation.members[slot];
         const uintptr_t address = impl + PHBattleMemberOffset + slot * PHBattleMemberStride;
@@ -133,20 +116,22 @@ bool CollectComboBonus(const PHOrbSnapshot &state, uint32_t key1, uint32_t key2,
             !PHReadPointer(address + PHBattleCardParamOffset,&actual) || actual != parameter ||
             !ObservationAttributes(address,parameter,colors)) continue;
         out.attackColors |= colors;
-        if (!awakenings) continue;
+        if (!awakenings || !needed) continue;
         if (capturedProfiles) {
             if (!(profilesKnown & (1u << slot))) continue;
             profile = capturedProfiles[slot];
         } else if (!PHReadPointer(address + PHOrbObservationProfileOffset,&profile)) continue;
-        for (unsigned k = 0; k < 13; ++k) {
-            if (!(needed & (1u << k))) continue;
-            unsigned count = 0;
-            if (!ObservationAwakenings(address,parameter,profile,tables,m,key1,key2,count,weights[k]) || !count) continue;
-            if (k < 5) out.awakeningColors[k] |= colors;
-            else if (k < 10) {
-                if (colors & (1u << (ids[k] - 149))) out.columnColors |= uint8_t(1u << (ids[k] - 149));
-            } else out.pairedAwakenings |= uint8_t(1u << (k - 10));
-        }
+        unsigned count = 0, present = 0;
+        if (!ObservationAwakenings(address,parameter,profile,tables,m,key1,key2,count,ObservationLWeight,
+            nullptr,nullptr,nullptr,&present)) continue;
+        present &= needed;
+        for (unsigned k = 0; k < 5; ++k)
+            if (present & (1u << k)) out.awakeningColors[k] |= colors;
+        for (unsigned k = 0; k < 3; ++k)
+            if (present & (1u << (10 + k))) out.rainbowOwnerColors[k] |= colors;
+        out.colorComboColors |= uint8_t((present >> 15) & 31u);
+        out.pairedAwakenings |= uint8_t((present >> 22) & 7u);
+        out.columnColors |= uint8_t((present >> 25) & colors);
     }
     // Dynamic leader grants can add providers; omitted until their recipient
     // predicates are modelled. They never remove the above proven providers.

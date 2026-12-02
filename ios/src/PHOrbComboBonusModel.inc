@@ -24,7 +24,7 @@ static unsigned ComboGoalGroups(const PHOrbGoalSet *goals, unsigned colors, unsi
     return result;
 }
 static unsigned ComboGoalColors(const PHOrbGoalSet *goals, unsigned colors, unsigned w, unsigned h) {
-    unsigned fixed = 0, lower = 0;
+    unsigned fixed = 0, lower = ComboGoalGroups(goals,colors,3,UINT8_MAX,w,h) ? 1u : 0u;
     for (unsigned c = 0; c < 6; ++c)
         if ((colors & (1u << c)) && ComboGoalGroups(goals,1u << c,3,UINT8_MAX,w,h)) fixed |= 1u << c;
     for (unsigned i = 0; i < goals->count; ++i) {
@@ -42,6 +42,14 @@ static bool ComboAwakeningGoal(const PHOrbComboBonusState *s, const PHOrbGoalSet
     const unsigned kinds[] = {PHOrbGoalFour,PHOrbGoalSquare,PHOrbGoalL,PHOrbGoalCross,PHOrbGoalT};
     for (unsigned i = 0; i < 5; ++i) if (awakening == ids[i])
         return ComboGoalGroups(g,s->awakeningColors[i],3,kinds[i],w,h) > 0;
+    if (awakening >= 79 && awakening <= 81) {
+        const unsigned owners = s->rainbowOwnerColors[awakening - 79] & s->attackColors;
+        return ComboGoalColors(g,s->attackColors,w,h) >= awakening - 76 && ComboGoalColors(g,owners,w,h) >= 1;
+    }
+    if (awakening >= 73 && awakening <= 77) {
+        const unsigned color = 1u << (awakening - 73);
+        return (s->colorComboColors & s->attackColors & color) && ComboGoalGroups(g,color,3,UINT8_MAX,w,h) >= 2;
+    }
     if (awakening >= 149 && awakening <= 153)
         return (s->columnColors & (1u << (awakening - 149))) &&
             ComboGoalGroups(g,1u << (awakening - 149),3,PHOrbGoalColumn,w,h);

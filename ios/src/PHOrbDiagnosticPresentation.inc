@@ -255,6 +255,7 @@ NSDictionary *EvaluationTrace(const PHOrbEvaluation &value, const PHOrbGoalSet &
         @"firstWaveCombos":@(value.firstWaveCombos), @"comboFirstWaveRequired":@(goals.comboFirstWave),
         @"firstWaveColors":@(value.firstWaveColors),@"resolvedAttackColors":@(value.resolvedAttackColors),@"firstWaveFours":@(value.firstWaveFours),
         @"firstWaveFourColors":@(value.firstWaveFourColors),
+        @"effectiveAttackFourColors":@(value.attackFourColors),
         @"resolvedFours":@(value.resolvedFours),@"fixedBoardSatisfied":@(value.fixedBoardSatisfied),
         @"unmatchableRecoveryPredicted":@(value.unmatchableRecovered),@"recoveredColors":@(value.recoveredColors),
         @"recoveryHeartFours":@(value.recoveryHeartFours),@"nativeUnmatchableRecoveryConfirmed":@NO,

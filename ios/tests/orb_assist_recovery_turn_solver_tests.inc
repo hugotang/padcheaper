@@ -1,5 +1,75 @@
 #include "orb_magnard_assist_fixture.h"
 
+static void MagnardB5RecoveryAttackTests() {
+    // 0.5.78, dungeon 7833-1, B5 / Auto turn 11. Both spinners start on water.
+    auto board = Board(6,5,1);
+    const uint8_t types[] = {1,5,0,1,1,1, 1,1,5,5,5,0, 1,1,0,1,0,1, 1,5,0,0,5,0, 5,1,1,1,0,1};
+    std::copy_n(types,30,board.types);
+    board.minErase = 3;
+    board.spinnerMask = UINT64_C(536870913);
+    board.spinnerColors = 50;
+    for (unsigned i = 0; i < 30; ++i)
+        if (UINT32_C(189700282) & (UINT32_C(1) << i)) board.enhancement[i] = UINT32_C(1031127695);
+    auto options = PHOrbOptionsForQuality(PHOrbSearchQuality::Thorough);
+    options.diagonal = options.thornComboPriority = options.allowThornsWithHeartMatch = options.allowPoisonWithHeartFour = true;
+    options.goals = {4, {{PHOrbGoalMatch,1,1,3}, {PHOrbGoalMatch,2,1,3},
+        {PHOrbGoalFour,32,1,0}, {PHOrbGoalL,10,1,0}}, true, true};
+    options.healing = {6381,12048.1875,115533};
+    options.attack.minimal = true;
+    options.attack.four[1] = 1; // Fixture weight. 0.5.78 did not retain per-colour weights here.
+    const uint8_t cells[] = {22,21,14,7,8,9,14,20,13,8,14,21, 22,17,23,28,22,21};
+    PHOrbRoute reference{};
+    reference.diagonal = true;
+    std::copy(std::begin(cells),std::end(cells),reference.cells);
+    for (unsigned length : {11u,17u}) {
+        // The first eleven exchanges were observed. The six-exchange suffix
+        // was constructed independently, and is never passed to the search.
+        reference.count = uint8_t(length + 1);
+        PHOrbEvaluation worst{};
+        uint32_t damage = 0; uint8_t contacts = 0;
+        Check(PHOrbEvaluateRoute(board,reference,options,worst,damage,contacts) && worst.goalsMet && worst.hazardsSafe &&
+            !damage && !contacts && !worst.poisonErased && worst.goalHits[3] && worst.heartFours &&
+            worst.firstWaveColors == 35 && worst.firstWaveCombos == 6 && worst.healingProgress == 33885 &&
+            worst.attackFourColors == (length == 17 ? 2 : 0),
+            "B5's longer drag adds a guaranteed independent water four at the same healing and hazard cost");
+        PHOrbBoard released{};
+        Check(PHOrbReplay(&board,&reference,length,&released),"the B5 route replays from its recorded starting board");
+        for (unsigned phase = 0; phase < PHOrbSpinnerVariants(&board); ++phase) {
+            auto settled = released;
+            for (unsigned i = 0; i < 30; ++i) settled.types[i] = PHOrbSpinnerType(&released,i,phase);
+            settled.spinnerMask = settled.spinnerColors = 0;
+            PHOrbEvaluation single{};
+            bool waterFour = length == 17 || settled.types[0] == 1;
+            Check(PHOrbEvaluateWithOptions(settled,options,single) && single.goalsMet && single.hazardsSafe &&
+                single.heartFours && single.firstWaveCombos == 6 && single.healingProgress == 33885 &&
+                bool(single.firstWaveFourColors & 2) == waterFour && bool(single.attackFourColors & 2) == waterFour,
+                "the recorded release only has a water four in water phase; the extension has it in all three");
+        }
+    }
+    // Require an independently discovered route at the original search budget.
+    // Also isolate the attack tie-break with a target exactly covered by the witness.
+    Check(options.steps == 48 && options.beam == 512 && options.milliseconds == 800,
+        "B5 search acceptance uses the captured Thorough limits");
+    std::atomic_bool cancel{false};
+    for (unsigned missingHP : {115533u,33885u}) {
+        options.healing.target = missingHP;
+        PHOrbRoute found{};
+        const auto status = PHOrbSolve(board,options,cancel,found);
+        PHOrbEvaluation value{};
+        uint32_t damage = 0; uint8_t contacts = 0;
+        const bool replayed = status == PHOrbSolveStatus::Solved && PHOrbEvaluateRoute(board,found,options,value,damage,contacts);
+        std::printf("Magnard B5 recovery search: {\"missingHP\":%u,\"budgetMS\":%u,\"elapsedMS\":%u,\"replayed\":%s,"
+            "\"healing\":%u,\"waterFour\":%s,\"firstWaveCombos\":%u,\"path\":[", missingHP,options.milliseconds,found.elapsedMS,
+            replayed ? "true" : "false",value.healingProgress,(value.attackFourColors & 2) ? "true" : "false",unsigned(value.firstWaveCombos));
+        for (unsigned i=0; i<found.count; ++i) std::printf("%s%u",i ? "," : "",unsigned(found.cells[i]));
+        std::puts("]}");
+        Check(replayed &&
+            value.goalsMet && value.hazardsSafe && !damage && !contacts && !value.poisonErased &&
+            value.healingProgress >= 33885 && (value.healingProgress > 33885 || (value.attackFourColors & 2)),
+            "actual B5 search matches the water-four witness or improves strictly higher-priority healing");
+    }
+}
+
 static void AssistRecoveryTurnSolverTests() {
     // Explicit release layouts verify overlap: the same water L satisfies the
     // water attack, while a light L still needs a separate water match.
@@ -55,4 +125,5 @@ static void AssistRecoveryTurnSolverTests() {
         for (unsigned i = 0; i < route.count; ++i) std::printf("%s%u",i ? "," : "",unsigned(route.cells[i]));
         std::puts("]}");
     }
+    MagnardB5RecoveryAttackTests();
 }

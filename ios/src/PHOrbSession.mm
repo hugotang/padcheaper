@@ -513,7 +513,7 @@ struct EightPreparationState {
     uint8_t _temporaryMask;
     bool _openingInFlight, _openingAcknowledged, _openingStarted, _openingPuzzlePending, _openingManual;
     PHOrbSnapshot _openingBefore;
-    NSDictionary *_searchTrace, *_lastFailedSearch, *_lastFishingSuccess, *_lastAssistRecoverySuccess;
+    NSDictionary *_searchTrace, *_lastFailedSearch, *_lastFishingSuccess, *_lastAssistRecoverySuccess, *_lastUnmatchableRecoverySuccess;
     NSDictionary *_lastReadIssue;
     NSString *_liveReadReason;
     double _lastReadUptime;
@@ -594,7 +594,8 @@ struct EightPreparationState {
         _decisionContexts = [NSMutableArray array];
         _profileLibrary = PHOrbDefaultProfiles(); _activeProfile = @{};
         _openingLog = [NSMutableArray array];
-        _searchTrace = @{}; _lastFailedSearch = @{}; _lastFishingSuccess = @{}; _lastAssistRecoverySuccess = @{};
+        _searchTrace = @{}; _lastFailedSearch = @{}; _lastFishingSuccess = @{};
+        _lastAssistRecoverySuccess = @{}; _lastUnmatchableRecoverySuccess = @{};
         _executionHistory = [NSMutableArray array];
         _assistTrace = @{}; _unmatchableTrace = @{};
         _lastReadIssue = @{};
@@ -936,7 +937,7 @@ struct EightPreparationState {
         }
         if ([_goalPlan[@"teamTurnActive"] boolValue]) {
             options.attack.minimal=[_goalPlan[@"teamTurnRecovery"] boolValue];
-            if (!options.attack.minimal && _preview.assistRecovery.attackAwakeningsKnown) for (unsigned c=0;c<5;++c) {
+            if (_preview.assistRecovery.attackAwakeningsKnown) for (unsigned c=0;c<5;++c) {
                 options.attack.four[c]=_preview.assistRecovery.attackFour[c];
                 options.attack.column[c]=_preview.assistRecovery.attackColumn[c];
             }
@@ -956,6 +957,7 @@ struct EightPreparationState {
         _goalPlan = [plan copy];
     }
     if (!_auto.eight()) _preview.enemyCombo = {}; // Only this planning pass may provide fresh Combo evidence.
+    const NSUInteger totalCombo = MAX(_minimumTotalCombo, [_goalPlan[@"teamTurnLeaderMinimumCombo"] unsignedIntegerValue]);
     if ((_auto.active() || _fixedOnceActive) && !_auto.eight() && (!fixedBoard || [self fixedAttackBoard])) {
         const bool ignore = _ignoreComboAbsorb && !fixedBoard &&
             !_activeProfile[@"activity"] && _preview.multiplayer.kind == PHOrbMultiplayerNone &&
@@ -968,8 +970,8 @@ struct EightPreparationState {
             NSMutableDictionary *plan = [_goalPlan mutableCopy];
             plan[@"available"] = @NO; plan[@"message"] = _message;
             plan[@"enemyCounterMessage"] = _message; plan[@"enemyCounterBlocker"] = @"state-unavailable";
-            if (_minimumTotalCombo) {
-                plan[@"totalComboTarget"] = @(_minimumTotalCombo); plan[@"totalComboMessage"] = _message;
+            if (totalCombo) {
+                plan[@"totalComboTarget"] = @(totalCombo); plan[@"totalComboMessage"] = _message;
                 plan[@"totalComboBlocker"] = @"total-combo-state-unavailable";
             }
             _goalPlan = [plan copy];
@@ -978,22 +980,22 @@ struct EightPreparationState {
             _goalPlan = PHOrbPlanWithEnemyCombo(_goalPlan, &_preview, YES);
         }
     }
-    if (_minimumTotalCombo && !_fixedOnceActive && [_goalPlan[@"available"] boolValue]) {
+    if (totalCombo && !_fixedOnceActive && [_goalPlan[@"available"] boolValue]) {
         const bool supported = !_auto.eight() && !_activeProfile[@"activity"] && !_activeProfile[@"fixedPlan"] &&
             _preview.multiplayer.kind == PHOrbMultiplayerNone && _preview.identity.sourceMode == 0 &&
             PHBattleIsSinglePlayer(_preview.identity.entryMode,_preview.identity.multiplayer);
         if (supported && !_preview.enemyCombo.valid && ![self captureEnemyCombo:&_preview]) {
             NSMutableDictionary *plan = [_goalPlan mutableCopy]; plan[@"available"] = @NO;
-            plan[@"message"] = _message; plan[@"totalComboTarget"] = @(_minimumTotalCombo);
+            plan[@"message"] = _message; plan[@"totalComboTarget"] = @(totalCombo);
             plan[@"totalComboMessage"] = _message;
             plan[@"totalComboBlocker"] = @"total-combo-state-unavailable"; _goalPlan = [plan copy];
             [self recordPlanningStatus:@"total-combo-unavailable" reason:_message]; return;
         }
-        _goalPlan = PHOrbPlanWithTotalCombo(_goalPlan,supported ? &_preview : nullptr,_minimumTotalCombo);
+        _goalPlan = PHOrbPlanWithTotalCombo(_goalPlan,supported ? &_preview : nullptr,totalCombo);
     }
     if ((_auto.active() || _fixedOnceActive) && !_auto.eight() && assistForBoard) {
         _goalPlan = PHOrbPlanWithAssistRecovery(_goalPlan, YES, &_preview, YES);
-        if ([_goalPlan[@"assistRecoveryLeaderReduced"] boolValue]) {
+        if ([_goalPlan[@"assistRecoveryLeaderReduced"] boolValue] || [_goalPlan[@"assistRecoveryLeaderRequired"] boolValue]) {
             NSMutableDictionary *plan = [_goalPlan mutableCopy];
             plan[@"enemyComboBonusFirstWave"] = @YES; plan[@"enemyComboFirstWave"] = @YES;
             _goalPlan = [plan copy];
@@ -1010,6 +1012,7 @@ struct EightPreparationState {
         trace[@"targetLTurns"] = _goalPlan[@"assistRecoveryTargetTurns"] ?: @0;
         trace[@"naturalTickCredit"] = _goalPlan[@"assistRecoveryNaturalTick"] ?: @0;
         trace[@"leaderReduced"] = @([_goalPlan[@"assistRecoveryLeaderReduced"] boolValue]);
+        trace[@"leaderRequired"] = @([_goalPlan[@"assistRecoveryLeaderRequired"] boolValue]);
         trace[@"leaderGoals"] = _goalPlan[@"assistRecoveryLeaderGoals"] ?: @[];
         trace[@"originalGoals"] = _goalPlan[@"assistRecoveryOriginalGoals"] ?: @[];
         trace[@"heartGoal"] = _goalPlan[@"assistRecoveryHeart"] ?: @"unchanged";
@@ -1022,7 +1025,7 @@ struct EightPreparationState {
     } else _assistTrace = @{};
     _goalPlan=PHOrbPlanWithHealingPreference(_goalPlan,&_preview,healingForBoard &&
         options.fixedBoard.mode!=PHOrbFixedBoardMode::OneCombo && options.fixedBoard.mode!=PHOrbFixedBoardMode::LOnly &&
-        !options.fixedBoard.unmatchableRecoveryColors);
+        (!options.fixedBoard.unmatchableRecoveryColors || options.fixedBoard.generalUnmatchableRecovery));
     if ([_goalPlan[@"healingPreferenceActive"] boolValue])
         options.healing={[_goalPlan[@"healingNormalRCV"] doubleValue],[_goalPlan[@"healingFourRCV"] doubleValue],
             [_goalPlan[@"healingTarget"] unsignedIntValue]};
@@ -1222,6 +1225,10 @@ struct EightPreparationState {
             return status;
         };
         const NSUInteger choices = assistFishingOnly ? 0 : std::max(NSUInteger(1), assistCandidates.count);
+        // Each allocation already covers the full required assist recovery.
+        // Compare its replay against other allocations within the shared deadline.
+        const bool compareAllocations = choices > 1 && options.attack.minimal;
+        PHOrbEvaluation bestAllocation{};
         for (NSUInteger choice = 0; choice < choices; ++choice) {
             const auto spent = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
             if (cancel->load(std::memory_order_relaxed) || (assistCandidates.count && spent >= options.milliseconds)) break;
@@ -1236,13 +1243,26 @@ struct EightPreparationState {
             if (!trial.milliseconds) break;
             PHOrbRoute candidate{};
             const auto status = solveAttempt(trial, candidate, @{});
+            const bool solved = status == PHOrbSolveStatus::Solved && candidate.goalsMet && candidate.hazardsSafe;
+            if (compareAllocations && solved) {
+                PHOrbEvaluation value{}; uint32_t damage = 0; uint8_t contacts = 0;
+                if (!PHOrbEvaluateRoute(board, candidate, trial, value, damage, contacts) ||
+                    !value.goalsMet || !value.hazardsSafe || damage != candidate.thornDamage || contacts != candidate.thornContacts) continue;
+                if (bestAllocation.goalsMet) {
+                    const auto rank = [](const PHOrbEvaluation &v, const PHOrbRoute &r) {
+                        return std::make_tuple(PHOrbTeamTurnQuality(v, r.thornDamage), -int(r.count), v.combos);
+                    };
+                    if (rank(value, candidate) <= rank(bestAllocation, route)) continue;
+                }
+                bestAllocation = value;
+            }
             if (selectedAttemptIndex < 0 || !PHOrbHasSearchCandidate(result,route) ||
                 PHOrbPreferSearchCandidate(status,candidate,result,route,&trial.goals,&selectedOptions.goals)) {
                 route = candidate; result = status; selectedOptions = trial;
                 selectedAttemptIndex = NSInteger(attempts.count) - 1;
                 if (assistCandidates.count) selectedAssist = assistCandidates[choice];
             }
-            if (status == PHOrbSolveStatus::Solved && candidate.goalsMet && candidate.hazardsSafe) break;
+            if (solved && !compareAllocations) break;
         }
         // A longer solo budget helps only if the failed candidate was cut off.
         // A completed deterministic search would otherwise repeat the same

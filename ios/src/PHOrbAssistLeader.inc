@@ -1,13 +1,15 @@
-// Read current native leader records, including fixed variants. Unsupported
-// clauses keep the saved goals; localized descriptions and template IDs are
-// never used to authorize dropping an output shape. No damage is simulated.
+// Composite children are independent. A readable, unsupported leaf keeps the
+// saved recipe and contributes no goals. Invalid record trees invalidate the read.
 struct AssistLeaderReader {
     const ObservationTables &tables;
     const PHOrbComboBonusState &providers;
+    unsigned skillUses;
     PHOrbGoalSet goals{};
-    uint64_t signature;
+    uint64_t signature = UINT64_C(14695981039346656037);
     unsigned budget = 32;
     unsigned requiredProviders = 0;
+    unsigned minimumTotalCombo = 0, minimumSkillUses = 0;
+    bool complete = true, overflow = false;
 
     void mix(uint64_t value) {
         for (unsigned i = 0; i < 8; ++i) { signature ^= uint8_t(value >> (8 * i)); signature *= UINT64_C(1099511628211); }
@@ -20,37 +22,49 @@ struct AssistLeaderReader {
                 g.count = uint8_t(std::max(unsigned(g.count),count)); return PHOrbGoalsValid(&goals);
             }
         }
-        if (goals.count == PHOrbMaxGoals) return false;
+        if (goals.count == PHOrbMaxGoals) { overflow = true; return false; }
         goals.items[goals.count++] = {uint8_t(kind),uint8_t(colors),uint8_t(count),uint8_t(length)};
         return PHOrbGoalsValid(&goals);
     }
     bool colors(unsigned mask, unsigned count) {
         if (!mask || mask > 63 || !count || count > unsigned(__builtin_popcount(mask))) return false;
-        // Removing colors without an active attacker cannot prove this clause.
-        if ((mask & 31u & ~providers.attackColors) != 0) return false;
-        if (count == unsigned(__builtin_popcount(mask))) {
+        const unsigned available = mask & (providers.attackColors | 32u);
+        if (unsigned(__builtin_popcount(available)) < count) return false;
+        if (count <= 2 && unsigned(__builtin_popcount(available)) == count) {
             for (unsigned c = 0; c < 6; ++c)
-                if ((mask & (1u << c)) && !add(PHOrbGoalMatch,1u << c,1,3)) return false;
+                if ((available & (1u << c)) && !add(PHOrbGoalMatch,1u << c,1,3)) return false;
             return true;
         }
-        return add(PHOrbGoalColors,mask,count);
+        // A single colors goal also expresses "all five", leaving room for
+        // heart, shape, recovery and total-Combo goals in the same plan.
+        return add(PHOrbGoalColors,available,count);
     }
     bool awakening(unsigned id) {
+        requiredProviders |= ComboProviderBit(id);
         const unsigned ids[] = {27,48,60,78,126};
         const unsigned shapes[] = {PHOrbGoalFour,PHOrbGoalSquare,PHOrbGoalL,PHOrbGoalCross,PHOrbGoalT};
         for (unsigned i = 0; i < 5; ++i) if (id == ids[i]) {
-            requiredProviders |= 1u << i;
             return providers.awakeningColors[i] && add(shapes[i],providers.awakeningColors[i]);
         }
         if (id >= 149 && id <= 153) {
             const unsigned mask = 1u << (id - 149);
-            requiredProviders |= mask << 5;
             return (providers.columnColors & mask) && add(PHOrbGoalPureColumn,mask);
         }
         if (id >= 133 && id <= 135) {
             const unsigned masks[] = {3,6,5}, index = id - 133;
-            requiredProviders |= 1u << (index + 10);
             return (providers.pairedAwakenings & (1u << index)) && colors(masks[index],2);
+        }
+        if (id >= 79 && id <= 81) {
+            const unsigned count = id - 76, available = providers.attackColors & 31u;
+            const unsigned owners = providers.rainbowOwnerColors[id - 79] & available;
+            if (!owners || !colors(available,count)) return false;
+            // If the threshold could be met entirely by other members'
+            // attributes, require one attacking color of an effective holder.
+            return unsigned(__builtin_popcount(available & ~owners)) < count || add(PHOrbGoalMatch,owners,1,3);
+        }
+        if (id >= 73 && id <= 77) {
+            const unsigned color = 1u << (id - 73);
+            return (providers.colorComboColors & providers.attackColors & color) && add(PHOrbGoalMatch,color,2,3);
         }
         return false; // No proof of effective providers/activation for this ID.
     }
@@ -62,10 +76,6 @@ struct AssistLeaderReader {
         mix(id); mix(r.type);
         for (int32_t p : r.params) mix(uint32_t(p));
         const auto &p = r.params;
-        auto tail = [&](unsigned start) {
-            for (unsigned i = start; i < 8; ++i) if (p[i]) return false;
-            return true;
-        };
         if (r.type == 138) {
             bool ended = false; unsigned children = 0;
             for (int32_t child : p) {
@@ -75,6 +85,27 @@ struct AssistLeaderReader {
             }
             return children > 0;
         }
+        // A leaf with multiple requirements is atomic. Keep evidence for its
+        // siblings even when one condition here lacks a provider or a model.
+        const PHOrbGoalSet accumulated = goals;
+        goals = {};
+        const bool supported = clause(r);
+        const PHOrbGoalSet additions = goals;
+        goals = accumulated;
+        if (supported) {
+            for (unsigned i=0;i<additions.count;++i) {
+                const auto &g = additions.items[i];
+                if (!add(g.kind,g.colors,g.count,g.length)) complete = false;
+            }
+        } else complete = false;
+        return true;
+    }
+    bool clause(const SkillDiagnosticRecord &r) {
+        const auto &p = r.params;
+        auto tail = [&](unsigned start) {
+            for (unsigned i = start; i < 8; ++i) if (p[i]) return false;
+            return true;
+        };
         for (int32_t v : p) if (v < 0) return false;
         switch (r.type) {
             // Static stats, time/board/no-skyfall and poison immunity do not
@@ -87,6 +118,20 @@ struct AssistLeaderReader {
             case 186: return tail(5);
             case 178: return tail(1);
             case 162: case 197: return tail(0);
+            case 270:
+                // The native threshold uses the same per-turn protected count
+                // as the automation snapshot (23.6.1, 0x10061176C).
+                if (!tail(3) || p[0] < 1 || p[0] > 255) return false;
+                minimumSkillUses = std::max(minimumSkillUses,unsigned(p[0]));
+                return skillUses >= unsigned(p[0]);
+            case 66: case 169: case 223: {
+                // These forms use a single total-Combo threshold. Scaling
+                // stages are left partial and cannot relax a saved recipe.
+                if (!tail(r.type == 169 ? 3 : 2) || p[0] < 1 || p[0] > 100 ||
+                    (r.type == 169 && p[2] > 100)) return false;
+                minimumTotalCombo = std::max(minimumTotalCombo,unsigned(p[0]));
+                return true;
+            }
             case 109: case 219: case 200:
                 return tail(3) && add(PHOrbGoalMatch,p[0],1,p[1]);
             case 182:
@@ -140,13 +185,14 @@ bool CollectAssistLeaderGoals(const PHOrbSnapshot &state, uint32_t key1, uint32_
     if (!state.leadersValid || !ReadObservationTables(state.identity.header,tables) ||
         !PHReadBattleDungeonMemberRules(state.identity.impl,rules) || !rules.address ||
         !PHReadU8(rules.address + 32,&leaderFlags) || (leaderFlags & 0x80u)) return false;
-    // Structural pass only: discover the required provider classes and reject
-    // unknown clauses before expensive awakening reads. Nothing from this pass
-    // can authorize a route. The second pass uses actual current providers.
+    // Discover provider classes and fingerprint both trees. Only the second
+    // pass can publish goals, using the effective members in this capture.
     PHOrbComboBonusState structural{};
     structural.attackColors = structural.columnColors = 31; structural.pairedAwakenings = 7;
     for (auto &colors : structural.awakeningColors) colors = 31;
-    AssistLeaderReader scan{tables,structural,{},UINT64_C(14695981039346656037),32,0};
+    structural.colorComboColors = 31;
+    for (auto &colors : structural.rainbowOwnerColors) colors = 31;
+    AssistLeaderReader scan{tables,structural,state.automation.skillUses};
     uint32_t skills[2]{}, ids[2]{}; uintptr_t parameters[2]{};
     unsigned index = 0;
     for (unsigned slot : {0u,5u}) {
@@ -160,14 +206,22 @@ bool CollectAssistLeaderGoals(const PHOrbSnapshot &state, uint32_t key1, uint32_
         skills[index] = skill; ids[index] = id; parameters[index++] = parameter;
     }
     if (!CollectComboBonus(state,key1,key2,providers,scan.requiredProviders,profiles,profilesKnown)) return false;
-    AssistLeaderReader reader{tables,providers,{},UINT64_C(14695981039346656037),32,0};
+    AssistLeaderReader reader{tables,providers,state.automation.skillUses};
     for (uint32_t skill : skills) if (!reader.skill(skill)) return false;
     if (reader.signature != scan.signature) return false;
+    if (!reader.complete && !reader.goals.count && !reader.minimumTotalCombo && !reader.minimumSkillUses && !reader.overflow) return false;
     reader.mix(providers.sourceSignature);
     reader.mix(providers.attackColors); reader.mix(providers.pairedAwakenings); reader.mix(providers.columnColors);
     for (unsigned mask : providers.awakeningColors) reader.mix(mask);
+    for (unsigned mask : providers.rainbowOwnerColors) reader.mix(mask);
+    reader.mix(providers.colorComboColors);
+    if (reader.minimumSkillUses) reader.mix(state.automation.skillUses);
     for (unsigned i = 0; i < 2; ++i) { reader.mix(ids[i]); reader.mix(parameters[i]); }
     out.leaderGoals = reader.goals; out.leaderSignature = reader.signature;
-    out.leaderGoalsKnown = true;
+    out.leaderGoalsKnown = reader.complete;
+    out.leaderGoalsPartial = !reader.complete;
+    out.leaderGoalOverflow = reader.overflow;
+    out.leaderMinimumTotalCombo = uint8_t(reader.minimumTotalCombo);
+    out.leaderMinimumSkillUses = uint8_t(reader.minimumSkillUses);
     return true;
 }

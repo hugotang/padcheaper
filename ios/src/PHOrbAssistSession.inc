@@ -10,7 +10,10 @@
         @"latentCount":@(state->latents[slot]), @"blockers":@(state->blockers[slot])}];
     return @{@"status":status, @"known":@(state->valid), @"beforeTurns":@(state->turns), @"fresh":@(state->fresh),
         @"perColor":amounts, @"providers":providers, @"members":members, @"unknownMembers":@(state->unknownMembers),
-        @"leaderGoalsKnown":@(state->leaderGoalsKnown), @"leaderGoals":PHOrbGoalsJSON(&state->leaderGoals),
+        @"leaderGoalsKnown":@(state->leaderGoalsKnown), @"leaderGoalsPartial":@(state->leaderGoalsPartial),
+        @"leaderMinimumTotalCombo":@(state->leaderMinimumTotalCombo), @"leaderGoalOverflow":@(state->leaderGoalOverflow),
+        @"leaderMinimumSkillUses":@(state->leaderMinimumSkillUses),
+        @"leaderGoals":PHOrbGoalsJSON(&state->leaderGoals),
         @"heartFourKnown":@(state->heartFourKnown),
         @"heartFourProviders":@(state->heartFourProviders), @"turnEndTickKnown":@(state->turnEndTickKnown),
         @"turn":@(_auto.turn), @"actualConfirmed":@NO, @"survivalKnown":@NO, @"healingKnown":@NO,

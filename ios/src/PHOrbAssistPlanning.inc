@@ -30,6 +30,21 @@ static BOOL AssistMergeGoal(PHOrbGoalSet *goals, PHOrbGoal goal) {
     goals->items[goals->count++] = goal; return YES;
 }
 
+static BOOL AssistHasLeaderConditions(const PHOrbAssistRecoveryState *e) {
+    return (e->leaderGoalsKnown || e->leaderGoalsPartial) && e->leaderSignature && PHOrbGoalsValid(&e->leaderGoals);
+}
+
+static BOOL AssistMergeLeaderGoal(PHOrbGoalSet *goals, PHOrbGoal required) {
+    // A saved wood five already satisfies a leader's wood-or-dark five.
+    // Keep the stricter recipe and leave the free slot for another condition.
+    for (unsigned i=0; i<goals->count; ++i) {
+        const PHOrbGoal g = goals->items[i];
+        if (g.kind == required.kind && (g.colors & ~required.colors) == 0 && g.count >= required.count &&
+            (g.kind == PHOrbGoalColors || (g.kind == PHOrbGoalMatch && g.length >= required.length))) return YES;
+    }
+    return AssistMergeGoal(goals,required);
+}
+
 NSDictionary *PHOrbPlanForAssistRecoveryTurn(NSDictionary *plan, const PHOrbSnapshot *state) {
     PHOrbGoalSet base = {0};
     if (![plan[@"available"] boolValue] || !PHOrbReadGoals(plan[@"goals"],&base) ||
@@ -43,11 +58,14 @@ NSDictionary *PHOrbPlanForAssistRecoveryTurn(NSDictionary *plan, const PHOrbSnap
         state->automation.maximumHP && state->automation.hp <= state->automation.maximumHP;
     const BOOL injured = hpKnown && state->automation.hp < state->automation.maximumHP;
     const BOOL keep = [plan[@"assistRecoveryKeepGoals"] boolValue];
-    // An earlier planner may have added a mandatory latent four. It is not
-    // an output preference and cannot be removed by this second reduction.
-    BOOL reduced = !keep && ![plan[@"unmatchableRecoveryActive"] boolValue] &&
-        state->board.minMatch <= 3 && hpKnown && evidence->heartFourKnown && evidence->leaderGoalsKnown &&
-        evidence->leaderSignature && PHOrbGoalsValid(&evidence->leaderGoals);
+    // The assist-specific simplification also needs complete provider data.
+    // Keep a mandatory latent four or a recipe the common planner retained.
+    const BOOL teamPlanned = [plan[@"teamTurnActive"] boolValue];
+    const BOOL requireLeaders = !keep && state->board.minMatch <= 3 && AssistHasLeaderConditions(evidence);
+    if (requireLeaders && evidence->leaderGoalOverflow)
+        return AssistBlocked([plan mutableCopy],@"leader-goal-limit",@"隊長技能的必要消法超過 6 項，已停止");
+    const BOOL reduced = requireLeaders && evidence->leaderGoalsKnown && hpKnown && evidence->heartFourKnown && evidence->attackAwakeningsKnown &&
+        ![plan[@"unmatchableRecoveryActive"] boolValue] && (!teamPlanned || [plan[@"teamTurnLeaderReduced"] boolValue]);
     PHOrbGoalSet goals = {0};
     for (unsigned i = 0; i < base.count; ++i) {
         PHOrbGoal g = base.items[i];
@@ -61,10 +79,12 @@ NSDictionary *PHOrbPlanForAssistRecoveryTurn(NSDictionary *plan, const PHOrbSnap
              (g.kind == PHOrbGoalMatch && g.length == 3))) continue;
         goals.items[goals.count++] = g;
     }
-    if (reduced) for (unsigned i = 0; i < evidence->leaderGoals.count; ++i)
-        if (!AssistMergeGoal(&goals,evidence->leaderGoals.items[i])) { goals = base; reduced = NO; break; }
     NSMutableDictionary *result = [plan mutableCopy];
+    if (requireLeaders) for (unsigned i = 0; i < evidence->leaderGoals.count; ++i)
+        if (!AssistMergeLeaderGoal(&goals,evidence->leaderGoals.items[i]))
+            return AssistBlocked(result,@"leader-goal-limit",@"武裝回復與已確認的雙隊長條件超過 6 項，已停止");
     result[@"assistRecoveryOriginalGoals"] = plan[@"goals"];
+    result[@"assistRecoveryLeaderRequired"] = @(requireLeaders && evidence->leaderGoals.count);
     result[@"assistRecoveryLeaderReduced"] = @(reduced);
     result[@"assistRecoveryLeaderGoals"] = PHOrbGoalsJSON(&evidence->leaderGoals);
     result[@"assistRecoveryHPDependent"] = @(hpKnown);
@@ -105,8 +125,8 @@ NSDictionary *PHOrbPlanForAssistRecoveryTurn(NSDictionary *plan, const PHOrbSnap
         goals.items[goals.count++] = (PHOrbGoal){PHOrbGoalL,(uint8_t)colors,1,0};
     result[@"goals"] = PHOrbGoalsJSON(&goals);
     result[@"message"] = PHOrbGoalsDescription(result[@"goals"]);
-    NSString *warning = reduced ? @"武裝回復回合依當前雙隊長條件安排 L 與回血；解除後恢復原目標。未估算傷害、回血量或下一擊存活。" :
-        @"武裝回復保留原有條件，依當前 HP 追加可用回血形狀；未估算回血量或下一擊存活。";
+    NSString *warning = reduced ? @"武裝回復回合依當前雙隊長條件安排 L 與回血，解除後恢復原目標。" :
+        @"武裝回復保留原有條件，HP 已知且受傷時追加可用回血形狀。";
     result[@"warning"] = [plan[@"warning"] length] ? [plan[@"warning"] stringByAppendingFormat:@"\n%@",warning] : warning;
     return [result copy];
 }

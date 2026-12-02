@@ -2,8 +2,9 @@
 // healing is additional route quality, never a substitute for one of them.
 NSDictionary *PHOrbPlanWithHealingPreference(NSDictionary *plan, const PHOrbSnapshot *state, BOOL enabled) {
     NSMutableDictionary *result=[plan mutableCopy];
-    result[@"goalPriorityOrder"]=@[@"release-hazards",@"all-required-goals",@"avoid-extra-damage",@"hp-recovery",
-        [plan[@"teamTurnRecovery"] boolValue] ? @"short-recovery-route" : @"attack-quality",@"combo-and-route"];
+    result[@"goalPriorityOrder"] = [plan[@"teamTurnRecovery"] boolValue] ?
+        @[@"release-hazards",@"all-required-goals",@"avoid-extra-damage",@"hp-recovery",@"attack-quality",@"short-recovery-route",@"combo"] :
+        @[@"release-hazards",@"all-required-goals",@"avoid-extra-damage",@"hp-recovery",@"attack-quality",@"combo-and-route"];
     result[@"healingPreferenceActive"]=@NO;
     result[@"healingSurvivalAuthorized"]=@NO;
     result[@"healingEstimateScope"]=@"first-wave-baseline-no-bonus-combo-or-enhancement-or-badge-no-skyfall";

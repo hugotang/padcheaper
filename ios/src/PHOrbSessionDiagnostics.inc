@@ -49,7 +49,9 @@
     trace[@"goalsKnown"] = @(goalsKnown); trace[@"goals"] = PHOrbGoalsJSON(&goals);
     trace[@"goalCount"] = @(goals.count);
     trace[@"turnObjectives"]=[_goalPlan dictionaryWithValuesForKeys:@[@"goalPriorityOrder",@"teamTurnActive",@"teamTurnRecovery",
-        @"teamTurnOriginalGoals",@"teamTurnLeaderGoals",@"teamTurnLeaderReduced",@"teamTurnReason",@"healingPreferenceActive",@"healingEstimateReason",
+        @"teamTurnOriginalGoals",@"teamTurnLeaderGoals",@"teamTurnLeaderRequired",@"teamTurnLeaderReduced",@"teamTurnLeaderPartial",
+        @"teamTurnLeaderMinimumCombo",@"teamTurnLeaderSkillUsesRequired",@"teamTurnObservedSkillUses",
+        @"teamTurnReason",@"healingPreferenceActive",@"healingEstimateReason",
         @"healingTarget",@"healingNormalRCV",@"healingFourRCV",@"healingEstimateScope",@"healingSurvivalAuthorized"]];
     NSMutableArray *fours=[NSMutableArray array], *columns=[NSMutableArray array];
     for (unsigned c=0;c<5;++c) { [fours addObject:@(_solveOptions.attack.four[c])]; [columns addObject:@(_solveOptions.attack.column[c])]; }
@@ -159,6 +161,8 @@
         @"search":@{@"quality":_searchTrace[@"quality"] ?: _quality, @"elapsedMS":@(_route.elapsedMS), @"budgetMS":@(_solveOptions.milliseconds),
             @"onceFollowsTemplate":@(_fixedOnceActive), @"fixedStage":_fixedOnceActive ? _fixedStage[@"id"] : @"",
             @"totalCombo":_searchTrace[@"totalCombo"] ?: @{},
+            @"turnObjectives":_searchTrace[@"turnObjectives"] ?: @{},
+            @"attackPreference":_searchTrace[@"attackPreference"] ?: @{},
             @"ignoreComboAbsorb":_searchTrace[@"ignoreComboAbsorb"] ?: @NO,
             @"enemyCountermeasure":_searchTrace[@"enemyCountermeasure"] ?: @{},
             @"stageLightSearch":_searchTrace[@"stageLightSearch"] ?: @{},
@@ -403,6 +407,7 @@
         @"searchTrace":_searchTrace, @"lastFailedSearch":_lastFailedSearch, @"executionHistory":[_executionHistory copy],
         @"lastFishingSuccess":_lastFishingSuccess ?: @{},
         @"lastAssistRecoverySuccess":_lastAssistRecoverySuccess ?: @{},
+        @"lastUnmatchableRecoverySuccess":_lastUnmatchableRecoverySuccess ?: @{},
         @"liveReadValid":@(liveReadable), @"searchTraceRelation":traceRelation,
         @"boardTransition":@(_live.boardTransition), @"boardTransitionFrames":@(_boardTransitionFrames),
         @"resizeProgress":@(_live.resizeProgress), @"resizeTarget":@(_live.resizeTarget), @"lastReadIssue":_lastReadIssue,

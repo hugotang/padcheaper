@@ -154,6 +154,7 @@ void MergeTimedFishingEvaluation(PHOrbEvaluation &worst, const PHOrbEvaluation &
     worst.resolvedFours = std::max(worst.resolvedFours,value.resolvedFours);
     worst.fixedBoardSatisfied &= value.fixedBoardSatisfied;
     worst.firstWaveFourColors &= value.firstWaveFourColors;
+    worst.attackFourColors &= value.attackFourColors;
     worst.heartFours = std::min(worst.heartFours,value.heartFours);
     worst.heartMatches = std::min(worst.heartMatches,value.heartMatches);
     worst.healingEstimate=std::min(worst.healingEstimate,value.healingEstimate);

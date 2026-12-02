@@ -22,10 +22,13 @@ static NSDictionary *ComboBonusEvidence(const PHOrbComboBonusState *bonus, const
     const unsigned awakenings[] = {27,48,60,78,126};
     if (bonus->valid) for (unsigned i = 0; i < 5; ++i)
         [providers addObject:@{@"awakening":@(awakenings[i]), @"colors":@(bonus->awakeningColors[i])}];
+    if (bonus->valid) for (unsigned i = 0; i < 3; ++i)
+        [providers addObject:@{@"awakening":@(79+i), @"colors":@(bonus->rainbowOwnerColors[i])}];
     return @{@"known":@(bonus->valid), @"scope":@"effective-battle-descriptors",
         @"effects":effects, @"awakeningProviders":providers,
         @"attackColors":bonus->valid ? @(bonus->attackColors) : (id)NSNull.null,
         @"columnColors":bonus->valid ? @(bonus->columnColors) : (id)NSNull.null,
+        @"colorComboColors":bonus->valid ? @(bonus->colorComboColors) : (id)NSNull.null,
         @"pairedAwakenings":bonus->valid ? @(bonus->pairedAwakenings) : (id)NSNull.null};
 }
 NSDictionary *PHOrbPlanWithEnemyCombo(NSDictionary *plan, const PHOrbSnapshot *state, BOOL automatic) {

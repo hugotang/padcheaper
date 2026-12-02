@@ -11,7 +11,7 @@ static void CommonTeamBoard(FixedTestEngine *e, bool blocked) {
     s.automation.hp=500;
     auto &a=s.assistRecovery; a={};
     a.valid=a.leaderGoalsKnown=a.heartFourKnown=a.attackAwakeningsKnown=true;
-    a.leaderSignature=77; a.heartFourProviders=2; a.attackFour[0]=2; a.attackColumn[1]=1;
+    a.leaderSignature=77; a.heartFourProviders=2; a.attackFour[0]=2; a.attackFour[1]=7; a.attackColumn[1]=1;
     a.leaderGoals.count=2; a.leaderGoals.items[0]={PHOrbGoalMatch,1,1,3};
     a.leaderGoals.items[1]={PHOrbGoalMatch,2,1,3};
     a.healing={100,150,88,true};
@@ -67,6 +67,31 @@ static void CommonTeamTurnSessionTests() {
             "explicit and automatic saved-profile selection both reach the common planner");
         [s queueStop:@"common team fixture complete"];
     }
+    for (unsigned variant=0;variant<3;++variant) {
+        auto e=[FixedTestEngine new]; CommonTeamBoard(e,false);
+        // The saved template does not supply the leader's 15-Combo threshold.
+        auto &leader=e->live.assistRecovery;
+        leader.leaderGoalsKnown=false; leader.leaderGoalsPartial=true; leader.leaderMinimumTotalCombo=15;
+        auto &bonus=e->live.enemyCombo.bonus;
+        bonus.valid=true; bonus.count=1; bonus.attackColors=3;
+        bonus.effects[0]=PHOrbComboEffect{1,13,PHOrbComboLink,0,3,{}};
+        NSArray *recipe=@[@{@"kind":@"four",@"colors":@1,@"count":@1,@"length":@0}];
+        NSMutableDictionary *settings=[AssistSettings(NO,recipe) mutableCopy];
+        settings[@"minimumTotalCombo"]=variant==2 ? @16 : @0;
+        settings[@"ignoreComboAbsorb"]=@(variant==1);
+        if (variant==1) e->live.enemyCombo.upperTurns[0]=1;
+        auto session=AssistSession(e,settings);
+        const unsigned target=variant==2 ? 16 : 15;
+        Check(UntilPhase(session,e,@"turnWaiting") && e->releases==1,"ordinary Auto enforces a live leader total even with absorption ignored");
+        NSDictionary *trace=session.snapshot[@"searchTrace"];
+        Check([trace[@"totalCombo"][@"target"] unsignedIntValue]==target &&
+            [trace[@"totalCombo"][@"minimumActual"] unsignedIntValue]==target-13 &&
+            [trace[@"turnObjectives"][@"teamTurnLeaderPartial"] boolValue] &&
+            [trace[@"turnObjectives"][@"teamTurnOriginalGoals"] isEqual:recipe] &&
+            [session.snapshot[@"minimumTotalCombo"] unsignedIntValue]==(variant==2 ? 16u : 0u),
+            "a partial leader and saved target use the stricter total, credit the proven bonus once, and preserve the profile");
+        [session queueStop:@"leader total fixture complete"];
+    }
     for (unsigned fault=0;fault<5;++fault) {
         auto e=[FixedTestEngine new]; CommonTeamBoard(e,false);
         auto s=AssistSession(e,CommonTurnSettings());
@@ -112,9 +137,12 @@ static void CommonTeamTurnSessionTests() {
         else {
             Check(UntilPhase(s,e,@"turnWaiting") && e->releases==1 && e->skillAttempts==1 && e->skillOrder.empty(),
                 "current-body and exact-ID rescue rules may use a freshly proven first-fire-four cascade");
-            NSDictionary *evaluation=[s.snapshot[@"executionHistory"] lastObject][@"releaseEvaluation"];
+            NSDictionary *execution=[s.snapshot[@"executionHistory"] lastObject];
+            NSDictionary *evaluation=execution[@"releaseEvaluation"];
             Check([evaluation[@"goalsMet"] boolValue] && [evaluation[@"unmatchableRecoveryPredicted"] boolValue] &&
                 [evaluation[@"recoveredColors"] isEqual:@50] && [evaluation[@"minimalRecoveryRoute"] boolValue] &&
+                [evaluation[@"effectiveAttackFourColors"] isEqual:@3] && [evaluation[@"attackShapeHeuristic"] isEqual:@9] &&
+                [execution[@"search"][@"attackPreference"][@"fourWeights"][1] isEqual:@7] &&
                 ![s.snapshot[@"goalPlan"][@"healingPreferenceActive"] boolValue] &&
                 [s.snapshot[@"confirmedSkillRules"] isEqual:@0] &&
                 [s.snapshot[@"ruleTiming"][@"ruleLastUseTurns"][0] isEqual:@0] &&
@@ -181,6 +209,9 @@ static void CommonTeamTurnSessionTests() {
         NSDictionary *receipt=s.snapshot[@"executionHistory"][0][@"unmatchableRecovery"];
         Check([receipt[@"actualConfirmed"] boolValue]==!outcome && ![receipt[@"latentOnlyAmountConfirmed"] boolValue],
             "current observed clear is bound to the released turn without attributing natural expiration to latent recovery");
+        NSDictionary *saved=s.snapshot[@"lastUnmatchableRecoverySuccess"];
+        Check(!outcome ? [saved[@"unmatchableRecovery"] isEqual:receipt] && saved[@"search"][@"turnObjectives"] != nil :
+            saved.count==0,"only the confirmed latent clear retains the board and its offensive and defensive objectives");
         [s queueStop:@"common receipt fixture complete"];
     }
     // No recovery provider is optional when no rescue rule requires a clear:

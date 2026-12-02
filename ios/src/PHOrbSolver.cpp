@@ -210,7 +210,9 @@ Context MakeContext(const PHOrbBoard &board, const PHOrbGoalSet &goals, bool gui
     context.attack = attack;
     // Positive enhancement is omitted. Any weakened token can change colour
     // during fishing, so disable the estimate for the whole captured board.
-    if (PHOrbHealingValid(healing) && !activity.firstWaveOnly && !fixedBoard.unmatchableRecoveryColors) {
+    const bool firstWaveHealing = !fixedBoard.unmatchableRecoveryColors ||
+        (fixedBoard.generalUnmatchableRecovery && !(board.unmatchableColors & 32u));
+    if (PHOrbHealingValid(healing) && !activity.firstWaveOnly && firstWaveHealing) {
         context.healing=healing;
         for (unsigned i=0;i<w*h;++i) {
             float value=0; std::memcpy(&value,&board.enhancement[i],4);
@@ -383,6 +385,43 @@ bool FixedFourQualityGoal(const Context &context, unsigned achieved, unsigned up
         if (goals.count == PHOrbMaxGoals) return false;
         goals.items[goals.count++] = {PHOrbGoalFour,63,uint8_t(achieved + 1),0};
     } else goals.items[focus].count = uint8_t(std::max(unsigned(goals.items[focus].count),achieved + 1));
+    return true;
+}
+
+// An exploration goal only. Leave room for a disjoint mandatory L even if
+// its colour mask names an alternative that has too few orbs on this board.
+bool RecoveryFourGoals(const PHOrbBoard &board, const PHOrbGoalSet &base, unsigned color,
+    PHOrbGoalSet &guided, unsigned &focus) {
+    const unsigned mask = 1u << color;
+    guided = base;
+    focus = guided.count;
+    for (unsigned i = 0; i < base.count; ++i) {
+        const auto &g = base.items[i];
+        if (g.colors != mask) continue;
+        if (g.kind == PHOrbGoalFour) return false;
+        if (g.kind == PHOrbGoalMatch && g.count == 1 && g.length <= 4) focus = i;
+    }
+    if (focus == guided.count) {
+        if (guided.count == PHOrbMaxGoals) return false;
+        ++guided.count;
+    }
+    guided.items[focus] = {PHOrbGoalFour, uint8_t(mask), 1, 0};
+    if (!PHOrbShapeInventoryAvailable(&board, &guided)) return false;
+    for (unsigned i = 0; i < base.count; ++i) {
+        const auto &g = base.items[i];
+        if (g.kind != PHOrbGoalL || !(g.colors & mask) || g.colors == mask) continue;
+        const unsigned phases = PHOrbSpinnerVariants(&board);
+        for (unsigned phase = 0; phase < phases; ++phase) {
+            Inventory counts{};
+            for (unsigned cell = 0; cell < unsigned(board.width) * board.height; ++cell)
+                ++counts[PHOrbSpinnerType(&board, cell, phase)];
+            counts[color] -= 4; // Guaranteed by the singleton four inventory check above.
+            unsigned capacity = 0;
+            for (unsigned c = 0; c < PHOrbBasicTypes; ++c)
+                if (g.colors & (1u << c)) capacity += counts[c] / 5;
+            if (capacity < g.count) return false;
+        }
+    }
     return true;
 }
 
@@ -779,7 +818,11 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
         if (i + 2 * width < size && cells[i] == cells[i + 2 * width]) ++score.potential;
     }
     auto waveColors = colors;
+    std::array<Bits,PHOrbBasicTypes> afterClearColors{};
     for (unsigned wave = 0; wave < size / 3; ++wave) {
+        // The first board on which a blocked colour can actually form its four.
+        if (wave == 1 && context.guidance && context.fixedBoard.generalUnmatchableRecovery && result.unmatchableRecovered)
+            std::copy_n(waveColors.begin(),afterClearColors.size(),afterClearColors.begin());
         Bits marked = 0;
         for (unsigned c = 0; c < PHOrbTypes; ++c) {
             if (unmatchable & (1u << c)) continue;
@@ -821,7 +864,8 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
                         (context.fixedBoard.unmatchableRecoveryColors & (1u << color));
                 }
             }
-            if (wave && result.unmatchableRecovered && (context.unmatchable & (1u << color))) {
+            const bool afterClear = wave && result.unmatchableRecovered && (context.unmatchable & (1u << color));
+            if (afterClear) {
                 result.recoveredColors |= uint8_t(1u << color);
                 if (color == 5 && count == 4) ++result.recoveryHeartFours;
             }
@@ -830,8 +874,11 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
                 ++result.resolvedFours;
                 if (!wave) { ++result.firstWaveFours; result.firstWaveFourColors |= uint8_t(1u << color); }
             }
-            if (!wave && color<5) {
-                if (count==4) result.attackShapeValue+=context.attack.four[color];
+            if (color < 5 && (!wave || (afterClear && context.fixedBoard.generalUnmatchableRecovery))) {
+                if (count == 4 && context.attack.four[color]) {
+                    result.attackShapeValue += context.attack.four[color];
+                    result.attackFourColors |= uint8_t(1u << color);
+                }
                 if (count==height) {
                     Bits column=0;
                     for (unsigned y=0;y<height;++y) column|=Bits(1)<<(y*width+start%width);
@@ -936,6 +983,10 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
             for (unsigned i = 0; i < unsigned(goal.count - result.goalHits[g]); ++i) near += partial[i];
         } else if (ShapeGoal(goal.kind)) {
             near = ShapeNear(hints[g], unsigned(goal.count - result.goalHits[g]));
+            if (goal.kind == PHOrbGoalFour && goal.count == 1 && result.unmatchableRecovered && context.fixedBoard.generalUnmatchableRecovery) {
+                for (unsigned c = 0; c < 5; ++c) if (context.attack.four[c] && (goal.colors & context.unmatchable & (1u << c)))
+                    near = std::max(near,NearColor(afterClearColors[c],context.patterns[g]));
+            }
         } else if (goal.kind == PHOrbGoalMatch || goal.kind == PHOrbGoalExact) {
             // Largest connected area is only a heuristic; the actual result
             // above still requires marked triples and the requested length.
@@ -1053,6 +1104,7 @@ Score Evaluate(Cells cells, const Context &context) {
         a.firstWaveColors &= b.firstWaveColors;
         a.resolvedAttackColors |= b.resolvedAttackColors;
         a.firstWaveFourColors &= b.firstWaveFourColors;
+        a.attackFourColors &= b.attackFourColors;
         a.recoveredColors &= b.recoveredColors;
         a.recoveryHeartFours = std::min(a.recoveryHeartFours,b.recoveryHeartFours);
         a.unmatchableRecovered &= b.unmatchableRecovered;
@@ -1121,7 +1173,7 @@ bool SameCycleEvaluation(const PHOrbEvaluation &a, const PHOrbEvaluation &b) {
     return a.combos == b.combos && a.erased == b.erased && same(a.goalHits,b.goalHits) &&
         a.matchedGoals == b.matchedGoals && a.firstWaveCombos == b.firstWaveCombos &&
         a.firstWaveColors == b.firstWaveColors && a.resolvedAttackColors == b.resolvedAttackColors && a.firstWaveFours == b.firstWaveFours &&
-        a.firstWaveFourColors == b.firstWaveFourColors &&
+        a.firstWaveFourColors == b.firstWaveFourColors && a.attackFourColors == b.attackFourColors &&
         a.resolvedFours == b.resolvedFours && a.fixedBoardSatisfied == b.fixedBoardSatisfied &&
         a.recoveredColors == b.recoveredColors && a.recoveryHeartFours == b.recoveryHeartFours &&
         a.unmatchableRecovered == b.unmatchableRecovered &&
@@ -1258,15 +1310,12 @@ bool Better(const Node &a, const Node &b, bool thornComboPriority, bool allowPoi
     // authorize more poison or thorn damage under Combo-priority policies.
     if (ar.goalsMet && br.goalsMet && ((ar.healingTarget && ar.healingTarget == br.healingTarget) ||
         ar.minimalRoute || br.minimalRoute || ar.attackPreference || br.attackPreference)) {
-        if (a.thornDamage != b.thornDamage) return a.thornDamage < b.thornDamage;
-        if (ar.poisonErased != br.poisonErased) return ar.poisonErased < br.poisonErased;
-        if (ar.mortalPoisonErased != br.mortalPoisonErased) return ar.mortalPoisonErased < br.mortalPoisonErased;
-        if (ar.healingProgress != br.healingProgress) return ar.healingProgress > br.healingProgress;
+        const auto left = PHOrbTeamTurnQuality(ar, a.thornDamage);
+        const auto right = PHOrbTeamTurnQuality(br, b.thornDamage);
+        if (left != right) return left > right;
     }
-    if (ar.goalsMet && br.goalsMet) {
-        if (ar.minimalRoute && br.minimalRoute && a.length!=b.length) return a.length<b.length;
-        if (ar.attackShapeValue!=br.attackShapeValue) return ar.attackShapeValue>br.attackShapeValue;
-    }
+    if (ar.goalsMet && br.goalsMet && ar.minimalRoute && br.minimalRoute && a.length != b.length)
+        return a.length < b.length;
     if (fixedBoard.mode == PHOrbFixedBoardMode::FourAttack && ar.firstWaveFours != br.firstWaveFours)
         return ar.firstWaveFours > br.firstWaveFours;
     if (fixedBoard.mode == PHOrbFixedBoardMode::SixColorStall && ar.resolvedFours != br.resolvedFours)
@@ -1683,6 +1732,24 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             context.fixedBoard.mode == PHOrbFixedBoardMode::Normal;
         bool attackPreference=false;
         for (unsigned c=0;c<5;++c) attackPreference |= context.attack.four[c] || context.attack.column[c];
+        struct FourTarget { unsigned color, focus; PHOrbGoalSet goals; };
+        std::array<FourTarget,5> targets{};
+        unsigned targetCount = 0, targetColors = 0;
+        if (ordinary && options.attack.minimal && options.recoveryPasses) {
+            for (unsigned c = 0; c < targets.size(); ++c) {
+                if (!options.attack.four[c] || (context.fixedBoard.forbiddenMatchColors & (1u << c)) ||
+                    ((context.unmatchable & (1u << c)) && !context.fixedBoard.generalUnmatchableRecovery)) continue;
+                FourTarget target{c, 0, {}};
+                if (RecoveryFourGoals(board, context.goals, c, target.goals, target.focus)) {
+                    targets[targetCount++] = target;
+                    targetColors |= 1u << c;
+                }
+            }
+            std::stable_sort(targets.begin(), targets.begin() + targetCount, [&](const FourTarget &a, const FourTarget &b) {
+                return options.attack.four[a.color] > options.attack.four[b.color];
+            });
+        }
+        const auto missingRecoveryFour = [&] { return met() && (targetColors & ~best.score.result.attackFourColors) != 0; };
         const bool firstSolution = options.stopAtFirstSolution && ordinary && options.goals.count && !attackPrefix &&
             !context.healing.target && !attackPreference;
         const unsigned comboUpper = context.variants > 1 && !ordinary ?
@@ -1700,8 +1767,9 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         // Non-strict fixed attacks keep their full primary opportunity.
         // Strict six-four attacks first use cached colour-template beams;
         // the general beam and segment repair share the remaining deadline.
+        const auto twoThirds = start + (deadline - start) * 2 / 3;
         const auto primaryDeadline = sixFourRepair || (recover && !context.colorRecovery &&
-            context.fixedBoard.mode != PHOrbFixedBoardMode::FourAttack) ? start + (deadline - start) * 2 / 3 : deadline;
+            context.fixedBoard.mode != PHOrbFixedBoardMode::FourAttack) ? twoThirds : deadline;
         const auto colorFocus = [&](const Context &scoring) {
             if (!found || !scoring.colorGuidance) return unsigned(PHOrbBasicTypes);
             Score hints = best.score;
@@ -1761,6 +1829,9 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                             // Optional row passes run only after a feasible
                             // route exists, so they must honor their own share.
                             if (now >= passDeadline && (!met() || activityRows || qualityGoal)) { passEnded = true; break; }
+                            // A legal recovery is already retained. Give a missing
+                            // attack four its share even on slower devices.
+                            if (targetColors && !qualityGoal && now >= twoThirds && missingRecoveryFour()) { passEnded = true; break; }
                         }
                         if (cell < 0 || !PHOrbMoveAdjacent(current, unsigned(cell), board.width, board.height, options.diagonal) ||
                             (parent.length > 1 && unsigned(cell) == parent.path[parent.length - 2])) continue;
@@ -1999,6 +2070,34 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                 attempt.borderRepairWeight = pass ? 0 : 1;
                 beam = starts; ++squarePasses;
                 search(attempt,startDepth,squareGoal,now + (deadline - now) / (2 - pass),false);
+            }
+        }
+        // Once recovery is executable, guide the beam toward a missing effective
+        // four. Only the original goals, healing and attack order can change best.
+        if (targetColors && missingRecoveryFour()) {
+            for (unsigned i = 0; i < targetCount; ++i) {
+                const auto &target = targets[i];
+                const auto now = Clock::now();
+                if (now >= deadline || timedOut || cancel.load(std::memory_order_relaxed)) break;
+                if (best.score.result.attackFourColors & (1u << target.color)) continue;
+                const auto remaining = std::count_if(targets.begin() + i, targets.begin() + targetCount, [&](const FourTarget &t) {
+                    return !(best.score.result.attackFourColors & (1u << t.color));
+                });
+                const auto until = now + (deadline - now) / remaining;
+                const auto guided = MakeContext(board, target.goals, true, options.allowPoisonWithHeartFour,
+                    options.diagonal, options.activity, -1, 0, options.fixedBoard, options.healing, options.attack);
+                // Try extending the actual retained drag, then allow a different
+                // start. Both searches use the same per-colour share and step cap.
+                if (best.length <= options.steps && Clock::now() < until) {
+                    const unsigned depth = best.length - 1;
+                    beam.assign(1, best);
+                    search(guided, depth, target.focus, now + (until - now) / 2, false, false, false, true);
+                }
+                if (!(best.score.result.attackFourColors & (1u << target.color)) && Clock::now() < until &&
+                    !timedOut && !cancel.load(std::memory_order_relaxed)) {
+                    beam = starts;
+                    search(guided, startDepth, target.focus, until, false, false, false, true);
+                }
             }
         }
         // A feasible link/Combo route can crowd out incomplete, stronger row

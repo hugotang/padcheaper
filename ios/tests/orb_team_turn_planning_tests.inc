@@ -64,7 +64,11 @@ static void TeamTurnPlanningTests(void) {
         Check(![retained[@"teamTurnLeaderReduced"] boolValue],"unknown or fixed clauses never claim reduced leader goals");
         if (fault<3) Check([retained[@"goals"] containsObject:Goal(@"four",32,1,0)],
             "compatible fixed and unknown-leader recipes still add effective heart-four healing");
-        else Check([retained[@"goals"] isEqual:base[@"goals"]],"unknown HP and multiplayer retain the exact recipe");
+        else if (fault==4) Check([retained[@"teamTurnLeaderRequired"] boolValue] &&
+            [retained[@"goals"] containsObject:Goal(@"match",1,1,3)] && [retained[@"goals"] containsObject:Goal(@"match",2,1,3)] &&
+            ![retained[@"goals"] containsObject:Goal(@"four",32,1,0)],
+            "unknown HP keeps the saved recipe and known activation colours without inferring a healing requirement");
+        else Check([retained[@"goals"] isEqual:base[@"goals"]],"multiplayer retains the exact recipe");
     }
     NSMutableDictionary *fixed=[RecoveryBase(@[Goal(@"colors",63,6,0)]) mutableCopy];
     fixed[@"assistRecoveryKeepGoals"]=@YES; fixed[@"assistRecoveryHeartPolicy"]=@"match";
@@ -79,6 +83,67 @@ static void TeamTurnPlanningTests(void) {
     p=PHOrbPlanForTeamTurn(base,&noProof,NO);
     Check([p[@"goals"] containsObject:Goal(@"match",32,1,3)] && ![p[@"teamTurnLeaderReduced"] boolValue],
         "unknown leader and numeric RCV do not suppress additive ordinary heart healing");
+    PHOrbSnapshot partial=s;
+    partial.assistRecovery.leaderGoalsKnown=false; partial.assistRecovery.leaderGoalsPartial=true;
+    partial.assistRecovery.leaderGoals.count=1;
+    partial.assistRecovery.leaderGoals.items[0]=(PHOrbGoal){PHOrbGoalMatch,16,2,3};
+    partial.assistRecovery.leaderMinimumSkillUses=3; partial.automation.skillUses=2;
+    partial.assistRecovery.turns=3;
+    NSDictionary *partialPlan=PHOrbPlanForTeamTurn(base,&partial,YES);
+    NSDictionary *partialAssist=PHOrbPlanForAssistRecoveryTurn(partialPlan,&partial);
+    for (NSDictionary *retained in @[partialPlan,partialAssist]) {
+        for (NSDictionary *goal in base[@"goals"]) Check([retained[@"goals"] containsObject:goal],"partial leaders keep all explicit goals");
+        Check([retained[@"goals"] containsObject:Goal(@"match",16,2,3)] && [retained[@"goals"] containsObject:Goal(@"four",32,1,0)] &&
+            [retained[@"teamTurnLeaderPartial"] boolValue] && [retained[@"teamTurnObservedSkillUses"] isEqual:@2] &&
+            [retained[@"teamTurnLeaderSkillUsesRequired"] isEqual:@3] && ![retained[@"teamTurnLeaderReduced"] boolValue] &&
+            ![retained[@"assistRecoveryLeaderReduced"] boolValue],"the proven dark shield and injured healing survive an unmet attack condition");
+    }
+    partial.assistRecovery.leaderGoalOverflow=true;
+    Check(![PHOrbPlanForTeamTurn(base,&partial,NO)[@"available"] boolValue] &&
+        ![PHOrbPlanForAssistRecoveryTurn(base,&partial)[@"available"] boolValue],
+        "an excess of known leader conditions cannot publish a truncated route");
+    partial.assistRecovery.leaderGoalOverflow=false; partial.assistRecovery.leaderMinimumSkillUses=0;
+    partial.assistRecovery.leaderMinimumTotalCombo=15;
+    partial.assistRecovery.leaderGoals.items[0]=(PHOrbGoal){PHOrbGoalMatch,20,1,5};
+    NSArray *columns=@[Goal(@"pure_column",4,1,0),Goal(@"pure_column",16,2,0),Goal(@"four",32,1,0),Goal(@"match",4,1,5)];
+    partialPlan=PHOrbPlanForTeamTurn(RecoveryBase(columns),&partial,NO);
+    Check([partialPlan[@"goals"] isEqual:columns] && [partialPlan[@"teamTurnLeaderMinimumCombo"] isEqual:@15],
+        "Maomao's saved wood five covers wood-or-dark five and leaves room for total Combo and a recovery L");
+    partial.assistRecovery.leaderGoals.items[0].colors=16;
+    partialPlan=PHOrbPlanForTeamTurn(RecoveryBase(columns),&partial,NO);
+    Check([partialPlan[@"goals"] containsObject:Goal(@"match",16,1,5)],"wood five cannot discharge a dark-only link condition");
+    PHOrbSnapshot defense=s; defense.assistRecovery.attackAwakeningsKnown=false;
+    defense.assistRecovery.leaderGoals.count=2;
+    defense.assistRecovery.leaderGoals.items[0]=(PHOrbGoal){PHOrbGoalMatch,1,1,3};
+    defense.assistRecovery.leaderGoals.items[1]=(PHOrbGoal){PHOrbGoalMatch,2,1,3};
+    defense.assistRecovery.turns=3;
+    NSDictionary *recipe=RecoveryBase(@[Goal(@"four",1,1,0)]);
+    for (unsigned full=0;full<2;++full) {
+        if (full) defense.automation.hp=defense.automation.maximumHP;
+        NSDictionary *required=PHOrbPlanForTeamTurn(recipe,&defense,YES);
+        NSDictionary *assisted=PHOrbPlanForAssistRecoveryTurn(required,&defense);
+        Check([required[@"teamTurnLeaderRequired"] boolValue] && ![required[@"teamTurnLeaderReduced"] boolValue] &&
+            [assisted[@"assistRecoveryLeaderRequired"] boolValue] && ![assisted[@"assistRecoveryLeaderReduced"] boolValue] &&
+            [assisted[@"goals"] containsObject:Goal(@"match",2,1,3)] &&
+            [assisted[@"goals"] containsObject:Goal(@"four",1,1,0)] &&
+            [assisted[@"goals"] containsObject:Goal(@"match",1,1,3)],
+            "both proved leader activation colours and the saved attack recipe survive an incomplete awakening read at either HP");
+    }
+    defense.assistRecovery.attackAwakeningsKnown=true;
+    defense.assistRecovery.leaderGoals.count=3;
+    defense.assistRecovery.leaderGoals.items[2]=(PHOrbGoal){PHOrbGoalRow,4,1,0};
+    NSDictionary *rowRecipe=RecoveryBase(@[Goal(@"row",4,1,0),Goal(@"column",2,1,0)]);
+    p=PHOrbPlanForTeamTurn(rowRecipe,&defense,YES);
+    NSArray *assistGoals=PHOrbPlanForAssistRecoveryTurn(p,&defense)[@"goals"];
+    Check([assistGoals containsObject:Goal(@"row",4,1,0)] &&
+        [assistGoals containsObject:Goal(@"match",1,1,3)] && [assistGoals containsObject:Goal(@"match",2,1,3)] &&
+        ![p[@"goals"] containsObject:Goal(@"column",2,1,0)],
+        "a second assist pass reinstates the required leader row alongside the two activation colours");
+    defense.assistRecovery.leaderGoalsKnown=false;
+    p=PHOrbPlanForTeamTurn(rowRecipe,&defense,YES);
+    Check([p[@"teamTurnRecovery"] boolValue] && [p[@"goals"] isEqual:rowRecipe[@"goals"]] &&
+        ![p[@"teamTurnLeaderReduced"] boolValue],
+        "at full HP an unresolved leader keeps the saved recipe while known attack awakenings can still rank recovery");
     fixed[@"goals"]=@[Goal(@"square",1,1,0),Goal(@"square",2,1,0),Goal(@"square",4,1,0),
         Goal(@"cross",8,1,0),Goal(@"cross",16,1,0),Goal(@"exact",1,1,5)];
     fixed[@"assistRecoveryHeartPolicy"]=@"auto";

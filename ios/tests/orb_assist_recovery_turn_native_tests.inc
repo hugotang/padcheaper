@@ -53,8 +53,11 @@ static void AssistRecoveryTurnNativeTests() {
         if (scenario == 10) Put<uint8_t>(Impl + PHOrbObservationAwakeningGrantsOffset + 4,104);
         if (scenario == 11) Put<uint16_t>(Impl + PHOrbObservationAssistVoidOffset,0x405);
         auto state = CaptureAssist(engine); const auto &e = state.assistRecovery;
-        if (scenario < 9) Check(!e.leaderGoalsKnown && !e.leaderSignature,
-            "unknown clauses, cyclic records, missing providers, bound/disabled leaders and guard mismatches preserve base goals");
+        if (scenario <= 2) Check(!e.leaderGoalsKnown && e.leaderGoalsPartial && e.leaderSignature &&
+            e.leaderGoals.count == 2 && !e.healing.known,
+            "an unmet skill-use threshold or an unsupported sibling preserves both proven attack colors without authorizing relaxation");
+        else if (scenario < 9) Check(!e.leaderGoalsKnown && !e.leaderGoalsPartial && !e.leaderSignature,
+            "a cyclic record, no evidenced orb predicate, invalid leader or guard mismatch supplies no partial proof");
         if (scenario == 5 || scenario == 6 || scenario == 9)
             Check(e.heartFourKnown && !e.heartFourProviders,"suppressed or absent heart awakenings are not healing providers");
         if (scenario == 10) Check(!e.heartFourKnown,"unsupported dynamic heart grants cannot prove heart-four eligibility");
@@ -72,6 +75,52 @@ static void AssistRecoveryTurnNativeTests() {
         state.assistRecovery.leaderGoals.items[1].kind == PHOrbGoalPureColumn &&
         state.assistRecovery.leaderGoals.items[1].colors == 4,
         "a different leader requires its actual wood-column awakening even without a Combo bonus on that clause");
+    // All five current attacking attributes. The holder initially has the
+    // stronger five-color awakening, then loses it while the shield stays.
+    const uintptr_t helper = member + 5 * PHBattleMemberStride;
+    const uintptr_t helperRow = Load<uintptr_t>(reinterpret_cast<uint8_t *>(helper + PHBattleCardParamOffset));
+    Put<int8_t>(helperRow+204,4); Put<uint16_t>(row+750,114);
+    SetSkillRecord(900,138,{901,902}); SetSkillRecord(901,271,{4096,25000,0,5,0,600});
+    SetSkillRecord(902,170,{31,4,100,82});
+    state = CaptureAssist(engine);
+    Check(state.assistRecovery.leaderGoalsKnown && state.assistRecovery.leaderGoals.count == 1 &&
+        state.assistRecovery.leaderGoals.items[0].kind == PHOrbGoalColors && state.assistRecovery.leaderGoals.items[0].count == 5,
+        "Himmel-style five-color offense implies the four-color shield in one goal");
+    Put<uint16_t>(row+750,0);
+    state = CaptureAssist(engine);
+    Check(!state.assistRecovery.leaderGoalsKnown && state.assistRecovery.leaderGoalsPartial &&
+        state.assistRecovery.leaderGoals.count == 1 && state.assistRecovery.leaderGoals.items[0].count == 4,
+        "a missing rainbow provider keeps the later independent four-color shield");
+    SetSkillRecord(901,271,{(1<<12)|1,15000,0,0}); Put<uint16_t>(row+750,96);
+    state = CaptureAssist(engine);
+    Check(state.assistRecovery.leaderGoalsPartial && state.assistRecovery.leaderGoals.count == 1 &&
+        state.assistRecovery.leaderGoals.items[0].kind == PHOrbGoalColors,
+        "a TPA alone cannot satisfy the joint TPA and five-color trigger");
+    SetSkillRecord(901,271,{1<<19,0,82,5}); SetSkillRecord(902,270,{3,20000,400});
+    Put<uint16_t>(row+750,125); Protected(Impl + PHOrbSkillUsesOffset,2,0x6a875a8b);
+    state = CaptureAssist(engine);
+    const auto beforeThirdUse = state.assistRecovery;
+    Check(beforeThirdUse.leaderGoalsPartial && beforeThirdUse.leaderMinimumSkillUses == 3 &&
+        beforeThirdUse.leaderGoals.count == 1 && beforeThirdUse.leaderGoals.items[0].kind == PHOrbGoalMatch &&
+        beforeThirdUse.leaderGoals.items[0].count == 2 && beforeThirdUse.leaderGoals.items[0].colors == 16,
+        "CIEL's effective dark-combo-plus still activates its shield at two skill uses");
+    Protected(Impl + PHOrbSkillUsesOffset,3,0x6a875a8b); state = CaptureAssist(engine);
+    Check(state.assistRecovery.leaderGoalsKnown && !state.assistRecovery.leaderGoalsPartial &&
+        !PHOrbSameAssistRecovery(&beforeThirdUse,&state.assistRecovery),
+        "the third native skill use satisfies the separate attack gate and invalidates the previous proof");
+    SetSkillRecord(900,138,{903,901,902}); SetSkillRecord(903,213,{0,256,52});
+    SetSkillRecord(901,285,{16,0,83,5}); SetSkillRecord(902,66,{15,15000});
+    Put<uint8_t>(helper+1286,1); Put<uint16_t>(helperRow+748,153);
+    state = CaptureAssist(engine);
+    Check(state.assistRecovery.leaderGoalsPartial && state.assistRecovery.leaderMinimumTotalCombo == 15 &&
+        state.assistRecovery.leaderGoals.count == 1 && state.assistRecovery.leaderGoals.items[0].kind == PHOrbGoalPureColumn &&
+        state.assistRecovery.leaderGoals.items[0].colors == 16,
+        "an unmodelled grant before Nosferado's Dark-column shield and total-15 attack keeps both conditions");
+    SetSkillRecord(900,138,{901,902,903,904,905,906,907});
+    for (unsigned i=0;i<7;++i) SetSkillRecord(901+i,235,{1<<int(i%6),0,i<6 ? 4 : 5,100});
+    state = CaptureAssist(engine);
+    Check(state.assistRecovery.leaderGoalOverflow && !state.assistRecovery.leaderGoalsKnown,
+        "seven independent exact matches report capacity instead of authorizing the first six");
     ObservationVariantFixture(); engine = [FixtureSkillEngine new];
     SetSkillRecord(900,182,{8,5,10000,82});
     for (unsigned slot : {0u,5u}) {

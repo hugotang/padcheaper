@@ -5,7 +5,8 @@
 - (BOOL)captureEnemyCombo:(PHOrbSnapshot *)state avoidingAttributeColors:(uint8_t)colors {
     state->enemyCombo = {};
     NSString *reason = nil; unsigned minimum = 0;
-    const bool totalOnly = !colors && _minimumTotalCombo && (!_auto.active() || _ignoreComboAbsorb) &&
+    const bool hasTotalTarget = _minimumTotalCombo || [_goalPlan[@"teamTurnLeaderMinimumCombo"] unsignedIntegerValue];
+    const bool totalOnly = !colors && hasTotalTarget && (!_auto.active() || _ignoreComboAbsorb) &&
         !_activeProfile[@"fixedPlan"] && !_activeProfile[@"activity"] &&
         state->multiplayer.kind == PHOrbMultiplayerNone && state->identity.sourceMode == 0 &&
         PHBattleIsSinglePlayer(state->identity.entryMode,state->identity.multiplayer);

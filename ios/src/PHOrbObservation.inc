@@ -131,11 +131,30 @@ bool ObservationAttributes(uintptr_t member, uintptr_t parameter, uint8_t &color
     return colors != 0;
 }
 
+// Use the type-271 bit positions, followed by the five type-285 columns.
+// Stronger equivalents satisfy the same activation once.
+unsigned ComboProviderBit(unsigned id) {
+    switch (id) {
+        case 27: case 96: return 1u;
+        case 48: case 109: return 1u << 1;
+        case 60: case 108: return 1u << 2;
+        case 78: case 110: return 1u << 3;
+        case 126: return 1u << 4;
+    }
+    if (id >= 112 && id <= 114) id -= 33;
+    if (id >= 121 && id <= 125) id -= 48;
+    if (id >= 79 && id <= 81) return 1u << (10 + id - 79);
+    if (id >= 73 && id <= 77) return 1u << (15 + id - 73);
+    if (id >= 133 && id <= 135) return 1u << (22 + id - 133);
+    if (id >= 149 && id <= 153) return 1u << (25 + id - 149);
+    return 0;
+}
+
 bool ObservationAwakenings(uintptr_t member, uintptr_t parameter, uintptr_t profile,
     const ObservationTables &tables, const PHOrbSkillMember &skill, uint32_t key1, uint32_t key2,
     unsigned &count, unsigned (*weight)(unsigned) = ObservationLWeight,
     unsigned *secondary = nullptr, unsigned (*secondWeight)(unsigned) = nullptr,
-    uint16_t *attackShapes = nullptr) {
+    uint16_t *attackShapes = nullptr, unsigned *comboProviders = nullptr) {
     uint8_t unlocked = 0;
     uint16_t awakenings[10]{};
     if (!PHReadU8(member + 1286, &unlocked) || int8_t(unlocked) < 0 ||
@@ -143,8 +162,10 @@ bool ObservationAwakenings(uintptr_t member, uintptr_t parameter, uintptr_t prof
     count = 0;
     if (secondary) *secondary=0;
     if (attackShapes) std::fill_n(attackShapes,6,0);
+    if (comboProviders) *comboProviders = 0;
     const auto add=[&](unsigned id) {
         count+=weight(id); if (secondary && secondWeight) *secondary+=secondWeight(id);
+        if (comboProviders) *comboProviders |= ComboProviderBit(id);
         if (attackShapes) {
             attackShapes[0]+=id==27 ? 1 : id==96 ? 2 : 0;
             if (id>=149 && id<=153) ++attackShapes[1+id-149];

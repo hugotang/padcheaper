@@ -603,7 +603,10 @@ bool PHOrbSameAssistRecovery(const PHOrbAssistRecoveryState *a, const PHOrbAssis
     if (!a || !b || !a->valid || !b->valid || a->turns != b->turns || a->fresh != b->fresh ||
         a->dungeonFlags != b->dungeonFlags || a->retainedAssists != b->retainedAssists ||
         a->unknownMembers != b->unknownMembers || a->leaderSignature != b->leaderSignature ||
-        a->leaderGoalsKnown != b->leaderGoalsKnown || a->leaderGoals.count != b->leaderGoals.count ||
+        a->leaderGoalsKnown != b->leaderGoalsKnown || a->leaderGoalsPartial != b->leaderGoalsPartial ||
+        a->leaderGoalOverflow != b->leaderGoalOverflow || a->leaderMinimumTotalCombo != b->leaderMinimumTotalCombo ||
+        a->leaderMinimumSkillUses != b->leaderMinimumSkillUses ||
+        a->leaderGoals.count != b->leaderGoals.count ||
         a->leaderGoals.comboFirstWave != b->leaderGoals.comboFirstWave ||
         a->leaderGoals.bonusFirstWave != b->leaderGoals.bonusFirstWave ||
         memcmp(a->leaderGoals.items, b->leaderGoals.items, sizeof(a->leaderGoals.items)) ||

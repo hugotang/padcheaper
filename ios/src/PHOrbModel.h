@@ -43,6 +43,7 @@ typedef struct {
     uint8_t firstWaveCombos, resolvedAttackColors;
     uint8_t firstWaveColors, firstWaveFours, resolvedFours, firstWaveFourColors;
     uint8_t recoveredColors, recoveryHeartFours;
+    uint8_t attackFourColors; // Effective attack fours guaranteed across phases, including a proved post-clear cascade.
     bool unmatchableRecovered; // Predicted, never a native receipt.
     bool fixedBoardSatisfied; // All exact phase-specific fixed-stage constraints.
     uint8_t rowGroups[6], linkGroups[6], largestGroups[6]; // Activity-only first removal; not native score receipts.
@@ -265,8 +266,8 @@ typedef struct {
     // original full-L policy for old/unknown captures and unmatchable recovery.
     uint64_t leaderSignature;
     PHOrbGoalSet leaderGoals;
-    uint8_t heartFourProviders;
-    bool leaderGoalsKnown, heartFourKnown, turnEndTickKnown;
+    uint8_t heartFourProviders, leaderMinimumTotalCombo, leaderMinimumSkillUses;
+    bool leaderGoalsKnown, leaderGoalsPartial, leaderGoalOverflow, heartFourKnown, turnEndTickKnown;
     PHOrbHealingState healing;
     uint8_t attackFour[5], attackColumn[5];
     bool attackAwakeningsKnown;
@@ -288,6 +289,7 @@ typedef struct {
     uint64_t sourceSignature;
     uint8_t count, attackColors, awakeningColors[5], columnColors;
     uint8_t pairedAwakenings; // Bits 0..2: effective providers for awakenings 133..135.
+    uint8_t rainbowOwnerColors[3], colorComboColors; // 79..81 holder attributes, 73..77 effective colors.
     bool valid;
 } PHOrbComboBonusState;
 typedef struct {

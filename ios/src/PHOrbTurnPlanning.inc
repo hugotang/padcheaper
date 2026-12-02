@@ -6,13 +6,22 @@ NSDictionary *PHOrbPlanForTeamTurn(NSDictionary *plan, const PHOrbSnapshot *stat
         state->multiplayer.kind!=PHOrbMultiplayerNone || state->identity.sourceMode ||
         !PHBattleIsSinglePlayer(state->identity.entryMode,state->identity.multiplayer)) return plan;
     const PHOrbAssistRecoveryState *e=&state->assistRecovery;
-    if (!e->valid || !state->automation.hpKnown || !state->automation.hp ||
-        state->automation.hp>state->automation.maximumHP || (state->board.minErase ?: 3)!=3 || state->board.minMatch>3) return plan;
-    const BOOL reduced=![plan[@"assistRecoveryKeepGoals"] boolValue] && e->leaderGoalsKnown &&
-        e->leaderSignature && e->heartFourKnown && e->attackAwakeningsKnown && PHOrbGoalsValid(&e->leaderGoals);
-    const BOOL injured=state->automation.hp<state->automation.maximumHP;
+    if (!e->valid || (state->board.minErase ?: 3)!=3 || state->board.minMatch>3) return plan;
+    const BOOL hpKnown = state->automation.hpKnown;
+    if (hpKnown && (!state->automation.hp || state->automation.hp > state->automation.maximumHP)) return plan;
+    const BOOL keepGoals = [plan[@"assistRecoveryKeepGoals"] boolValue];
+    const BOOL requireLeaders = !keepGoals && AssistHasLeaderConditions(e);
+    if (requireLeaders && e->leaderGoalOverflow)
+        return AssistBlocked([plan mutableCopy],@"leader-goal-limit",@"隊長技能的必要消法超過 6 項，已停止");
+    const BOOL reduced = requireLeaders && e->leaderGoalsKnown && hpKnown && e->heartFourKnown && e->attackAwakeningsKnown;
+    const BOOL injured=hpKnown && state->automation.hp<state->automation.maximumHP;
     const BOOL addHealing=injured && ![plan[@"assistRecoveryHeartPolicy"] isEqual:@"keep"];
-    if (!reduced && !addHealing) return plan;
+    BOOL rankAttack = NO;
+    if (!keepGoals && hpKnown && e->attackAwakeningsKnown) {
+        rankAttack = recovery;
+        for (unsigned c=0;c<5;++c) rankAttack |= e->attackFour[c] || e->attackColumn[c];
+    }
+    if (!requireLeaders && !addHealing && !rankAttack) return plan;
     PHOrbGoalSet goals={0};
     for (unsigned i=0;i<base.count;++i) {
         const PHOrbGoal g=base.items[i];
@@ -22,7 +31,7 @@ NSDictionary *PHOrbPlanForTeamTurn(NSDictionary *plan, const PHOrbSnapshot *stat
         if (!AssistMergeGoal(&goals,g)) return plan;
     }
     NSMutableDictionary *result=[plan mutableCopy];
-    if (reduced) for (unsigned i=0;i<e->leaderGoals.count;++i) if (!AssistMergeGoal(&goals,e->leaderGoals.items[i])) {
+    if (requireLeaders) for (unsigned i=0;i<e->leaderGoals.count;++i) if (!AssistMergeLeaderGoal(&goals,e->leaderGoals.items[i])) {
         result[@"available"]=@NO; result[@"message"]=@"目前隊長條件與必要目標超過 6 項，已停止"; return result;
     }
     // Unknown leader/output clauses keep the complete saved recipe. HP
@@ -43,11 +52,26 @@ NSDictionary *PHOrbPlanForTeamTurn(NSDictionary *plan, const PHOrbSnapshot *stat
     result[@"message"]=PHOrbGoalsDescription(result[@"goals"]);
     result[@"teamTurnActive"]=@YES; result[@"teamTurnRecovery"]=@(recovery);
     result[@"teamTurnHPDependent"]=@YES;
+    result[@"teamTurnLeaderRequired"]=@(requireLeaders);
     result[@"teamTurnLeaderReduced"]=@(reduced);
+    result[@"teamTurnLeaderPartial"]=@(requireLeaders && e->leaderGoalsPartial);
+    result[@"teamTurnLeaderMinimumCombo"]=@(requireLeaders ? e->leaderMinimumTotalCombo : 0);
     result[@"teamTurnLeaderGoals"]=PHOrbGoalsJSON(&e->leaderGoals);
-    result[@"teamTurnReason"]=!reduced ? @"保留原有全部條件，依目前 HP 與有效覺醒追加相容的回血目標" :
-        recovery ? @"解除機制及回血優先，完成目前隊長必要條件" :
-        @"完成隊長與指定條件後，依有效覺醒偏好多組四消及獨立縱列；不估算傷害";
+    if (requireLeaders && e->leaderMinimumSkillUses) {
+        result[@"teamTurnLeaderSkillUsesRequired"]=@(e->leaderMinimumSkillUses);
+        result[@"teamTurnObservedSkillUses"]=@(state->automation.skillUses);
+    }
+    if (requireLeaders && e->leaderMinimumSkillUses > state->automation.skillUses)
+        result[@"teamTurnReason"]=[NSString stringWithFormat:@"本回合已用 %u 次技能，隊長需要 %u 次，保留原配方與已確認的消珠條件",
+            (unsigned)state->automation.skillUses,(unsigned)e->leaderMinimumSkillUses];
+    else if (requireLeaders && e->leaderGoalsPartial)
+        result[@"teamTurnReason"]=@"部分隊長效果可確認，保留完整配方並加入已辨識的發動條件";
+    else if (!reduced)
+        result[@"teamTurnReason"] = requireLeaders ? @"保留原配方並加入已確認的雙隊長條件" :
+            addHealing ? @"保留原配方，依目前 HP 與有效覺醒追加回血目標" : @"保留原配方，依有效攻擊覺醒選路";
+    else
+        result[@"teamTurnReason"] = recovery ? @"先完成雙隊長、解除及回血要求，安全與回血相同時優先選有效攻擊消法，再比較步數" :
+            @"完成隊長與指定條件後，依有效覺醒偏好多組四消及獨立縱列";
     return result;
 }
 
