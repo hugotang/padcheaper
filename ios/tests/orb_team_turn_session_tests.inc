@@ -37,7 +37,7 @@ static void TeamAttackAndShieldSessionTests() {
     for (NSString *profileName in @[@"team-plan.json",@"team-plan-heart-l.json"]) {
         NSDictionary *profile=UryuStartupProfile(profileName);
         if (!profile) continue;
-        for (unsigned example=0;example<4;++example) {
+        for (unsigned example=0;example<5;++example) {
             auto e=[FixedTestEngine new]; CommonTeamBoard(e,false);
             auto &s=e->live; auto &b=s.board; auto &leader=s.assistRecovery;
             leader.leaderShieldKnown=leader.leaderAttackFloorKnown=true;
@@ -58,7 +58,7 @@ static void TeamAttackAndShieldSessionTests() {
                 }
             } else {
                 std::fill_n(b.types,30,3); b.types[0]=b.types[8]=5;
-                if (example==2) b.types[1]=5; // One swap joins three hearts on the 27-light board.
+                if (example!=3) b.types[1]=5; // One swap joins three hearts on the 27-light board.
                 start=8; end=2;
                 s.enemyCombo.turns[0]=3; s.enemyCombo.thresholds[0]=5;
                 s.automation.enemyEffects=PHOrbEnemyComboAbsorb;
@@ -67,11 +67,13 @@ static void TeamAttackAndShieldSessionTests() {
             bonus.valid=true; bonus.count=2; bonus.attackColors=bonus.awakeningColors[4]=8;
             bonus.effects[0]={16,2,PHOrbComboAwakenings,0,1,{}};
             bonus.effects[1]={1,4,PHOrbComboGroups,1,2,{3,5,255,255,255}};
-            b.fixedStart=uint8_t(start);
+            b.fixedStart=uint8_t(start+1);
             b.tapeMask=((UINT64_C(1)<<30)-1) & ~((UINT64_C(1)<<start)|(UINT64_C(1)<<end));
             for (unsigned i=0;i<30;++i) b.flags[i]=(b.tapeMask&(UINT64_C(1)<<i)) ? PHOrbFlagTape : 0;
+            Check(PHOrbCanStartAt(&b,start),"the Uryu fixture starts on an unlocked cell");
             NSMutableDictionary *settings=[profile[@"settings"] mutableCopy];
             settings[@"rules"]=@[]; // Board after the skill phase.
+            if (example==4) settings[@"recovery"]=@{@"hpAtMost":@60,@"shape":@"four",@"groups":@1};
             auto session=AssistSession(e,settings);
             const bool solved=example<3;
             bool reached=UntilPhase(session,e,solved ? @"turnWaiting" : @"stopped");
@@ -87,7 +89,7 @@ static void TeamAttackAndShieldSessionTests() {
             if (example==2) Check([trace[@"enemyCountermeasure"][@"bonusSources"] isEqual:@[@0,@4,@0,@0]] &&
                 [trace[@"evaluation"][@"firstWaveCombos"] isEqual:@2] && [trace[@"evaluation"][@"goalsMet"] boolValue],
                 "shield consumes light and three hearts in the same wave and only credits the helper's four Combo");
-            if (example==3) Check(!e->stages,"no input is staged when the minimum shield fails");
+            if (!solved) Check(!e->stages,"no input is staged when the shield or explicit low-HP requirement fails");
             [session queueStop:@"team fallback fixture complete"];
         }
     }
@@ -152,8 +154,9 @@ static void OtherTemplateShieldSessionTests() {
             leader.leaderAttackFloorKnown=leader.leaderGoalsKnown=false; leader.leaderGoalsPartial=true;
             leader.leaderGoals=leader.leaderShieldGoals;
         }
-        b.fixedStart=uint8_t(start); b.tapeMask=((UINT64_C(1)<<30)-1) & ~((UINT64_C(1)<<start)|(UINT64_C(1)<<end));
+        b.fixedStart=uint8_t(start+1); b.tapeMask=((UINT64_C(1)<<30)-1) & ~((UINT64_C(1)<<start)|(UINT64_C(1)<<end));
         for (unsigned i=0;i<30;++i) b.flags[i]=(b.tapeMask&(UINT64_C(1)<<i)) ? PHOrbFlagTape : 0;
+        Check(PHOrbCanStartAt(&b,start),"the template fixture starts on an unlocked cell");
         s.enemyCombo.bonus.valid=true;
         NSMutableDictionary *settings=[profile[@"settings"] mutableCopy]; settings[@"rules"]=@[];
         auto session=AssistSession(e,settings);
