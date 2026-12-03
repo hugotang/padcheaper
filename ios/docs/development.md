@@ -14,6 +14,7 @@
 - 編隊 Web 工作台（`editor.html`、`editor.js`、`team-view.js`）改為黏著毛玻璃頂欄與獨立隊伍識別卡，於「編隊總覽」新增四格即時戰力摘要列（等效 SB、最終總 HP、基礎減傷、滿耐性項）及一鍵跳轉試算按鈕；單格編輯抽屜維持 390×390 鍵盤視窗可達預算，新增本體／武裝一鍵育成預設（Lv120／Lv99／武裝滿覺醒／保留 CD，整合撤銷紀錄）、搜尋一鍵清除、結果副資訊，以及徽章與潛覺即時關鍵字篩選；試算頁補上五屬色點與滿耐性高亮。
 - 已同步擴充 `ios/tests/overlay_probe.m`（分區導覽與摘要橫幅斷言）與 `ios/tests/editor_ui_tests.js`（即時戰力摘要、一鍵育成預設、搜尋清除、徽章／潛覺篩選斷言）。
 - 依來源優先工作流程，目前已完成 JavaScript `node --check`、HTML 14 個組裝標記與 178 個 DOM ID 對照、Objective-C 括號／識別字靜態檢查與 `git diff --check`；**尚未編譯 iOS、尚未執行瀏覽器或模擬器測試套件、尚未派送 CI 或打包 dylib**。待使用者明確要求「編譯測試」時，需以 `ui_tests=full` 執行完整瀏覽器（320–844px 視窗與鍵盤視窗）、iOS 模擬器雙生命週期 probe、非 UI 原生／求解器回歸、ASan／UBSan 及 iPhoneOS arm64 建置，並於實機確認觸控與轉珠面板切換體驗。
+- **2026-12-04 CI #240（`47151345425`，提交 `7e51804`）修正紀錄：** 該輪通過完整非 UI 原生／Battle／OrbSession／Stage／Profiles／求解器回歸（`ios/test.sh`）、Coral 驗收與 iPhoneOS arm64 dylib 嚴格編譯（`ios/build.sh`），於瀏覽器測試 `ios/tests/editor_ui_tests.js:424` 失敗——超界限突破角色（`#14442`）點擊 `#preset-max-99` 降為 Lv.99 時仍保留自動超覺醒（`-1`），觸發 `validateCard` 的 Lv.100 限制而未套用變更。已於 `ios/editor/editor.js` 讓 `#preset-max-99` 在角色具超覺醒時同步設為不啟用（`superAwakening: 0`），並讓 `#preset-max-120` 在超覺醒未手動指定時恢復自動（`-1`）；另於 `ios/src/PHOverlay.m` 的 `jumpToSection:` 補上 `[self.panel layoutIfNeeded]` 確保初次展開即跳轉時的內容尺寸同步，並在 `editor_ui_tests.js` 補齊錯誤隱藏與超覺醒狀態斷言。已在本機完成 `generate_editor.py`、Playwright 完整瀏覽器測試（`editor_ui_tests.js`、`solver_replay_ui_tests.js`）及 Python／Node 模型回歸；iOS 模擬器 GUI probe（`ios/gui-test.sh`）與完整 CI 重跑待新提交派送驗證。
 
 ## 2026-12-02　0.5.79 一般單人攻守與敵傷預判已交付
 

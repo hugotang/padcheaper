@@ -409,8 +409,8 @@
   $('search-clear').onclick=()=>{$('search').value='';$('search-clear').hidden=true;$('results').hidden=true;$('search').focus();};
   $('clear-card').onclick=()=>chooseCard(0);
   $('max-level').onclick=()=>update({level:0});$('max-skill').onclick=()=>update({skill:0});
-  $('preset-max-120').onclick=()=>update({level:0,skill:0,awakenings:-1,plus:[297,297,297]},'一鍵滿育成');
-  $('preset-max-99').onclick=()=>{const c=model.cards.get(member().id);update({level:c&&c.maxLevel<=99?0:99,skill:0,awakenings:-1,plus:[99,99,99]},'一鍵 Lv99 育成');};
+  $('preset-max-120').onclick=()=>update({level:0,skill:0,awakenings:-1,plus:[297,297,297],superAwakening:member().superAwakening>0?member().superAwakening:-1},'一鍵滿育成');
+  $('preset-max-99').onclick=()=>{const c=model.cards.get(member().id);update({level:c&&c.maxLevel<=99?0:99,skill:0,awakenings:-1,plus:[99,99,99],superAwakening:c?.supers.length?0:-1},'一鍵 Lv99 育成');};
   $('preset-assist-max').onclick=()=>update({level:0,awakenings:-1,plus:[99,99,99]},'一鍵武裝滿覺醒');
   $('preset-assist-bare').onclick=()=>update({level:1,skill:1,awakenings:-1,plus:[0,0,0]},'一鍵武裝保留 CD');
   ['level','skill','awakenings','hp-plus','atk-plus','rcv-plus','team-title'].forEach(id=>{

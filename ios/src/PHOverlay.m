@@ -349,6 +349,7 @@ static NSString *PHResolvedOrbProfileName(NSDictionary *orbs) {
     [self selectSectionTab:index];
     UIView *anchor = self.sectionAnchors[index];
     [self.view layoutIfNeeded];
+    [self.panel layoutIfNeeded];
     CGRect target = [anchor convertRect:anchor.bounds toView:self.scroll];
     CGFloat maxOffset = MAX(0, self.scroll.contentSize.height - CGRectGetHeight(self.scroll.bounds));
     CGFloat y = index == 0 ? 0 : PHClamp(CGRectGetMinY(target) - 8, 0, maxOffset);
