@@ -1,5 +1,12 @@
 # 分批開發與待驗證清單
 
+## 2026-12-03　原生懸浮控制面板與編隊 Web 工作台現代化重構，來源待編譯測試
+
+- 統一原生與 Web 的深青石板＋薄荷綠＋暖金設計系統（`PHOrbEditorUI.h`、`PHOverlay.m`、`PHFormationController.m`、`editor.html`）。原生懸浮球與快捷列保留 44pt 以上無重疊觸控區；`PC` 主面板導入頂部黏著的四分區快速跳轉列（總覽／戰鬥／外觀／診斷）、即時隊伍與轉珠策略摘要橫幅、Bento 三欄工作台啟動卡（含 SF Symbols 與即時副標），橫向介面放寬為 428pt。
+- 編隊 Web 工作台（`editor.html`、`editor.js`、`team-view.js`）改為黏著毛玻璃頂欄與獨立隊伍識別卡，於「編隊總覽」新增四格即時戰力摘要列（等效 SB、最終總 HP、基礎減傷、滿耐性項）及一鍵跳轉試算按鈕；單格編輯抽屜維持 390×390 鍵盤視窗可達預算，新增本體／武裝一鍵育成預設（Lv120／Lv99／武裝滿覺醒／保留 CD，整合撤銷紀錄）、搜尋一鍵清除、結果副資訊，以及徽章與潛覺即時關鍵字篩選；試算頁補上五屬色點與滿耐性高亮。
+- 已同步擴充 `ios/tests/overlay_probe.m`（分區導覽與摘要橫幅斷言）與 `ios/tests/editor_ui_tests.js`（即時戰力摘要、一鍵育成預設、搜尋清除、徽章／潛覺篩選斷言）。
+- 依來源優先工作流程，目前已完成 JavaScript `node --check`、HTML 14 個組裝標記與 178 個 DOM ID 對照、Objective-C 括號／識別字靜態檢查與 `git diff --check`；**尚未編譯 iOS、尚未執行瀏覽器或模擬器測試套件、尚未派送 CI 或打包 dylib**。待使用者明確要求「編譯測試」時，需以 `ui_tests=full` 執行完整瀏覽器（320–844px 視窗與鍵盤視窗）、iOS 模擬器雙生命週期 probe、非 UI 原生／求解器回歸、ASan／UBSan 及 iPhoneOS arm64 建置，並於實機確認觸控與轉珠面板切換體驗。
+
 ## 2026-12-02　0.5.79 一般單人攻守與敵傷預判已交付
 
 - 手動 CI #239 第一次執行在 `5478358a125ae567b0b92ed55ff6f42c7df95365` 通過原生來源、Battle、OrbSession、Stage、Profiles、規劃與求解器的完整非 UI 回歸，亦通過 ASan／UBSan 及 iPhoneOS arm64 建置與簽章。本次略過瀏覽器與模擬器 UI。[CI #239](https://github.com/hugotang/padcheaper/actions/runs/46834657463)
