@@ -54,6 +54,7 @@ static void DiagnosticAssemblySessionTests() {
         Check(UntilPhase(session,engine,@"turnWaiting"), "successful recovery retention fixture releases its L route");
         Check(![session.snapshot[@"lastAssistRecoverySuccess"] count],
             "an accepted gesture alone cannot be marked as confirmed assist recovery");
+        NSDictionary *releasedPruning=session.snapshot[@"searchTrace"][@"beamSelection"];
         engine->live.assistRecovery.turns = 0;
         Check(NextOrbTurn(session,engine), "retention fixture observes the next-turn recovered mechanism");
         NSDictionary *retained = session.snapshot[@"lastAssistRecoverySuccess"];
@@ -62,6 +63,9 @@ static void DiagnosticAssemblySessionTests() {
             ![retained[@"assistRecovery"][@"lOnlyAmountConfirmed"] boolValue] &&
             [retained[@"startBoard"][@"types"] count] == 30 && [retained[@"path"] count] >= 2,
             "confirmed recovery retains its full original board and path without claiming L-only duration removal");
+        Check([retained[@"search"][@"beamSelection"] isEqual:releasedPruning] &&
+            [retained[@"fishCell"] isKindOfClass:NSNumber.class] && [retained[@"fishColor"] isKindOfClass:NSNumber.class],
+            "retained execution diagnostics preserve selected pruning statistics and recorded fishing coordinates");
         for (unsigned run = 0; run < 4; ++run) {
             Check(UntilPhase(session,engine,@"turnWaiting"), "later ordinary board releases in retention fixture");
             if (run < 3) Check(NextOrbTurn(session,engine), "later ordinary board advances without replacing recovery evidence");

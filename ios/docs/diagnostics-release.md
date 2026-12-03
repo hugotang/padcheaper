@@ -4,6 +4,8 @@
 
 ## 診斷分工
 
+2026-12-04 新增的 [離線求路回放](solver-search-replay.md) 可閱讀搜尋、候選與執行記錄，查看珠路、攻守目標、轉轉缺色及 beam 保留統計。此批來源尚待編譯測試。
+
 [`PHOrbDiagnosticPresentation.inc`](../src/PHOrbDiagnosticPresentation.inc) 集中盤面、隊長、技能、8 人隊伍、搜尋結果及讀取失敗的序列化與說明。它與既有 observation／failure presentation 一樣，只使用傳入的快照，不讀遊戲記憶體、不呼叫 engine，也不授權操作。
 
 [`PHOrbSessionDiagnostics.inc`](../src/PHOrbSessionDiagnostics.inc) 管理 Session 的診斷歷史、搜尋／執行紀錄、8 人進度輸出及公開 snapshot。snapshot 仍依原規則保留最近 16 次不同多人就緒狀態；執行歷史上限仍為 3。這不是完全無副作用的 formatter，但副作用僅限原有的診斷紀錄，不啟動 Auto／技能／輸入。

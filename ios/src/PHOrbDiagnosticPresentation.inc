@@ -180,6 +180,20 @@ NSArray *RouteCells(const PHOrbRoute &route) {
     for (unsigned i = 0; i < route.count; ++i) [cells addObject:@(route.cells[i])];
     return cells;
 }
+NSDictionary *BeamSelectionTrace(const PHOrbBeamDiagnostics &d) {
+    NSMutableArray *samples=[NSMutableArray array];
+    const unsigned count=std::min(unsigned(PHOrbBeamSampleLimit),d.rounds);
+    for (unsigned i=d.rounds-count;i<d.rounds;++i) {
+        const auto &s=d.samples[i%PHOrbBeamSampleLimit];
+        [samples addObject:@{@"round":@(i+1),@"pass":@(s.pass),@"depth":@(s.depth),
+            @"candidates":@(s.candidates),@"kept":@(s.kept),@"elite":@(s.elite),
+            @"repairKept":@(s.repairs),@"repairGoals":@(s.repairGoals),@"deepestRepairRank":@(s.repairRank)}];
+    }
+    return @{@"known":@(d.rounds!=0),@"scope":@"generic-beam-pruning-only",@"indexSorting":@YES,
+        @"rounds":@(d.rounds),@"candidates":@(d.candidates),@"kept":@(d.kept),@"nodeCopies":@(d.nodeCopies),
+        @"selectionMicros":@(d.selectionMicros),@"repairKept":@(d.repairKept),@"samples":samples,
+        @"omittedRounds":@(d.rounds-count),@"repairIsGoalProof":@NO};
+}
 NSDictionary *ColorPhaseTrace(const PHOrbBoard &released, const PHOrbSolveOptions &options, int independentSpinner = -1) {
     // Diagnose colour-presence clauses on the released candidate only. This
     // does not search, read native state or supply permission to execute.

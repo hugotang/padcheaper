@@ -145,6 +145,7 @@ jobs:
           npm install --prefix build/editor-ui-deps --no-audit --no-fund playwright@1.64.1
           node build/editor-ui-deps/node_modules/playwright/cli.js install chromium
           PH_PLAYWRIGHT_MODULE="$PWD/build/editor-ui-deps/node_modules/playwright" node ios/tests/editor_ui_tests.js
+          PH_PLAYWRIGHT_MODULE="$PWD/build/editor-ui-deps/node_modules/playwright" node ios/tests/solver_replay_ui_tests.js
 
       - name: Upload editor browser diagnostics
         if: ${{ always() && (inputs.ui_tests || 'full') == 'full' }}

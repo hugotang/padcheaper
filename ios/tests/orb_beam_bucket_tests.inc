@@ -73,6 +73,8 @@ static void CheckBeamSelection(const std::vector<Node> &candidates, const Contex
     }
 
     std::vector<Node> previous, previousDiscarded;
+    BeamSelectionScratch scratch(candidates.size());
+    size_t expectedCopies=0;
     for (unsigned repeat = 0; repeat < 3; ++repeat) {
         auto next = candidates;
         if (repeat == 1) std::reverse(next.begin(),next.end());
@@ -80,7 +82,11 @@ static void CheckBeamSelection(const std::vector<Node> &candidates, const Contex
         // Prefill the output with the prior selection to exercise clearing;
         // the per-pass discarded collection starts empty, as at real call sites.
         auto beam = previous; std::vector<Node> discarded;
-        SelectBeam(next,beam,limit,depth,context,focus,false,saveDiscarded ? &discarded : nullptr);
+        SelectBeam(next,beam,limit,depth,context,focus,false,scratch,saveDiscarded ? &discarded : nullptr);
+        expectedCopies+=beam.size()+discarded.size();
+        Check(scratch.diagnostics.rounds==repeat+1 && scratch.diagnostics.repairKept==0 &&
+            scratch.diagnostics.nodeCopies==expectedCopies,
+            "reused index storage records retained copies without changing the primary policy");
         Check(beam.size() == keep,"sentinel selection fills the requested bounded beam");
         std::vector<bool> seen(candidates.size());
         std::unordered_set<uint64_t> selectedLayouts;
@@ -119,6 +125,55 @@ static void CheckBeamSelection(const std::vector<Node> &candidates, const Contex
         }
         previous = beam; previousDiscarded = discarded;
     }
+}
+
+// Controlled search hints exercise pruning policy only. They are deliberately
+// not an exact evaluator or evidence that any of these boards can be released.
+static void BeamRepairSelectionTests() {
+    Context context{}; context.width=6; context.height=5; context.shapeGoals=2;
+    context.goals.count=2;
+    context.goals.items[0]={PHOrbGoalT,1,1,0}; context.goals.items[1]={PHOrbGoalFour,32,1,0};
+    std::vector<Node> candidates;
+    for (unsigned i=0;i<26;++i) {
+        Node node; node.path[0]=uint8_t(i); node.score.missing=3; node.score.focus=1;
+        node.score.result.hazardsSafe=true;
+        node.score.goalProgress={}; node.score.goalProgress[0]=4000-i*2; node.score.goalProgress[1]=1500;
+        node.score.progress=node.score.goalProgress[0]+node.score.goalProgress[1];
+        candidates.push_back(node);
+    }
+    candidates[24].score.goalProgress[0]=0; candidates[24].score.goalProgress[1]=4000;
+    candidates[24].score.progress=4000;
+    candidates[25].score.goalProgress[0]=0; candidates[25].score.goalProgress[1]=4096;
+    candidates[25].score.progress=4096; candidates[25].score.result.hazardsSafe=false;
+    BeamSelectionScratch scratch(128);
+    std::vector<Node> baseline, repaired, discarded;
+    auto input=candidates;
+    SelectBeam(input,baseline,16,0,context,PHOrbMaxGoals,false,scratch,nullptr,1);
+    Check(BeamNodeIndex(baseline,candidates[24])==baseline.size(),
+        "the ordinary aggregate ranking excludes the deliberately weaker total-progress candidate");
+    context.repairDiversity=true; input=candidates;
+    const auto copies=scratch.diagnostics.nodeCopies;
+    SelectBeam(input,repaired,16,0,context,PHOrbMaxGoals,false,scratch,&discarded,2);
+    Check(BeamNodeIndex(repaired,candidates[24])<repaired.size() &&
+        BeamNodeIndex(repaired,candidates[25])==repaired.size(),
+        "recovery preserves the better hard-goal fragment without promoting the unsafe fragment");
+    for (unsigned i=0;i<12;++i) Check(BeamNodeIndex(repaired,candidates[i])<repaired.size(),
+        "repair slots never displace the three-quarter elite prefix");
+    const auto sample=scratch.diagnostics.samples[1];
+    Check(sample.repairs==1 && sample.repairGoals==2 && sample.repairRank>16 && sample.pass==2 &&
+        scratch.diagnostics.nodeCopies-copies==repaired.size()+discarded.size(),
+        "pruning diagnostics identify the rescued goal and original rank without copying rejected nodes");
+    for (const auto &node:discarded) Check(BeamNodeIndex(repaired,node)==repaired.size(),
+        "rescued candidates cannot also enter the discarded frontier");
+    // Reuse one allocation through empty and tiny requests; the
+    // ring must report the newest rounds without stale links/selection flags.
+    for (unsigned i=0;i<20;++i) {
+        input=(i%2) ? candidates : std::vector<Node>{};
+        SelectBeam(input,repaired,i%2 ? 2 : 0,i,context,PHOrbMaxGoals,false,scratch,nullptr,3);
+        Check(repaired.size()==(i%2 ? 2u : 0u),"reused beam scratch handles empty and tiny layers");
+    }
+    Check(scratch.diagnostics.rounds==22 && scratch.diagnostics.samples[21%PHOrbBeamSampleLimit].depth==20,
+        "bounded pruning history wraps while preserving total rounds");
 }
 
 static void BeamBucketTests() {

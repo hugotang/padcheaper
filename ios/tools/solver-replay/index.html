@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>PADCheaper · 求路診斷回放</title>
+  <link rel="stylesheet" href="replay.css">
+  <script src="model.js" defer></script>
+  <script src="replay.js" defer></script>
+</head>
+<body>
+  <header><div class="wrap"><p class="eyebrow">PADCheaper / Solver</p><h1>求路診斷回放</h1><p>沿著記錄看珠路、攻守條件與轉轉缺色。檔案只在本頁讀取。</p></div></header>
+  <main class="wrap">
+    <section class="card" aria-labelledby="import-title">
+      <h2 id="import-title">匯入記錄</h2>
+      <p class="muted">接受診斷 JSON、searchTrace、executionHistory 或「複製診斷」全文，最多 8 MiB。</p>
+      <label for="file">選取本機檔案</label><input id="file" type="file" accept=".json,.txt,.log,application/json,text/plain">
+      <label for="input">或貼上內容</label><textarea id="input" rows="4" spellcheck="false" placeholder="貼上 JSON 或 Orb searchTrace 診斷行"></textarea>
+      <div class="actions"><button id="load" type="button" class="primary">載入內容</button><button id="clear" type="button">清除記錄</button></div>
+      <p id="import-status" role="status" aria-live="polite">尚未載入</p>
+      <p id="error" role="alert" hidden></p>
+    </section>
+    <div id="workspace" hidden>
+      <section class="card" aria-labelledby="record-title">
+        <h2 id="record-title">選擇記錄</h2><label for="record">搜尋、候選或執行結果</label><select id="record"></select>
+        <p id="record-label" class="muted"></p>
+        <div class="stats"><div><span>記錄狀態</span><strong id="status"></strong></div><div><span>攻守策略</span><strong id="tier"></strong></div><div><span>目標達成</span><strong id="goals-met"></strong></div><div><span>放手確認</span><strong id="release"></strong></div></div>
+        <p id="reason"></p><ul id="warnings" class="notice"></ul>
+      </section>
+      <div class="columns">
+        <section class="card" aria-labelledby="board-title">
+          <h2 id="board-title">路徑與盤面</h2><label for="view">顯示來源</label><select id="view"></select>
+          <div id="board" class="board" role="img" aria-label="尚未載入盤面"></div>
+          <div id="step-controls"><label for="step">交換進度</label><input id="step" type="range" min="0" max="0" value="0">
+            <div class="actions"><button id="previous" type="button">上一步</button><output id="step-label" for="step"></output><button id="next" type="button">下一步</button></div>
+          </div>
+          <p id="board-note" class="muted"></p><p class="muted">格號由 0 起算；圈＝轉轉位置，鎖／棘隨珠移動，帶＝膠帶，雲＝雲層。</p>
+          <details><summary>完整路徑與取色交換</summary><pre id="route"></pre></details>
+        </section>
+        <section class="card" aria-labelledby="goals-title">
+          <h2 id="goals-title">記錄中的評估</h2><p id="evaluation-scope" class="muted"></p>
+          <ol id="goals"></ol><dl id="evaluation" class="facts"></dl>
+          <p class="muted">回血估值與攻擊消法分數是選路指標。生存依據請看原始敵傷與 HP 下限記錄。</p>
+          <h3>轉轉相位缺色</h3><p id="phase-scope" class="muted"></p><div id="phases"></div>
+          <p class="muted">這裡只涵蓋顏色條款。「可補選項」不代表每種都必須補；所需數量由「還差幾種」表示。</p>
+        </section>
+      </div>
+      <section class="card" aria-labelledby="beam-title">
+        <h2 id="beam-title">候選保留與淘汰</h2><p id="beam-note" class="muted"></p><dl id="beam-stats" class="facts"></dl>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="最近候選選取記錄"><table><thead><tr><th>輪／Pass</th><th>深度</th><th>候選 → 保留</th><th>主要名額</th><th>補足目標候選</th><th>最深原排名</th></tr></thead><tbody id="beam-rounds"></tbody></table></div>
+        <p class="muted">保留某個目標進展較好的候選，不代表它已滿足全部目標。最終仍由原生 solver 驗收。</p>
+      </section>
+      <section class="card"><details><summary>這筆記錄的原始 JSON</summary><pre id="raw"></pre></details></section>
+    </div>
+  </main>
+  <footer class="wrap">離線診斷工具 · 顯示儲存的資料與交換步驟，不重新求路。</footer>
+</body>
+</html>

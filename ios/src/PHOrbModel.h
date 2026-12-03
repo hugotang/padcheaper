@@ -430,6 +430,19 @@ typedef struct {
 enum { PHOrbRouteMaxFishingExchanges = 6 };
 typedef struct { uint8_t entry, exit, take, leave; } PHOrbFishingExchange;
 
+// Bounded diagnostics for generic beam pruning, not a solvability proof.
+// Includes generic one-entry fishing; specialised guides/multi-fishing are separate.
+enum { PHOrbBeamSampleLimit = 16 };
+typedef struct {
+    uint16_t candidates, kept, elite, repairRank;
+    uint8_t pass, depth, repairs, repairGoals;
+} PHOrbBeamSample;
+typedef struct {
+    uint32_t rounds, candidates, kept, nodeCopies, repairKept;
+    uint64_t selectionMicros;
+    PHOrbBeamSample samples[PHOrbBeamSampleLimit];
+} PHOrbBeamDiagnostics;
+
 typedef struct {
     uint8_t count, cells[PHOrbMaxSteps + 1]; // Includes the starting cell.
     uint8_t combos, erased;
@@ -460,6 +473,7 @@ typedef struct {
     uint32_t sixFourRepairCandidates; // Entire resulting layouts evaluated under the original contract.
     uint8_t sixFourGuidePasses; // Subset of searchPasses; cached per-colour template beams, at most 48.
     uint32_t sixFourGuideCandidates; // Search hints only; winners require full original phase evaluation.
+    PHOrbBeamDiagnostics beamSelection;
 } PHOrbRoute;
 
 bool PHOrbDimensionsSupported(unsigned width, unsigned height);

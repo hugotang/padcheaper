@@ -296,12 +296,14 @@ NSMutableDictionary *SearchAttemptTrace(const PHOrbSolveOptions &options, PHOrbS
         @"deadline":@(route.deadlineReached), @"evaluated":@(route.evaluated),
         @"evaluationCalls":@(route.evaluationCalls), @"evaluationCacheHits":@(route.evaluationCacheHits),
         @"fishingRequested":@(options.fishCell >= 0), @"fishing":@(route.fishing),
+        @"diagonal":@(options.diagonal),
         @"searchPasses":@(route.searchPasses), @"backtracks":@(route.backtracks),
         @"squareRecoveryPasses":@(route.squareRecoveryPasses),
         @"sixFourRepairPasses":@(route.sixFourRepairPasses),
         @"sixFourRepairCandidates":@(route.sixFourRepairCandidates),
         @"sixFourGuidePasses":@(route.sixFourGuidePasses),
         @"sixFourGuideCandidates":@(route.sixFourGuideCandidates),
+        @"beamSelection":BeamSelectionTrace(route.beamSelection),
         @"exploredDepth":@(route.exploredDepth), @"stepLimit":@(options.steps), @"beam":@(options.beam)} mutableCopy];
     if (options.fishCell >= 0) {
         trace[@"fishCell"] = @(options.fishCell); trace[@"fishColor"] = @(options.fishColor);
@@ -1735,9 +1737,14 @@ struct EightPreparationState {
                 session->_assistTrace = [decision copy]; trace[@"assistRecovery"] = session->_assistTrace;
             }
             trace[@"path"] = RouteCells(route); trace[@"elapsedMS"] = @(route.elapsedMS);
+            // Retained failed candidates need their own fishing coordinates too,
+            // before a team-tier retry can replace this searchTrace.
+            trace[@"fishing"] = @(route.fishing); trace[@"fishCell"] = @(route.fishCell); trace[@"fishColor"] = @(route.fishColor);
+            trace[@"fishingExchanges"] = FishingExchangesTrace(route);
             trace[@"evaluated"] = @(route.evaluated); trace[@"deadline"] = @(route.deadlineReached);
             trace[@"evaluationCalls"] = @(route.evaluationCalls); trace[@"evaluationCacheHits"] = @(route.evaluationCacheHits);
             trace[@"searchPasses"] = @(route.searchPasses); trace[@"backtracks"] = @(route.backtracks);
+            trace[@"beamSelection"] = BeamSelectionTrace(route.beamSelection);
             trace[@"squareRecoveryPasses"] = @(route.squareRecoveryPasses);
             trace[@"sixFourRepairPasses"] = @(route.sixFourRepairPasses);
             trace[@"sixFourRepairCandidates"] = @(route.sixFourRepairCandidates);
@@ -1814,8 +1821,6 @@ struct EightPreparationState {
             trace[@"fixedConstraints"] = FixedConstraintTrace(evaluation,checkedOptions.fixedBoard,board,trace[@"evaluation"][@"scope"]);
             session->_searchTrace = [trace copy];
             session->_route = route; session->_phase = PHOrbSessionPhase::Preview; session->_previewAt = session->_now;
-            trace[@"fishing"] = @(route.fishing); trace[@"fishCell"] = @(route.fishCell); trace[@"fishColor"] = @(route.fishColor);
-            trace[@"fishingExchanges"] = FishingExchangesTrace(route);
             if (selectedMulti) trace[@"evaluationScope"] = @"target-independent-other-shared-phases";
             session->_searchTrace = [trace copy];
             NSString *summary = [NSString stringWithFormat:@"預計 %u Combo（不含天降／加算）· %u 步 · 約 %.1f 秒",

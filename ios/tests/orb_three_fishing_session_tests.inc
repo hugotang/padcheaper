@@ -35,6 +35,11 @@ static void ThreeFishingSessionTests() {
         Check(engine->releases == 1 && !engine->live.dragged &&
             [session.snapshot[@"lastFishingSuccess"][@"releaseConfirmed"] boolValue],
             "each allowed intent confirms both takes and one owned release");
+        NSDictionary *fishingRecord=session.snapshot[@"lastFishingSuccess"];
+        Check([fishingRecord[@"fishCell"] isEqual:trace[@"fishCell"]] &&
+            [fishingRecord[@"fishColor"] isEqual:trace[@"fishColor"]] &&
+            [fishingRecord[@"fishingExchanges"] isEqual:trace[@"fishingExchanges"]],
+            "retained fishing exports its actual target and exchanges for offline replay");
         if (mode >= 3) {
             NSDictionary *search = [session.snapshot[@"executionHistory"] lastObject][@"search"];
             Check([search[@"budgetMS"] isEqual:trace[@"initialBudgetMS"]] &&

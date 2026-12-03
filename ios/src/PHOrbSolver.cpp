@@ -11,6 +11,7 @@
 #include <cstring>
 #include <functional>
 #include <iterator>
+#include <numeric>
 #include <optional>
 #include <unordered_set>
 #include <vector>
@@ -102,6 +103,7 @@ struct Context {
     // Alternate ordinary-shape passes change exploration only. Retained
     // candidates are compared using the primary context's scoring scale.
     bool alternateShapeHints = false;
+    bool repairDiversity = false; // Existing ordinary recovery passes only.
     bool squareUniqueSupply = false;
     unsigned borderRepairWeight = 2;
     unsigned shapeHoleWeight = 2, shapeDistanceWeight = 1;
@@ -1390,6 +1392,13 @@ public:
             if (_keys[i] == key) return false;
         }
     }
+    bool contains(uint64_t key) const {
+        const size_t mask = _keys.size() - 1;
+        for (size_t i = Slot(key, mask);; i = (i + 1) & mask) {
+            if (_stamps[i] != _generation) return false;
+            if (_keys[i] == key) return true;
+        }
+    }
 };
 
 uint64_t Hash(const Node &node, unsigned size) {
@@ -1445,86 +1454,7 @@ bool BetterForSearch(const Node &a, const Node &b, unsigned focus, bool thornCom
     return Better(a, b, thornComboPriority, allowPoisonWithHeartFour, context.activity, false, context.fixedBoard);
 }
 
-void SelectBeam(std::vector<Node> &next, std::vector<Node> &beam, unsigned limit, unsigned depth,
-                const Context &context, unsigned focus, bool thornComboPriority, std::vector<Node> *discarded = nullptr) {
-    const size_t keep = std::min(size_t(limit), next.size());
-    const auto order = [focus, thornComboPriority, &context](const Node &a, const Node &b) {
-        return BetterForSearch(a, b, focus, thornComboPriority, context.allowPoisonWithHeartFour, context);
-    };
-    const bool comboSearch = context.activity.firstWaveOnly && context.activity.comboPriority;
-    if ((!context.shapeGoals && !comboSearch && !context.colorGuidance) || keep < 4 || keep == next.size()) {
-        std::partial_sort(next.begin(), next.begin() + keep, next.end(), order);
-        if (discarded && context.colorRecovery && keep < next.size()) {
-            // Preserve the exact ordinary beam, saving only rejected nodes.
-            // Recovery has its own distance score and missing-colour lanes.
-            std::sort(next.begin() + keep, next.end(), order);
-            std::unordered_set<uint64_t> alternatives;
-            const size_t cap = std::min(size_t(128), keep);
-            for (size_t i = keep; i < next.size() && discarded->size() < cap; ++i)
-                if (alternatives.insert(LayoutKey(next[i], context)).second) discarded->push_back(next[i]);
-        }
-        next.resize(keep); beam.swap(next); return;
-    }
-    std::sort(next.begin(), next.end(), order);
-    beam.clear();
-    const size_t elite = keep - keep / 4, none = next.size();
-    std::vector<bool> selected(next.size());
-    std::unordered_set<uint64_t> layouts;
-    layouts.reserve(keep);
-    auto take = [&](size_t index) { beam.push_back(next[index]); selected[index] = true; };
-    for (size_t i = 0; i < elite; ++i) { take(i); layouts.insert(LayoutKey(next[i], context)); }
-    // Keep three quarters by the normal objective order. The remainder is
-    // shared round-robin by missing-goal set and weakest goal, with distinct
-    // layouts and starts. Linked indices avoid one allocation per bucket.
-    constexpr unsigned GoalBuckets = (1u << PHOrbMaxGoals) * PHOrbMaxGoals;
-    // ColorGuidance uses PHOrbBasicTypes as the "no missing colour" sentinel.
-    // Such candidates still enter selection (including when only Combo is
-    // unmet), so keep a separate lane for that value instead of indexing past
-    // the six ordinary colour lanes. Preserve every existing bucket key.
-    constexpr unsigned ColorBuckets = (1u << PHOrbBasicTypes) * (PHOrbBasicTypes + 1u);
-    constexpr unsigned Buckets = std::max(GoalBuckets, ColorBuckets);
-    std::array<size_t, Buckets> head, tail;
-    head.fill(none); tail.fill(none);
-    std::vector<size_t> link(next.size(), none);
-    std::vector<unsigned> active;
-    for (size_t i = elite; i < next.size(); ++i) {
-        const unsigned bucket = context.colorGuidance ?
-            next[i].score.missingColors | (unsigned(next[i].score.weakestColor) << PHOrbBasicTypes) :
-            next[i].score.missing | (unsigned(next[i].score.focus) << PHOrbMaxGoals);
-        if (head[bucket] == none) { head[bucket] = i; active.push_back(bucket); }
-        else link[tail[bucket]] = i;
-        tail[bucket] = i;
-    }
-    bool added = true;
-    while (beam.size() < keep && added) {
-        added = false;
-        for (size_t k = 0; k < active.size() && beam.size() < keep; ++k) {
-            auto &cursor = head[active[(k + depth) % active.size()]];
-            while (cursor != none) {
-                const size_t i = cursor; cursor = link[i];
-                if (layouts.insert(LayoutKey(next[i], context)).second) { take(i); added = true; break; }
-            }
-        }
-    }
-    // A small pool with identical layouts still fills its bounded quota.
-    for (size_t i = elite; i < next.size() && beam.size() < keep; ++i) if (!selected[i]) take(i);
-    if (discarded) {
-        const size_t cap = std::min(size_t(128), keep);
-        std::unordered_set<uint64_t> alternatives;
-        for (size_t i = 0; i < next.size() && discarded->size() < cap; ++i)
-            if (!selected[i] && alternatives.insert(comboSearch ? Hash(next[i],context.width * context.height) :
-                    LayoutKey(next[i], context)).second) discarded->push_back(next[i]);
-    }
-    // Interleave reserved candidates so a deadline halfway through the next
-    // layer can still explore them instead of expanding all elites first.
-    next.clear();
-    size_t normal = 0, diverse = elite;
-    while (normal < elite || diverse < keep) {
-        for (unsigned k = 0; k < 3 && normal < elite; ++k) next.push_back(beam[normal++]);
-        if (diverse < keep) next.push_back(beam[diverse++]);
-    }
-    beam.swap(next);
-}
+#include "PHOrbBeamSelection.inc"
 #include "PHOrbSixFourRepair.inc"
 #include "PHOrbSixFourGuide.inc"
 }
@@ -1726,6 +1656,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         EvaluationCache evaluationCache(UseEvaluationCache(context));
         // A beam holds at most max(beam, starts, saved frontier) parents.
         VisitedSet visited(size_t(std::max<unsigned>({options.beam, size, 128u})) * (options.diagonal ? 8 : 4));
+        BeamSelectionScratch selection(size_t(std::max<unsigned>({options.beam,size,128u})) * (options.diagonal ? 8 : 4));
         const auto met = [&]() { return found && best.score.result.goalsMet && best.score.result.hazardsSafe; };
         const unsigned fourUpper = context.fixedBoard.mode == PHOrbFixedBoardMode::FourAttack ?
             FixedFourUpperBound(initial,context) : 0;
@@ -1930,9 +1861,9 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                     (depth + 1 == startDepth + remainingSteps / 4 || depth + 1 == startDepth + remainingSteps / 2);
                 if (checkpoint) {
                     Frontier frontier{depth + 1, {}};
-                    SelectBeam(next, beam, options.beam, depth, scoring, focus, options.thornComboPriority, &frontier.nodes);
+                    SelectBeam(next, beam, options.beam, depth, scoring, focus, options.thornComboPriority, selection, &frontier.nodes, passes);
                     if (!frontier.nodes.empty()) saved.push_back(std::move(frontier));
-                } else SelectBeam(next, beam, options.beam, depth, scoring, focus, options.thornComboPriority);
+                } else SelectBeam(next, beam, options.beam, depth, scoring, focus, options.thornComboPriority, selection, nullptr, passes);
             }
         };
         // A spinner board can make an early easy four crowd out the
@@ -1985,6 +1916,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             if (qualityGoal) recovery = MakeContext(board,qualityGoals,true,options.allowPoisonWithHeartFour,
                 options.diagonal,options.activity,options.fishCell,options.fishColor,options.fixedBoard,options.healing,options.attack);
             recovery.colorGuidance = context.colorRecovery || context.fixedColorGuidance;
+            recovery.repairDiversity = ordinary && !options.fixedBoard.unmatchableRecoveryColors;
             // Retain the original full recovery direction. First-removal
             // templates cannot represent every cascade around fixed thorns;
             // their stricter movement hints get separate existing backtracks.
@@ -2043,6 +1975,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             if (qualityGoal) revisit = MakeContext(board,qualityGoals,true,options.allowPoisonWithHeartFour,
                 options.diagonal,options.activity,options.fishCell,options.fishColor,options.fixedBoard,options.healing,options.attack);
             revisit.colorGuidance = context.colorRecovery || context.fixedColorGuidance;
+            revisit.repairDiversity = ordinary && !options.fixedBoard.unmatchableRecoveryColors;
             revisit.thornColorGuidance = !colorMovements.empty();
             if (ordinaryShapeRecovery) {
                 revisit.alternateShapeHints = true;
@@ -2187,6 +2120,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         route.sixFourRepairCandidates = sixFourRepairCandidates;
         route.sixFourGuidePasses = uint8_t(sixFourGuidePasses);
         route.sixFourGuideCandidates = sixFourGuideCandidates;
+        route.beamSelection = selection.diagnostics;
         PHOrbBoard replay{};
         const bool replayed = PHOrbReplay(&board, &route, route.count - 1, &replay);
         // A route that never entered keeps the board colour in the spinner.

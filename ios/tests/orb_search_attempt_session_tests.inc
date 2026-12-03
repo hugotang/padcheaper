@@ -154,8 +154,24 @@ static void CheckSearchAttemptTrace(NSDictionary *trace) {
     for (NSDictionary *attempt in attempts) {
         for (NSString *key in @[@"budgetMS", @"elapsedMS", @"wallElapsedMS", @"deadline", @"deadlineKnown",
                 @"statisticsAvailable", @"evaluated", @"evaluationCalls", @"evaluationCacheHits", @"searchPasses",
-                @"backtracks", @"exploredDepth", @"stepLimit", @"beam", @"fishingRequested", @"fishing"])
+                @"backtracks", @"exploredDepth", @"stepLimit", @"beam", @"fishingRequested", @"fishing", @"diagonal"])
             Check([attempt[key] isKindOfClass:NSNumber.class], "each attempt retains its own limits and search statistics");
+        NSDictionary *pruning=attempt[@"beamSelection"];
+        NSArray<NSDictionary *> *samples=pruning[@"samples"];
+        const unsigned rounds=[pruning[@"rounds"] unsignedIntValue];
+        Check([pruning[@"scope"] isEqual:@"generic-beam-pruning-only"] &&
+            [pruning[@"known"] boolValue]==(rounds!=0) && ![pruning[@"repairIsGoalProof"] boolValue] &&
+            [samples isKindOfClass:NSArray.class] && samples.count==std::min(unsigned(PHOrbBeamSampleLimit),rounds) &&
+            [pruning[@"omittedRounds"] unsignedIntValue]+samples.count==rounds,
+            "each attempt exports a bounded, scoped pruning history without claiming a solved goal");
+        unsigned previousRound=[pruning[@"omittedRounds"] unsignedIntValue];
+        for (NSDictionary *sample in samples) {
+            Check([sample[@"round"] unsignedIntValue]==++previousRound &&
+                [sample[@"kept"] unsignedIntValue]<=[sample[@"candidates"] unsignedIntValue] &&
+                [sample[@"elite"] unsignedIntValue]<=[sample[@"kept"] unsignedIntValue] &&
+                [sample[@"repairKept"] unsignedIntValue]<=PHOrbMaxGoals,
+                "the pruning ring is exported chronologically with bounded selection counts");
+        }
         const bool fishingRequested = [attempt[@"fishingRequested"] boolValue];
         fishingRetries += fishingRequested && [attempt[@"soloRetry"] boolValue];
         const bool multiFishing = [attempt[@"multiFishing"] boolValue];
@@ -203,8 +219,11 @@ static void CheckSearchAttemptTrace(NSDictionary *trace) {
         complete &= [attempt[@"statisticsAvailable"] boolValue] && [attempt[@"evaluationBreakdownKnown"] boolValue];
     }
     NSDictionary *chosen = attempts[NSUInteger(selected)];
+    if ([chosen[@"fishing"] boolValue]) Check([trace[@"fishCell"] isEqual:chosen[@"fishCell"]] &&
+        [trace[@"fishColor"] isEqual:chosen[@"fishColor"]] && [trace[@"fishing"] boolValue],
+        "selected fishing coordinates survive even when the candidate cannot be released");
     for (NSString *key in @[@"elapsedMS", @"deadline", @"deadlineKnown", @"statisticsAvailable", @"evaluated",
-            @"evaluationCalls", @"evaluationCacheHits", @"searchPasses", @"backtracks", @"exploredDepth", @"stepLimit", @"beam"])
+            @"evaluationCalls", @"evaluationCacheHits", @"searchPasses", @"backtracks", @"exploredDepth", @"stepLimit", @"beam", @"beamSelection"])
         Check([trace[key] isEqual:chosen[key]], "selected-route statistics come from the chosen attempt, not the last attempt");
     Check([trace[@"selectedStatus"] isEqual:chosen[@"status"]] && [trace[@"selectedBudgetMS"] isEqual:chosen[@"budgetMS"]] &&
         [trace[@"selectedWallElapsedMS"] isEqual:chosen[@"wallElapsedMS"]] &&

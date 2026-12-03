@@ -425,6 +425,7 @@ int main() {
     ColorSpinnerGuidanceTests();
     ThornColorGuidanceTests();
     BeamBucketTests();
+    BeamRepairSelectionTests();
     RouteOrderTests();
     MultiFishingCacheTests();
     FourTakeGuideTests();

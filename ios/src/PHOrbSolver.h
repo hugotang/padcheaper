@@ -153,6 +153,14 @@ bool PHOrbEvaluateRoute(const PHOrbBoard &board, const PHOrbRoute &route, const 
 // Ordinary quality budgets stay at or below 800 ms. Solo boards may retry a
 // timed-out failed search with a longer budget: the solo move timer starts at
 // the grab. Completed deterministic passes are not retried just for more time.
+// Beam pruning sorts reusable indices and copies only retained/discarded nodes.
+// Existing ordinary recovery passes keep their elite quota and may reserve up
+// to six diversity slots for strictly better missing-goal progress. This does
+// not change the primary beam, release ranking, passes, steps or deadline.
+// beamSelection records the last 16 generic pruning rounds (including ordinary
+// one-entry fishing, excluding specialised guides/multi-fishing); progress hints
+// do not establish solvability.
+//
 // Ordinary multi-colour goals, optionally with single-colour minimum-run Match
 // clauses, keep the baseline beam and use only remaining time for recovery and
 // bounded discarded frontiers. Spinner cells stay closed; repair hints use
