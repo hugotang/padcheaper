@@ -86,7 +86,18 @@
   }
   function chooseBadge(value) {
     guarded(()=>{readFields();commitTeam(model.selectBadge(team,value==='inherit'?undefined:Number(value)),'更換徽章');
+      $('team-badge-filter').value='';filterBadges();
       render();$('team-badge-picker').open=false;$('team-badge-choice').focus({preventScroll:true});});
+  }
+  function filterBadges() {
+    const query=$('team-badge-filter').value.trim().toLowerCase();
+    for(const button of $('team-badge-options').children)
+      button.hidden=Boolean(query)&&!button.textContent.toLowerCase().includes(query)&&!button.dataset.badge.toLowerCase().includes(query);
+  }
+  function filterLatents() {
+    const query=$('latent-filter').value.trim().toLowerCase();
+    for(const button of $('latent-options').children)
+      button.hidden=Boolean(query)&&!button.textContent.toLowerCase().includes(query)&&!button.dataset.latent.includes(query);
   }
   function candidateFromFields() {
     const next=clone(team),v=member(),assist=selected.kind==='assist';
@@ -118,7 +129,8 @@
       resetFields();render();toast('已撤銷'+previous.label+'；可儲存這個版本。');});
   }
   function resetFields() {
-    $('team-title').value=team.title;$('search').value='';$('results').hidden=true;
+    $('team-title').value=team.title;$('search').value='';$('search-clear').hidden=true;$('results').hidden=true;
+    $('team-badge-filter').value='';filterBadges();$('latent-filter').value='';filterLatents();
     $('latent-picker').open=false;
   }
   function matching(index) {
@@ -161,6 +173,10 @@
     $('selected-portrait').replaceChildren(portrait(v.id));
     $('selected-name').textContent=c?'#'+c.id+' '+c.name:'尚未選擇'+(assist?'武裝':'本體');
     $('selected-hint').textContent=c?'最高 Lv.'+c.maxLevel+' · 技能最高 '+c.maxSkill+' 級 · '+c.awakenings.length+' 個普通覺醒':'搜尋圖鑑編號或名稱來選擇角色。';
+    $('quick-presets').hidden=!c;
+    $('preset-max-120').hidden=$('preset-max-99').hidden=assist;
+    $('preset-assist-max').hidden=$('preset-assist-bare').hidden=!assist;
+    $('preset-max-120').disabled=!c||c.maxLevel<120;
     for(const [id,value,max] of [['level',v.level||c?.maxLevel||1,c?.maxLevel||120],['skill',v.skill||c?.maxSkill||1,c?.maxSkill||999]]) {
       $(id).value=value;$(id).dataset.rendered=String(value);$(id).max=max;
     }
@@ -245,7 +261,7 @@
   function chooseCard(id) {
     guarded(()=>{readFields();commitTeam(model.selectCard(team,selected.slot,selected.kind,id),'選擇角色');
       if(id){recent=[id,...recent.filter(n=>n!==id)].slice(0,24);bridge('recent',recent);}
-      $('results').hidden=true;$('search').value='';$('search').blur();render();$('editor-content').scrollTop=0;});
+      $('results').hidden=true;$('search').value='';$('search-clear').hidden=true;$('search').blur();render();$('editor-content').scrollTop=0;});
   }
   function renderRecent() {
     const cards=recent.map(id=>model.cards.get(id)).filter(c=>c&&(selected.kind!=='assist'||c.canAssist)).slice(0,10);
@@ -253,9 +269,14 @@
     for(const c of cards) {const b=document.createElement('button');b.append(portrait(c.id),document.createTextNode('#'+c.id));b.setAttribute('aria-label','最近使用 #'+c.id+' '+c.name);b.onclick=()=>chooseCard(c.id);$('recent').append(b);}
   }
   function showResults() {
+    $('search-clear').hidden=!$('search').value.length;
     const results=$('results');results.hidden=false;results.replaceChildren();const found=model.search($('search').value,selected.kind==='assist');
     if(!found.length){results.append(text('quiet','沒有符合的角色，請確認圖鑑編號或名稱。'));return;}
-    for(const card of found){const b=document.createElement('button');b.className='result';b.append(portrait(card.id));const name=document.createElement('span');name.textContent='#'+card.id+' '+card.name;b.append(name);b.onclick=()=>chooseCard(card.id);results.append(b);}
+    for(const card of found){
+      const b=document.createElement('button'),body=text('result-body','');b.className='result';
+      body.append(text('result-title','#'+card.id+' '+card.name),text('result-meta','Lv.'+card.maxLevel+' · '+card.awakenings.length+' 覺醒'));
+      b.append(portrait(card.id),body);b.onclick=()=>chooseCard(card.id);results.append(b);
+    }
   }
   function openEditor(slot,kind) {
     guarded(()=>{readFields();selected={slot,kind};resetFields();render();$('editor-dialog').hidden=false;
@@ -357,7 +378,8 @@
       if(next<0)return;event.preventDefault();showWorkspace(workspaceNames[next],true);
     };
   }
-  for(let i=0;i<6;i++)$('positions').append(text('position',i===0?'1 隊長':i===5?'6 助人':String(i+1)));
+  for(let i=0;i<6;i++)$('positions').append(text('position'+(i===0?' role-leader':i===5?' role-helper':''),i===0?'1 隊長':i===5?'6 助人':String(i+1)));
+  $('glance-open-calc').onclick=()=>showWorkspace('calculator',true);
   for(const entry of [{name:'沿用遊戲內徽章'},...PH_BADGE_CATALOG.entries]) {
     const button=document.createElement('button');button.type='button';
     button.dataset.badge=entry.id===undefined?'inherit':String(entry.id);
@@ -366,12 +388,14 @@
     $('team-badge-options').append(button);
   }
   $('team-badge-choice').onchange=()=>chooseBadge($('team-badge-choice').value);
+  $('team-badge-filter').oninput=filterBadges;
   for(const id of Object.keys(model.latentNames).map(Number)) {
     const button=document.createElement('button');button.type='button';button.dataset.latent=String(id);
     button.append(teamView.icon(id,true),text('latent-label',model.latentName(id)),text('latent-cost',model.latentCost(id)+' 格'));
-    button.onclick=()=>{latentChoice=id;renderLatentChoice();$('latent-picker').open=false;$('latent-picker-toggle').focus({preventScroll:true});};
+    button.onclick=()=>{latentChoice=id;$('latent-filter').value='';filterLatents();renderLatentChoice();$('latent-picker').open=false;$('latent-picker-toggle').focus({preventScroll:true});};
     $('latent-options').append(button);
   }
+  $('latent-filter').oninput=filterLatents;
   $('team-choice').onchange=()=>guarded(()=>{const id=$('team-choice').value;if(pending){renderLibrary();return;}
     try{useLibrary(model.selectLibraryTeam(model.updateLibraryTeam(library,readFields()),id),'已儲存並切換隊伍');}finally{renderLibrary();}});
   $('team-new').onclick=()=>guarded(()=>{if(pending)return;const draft=model.empty();draft.title='隊伍 '+(library.teams.length+1);useLibrary(model.addLibraryTeam(model.updateLibraryTeam(library,readFields()),draft,uniqueTeamID()),'已新增並儲存空白隊伍');});
@@ -382,8 +406,13 @@
   $('discard-close').onclick=()=>{$('management').open=false;if(!dirty())bridge('dismiss');else $('discard-confirm').hidden=false;};
   $('discard-cancel').onclick=()=>{$('discard-confirm').hidden=true;};$('discard-yes').onclick=()=>bridge('dismiss');
   $('search').oninput=showResults;$('search-toggle').onclick=()=>{$('search').focus();showResults();};
+  $('search-clear').onclick=()=>{$('search').value='';$('search-clear').hidden=true;$('results').hidden=true;$('search').focus();};
   $('clear-card').onclick=()=>chooseCard(0);
   $('max-level').onclick=()=>update({level:0});$('max-skill').onclick=()=>update({skill:0});
+  $('preset-max-120').onclick=()=>update({level:0,skill:0,awakenings:-1,plus:[297,297,297]},'一鍵滿育成');
+  $('preset-max-99').onclick=()=>{const c=model.cards.get(member().id);update({level:c&&c.maxLevel<=99?0:99,skill:0,awakenings:-1,plus:[99,99,99]},'一鍵 Lv99 育成');};
+  $('preset-assist-max').onclick=()=>update({level:0,awakenings:-1,plus:[99,99,99]},'一鍵武裝滿覺醒');
+  $('preset-assist-bare').onclick=()=>update({level:1,skill:1,awakenings:-1,plus:[0,0,0]},'一鍵武裝保留 CD');
   ['level','skill','awakenings','hp-plus','atk-plus','rcv-plus','team-title'].forEach(id=>{
     $(id).onchange=()=>guarded(()=>{readFields();render();});$(id).addEventListener('input',renderState);
   });
@@ -401,8 +430,11 @@
   $('save').onclick=()=>guarded(()=>persist());$('close').onclick=()=>guarded(()=>loadBlocked?bridge('dismiss'):persist('已儲存目前隊伍',{close:true}));
   $('apply-one').onclick=()=>apply(selected.slot);$('apply-all').onclick=()=>apply(-1);
   $('restore-one').onclick=()=>bridge('restore',selected.slot);$('restore-all').onclick=()=>bridge('restore',6);
+  document.addEventListener('click',event=>{
+    if($('management').open&&!$('management').contains(event.target))$('management').open=false;
+  });
   document.addEventListener('keydown',event=>{
-    if($('editor-dialog').hidden)return;
+    if($('editor-dialog').hidden){if(event.key==='Escape'&&$('management').open){event.preventDefault();$('management').open=false;}return;}
     if(event.key==='Escape'){event.preventDefault();
       if($('latent-picker').open){$('latent-picker').open=false;$('latent-picker-toggle').focus({preventScroll:true});}
       else closeEditor();

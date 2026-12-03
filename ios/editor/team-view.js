@@ -17,9 +17,22 @@
   function create(formation,getTeam,portrait,showCalculator) {
     const model=PHTeamModel.createModel(PH_CATALOG,PH_TEAM_CATALOG,formation);
     const skillModel=PHTeamSkills.createModel(PH_TEAM_CATALOG);
-    let phase='final',lastKey='',lastResult=null,finalForms={},formationKey='',custom=[],infoTimer,activeChoices=[],skillRosterKey='',skillDefinitions=[],boardBeforeSkill=null;
+    let phase='final',lastKey='',overviewKey='',lastResult=null,finalForms={},formationKey='',custom=[],infoTimer,activeChoices=[],skillRosterKey='',skillDefinitions=[],boardBeforeSkill=null;
     const inputs={'calc-hp-percent':'hpPercent','calc-shield-buff':'activeShield','calc-hp-buff':'hpMultiplier',
       'calc-rcv-buff':'rcvMultiplier','calc-floor':'floor','calc-parts':'parts','calc-skill-uses':'skillUses'};
+    function renderGlance(team) {
+      if(!$('formation-glance'))return;
+      const nextKey=JSON.stringify([team,finalForms]);if(nextKey===overviewKey)return;overviewKey=nextKey;
+      const filled=team.slots.filter(s=>s.body.id).length;
+      if(!filled){$('glance-sb').textContent='0';$('glance-hp').textContent='—';$('glance-shield').textContent='—';$('glance-resists').textContent='0 / 6';return;}
+      const overview=model.evaluate(team,{phase:'final',finalForms,activeSkills:[],matches:[],benefit:'none',hpBasis:'base',
+        hpPercent:100,activeShield:0,hpMultiplier:1,rcvMultiplier:1,floor:1,parts:0,skillUses:0,width:6,height:5});
+      $('glance-sb').textContent=overview.loadoutKnown?String(overview.skillBoost):'待定';
+      $('glance-hp').textContent=number(overview.totals.hp);
+      $('glance-shield').textContent=overview.shield.total?percent(Math.min(...overview.shield.total)):'待定';
+      const ready=overview.loadoutKnown?['dark','jammer','poison','skillSeal','cloud','tape'].filter(k=>overview.protection[k]>=1).length:null;
+      $('glance-resists').textContent=ready===null?'待定':ready+' / 6';
+    }
     function iconButton(id,latent=false,info='calc-icon-info',suffix='',inactive=false) {
       const label=(latent?formation.latentName(id):formation.awakeningName(id))+suffix;
       const b=element('button','icon-button');b.type='button';b.title=label;b.setAttribute('aria-label',label);
@@ -143,6 +156,7 @@
       try {
         team=getTeam();const key=JSON.stringify(team.slots.map(s=>s.body.id));
         if(key!==formationKey){formationKey=key;finalForms={};}
+        renderGlance(team);
         const roster=JSON.stringify([phase,finalForms,team.slots.map(s=>[s.body.id,s.body.skill,s.assist.id,s.assist.skill])]);
         if(roster!==skillRosterKey){skillRosterKey=roster;activeChoices=[];}
         const projection=skillModel.project(skillDefinitions,activeChoices);
@@ -167,7 +181,8 @@
         $('calc-shield').textContent=result.shield.total?percent(Math.min(...result.shield.total)):'未完整';
         $('calc-heal').textContent=number(result.recovery.heart);
         $('calc-after').textContent='消珠 '+c.matches.length+' 組＋隊長加算 '+result.bonusCombos+' = '+result.combos+' Combo · 起始 HP '+number(result.recovery.startingHP)+' → 回復後估值 '+number(result.recovery.afterHP);
-        $('calc-resists').replaceChildren();if(result.shield.total)for(let a=0;a<5;a++)$('calc-resists').append(element('span','',PHTeamModel.attrNames[a]+' '+percent(result.shield.total[a])));
+        $('calc-resists').replaceChildren();
+        if(result.shield.total)for(let a=0;a<5;a++){const chip=element('span','',PHTeamModel.attrNames[a]+' '+percent(result.shield.total[a]));chip.dataset.attr=String(a);$('calc-resists').append(chip);}
         const filled=team.slots.filter(s=>s.body.id).length;
         $('calc-quick').textContent=filled+' / 6 人 · '+(result.loadoutKnown?'此型態 SB '+result.skillBoost:'覺醒資料未完整')+
           ' · HP 覺醒 '+result.teamHP+'（+'+(result.teamHP*5)+'%）· 回復覺醒 '+result.teamRCV+'（+'+(result.teamRCV*20)+'%）';
@@ -177,7 +192,9 @@
         $('calc-protection').replaceChildren();
         for(const [key,id,label] of [['dark',11,'暗闇'],['jammer',12,'邪魔'],['poison',13,'毒'],['skillSeal',28,'封技'],['cloud',54,'雲'],['tape',55,'封條']]) {
           const item=element('div','protection-item');item.append(icon(id),element('span','',label),
-            element('strong','',result.loadoutKnown?percent(result.protection[key]):'未完整'));$('calc-protection').append(item);
+            element('strong','',result.loadoutKnown?percent(result.protection[key]):'未完整'));
+          item.dataset.ready=String(Boolean(result.loadoutKnown&&result.protection[key]>=1));
+          $('calc-protection').append(item);
         }
         $('calc-rules').replaceChildren();for(const r of result.rules) {
           const li=element('li','',(r.active?'✓ ':'○ ')+(r.slot===0?'隊長：':'助人：')+r.label);li.dataset.active=String(Boolean(r.active));$('calc-rules').append(li);

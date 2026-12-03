@@ -38,7 +38,7 @@ static BOOL PHFormationGuidesValid(id value) {
 }
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.view.backgroundColor = [UIColor colorWithRed:0.055 green:0.086 blue:0.106 alpha:1];
+    self.view.backgroundColor = [UIColor colorWithRed:0.043 green:0.071 blue:0.086 alpha:1];
     self.view.accessibilityIdentifier = @"padcheaper.formation";
     WKWebViewConfiguration *configuration = [WKWebViewConfiguration new];
     [configuration.userContentController addScriptMessageHandler:self name:@"formation"];
