@@ -608,6 +608,18 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
                  [UIPasteboard.generalPasteboard.string containsString:@"Battle drag active:"],
                  @"Copied diagnostics must include native input and drag state");
     UIScrollView *scroll = (UIScrollView *)PHProbeFind(overlay, @"padcheaper.scroll");
+    UILabel *contextSummary = (UILabel *)PHProbeFind(overlay, @"padcheaper.contextSummary");
+    UIView *sectionBar = PHProbeFind(overlay, @"padcheaper.sectionBar");
+    UIButton *diagnosticsTab = (UIButton *)PHProbeFind(overlay, @"padcheaper.section-3");
+    UIButton *overviewTab = (UIButton *)PHProbeFind(overlay, @"padcheaper.section-0");
+    PHProbeCheck(contextSummary != nil && [contextSummary.text containsString:@"編隊："] &&
+                 [contextSummary.text containsString:@"策略："] && sectionBar != nil && diagnosticsTab != nil && overviewTab != nil,
+                 @"Panel exposes live team/strategy summary and section jump bar");
+    [overlay layoutIfNeeded];
+    [diagnosticsTab sendActionsForControlEvents:UIControlEventTouchUpInside];
+    PHProbeCheck(scroll.contentOffset.y > 0, @"Diagnostics section tab scrolls directly to lower panel cards");
+    [overviewTab sendActionsForControlEvents:UIControlEventTouchUpInside];
+    PHProbeCheck(scroll.contentOffset.y == 0, @"Overview section tab returns scroll to top");
     UIView *badgeRow = PHProbeFind(overlay, @"padcheaper.badge").superview;
     UIView *timerStatus = PHProbeFind(overlay, @"padcheaper.timerStatus");
     [overlay layoutIfNeeded];
