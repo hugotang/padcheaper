@@ -150,7 +150,7 @@ static void SmartOnceSessionTests() {
         Check([session configureProfiles:library],"smart multi-take fixture selects the public one-shot mode");
         FishingIntent(session,e);
         Check([session.snapshot[@"searchTrace"][@"multiFishingSelected"] boolValue],"smart once retains the shared spinner fishing search");
-        if (revoke && UntilMultiFishingWait(session,e)) ++e->live.assistRecovery.leaderSignature;
+        if (revoke && MultiFishingSessionWait(session,e)) ++e->live.assistRecovery.leaderSignature;
         for (unsigned i=0;i<1000 && [session.snapshot[@"busy"] boolValue];++i) Tick(session,e,Frame(),1.0/60);
         Check(e->releases==1 && !e->live.dragged && !e->skillAttempts && ![session.snapshot[@"automatic"] boolValue] &&
             [session.snapshot[@"phase"] isEqual:revoke ? @"stopped" : @"complete"] &&
