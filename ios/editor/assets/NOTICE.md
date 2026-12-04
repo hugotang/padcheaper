@@ -18,6 +18,15 @@ claim native badge eligibility or exact gameplay effects. Its source revision
 and the share-format differences are recorded in
 [`badge-catalog-20261107.json`](../../research/badge-catalog-20261107.json).
 
+`card-frame.png` is an unchanged copy of `images/CARDFRAME2.png` from
+the same project at revision `a453f90b6565cb2a314975459d6cc7a9fe75285d`
+(retrieved 2026-12-04). It uses the same separately retained GPL-3.0 license
+and game-art attribution. Its SHA-256 is
+`2e494ec72976d4f0a5f0b7f77ebd444d70e2e81b82edd0a519f86c170a647614`.
+The 712 x 412 atlas supplies the main, secondary and third attribute frames;
+it is embedded locally so the frames also render when card artwork is offline.
+Rarity values come from the existing local team catalog, not from the image.
+
 The application code, layout and team model are independently implemented.
 Only public facts and these separately attributed image files are bundled;
 no upstream JavaScript or stylesheet is executed or incorporated.

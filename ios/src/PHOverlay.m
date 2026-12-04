@@ -51,8 +51,8 @@
 @property(nonatomic, strong) UIButton *bubble;
 @property(nonatomic, strong) UIButton *orbOnceShortcut;
 @property(nonatomic, strong) UIButton *orbAutoShortcut;
-@property(nonatomic, strong) UIButton *collapseShortcut;
 @property(nonatomic, strong) UIButton *settingsShortcut;
+@property(nonatomic) BOOL shortcutShowsCollapse;
 @property(nonatomic, strong) UIButton *stageShortcut;
 @property(nonatomic, strong) UIView *shortcutBar;
 @property(nonatomic, strong) PHInsetLabel *orbShortcutStatus;
@@ -407,8 +407,7 @@ static NSString *PHResolvedOrbProfileName(NSDictionary *orbs) {
     // title crossfade leaving its label blank during a readiness/state update.
     self.orbAutoShortcut = [self button:@"自動" type:UIButtonTypeCustom action:@selector(runOrbsAutomatically) identifier:@"padcheaper.orbsAutoShortcut"];
     self.stageShortcut = [self button:@"推進" action:@selector(openStage) identifier:@"padcheaper.stageShortcut"];
-    self.collapseShortcut = [self button:@"" action:@selector(collapseShortcuts) identifier:@"padcheaper.collapseShortcuts"];
-    self.settingsShortcut = [self button:@"" action:@selector(openSettingsShortcut) identifier:@"padcheaper.settingsShortcut"];
+    self.settingsShortcut = [self button:@"" type:UIButtonTypeCustom action:@selector(openSettingsShortcut) identifier:@"padcheaper.settingsShortcut"];
     // The capsule is decoration only: it never takes touches, so the gaps
     // between buttons still pass through to the game like the rest of the screen.
     self.shortcutBar = [UIView new];
@@ -421,8 +420,8 @@ static NSString *PHResolvedOrbProfileName(NSDictionary *orbs) {
     self.shortcutBar.accessibilityIdentifier = @"padcheaper.shortcutBar";
     [self.view insertSubview:self.shortcutBar belowSubview:self.bubble];
     [self.settingsShortcut setImage:[UIImage systemImageNamed:@"gearshape.fill"] forState:UIControlStateNormal];
-    [self.collapseShortcut setImage:[UIImage systemImageNamed:@"chevron.down"] forState:UIControlStateNormal];
-    for (UIButton *shortcut in @[self.orbOnceShortcut, self.orbAutoShortcut, self.stageShortcut, self.settingsShortcut, self.collapseShortcut]) {
+    self.shortcutShowsCollapse = NO;
+    for (UIButton *shortcut in @[self.orbOnceShortcut, self.orbAutoShortcut, self.stageShortcut, self.settingsShortcut]) {
         shortcut.hidden = YES;
         shortcut.backgroundColor = [UIColor colorWithWhite:1 alpha:0.08];
         shortcut.layer.cornerRadius = 22;
@@ -443,11 +442,9 @@ static NSString *PHResolvedOrbProfileName(NSDictionary *orbs) {
     self.stageShortcut.backgroundColor = [PHUIColorGold() colorWithAlphaComponent:0.15];
     self.stageShortcut.layer.borderColor = [PHUIColorGold() colorWithAlphaComponent:0.32].CGColor;
     [self.stageShortcut setTitleColor:PHUIColorGold() forState:UIControlStateNormal];
-    self.settingsShortcut.backgroundColor = self.collapseShortcut.backgroundColor = [UIColor colorWithWhite:1 alpha:0.05];
-    self.settingsShortcut.layer.borderWidth = self.collapseShortcut.layer.borderWidth = 0;
+    self.settingsShortcut.backgroundColor = [UIColor colorWithWhite:1 alpha:0.05];
+    self.settingsShortcut.layer.borderWidth = 0;
     self.settingsShortcut.accessibilityLabel = @"開啟 PADCheaper 設定";
-    self.collapseShortcut.accessibilityLabel = @"收合浮動快捷列";
-    self.collapseShortcut.accessibilityHint = @"只保留轉珠按鈕；執行中的工作仍可按它停止";
     self.orbShortcutStatus = [PHInsetLabel new];
     self.orbShortcutStatus.font = [UIFont systemFontOfSize:11 weight:UIFontWeightMedium];
     self.orbShortcutStatus.textColor = [UIColor colorWithRed:0.93 green:0.97 blue:0.98 alpha:1.0];
@@ -756,9 +753,9 @@ static NSString *PHResolvedOrbProfileName(NSDictionary *orbs) {
     [super viewDidLayoutSubviews];
     CGRect safe = [self usableBounds];
     CGFloat width = CGRectGetWidth(safe), height = CGRectGetHeight(safe);
-    // Five 44pt-or-larger targets fit a 320pt phone. On narrow views the
+    // Four 44pt-or-larger targets share one capsule. On narrow views the
     // capsule goes above/below the bubble, preserving its immediate Stop.
-    const CGFloat half = 24, gap = 6, barWidth = 300, barHeight = 52;
+    const CGFloat half = 24, gap = 6, barWidth = 252, barHeight = 52;
     CGFloat x = CGRectGetMinX(safe) + half + MAX(0, width - 2 * half) * self.position.x;
     CGFloat y = CGRectGetMinY(safe) + half + MAX(0, height - 2 * half) * self.position.y;
     const BOOL onRight = x >= CGRectGetMidX(safe);
@@ -784,7 +781,6 @@ static NSString *PHResolvedOrbProfileName(NSDictionary *orbs) {
     self.orbAutoShortcut.frame = CGRectMake(rowX + 76, rowY, 58, 44);
     self.stageShortcut.frame = CGRectMake(rowX + 138, rowY, 58, 44);
     self.settingsShortcut.frame = CGRectMake(rowX + 200, rowY, 44, 44);
-    self.collapseShortcut.frame = CGRectMake(rowX + 248, rowY, 44, 44);
     CGRect controls = CGRectUnion(self.bubble.frame, self.shortcutBar.frame);
     CGFloat statusY = CGRectGetMaxY(controls) + 25 <= CGRectGetMaxY(safe) ?
         CGRectGetMaxY(controls) + 3 : CGRectGetMinY(controls) - 25;
@@ -846,24 +842,34 @@ static NSString *PHResolvedOrbProfileName(NSDictionary *orbs) {
     UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, self.bubble);
 }
 
-// The gear only opens settings. Unlike the bubble it never stops a job, so a
-// stale tap during a run is ignored (the gear is also disabled while busy).
+// Honour the displayed intent even if the job finishes before the tap. A
+// stale gear tap cannot open settings or stop a newly started job.
 - (void)openSettingsShortcut {
-    if ([self.snapshot()[@"orbState"][@"busy"] boolValue]) return;
-    [self openPanel];
+    if (self.shortcutShowsCollapse) { [self collapseShortcuts]; return; }
+    NSDictionary *state = self.snapshot();
+    if ([state[@"orbState"][@"busy"] boolValue]) {
+        [self updateWithSnapshot:state];
+        return;
+    }
+    [self showPanelWithSnapshot:state];
 }
 
 - (void)openPanel {
-    if ([self.snapshot()[@"orbState"][@"busy"] boolValue]) {
+    NSDictionary *state = self.snapshot();
+    if ([state[@"orbState"][@"busy"] boolValue]) {
         PHOverlayHaptic(YES);
         self.action(@"orbsStop", nil);
         [self updateWithSnapshot:self.snapshot()];
         return;
     }
+    [self showPanelWithSnapshot:state];
+}
+
+- (void)showPanelWithSnapshot:(NSDictionary *)state {
     self.expanded = YES;
     self.bubble.hidden = YES;
     self.panel.hidden = NO;
-    [self updateWithSnapshot:self.snapshot()];
+    [self updateWithSnapshot:state];
     [self.view setNeedsLayout];
     [self.view layoutIfNeeded];
     [self.scroll setContentOffset:CGPointZero animated:NO];
@@ -1124,10 +1130,17 @@ static NSString *PHResolvedOrbProfileName(NSDictionary *orbs) {
     self.bubble.hidden = self.expanded;
     self.panel.hidden = !self.expanded;
     const BOOL shortcutsHidden = self.expanded || self.shortcutsCollapsed;
-    self.orbOnceShortcut.hidden = self.orbAutoShortcut.hidden = self.collapseShortcut.hidden = shortcutsHidden;
+    self.orbOnceShortcut.hidden = self.orbAutoShortcut.hidden = shortcutsHidden;
     self.settingsShortcut.hidden = self.shortcutBar.hidden = shortcutsHidden;
     self.stageShortcut.hidden = shortcutsHidden;
-    self.settingsShortcut.enabled = !orbBusy;
+    if (self.shortcutShowsCollapse != orbBusy) {
+        self.shortcutShowsCollapse = orbBusy;
+        [self.settingsShortcut setImage:[UIImage systemImageNamed:orbBusy ?
+            @"arrow.down.right.and.arrow.up.left" : @"gearshape.fill"] forState:UIControlStateNormal];
+    }
+    self.settingsShortcut.enabled = YES;
+    self.settingsShortcut.accessibilityLabel = orbBusy ? @"收合浮動快捷列" : @"開啟 PADCheaper 設定";
+    self.settingsShortcut.accessibilityHint = orbBusy ? @"工作繼續執行；收合後仍可按主球立即停止" : @"";
     self.orbOnceShortcut.enabled = [orbs[@"canOnce"] boolValue];
     self.orbAutoShortcut.enabled = orbBusy || [orbs[@"canStart"] boolValue];
     NSDictionary *stage = orbs[@"stageProgression"];

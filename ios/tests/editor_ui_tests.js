@@ -53,17 +53,76 @@ const {pathToFileURL}=require('node:url');
  await page.waitForFunction(()=>__modelBuilds===1&&document.getElementById('glance-hp').textContent!=='計算中');
  holdArtwork=false;await Promise.all(waitingArtwork.splice(0).map(r=>r.abort()));
  const portraitAttrs=selector=>page.locator(selector+' .portrait-attribute').evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.attr)));
+ const loadPortrait=async selector=>{
+  await page.waitForFunction(selector=>document.querySelector(selector)?.classList.contains('unavailable'),selector);
+  return page.locator(selector).evaluate(async e=>{
+   // Local artwork exercises success after a failure without network access.
+   const image=e.querySelector('img');
+   const loaded=new Promise((resolve,reject)=>{image.addEventListener('load',resolve,{once:true});image.addEventListener('error',reject,{once:true});});
+   image.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><rect width="1024" height="1024" fill="#708b99"/><rect x="306" y="306" width="100" height="100" fill="red"/></svg>');
+   await loaded;await image.decode();
+   const parent=e.getBoundingClientRect(),r=image.getBoundingClientRect();
+   return {id:e.dataset.cardId,loaded:e.classList.contains('loaded'),fallback:getComputedStyle(e.querySelector('.portrait-fallback')).display,
+    size:r.width/parent.width,x:(parent.left-r.left)/parent.width,y:(parent.top-r.top)/parent.height,clipped:getComputedStyle(e).overflow};
+  });
+ };
+ const nativeFrames=selector=>page.locator(selector+' .portrait-attribute').evaluateAll(nodes=>nodes.length>0&&nodes.every(n=>{
+  const style=getComputedStyle(n),face=n.closest('.portrait').getBoundingClientRect(),frame=n.getBoundingClientRect();
+  const slot=n.classList.contains('main')?0:n.classList.contains('sub')?1:2;
+  return style.backgroundImage.startsWith('url("data:image/png;base64,')&&style.backgroundSize==='712% 412%'&&
+   Math.abs(parseFloat(style.backgroundPositionX)-Number(n.dataset.attr)*100/6)<.001&&
+   Math.abs(parseFloat(style.backgroundPositionY)-slot*100/3)<.001&&
+   Math.abs(frame.width-face.width)<.1&&Math.abs(frame.height-face.height)<.1&&n.textContent==='';
+ }));
+ const frameSize=await page.locator('#body-grid [data-slot="0"] .portrait-attribute').first().evaluate(async e=>{
+  const image=new Image();image.src=getComputedStyle(e).backgroundImage.slice(5,-2);await image.decode();
+  return [image.naturalWidth,image.naturalHeight];
+ });
+ assert.deepEqual(frameSize,[712,412],'native frame atlas is bundled and decodes while remote artwork is blocked');
  assert.deepEqual(await portraitAttrs('#body-grid [data-slot="0"]'),[2,4,2]);
  assert.deepEqual(await portraitAttrs('#assist-grid [data-slot="0"]'),[0,3]);
  assert.match(await page.locator('#body-grid [data-slot="0"]').getAttribute('aria-label'),/主屬性 木／副屬性 闇／第三屬性 木/);
+ const beforeArtwork=await page.evaluate(()=>({team:PHFormationUI.getTeam(),requests:__requests.length,apply:__apply}));
+ await loadPortrait('#body-grid [data-slot="0"] .portrait');
+ await loadPortrait('#assist-grid [data-slot="0"] .portrait');
+ assert.equal(await nativeFrames('#body-grid [data-slot="0"]'),true,'loaded small faces use correctly scaled native frames');
+ assert.equal(await page.locator('#body-grid [data-slot="0"] .rarity').innerText(),'7★');
+ assert.equal(await page.locator('#assist-grid [data-slot="0"] .rarity').innerText(),'10★');
+ assert.deepEqual(await portraitAttrs('#body-grid [data-slot="0"]'),[2,4,2],'loading keeps repeated attributes in source order');
+ assert.deepEqual(await page.evaluate(()=>({team:PHFormationUI.getTeam(),requests:__requests.length,apply:__apply})),beforeArtwork,
+  'image failure and recovery do not edit, save or apply the team');
  const fits=()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);
  for(const [w,h] of [[320,700],[390,844],[430,932],[768,1024],[844,390]]){
   await page.setViewportSize({width:w,height:h});assert.equal(await fits(),true,'overview width '+w);
-  const clippedIDs=await page.locator('.card .number').evaluateAll(elements=>elements.filter(e=>{
+  const clippedIDs=await page.locator('.card .number, .card .rarity').evaluateAll(elements=>elements.filter(e=>{
    const card=e.closest('.card').getBoundingClientRect(),range=document.createRange();range.selectNodeContents(e);
    const label=range.getBoundingClientRect();return label.left<card.left+1||label.right>card.right-1;
   }).map(e=>e.textContent));
-  assert.deepEqual(clippedIDs,[],'complete card numbers at width '+w);
+  assert.deepEqual(clippedIDs,[],'complete card numbers and rarity at width '+w);
+  const gridPortraits=page.locator('#body-grid .portrait, #assist-grid .portrait');
+  assert.equal(await gridPortraits.count(),12);
+  const clippedAttributes=await gridPortraits.evaluateAll(elements=>elements.flatMap(e=>{
+   const frames=e.querySelector('.portrait-attributes');if(!frames)return [];
+   const face=e.getBoundingClientRect(),issues=[];
+   for(const frame of frames.children){
+    const r=frame.getBoundingClientRect();
+    if(Math.abs(r.left-face.left)>.1||Math.abs(r.top-face.top)>.1||Math.abs(r.right-face.right)>.1||Math.abs(r.bottom-face.bottom)>.1)issues.push('frame misaligned');
+   }
+   const leased=e.closest('.card')?.querySelector('.leased')?.getBoundingClientRect();
+   // Native attribute orbs occupy the top-left, bottom-right and bottom-left
+   // quarters. The applied-recipe marker must stay in the unused top-right.
+   if(leased)for(const frame of frames.children){
+    const x=frame.classList.contains('sub')?.74:0,y=frame.classList.contains('main')?0:.74;
+    const icon={left:face.left+x*face.width,top:face.top+y*face.height};
+    if(icon.left<leased.right&&icon.left+.26*face.width>leased.left&&icon.top<leased.bottom&&icon.top+.26*face.height>leased.top)issues.push('attribute orb overlaps applied marker');
+   }
+   if(!e.classList.contains('loaded')){
+    const fallback=e.querySelector('.portrait-fallback').getBoundingClientRect();
+    if(fallback.left<face.left-.5||fallback.right>face.right+.5||fallback.top<face.top+.26*face.height||fallback.bottom>face.top+.74*face.height)issues.push('offline number overlaps frame or attributes');
+   }
+   return issues.map(issue=>e.dataset.cardId+': '+issue);
+  }));
+  assert.deepEqual(clippedAttributes,[],'native frames and offline identity fit beside applied markers at width '+w);
   await page.screenshot({path:path.resolve('build/editor-browser/overview-'+w+'.png'),fullPage:true});
  }
  await page.setViewportSize({width:390,height:844});
@@ -132,8 +191,12 @@ const {pathToFileURL}=require('node:url');
  assert.equal(await page.locator('#selected-portrait .portrait').getAttribute('data-card-id'),'14238');
  await page.waitForFunction(()=>document.querySelector('#selected-portrait .portrait').classList.contains('unavailable'));
  assert.equal(await page.locator('#selected-portrait .portrait-fallback').innerText(),'#14238','blocked artwork leaves a readable identity');
- assert.deepEqual(await portraitAttrs('#selected-portrait'),[2,4,2],'attribute frames remain with offline artwork');
- assert.match(await page.locator('#selected-hint').innerText(),/主屬性 木／副屬性 闇／第三屬性 木/);
+ assert.deepEqual(await portraitAttrs('#selected-portrait'),[2,4,2],'offline artwork retains native attributes');
+ assert.equal(await nativeFrames('#selected-portrait'),true);
+ assert.equal(await page.locator('#selected-hint .rarity').innerText(),'7★');
+ assert.equal(await page.locator('#selected-hint > [aria-hidden="true"]').innerText(),'木／闇／木');
+ assert.match(await page.locator('#selected-hint').getAttribute('title'),/主屬性 木／副屬性 闇／第三屬性 木/);
+ assert.equal(await page.locator('#selected-hint .sr-only').textContent(),'主屬性 木／副屬性 闇／第三屬性 木','screen readers retain full role descriptions');
  assert.equal(await page.locator('.portrait-attribute').evaluateAll(nodes=>nodes.every(n=>getComputedStyle(n).pointerEvents==='none')),true);
  assert.equal(await page.evaluate(()=>getComputedStyle(document.getElementById('main')).visibility),'hidden','background overview is hidden while editing');
  const pan=await page.evaluate(()=>{
@@ -224,25 +287,25 @@ const {pathToFileURL}=require('node:url');
  await page.selectOption('#slot-destination','2');await page.locator('#copy-slot').click();
  assert.deepEqual((await page.evaluate(()=>PHFormationUI.getTeam())).slots[2],original.slots[0]);
  await page.locator('#editor-undo').click();assert.deepEqual(await page.evaluate(()=>PHFormationUI.getTeam()),original);
- await page.locator('#search').fill('14234');await page.locator('#results .result').first().click();
+ await page.locator('#search').fill('14234');
+ assert.match(await page.locator('#results .result-meta').first().innerText(),/^8★ · 木／闇 · Lv\./);
+ assert.match(await page.locator('#results .result').first().getAttribute('aria-label'),/主屬性 木／副屬性 闇.*Lv\..*覺醒/);
+ assert.equal(await page.locator('#results .result').first().getAttribute('title'),await page.locator('#results .result').first().getAttribute('aria-label'));
+ await loadPortrait('#results .result:first-child .portrait');
+ assert.equal(await nativeFrames('#results .result:first-child'),true,'search keeps native attribute frames after loading');
+ await page.locator('#results .result').first().click();
  assert.equal(await page.locator('#recent button').count(),1);assert.equal(await page.locator('#level').inputValue(),'120');
  assert.deepEqual(await portraitAttrs('#results .result:first-child'),[2,4]);
  assert.deepEqual(await portraitAttrs('#recent button:first-child'),[2,4]);
- await page.waitForFunction(()=>document.querySelector('#selected-portrait .portrait').classList.contains('unavailable'));
- const portraitLayout=await page.locator('#selected-portrait .portrait').evaluate(async e=>{
-  // A local image fixture exercises successful loading without depending on
-  // GitHub availability. Production still uses its existing image-only origin.
-  const image=e.querySelector('img');
-  const loaded=new Promise((resolve,reject)=>{image.addEventListener('load',resolve,{once:true});image.addEventListener('error',reject,{once:true});});
-  image.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><rect x="306" y="306" width="100" height="100" fill="red"/></svg>');
-  await loaded;await image.decode();
-  const parent=e.getBoundingClientRect(),r=image.getBoundingClientRect();
-  return {id:e.dataset.cardId,loaded:e.classList.contains('loaded'),fallback:getComputedStyle(e.querySelector('.portrait-fallback')).display,
-   size:r.width/parent.width,x:(parent.left-r.left)/parent.width,y:(parent.top-r.top)/parent.height,clipped:getComputedStyle(e).overflow};
- });
+ await loadPortrait('#recent button:first-child .portrait');
+ assert.equal(await nativeFrames('#recent button:first-child'),true,'recent portraits use the same native frames');
+ assert.equal(await page.locator('#recent button:first-child .rarity').innerText(),'8★');
+ const portraitLayout=await loadPortrait('#selected-portrait .portrait');
  assert.equal(portraitLayout.id,'14234');assert.equal(portraitLayout.loaded,true);assert.equal(portraitLayout.fallback,'none');
  assert.equal(portraitLayout.clipped,'hidden');
- assert.deepEqual(await portraitAttrs('#selected-portrait'),[2,4],'successful image loading also retains its attribute frame');
+ assert.deepEqual(await portraitAttrs('#selected-portrait'),[2,4],'successful loading retains the selected portrait attributes');
+ assert.equal(await nativeFrames('#selected-portrait'),true,'the selected portrait uses the same native frames');
+ assert.doesNotMatch(await page.locator('#selected-portrait .portrait').getAttribute('title'),/無法載入/,'successful retry clears the stale image warning');
  assert.ok(Math.abs(portraitLayout.size-10.24)<.01&&Math.abs(portraitLayout.x-3.06)<.01&&Math.abs(portraitLayout.y-3.06)<.01,
   'portrait clips a 100px cell at its 102px atlas pitch');
  await page.screenshot({path:path.resolve('build/editor-browser/editor-390.png'),fullPage:true});
@@ -299,6 +362,17 @@ const {pathToFileURL}=require('node:url');
  assert.deepEqual(await portraitAttrs('#calc-members .calc-member:nth-child(2)'),[3,3,3],'equipped weapon changes the calculator subattribute');
  assert.deepEqual(await page.locator('#calc-members .calc-member').evaluateAll(nodes=>nodes.map(n=>[...n.querySelectorAll('.portrait-attribute')].map(a=>Number(a.dataset.attr)))),
   await page.evaluate(()=>PHFormationUI.getTeamCalculation().members.map(m=>m.attrs)),'calculator portraits use the chosen form and effective attributes');
+ const beforeCalcArtwork=await page.evaluate(()=>({team:PHFormationUI.getTeam(),requests:__requests.length,apply:__apply}));
+ for(const n of [1,2]) {
+  const selector='#calc-members .calc-member:nth-child('+n+')';
+  await loadPortrait(selector+' .portrait');
+  assert.equal(await nativeFrames(selector),true,'loaded calculator frames retain effective attributes');
+  assert.deepEqual(await portraitAttrs(selector),[3,3,3]);
+  assert.match(await page.locator(selector+' .portrait').getAttribute('aria-label'),/主屬性 光／副屬性 光／第三屬性 光/);
+ }
+ assert.deepEqual(await page.locator('#calc-members .calc-member .rarity').allTextContents(),
+  await page.evaluate(()=>PHFormationUI.getTeamCalculation().members.filter(m=>m.id).map(m=>m.card.rarity+'★')),'rarity follows the chosen transformed form');
+ assert.deepEqual(await page.evaluate(()=>({team:PHFormationUI.getTeam(),requests:__requests.length,apply:__apply})),beforeCalcArtwork);
  assert.equal(await page.locator('#calc-members .calc-member').count(),6);
  assert.equal(await page.locator('#calc-members .awakening-icon').count(),106);
  assert.equal(await page.locator('#calc-awakenings [data-awakening="46"]').innerText(),'3');
@@ -496,10 +570,12 @@ const {pathToFileURL}=require('node:url');
  for(const [id,attrs] of [[0,[]],[1,[0]],[123,[0,0]],[919,[0,0,0]],[1708,[6,4]]]) {
   await page.evaluate(id=>{const f=PHFormation.createModel(PH_CATALOG);PHFormationUI.receive({team:f.selectCard(f.empty(),0,'body',id)});},id);
   assert.deepEqual(await portraitAttrs('#body-grid [data-slot="0"]'),attrs,'preserve attribute slots for #'+id);
+  if(id)assert.equal(await nativeFrames('#body-grid [data-slot="0"]'),true,'single, repeated and colourless native frames for #'+id);
+  else assert.equal(await page.locator('#body-grid [data-slot="0"] .rarity').isHidden(),true,'empty slot does not invent rarity');
  }
  assert.match(await page.locator('#body-grid [data-slot="0"]').getAttribute('aria-label'),/主屬性 無／副屬性 闇/);
  assert.deepEqual(await page.evaluate(()=>({requests:__requests.length,apply:__apply})),savedBeforeFrames);
  assert.equal(await page.evaluate(()=>__presentations.length),1,'subsequent receives do not repeat the initial presentation handshake');
  assert.equal(await page.evaluate(()=>__modelBuilds),1,'calculator indexes are reused for later edits and tab switches');
- assert.deepEqual(errors,[]);await context.close();await browser.close();console.log('Editor browser checks passed: deferred startup and presentation, attribute frames, mobile sizes, full recipes, edits, history, recent cards, pending/stale/failed saves, entry toggles, multiplayer gate; offline team stats, final forms, shield/recovery scenarios, awakening icons and resistance, invalid input; newest catalog search and Magnard import/save/reload with complete catalog data.');
+ assert.deepEqual(errors,[]);await context.close();await browser.close();console.log('Editor browser checks passed: deferred startup and presentation, bundled native attribute frames, catalog rarity and accessible labels, mobile sizes, full recipes, edits, history, recent cards, pending/stale/failed saves, entry toggles, multiplayer gate; offline team stats, final forms, shield/recovery scenarios, awakening icons and resistance, invalid input; newest catalog search and Magnard import/save/reload with complete catalog data.');
 })().catch(e=>{console.error(e);process.exit(1)});

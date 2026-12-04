@@ -6,16 +6,19 @@ static void PHProbeStageTarget(UIWindow *window, UIView *view) {
     CGSize intrinsic=view.intrinsicContentSize;
     CGRect row=[view.superview convertRect:view.superview.bounds toView:window];
     CGRect alignment=[view.superview convertRect:[view alignmentRectForFrame:view.frame] toView:window];
-    BOOL sizeOK=CGRectGetWidth(rect)>=44 && CGRectGetHeight(rect)>=44;
+    // Coordinate conversion can turn an exact 44pt height into
+    // 43.99999999999997pt. Ignore rounding noise, not sub-point shortfalls.
+    const CGFloat sizeEpsilon=1e-6;
+    BOOL sizeOK=CGRectGetWidth(rect)+sizeEpsilon>=44 && CGRectGetHeight(rect)+sizeEpsilon>=44;
     if (isSwitch) {
         // UISwitch uses the current SDK's native size (28pt high on iOS 26).
         // Its containing row still reserves a full 44pt control interval.
         // UIKit may draw the switch outside its Auto Layout alignment rect
         // (63pt frame versus 61pt intrinsic width on iOS26). Check alignment
         // against the row; the actual frame must still be visible/unclipped.
-        sizeOK=intrinsic.width>0 && intrinsic.height>0 && CGRectGetWidth(rect)>=44 &&
+        sizeOK=intrinsic.width>0 && intrinsic.height>0 && CGRectGetWidth(rect)+sizeEpsilon>=44 &&
             CGRectGetWidth(rect)+0.5>=intrinsic.width && CGRectGetHeight(rect)+0.5>=intrinsic.height &&
-            CGRectGetHeight(row)>=44 && CGRectContainsRect(row,alignment) && CGRectContainsRect(window.bounds,row);
+            CGRectGetHeight(row)+sizeEpsilon>=44 && CGRectContainsRect(row,alignment) && CGRectContainsRect(window.bounds,row);
     }
     BOOL unclipped=YES;
     for (UIView *parent=view.superview; parent && parent!=window; parent=parent.superview)

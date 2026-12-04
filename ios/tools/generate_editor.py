@@ -16,6 +16,9 @@ assert len({entry["id"] for entry in badge_catalog["entries"]}) == len(badge_cat
 assert all(type(entry["id"]) is int and 0 <= entry["id"] <= 255 and isinstance(entry["name"], str)
            for entry in badge_catalog["entries"])
 badge_sprite = (root / "assets/badge.png").read_bytes()
+frame_sprite = (root / "assets/card-frame.png").read_bytes()
+assert hashlib.sha256(frame_sprite).hexdigest() == "2e494ec72976d4f0a5f0b7f77ebd444d70e2e81b82edd0a519f86c170a647614"
+assert int.from_bytes(frame_sprite[16:20], "big") == 712 and int.from_bytes(frame_sprite[20:24], "big") == 412
 assert hashlib.sha256(badge_sprite).hexdigest() == badge_catalog["sprite"]["sha256"]
 assert (badge_catalog["sprite"]["width"], badge_catalog["sprite"]["height"],
         badge_catalog["sprite"]["cellWidth"], badge_catalog["sprite"]["cellHeight"]) == (408, 9196, 102, 76)
@@ -38,6 +41,7 @@ for marker, text in [
     ("__AWAKENING_SPRITE__", base64.b64encode((root / "assets/awoken.png").read_bytes()).decode("ascii")),
     ("__LATENT_SPRITE__", base64.b64encode((root / "assets/latent.png").read_bytes()).decode("ascii")),
     ("__BADGE_SPRITE__", base64.b64encode(badge_sprite).decode("ascii")),
+    ("__CARD_FRAME_SPRITE__", base64.b64encode(frame_sprite).decode("ascii")),
     ("/*__EDITOR_UI__*/", (root / "editor.js").read_text(encoding="utf-8")),
 ]:
     assert html.count(marker) == 1

@@ -1,12 +1,16 @@
 {
   "schema": 1,
-  "dylib_version": "0.5.79-orbs",
+  "dylib_version": "0.5.80-orbs",
   "minimum_ios": "15.0",
   "architecture": "arm64",
   "platform": "iPhoneOS",
   "signing": "ad-hoc; use the existing Dopamine rootless injection setup, or re-sign in LiveContainer",
   "mode": "diagnostic by default; experimental writes opt in",
   "summary_features": {
+    "單人智慧轉一次": "smart_solo_once",
+    "四鍵快捷列與現代編隊介面": "compact_formation_ui",
+    "隊伍頁載入回饋與延後試算": "formation_loading",
+    "候選保留與離線診斷回放": "solver_candidate_replay",
     "複合隊長的進攻及減傷條件": "composite_leader_goals",
     "解除回合的回血與進攻四消": "recovery_attack_quality",
     "共用隊伍回合與覺醒形狀": "common_team_turn",
@@ -91,6 +95,10 @@
     "斜轉六色四消搜尋時限": "six_four_diagonal_budget"
   },
   "features": {
+    "smart_solo_once": "Optional ordinary-solo one-shot mode derives current leader attack/shield and useful healing goals, with guarded survival-proven offensive fallback. Strict settings and template mode remain explicit choices. Each gesture binds fresh turn, team, HP, leader and evidence through release. No skill use, new enemy counters or cleanse goals, next-turn automation, or multiplayer expansion. Device verification pending.",
+    "compact_formation_ui": "Four-button 252pt floating capsule: idle bubble toggles, idle gear opens settings, busy gear slot folds without stopping, and busy bubble always stops. Formation uses a sticky header, four-value summary and slot drawer, bundled game-style main/sub/third attribute frames, catalog rarity, readable card IDs and accessible descriptions, and effective transformed/weapon attributes in the calculator. Correct Lv99 ordinary-super preset validation. Native touch and phone acceptance pending.",
+    "formation_loading": "Native visible loading/close/retry UI with background UTF-8 decoding, document-bound presentation acknowledgement, stale callback rejection and deferred optional calculator/skill indexes. Remote image loading does not gate presentation. Existing save/bridge/key-window contracts remain. iPhone XS iOS16.6 latency and repeated-open behavior need device measurement.",
+    "solver_candidate_replay": "Bounded ordinary beam search retains diverse progress toward unsatisfied goals and sorts candidate indices with reusable scratch storage. Diagnostics record selection and copying costs plus candidates for an offline replay page. Goal, spinner, hazard, budget and native release checks remain; quality and timing require recorded-board comparison, without a maximum-damage guarantee.",
     "composite_leader_goals": "Ordinary solo Auto tries the team recipe and current leader attack with shields. If those conflict, an independently supported offensive trigger can forgo the shields only with a verified strictly surviving route. Otherwise it tries minimum leader shields, then stops. Each attempt refreshes enemy Combo, conditional bonuses, low-HP and mandatory recovery requirements.",
     "solo_enemy_turn_bound": "On a no-skyfall final wave of spawn-bound ordinary enemies, count every living enemy and its strongest available normal, multihit or attack-percent action, including enrage and attached hits. Require capped HP plus verified first-wave recovery to exceed pending loss and total incoming damage. Uncovered floors, actions, effects, hazards or source changes withdraw the proof. Release and native input checks bind it to this turn. Device verification pending.",
     "recovery_attack_quality": "Recovery routes retain the leader, healing, hazard and recovery requirements across spinner phases. Safe routes compare useful first-wave healing and effective attack shapes before move count. Ordinary assist recovery can search for an extra four within its existing budget. A general unmatchable recovery can credit an originally blocked color's four or column on a subsequent deterministic cascade.",

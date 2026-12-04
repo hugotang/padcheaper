@@ -114,21 +114,25 @@ static void PHProbeOpenPanel(UIWindow *overlay) {
     UIButton *bubble = (UIButton *)PHProbeFind(overlay, @"padcheaper.bubble");
     PHProbeCheck(panel && bubble, @"Settings entry and panel must exist");
     if (!panel || !bubble || !panel.hidden) return;
-    // Settings has its own gear in the shortcut capsule; the bubble only
+    // The shared slot opens settings while idle; the bubble only
     // expands/collapses (or stops a running job).
     if ([[overlay.rootViewController valueForKey:@"shortcutsCollapsed"] boolValue])
         [bubble sendActionsForControlEvents:UIControlEventTouchUpInside];
     UIButton *settings = (UIButton *)PHProbeFind(overlay, @"padcheaper.settingsShortcut");
-    PHProbeCheck(settings && !settings.hidden, @"Expanded shortcuts expose a dedicated settings button");
+    PHProbeCheck(settings && !settings.hidden && settings.enabled &&
+        [settings.accessibilityLabel containsString:@"設定"], @"Idle shortcuts expose settings in the shared slot");
     [settings sendActionsForControlEvents:UIControlEventTouchUpInside];
     PHProbeCheck(!panel.hidden, @"Settings remain reachable from the folded entry in two taps");
 }
 
 static void PHProbeFloatingTargets(UIWindow *overlay) {
+    PHProbeCheck(!PHProbeFind(overlay, @"padcheaper.collapseShortcuts"), @"The capsule has no fifth collapse button");
+    UIView *bar = PHProbeFind(overlay, @"padcheaper.shortcutBar");
+    PHProbeCheck(bar && !bar.hidden && fabs(CGRectGetWidth(bar.bounds) - 252) < 0.5,
+        @"The four-button capsule is 252 points wide");
     NSMutableArray<UIView *> *controls = [NSMutableArray array];
     for (NSString *identifier in @[@"padcheaper.bubble", @"padcheaper.orbsOnceShortcut",
-                                   @"padcheaper.orbsAutoShortcut", @"padcheaper.stageShortcut", @"padcheaper.settingsShortcut",
-                                   @"padcheaper.collapseShortcuts"]) {
+                                   @"padcheaper.orbsAutoShortcut", @"padcheaper.stageShortcut", @"padcheaper.settingsShortcut"]) {
         UIView *control = PHProbeFind(overlay, identifier);
         PHProbeCheck(control && !control.hidden && CGRectContainsRect(overlay.bounds, control.frame) &&
             CGRectGetWidth(control.bounds) >= 44 && CGRectGetHeight(control.bounds) >= 44,
@@ -169,6 +173,16 @@ static void PHProbeFloatingLayout(UIWindow *overlay) {
         [overlay.rootViewController.view setNeedsLayout];
         [overlay.rootViewController.view layoutIfNeeded];
         PHProbeFloatingTargets(overlay);
+        CGRect usable = CGRectInset(UIEdgeInsetsInsetRect(overlay.rootViewController.view.bounds,
+            overlay.rootViewController.view.safeAreaInsets), 8, 8);
+        if (position[0].doubleValue != 0.5 && CGRectGetWidth(usable) >= 306) {
+            UIView *bubble = PHProbeFind(overlay, @"padcheaper.bubble");
+            UIView *bar = PHProbeFind(overlay, @"padcheaper.shortcutBar");
+            // Top/bottom docking clamps the 52pt capsule 2pt farther inward
+            // than the 48pt bubble, but must not move it to a separate row.
+            PHProbeCheck(fabs(CGRectGetMidY(bubble.frame) - CGRectGetMidY(bar.frame)) <= 2.5,
+                @"Docked controls stay beside the bubble when the safe width fits the four-button row");
+        }
     }
     [overlay.rootViewController setValue:originalPosition forKey:@"position"];
     [overlay.rootViewController.view setNeedsLayout];
@@ -524,10 +538,9 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
                  @"Touches outside the button must pass through");
     UIButton *onceShortcut = (UIButton *)PHProbeFind(overlay, @"padcheaper.orbsOnceShortcut");
     UIButton *autoShortcut = (UIButton *)PHProbeFind(overlay, @"padcheaper.orbsAutoShortcut");
-    UIButton *collapseShortcut = (UIButton *)PHProbeFind(overlay, @"padcheaper.collapseShortcuts");
     UIButton *settingsShortcut = (UIButton *)PHProbeFind(overlay, @"padcheaper.settingsShortcut");
-    PHProbeCheck(onceShortcut && autoShortcut && collapseShortcut && settingsShortcut &&
-        onceShortcut.hidden && autoShortcut.hidden && collapseShortcut.hidden && settingsShortcut.hidden &&
+    PHProbeCheck(onceShortcut && autoShortcut && settingsShortcut &&
+        onceShortcut.hidden && autoShortcut.hidden && settingsShortcut.hidden &&
         PHProbeFind(overlay, @"padcheaper.shortcutBar").hidden &&
         PHProbeFind(overlay, @"padcheaper.orbsShortcutStatus").hidden,
         @"Initial overlay hides all shortcut controls and status behind one bubble");
@@ -539,7 +552,7 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
         ![readinessState[@"automatic"] boolValue] && ![readinessState[@"searchTrace"] count],
         @"First PC expansion reaches the real runtime observation action without solving or starting Auto");
     UIView *panel = PHProbeFind(overlay, @"padcheaper.panel");
-    PHProbeCheck(panel.hidden && !onceShortcut.hidden && !autoShortcut.hidden && !collapseShortcut.hidden &&
+    PHProbeCheck(panel.hidden && !onceShortcut.hidden && !autoShortcut.hidden &&
         !settingsShortcut.hidden && !PHProbeFind(overlay, @"padcheaper.shortcutBar").hidden,
         @"First bubble tap expands the shortcut capsule without opening settings");
     PHProbeCheck(!onceShortcut.enabled && !autoShortcut.enabled,
@@ -551,13 +564,13 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
 - (void)finishFloatingChecks:(UIWindow *)overlay {
     UIButton *onceShortcut=(UIButton *)PHProbeFind(overlay,@"padcheaper.orbsOnceShortcut");
     UIButton *autoShortcut=(UIButton *)PHProbeFind(overlay,@"padcheaper.orbsAutoShortcut");
-    UIButton *collapseShortcut=(UIButton *)PHProbeFind(overlay,@"padcheaper.collapseShortcuts");
+    UIButton *settingsShortcut=(UIButton *)PHProbeFind(overlay,@"padcheaper.settingsShortcut");
     UIButton *bubble=(UIButton *)PHProbeFind(overlay,@"padcheaper.bubble");
     UIView *panel=PHProbeFind(overlay,@"padcheaper.panel");
     PHProbeFloatingTargets(overlay);
     CGPoint oldShortcutCenter = [onceShortcut convertPoint:CGPointMake(CGRectGetMidX(onceShortcut.bounds), CGRectGetMidY(onceShortcut.bounds)) toView:overlay];
-    [collapseShortcut sendActionsForControlEvents:UIControlEventTouchUpInside];
-    PHProbeCheck(!bubble.hidden && onceShortcut.hidden && autoShortcut.hidden && collapseShortcut.hidden &&
+    [bubble sendActionsForControlEvents:UIControlEventTouchUpInside];
+    PHProbeCheck(!bubble.hidden && onceShortcut.hidden && autoShortcut.hidden && settingsShortcut.hidden &&
         [overlay hitTest:oldShortcutCenter withEvent:nil] == nil,
         @"Collapsed shortcut area passes touches through to the guest");
     PHProbeOpenPanel(overlay);
@@ -1695,7 +1708,7 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
             NSNumber *originalCollapsed = [overlay.rootViewController valueForKey:@"shortcutsCollapsed"];
             UIButton *onceShortcut = (UIButton *)PHProbeFind(overlay, @"padcheaper.orbsOnceShortcut");
             UIButton *autoShortcut = (UIButton *)PHProbeFind(overlay, @"padcheaper.orbsAutoShortcut");
-            UIButton *collapseShortcut = (UIButton *)PHProbeFind(overlay, @"padcheaper.collapseShortcuts");
+            UIButton *settingsShortcut = (UIButton *)PHProbeFind(overlay, @"padcheaper.settingsShortcut");
             UILabel *shortcutStatus = (UILabel *)PHProbeFind(overlay, @"padcheaper.orbsShortcutStatus");
             NSMutableDictionary *shortcutState = [originalSnapshot() mutableCopy];
             shortcutState[@"orbState"] = @{@"phase":@"complete", @"message":@"轉珠完成，可再次操作",
@@ -1746,7 +1759,7 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
                     [shortcutStatus.accessibilityLabel containsString:@"上次盤面未達目標"] &&
                     [onceShortcut.accessibilityHint containsString:reason],
                     @"Multiplayer idle shortcuts show the current gate first and retain the last result for accessibility");
-                [collapseShortcut sendActionsForControlEvents:UIControlEventTouchUpInside];
+                [bubble sendActionsForControlEvents:UIControlEventTouchUpInside];
                 multiplayerStatus[@"canOnce"] = @YES;
                 multiplayerStatus[@"multiplayerMessage"] = [NSString stringWithFormat:@"可轉一次；完成後停止\n%@ · 本機 1 · 回合 3", mode];
                 [overlay.rootViewController updateWithSnapshot:shortcutState];
@@ -1785,7 +1798,7 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
             nextBoardStatus[@"canOnce"] = @NO;
             nextBoardStatus[@"multiplayerMessage"] = @"等待多人同步或連線恢復\n4 人對戰 · 本機 3／4";
             [overlay.rootViewController updateWithSnapshot:shortcutState];
-            [collapseShortcut sendActionsForControlEvents:UIControlEventTouchUpInside];
+            [bubble sendActionsForControlEvents:UIControlEventTouchUpInside];
             shortcutAction = nil; shortcutActionCount = 0;
             // The session tests provide these gates; this fixture checks only
             // that a peer-exit readiness refresh cannot bypass collapse/taps.
@@ -1822,7 +1835,7 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
                 [shortcutStatus.text hasPrefix:@"本機隊長資料讀取未通過校驗"] &&
                 [onceShortcut.accessibilityHint containsString:@"可複製診斷"],
                 @"A fixed-leader read failure explains the disabled shortcut even after a previous completed route");
-            [collapseShortcut sendActionsForControlEvents:UIControlEventTouchUpInside];
+            [bubble sendActionsForControlEvents:UIControlEventTouchUpInside];
             NSDictionary *fixedReady = PHProbeFourLeaderPlan(7625,36024,YES);
             nextBoardStatus[@"liveLeaderPlan"] = fixedReady;
             nextBoardStatus[@"canOnce"] = fixedReady[@"available"] ?: @NO;
@@ -1856,7 +1869,7 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
             nextBoardStatus[@"canOnce"] = @NO;
             nextBoardStatus[@"multiplayerMessage"] = @"等待原生單人續玩切換完成\n3 人協力・單人續玩";
             [overlay.rootViewController updateWithSnapshot:shortcutState];
-            [collapseShortcut sendActionsForControlEvents:UIControlEventTouchUpInside];
+            [bubble sendActionsForControlEvents:UIControlEventTouchUpInside];
             shortcutAction = nil; shortcutActionCount = 0;
             nextBoardStatus[@"canOnce"] = @YES;
             nextBoardStatus[@"multiplayerMessage"] = @"可轉一次；完成後停止\n3 人協力・單人續玩 · 本機 2／3 · 轉珠 5.0 秒";
@@ -1873,19 +1886,18 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
             shortcutState[@"orbState"] = @{@"phase":@"stopped",@"message":@"目標未達成，未開始轉珠",@"canOnce":@NO,@"canStart":@NO,@"busy":@NO};
             [overlay.rootViewController updateWithSnapshot:shortcutState];
             PHProbeCheck(!onceShortcut.enabled && !autoShortcut.enabled &&
-                !shortcutStatus.hidden && collapseShortcut.enabled,
+                !shortcutStatus.hidden && settingsShortcut.enabled,
                 @"Disabled shortcuts retain a visible result without requiring the settings page");
             NSString *stoppedMessage = shortcutStatus.text;
             NSMutableArray<NSValue *> *oldShortcutCenters = [NSMutableArray array];
-            UIButton *settingsShortcut = (UIButton *)PHProbeFind(overlay, @"padcheaper.settingsShortcut");
-            for (UIView *control in @[onceShortcut, autoShortcut, PHProbeFind(overlay,@"padcheaper.stageShortcut"), settingsShortcut, collapseShortcut, shortcutStatus])
+            for (UIView *control in @[onceShortcut, autoShortcut, PHProbeFind(overlay,@"padcheaper.stageShortcut"), settingsShortcut, shortcutStatus])
                 [oldShortcutCenters addObject:[NSValue valueWithCGPoint:[control convertPoint:
                     CGPointMake(CGRectGetMidX(control.bounds), CGRectGetMidY(control.bounds)) toView:overlay]]];
             shortcutAction = nil; shortcutActionCount = 0;
-            [collapseShortcut sendActionsForControlEvents:UIControlEventTouchUpInside];
+            [bubble sendActionsForControlEvents:UIControlEventTouchUpInside];
             [overlay.rootViewController updateWithSnapshot:shortcutState];
             PHProbeCheck(shortcutActionCount == 0 && !bubble.hidden && onceShortcut.hidden && autoShortcut.hidden &&
-                collapseShortcut.hidden && settingsShortcut.hidden && shortcutStatus.hidden &&
+                settingsShortcut.hidden && shortcutStatus.hidden &&
                 [[overlay.rootViewController valueForKey:@"shortcutsCollapsed"] boolValue],
                 @"Folded controls and status stay hidden after refresh without changing execution or configuration");
             for (NSValue *point in oldShortcutCenters)
@@ -1897,10 +1909,10 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
                 @"Unfolding restores the last result and preserves disabled input gates");
             [settingsShortcut sendActionsForControlEvents:UIControlEventTouchUpInside];
             PHProbeCheck(!PHProbeFind(overlay, @"padcheaper.panel").hidden && onceShortcut.hidden &&
-                autoShortcut.hidden && collapseShortcut.hidden && settingsShortcut.hidden && shortcutStatus.hidden,
+                autoShortcut.hidden && settingsShortcut.hidden && shortcutStatus.hidden,
                 @"Opening settings hides the complete floating row");
             [(UIButton *)PHProbeFind(overlay, @"padcheaper.close") sendActionsForControlEvents:UIControlEventTouchUpInside];
-            PHProbeCheck(shortcutActionCount == 0 && !collapseShortcut.hidden && !shortcutStatus.hidden &&
+            PHProbeCheck(shortcutActionCount == 0 && !settingsShortcut.hidden && !shortcutStatus.hidden &&
                 ![[overlay.rootViewController valueForKey:@"shortcutsCollapsed"] boolValue],
                 @"Closing settings retains the expanded shortcut preference without a game action");
             [overlay.rootViewController.view layoutIfNeeded];
@@ -1917,6 +1929,33 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
             [bubble sendActionsForControlEvents:UIControlEventTouchUpInside];
             PHProbeCheck(!onceShortcut.hidden && ![[overlay.rootViewController valueForKey:@"shortcutsCollapsed"] boolValue],
                 @"The bubble toggles the capsule back open");
+            UIImage *idleSettingsImage = settingsShortcut.currentImage;
+            PHProbeCheck([settingsShortcut.accessibilityLabel containsString:@"設定"] && idleSettingsImage,
+                @"An idle shared slot displays the settings gear");
+            // Change the live job without rendering it, as between two timer
+            // updates. A stale gear tap must never reach openPanel's Stop path.
+            shortcutState[@"orbState"] = @{@"phase":@"running", @"busy":@YES, @"automatic":@NO,
+                @"canOnce":@NO, @"canStart":@NO};
+            shortcutAction = nil; shortcutActionCount = 0;
+            [settingsShortcut sendActionsForControlEvents:UIControlEventTouchUpInside];
+            PHProbeCheck(shortcutActionCount == 0 && PHProbeFind(overlay, @"padcheaper.panel").hidden &&
+                !onceShortcut.hidden && [settingsShortcut.accessibilityLabel isEqual:@"收合浮動快捷列"] &&
+                settingsShortcut.currentImage && ![settingsShortcut.currentImage isEqual:idleSettingsImage],
+                @"A stale gear tap only refreshes the busy collapse control without opening settings or stopping work");
+            // A visible collapse icon must still fold if completion arrives
+            // before its tap; the same tap must not suddenly open settings.
+            shortcutState[@"orbState"] = @{@"phase":@"complete", @"message":@"完成", @"busy":@NO,
+                @"canOnce":@YES, @"canStart":@YES};
+            [settingsShortcut sendActionsForControlEvents:UIControlEventTouchUpInside];
+            PHProbeCheck(shortcutActionCount == 0 && onceShortcut.hidden && settingsShortcut.hidden &&
+                PHProbeFind(overlay, @"padcheaper.panel").hidden &&
+                [[overlay.rootViewController valueForKey:@"shortcutsCollapsed"] boolValue],
+                @"A stale collapse tap after completion folds the capsule without opening settings or dispatching input");
+            [bubble sendActionsForControlEvents:UIControlEventTouchUpInside];
+            PHProbeCheck(!settingsShortcut.hidden && settingsShortcut.enabled &&
+                [settingsShortcut.accessibilityLabel containsString:@"設定"] &&
+                [settingsShortcut.currentImage isEqual:idleSettingsImage],
+                @"Unfolding after completion restores the gear in the same slot");
             for (NSNumber *automatic in @[@NO, @YES]) {
               NSArray<NSString *> *phases = automatic.boolValue ? @[@"autoWaiting", @"solving", @"skillWaiting", @"turnWaiting"] :
                   @[@"reading", @"solving", @"arming", @"running", @"releasing"];
@@ -1941,11 +1980,15 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
                     shortcutActionCount == 1 && [shortcutAction isEqual:@"orbsStop"] && !onceShortcut.enabled,
                     @"The continuous shortcut becomes stop and prevents a competing one-shot route while busy");
                 shortcutAction = nil; shortcutActionCount = 0;
-                [collapseShortcut sendActionsForControlEvents:UIControlEventTouchUpInside];
+                PHProbeCheck(settingsShortcut.enabled && !settingsShortcut.hidden && settingsShortcut.currentImage &&
+                    [settingsShortcut.accessibilityLabel isEqual:@"收合浮動快捷列"] &&
+                    [settingsShortcut.accessibilityHint containsString:@"工作繼續"],
+                    @"Every busy phase reuses the gear slot as an enabled, labelled collapse control");
+                [settingsShortcut sendActionsForControlEvents:UIControlEventTouchUpInside];
                 [overlay.rootViewController updateWithSnapshot:shortcutState];
                 PHProbeCheck(shortcutActionCount == 0 && !bubble.hidden && [bubble.currentTitle containsString:@"停止"] &&
                     [bubble.accessibilityHint containsString:@"不必展開"] && onceShortcut.hidden && autoShortcut.hidden &&
-                    collapseShortcut.hidden && shortcutStatus.hidden,
+                    settingsShortcut.hidden && shortcutStatus.hidden && PHProbeFind(overlay, @"padcheaper.panel").hidden,
                     @"Folding an active job retains a visible stop button without starting or stopping anything");
                 [bubble sendActionsForControlEvents:UIControlEventTouchUpInside];
                 PHProbeCheck(shortcutActionCount == 1 && [shortcutAction isEqual:@"orbsStop"] &&
@@ -1959,7 +2002,7 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
             // A late editor-close callback must not undo folding or dispatch input.
             [(UIButton *)PHProbeFind(overlay, @"padcheaper.close") sendActionsForControlEvents:UIControlEventTouchUpInside];
             PHProbeCheck(shortcutActionCount == 0 && !bubble.hidden && onceShortcut.hidden && autoShortcut.hidden &&
-                collapseShortcut.hidden && shortcutStatus.hidden &&
+                settingsShortcut.hidden && shortcutStatus.hidden &&
                 [[overlay.rootViewController valueForKey:@"shortcutsCollapsed"] boolValue],
                 @"Job completion and panel close retain the folded preference");
             // The next tap must consult the current job even before the periodic UI refresh.
@@ -2573,7 +2616,7 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
             PHProbeRender(self.window, overlay, @"orb-shortcuts-landscape");
             UIButton *once = (UIButton *)PHProbeFind(overlay, @"padcheaper.orbsOnceShortcut");
             CGPoint oldCenter = [once convertPoint:CGPointMake(CGRectGetMidX(once.bounds), CGRectGetMidY(once.bounds)) toView:overlay];
-            [(UIButton *)PHProbeFind(overlay, @"padcheaper.collapseShortcuts") sendActionsForControlEvents:UIControlEventTouchUpInside];
+            [(UIButton *)PHProbeFind(overlay, @"padcheaper.bubble") sendActionsForControlEvents:UIControlEventTouchUpInside];
             PHProbeCheck(floatingActions == 0 && once.hidden && [overlay hitTest:oldCenter withEvent:nil] == nil &&
                 !PHProbeFind(overlay, @"padcheaper.bubble").hidden && self.window.isKeyWindow,
                 @"Landscape collapse passes through unused space and retains guest focus");

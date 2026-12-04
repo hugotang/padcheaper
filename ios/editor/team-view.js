@@ -140,6 +140,10 @@
           const face=portrait(m.id,m.attrs);face.removeAttribute('aria-hidden');face.setAttribute('role','img');
           face.setAttribute('aria-label',face.title);
           col.append(face,element('div','member-number','#'+m.id));
+          if(Number.isInteger(m.card.rarity)&&m.card.rarity>0) {
+            const rarity=element('div','rarity',m.card.rarity+'★');
+            rarity.setAttribute('aria-label','稀有度 '+m.card.rarity+' 星');col.append(rarity);
+          }
           col.title=m.name;
           if(m.card.publicFacts) {
             const publicData=m.card.publicFacts,stats=publicData.stats,detail=element('details','skill-description');

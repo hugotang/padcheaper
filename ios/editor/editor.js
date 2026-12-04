@@ -1,9 +1,11 @@
-/* global PHFormation, PH_CATALOG, PH_BADGE_CATALOG, PHTeamView */
+/* global PHFormation, PH_CATALOG, PH_TEAM_CATALOG, PH_BADGE_CATALOG, PHTeamView */
 (() => {
   'use strict';
   const model = PHFormation.createModel(PH_CATALOG), $ = id => document.getElementById(id);
   const clone = value => JSON.parse(JSON.stringify(value));
   const badgeCatalog = new Map(PH_BADGE_CATALOG.entries.map(entry=>[entry.id,entry]));
+  // Read only the catalog rarity; do not initialize the deferred calculator.
+  const rarities = new Map(PH_TEAM_CATALOG.cards.map(row=>[row[0],row[9]]));
   const histories = new Map();
   let library = model.createLibrary(), team = model.selectedTeam(library), savedLibrary = null;
   let selected = {slot:0,kind:'body'}, battle = {}, recent = [], savedJSON = '', pending = null;
@@ -55,26 +57,39 @@
   function attributeText(values) {
     return attributes(values).map(({attr,slot})=>attributeRoles[slot]+' '+attributeNames[attr]).join('／')||'屬性未收錄';
   }
+  function compactAttributeText(values) {
+    return attributes(values).map(({attr})=>attributeNames[attr]).join('／')||'屬性未收錄';
+  }
+  function rarityText(id) {
+    const value=rarities.get(id);return Number.isInteger(value)&&value>0?value+'★':'';
+  }
+  function rarityLabel(id) {
+    const label=text('rarity',rarityText(id));label.hidden=!label.textContent;
+    if(label.textContent)label.setAttribute('aria-label','稀有度 '+rarities.get(id)+' 星');
+    return label;
+  }
   function portrait(id,values=model.cards.get(id)?.attrs) {
     const p=document.createElement('div');p.className='portrait'+(!id?' empty':'');p.setAttribute('aria-hidden','true');
     p.dataset.cardId=String(id);
     if(id) {
       const description=attributeText(values);p.title=description;
-      // Non-interactive overlays leave atlas coordinates and the surrounding
-      // selection outline unchanged. They also remain on the offline fallback.
+      // Artwork and game frames are separate atlases. The bundled 712x412
+      // frame atlas has 100px cells, at x=102*attribute and y=104*slot.
+      const frames=text('portrait-attributes','');
       for(const {attr,slot} of attributes(values)) {
-        const marker=text('portrait-attribute '+['main','sub','third'][slot],attributeNames[attr]);
+        const marker=text('portrait-attribute '+['main','sub','third'][slot],'');
         marker.dataset.attr=String(attr);marker.title=attributeRoles[slot]+' '+attributeNames[attr];
-        marker.style.setProperty('--attribute-color','var(--attr-'+attr+')');p.append(marker);
-        if(slot===0){p.classList.add('attributed');p.style.setProperty('--portrait-main','var(--attr-'+attr+')');}
+        marker.style.setProperty('--frame-x',(attr*100/6)+'%');
+        marker.style.setProperty('--frame-y',(slot*100/3)+'%');frames.append(marker);
       }
+      if(frames.childElementCount)p.append(frames);
       const page=Math.ceil(id/100),index=(id-1)%100;
       // The 1024px atlas contains 100px portraits at a 102px pitch, not ten
       // equal tiles. Clip one portrait so neighboring artwork cannot bleed in.
       p.style.setProperty('--portrait-column',index%10);p.style.setProperty('--portrait-row',Math.floor(index/10));
       const fallback=text('portrait-fallback','#'+id),image=document.createElement('img');
       image.alt='';image.decoding='async';image.referrerPolicy='no-referrer';
-      image.onload=()=>{p.classList.add('loaded');p.classList.remove('unavailable');};
+      image.onload=()=>{p.classList.add('loaded');p.classList.remove('unavailable');p.title=description;};
       image.onerror=()=>{p.classList.remove('loaded');p.classList.add('unavailable');p.title=description+' · 角色圖示暫時無法載入';};
       image.src='https://mapaler.github.io/PADDashFormation/images/cards_ja/CARDS_'+String(page).padStart(3,'0')+'.PNG';
       p.append(fallback,image);
@@ -168,8 +183,8 @@
         const v=slot[kind],c=model.cards.get(v.id),button=document.createElement('button');
         const isSelected=selected.slot===index&&selected.kind===kind;
         button.className='card '+kind+(isSelected?' active':'');button.dataset.slot=index;button.dataset.kind=kind;
-        button.setAttribute('aria-label','位置 '+(index+1)+' '+(kind==='body'?'本體':'武裝')+' '+(c?'#'+c.id+' '+c.name+' · '+attributeText(c.attrs):'未設定'));
-        button.append(portrait(v.id),text('number',v.id?'#'+v.id:'未設定'),text('name',c?.name || '點擊選擇'),
+        button.setAttribute('aria-label','位置 '+(index+1)+' '+(kind==='body'?'本體':'武裝')+' '+(c?'#'+c.id+' '+c.name+' · '+rarityText(c.id)+' · '+attributeText(c.attrs):'未設定'));
+        button.append(portrait(v.id),text('number',v.id?'#'+v.id:'未設定'),rarityLabel(v.id),text('name',c?.name || '點擊選擇'),
           text('stats',c?'Lv.'+(v.level||c.maxLevel)+'\n+'+v.plus.reduce((a,b)=>a+b,0):'選擇'));
         if(kind==='body'&&battle.members?.[index]?.leased) {
           const match=matching(index),badge=text('leased'+(match?'':' other'),match?'✓':'·');
@@ -193,7 +208,14 @@
     ['body','assist'].forEach(kind=>{const active=selected.kind===kind;$('kind-'+kind).className=active?'active':'';$('kind-'+kind).setAttribute('aria-pressed',String(active));});
     $('selected-portrait').replaceChildren(portrait(v.id));
     $('selected-name').textContent=c?'#'+c.id+' '+c.name:'尚未選擇'+(assist?'武裝':'本體');
-    $('selected-hint').textContent=c?attributeText(c.attrs)+' · 最高 Lv.'+c.maxLevel+' · 技能最高 '+c.maxSkill+' 級 · '+c.awakenings.length+' 個普通覺醒':'搜尋圖鑑編號或名稱來選擇角色。';
+    const hint=$('selected-hint');hint.replaceChildren();hint.title='';
+    if(c) {
+      const compact=document.createElement('span'),full=document.createElement('span');
+      compact.textContent=compactAttributeText(c.attrs);compact.setAttribute('aria-hidden','true');
+      full.className='sr-only';full.textContent=attributeText(c.attrs);
+      const details=' · 最高 Lv.'+c.maxLevel+' · 技能最高 '+c.maxSkill+' 級 · '+c.awakenings.length+' 個普通覺醒';
+      hint.append(rarityLabel(c.id),document.createTextNode(' · '),compact,full,document.createTextNode(details));hint.title=rarityText(c.id)+' · '+attributeText(c.attrs)+details;
+    } else hint.textContent='搜尋圖鑑編號或名稱來選擇角色。';
     $('quick-presets').hidden=!c;
     $('preset-max-120').hidden=$('preset-max-99').hidden=assist;
     $('preset-assist-max').hidden=$('preset-assist-bare').hidden=!assist;
@@ -291,7 +313,7 @@
   function renderRecent() {
     const cards=recent.map(id=>model.cards.get(id)).filter(c=>c&&(selected.kind!=='assist'||c.canAssist)).slice(0,10);
     $('recent-section').hidden=!cards.length;$('recent').replaceChildren();
-    for(const c of cards) {const b=document.createElement('button');b.append(portrait(c.id),document.createTextNode('#'+c.id));b.setAttribute('aria-label','最近使用 #'+c.id+' '+c.name+' · '+attributeText(c.attrs));b.onclick=()=>chooseCard(c.id);$('recent').append(b);}
+    for(const c of cards) {const b=document.createElement('button');b.append(portrait(c.id),text('number','#'+c.id),rarityLabel(c.id));b.setAttribute('aria-label','最近使用 #'+c.id+' '+c.name+' · '+rarityText(c.id)+' · '+attributeText(c.attrs));b.onclick=()=>chooseCard(c.id);$('recent').append(b);}
   }
   function showResults() {
     $('search-clear').hidden=!$('search').value.length;
@@ -299,7 +321,10 @@
     if(!found.length){results.append(text('quiet','沒有符合的角色，請確認圖鑑編號或名稱。'));return;}
     for(const card of found){
       const b=document.createElement('button'),body=text('result-body','');b.className='result';
-      body.append(text('result-title','#'+card.id+' '+card.name),text('result-meta',attributeText(card.attrs)+' · Lv.'+card.maxLevel+' · '+card.awakenings.length+' 覺醒'));
+      const details=' · Lv.'+card.maxLevel+' · '+card.awakenings.length+' 覺醒';
+      b.title='#'+card.id+' '+card.name+' · '+rarityText(card.id)+' · '+attributeText(card.attrs)+details;b.setAttribute('aria-label',b.title);
+      const meta=text('result-meta','');meta.append(rarityLabel(card.id),document.createTextNode(' · '+compactAttributeText(card.attrs)+details));
+      body.append(text('result-title','#'+card.id+' '+card.name),meta);
       b.append(portrait(card.id),body);b.onclick=()=>chooseCard(card.id);results.append(b);
     }
   }

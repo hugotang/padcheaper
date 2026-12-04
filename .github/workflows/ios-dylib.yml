@@ -97,8 +97,9 @@ jobs:
   build:
     if: ${{ !inputs.solver_only }}
     runs-on: ${{ inputs.runner || 'macos-26' }}
-    # Tests take ~14 min and the GUI step may use its own 20 min limit.
-    timeout-minutes: 40
+    # CI242's non-UI tests took ~27 min; full GUI retains its own 20 min
+    # limit. Leave room for both, compilation and artifact upload.
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

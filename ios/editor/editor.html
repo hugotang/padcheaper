@@ -307,7 +307,7 @@ label { display: block; font-size: 12px; font-weight: 550; color: var(--muted); 
   position: relative;
   width: 100%;
   aspect-ratio: 1;
-  border-radius: 6px;
+  border-radius: 5%;
   background-color: #1d2f38;
   overflow: hidden;
   display: grid;
@@ -330,34 +330,24 @@ label { display: block; font-size: 12px; font-weight: 550; color: var(--muted); 
 .portrait.loaded .portrait-fallback { display: none; }
 .portrait-fallback { font-size: clamp(9px, 2.8vw, 12px); font-variant-numeric: tabular-nums; font-weight: 600; }
 .portrait.unavailable { background-color: #232c35; }
-.portrait.attributed::before {
-  content: '';
+.portrait-attributes {
   position: absolute;
+  z-index: 2;
   inset: 0;
-  border: 2px solid var(--portrait-main);
-  border-radius: inherit;
-  z-index: 1;
   pointer-events: none;
 }
 .portrait-attribute {
   position: absolute;
-  z-index: 2;
-  min-width: 13px;
-  height: 13px;
-  padding: 0 2px;
-  display: grid;
-  place-items: center;
-  background: var(--attribute-color);
-  color: #101820;
-  font-size: 9px;
-  line-height: 1;
-  font-weight: 750;
+  inset: 0;
+  background-image: url(data:image/png;base64,__CARD_FRAME_SPRITE__);
+  background-repeat: no-repeat;
+  background-size: 712% 412%;
+  background-position: var(--frame-x) var(--frame-y);
   pointer-events: none;
 }
-.portrait-attribute.main { top: 0; left: 0; border-bottom-right-radius: 4px; }
-.portrait-attribute.sub { right: 0; bottom: 0; border-top-left-radius: 4px; }
-.portrait-attribute.third { left: 0; bottom: 0; border-top-right-radius: 4px; }
-#selected-portrait .portrait-attribute { min-width: 16px; height: 16px; font-size: 11px; }
+.rarity { color: var(--gold); font-size: 11px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.card .rarity { font-size: 10px; line-height: 14px; }
+.result-meta .rarity, #selected-hint .rarity { display: inline; }
 .card .number {
   font-size: clamp(9px, 2.8vw, 11px);
   margin-top: 4px;
@@ -623,7 +613,7 @@ body.editing #main, body.editing .topbar { visibility: hidden; }
 .selected-card-text { min-width: 0; flex: 1; }
 .selected-name { font-size: 16px; font-weight: 700; margin: 0 0 4px; overflow-wrap: anywhere; }
 #selected-portrait { width: 62px; flex: none; }
-#selected-portrait .portrait { width: 62px; height: 62px; border-radius: 10px; }
+#selected-portrait .portrait { width: 62px; height: 62px; }
 .quick-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
 .quick-presets button { min-height: 36px; padding: 6px 10px; font-size: 12px; border-radius: 999px; background: var(--surface-inset); }
 .selected-awakenings { margin-top: 10px; }
