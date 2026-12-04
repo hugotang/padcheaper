@@ -73,7 +73,8 @@ static void RecoverySessionTests() {
     engine = [FakeOrbEngine new]; SetHeartBoard(engine,0); engine->live.automation.hpKnown = false;
     session = [[PHOrbSession alloc] initWithEngine:engine]; NSDictionary *settings = HeartSettings(HeartPolicy(),@[]);
     Check([session configureSettings:settings] && Preview(session,engine) && ![[session snapshot][@"recoveryActive"] boolValue] &&
-        [[session snapshot][@"recoveryStatus"] containsString:@"手動"], "manual preview explicitly keeps its ordinary goals and HP-free read path");
+        [[session snapshot][@"goalPlan"][@"goals"] isEqual:settings[@"goals"]] &&
+        [[session snapshot][@"recoveryStatus"] containsString:@"嚴格"], "strict preview explicitly keeps its ordinary goals and HP-free read path");
     NSUInteger generation = [[session snapshot][@"generation"] unsignedIntegerValue];
     Check([session configureQuality:@"balanced"] && [[session snapshot][@"recovery"] isEqual:HeartPolicy()] &&
         [[session snapshot][@"generation"] unsignedIntegerValue] > generation,
