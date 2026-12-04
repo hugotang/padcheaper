@@ -12,8 +12,9 @@ FOUNDATION_EXPORT NSString *PHOrbGoalsDescription(NSArray *goals);
 FOUNDATION_EXPORT NSDictionary *PHOrbDefaultRecovery(void);
 FOUNDATION_EXPORT BOOL PHOrbRecoveryValid(id settings);
 FOUNDATION_EXPORT NSString *PHOrbRecoveryDescription(NSDictionary *settings);
-// Adds a conditional heart goal after skill completion, only in automatic
-// mode. Base goals are retained for later editing; no healing is simulated.
+// Adds a conditional heart goal for Auto or an explicitly selected smart
+// one-shot. Strict previews retain base goals without acquiring HP reads.
+// Base goals are retained for later editing; no healing is simulated here.
 FOUNDATION_EXPORT NSDictionary *PHOrbPlanWithRecovery(NSDictionary *plan, NSDictionary *settings,
                                                       const PHOrbSnapshot *state, BOOL automatic);
 FOUNDATION_EXPORT NSDictionary *PHOrbPlanWithHealingPreference(NSDictionary *plan,

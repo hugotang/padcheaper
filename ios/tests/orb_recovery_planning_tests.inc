@@ -27,8 +27,9 @@ static void RecoveryPlanningTests(void) {
     Check([plan[@"available"] boolValue] && ![plan[@"recoveryActive"] boolValue] && [plan[@"goals"] isEqual:base[@"goals"]],
         "disabled recovery needs no HP data and retains the original conjunction");
     plan = PHOrbPlanWithRecovery(base,settings,NULL,NO);
-    Check([plan[@"available"] boolValue] && [plan[@"goals"] isEqual:base[@"goals"]] && [plan[@"recoveryMessage"] containsString:@"手動"],
-        "manual previews do not silently acquire HP reads or conditional goals");
+    Check([plan[@"available"] boolValue] && ![plan[@"recoveryActive"] boolValue] &&
+        [plan[@"goals"] isEqual:base[@"goals"]] && [plan[@"recoveryMessage"] containsString:@"嚴格"],
+        "strict previews do not silently acquire HP reads or conditional goals");
     PHOrbSnapshot state = RecoveryBoard();
     plan = PHOrbPlanWithRecovery(base,settings,&state,YES);
     Check([plan[@"available"] boolValue] && [plan[@"recoveryActive"] boolValue] &&
