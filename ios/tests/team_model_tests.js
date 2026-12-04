@@ -81,6 +81,14 @@ check('attribute shield applies only to its stated attribute',()=>{
  const r=calc.evaluate(real,{matches:plain,activeSkills:[{key:'4:assist:0'}]});
  assert.equal(r.shield.total[0],.9676);assert.equal(r.shield.total[4],1);
 });
+check('skill projection skips the catalog index and descriptions reuse it',()=>{
+ let reads=0;
+ const sm=require('../editor/team-skills.js').createModel({get activeSkills(){reads++;return [[1,3,[2,50],1,6,'shield','']];}});
+ assert.deepEqual(sm.project([]),{effects:[],selected:[]});assert.equal(reads,0);
+ const options=sm.describe({id:1,active:1},{skill:1},0,'body');
+ assert.equal(sm.project(options,[{key:'0:body:0',elapsed:1}]).effects[0].value,50);
+ sm.describe({id:2,active:1},{skill:1},1,'body');assert.equal(reads,1);
+});
 check('delayed and evolved skill choices retain timing and reject random effects',()=>{
  const sm=require('../editor/team-skills.js').createModel({activeSkills:[
   [1,232,[2,3],1,8,'stages',''],[2,3,[1,50],1,8,'first',''],[3,3,[5,35],1,5,'second',''],

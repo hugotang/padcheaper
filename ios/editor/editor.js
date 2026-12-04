@@ -33,6 +33,7 @@
       $('panel-'+key).hidden=!active;
     }
     $('calc-icon-info').hidden=true;
+    if(name!=='formation')teamView.render();
     if(focus)$('tab-'+name).focus({preventScroll:true});
   }
   function message(id,value) { $(id).textContent=value; $(id).hidden=!value; }
@@ -43,10 +44,30 @@
   }
   function guarded(fn) { try { error(''); return fn(); } catch (e) { error(e.message); renderState(); } }
   function text(className,value) { const e=document.createElement('div');e.className=className;e.textContent=value;return e; }
-  function portrait(id) {
+  const attributeNames={0:'火',1:'水',2:'木',3:'光',4:'闇',6:'無'};
+  const attributeRoles=['主屬性','副屬性','第三屬性'];
+  function attributes(values) {
+    // Keep the source slot order, including repeated colours and explicit
+    // attribute 6 (no attribute). Missing slots are not colourless attributes.
+    return (Array.isArray(values)?values:[]).slice(0,3).map((attr,slot)=>({attr,slot}))
+      .filter(({attr})=>Number.isInteger(attr)&&Object.prototype.hasOwnProperty.call(attributeNames,attr));
+  }
+  function attributeText(values) {
+    return attributes(values).map(({attr,slot})=>attributeRoles[slot]+' '+attributeNames[attr]).join('／')||'屬性未收錄';
+  }
+  function portrait(id,values=model.cards.get(id)?.attrs) {
     const p=document.createElement('div');p.className='portrait'+(!id?' empty':'');p.setAttribute('aria-hidden','true');
     p.dataset.cardId=String(id);
     if(id) {
+      const description=attributeText(values);p.title=description;
+      // Non-interactive overlays leave atlas coordinates and the surrounding
+      // selection outline unchanged. They also remain on the offline fallback.
+      for(const {attr,slot} of attributes(values)) {
+        const marker=text('portrait-attribute '+['main','sub','third'][slot],attributeNames[attr]);
+        marker.dataset.attr=String(attr);marker.title=attributeRoles[slot]+' '+attributeNames[attr];
+        marker.style.setProperty('--attribute-color','var(--attr-'+attr+')');p.append(marker);
+        if(slot===0){p.classList.add('attributed');p.style.setProperty('--portrait-main','var(--attr-'+attr+')');}
+      }
       const page=Math.ceil(id/100),index=(id-1)%100;
       // The 1024px atlas contains 100px portraits at a 102px pitch, not ten
       // equal tiles. Clip one portrait so neighboring artwork cannot bleed in.
@@ -54,7 +75,7 @@
       const fallback=text('portrait-fallback','#'+id),image=document.createElement('img');
       image.alt='';image.decoding='async';image.referrerPolicy='no-referrer';
       image.onload=()=>{p.classList.add('loaded');p.classList.remove('unavailable');};
-      image.onerror=()=>{p.classList.remove('loaded');p.classList.add('unavailable');p.title='角色圖示暫時無法載入';};
+      image.onerror=()=>{p.classList.remove('loaded');p.classList.add('unavailable');p.title=description+' · 角色圖示暫時無法載入';};
       image.src='https://mapaler.github.io/PADDashFormation/images/cards_ja/CARDS_'+String(page).padStart(3,'0')+'.PNG';
       p.append(fallback,image);
     }
@@ -147,7 +168,7 @@
         const v=slot[kind],c=model.cards.get(v.id),button=document.createElement('button');
         const isSelected=selected.slot===index&&selected.kind===kind;
         button.className='card '+kind+(isSelected?' active':'');button.dataset.slot=index;button.dataset.kind=kind;
-        button.setAttribute('aria-label','位置 '+(index+1)+' '+(kind==='body'?'本體':'武裝')+' '+(c?'#'+c.id+' '+c.name:'未設定'));
+        button.setAttribute('aria-label','位置 '+(index+1)+' '+(kind==='body'?'本體':'武裝')+' '+(c?'#'+c.id+' '+c.name+' · '+attributeText(c.attrs):'未設定'));
         button.append(portrait(v.id),text('number',v.id?'#'+v.id:'未設定'),text('name',c?.name || '點擊選擇'),
           text('stats',c?'Lv.'+(v.level||c.maxLevel)+'\n+'+v.plus.reduce((a,b)=>a+b,0):'選擇'));
         if(kind==='body'&&battle.members?.[index]?.leased) {
@@ -172,7 +193,7 @@
     ['body','assist'].forEach(kind=>{const active=selected.kind===kind;$('kind-'+kind).className=active?'active':'';$('kind-'+kind).setAttribute('aria-pressed',String(active));});
     $('selected-portrait').replaceChildren(portrait(v.id));
     $('selected-name').textContent=c?'#'+c.id+' '+c.name:'尚未選擇'+(assist?'武裝':'本體');
-    $('selected-hint').textContent=c?'最高 Lv.'+c.maxLevel+' · 技能最高 '+c.maxSkill+' 級 · '+c.awakenings.length+' 個普通覺醒':'搜尋圖鑑編號或名稱來選擇角色。';
+    $('selected-hint').textContent=c?attributeText(c.attrs)+' · 最高 Lv.'+c.maxLevel+' · 技能最高 '+c.maxSkill+' 級 · '+c.awakenings.length+' 個普通覺醒':'搜尋圖鑑編號或名稱來選擇角色。';
     $('quick-presets').hidden=!c;
     $('preset-max-120').hidden=$('preset-max-99').hidden=assist;
     $('preset-assist-max').hidden=$('preset-assist-bare').hidden=!assist;
@@ -257,7 +278,11 @@
     $('undo').disabled=$('editor-undo').disabled=!history().length;
     const steps=history(),last=steps[steps.length-1];$('undo').setAttribute('aria-label',last?'撤銷'+last.label:'沒有可撤銷的編輯');
   }
-  function render() { renderLibrary();renderFields();renderGrid();renderBadge();renderState();teamView.render(); }
+  function render(deferCalculation=false) {
+    renderLibrary();renderFields();renderGrid();renderBadge();renderState();
+    if(deferCalculation)for(const id of ['glance-sb','glance-hp','glance-shield','glance-resists'])$(id).textContent='計算中';
+    else teamView.render();
+  }
   function chooseCard(id) {
     guarded(()=>{readFields();commitTeam(model.selectCard(team,selected.slot,selected.kind,id),'選擇角色');
       if(id){recent=[id,...recent.filter(n=>n!==id)].slice(0,24);bridge('recent',recent);}
@@ -266,7 +291,7 @@
   function renderRecent() {
     const cards=recent.map(id=>model.cards.get(id)).filter(c=>c&&(selected.kind!=='assist'||c.canAssist)).slice(0,10);
     $('recent-section').hidden=!cards.length;$('recent').replaceChildren();
-    for(const c of cards) {const b=document.createElement('button');b.append(portrait(c.id),document.createTextNode('#'+c.id));b.setAttribute('aria-label','最近使用 #'+c.id+' '+c.name);b.onclick=()=>chooseCard(c.id);$('recent').append(b);}
+    for(const c of cards) {const b=document.createElement('button');b.append(portrait(c.id),document.createTextNode('#'+c.id));b.setAttribute('aria-label','最近使用 #'+c.id+' '+c.name+' · '+attributeText(c.attrs));b.onclick=()=>chooseCard(c.id);$('recent').append(b);}
   }
   function showResults() {
     $('search-clear').hidden=!$('search').value.length;
@@ -274,7 +299,7 @@
     if(!found.length){results.append(text('quiet','沒有符合的角色，請確認圖鑑編號或名稱。'));return;}
     for(const card of found){
       const b=document.createElement('button'),body=text('result-body','');b.className='result';
-      body.append(text('result-title','#'+card.id+' '+card.name),text('result-meta','Lv.'+card.maxLevel+' · '+card.awakenings.length+' 覺醒'));
+      body.append(text('result-title','#'+card.id+' '+card.name),text('result-meta',attributeText(card.attrs)+' · Lv.'+card.maxLevel+' · '+card.awakenings.length+' 覺醒'));
       b.append(portrait(card.id),body);b.onclick=()=>chooseCard(card.id);results.append(b);
     }
   }
@@ -328,8 +353,10 @@
   function apply(slot) { guarded(()=>{readFields();model.payload(team,slot);persist('已儲存，正在排入套用。',{applySlot:slot});}); }
   window.PHFormationUI={
     initialized:false,
+    presented:false,
     receive(value) {
       guarded(()=>{
+        const first=!this.initialized;
         if(value.library||value.team) {
           let loaded=null;
           try {loaded=value.library?model.normalizeLibrary(value.library):model.createLibrary(value.team);loadBlocked='';}
@@ -341,17 +368,23 @@
           error('');
         }
         if(value.recent)recent=[...new Set(value.recent)].filter(id=>model.cards.has(id)).slice(0,24);
-        battle=value.battle||battle;render();
+        battle=value.battle||battle;render(first);
         if(value.dungeonGuides)teamView.dungeon.setGuides(value.dungeonGuides);
         if(value.dungeonComparison)this.showDungeonComparison(value.dungeonComparison);
         this.initialized=true;
+        if(first)requestAnimationFrame(()=>requestAnimationFrame(()=>{
+          // Let the saved formation paint before building optional calculator
+          // indexes. Remote artwork is not part of the presentation handshake.
+          this.presented=true;bridge('rendered',value.loadID);
+          setTimeout(()=>teamView.render(),0);
+        }));
       });
     },
     setState(value) {battle=value||{};renderGrid();renderState();},
     saveResult:receiveSave,
     importText(value) {guarded(()=>{readFields();const imported=model.parseImport(value);commitTeam(imported.team,'匯入隊伍');resetFields();$('management').open=false;render();toast((imported.notice||'已匯入隊伍')+' 尚未儲存。');});},
     getTeam() {return clone(team);},
-    getTeamCalculation() {return clone(teamView.getResult());},
+    getTeamCalculation() {teamView.render();return clone(teamView.getResult());},
     getDungeonComparison() {return clone(teamView.dungeon.getResult());},
     importDungeonText(value) {teamView.dungeon.importText(value);},
     importDungeonGuides(value) {teamView.dungeon.importGuides(value);},
@@ -469,5 +502,8 @@
   window.visualViewport?.addEventListener('resize',resizeEditor);
   window.visualViewport?.addEventListener('scroll',resizeEditor);
   window.addEventListener('resize',resizeEditor);window.addEventListener('scroll',resizeEditor);resizeEditor();
-  resetFields();render();bridge('ready');
+  resetFields();
+  // Native supplies the saved library in receive(); do not calculate a blank
+  // placeholder first. Standalone previews still render without a bridge.
+  if(!bridge('ready'))render();
 })();

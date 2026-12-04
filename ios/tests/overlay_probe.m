@@ -30,6 +30,7 @@ static void *PHProbeDylib;
 @interface UIViewController (PHProbeOverlayState)
 - (void)updateWithSnapshot:(NSDictionary *)snapshot;
 - (void)openOrbs;
+- (void)openFormation;
 - (void)rebuild;
 @end
 
@@ -317,6 +318,7 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
 @property(nonatomic) NSTimeInterval targetDeadline;
 @property(nonatomic) NSTimeInterval overlayDeadline;
 @property(nonatomic) NSUInteger formationAttempts;
+@property(nonatomic) BOOL formationRecoveryChecked;
 @property(nonatomic, strong) WKWebView *formationWeb;
 - (void)startWithWindowScene:(UIWindowScene * _Nullable)scene;
 - (void)exerciseOverlay;
@@ -2153,6 +2155,32 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
             if (PHProbeLegacy()) PHProbeLegacyOverlay = overlay;
             PHProbePlanStorage(overlay);
             PHProbeFixedPlanStorage(overlay);
+            // Closing during background document preparation must restore the
+            // guest without waiting for WebKit or saving a placeholder library.
+            NSDictionary *beforeLoadingClose = PHProbeJSON(@"formations.json");
+            [overlay.rootViewController openFormation];
+            UIWindow *loadingWindow = [overlay.rootViewController valueForKey:@"formationWindow"];
+            WKWebView *closingWeb = (WKWebView *)PHProbeFind(loadingWindow, @"padcheaper.formationWeb");
+            [loadingWindow layoutIfNeeded];
+            UIView *loadingCover = PHProbeFind(loadingWindow, @"padcheaper.formationLoading");
+            UIButton *loadingClose = (UIButton *)PHProbeFind(loadingWindow, @"padcheaper.formationLoadingClose");
+            CGPoint closePoint = [loadingClose convertPoint:CGPointMake(CGRectGetMidX(loadingClose.bounds), CGRectGetMidY(loadingClose.bounds)) toView:loadingWindow];
+            UIView *closeHit = [loadingWindow hitTest:closePoint withEvent:nil];
+            PHProbeCheck(loadingCover && !loadingCover.hidden && !closingWeb.userInteractionEnabled &&
+                CGRectGetHeight(loadingClose.bounds) >= 44 && CGRectGetWidth(loadingClose.bounds) >= 44 &&
+                (closeHit == loadingClose || [closeHit isDescendantOfView:loadingClose]),
+                @"The formation window immediately presents native loading feedback and a reachable Close button");
+            // Capture synchronously without flushing WebKit's pending load.
+            UIGraphicsImageRenderer *loadingRenderer = [[UIGraphicsImageRenderer alloc] initWithBounds:loadingWindow.bounds];
+            UIImage *loadingImage = [loadingRenderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
+                [loadingCover.layer renderInContext:context.CGContext];
+            }];
+            [UIImagePNGRepresentation(loadingImage) writeToFile:[NSHomeDirectory() stringByAppendingPathComponent:
+                [NSString stringWithFormat:@"Documents/%@-formation-loading.png", PHProbePrefix()]] atomically:YES];
+            [loadingClose sendActionsForControlEvents:UIControlEventTouchUpInside];
+            PHProbeCheck(![overlay.rootViewController valueForKey:@"formationWindow"] && self.window.isKeyWindow &&
+                closingWeb.navigationDelegate == nil && [PHProbeJSON(@"formations.json") isEqual:beforeLoadingClose],
+                @"Closing before ready detaches WebKit, restores guest focus and leaves the saved library intact");
             // Exercise the real orb -> formation window transition with a
             // partial capture before the editor's asynchronous ready handshake.
             [overlay.rootViewController openOrbs];
@@ -2174,6 +2202,21 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
             self.formationWeb = (WKWebView *)PHProbeFind(formationWindow, @"padcheaper.formationWeb");
             PHProbeCheck(formationWindow.isKeyWindow && self.formationWeb != nil && [overlay.rootViewController valueForKey:@"orbWindow"] == nil,
                 @"Dungeon comparison opens the keyboard-capable formation window and closes its originating orb panel");
+            // Inject a document failure before the async decoder can complete,
+            // then retry. The old decode/navigation callbacks are now stale.
+            id<WKNavigationDelegate> loadingDelegate = self.formationWeb.navigationDelegate;
+            WKWebView *failedWeb = self.formationWeb;
+            [loadingDelegate webView:failedWeb didFailProvisionalNavigation:nil withError:[NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorCannotLoadFromNetwork userInfo:nil]];
+            UIButton *retry = (UIButton *)PHProbeFind(formationWindow, @"padcheaper.formationLoadingRetry");
+            PHProbeCheck(retry && !retry.hidden && !failedWeb.userInteractionEnabled,
+                @"A failed initial document offers an explicit retry while retaining the native Close button");
+            PHProbeRender(self.window, formationWindow, @"formation-loading-failure");
+            [retry sendActionsForControlEvents:UIControlEventTouchUpInside];
+            self.formationWeb = (WKWebView *)PHProbeFind(formationWindow, @"padcheaper.formationWeb");
+            [loadingDelegate webViewWebContentProcessDidTerminate:failedWeb];
+            [loadingDelegate webView:self.formationWeb didFailProvisionalNavigation:nil withError:[NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorCancelled userInfo:nil]];
+            PHProbeCheck(self.formationWeb != failedWeb && failedWeb.navigationDelegate == nil && retry.hidden,
+                @"Retry replaces the document and ignores stale process failures and cancelled navigation");
             [self checkFormation];
         }),
     ];
@@ -2185,10 +2228,26 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
 - (void)checkFormation {
     self.formationAttempts++;
     if (!self.formationWeb) { [self finishPortrait]; return; }
-    [self.formationWeb evaluateJavaScript:@"Boolean(window.PHFormationUI && window.PHFormationUI.initialized)" completionHandler:^(id result, NSError *error) {
-        if (error || ![result boolValue]) {
+    [self.formationWeb evaluateJavaScript:@"Boolean(window.PHFormationUI && window.PHFormationUI.initialized && window.PHFormationUI.presented)" completionHandler:^(id result, NSError *error) {
+        UIView *cover = PHProbeFind(self.formationWeb.superview, @"padcheaper.formationLoading");
+        if (error || ![result boolValue] || !cover.hidden) {
             if (self.formationAttempts < 60) [self performSelector:@selector(checkFormation) withObject:nil afterDelay:0.5];
             else { PHProbeCheck(NO, @"Offline formation editor did not finish its native bridge handshake"); [self finishPortrait]; }
+            return;
+        }
+        PHProbeCheck(self.formationWeb.userInteractionEnabled && !self.formationWeb.accessibilityElementsHidden,
+            @"A rendered acknowledgement removes the native cover and enables editor interaction");
+        if (!self.formationRecoveryChecked) {
+            self.formationRecoveryChecked = YES;
+            UIView *container = self.formationWeb.superview;
+            [self.formationWeb.navigationDelegate webViewWebContentProcessDidTerminate:self.formationWeb];
+            UILabel *status = (UILabel *)PHProbeFind(container, @"padcheaper.formationLoadingStatus");
+            PHProbeCheck(!cover.hidden && [status.text containsString:@"未儲存"] && !self.formationWeb.userInteractionEnabled,
+                @"Content-process termination explains draft recovery and never silently reloads");
+            [(UIButton *)PHProbeFind(container, @"padcheaper.formationLoadingRetry") sendActionsForControlEvents:UIControlEventTouchUpInside];
+            self.formationWeb = (WKWebView *)PHProbeFind(container, @"padcheaper.formationWeb");
+            self.formationAttempts = 0;
+            [self performSelector:@selector(checkFormation) withObject:nil afterDelay:0.1];
             return;
         }
         NSString *script = @"(()=>{const m=PHFormation.createModel(PH_CATALOG);let t=m.empty();"
@@ -2364,9 +2423,9 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
 - (void)checkRestartedFormation {
     self.formationAttempts++;
     if (!self.formationWeb) { PHProbeCheck(NO, @"Restarted editor must open"); PHProbeReport(@"done"); return; }
-    NSString *script = @"window.PHFormationUI&&PHFormationUI.initialized?{library:PHFormationUI.getLibrary(),guides:PHFormationUI.getDungeonGuides()}:null";
+    NSString *script = @"window.PHFormationUI&&PHFormationUI.initialized&&PHFormationUI.presented?{library:PHFormationUI.getLibrary(),guides:PHFormationUI.getDungeonGuides()}:null";
     [self.formationWeb evaluateJavaScript:script completionHandler:^(id value, NSError *error) {
-        if (error || ![value isKindOfClass:NSDictionary.class]) {
+        if (error || ![value isKindOfClass:NSDictionary.class] || !PHProbeFind(self.formationWeb.superview, @"padcheaper.formationLoading").hidden) {
             if (self.formationAttempts < 60) [self performSelector:@selector(checkRestartedFormation) withObject:nil afterDelay:0.5];
             else { PHProbeCheck(NO, @"Restarted editor bridge did not initialize"); PHProbeReport(@"done"); }
             return;

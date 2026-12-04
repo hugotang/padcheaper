@@ -3,7 +3,8 @@
 (function(root) {
   'use strict';
   function createModel(facts) {
-    const skills=new Map((facts.activeSkills||[]).map(r=>[r[0],{id:r[0],type:r[1],p:r[2],maxLevel:r[3],cooldown:r[4],name:r[5],description:r[6]}]));
+    // Projection-only views do not need the full active-skill index.
+    let skills=null;
     function describe(card,loadout,slot,kind,transformed=false) {
       if(card?.publicFacts) {
         const published=card.publicFacts,cd=published.cooldown;
@@ -14,6 +15,7 @@
           minimumCooldown:s.cool_max,cooldownNote:kind==='assist'?'武裝 CD；實際需另加本體 CD':'',
           effects:[],notes:['技能原文供參考，效果尚未支援試算'],issues:[],selectable:false}));
       }
+      if(!skills)skills=new Map((facts.activeSkills||[]).map(r=>[r[0],{id:r[0],type:r[1],p:r[2],maxLevel:r[3],cooldown:r[4],name:r[5],description:r[6]}]));
       const rootSkill=skills.get(card?.active||0);if(!rootSkill)return [];
       const evolution=[232,233].includes(rootSkill.type),stageIDs=evolution?rootSkill.p:[rootSkill.id];
       return stageIDs.map((id,stage)=>{

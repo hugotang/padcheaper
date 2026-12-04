@@ -1,5 +1,6 @@
 #import "PHFormationController.h"
 #import "PHFormationModel.h"
+#import "PHOrbEditorUI.h"
 #import <WebKit/WebKit.h>
 #include "PHFormationGenerated.h"
 
@@ -22,6 +23,14 @@ static BOOL PHFormationGuidesValid(id value) {
 @property(nonatomic, copy) dispatch_block_t close;
 @property(nonatomic, copy) NSDictionary *comparisonReport;
 @property(nonatomic) BOOL editorReady;
+@property(nonatomic) BOOL editorPresented;
+@property(nonatomic) BOOL loadingFailed;
+@property(nonatomic) BOOL closed;
+@property(nonatomic, copy) NSString *loadID;
+@property(nonatomic, strong) UIView *loadingView;
+@property(nonatomic, strong) UIActivityIndicatorView *loadingSpinner;
+@property(nonatomic, strong) UILabel *loadingStatus;
+@property(nonatomic, strong) UIButton *loadingRetry;
 @end
 
 @implementation PHFormationController
@@ -40,6 +49,66 @@ static BOOL PHFormationGuidesValid(id value) {
     [super viewDidLoad];
     self.view.backgroundColor = [UIColor colorWithRed:0.043 green:0.071 blue:0.086 alpha:1];
     self.view.accessibilityIdentifier = @"padcheaper.formation";
+    [self createLoadingView];
+    [self loadEditor];
+}
+- (void)createLoadingView {
+    self.loadingView = [UIView new];
+    self.loadingView.backgroundColor = self.view.backgroundColor;
+    self.loadingView.accessibilityIdentifier = @"padcheaper.formationLoading";
+    self.loadingView.accessibilityViewIsModal = YES;
+    self.loadingView.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:self.loadingView];
+    self.loadingSpinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
+    self.loadingSpinner.color = PHUIColorMint();
+    UILabel *title = [UILabel new]; title.text = @"隊伍編輯器";
+    title.textColor = [UIColor colorWithWhite:0.96 alpha:1];
+    title.font = [UIFont systemFontOfSize:22 weight:UIFontWeightSemibold];
+    title.textAlignment = NSTextAlignmentCenter;
+    self.loadingStatus = [UILabel new]; self.loadingStatus.numberOfLines = 0;
+    self.loadingStatus.font = [UIFont systemFontOfSize:15];
+    self.loadingStatus.textColor = [UIColor colorWithRed:0.62 green:0.70 blue:0.74 alpha:1];
+    self.loadingStatus.textAlignment = NSTextAlignmentCenter;
+    self.loadingStatus.accessibilityIdentifier = @"padcheaper.formationLoadingStatus";
+    self.loadingRetry = [UIButton buttonWithType:UIButtonTypeSystem];
+    PHOrbStyleButton(self.loadingRetry, @"重新載入", YES);
+    self.loadingRetry.accessibilityIdentifier = @"padcheaper.formationLoadingRetry";
+    [self.loadingRetry addTarget:self action:@selector(loadEditor) forControlEvents:UIControlEventTouchUpInside];
+    UIButton *close = [UIButton buttonWithType:UIButtonTypeSystem];
+    PHOrbStyleButton(close, @"關閉", NO); close.contentHorizontalAlignment = UIControlContentHorizontalAlignmentCenter;
+    close.accessibilityIdentifier = @"padcheaper.formationLoadingClose";
+    [close addTarget:self action:@selector(finish) forControlEvents:UIControlEventTouchUpInside];
+    UIStackView *content = [[UIStackView alloc] initWithArrangedSubviews:@[self.loadingSpinner, title, self.loadingStatus, self.loadingRetry, close]];
+    content.axis = UILayoutConstraintAxisVertical; content.spacing = 16;
+    content.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.loadingView addSubview:content];
+    NSLayoutConstraint *retryHeight = [self.loadingRetry.heightAnchor constraintGreaterThanOrEqualToConstant:44];
+    retryHeight.priority = 999; // UIStackView gives a hidden retry button zero height.
+    [NSLayoutConstraint activateConstraints:@[
+        [self.loadingView.topAnchor constraintEqualToAnchor:self.view.topAnchor],
+        [self.loadingView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
+        [self.loadingView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
+        [self.loadingView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+        [content.centerXAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.centerXAnchor],
+        [content.centerYAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.centerYAnchor],
+        [content.leadingAnchor constraintGreaterThanOrEqualToAnchor:self.view.safeAreaLayoutGuide.leadingAnchor constant:24],
+        [content.trailingAnchor constraintLessThanOrEqualToAnchor:self.view.safeAreaLayoutGuide.trailingAnchor constant:-24],
+        [content.widthAnchor constraintLessThanOrEqualToConstant:360],
+        retryHeight, [close.heightAnchor constraintGreaterThanOrEqualToConstant:44]
+    ]];
+}
+- (void)loadEditor {
+    if (self.closed) return;
+    [self.web endEditing:YES];
+    [self.web stopLoading];
+    self.web.navigationDelegate = nil;
+    [self.web.configuration.userContentController removeScriptMessageHandlerForName:@"formation"];
+    [self.web removeFromSuperview];
+    self.loadID = NSUUID.UUID.UUIDString;
+    self.editorReady = NO; self.editorPresented = NO; self.loadingFailed = NO;
+    self.loadingView.hidden = NO; self.loadingRetry.hidden = YES;
+    self.loadingStatus.text = @"正在載入隊伍與圖鑑…";
+    [self.loadingSpinner startAnimating];
     WKWebViewConfiguration *configuration = [WKWebViewConfiguration new];
     [configuration.userContentController addScriptMessageHandler:self name:@"formation"];
     self.web = [[WKWebView alloc] initWithFrame:CGRectZero configuration:configuration];
@@ -48,45 +117,88 @@ static BOOL PHFormationGuidesValid(id value) {
     self.web.opaque = NO;
     self.web.backgroundColor = self.view.backgroundColor;
     self.web.scrollView.backgroundColor = self.view.backgroundColor;
+    self.web.userInteractionEnabled = NO;
+    self.web.accessibilityElementsHidden = YES;
     self.web.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.view addSubview:self.web];
+    // Keep WebKit visible under the native cover so animation frames can run.
+    [self.view insertSubview:self.web belowSubview:self.loadingView];
     [NSLayoutConstraint activateConstraints:@[
         [self.web.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
         [self.web.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
         [self.web.leadingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.leadingAnchor],
         [self.web.trailingAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.trailingAnchor]
     ]];
-    [self.web loadHTMLString:[NSString stringWithUTF8String:(const char *)PHFormationHTML] baseURL:nil];
+    NSString *loadID = self.loadID;
+    __weak PHFormationController *weakSelf = self;
+    // Decode the large embedded document away from the UI thread. A closed or
+    // retried editor must never receive the old load's completion.
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSString *html = [[NSString alloc] initWithBytes:PHFormationHTML length:sizeof(PHFormationHTML) - 1 encoding:NSUTF8StringEncoding];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            PHFormationController *owner = weakSelf;
+            if (!owner || owner.closed || owner.loadingFailed || ![owner.loadID isEqual:loadID]) return;
+            if (html) [owner.web loadHTMLString:html baseURL:nil];
+            else [owner showLoadingFailure:@"編輯器資料無法載入，請重新載入或關閉。"];
+        });
+    });
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 12 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        PHFormationController *owner = weakSelf;
+        if (!owner || owner.closed || owner.editorPresented || owner.loadingFailed || ![owner.loadID isEqual:loadID]) return;
+        owner.loadingStatus.text = @"載入較久，可繼續等待或重新載入。";
+        owner.loadingRetry.hidden = NO;
+    });
+}
+- (void)showLoadingFailure:(NSString *)message {
+    if (self.closed) return;
+    self.loadingFailed = YES; self.editorReady = NO;
+    [self.web endEditing:YES];
+    self.web.userInteractionEnabled = NO; self.web.accessibilityElementsHidden = YES;
+    self.loadingView.hidden = NO; self.loadingRetry.hidden = NO;
+    self.loadingStatus.text = message;
+    [self.loadingSpinner stopAnimating];
 }
 - (void)send:(NSString *)method value:(id)value {
+    if (self.closed || self.loadingFailed) return;
     NSData *data = [NSJSONSerialization dataWithJSONObject:@[value ?: NSNull.null] options:0 error:NULL];
     if (!data) return;
     NSString *argument = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
     NSString *script = [NSString stringWithFormat:@"window.PHFormationUI && window.PHFormationUI.%@(%@[0])", method, argument];
-    [self.web evaluateJavaScript:script completionHandler:nil];
+    NSString *loadID = self.loadID;
+    __weak PHFormationController *weakSelf = self;
+    [self.web evaluateJavaScript:script completionHandler:^(id result, NSError *error) {
+        (void)result;
+        PHFormationController *owner = weakSelf;
+        if (error && [method isEqual:@"receive"] && [owner.loadID isEqual:loadID] && !owner.editorPresented)
+            [owner showLoadingFailure:@"隊伍畫面未能完成載入，請重新載入或關閉。"];
+    }];
 }
 - (void)updateBattle:(NSDictionary *)battle {
     if ([self.battle isEqual:battle]) return;
     self.battle = battle;
-    [self send:@"setState" value:battle ?: @{}];
+    if (self.editorReady) [self send:@"setState" value:battle ?: @{}];
 }
 - (void)showDungeonComparison:(NSDictionary *)report {
     self.comparisonReport = report;
     if (self.editorReady) [self send:@"showDungeonComparison" value:report];
 }
 - (void)finish {
+    if (self.closed) return;
+    self.closed = YES;
     [self.web endEditing:YES];
+    [self.web stopLoading];
+    self.web.navigationDelegate = nil;
     // Break WKUserContentController's strong reference to its message handler.
     [self.web.configuration.userContentController removeScriptMessageHandlerForName:@"formation"];
     if (self.close) self.close();
 }
 - (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message {
-    if (message.webView != self.web || !message.frameInfo.isMainFrame || ![message.body isKindOfClass:NSDictionary.class]) return;
+    if (self.closed || self.loadingFailed || message.webView != self.web || !message.frameInfo.isMainFrame || ![message.body isKindOfClass:NSDictionary.class]) return;
     NSString *action = message.body[@"action"];
     id value = message.body[@"value"];
     if (![action isKindOfClass:NSString.class]) return;
     if ([action isEqual:@"ready"]) {
-        NSMutableDictionary *initial = [@{@"battle": self.battle ?: @{}} mutableCopy];
+        if (self.editorReady) return;
+        NSMutableDictionary *initial = [@{@"battle": self.battle ?: @{}, @"loadID":self.loadID} mutableCopy];
         if (self.team && PHFormationReadTeam(self.team, NULL, NULL)) initial[@"team"] = self.team;
         initial[@"library"] = self.library;
         NSDictionary *current = self.snapshot ? self.snapshot() : nil;
@@ -99,6 +211,11 @@ static BOOL PHFormationGuidesValid(id value) {
         if (self.comparisonReport) initial[@"dungeonComparison"] = self.comparisonReport;
         [self send:@"receive" value:initial];
         self.editorReady = YES;
+    } else if ([action isEqual:@"rendered"]) {
+        if (!self.editorReady || self.editorPresented || ![value isKindOfClass:NSString.class] || ![value isEqual:self.loadID]) return;
+        self.editorPresented = YES;
+        [self.loadingSpinner stopAnimating]; self.loadingView.hidden = YES;
+        self.web.userInteractionEnabled = YES; self.web.accessibilityElementsHidden = NO;
     } else if ([action isEqual:@"saveDungeonGuides"] && [value isKindOfClass:NSDictionary.class]) {
         NSString *requestID = value[@"requestID"];
         if (![requestID isKindOfClass:NSString.class] || !requestID.length || requestID.length > 80) return;
@@ -162,11 +279,24 @@ static BOOL PHFormationGuidesValid(id value) {
         [self finish];
     }
 }
+- (void)webView:(WKWebView *)webView didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error {
+    (void)navigation;
+    if (webView == self.web && !self.editorPresented && error.code != NSURLErrorCancelled)
+        [self showLoadingFailure:@"編輯器未能載入，請重新載入或關閉。"];
+}
+- (void)webView:(WKWebView *)webView didFailNavigation:(WKNavigation *)navigation withError:(NSError *)error {
+    [self webView:webView didFailProvisionalNavigation:navigation withError:error];
+}
+- (void)webViewWebContentProcessDidTerminate:(WKWebView *)webView {
+    if (webView != self.web) return;
+    [self showLoadingFailure:self.editorPresented ? @"編輯器已中斷；重新載入會回到已儲存的隊伍，未儲存的變更可能已遺失。" :
+        @"編輯器載入中斷，請重新載入或關閉。"];
+}
 - (void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)navigationAction
     decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler {
     // No external page gets the native command bridge. The reference button
     // opens Safari through its explicit native action.
-    BOOL allowed = [navigationAction.request.URL.absoluteString isEqualToString:@"about:blank"];
+    BOOL allowed = !self.closed && webView == self.web && [navigationAction.request.URL.absoluteString isEqualToString:@"about:blank"];
     decisionHandler(allowed ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
 }
 @end

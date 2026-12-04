@@ -15,7 +15,11 @@
     e.setAttribute('aria-hidden','true');return e;
   }
   function create(formation,getTeam,portrait,showCalculator) {
-    const model=PHTeamModel.createModel(PH_CATALOG,PH_TEAM_CATALOG,formation);
+    let model=null;
+    function evaluate(team,context) {
+      if(!model)model=PHTeamModel.createModel(PH_CATALOG,PH_TEAM_CATALOG,formation);
+      return model.evaluate(team,context);
+    }
     const skillModel=PHTeamSkills.createModel(PH_TEAM_CATALOG);
     let phase='final',lastKey='',overviewKey='',lastResult=null,finalForms={},formationKey='',custom=[],infoTimer,activeChoices=[],skillRosterKey='',skillDefinitions=[],boardBeforeSkill=null;
     const inputs={'calc-hp-percent':'hpPercent','calc-shield-buff':'activeShield','calc-hp-buff':'hpMultiplier',
@@ -25,7 +29,7 @@
       const nextKey=JSON.stringify([team,finalForms]);if(nextKey===overviewKey)return;overviewKey=nextKey;
       const filled=team.slots.filter(s=>s.body.id).length;
       if(!filled){$('glance-sb').textContent='0';$('glance-hp').textContent='—';$('glance-shield').textContent='—';$('glance-resists').textContent='0 / 6';return;}
-      const overview=model.evaluate(team,{phase:'final',finalForms,activeSkills:[],matches:[],benefit:'none',hpBasis:'base',
+      const overview=evaluate(team,{phase:'final',finalForms,activeSkills:[],matches:[],benefit:'none',hpBasis:'base',
         hpPercent:100,activeShield:0,hpMultiplier:1,rcvMultiplier:1,floor:1,parts:0,skillUses:0,width:6,height:5});
       $('glance-sb').textContent=overview.loadoutKnown?String(overview.skillBoost):'待定';
       $('glance-hp').textContent=number(overview.totals.hp);
@@ -50,7 +54,7 @@
         'light-t-heart4':[g(3,5,'t'),g(5,4,'four')],'light-heart-l':[g(3,3),g(5,5,'l')],custom}[$('calc-preset').value];
       return c;
     }
-    const dungeonView=PHTeamDungeonView.create(model,getTeam,settings,showCalculator);
+    const dungeonView=PHTeamDungeonView.create({evaluate},getTeam,settings,showCalculator);
     function renderGroups() {
       $('calc-groups').replaceChildren();
       custom.forEach((g,index)=>{
@@ -131,7 +135,11 @@
           col.append(element('div','member-pending','待選型態'));$('calc-members').append(col);return;
         }
         if(m.id) {
-          col.append(portrait(m.id),element('div','member-number','#'+m.id));
+          // The calculator uses its chosen form and weapon-adjusted attributes;
+          // the formation/search portraits show the catalog's natural ones.
+          const face=portrait(m.id,m.attrs);face.removeAttribute('aria-hidden');face.setAttribute('role','img');
+          face.setAttribute('aria-label',face.title);
+          col.append(face,element('div','member-number','#'+m.id));
           col.title=m.name;
           if(m.card.publicFacts) {
             const publicData=m.card.publicFacts,stats=publicData.stats,detail=element('details','skill-description');
@@ -165,9 +173,9 @@
         else if(boardBeforeSkill!==null){$('calc-board').value=boardBeforeSkill;boardBeforeSkill=null;}
         $('calc-board').disabled=Boolean(board);
         c=settings();const request=JSON.stringify([team,c]);if(request===lastKey)return;lastKey=request;
-        const result=model.evaluate(team,c);lastResult=result;$('calc-error').hidden=true;
+        const result=evaluate(team,c);lastResult=result;$('calc-error').hidden=true;
         skillDefinitions=result.skillOptions;renderSkills(skillDefinitions,result.activeSkills);
-        const initial=model.evaluate(team,{...c,phase:'current',activeSkills:[],matches:[]}),final=model.evaluate(team,{...c,phase:'final',activeSkills:[],matches:[]});
+        const initial=evaluate(team,{...c,phase:'current',activeSkills:[],matches:[]}),final=evaluate(team,{...c,phase:'final',activeSkills:[],matches:[]});
         $('calc-comparison').textContent='HP 比較（未計下方選取技能）：編隊型態 '+number(initial.totals.hp)+' → 最終型態 '+number(final.totals.hp);
         $('calc-forms').replaceChildren();
         for(const m of result.members)if(m.form.reason) {

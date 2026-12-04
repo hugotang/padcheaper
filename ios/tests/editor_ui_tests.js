@@ -9,21 +9,32 @@ const {pathToFileURL}=require('node:url');
  const browser=await chromium.launch({channel:process.env.PH_BROWSER_CHANNEL || (process.platform==='win32'?'msedge':undefined),headless:true});
  const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true});
  const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.route('https://mapaler.github.io/**',r=>r.abort());
+ let holdArtwork=true;const waitingArtwork=[];
+ await page.route('https://mapaler.github.io/**',r=>{if(holdArtwork)waitingArtwork.push(r);else return r.abort();});
  await page.addInitScript(()=>{
   window.__requests=[];window.__hold=false;window.__fail=false;window.__dismiss=0;window.__apply=0;window.__guideRequests=[];window.__guideFail=false;
+  window.__modelBuilds=0;window.__presentations=[];
   window.__ack=(r,ok=true)=>{
    if(ok){window.__saved=JSON.parse(JSON.stringify(r.library));window.__battle.automaticTeamTitle=r.library.teams.find(t=>t.id===r.library.selected).team.title;}
    PHFormationUI.saveResult({requestID:r.requestID,ok,message:ok?'saved':'測試寫入失敗',battle:window.__battle});
   };
   window.webkit={messageHandlers:{formation:{postMessage({action,value}){
    if(action==='ready'){
+    window.__beforeReady={bodies:document.querySelectorAll('#body-grid .card').length,members:document.querySelectorAll('#calc-members .calc-member').length};
+    const create=PHTeamModel.createModel;window.PHTeamModel={...PHTeamModel,createModel(...args){window.__modelBuilds++;return create(...args);}};
     const m=PHFormation.createModel(PH_CATALOG);let a=m.empty();a.title='隊伍 A';
     const ids=[[14238,14132,153],[14246,13334,142],[14240,8484,111],[14244,13711,142],[14234,13535,142],[14234,12460,142]];
     ids.forEach(([b,w,s],i)=>{a=m.selectCard(a,i,'body',b);a=m.selectCard(a,i,'assist',w);a.slots[i].body.superAwakening=s;});
     let lib=m.createLibrary(a),b=m.empty();b.title='隊伍 B';lib=m.addLibraryTeam(lib,b,'team-b');lib=m.selectLibraryTeam(lib,'legacy');window.__saved=lib;
     window.__battle={present:true,hpKnown:true,currentHP:254913,canApply:false,canRestore:true,activeCount:6,entryApplied:true,initialBoost:19,automaticConfigured:true,automaticSwitchesReady:true,automaticTeamTitle:'隊伍 A',gate:'單人操作階段',members:a.slots.map((s,i)=>({active:true,readable:true,leased:true,appliedRecipe:s,slot:i+1}))};
-    queueMicrotask(()=>PHFormationUI.receive({library:lib,battle:window.__battle}));
+    queueMicrotask(()=>{
+     PHFormationUI.receive({library:lib,battle:window.__battle,loadID:'fixture-load'});
+     window.__received={builds:__modelBuilds,initialized:PHFormationUI.initialized,presented:PHFormationUI.presented};
+    });
+   } else if(action==='rendered'){
+    window.__presentations.push({loadID:value,builds:__modelBuilds,title:document.getElementById('team-title').value,
+     bodies:document.querySelectorAll('#body-grid .card').length,first:document.querySelector('#body-grid .portrait').dataset.cardId,
+     requests:__requests.length,apply:__apply,placeholder:document.getElementById('glance-hp').textContent});
    } else if(action==='persist'){window.__requests.push(value);if(!window.__hold)setTimeout(()=>window.__ack(value,!window.__fail),30);}
    else if(action==='dismiss')window.__dismiss++;
    else if(action==='applySaved')window.__apply++;
@@ -33,8 +44,18 @@ const {pathToFileURL}=require('node:url');
    },20);}
   }}}};
  });
- await page.goto(pathToFileURL(path.resolve('build/editor-preview.html')).href);
- await page.waitForFunction(()=>PHFormationUI.initialized);
+ await page.goto(pathToFileURL(path.resolve('build/editor-preview.html')).href,{waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>PHFormationUI.presented);
+ assert.deepEqual(await page.evaluate(()=>__beforeReady),{bodies:0,members:0},'native startup does not render a placeholder library');
+ assert.deepEqual(await page.evaluate(()=>__received),{builds:0,initialized:true,presented:false},'saved formation initializes before optional calculator work');
+ assert.deepEqual(await page.evaluate(()=>__presentations),[{loadID:'fixture-load',builds:0,title:'隊伍 A',bodies:6,first:'14238',requests:0,apply:0,placeholder:'計算中'}],
+  'presentation acknowledges the saved formation without waiting for remote artwork or writing data');
+ await page.waitForFunction(()=>__modelBuilds===1&&document.getElementById('glance-hp').textContent!=='計算中');
+ holdArtwork=false;await Promise.all(waitingArtwork.splice(0).map(r=>r.abort()));
+ const portraitAttrs=selector=>page.locator(selector+' .portrait-attribute').evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.attr)));
+ assert.deepEqual(await portraitAttrs('#body-grid [data-slot="0"]'),[2,4,2]);
+ assert.deepEqual(await portraitAttrs('#assist-grid [data-slot="0"]'),[0,3]);
+ assert.match(await page.locator('#body-grid [data-slot="0"]').getAttribute('aria-label'),/主屬性 木／副屬性 闇／第三屬性 木/);
  const fits=()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);
  for(const [w,h] of [[320,700],[390,844],[430,932],[768,1024],[844,390]]){
   await page.setViewportSize({width:w,height:h});assert.equal(await fits(),true,'overview width '+w);
@@ -111,6 +132,9 @@ const {pathToFileURL}=require('node:url');
  assert.equal(await page.locator('#selected-portrait .portrait').getAttribute('data-card-id'),'14238');
  await page.waitForFunction(()=>document.querySelector('#selected-portrait .portrait').classList.contains('unavailable'));
  assert.equal(await page.locator('#selected-portrait .portrait-fallback').innerText(),'#14238','blocked artwork leaves a readable identity');
+ assert.deepEqual(await portraitAttrs('#selected-portrait'),[2,4,2],'attribute frames remain with offline artwork');
+ assert.match(await page.locator('#selected-hint').innerText(),/主屬性 木／副屬性 闇／第三屬性 木/);
+ assert.equal(await page.locator('.portrait-attribute').evaluateAll(nodes=>nodes.every(n=>getComputedStyle(n).pointerEvents==='none')),true);
  assert.equal(await page.evaluate(()=>getComputedStyle(document.getElementById('main')).visibility),'hidden','background overview is hidden while editing');
  const pan=await page.evaluate(()=>{
   const vv=window.visualViewport,resize=new Event('resize'),scroll=new Event('scroll');
@@ -202,6 +226,8 @@ const {pathToFileURL}=require('node:url');
  await page.locator('#editor-undo').click();assert.deepEqual(await page.evaluate(()=>PHFormationUI.getTeam()),original);
  await page.locator('#search').fill('14234');await page.locator('#results .result').first().click();
  assert.equal(await page.locator('#recent button').count(),1);assert.equal(await page.locator('#level').inputValue(),'120');
+ assert.deepEqual(await portraitAttrs('#results .result:first-child'),[2,4]);
+ assert.deepEqual(await portraitAttrs('#recent button:first-child'),[2,4]);
  await page.waitForFunction(()=>document.querySelector('#selected-portrait .portrait').classList.contains('unavailable'));
  const portraitLayout=await page.locator('#selected-portrait .portrait').evaluate(async e=>{
   // A local image fixture exercises successful loading without depending on
@@ -216,6 +242,7 @@ const {pathToFileURL}=require('node:url');
  });
  assert.equal(portraitLayout.id,'14234');assert.equal(portraitLayout.loaded,true);assert.equal(portraitLayout.fallback,'none');
  assert.equal(portraitLayout.clipped,'hidden');
+ assert.deepEqual(await portraitAttrs('#selected-portrait'),[2,4],'successful image loading also retains its attribute frame');
  assert.ok(Math.abs(portraitLayout.size-10.24)<.01&&Math.abs(portraitLayout.x-3.06)<.01&&Math.abs(portraitLayout.y-3.06)<.01,
   'portrait clips a 100px cell at its 102px atlas pitch');
  await page.screenshot({path:path.resolve('build/editor-browser/editor-390.png'),fullPage:true});
@@ -267,6 +294,11 @@ const {pathToFileURL}=require('node:url');
  assert.equal(await page.locator('#calc-hp').innerText(),'409,219');
  assert.match(await page.locator('#calc-comparison').innerText(),/397,834.*409,219/);
  assert.equal(await page.evaluate(()=>PHFormationUI.getTeamCalculation().members[0].id),14038);
+ assert.deepEqual(await portraitAttrs('#calc-members .calc-member:nth-child(1)'),[3,3,3],'final transformation gains its third attribute');
+ assert.deepEqual(await portraitAttrs('#body-grid [data-slot="1"]'),[3,2,3],'formation keeps the natural body attributes');
+ assert.deepEqual(await portraitAttrs('#calc-members .calc-member:nth-child(2)'),[3,3,3],'equipped weapon changes the calculator subattribute');
+ assert.deepEqual(await page.locator('#calc-members .calc-member').evaluateAll(nodes=>nodes.map(n=>[...n.querySelectorAll('.portrait-attribute')].map(a=>Number(a.dataset.attr)))),
+  await page.evaluate(()=>PHFormationUI.getTeamCalculation().members.map(m=>m.attrs)),'calculator portraits use the chosen form and effective attributes');
  assert.equal(await page.locator('#calc-members .calc-member').count(),6);
  assert.equal(await page.locator('#calc-members .awakening-icon').count(),106);
  assert.equal(await page.locator('#calc-awakenings [data-awakening="46"]').innerText(),'3');
@@ -460,5 +492,14 @@ const {pathToFileURL}=require('node:url');
  assert.equal(await magnardSkill.locator('button').isEnabled(),true);
  await page.locator('#calc-other-skill-title').click();
  await page.screenshot({path:path.resolve('build/editor-browser/magnard-skills.png'),fullPage:true});
- assert.deepEqual(errors,[]);await context.close();await browser.close();console.log('Editor browser checks passed: mobile sizes, full recipes, edits, history, recent cards, pending/stale/failed saves, entry toggles, multiplayer gate; offline team stats, final forms, shield/recovery scenarios, awakening icons and resistance, invalid input; newest catalog search and Magnard import/save/reload with complete catalog data.');
+ const savedBeforeFrames=await page.evaluate(()=>({requests:__requests.length,apply:__apply}));
+ for(const [id,attrs] of [[0,[]],[1,[0]],[123,[0,0]],[919,[0,0,0]],[1708,[6,4]]]) {
+  await page.evaluate(id=>{const f=PHFormation.createModel(PH_CATALOG);PHFormationUI.receive({team:f.selectCard(f.empty(),0,'body',id)});},id);
+  assert.deepEqual(await portraitAttrs('#body-grid [data-slot="0"]'),attrs,'preserve attribute slots for #'+id);
+ }
+ assert.match(await page.locator('#body-grid [data-slot="0"]').getAttribute('aria-label'),/主屬性 無／副屬性 闇/);
+ assert.deepEqual(await page.evaluate(()=>({requests:__requests.length,apply:__apply})),savedBeforeFrames);
+ assert.equal(await page.evaluate(()=>__presentations.length),1,'subsequent receives do not repeat the initial presentation handshake');
+ assert.equal(await page.evaluate(()=>__modelBuilds),1,'calculator indexes are reused for later edits and tab switches');
+ assert.deepEqual(errors,[]);await context.close();await browser.close();console.log('Editor browser checks passed: deferred startup and presentation, attribute frames, mobile sizes, full recipes, edits, history, recent cards, pending/stale/failed saves, entry toggles, multiplayer gate; offline team stats, final forms, shield/recovery scenarios, awakening icons and resistance, invalid input; newest catalog search and Magnard import/save/reload with complete catalog data.');
 })().catch(e=>{console.error(e);process.exit(1)});
