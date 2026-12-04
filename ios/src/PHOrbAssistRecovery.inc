@@ -19,8 +19,9 @@ bool CheckUnmatchableRecoveryCode(uintptr_t header) {
     return true;
 }
 
-#include "PHOrbAssistLeader.inc"
 #include "PHOrbHealingNative.inc"
+#include "PHOrbAttackNative.inc"
+#include "PHOrbAssistLeader.inc"
 
 bool CollectAssistRecovery(const PHOrbSnapshot &state, uint32_t key1, uint32_t key2,
     PHOrbAssistRecoveryState &out, bool unmatchable = false) {
@@ -52,6 +53,7 @@ bool CollectAssistRecovery(const PHOrbSnapshot &state, uint32_t key1, uint32_t k
         if (PHReadPointer(impl+PHBattleMemberOffset+slot*PHBattleMemberStride+PHOrbObservationProfileOffset,&profiles[slot]))
             profilesKnown|=1u<<slot;
     unsigned heartCounts[6]{}, teamRCVCounts[6]{};
+    const bool attackCodeKnown=!unmatchable && CheckAttackCode(state.identity.header);
     uint8_t dynamic[24]{};
     const bool grantsKnown = PHReadMemory(impl + PHOrbObservationAwakeningGrantsOffset, dynamic, sizeof(dynamic));
     bool dynamicL = false;
@@ -67,7 +69,7 @@ bool CollectAssistRecovery(const PHOrbSnapshot &state, uint32_t key1, uint32_t k
                     out.attackAwakeningsKnown=false;
                     if (dynamic[group * 12 + 4 + i] == 29 || dynamic[group * 12 + 4 + i] == 104) out.heartFourKnown=false;
                 }
-        CollectAssistLeaderGoals(state,key1,key2,out,profiles,profilesKnown);
+        CollectAssistLeaderGoals(state,key1,key2,out,profiles,profilesKnown,attackCodeKnown);
     }
     for (unsigned slot = 0; slot < 6; ++slot) {
         const auto &member = state.automation.members[slot];
@@ -126,18 +128,22 @@ bool CollectAssistRecovery(const PHOrbSnapshot &state, uint32_t key1, uint32_t k
             out.perColor[color] += out.awakenings[slot]; out.providers[color] |= 1u << slot;
         }
     }
-    if (!unmatchable) CollectHealingBaseline(state,key1,key2,tables,parameters,heartCounts,teamRCVCounts,out);
+    if (!unmatchable) {
+        if (state.multiplayer.kind!=PHOrbMultiplayerFour)
+            CollectHealingBaseline(state,key1,key2,tables,parameters,heartCounts,teamRCVCounts,out);
+        if (attackCodeKnown) CollectAttackRoster(state,key1,key2,tables,parameters,profiles,profilesKnown,out);
+    }
     out.valid = true;
     return true;
 }
 
-bool ReadAssistRecoveryFields(PHOrbSnapshot &state, bool unmatchable = false) {
+bool ReadAssistRecoveryFields(PHOrbSnapshot &state, bool unmatchable = false, bool smartOnce = false) {
     auto &result = unmatchable ? state.unmatchableRecovery : state.assistRecovery;
     result = {};
     if (!state.valid || !state.present || !state.automation.valid || state.automation.busy ||
         state.phase != 2 || state.boardTransition || (!state.settled && !state.dragged) || !PHInputIsQuiet(&state.input) ||
-        state.multiplayerDisabled || state.multiplayer.kind != PHOrbMultiplayerNone || state.identity.sourceMode != 0 ||
-        !PHBattleIsSinglePlayer(state.identity.entryMode, state.identity.multiplayer)) return false;
+        !PHOrbSmartPlanningMode(&state) ||
+        (state.multiplayer.kind!=PHOrbMultiplayerNone && (!smartOnce || unmatchable || !PHOrbMultiplayerWindow(&state)))) return false;
     PHOrbSnapshot first = state, second = state;
     first.automation = {}; second.automation = {};
     first.automation.window = second.automation.window = true;

@@ -1,13 +1,15 @@
 {
   "schema": 1,
-  "dylib_version": "0.5.80-orbs",
+  "dylib_version": "0.5.81-orbs",
   "minimum_ios": "15.0",
   "architecture": "arm64",
   "platform": "iPhoneOS",
   "signing": "ad-hoc; use the existing Dopamine rootless injection setup, or re-sign in LiveContainer",
   "mode": "diagnostic by default; experimental writes opt in",
   "summary_features": {
-    "單人智慧轉一次": "smart_solo_once",
+    "單人與 3／4 人智慧轉一次": "smart_solo_once",
+    "逐隊員首消輸出估值": "member_attack_planning",
+    "Combo 目標有限回溯": "combo_frontier_recovery",
     "四鍵快捷列與現代編隊介面": "compact_formation_ui",
     "隊伍頁載入回饋與延後試算": "formation_loading",
     "候選保留與離線診斷回放": "solver_candidate_replay",
@@ -95,7 +97,9 @@
     "斜轉六色四消搜尋時限": "six_four_diagonal_budget"
   },
   "features": {
-    "smart_solo_once": "Optional ordinary-solo one-shot mode derives current leader attack/shield and useful healing goals, with guarded survival-proven offensive fallback. Strict settings and template mode remain explicit choices. Each gesture binds fresh turn, team, HP, leader and evidence through release. No skill use, new enemy counters or cleanse goals, next-turn automation, or multiplayer expansion. Device verification pending.",
+    "smart_solo_once": "Explicit smart one-shot supports ordinary solo, locally owned 3-player and native ThreeSolo continuation, and 4-player using one leader and five attacking members. Solo and 3-player derive supported leader attack/shield and useful healing goals; 4-player excludes solo HP and healing fallback. Survival-proven unshielded offense remains ordinary solo only. Fresh owner, team, clocks, input and held-token evidence is required through release. No skills, extra cleanse goals, multiplayer Auto or next-turn automation. Device verification pending.",
+    "member_attack_planning": "Supported first-removal estimates use current per-member ATK, main/sub/third attributes, effective awakenings and global leader Combo/color ramps 98/165/166/169/170. Native mode-11 factors are separate. Mandatory goals, hazards and useful healing retain priority, and spinner scoring uses the conservative minimum across phases. No final damage, kill, survival or 4-player event-score guarantee.",
+    "combo_frontier_recovery": "Pure Combo goals retain discarded beam frontiers for the existing bounded backtracking budget. Goal count, step limit and deadline remain unchanged. Recorded 4-player eight-Combo board acceptance is reported separately from the solver suite result.",
     "compact_formation_ui": "Four-button 252pt floating capsule: idle bubble toggles, idle gear opens settings, busy gear slot folds without stopping, and busy bubble always stops. Formation uses a sticky header, four-value summary and slot drawer, bundled game-style main/sub/third attribute frames, catalog rarity, readable card IDs and accessible descriptions, and effective transformed/weapon attributes in the calculator. Correct Lv99 ordinary-super preset validation. Native touch and phone acceptance pending.",
     "formation_loading": "Native visible loading/close/retry UI with background UTF-8 decoding, document-bound presentation acknowledgement, stale callback rejection and deferred optional calculator/skill indexes. Remote image loading does not gate presentation. Existing save/bridge/key-window contracts remain. iPhone XS iOS16.6 latency and repeated-open behavior need device measurement.",
     "solver_candidate_replay": "Bounded ordinary beam search retains diverse progress toward unsatisfied goals and sorts candidate indices with reusable scratch storage. Diagnostics record selection and copying costs plus candidates for an offline replay page. Goal, spinner, hazard, budget and native release checks remain; quality and timing require recorded-board comparison, without a maximum-damage guarantee.",

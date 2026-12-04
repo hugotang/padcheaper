@@ -61,7 +61,9 @@ struct HealingLeaderReader {
                 attrs=unsigned(p[0]); kinds=unsigned(p[1]); percent=p[4] ? unsigned(p[4]) : 100; break;
             case 185:
                 attrs=unsigned(p[1]); kinds=unsigned(p[2]); percent=p[5] ? unsigned(p[5]) : 100; break;
+            case 166: return false; // Scaling RCV needs its own route model.
             case 165: case 193: case 151: case 235: case 271: case 285: case 270: {
+                if (r.type==165 && p[5]) return false;
                 const int conditional = r.type==165 ? p[3] : r.type==235 ? p[7] :
                     (r.type==271 || r.type==285) ? p[5] : r.type==151 ? p[1] : p[2];
                 if (conditional && (conditional<100 || conditional>100000)) return false;
@@ -72,7 +74,7 @@ struct HealingLeaderReader {
             case 178: case 162: case 197: case 109: case 219: case 200:
             case 182: case 192: case 194: case 199: case 170: case 171:
             case 201: case 206: case 220: case 221: case 209:
-            case 66: case 169: case 223: break; // No RCV multiplier on these Combo thresholds.
+            case 66: case 98: case 169: case 223: break; // No RCV multiplier on these Combo thresholds.
             default: return false;
         }
         if (attrs>31 || kinds>65535 || percent>100000) return false;

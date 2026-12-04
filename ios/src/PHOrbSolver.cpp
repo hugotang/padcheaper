@@ -4,6 +4,7 @@
 #include "PHOrbMultiFishing.h"
 #include "PHOrbTimedFishing.h"
 #include "PHOrbAssistFishing.h"
+#include "PHOrbAttackScore.h"
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -213,6 +214,15 @@ Context MakeContext(const PHOrbBoard &board, const PHOrbGoalSet &goals, bool gui
     context.activity = activity;
     context.fixedBoard = fixedBoard;
     context.attack = attack;
+    // A first-removal baseline cannot rank a latent recovery cascade or an
+    // activity's own scoring policy. Retain the existing policy in those cases.
+    if (!PHOrbAttackRosterValid(attack.roster) || fixedBoard.unmatchableRecoveryColors ||
+        activity.firstWaveOnly || (board.minErase && board.minErase!=3) || board.minMatch>3 ||
+        attack.comboAdjustment < -100 || attack.comboAdjustment>100) context.attack.roster={};
+    for (unsigned i=0;i<w*h && context.attack.roster.known;++i) {
+        float value=0; std::memcpy(&value,&board.enhancement[i],4);
+        if (!std::isfinite(value) || value<0) context.attack.roster={};
+    }
     // Positive enhancement is omitted. Any weakened token can change colour
     // during fishing, so disable the estimate for the whole captured board.
     const bool firstWaveHealing = !fixedBoard.unmatchableRecoveryColors ||
@@ -822,6 +832,7 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
     bool firstGroupRecovers = false;
     unsigned attackContribution[6]{};
     double heartEstimate=0;
+    PHOrbAttackMatches attackMatches{};
     for (unsigned i = 0; i < size; ++i) {
         colors[cells[i]] |= Bits(1) << i;
         if (i % width + 1 < width && cells[i] == cells[i + 1]) ++score.potential;
@@ -859,6 +870,36 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
             while (frontier) { frontier = Neighbours(frontier, context) & pending & waveColors[color] & ~group; group |= frontier; }
             pending &= ~group;
             const unsigned count = Count(group);
+            if (!wave && color<5 && context.attack.roster.known) {
+                unsigned shape=PHOrbAttackPlain;
+                if (count==4) shape=PHOrbAttackFour;
+                if (count==5 || count==9) {
+                    unsigned minX=width,minY=height,maxX=0,maxY=0;
+                    Bits rest=group;
+                    while (rest) {
+                        const unsigned cell=unsigned(__builtin_ctzll(rest)); rest&=rest-1;
+                        minX=std::min(minX,cell%width); maxX=std::max(maxX,cell%width);
+                        minY=std::min(minY,cell/width); maxY=std::max(maxY,cell/width);
+                    }
+                    if (maxX-minX==2 && maxY-minY==2) {
+                        unsigned mask=0;
+                        for (unsigned y=0;y<3;++y) for (unsigned x=0;x<3;++x)
+                            if (group&(Bits(1)<<((minY+y)*width+minX+x))) mask|=1u<<(y*3+x);
+                        if (mask==0x1ff) shape=PHOrbAttackSquare;
+                        else if (mask==0xba) shape=PHOrbAttackCross;
+                        else if (mask==0x1c9 || mask==0x1e4 || mask==0x04f || mask==0x127) shape=PHOrbAttackL;
+                        else if (mask==0x097 || mask==0x1d2 || mask==0x079 || mask==0x13c) shape=PHOrbAttackT;
+                    }
+                }
+                attackMatches.groups[color][shape]+=(count+1)*.25;
+                attackMatches.colors|=1u<<color;
+                attackMatches.largest[color]=std::max(attackMatches.largest[color],count);
+                if (count==height) {
+                    Bits column=0;
+                    for (unsigned y=0;y<height;++y) column|=Bits(1)<<(y*width+start%width);
+                    if (column==group) ++attackMatches.columns[color];
+                }
+            }
             if (color < 5) result.resolvedAttackColors |= uint8_t(1u << color);
             if (recovery && !wave) {
                 // Native scan is bottom row first, then left-to-right. Credit
@@ -971,6 +1012,11 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
     result.healingProgress=std::min(result.healingEstimate,context.healing.target);
     result.healingTarget=context.healing.target;
     result.minimalRoute=context.attack.minimal;
+    attackMatches.combos=result.firstWaveCombos;
+    attackMatches.colors|=firstColors&32u;
+    result.attackBaseline=PHOrbAttackBaseline(context.attack.roster,attackMatches,context.attack.comboAdjustment);
+    result.attackBaselineKnown=context.attack.roster.known;
+    result.attackPreference=context.attack.roster.known;
     for (unsigned c=0;c<5;++c) result.attackPreference |= context.attack.four[c] || context.attack.column[c];
     for (unsigned g = 0; g < context.goals.count; ++g) {
         const auto &goal = context.goals.items[g];
@@ -1143,6 +1189,7 @@ Score Evaluate(Cells cells, const Context &context) {
         a.healingEstimate=std::min(a.healingEstimate,b.healingEstimate);
         a.healingProgress=std::min(a.healingProgress,b.healingProgress);
         a.attackShapeValue=std::min(a.attackShapeValue,b.attackShapeValue);
+        a.attackBaseline=std::min(a.attackBaseline,b.attackBaseline);
         a.hazardsSafe &= b.hazardsSafe;
         for (unsigned g = 0; g < context.goals.count; ++g) {
             a.goalHits[g] = std::min(a.goalHits[g], b.goalHits[g]);
@@ -1196,7 +1243,8 @@ bool SameCycleEvaluation(const PHOrbEvaluation &a, const PHOrbEvaluation &b) {
         a.unmatchedBombs == b.unmatchedBombs && a.heartFours == b.heartFours && a.heartMatches == b.heartMatches &&
         a.goalsMet == b.goalsMet && a.hazardsSafe == b.hazardsSafe && a.mortalPoisonErased == b.mortalPoisonErased &&
         a.healingEstimate == b.healingEstimate && a.healingProgress == b.healingProgress && a.healingTarget == b.healingTarget &&
-        a.attackShapeValue==b.attackShapeValue && a.minimalRoute==b.minimalRoute && a.attackPreference==b.attackPreference;
+        a.attackShapeValue==b.attackShapeValue && a.attackBaseline==b.attackBaseline && a.attackBaselineKnown==b.attackBaselineKnown &&
+        a.minimalRoute==b.minimalRoute && a.attackPreference==b.attackPreference;
 }
 
 bool SimplifyIdentityCycles(const PHOrbBoard &board, const PHOrbSolveOptions &options, const Context &context,
@@ -1668,11 +1716,13 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         const bool ordinaryShapeRecovery = context.shapeGoals && !board.spinnerMask &&
             options.fishCell < 0 && !context.activity.firstWaveOnly;
         const bool comboSearch = context.activity.firstWaveOnly && context.activity.comboPriority;
+        bool comboGoal=false;
+        for (unsigned g=0;g<context.goals.count;++g) comboGoal |= context.goals.items[g].kind==PHOrbGoalCombo;
         const unsigned remainingSteps = options.steps - startDepth;
-        const bool retain = (context.shapeGoals || context.colorRecovery || comboSearch) && options.backtrackLimit && remainingSteps >= 12;
+        const bool retain = (context.shapeGoals || context.colorRecovery || comboSearch || comboGoal) && options.backtrackLimit && remainingSteps >= 12;
         const bool ordinary = options.fishCell < 0 && !context.activity.firstWaveOnly &&
             context.fixedBoard.mode == PHOrbFixedBoardMode::Normal;
-        bool attackPreference=false;
+        bool attackPreference=context.attack.roster.known;
         for (unsigned c=0;c<5;++c) attackPreference |= context.attack.four[c] || context.attack.column[c];
         struct FourTarget { unsigned color, focus; PHOrbGoalSet goals; };
         std::array<FourTarget,5> targets{};

@@ -13,7 +13,7 @@ bool CheckComboBonusCode(uintptr_t header) {
 bool CollectComboBonus(const PHOrbSnapshot &state, uint32_t key1, uint32_t key2, PHOrbComboBonusState &out,
     unsigned additionalProviders = 0, const uintptr_t *capturedProfiles = nullptr, unsigned profilesKnown = 0) {
     std::memset(&out,0,sizeof(out));
-    if (state.multiplayer.kind != PHOrbMultiplayerNone || !CheckComboBonusCode(state.identity.header)) return false;
+    if (!PHOrbSmartPlanningMode(&state) || !CheckComboBonusCode(state.identity.header)) return false;
     const uintptr_t impl = state.identity.impl;
     ObservationTables tables{}; PHBattleDungeonMemberRules dungeon{};
     uint8_t leaderFlags = 0;
@@ -44,6 +44,10 @@ bool CollectComboBonus(const PHOrbSnapshot &state, uint32_t key1, uint32_t key2,
         return true;
     };
     for (unsigned source = 0; source < 2; ++source) {
+        if (source && state.multiplayer.kind==PHOrbMultiplayerFour) {
+            if (!PHOrbLeaderContextReady(&state) || !state.leaderContext.extraHelper) return false;
+            continue;
+        }
         const unsigned slot = source ? 5 : 0;
         const auto &m = state.automation.members[slot];
         uint8_t active = 0; uintptr_t parameter = 0, actual = 0; uint32_t id = 0, skill = 0, sourceSlot = 0;

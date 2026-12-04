@@ -39,13 +39,15 @@ struct PHOrbFixedBoardPolicy {
 struct PHOrbAttackObjective {
     uint8_t four[5]{}, column[5]{}; // Effective provider weights, not damage.
     bool minimal = false; // Recovery turn: shorten after healing and effective attack shapes tie.
+    PHOrbAttackRoster roster{};
+    int comboAdjustment=0; // Only bonuses proved by mandatory first-wave goals, minus native debits.
 };
 
 // Compare only fully replayed routes that satisfy the same turn's requirements.
 // Recovery L allocations may express those requirements with different goal lists.
 inline auto PHOrbTeamTurnQuality(const PHOrbEvaluation &value, uint32_t thornDamage) {
     return std::make_tuple(-int64_t(thornDamage), -int(value.poisonErased), -int(value.mortalPoisonErased),
-        value.healingProgress, value.attackShapeValue);
+        value.healingProgress, value.attackBaseline, value.attackShapeValue);
 }
 
 struct PHOrbSolveOptions {

@@ -55,9 +55,29 @@
         @"teamTurnAttackStatus",@"teamTurnAttackGoals",@"healingPreferenceActive",@"healingEstimateReason",
         @"healingTarget",@"healingNormalRCV",@"healingFourRCV",@"healingEstimateScope",@"healingSurvivalAuthorized"]];
     NSMutableArray *fours=[NSMutableArray array], *columns=[NSMutableArray array];
+    NSMutableArray *members=[NSMutableArray array], *scales=[NSMutableArray array];
+    const auto &roster=_solveOptions.attack.roster;
+    if (roster.known) for (unsigned i=0;i<6;++i) {
+        const auto &m=roster.members[i];
+        if (!m.number) continue;
+        [members addObject:@{@"slot":@(i+1),@"number":@(m.number),
+            @"attributeATK":@[@(m.attribute[0]),@(m.attribute[1]),@(m.attribute[2]),@(m.attribute[3]),@(m.attribute[4])],
+            @"four":@(m.four),@"l":@(m.ell),@"t":@(m.tee),@"cross":@(m.cross),@"square":@(m.square),
+            @"combo7":@(m.combo7),@"combo10":@(m.combo10),@"combo14":@(m.combo14),@"combo15":@(m.combo15),
+            @"link12":@(m.link12),@"rainbow":@[@(m.rainbow[0]),@(m.rainbow[1]),@(m.rainbow[2])],
+            @"paired":@[@(m.paired[0]),@(m.paired[1]),@(m.paired[2])],
+            @"columns":@[@(m.column[0]),@(m.column[1]),@(m.column[2]),@(m.column[3]),@(m.column[4])]}];
+    }
+    if (roster.known) for (unsigned i=0;i<roster.scaleCount;++i) {
+        const auto &s=roster.scales[i];
+        [scales addObject:@{@"colors":@(s.colors),@"minimum":@(s.minimum),@"maximum":@(s.maximum),@"base":@(s.base),@"step":@(s.step)}];
+    }
     for (unsigned c=0;c<5;++c) { [fours addObject:@(_solveOptions.attack.four[c])]; [columns addObject:@(_solveOptions.attack.column[c])]; }
     trace[@"attackPreference"]=@{@"fourWeights":fours,@"columnWeights":columns,@"minimal":@(_solveOptions.attack.minimal),
-        @"damageEstimated":@NO};
+        @"baselineKnown":@(roster.known),@"members":members,@"leaderScaling":scales,
+        @"baselineSignature":@(_solveOptions.attack.roster.signature),@"comboAdjustment":@(_solveOptions.attack.comboAdjustment),
+        @"baselineScope":@"first-wave-member-atk-awakenings-supported-leader-scaling-no-final-damage",
+        @"nativeFourPlayerScoreKnown":@NO,@"damageEstimated":@NO};
     const bool fishingOnce = _oneShot && _oneShotBound && PHOrbSameTurn(&_oneShotOrigin,&_preview);
     trace[@"fishingEligibilityReason"] = _solveOptions.fixedBoard.unmatchableRecoveryColors ? @"unmatchable-recovery-ordinary-only" :
         FishingEligibilityReason(_preview,fishingOnce,_auto.active());
@@ -254,7 +274,8 @@
         !PHBattleIsSinglePlayer(_live.identity.entryMode, _live.identity.multiplayer));
     NSDictionary *liveLeaderPlan = multiplayer && [_goalMode isEqual:@"leaders"] ?
         PHOrbPlanForLeaders(&_live) : @{};
-    const bool leaderReady = ![_goalMode isEqual:@"leaders"] || [liveLeaderPlan[@"available"] boolValue];
+    const bool leaderReady = ![_goalMode isEqual:@"leaders"] || [liveLeaderPlan[@"available"] boolValue] ||
+        ([_profileLibrary[@"onceSmartPlanning"] boolValue] && PHOrbSmartPlanningMode(&_live) && PHOrbLeaderContextReady(&_live));
     const bool previewReady = PHOrbCanPreview(&_live);
     const bool timeReady = TimeAvailable(_live) > ArmDelay + TimeMargin + StepDuration(_live);
     const bool multiplayerOnceReady = liveReadable && previewReady && leaderReady && timeReady;
@@ -263,7 +284,7 @@
     // Idle reads stay lightweight. Only a fresh queueOnce read grants the
     // team evidence; a known unsupported mode can already disable the button.
     const bool smartModeUnsupported = [_profileLibrary[@"onceSmartPlanning"] boolValue] &&
-        _live.present && (multiplayer || _live.identity.sourceMode != 0);
+        _live.present && !PHOrbSmartPlanningMode(&_live);
     const bool canOnce = _frame.ready && _frame.enabled && !battleEnded && (!multiplayer || multiplayerOnceReady) &&
         !smartModeUnsupported && !busy && !_inputFault && !_openingInFlight;
     const auto &multi = _live.multiplayer;
@@ -274,7 +295,7 @@
     if (busy) [onceBlockers addObject:@"busy"];
     if (_inputFault) [onceBlockers addObject:@"input-fault"];
     if (_openingInFlight) [onceBlockers addObject:@"opening-in-flight"];
-    if (smartModeUnsupported) [onceBlockers addObject:@"smart-once-requires-solo"];
+    if (smartModeUnsupported) [onceBlockers addObject:@"smart-once-mode-unsupported"];
     if (multiplayer) {
         if (!liveReadable) [onceBlockers addObject:@"live-unreadable"];
         if (!previewReady) [onceBlockers addObject:@"board-not-ready"];
@@ -337,7 +358,7 @@
             @"正在放開珠子，等待遊戲確認" : @"本次轉珠執行中，可按停止";
         else if (!_frame.ready) multiplayerMessage = @"遊戲校驗或前景尚未就緒";
         else if (!_frame.enabled) multiplayerMessage = @"轉珠功能未啟用，請檢查設定";
-        else if (smartModeUnsupported) multiplayerMessage = @"智慧攻守僅支援一般單人；多人或續玩請改用嚴格設定";
+        else if (smartModeUnsupported) multiplayerMessage = @"智慧單次支援一般單人與 3／4 人；8 人請使用嚴格設定";
         else if (!liveReadable || !multi.known) multiplayerMessage = @"多人資料未確認，暫不能轉一次";
         else if (_openingInFlight) multiplayerMessage = @"等待已啟動的技能結束";
         else if (!PHOrbCanPreview(&_live)) multiplayerMessage = MultiplayerWaitMessage(_live);

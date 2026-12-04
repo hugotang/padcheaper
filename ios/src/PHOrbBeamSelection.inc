@@ -28,6 +28,9 @@ void SelectBeam(std::vector<Node> &next, std::vector<Node> &beam, unsigned limit
         return BetterForSearch(next[a],next[b],focus,thornComboPriority,context.allowPoisonWithHeartFour,context);
     };
     const bool comboSearch=context.activity.firstWaveOnly && context.activity.comboPriority;
+    bool comboFrontier=comboSearch;
+    if (!context.shapeGoals && !context.colorRecovery)
+        for (unsigned g=0;g<context.goals.count;++g) comboFrontier|=context.goals.items[g].kind==PHOrbGoalCombo;
     const bool buckets=(context.shapeGoals || comboSearch || context.colorGuidance) && keep>=4 && keep<next.size();
     const size_t elite=buckets ? keep-keep/4 : keep;
     if (buckets) std::sort(indices.begin(),indices.end(),order);
@@ -98,13 +101,18 @@ void SelectBeam(std::vector<Node> &next, std::vector<Node> &beam, unsigned limit
             if (!scratch.selected[rank]) take(rank);
     }
     const size_t beforeDiscarded=discarded ? discarded->size() : 0;
-    if (discarded && (buckets || context.colorRecovery)) {
+    // The caller requests a frontier only for an eligible bounded revisit.
+    // Pure Combo goals use the compact beam without diversity buckets, but
+    // still need their discarded candidates for that revisit.
+    if (discarded) {
         if (!buckets) std::sort(indices.begin()+keep,indices.end(),order);
         const size_t cap=std::min(size_t(128),keep);
         for (size_t rank=0;rank<indices.size() && discarded->size()<cap;++rank) {
             if (scratch.selected[rank]) continue;
             const auto &node=next[indices[rank]];
-            if (scratch.alternatives.insert(comboSearch ? Hash(node,context.width*context.height) : LayoutKey(node,context)))
+            // Combo clauses have no target shape. Their empty layout hints
+            // would merge unrelated boards sharing a start/end region.
+            if (scratch.alternatives.insert(comboFrontier ? Hash(node,context.width*context.height) : LayoutKey(node,context)))
                 discarded->push_back(node);
         }
     }

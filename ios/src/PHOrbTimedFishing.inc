@@ -160,6 +160,7 @@ void MergeTimedFishingEvaluation(PHOrbEvaluation &worst, const PHOrbEvaluation &
     worst.healingEstimate=std::min(worst.healingEstimate,value.healingEstimate);
     worst.healingProgress=std::min(worst.healingProgress,value.healingProgress);
     worst.attackShapeValue=std::min(worst.attackShapeValue,value.attackShapeValue);
+    worst.attackBaseline=std::min(worst.attackBaseline,value.attackBaseline);
     worst.poisonErased = std::max(worst.poisonErased,value.poisonErased);
     worst.mortalPoisonErased = std::max(worst.mortalPoisonErased,value.mortalPoisonErased);
     worst.unmatchedBombs = std::max(worst.unmatchedBombs,value.unmatchedBombs);

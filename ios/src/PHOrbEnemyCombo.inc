@@ -72,19 +72,19 @@ bool CollectEnemyCombo(const PHOrbSnapshot &state, uint32_t key1, uint32_t key2,
         ((state.automation.playerBypass & PHOrbEnemyComboAbsorb) != 0) !=
             (PositiveDuration(out.bypassTurns) && !PositiveDuration(out.bypassDelay))) return false;
     PHOrbComboBonusState bonus{};
-    if (state.multiplayer.kind == PHOrbMultiplayerNone && CollectComboBonus(state,key1,key2,bonus))
+    if (PHOrbSmartPlanningMode(&state) && CollectComboBonus(state,key1,key2,bonus))
         std::memcpy(&out.bonus,&bonus,sizeof(bonus));
     if (avoidColors && (!out.bonus.valid || !(out.bonus.attackColors & 8u))) return false;
     out.valid = true;
     return true;
 }
 
-bool ReadEnemyComboFields(PHOrbSnapshot &state, uint8_t avoidColors = 0) {
+bool ReadEnemyComboFields(PHOrbSnapshot &state, uint8_t avoidColors = 0, bool smartOnce = false) {
     state.enemyCombo = {};
     if (!state.valid || !state.present || !state.automation.valid || state.automation.busy ||
         state.phase != 2 || state.boardTransition || (!state.settled && !state.dragged) || !PHInputIsQuiet(&state.input) ||
-        state.multiplayerDisabled || state.multiplayer.kind != PHOrbMultiplayerNone || state.identity.sourceMode != 0 ||
-        !PHBattleIsSinglePlayer(state.identity.entryMode, state.identity.multiplayer)) return false;
+        !PHOrbSmartPlanningMode(&state) || (state.multiplayer.kind!=PHOrbMultiplayerNone &&
+            (!smartOnce || avoidColors || !PHOrbMultiplayerWindow(&state)))) return false;
     PHOrbSnapshot first = state, second = state;
     first.automation = {}; second.automation = {};
     first.automation.window = second.automation.window = true;

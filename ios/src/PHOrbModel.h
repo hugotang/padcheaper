@@ -1,6 +1,7 @@
 #pragma once
 #include "PHBattleModel.h"
 #include "PHOrbHealing.h"
+#include "PHOrbAttack.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -57,7 +58,8 @@ typedef struct {
     uint8_t mortalPoisonErased; // Subset of poisonErased; maxima are independent across spinner phases.
     uint32_t healingEstimate, healingProgress, healingTarget; // First wave preference; never safety/goal evidence.
     uint32_t attackShapeValue; // Effective-awakening heuristic, never native damage.
-    bool minimalRoute, attackPreference;
+    double attackBaseline; // Per-member first-wave baseline; excludes final-damage modifiers.
+    bool minimalRoute, attackPreference, attackBaselineKnown;
 } PHOrbEvaluation;
 
 // Top row first. Coordinates belong to cells; tokens and orb data move.
@@ -278,6 +280,9 @@ typedef struct {
     uint64_t heartFloorSignature;
     uint8_t attackFour[5], attackColumn[5];
     bool attackAwakeningsKnown;
+    PHOrbAttackRoster attackRoster;
+    PHOrbAttackScale leaderAttackScales[4];
+    uint8_t leaderAttackScaleCount;
 } PHOrbAssistRecoveryState;
 
 // One ordinary enemy turn, including the outcome in which the last spawn dies.
@@ -424,7 +429,7 @@ typedef struct {
     uint8_t orbMotion[PHOrbMaxCells];
     bool orbMotionKnown;
     bool verifyFixedRelease;
-    bool verifyTeamRelease; // Completed solo route; cleanup must clear this gate.
+    bool verifyTeamRelease; // Completed team-aware route; cleanup must clear this gate.
 } PHOrbSnapshot;
 
 enum { PHOrbRouteMaxFishingExchanges = 6 };
@@ -518,6 +523,8 @@ bool PHOrbSameEightMatch(const PHOrbSnapshot *a, const PHOrbSnapshot *b);
 bool PHOrbSameEightTeam(const PHOrbEightState *a, const PHOrbEightState *b);
 bool PHOrbEightSkillAcknowledged(const PHOrbSnapshot *before, const PHOrbSnapshot *after, unsigned slot);
 bool PHOrbInputContextReady(const PHOrbSnapshot *state);
+// Read-only planning scope. Input still needs a fresh explicit one-shot lease.
+bool PHOrbSmartPlanningMode(const PHOrbSnapshot *state);
 const char *PHOrbLeaderReadStatusName(PHOrbLeaderReadStatus status);
 bool PHOrbLeaderContextReady(const PHOrbSnapshot *state);
 bool PHOrbSameLeaders(const PHOrbSnapshot *a, const PHOrbSnapshot *b);

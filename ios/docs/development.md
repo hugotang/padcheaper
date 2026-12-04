@@ -1,5 +1,22 @@
 # 分批開發與待驗證清單
 
+## 2026-12-04　0.5.81 編譯測試進行中
+
+- 使用者已明確要求「編譯測試」。本次涵蓋逐隊員輸出、3／4 人智慧手動單次、原生來源重驗與 Combo 有限回溯，採完整非 UI／原生／Session／solver、sanitizers、iPhoneOS 與 `ui_tests=full`。CI 繼續只允許手動派送。
+- 版本升為 `0.5.81-orbs`，補齊 standalone solver 的 `PHOrbAttack.h` 與交付的模型說明、研究收據。既有 `E:\ipa` 交付保持不變。
+- Windows 回歸與前版 `419b7d2` 比較完成，兩版求解器皆通過；新攻擊評分、API smoke、九組 Python／JavaScript 模型測試通過。Coral B4／B5 各 24 條路線、144 相位通過獨立回放，Magnard B5 兩種缺血量與武裝回復亦通過。Windows API smoke 未啟用 sanitizer，ASan／UBSan 仍由 macOS 執行。
+- 首輪暴露純 Combo 前沿未實際保留的問題，已修正選擇器並以完整盤面／手勢鍵區分候選。4P 記錄盤面現為 7 Combo、39 步、53ms、兩次回溯，獨立回放一致；仍未達 8 Combo，繼續正確回報 `goals-unmet`。沒有放寬目標、48 步、800ms 或回溯次數。
+- MSYS2 初始 PATH 與缺少 `diff` 令 shell 包裝中斷，已保留原日誌；成功的套件未重跑，改以 Python 比較已完成的兩版日誌，接續執行 Coral 驗收。完整 CI、封裝與真機皆尚未完成。[版本說明](release-0.5.81.md) · [驗證收據](../research/verification-0.5.81.json)
+
+## 2026-12-04　逐隊員輸出與 3／4 人智慧單次（來源審查完成，未編譯測試）
+
+- 接續使用者「動手」及 4 人 log：以目前 ATK、主副第三屬性、有效覺醒和支援的隊長 Combo／多色遞增比較首批輸出；必要目標、危險珠、額外毒／荊棘損失和有用回血仍優先。數值不包含完整傷害、擊殺／存活證明或 4 人特殊消珠分數。[模型及範圍](member-attack-planning.md) · [原生研究](../research/attack-planning-20261204.json)
+- 3 人及原生單人續玩可使用手動智慧單次的攻守回血規劃；無盾敵傷證明仍限普通單人。4 人只用本機單邊隊長與五位實際隊員，不加入單人 HP 配方，也不把額外主動技當助人。新讀取入口不授予開技或 Auto；本機回合、輸入、持珠及操作窗口於求路和原生輸入前重驗。持珠中隊伍讀取失敗會保留原始所有權供取消放手。
+- 0.5.80 附件 `616b5c4b`：完成 11 次、`input fault=0`，最後 8 Combo 目標只找到 6 Combo；51ms／800ms、零回溯、本機仍剩約 27.93 秒。已保存盤面，讓 Combo 目標接入原有最多兩次前沿回溯；步數、時間和完整目標不變。新增案例核對合法交換與獨立消除結果，尚未執行，沒有宣稱此盤已求得 8 Combo。
+- 本輪來源審查修正攻擊資料整體 `memcmp`：改為欄位比較，避免 C／C++ 填補位元引起誤取消。隊伍讀取完成後採用新讀到的多人時鐘與盤面狀態；同一隊長內共用原生欄位的固定／遞增倍率不錯誤合成。案例區分填補差異與真實 ATK／覺醒／隊長倍率／來源改變，並涵蓋時鐘更新、原生 3P／4P／ThreeSolo、單邊隊長、Combo 來源撤回與一次即停。
+- C 模型、C++ 求解器及兩個可攜測試翻譯單元、原生讀取 C++ 片段通過 `-fsyntax-only -Wall -Wextra -Werror`。原生 binary／函式 SHA-256 與完整 attack guard header 比對通過；34 個 Objective-C／Objective-C++／標頭片段詞法括號、314 個文件連結、JSON／Python 語法、案例註冊及附件盤面一致性通過靜態檢查。Objective-C／Objective-C++ 仍需 Apple SDK 編譯；寫好的測試並未執行。CI 保持只有 `workflow_dispatch`，未編譯、派送、打包、升版或修改已交付的 0.5.80。
+- 待明確「編譯測試」後執行完整非 UI、sanitizers、iPhoneOS 及對應 UI 驗證，包含原 800ms 記錄盤面、單人既有回血／解除／轉轉／固定攻略回歸與新評分效能。真機仍需 3／4 人本機窗口、單人續玩、來源切換、持珠取消與操作耗時驗收。
+
 ## 2026-12-04　0.5.80 已完整驗證並交付
 
 - [CI #249](https://github.com/hugotang/padcheaper/actions/runs/47301286281) 第 1 次執行，以 `ab46224d3663f09c15ebbec632bf9f2b4f9fa249` 通過全部非 UI 原生／Battle／OrbSession／Stage／Profiles／規劃／求解器回歸、ASan／UBSan，以及 iPhoneOS arm64 編譯與簽章。智慧單次的技能封印、來源改變、持珠取消、轉轉等待、一次即停及多人拒絕均在 Session 案例內執行。

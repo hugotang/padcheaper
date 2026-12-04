@@ -8,9 +8,13 @@ NSDictionary *PHOrbPlanWithHealingPreference(NSDictionary *plan, const PHOrbSnap
     result[@"healingPreferenceActive"]=@NO;
     result[@"healingSurvivalAuthorized"]=@NO;
     result[@"healingEstimateScope"]=@"first-wave-baseline-no-bonus-combo-or-enhancement-or-badge-no-skyfall";
+    if (state && state->multiplayer.kind==PHOrbMultiplayerFour) {
+        result[@"goalPriorityOrder"]=@[@"release-hazards",@"all-required-goals",@"avoid-extra-damage",@"member-attack-baseline",@"combo-and-route"];
+        result[@"healingEstimateReason"]=@"four-player-offense";
+        return result;
+    }
     if (!enabled || ![plan[@"available"] boolValue] || !state || !state->automation.valid ||
-        state->identity.sourceMode || state->multiplayer.kind!=PHOrbMultiplayerNone ||
-        !PHBattleIsSinglePlayer(state->identity.entryMode,state->identity.multiplayer)) return result;
+        !PHOrbSmartPlanningMode(state)) return result;
     const PHOrbAutomationState *player=&state->automation;
     if (!player->hpKnown || !player->hp || !player->maximumHP || player->hp>player->maximumHP) {
         result[@"healingEstimateReason"]=@"unknown-hp"; return result;

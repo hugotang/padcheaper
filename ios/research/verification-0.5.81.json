@@ -1,0 +1,51 @@
+{
+  "version": "0.5.81-orbs",
+  "status": "authorized-build-test-in-progress",
+  "buildVerified": false,
+  "testSuitesExecuted": false,
+  "deviceVerified": false,
+  "checkedOn": "2026-12-04",
+  "requiredCoverage": {
+    "solver_only": false,
+    "ui_tests": "full",
+    "recordedFourPlayerCombo": "independent replay under original 800 ms budget"
+  },
+  "local": {
+    "portableSolver": true,
+    "attackPolicy": true,
+    "apiSmoke": true,
+    "apiSmokeSanitized": false,
+    "modelSuites": 9,
+    "baseline": "419b7d28023763106af39b3e0bc1c8484c43c710",
+    "coralB4": {
+      "routes": 24,
+      "phases": 144,
+      "passed": true
+    },
+    "coralB5": {
+      "routes": 24,
+      "phases": 144,
+      "passed": true
+    },
+    "fourPlayer": {
+      "combos": 7,
+      "target": 8,
+      "steps": 39,
+      "backtracks": 2,
+      "elapsedMS": 53,
+      "budgetMS": 800,
+      "status": "goals-unmet",
+      "independentReplay": true
+    },
+    "logs": {
+      "models.log": "7a5240c3b0b7a8f32f6378696ce9b56f7ae10e5efb856e4dca69029b094f2009",
+      "windows.log": "04b48a64cd1c514bb82a48c63488a6199ee280db86945ae6c9878af7716cdb9c",
+      "windows-comparison.log": "ba4bb975d6daf350b2a04605d0ee97fd84173b6df2edb4036fef5b4313183b08",
+      "coral.log": "780c08d12dc014dde84daa63c309cac3bf364539d8b157839ba962d171003315",
+      "windows/solver.log": "5bfdae823de4bb22a10c1d18677ed41606df60e31211e8fe8ddcf13d4f599551",
+      "windows/solver-baseline.log": "f353562878352ce384af6883a16657dbbf16fa2aea9991cd7bdc4d93ee886c1c",
+      "solver-frontier-failure.log": "6c77e4b60773354aeb71ca099af7a15d4973db3e0fa0c68dc300ab5ce19c0367",
+      "windows-environment-failure.log": "f07a2a56862048aa09f1c6e30e0d9d5a73f0dfdff3f762bdb3a5c71c72e613d6"
+    }
+  }
+}

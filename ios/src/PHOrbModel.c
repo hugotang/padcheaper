@@ -376,6 +376,13 @@ bool PHOrbMultiplayerWindow(const PHOrbSnapshot *state) {
         m->countdownReady == 1 && m->finished == 0 && m->clockStart != 0 && (m->clockFlags & 0x36u) == 4u;
 }
 
+bool PHOrbSmartPlanningMode(const PHOrbSnapshot *state) {
+    if (!state || state->identity.sourceMode || state->multiplayerDisabled) return false;
+    const PHOrbMultiplayerKind kind=PHOrbMultiplayerMode(state->identity.entryMode,state->identity.multiplayer);
+    return kind==state->multiplayer.kind && (kind==PHOrbMultiplayerNone || kind==PHOrbMultiplayerThree ||
+        kind==PHOrbMultiplayerThreeSolo || kind==PHOrbMultiplayerFour);
+}
+
 bool PHOrbInputContextReady(const PHOrbSnapshot *state) {
     if (!state || state->multiplayerDisabled) return false;
     if (PHBattleIsSinglePlayer(state->identity.entryMode, state->identity.multiplayer))
@@ -617,6 +624,32 @@ bool PHOrbCanTakeEnemyTurn(const PHOrbSnapshot *s, bool firstWaveHearts) {
     return hp > (uint64_t)s->enemyTurn.pendingDamage + s->enemyTurn.damageUpper;
 }
 
+static bool SameAttackScale(const PHOrbAttackScale *a, const PHOrbAttackScale *b) {
+    return a->base == b->base && a->step == b->step && a->colors == b->colors &&
+        a->minimum == b->minimum && a->maximum == b->maximum;
+}
+
+static bool SameAttackRoster(const PHOrbAttackRoster *a, const PHOrbAttackRoster *b) {
+    // Captures can have identical fields with different struct padding after
+    // C++ aggregate assignment. Padding must never revoke a held gesture.
+    if (a->known != b->known || a->signature != b->signature || a->colors != b->colors ||
+        a->scaleCount != b->scaleCount) return false;
+    for (unsigned i = 0; i < 4; ++i)
+        if (!SameAttackScale(&a->scales[i], &b->scales[i])) return false;
+    for (unsigned i = 0; i < 6; ++i) {
+        const PHOrbAttackMember *x = &a->members[i], *y = &b->members[i];
+        if (x->number != y->number || x->four != y->four || x->ell != y->ell || x->tee != y->tee ||
+            x->cross != y->cross || x->square != y->square || x->combo7 != y->combo7 ||
+            x->combo10 != y->combo10 || x->combo14 != y->combo14 || x->combo15 != y->combo15 ||
+            x->link12 != y->link12) return false;
+        for (unsigned c = 0; c < 5; ++c)
+            if (x->attribute[c] != y->attribute[c] || x->column[c] != y->column[c]) return false;
+        for (unsigned c = 0; c < 3; ++c)
+            if (x->rainbow[c] != y->rainbow[c] || x->paired[c] != y->paired[c]) return false;
+    }
+    return true;
+}
+
 bool PHOrbSameAssistRecovery(const PHOrbAssistRecoveryState *a, const PHOrbAssistRecoveryState *b) {
     if (!a || !b || !a->valid || !b->valid || a->turns != b->turns || a->fresh != b->fresh ||
         a->dungeonFlags != b->dungeonFlags || a->retainedAssists != b->retainedAssists ||
@@ -643,8 +676,12 @@ bool PHOrbSameAssistRecovery(const PHOrbAssistRecoveryState *a, const PHOrbAssis
         a->healing.normal != b->healing.normal || a->healing.four != b->healing.four ||
         a->oneHeartHealLower != b->oneHeartHealLower || a->heartFloorSignature != b->heartFloorSignature ||
         a->attackAwakeningsKnown != b->attackAwakeningsKnown ||
+        !SameAttackRoster(&a->attackRoster,&b->attackRoster) ||
+        a->leaderAttackScaleCount!=b->leaderAttackScaleCount ||
         memcmp(a->attackFour,b->attackFour,sizeof(a->attackFour)) ||
         memcmp(a->attackColumn,b->attackColumn,sizeof(a->attackColumn))) return false;
+    for (unsigned i = 0; i < 4; ++i)
+        if (!SameAttackScale(&a->leaderAttackScales[i], &b->leaderAttackScales[i])) return false;
     return !memcmp(a->perColor, b->perColor, sizeof(a->perColor)) &&
         !memcmp(a->providers, b->providers, sizeof(a->providers)) &&
         !memcmp(a->blockers, b->blockers, sizeof(a->blockers)) &&

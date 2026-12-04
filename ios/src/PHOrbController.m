@@ -683,7 +683,7 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     self.onceSource.selectedSegmentIndex = [profiles[@"onceFollowsTemplate"] boolValue] ? 2 : [profiles[@"onceSmartPlanning"] boolValue] ? 1 : 0;
     self.onceSourceNote.text = self.onceSource.selectedSegmentIndex == 2 ?
         @"單人固定攻略停在求路時，只轉已確認步驟的這一盤。不開技、不續跑；無法確認步驟就不出手。" : self.onceSource.selectedSegmentIndex == 1 ?
-        @"僅一般單人：依目前隊長、HP 與有效覺醒規劃攻擊、減傷及回血；原目標做不到時可改求發動或最低盾。只轉一盤、不開技，不自動追加吸收或解除目標。多人請選嚴格設定。" :
+        @"一般單人及 3 人（含單人續玩）：依當前隊長、HP、隊員攻擊與有效覺醒規劃。4 人依單邊隊長與五位隊員比較首批輸出，尚未估算特殊消珠分數。只轉這一盤、不開技，不追加吸收或解除目標。8 人請選嚴格設定。" :
         @"照上方高 Combo、指定形狀或隊長盤面求路，保留必要目標；不自動改求攻守或帶入固定樓層步驟。";
     self.eightAutoStart.enabled = self.editProfiles.enabled;
     self.eightAutoStart.on = [profiles[@"eightAutoStart"] boolValue];

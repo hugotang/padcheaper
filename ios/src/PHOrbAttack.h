@@ -1,0 +1,28 @@
+#pragma once
+#include <stdbool.h>
+#include <stdint.h>
+
+// A current-member baseline, not final damage or a kill/survival proof.
+// Includes supported global leader scaling; other leader/skill ATK, orb
+// enhancement, enemy modifiers and caps are excluded.
+// Factors are captured once, never recomputed from native memory by a worker.
+typedef struct {
+    uint32_t number;
+    double attribute[5];
+    double four, ell, tee, cross, square;
+    double combo7, combo10, combo14, combo15, link12;
+    double rainbow[3], paired[3], column[5];
+} PHOrbAttackMember;
+
+typedef struct {
+    double base, step;
+    uint8_t colors, minimum, maximum; // colors=0: total Combo; otherwise attack colors + hearts.
+} PHOrbAttackScale;
+
+typedef struct {
+    PHOrbAttackMember members[6];
+    PHOrbAttackScale scales[4]; // At most one color and one Combo descriptor per leader.
+    uint64_t signature;
+    uint8_t colors, scaleCount;
+    bool known;
+} PHOrbAttackRoster;

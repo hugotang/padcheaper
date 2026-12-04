@@ -44,8 +44,8 @@ NSDictionary *PHOrbPlanWithRecovery(NSDictionary *plan, NSDictionary *settings, 
         return [result copy];
     }
     if (!state || !state->present || !state->valid || !state->automation.valid || state->multiplayerDisabled ||
-        !PHBattleIsSinglePlayer(state->identity.entryMode, state->identity.multiplayer) || state->identity.sourceMode != 0)
-        return RecoveryBlocked(result, @"無法確認低血心珠所需的單人戰鬥資料，已停止");
+        !PHOrbSmartPlanningMode(state))
+        return RecoveryBlocked(result, @"無法確認低血心珠所需的本機戰鬥資料，已停止");
     const PHOrbAutomationState *player = &state->automation;
     if (!player->hpKnown || !player->maximumHP || !player->hp || player->hp > player->maximumHP)
         return RecoveryBlocked(result, @"低血心珠：目前 HP 或有效上限無法確認，已停止");

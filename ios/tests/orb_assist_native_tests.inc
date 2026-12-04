@@ -7,7 +7,9 @@ static PHOrbSnapshot CaptureAssist(FixtureSkillEngine *engine) {
 }
 #include "orb_assist_recovery_turn_native_tests.inc"
 #include "orb_healing_native_tests.inc"
+#include "orb_attack_native_tests.inc"
 static void AssistNativeTests() {
+    AttackNativeTests();
     HealingNativeTests();
     AssistRecoveryTurnNativeTests();
     ObservationVariantFixture(); FixtureSkillEngine *variantEngine=[FixtureSkillEngine new];

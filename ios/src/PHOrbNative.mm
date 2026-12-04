@@ -585,6 +585,42 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     }
     return YES;
 }
+- (BOOL)readSmartOnce:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
+    if (![self read:state frame:frame reason:reason]) return NO;
+    if (!state->present || !state->valid || PHOrbBattleEnded(state)) return YES;
+    if (!PHOrbSmartPlanningMode(state)) {
+        if (reason) *reason=@"智慧攻守：目前模式或本機操作窗口不支援";
+        return NO;
+    }
+    // Preserve raw release/transition receipts even after team objects or the
+    // local window retire. This snapshot grants no further policy input.
+    if (state->phase!=2 || state->boardTransition || !state->ordinary ||
+        (!state->dragged && !PHOrbCanPreview(state)) ||
+        (state->multiplayer.kind!=PHOrbMultiplayerNone && !PHOrbMultiplayerWindow(state))) return YES;
+    PHOrbSnapshot origin=*state;
+    if (!ReadAutomationFields(*state,false,reason)) {
+        // Keep raw ownership available for cancelling an already-held orb.
+        // An empty team snapshot cannot authorize another hold or start.
+        *state=origin; state->automation={}; return YES;
+    }
+    if (state->multiplayer.kind!=PHOrbMultiplayerNone) {
+        PHOrbSnapshot after{};
+        if (![self read:&after frame:frame reason:reason]) return NO;
+        if (!after.valid || !after.present || after.phase!=origin.phase || after.boardTransition ||
+            !after.ordinary || !PHOrbSameTurn(&origin,&after) ||
+            !PHOrbSameLeaders(&origin,&after) || origin.moves!=after.moves || origin.dragged!=after.dragged ||
+            !PHOrbSamePlanBoard(&origin.board,&after.board) || !PHOrbMultiplayerWindow(&after)) {
+            *state=after; state->automation={}; return YES;
+        }
+        // Use the refreshed raw clocks and spinner phase after the team read.
+        // Only the team fields belong to the captured policy evidence.
+        const PHOrbAutomationState team=state->automation;
+        *state=after; state->automation=team;
+    }
+    // This read grants neither Auto nor skills, even if native skill data is ready.
+    state->automation.window=false;
+    return YES;
+}
 #include "PHOrbFixedNativeMethods.inc"
 - (BOOL)readEightProgress:(PHOrbSnapshot *)state expected:(const PHOrbSnapshot *)expected
     frame:(PHBattleFrame)frame reason:(NSString **)reason {
@@ -628,7 +664,8 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     state->assistRecovery = {};
     if (!NSThread.isMainThread || _staged || _multiplayerDisabled || !frame.ready || !frame.enabled ||
         !state->identity.header || frame.header != state->identity.header || _verifiedHeader != state->identity.header ||
-        !CheckAssistRecoveryCode(state->identity.header) || !ReadAssistRecoveryFields(*state)) {
+        !CheckAssistRecoveryCode(state->identity.header) ||
+        !ReadAssistRecoveryFields(*state,false,_multiplayerOnce && PHOrbSmartPlanningMode(state))) {
         if (reason) *reason = @"武裝回復 L：原生資料或前後一致性未確認，已停止";
         return NO;
     }
@@ -660,7 +697,8 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     if (!NSThread.isMainThread || _staged || _multiplayerDisabled || !frame.ready || !frame.enabled ||
         !state->identity.header || frame.header != state->identity.header || _verifiedHeader != state->identity.header ||
         !CheckEnemyComboCode(frame.header) ||
-        (colors && !CheckEnemyPolicyCode(frame.header,PHOrbStageAbsorbTextGuards)) || !ReadEnemyComboFields(*state,colors)) {
+        (colors && !CheckEnemyPolicyCode(frame.header,PHOrbStageAbsorbTextGuards)) ||
+        !ReadEnemyComboFields(*state,colors,_multiplayerOnce && PHOrbSmartPlanningMode(state))) {
         if (reason) *reason = colors ? @"無法確認無天降、普通盤面及當前吸收顏色，不能以光 L 代替解吸收" : @"敵人對策：Combo 吸收資料或前後一致性未確認，已停止";
         return NO;
     }
@@ -1073,13 +1111,16 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         PHOrbSnapshot final{};
         NSString *finalReason = nil;
         const bool eight = multiplayer && _eightAuto && expected->eight.valid && PHOrbSameEightMatch(&_eightMatch,expected);
-        const BOOL readFinal = (!multiplayer || eight) && [self readAutomation:&final frame:frame reason:&finalReason];
+        const bool smartMulti=multiplayer && _multiplayerOnce && PHOrbSmartPlanningMode(expected) && expected->assistRecovery.valid;
+        const BOOL readFinal = smartMulti ? [self readSmartOnce:&final frame:frame reason:&finalReason] :
+            (!multiplayer || eight) && [self readAutomation:&final frame:frame reason:&finalReason];
         if (!readFinal || (expected->verifyFixedRelease && (!expected->fixedPlan.valid || multiplayer)) ||
-            (expected->verifyTeamRelease && (multiplayer || (!expected->assistRecovery.valid && !expected->unmatchableRecovery.valid))) ||
+            (expected->verifyTeamRelease && ((multiplayer && !smartMulti) || (!expected->assistRecovery.valid && !expected->unmatchableRecovery.valid))) ||
             !PHOrbSameTurn(&live, &final) || final.phase != 2 || final.dragged != live.dragged ||
             final.moves != live.moves || !PHOrbSamePlanBoard(&live.board, &final.board) ||
             !final.ordinary || final.boardTransition || !PHOrbSameLeaders(&live, &final) ||
             !PHOrbSameAutomationExceptWindow(expected, &final) || !PHInputIsQuiet(&final.input) ||
+            (smartMulti && !PHOrbMultiplayerWindow(&final)) ||
             ((down || expected->enemyCombo.avoidAttributeColors) && !PHOrbCanEnterThorn(&final, unsigned(cell)))) {
             if (reason) *reason = !readFinal && finalReason.length ? finalReason :
                 @"敵人對策／武裝回復 L：輸入前盤面、隊員或操作條件已改變，未繼續輸入";
@@ -1118,6 +1159,16 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
             return NO;
         }
         live = final;
+    }
+    // Team captures can outlast a competitive turn boundary. Refresh the raw
+    // window once more after all evidence reads and before leasing input.
+    if (multiplayer && expected->assistRecovery.valid && (down || expected->verifyTeamRelease)) {
+        PHOrbSnapshot last{};
+        if (![self read:&last frame:frame reason:reason] || !last.valid || !PHOrbMultiplayerWindow(&last) ||
+            !PHOrbSameTurn(&live,&last) || !PHOrbSameLeaders(&live,&last) || last.phase!=2 ||
+            !last.ordinary || last.boardTransition || last.moves!=live.moves || last.dragged!=live.dragged ||
+            last.inputManager!=live.inputManager || !PHOrbSamePlanBoard(&live.board,&last.board) ||
+            !PHInputIsQuiet(&last.input) || !fishingInputReady(last)) return NO;
     }
     if (!fishingInputReady(live)) return NO;
     if (beginning) {

@@ -36,6 +36,7 @@ static void Check(bool ok, const char *message) { if (!ok) { std::fprintf(stderr
     BOOL replaceLeaderOnStart, replaceLeaderOnMove;
     BOOL wrongDiagonalTarget, closeWindowInUse;
     BOOL multiplayerArmed, ignoreRelease;
+    BOOL smartMultiplayerEvidence;
     BOOL eightArmed, eightSkillInFlight;
     BOOL rejectEightArm;
     NSUInteger eightArmAttempts;
@@ -161,7 +162,8 @@ static void Check(bool ok, const char *message) { if (!ok) { std::fprintf(stderr
     state->assistRecovery = {};
     if (failAssist || (failAssistRead && assistReads == failAssistRead) || staged || !frame.ready || !frame.enabled || live.phase != 2 ||
         (!live.settled && !live.dragged) || live.automation.busy || live.boardTransition ||
-        live.multiplayer.kind != PHOrbMultiplayerNone || !PHInputIsQuiet(&live.input)) {
+        (live.multiplayer.kind != PHOrbMultiplayerNone && (!smartMultiplayerEvidence || !multiplayerArmed ||
+            !PHOrbSmartPlanningMode(&live) || !PHOrbMultiplayerWindow(&live))) || !PHInputIsQuiet(&live.input)) {
         if (reason) *reason = @"fixture assist evidence unavailable";
         return NO;
     }
@@ -184,7 +186,8 @@ static void Check(bool ok, const char *message) { if (!ok) { std::fprintf(stderr
     ++enemyComboReads; state->enemyCombo = {};
     if (failEnemyCombo || staged || !frame.ready || !frame.enabled || live.phase != 2 ||
         (!live.settled && !live.dragged) || live.automation.busy || live.boardTransition ||
-        live.multiplayer.kind != PHOrbMultiplayerNone || !PHInputIsQuiet(&live.input)) {
+        (live.multiplayer.kind != PHOrbMultiplayerNone && (!smartMultiplayerEvidence || !multiplayerArmed ||
+            !PHOrbSmartPlanningMode(&live) || !PHOrbMultiplayerWindow(&live))) || !PHInputIsQuiet(&live.input)) {
         if (reason) *reason = @"fixture enemy Combo evidence unavailable";
         return NO;
     }

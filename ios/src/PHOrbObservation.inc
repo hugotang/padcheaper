@@ -154,7 +154,7 @@ bool ObservationAwakenings(uintptr_t member, uintptr_t parameter, uintptr_t prof
     const ObservationTables &tables, const PHOrbSkillMember &skill, uint32_t key1, uint32_t key2,
     unsigned &count, unsigned (*weight)(unsigned) = ObservationLWeight,
     unsigned *secondary = nullptr, unsigned (*secondWeight)(unsigned) = nullptr,
-    uint16_t *attackShapes = nullptr, unsigned *comboProviders = nullptr) {
+    uint16_t *attackShapes = nullptr, unsigned *comboProviders = nullptr, uint8_t *attackCounts = nullptr) {
     uint8_t unlocked = 0;
     uint16_t awakenings[10]{};
     if (!PHReadU8(member + 1286, &unlocked) || int8_t(unlocked) < 0 ||
@@ -163,7 +163,9 @@ bool ObservationAwakenings(uintptr_t member, uintptr_t parameter, uintptr_t prof
     if (secondary) *secondary=0;
     if (attackShapes) std::fill_n(attackShapes,6,0);
     if (comboProviders) *comboProviders = 0;
+    if (attackCounts) std::fill_n(attackCounts,154,0);
     const auto add=[&](unsigned id) {
+        if (attackCounts && id<154 && attackCounts[id]<UINT8_MAX) ++attackCounts[id];
         count+=weight(id); if (secondary && secondWeight) *secondary+=secondWeight(id);
         if (comboProviders) *comboProviders |= ComboProviderBit(id);
         if (attackShapes) {

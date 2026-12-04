@@ -1,4 +1,4 @@
-// Common solo plans use current native evidence, never a team/template ID.
+// Shared team plans use current native evidence, never a team/template ID.
 NSDictionary *PHOrbPlanForTeamTurn(NSDictionary *plan, const PHOrbSnapshot *state, BOOL recovery) {
     PHOrbGoalSet base={0};
     const BOOL asksAttack = [plan[@"teamTurnTier"] isEqual:@"unshielded-attack"];
@@ -10,16 +10,38 @@ NSDictionary *PHOrbPlanForTeamTurn(NSDictionary *plan, const PHOrbSnapshot *stat
     const BOOL catalogBlocked = ![plan[@"available"] boolValue] && [plan[@"unsupported"] count] > 0;
     if (!state || (![plan[@"available"] boolValue] && !catalogBlocked) || !PHOrbReadGoals(plan[@"goals"],&base) ||
         !PHOrbCanPreview(state) || !state->automation.valid || state->automation.busy ||
-        state->multiplayer.kind!=PHOrbMultiplayerNone || state->identity.sourceMode ||
-        !PHBattleIsSinglePlayer(state->identity.entryMode,state->identity.multiplayer)) return unavailable();
+        !PHOrbSmartPlanningMode(state)) return unavailable();
     const PHOrbAssistRecoveryState *e=&state->assistRecovery;
     if (!e->valid || (state->board.minErase ?: 3)!=3 || state->board.minMatch>3) return unavailable();
+    if (state->multiplayer.kind==PHOrbMultiplayerFour) {
+        // Competitive local turn: one native fixed-variant leader and four
+        // selected members. No solo HP recipe or invented event-score weights.
+        if (!PHOrbLeaderContextReady(state) || !state->leaderContext.extraHelper || !e->leaderGoalsKnown ||
+            !e->leaderSignature || recovery || asksAttack || asksShield)
+            return AssistBlocked([plan mutableCopy],@"four-player-team-unavailable",@"4 人單次：本機單邊隊長或實際隊員輸出來源未確認");
+        for (unsigned i=0;i<e->leaderGoals.count;++i)
+            if (!AssistMergeLeaderGoal(&base,e->leaderGoals.items[i]))
+                return AssistBlocked([plan mutableCopy],@"goal-limit",@"4 人隊長與指定目標超過六項");
+        NSMutableDictionary *result=[plan mutableCopy];
+        result[@"available"]=@YES; result[@"goals"]=PHOrbGoalsJSON(&base);
+        result[@"message"]=PHOrbGoalsDescription(result[@"goals"]);
+        result[@"teamTurnActive"]=@YES; result[@"teamTurnTier"]=@"four-player";
+        result[@"teamTurnOriginalGoals"]=plan[@"goals"];
+        result[@"teamTurnLeaderRequired"]=@YES; result[@"teamTurnLeaderGoals"]=PHOrbGoalsJSON(&e->leaderGoals);
+        result[@"teamTurnLeaderMinimumCombo"]=@(e->leaderMinimumTotalCombo);
+        result[@"teamTurnHPDependent"]=@NO;
+        result[@"teamTurnReason"]=e->attackRoster.known ?
+            @"依本機單邊隊長與五位實際隊員比較首批輸出；關卡特殊消珠分數尚未估算" :
+            @"依本機單邊隊長求路；隊員輸出估值不可用，保留既有消法偏好";
+        return result;
+    }
     const BOOL hpKnown = state->automation.hpKnown;
     if (hpKnown && (!state->automation.hp || state->automation.hp > state->automation.maximumHP)) return unavailable();
     const BOOL keepGoals = [plan[@"assistRecoveryKeepGoals"] boolValue];
     const BOOL requireLeaders = !keepGoals && AssistHasLeaderConditions(e);
     const BOOL reduced = requireLeaders && e->leaderGoalsKnown && hpKnown && e->heartFourKnown && e->attackAwakeningsKnown;
-    const BOOL unshielded = requireLeaders && asksAttack && e->leaderAttackGoalsKnown &&
+    const BOOL unshielded = state->multiplayer.kind==PHOrbMultiplayerNone &&
+        requireLeaders && asksAttack && e->leaderAttackGoalsKnown &&
         PHOrbGoalsValid(&e->leaderAttackGoals) && (e->leaderAttackGoals.count || e->leaderAttackMinimumCombo) &&
         PHOrbCanTakeEnemyTurn(state,true);
     if (requireLeaders && !unshielded && e->leaderShieldUnavailable) {
@@ -46,7 +68,7 @@ NSDictionary *PHOrbPlanForTeamTurn(NSDictionary *plan, const PHOrbSnapshot *stat
     const BOOL addHealing=injured && useRecipe && ![plan[@"assistRecoveryHeartPolicy"] isEqual:@"keep"];
     BOOL rankAttack = NO;
     if (!keepGoals && hpKnown && e->attackAwakeningsKnown) {
-        rankAttack = recovery;
+        rankAttack = recovery || e->attackRoster.known;
         for (unsigned c=0;c<5;++c) rankAttack |= e->attackFour[c] || e->attackColumn[c];
     }
     if (!requireLeaders && !addHealing && !rankAttack) return plan;

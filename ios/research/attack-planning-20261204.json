@@ -1,0 +1,131 @@
+{
+  "schema": 1,
+  "date": "2026-12-04",
+  "status": "local-regressions-passed-full-ci-pending",
+  "target": "jp.gungho.pad-ios-23.6.1-107553",
+  "native": {
+    "input": "build/ios-address-23.6.1/23.6.1/pad",
+    "sha256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
+    "functions": [
+      {
+        "va": "0x1005f3868",
+        "bytes": 136,
+        "sha256": "2ebcc2be4f1a9b0959c66a4568dd45b7231dd48ddff7b707fbe9630c0dab1721",
+        "guarded": true
+      },
+      {
+        "va": "0x100605cd4",
+        "bytes": 1928,
+        "sha256": "ea088fde7beada615a5b95a76e377f48965c8c355b7483f6aa302e1e0323f355",
+        "guarded": true
+      },
+      {
+        "va": "0x100612084",
+        "bytes": 10616,
+        "sha256": "854b19b443979107ad5c6b1a576e2c2e28a41144d7c3b924c9adfffdce5b4c76",
+        "guarded": true
+      },
+      {
+        "va": "0x1005ac76c",
+        "bytes": 6964,
+        "sha256": "baef18ceb7c6715705c8b521c54e804c861283228a0b7f8c7bb98a6e7d639cb0",
+        "guarded": true
+      },
+      {
+        "va": "0x1005a0194",
+        "bytes": 876,
+        "sha256": "824288466f586ac82d2c21ed702c39de664f008e8044e11472d89ca52db9427a",
+        "guarded": true
+      },
+      {
+        "va": "0x100481c78",
+        "bytes": 460,
+        "sha256": "0acfab345878048d66f68e3fe620aca276dd8049bac72fff721b95364719b4fb",
+        "guarded": true
+      },
+      {
+        "va": "0x10006b124",
+        "bytes": 16984,
+        "sha256": "a25c7703cd23b85f29a85c3b0f48b8a719aee6adf586eab29ba5d23643410ba7",
+        "guarded": true
+      },
+      {
+        "va": "0x1005ac2cc",
+        "bytes": 64,
+        "sha256": "df5946646f8e03653bd3ed97fb241f3b996771228c0c55945141a11292bba0b7",
+        "guarded": true,
+        "includesTrailingPadding": true
+      },
+      {
+        "va": "0x10060f640",
+        "bytes": 668,
+        "sha256": "7a3d7a9f82367677a0d5706f7fd520daed9e631c232ea4134f8674bef8d7ad33",
+        "guarded": false
+      },
+      {
+        "va": "0x100603df4",
+        "bytes": 2588,
+        "sha256": "241b8370ff70f6288076d27c01105f04a89fafd47afcad088f2502e5cdae650b",
+        "guarded": false
+      },
+      {
+        "va": "0x1005b5180",
+        "bytes": 3208,
+        "sha256": "ea4a0901a48eec9ba4aef95e5e643b162406263ae63cd36a8f160ab0afd8aea7",
+        "guarded": false
+      },
+      {
+        "va": "0x1005fa450",
+        "bytes": 2548,
+        "sha256": "02866a8224bfc120c4b751dd6217e515470b040b27462a8a480be71890f6f988",
+        "guarded": true
+      }
+    ]
+  },
+  "scope": "First-wave member ATK, effective awakenings and supported global leader Combo/color ramps. No full leader/skill damage, enhancement, enemy defense/attribute/absorption, damage cap, kill proof or four-player event score. Ordinary solo and explicit local 3P/ThreeSolo/4P smart one-shot; 4P uses one leader and five attacking members without solo HP priorities. 8P smart remains unavailable.",
+  "findings": [
+    "0x1005F3868 reads member ATK +1304/+1320 selected by +1285; protected fixed ATK override impl+753360. +1336 is HP, not ATK.",
+    "0x100605CD4: overridden subattribute 0.15; ordinary same-attribute sub 0.1, different sub 1/3; third attribute 0.05.",
+    "0x100612084 uses native Combo counter one above actual count: >=8/11/15/16 represent 7/10/14/15 Combo. 43/107: 2x each, 3x at 14 outside mode11; 61/111 5x;144 100x.",
+    "0x1005AC76C: TPA 2.2 outside mode11 (mode11 1.7), L 2.2, T 8, cross 3, square 3.5.",
+    "0x100612084: rainbow 79/80/81 uses 3.5/4.5/5; paired133..135 uses50; independent columns149..153 use7 per column.",
+    "Effective awakening source reader includes unlocked base, live super/sync, active assist and added slots; dynamic grants remain unsupported.",
+    "Combo counter initializes to 1 at 0x1005B5928; 0x10060F640 stores counter-1 and 0x100603DF4 records counter-1 as actual completed Combos.",
+    "0x1005FA450 evaluates Combo ramp at +54/+56/+60/+64 and color ramp +0/+4/+8/+10/+14; completed multipliers +68/+20 are consumed globally in 0x100612084. Zero maximum on Combo ramp does not activate it; color ramp zero maximum is unbounded.",
+    "Supported leader ramp record types are 98, 165, 166, 169 and 170. Duplicate ramp classes within one leader do not publish combined scaling. Conditional RCV remains separately unsupported.",
+    "4P extra slot is an inactive active-skill source. It contributes neither a helper leader nor a sixth attacking member. Local operation window, turn, team, input and held-token identity remain required.",
+    "Attack capture equality compares named fields, excluding C/C++ struct padding; actual ATK, awakenings, leader ramps and source signatures still revoke stale input."
+  ],
+  "recordedFailure": {
+    "fixture": "../tests/fixtures/four-player-combo-20261204.json",
+    "version": "0.5.80-orbs",
+    "mode": "four-player",
+    "completed": 11,
+    "inputFault": 0,
+    "requiredCombos": 8,
+    "candidateCombos": 6,
+    "elapsedMS": 51,
+    "budgetMS": 800,
+    "backtracks": 0,
+    "sourceChange": "Combo goals now retain actual discarded frontiers; pure Combo alternatives use board/gesture identity instead of empty shape layout hints. Goal, step, time and native clocks remain unchanged.",
+    "newRouteVerified": false,
+    "localCandidate": {
+      "platform": "Windows MinGW O2",
+      "status": "goals-unmet",
+      "combos": 7,
+      "steps": 39,
+      "backtracks": 2,
+      "elapsedMS": 53,
+      "budgetMS": 800,
+      "independentReplay": true,
+      "eightComboVerified": false
+    }
+  },
+  "verification": {
+    "compiled": false,
+    "suitesRun": false,
+    "deviceVerified": false,
+    "portableCompiled": true,
+    "portableSolverAndPolicyPassed": true
+  }
+}

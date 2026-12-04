@@ -33,6 +33,8 @@ static bool rejectEnemyDispatchRead;
 static unsigned enemyDamageMutation;
 static bool rejectEnemyDamageRead;
 static bool changeAssistDuringCoordinateRead;
+static bool changeAttackDuringCoordinateRead;
+static bool changeSmartClockDuringTeamRead;
 static bool changeComboDuringCoordinateRead, changeComboDuringRead, rejectComboRead;
 static bool clearNoSkyfallDuringCoordinateRead;
 static unsigned changeComboBonusDuringRead;
@@ -62,6 +64,10 @@ BOOL PHMemoryHasProtection(uintptr_t address, size_t length, vm_prot_t required,
 }
 static void Protected(uintptr_t address, uint32_t value, uint32_t salt);
 BOOL PHReadMemory(uintptr_t address, void *output, size_t length) {
+    if (changeSmartClockDuringTeamRead && address == Impl + PHOrbSkillUsesOffset) {
+        changeSmartClockDuringTeamRead=false;
+        Store<uint16_t>(reinterpret_cast<uint8_t *>(Impl+PHOrbRemainingOffset),60);
+    }
     // Change an earlier part after its complete read, while the later slot is
     // collected. The next capture must not agree with the first snapshot.
     if (changePartAfterReads && address == Impl + PHOrbEnemyOffset + 2 * PHOrbEnemyStride + 2704 &&
@@ -161,6 +167,10 @@ BOOL PHReadMemory(uintptr_t address, void *output, size_t length) {
     if (changeAssistDuringCoordinateRead && address == Header + PHOrbTransformEnabledRVA) {
         changeAssistDuringCoordinateRead = false;
         Store<uint16_t>(reinterpret_cast<uint8_t *>(Impl + PHOrbObservationAssistVoidOffset), 7);
+    }
+    if (changeAttackDuringCoordinateRead && address == Header + PHOrbTransformEnabledRVA) {
+        changeAttackDuringCoordinateRead=false;
+        Store<uint64_t>(reinterpret_cast<uint8_t *>(Impl+PHBattleMemberOffset+1304),1201);
     }
     if (changeUnmatchableDuringCoordinateRead && address == Header + PHOrbTransformEnabledRVA) {
         changeUnmatchableDuringCoordinateRead = false;
@@ -308,6 +318,8 @@ static void Reset(unsigned width = 6, unsigned height = 5) {
     enemyDispatchMutation = 0; rejectEnemyDispatchRead = false;
     enemyDamageMutation = 0; rejectEnemyDamageRead = false;
     changeAssistDuringCoordinateRead = false;
+    changeAttackDuringCoordinateRead = false;
+    changeSmartClockDuringTeamRead = false;
     changeComboDuringCoordinateRead = changeComboDuringRead = rejectComboRead = false;
     clearNoSkyfallDuringCoordinateRead = false;
     changeDungeonDuringRead = rejectDungeonRead = false;

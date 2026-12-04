@@ -1,8 +1,15 @@
 // One-shot policy coverage on bounded legal swaps. These cases use the real
 // Session/planner and preserve separate native evidence reads.
+#include "orb_attack_fixture.h"
 @interface SmartOnceTestEngine : FixedTestEngine
 @end
 @implementation SmartOnceTestEngine
+- (BOOL)readSmartOnce:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
+    if (![self readAutomation:state frame:frame reason:reason]) return NO;
+    if (!PHOrbSmartPlanningMode(state)) return NO;
+    state->automation.window=false;
+    return YES;
+}
 - (BOOL)readAutomation:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
     if (![super readAutomation:state frame:frame reason:reason]) return NO;
     state->assistRecovery = {}; state->unmatchableRecovery = {}; state->enemyCombo = {};
@@ -10,7 +17,71 @@
 }
 @end
 
+static void SmartMultiplayerBoard(SmartOnceTestEngine *e, unsigned players, bool continuation=false) {
+    CommonTeamBoard(e,false);
+    const auto team=e->live.automation;
+    if (continuation) SetSessionContinuation(e,1); else SetMultiplayer(e,players,1);
+    e->live.automation=team; e->live.automation.window=false;
+    e->smartMultiplayerEvidence=YES;
+    SetLeaderContextFixture(&e->live,14242,66063,13834,63039);
+    e->live.assistRecovery.attackRoster=AttackRosterFixture();
+    e->live.enemyCombo.bonus.valid=true;
+    if (players==4) {
+        SetExtraLeaderFixture(&e->live); e->live.automation.members[5]={};
+        e->live.automation.hpKnown=false; // Competitive scoring has no solo HP recipe.
+        e->live.assistRecovery.healing={};
+    }
+}
+
+static void SmartMultiplayerSessionTests() {
+    for (unsigned mode=0;mode<3;++mode) {
+        auto e=[SmartOnceTestEngine new]; SmartMultiplayerBoard(e,mode==1 ? 4 : 3,mode==2);
+        auto session=TeamOnceSession(e,AssistSettings(NO));
+        Check(UntilPhase(session,e,@"complete") && e->releases==1 && e->multiplayerArms==1 &&
+            !e->skillAttempts && !e->targetCalls && !e->unmatchableReads && !e->eightArmed,
+            "smart 3P, 4P and ThreeSolo complete exactly one local gesture without skills or Auto");
+        NSDictionary *trace=session.snapshot[@"searchTrace"];
+        Check([trace[@"attackPreference"][@"baselineKnown"] boolValue] &&
+            [trace[@"evaluation"][@"memberAttackBaselineActive"] boolValue] &&
+            ![trace[@"attackPreference"][@"nativeFourPlayerScoreKnown"] boolValue],
+            "member output is observable without claiming the competitive event score");
+        if (mode==1) Check([session.snapshot[@"goalPlan"][@"teamTurnTier"] isEqual:@"four-player"] &&
+            ![session.snapshot[@"goalPlan"][@"recoveryActive"] boolValue] &&
+            ![session.snapshot[@"goalPlan"][@"healingPreferenceActive"] boolValue],
+            "4P uses its single-leader tier and never inserts a solo HP target");
+        const auto stages=e->stages;
+        for (unsigned i=0;i<30;++i) Tick(session,e,Frame());
+        [session queueAutomatic];
+        Check(e->stages==stages && e->releases==1 && ![session.snapshot[@"automatic"] boolValue],
+            "smart multiplayer never automatically plays another board");
+    }
+    for (unsigned players : {3u,4u}) for (bool held : {false,true}) for (unsigned change=0;change<4;++change) {
+        auto e=[SmartOnceTestEngine new]; SmartMultiplayerBoard(e,players);
+        auto session=TeamOnceSession(e,AssistSettings(NO));
+        Check(UntilPhase(session,e,@"arming"),"multiplayer attack fixture reaches arming");
+        if (held) UntilDragging(session,e);
+        if (!change) ++e->live.assistRecovery.attackRoster.signature;
+        if (change==1) ++e->live.automation.members[0].number;
+        if (change==2) ++e->live.enemyCombo.bonus.sourceSignature;
+        if (change==3) e->failAssist=YES;
+        Check(UntilPhase(session,e,@"stopped") && ![session.snapshot[@"completed"] unsignedIntValue] &&
+            !e->live.dragged && e->releases==unsigned(held) && !e->skillAttempts,
+            "changed member/Combo sources cancel before touch or cleanly release the owned multiplayer orb");
+    }
+    for (unsigned change=0;change<4;++change) {
+        auto e=[SmartOnceTestEngine new]; SmartMultiplayerBoard(e,4);
+        if (!change) e->live.multiplayer.remainingSeconds=0;
+        if (change==1) e->live.multiplayer.viewTeam=0;
+        if (change==2) e->live.multiplayer.countdownReady=0;
+        if (change==3) e->live.leaderContext.extraHelper=false;
+        auto session=TeamOnceSession(e,AssistSettings(NO));
+        Check(UntilPhase(session,e,@"stopped") && !e->stages && !e->skillAttempts,
+            "expired clocks, another board, countdown and an unverified extra slot refuse 4P input");
+    }
+}
+
 static void SmartOnceSessionTests() {
+    SmartMultiplayerSessionTests();
     for (bool smart : {false,true}) {
         auto e=[SmartOnceTestEngine new]; CommonTeamBoard(e,false);
         // A rescue rule, assist-void setting and absorption are intentionally
@@ -101,13 +172,13 @@ static void SmartOnceSessionTests() {
         for (unsigned i=0;i<100;++i) Tick(session,e,Frame());
         Check(!e->stages && !e->skillAttempts && ![session.snapshot[@"busy"] boolValue],"stale or cancelled smart work cannot execute a late route");
     }
-    for (unsigned players : {3u,4u,8u}) {
+    for (unsigned players : {8u}) {
         auto e=[SmartOnceTestEngine new]; SetMultiplayer(e,players);
         auto session=TeamOnceSession(e,AssistSettings(NO));
         Check([session.snapshot[@"phase"] isEqual:@"stopped"] && !e->stages && !e->multiplayerArms &&
             ![session.snapshot[@"canOnce"] boolValue] &&
-            [session.snapshot[@"onceReadiness"][@"blockers"] containsObject:@"smart-once-requires-solo"],
-            "smart choice cannot expand manual multiplayer permission");
+            [session.snapshot[@"onceReadiness"][@"blockers"] containsObject:@"smart-once-mode-unsupported"],
+            "8P keeps its dedicated strict/activity planning contract");
     }
     for (unsigned invalid=0;invalid<5;++invalid) {
         auto e=[SmartOnceTestEngine new]; CommonTeamBoard(e,false);

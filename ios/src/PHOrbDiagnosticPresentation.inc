@@ -283,7 +283,9 @@ NSDictionary *EvaluationTrace(const PHOrbEvaluation &value, const PHOrbGoalSet &
         @"baselineHeartHealingEstimate":@(value.healingEstimate), @"healingPreferenceProgress":@(value.healingProgress),
         @"healingPreferenceTarget":@(value.healingTarget), @"healingPreferenceActive":@(value.healingTarget!=0),
         @"healingIsSurvivalBound":@NO,
-        @"attackShapeHeuristic":@(value.attackShapeValue), @"minimalRecoveryRoute":@(value.minimalRoute),
+        @"attackShapeHeuristic":@(value.attackShapeValue), @"memberAttackBaseline":@(value.attackBaseline),
+        @"memberAttackBaselineActive":@(value.attackBaselineKnown),
+        @"minimalRecoveryRoute":@(value.minimalRoute),
         @"unmatchedBombs":@(value.unmatchedBombs), @"heartFours":@(value.heartFours), @"heartMatches":@(value.heartMatches)};
 }
 NSDictionary *FixedConstraintTrace(const PHOrbEvaluation &value, const PHOrbFixedBoardPolicy &policy,

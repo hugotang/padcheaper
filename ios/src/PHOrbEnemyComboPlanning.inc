@@ -115,8 +115,7 @@ NSDictionary *PHOrbPlanWithTotalCombo(NSDictionary *plan, const PHOrbSnapshot *s
     NSString *blocker = nil, *message = nil;
     result[@"totalComboTarget"] = @(minimum);
     if (minimum > 100 || !state || !PHOrbCanPreview(state) || !state->automation.valid || state->automation.busy ||
-        state->multiplayer.kind != PHOrbMultiplayerNone || state->identity.sourceMode != 0 ||
-        !PHBattleIsSinglePlayer(state->identity.entryMode,state->identity.multiplayer) ||
+        !PHOrbSmartPlanningMode(state) ||
         !state->automation.enemiesKnown || !state->enemyCombo.valid || !state->enemyCombo.bonus.valid ||
         !PHOrbReadGoals(plan[@"goals"],&goals)) {
         blocker = @"total-combo-state-unavailable";

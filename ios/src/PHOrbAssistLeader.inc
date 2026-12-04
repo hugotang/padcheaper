@@ -8,6 +8,11 @@ struct AssistLeaderReader {
     PHOrbGoalSet shieldGoals{};
     PHOrbGoalSet attackGoals{};
     unsigned attackMinimumCombo = 0;
+    PHOrbAttackScale scales[4]{};
+    unsigned scaleCount=0;
+    unsigned scaleKinds=0;
+    bool scalesKnown=true;
+    bool scalingSupported=false;
     bool attackClausesKnown = true, hasAttackMultiplier = false;
     unsigned shieldMinimumCombo = 0;
     uint64_t signature = UINT64_C(14695981039346656037);
@@ -52,6 +57,7 @@ struct AssistLeaderReader {
     static int attackPercent(const SkillDiagnosticRecord &r) {
         const auto &p = r.params;
         switch (r.type) {
+            case 98: case 166: return p[1];
             case 151: return p[0];
             case 66: case 169: case 193: case 270: case 271: case 285: return p[1];
             case 109: case 165: case 170: case 182: case 192: case 194: return p[2];
@@ -136,7 +142,26 @@ struct AssistLeaderReader {
         const bool supported = clause(r);
         const PHOrbGoalSet additions = goals;
         goals = accumulated;
-        const int attack = attackPercent(r);
+        // These native descriptors share storage within each leader. A later
+        // constant/unsupported sibling can overwrite a previously read ramp.
+        const unsigned scaleKind = r.type==165 || r.type==170 ? 1u :
+            r.type==98 || r.type==166 || r.type==169 ? 2u : 0u;
+        if (scaleKind && (scaleKinds&scaleKind)) scalesKnown=false;
+        scaleKinds|=scaleKind;
+        PHOrbAttackScale scale{};
+        if (supported) {
+            if (r.type==98) scale={p[1]/100.0,p[2]/100.0,0,uint8_t(p[0]),uint8_t(p[3])};
+            if (r.type==166) scale={p[1]/100.0,p[3]/100.0,0,uint8_t(p[0]),uint8_t(p[5])};
+            if (r.type==169) scale={p[1]/100.0,p[3]/100.0,0,uint8_t(p[0]),uint8_t(p[3] ? p[4] : p[0])};
+            if (r.type==165) scale={p[2]/100.0,p[4]/100.0,uint8_t(p[0]),uint8_t(p[1]),uint8_t(p[1]+p[6])};
+            if (r.type==170) scale={p[2]/100.0,p[4]/100.0,uint8_t(p[0]),uint8_t(p[1]),uint8_t(p[5] ? p[1]+p[5] : __builtin_popcount(unsigned(p[0])))};
+            if (scale.base>=1 && scale.step>0) {
+                if (scaleCount==4) scalesKnown=false;
+                else scales[scaleCount++]=scale;
+                if (scale.base==1) attackClausesKnown=false;
+            }
+        }
+        const int attack = scale.step>0 && scale.maximum>scale.minimum ? 101 : attackPercent(r);
         const bool bindGrant = r.type == 213 && p[2] == 52;
         if (!bindGrant && (attack < 0 || (!supported && !(missingProvider && attack >= 0 && attack <= 100))))
             attackClausesKnown = false;
@@ -144,7 +169,9 @@ struct AssistLeaderReader {
             const bool shield = grantsShield(r);
             if (attack > 100) {
                 hasAttackMultiplier = true;
-                if (r.type == 66 || r.type == 169) attackMinimumCombo = std::max(attackMinimumCombo,unsigned(p[0]));
+                if (r.type == 66 || r.type == 98 || r.type == 166 || r.type == 169)
+                    attackMinimumCombo = std::max(attackMinimumCombo,unsigned(p[0])+
+                        unsigned(scale.step>0 && scale.base<=1));
                 for (unsigned i=0;i<additions.count;++i) {
                     const auto &g=additions.items[i];
                     if (!merge(attackGoals,g.kind,g.colors,g.count,g.length)) attackClausesKnown=false;
@@ -198,11 +225,19 @@ struct AssistLeaderReader {
                 minimumSkillUses = std::max(minimumSkillUses,unsigned(p[0]));
                 return skillUses >= unsigned(p[0]);
             case 66: case 169: case 223: {
-                // These forms use a single total-Combo threshold. Scaling
-                // stages are left partial and cannot relax a saved recipe.
-                if (!tail(r.type == 169 ? 3 : 2) || p[0] < 1 || p[0] > 100 ||
-                    (r.type == 169 && p[2] > 100)) return false;
+                // The activation threshold remains mandatory. A separately
+                // guarded ramp can rank additional actual Combo above it.
+                if (!tail(r.type == 169 ? 5 : 2) || p[0] < 1 || p[0] > 100 ||
+                    (r.type == 169 && (p[2] > 100 || (p[3] && (p[4]<p[0] || p[4]>100))))) return false;
+                if (r.type==169 && (p[3] || p[4]) && !scalingSupported) return false;
                 minimumTotalCombo = std::max(minimumTotalCombo,unsigned(p[0]));
+                return true;
+            }
+            case 98: case 166: {
+                const int cap=r.type==98 ? p[3] : p[5];
+                if (!scalingSupported || !tail(r.type==98 ? 4 : 6) || p[0]<1 || p[0]>100 || p[1]<100 ||
+                    cap<p[0] || cap>100) return false;
+                minimumTotalCombo=std::max(minimumTotalCombo,unsigned(p[0]));
                 return true;
             }
             case 109: case 219: case 200:
@@ -216,8 +251,14 @@ struct AssistLeaderReader {
                 return true;
             case 194: return tail(4) && colors(p[0],p[1]);
             case 199: return tail(3) && colors(p[0],p[1]);
-            case 165: return tail(4) && colors(p[0],p[1]); // No scaling stages.
-            case 170: return tail(4) && p[3] <= 100 && colors(p[0],p[1]);
+            case 165:
+                if ((p[4] || p[5] || p[6]) && !scalingSupported) return false;
+                return tail(7) && p[1]>=1 && p[1]<=6 && p[6]<=6-p[1] &&
+                    (!p[4] || p[2]>=100) && colors(p[0],p[1]);
+            case 170:
+                if ((p[4] || p[5]) && !scalingSupported) return false;
+                return tail(6) && p[3]<=100 && p[1]>=1 && p[1]<=6 && p[5]<=6-p[1] &&
+                    (!p[4] || p[2]>=100) && colors(p[0],p[1]);
             case 171: case 201: case 206: {
                 const unsigned n = r.type == 206 ? 5 : 4;
                 if (!tail(r.type == 171 ? 7 : n + 2) || (r.type == 171 && p[6] > 100)) return false;
@@ -254,7 +295,7 @@ struct AssistLeaderReader {
 };
 
 bool CollectAssistLeaderGoals(const PHOrbSnapshot &state, uint32_t key1, uint32_t key2,
-    PHOrbAssistRecoveryState &out, const uintptr_t profiles[6], unsigned profilesKnown) {
+    PHOrbAssistRecoveryState &out, const uintptr_t profiles[6], unsigned profilesKnown, bool attackCodeKnown) {
     ObservationTables tables{}; PHOrbComboBonusState providers{};
     PHBattleDungeonMemberRules rules{}; uint8_t leaderFlags = 0;
     if (!state.leadersValid || !ReadObservationTables(state.identity.header,tables) ||
@@ -268,21 +309,33 @@ bool CollectAssistLeaderGoals(const PHOrbSnapshot &state, uint32_t key1, uint32_
     structural.colorComboColors = 31;
     for (auto &colors : structural.rainbowOwnerColors) colors = 31;
     AssistLeaderReader scan{tables,structural,state.automation.skillUses};
+    scan.scalingSupported=attackCodeKnown;
     uint32_t skills[2]{}, ids[2]{}; uintptr_t parameters[2]{};
     unsigned index = 0;
     for (unsigned slot : {0u,5u}) {
+        // Four-player slot six is an inactive extra skill, not a helper.
+        if (slot==5 && state.multiplayer.kind==PHOrbMultiplayerFour) {
+            if (!PHOrbLeaderContextReady(&state) || !state.leaderContext.extraHelper) return false;
+            continue;
+        }
         const auto &m = state.automation.members[slot];
         const uintptr_t address = state.identity.impl + PHBattleMemberOffset + slot * PHBattleMemberStride;
         uint32_t id = 0, skill = 0; uintptr_t parameter = 0, actual = 0; uint8_t active = 0;
         if (!m.active || m.bound || m.temporaryTurns || !PHReadU8(address,&active) || active != 1 ||
             !PHReadU32(address + PHBattleCatalogIDOffset,&id) || !ObservationCard(tables,id,parameter) ||
             !PHReadPointer(address + PHBattleCardParamOffset,&actual) || actual != parameter ||
-            !PHReadU32(parameter + PHOrbLeaderSkillOffset,&skill) || !scan.skill(skill)) return false;
+            !PHReadU32(parameter + PHOrbLeaderSkillOffset,&skill)) return false;
+        scan.scaleKinds=0;
+        if (!scan.skill(skill)) return false;
         skills[index] = skill; ids[index] = id; parameters[index++] = parameter;
     }
     if (!CollectComboBonus(state,key1,key2,providers,scan.requiredProviders,profiles,profilesKnown)) return false;
     AssistLeaderReader reader{tables,providers,state.automation.skillUses};
-    for (uint32_t skill : skills) if (!reader.skill(skill)) return false;
+    reader.scalingSupported=scan.scalingSupported;
+    for (unsigned i=0;i<index;++i) {
+        reader.scaleKinds=0;
+        if (!reader.skill(skills[i])) return false;
+    }
     if (reader.signature != scan.signature) return false;
     if (!reader.complete && !reader.goals.count && !reader.minimumTotalCombo && !reader.minimumSkillUses && !reader.overflow &&
         !reader.shieldUnavailable && !reader.attackUnavailable) return false;
@@ -294,6 +347,10 @@ bool CollectAssistLeaderGoals(const PHOrbSnapshot &state, uint32_t key1, uint32_
     if (reader.minimumSkillUses) reader.mix(state.automation.skillUses);
     for (unsigned i = 0; i < 2; ++i) { reader.mix(ids[i]); reader.mix(parameters[i]); }
     out.leaderGoals = reader.goals; out.leaderSignature = reader.signature;
+    if (reader.complete && reader.scalesKnown) {
+        out.leaderAttackScaleCount=uint8_t(reader.scaleCount);
+        std::memcpy(out.leaderAttackScales,reader.scales,sizeof(reader.scales));
+    }
     out.leaderShieldGoals = reader.shieldGoals;
     out.leaderAttackGoals = reader.attackGoals;
     out.leaderAttackMinimumCombo = uint8_t(reader.attackMinimumCombo);
