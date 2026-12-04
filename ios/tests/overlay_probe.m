@@ -2223,6 +2223,10 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
             [loadingWindow layoutIfNeeded];
             UIView *loadingCover = PHProbeFind(loadingWindow, @"padcheaper.formationLoading");
             UIButton *loadingClose = (UIButton *)PHProbeFind(loadingWindow, @"padcheaper.formationLoadingClose");
+            UILabel *loadingTitle = (UILabel *)PHProbeFind(loadingWindow, @"padcheaper.formationLoadingTitle");
+            PHProbeCheck(loadingTitle && [loadingTitle.text isEqual:@"隊伍編輯器"] &&
+                [loadingTitle sizeThatFits:CGSizeMake(CGFLOAT_MAX, CGFLOAT_MAX)].width <= CGRectGetWidth(loadingTitle.bounds) + 1e-6,
+                @"The native loading column displays its full title without truncation");
             CGPoint closePoint = [loadingClose convertPoint:CGPointMake(CGRectGetMidX(loadingClose.bounds), CGRectGetMidY(loadingClose.bounds)) toView:loadingWindow];
             UIView *closeHit = [loadingWindow hitTest:closePoint withEvent:nil];
             PHProbeCheck(loadingCover && !loadingCover.hidden && !closingWeb.userInteractionEnabled &&

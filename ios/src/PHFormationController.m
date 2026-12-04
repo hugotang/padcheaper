@@ -62,6 +62,7 @@ static BOOL PHFormationGuidesValid(id value) {
     self.loadingSpinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
     self.loadingSpinner.color = PHUIColorMint();
     UILabel *title = [UILabel new]; title.text = @"隊伍編輯器";
+    title.accessibilityIdentifier = @"padcheaper.formationLoadingTitle";
     title.textColor = [UIColor colorWithWhite:0.96 alpha:1];
     title.font = [UIFont systemFontOfSize:22 weight:UIFontWeightSemibold];
     title.textAlignment = NSTextAlignmentCenter;
@@ -84,6 +85,10 @@ static BOOL PHFormationGuidesValid(id value) {
     [self.loadingView addSubview:content];
     NSLayoutConstraint *retryHeight = [self.loadingRetry.heightAnchor constraintGreaterThanOrEqualToConstant:44];
     retryHeight.priority = 999; // UIStackView gives a hidden retry button zero height.
+    // A multiline status has no useful intrinsic width. Prefer a readable
+    // column while allowing the safe-area margins to shrink it on phones.
+    NSLayoutConstraint *preferredWidth = [content.widthAnchor constraintEqualToConstant:360];
+    preferredWidth.priority = UILayoutPriorityDefaultHigh;
     [NSLayoutConstraint activateConstraints:@[
         [self.loadingView.topAnchor constraintEqualToAnchor:self.view.topAnchor],
         [self.loadingView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
@@ -94,7 +99,7 @@ static BOOL PHFormationGuidesValid(id value) {
         [content.leadingAnchor constraintGreaterThanOrEqualToAnchor:self.view.safeAreaLayoutGuide.leadingAnchor constant:24],
         [content.trailingAnchor constraintLessThanOrEqualToAnchor:self.view.safeAreaLayoutGuide.trailingAnchor constant:-24],
         [content.widthAnchor constraintLessThanOrEqualToConstant:360],
-        retryHeight, [close.heightAnchor constraintGreaterThanOrEqualToConstant:44]
+        preferredWidth, retryHeight, [close.heightAnchor constraintGreaterThanOrEqualToConstant:44]
     ]];
 }
 - (void)loadEditor {
