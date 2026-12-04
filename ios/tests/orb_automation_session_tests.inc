@@ -2,7 +2,8 @@ static bool UntilPhase(PHOrbSession *session, FakeOrbEngine *engine, NSString *p
     for (unsigned i = 0; i < frames; ++i) {
         Tick(session, engine, Frame());
         if ([[session snapshot][@"phase"] isEqual:phase]) return true;
-        if (![[session snapshot][@"automatic"] boolValue]) return false;
+        NSDictionary *state=session.snapshot;
+        if (![state[@"automatic"] boolValue] && ![state[@"once"] boolValue] && ![state[@"busy"] boolValue]) return false;
     }
     return false;
 }

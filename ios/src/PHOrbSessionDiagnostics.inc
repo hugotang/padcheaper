@@ -32,7 +32,7 @@
     if (![@[@"planning-blocked", @"assist-unavailable", @"enemy-counter-unavailable", @"window-closed",
         @"unmatchable-recovery-unavailable", @"unmatchable-recovery-bonus-unsupported", @"total-combo-unavailable",
         @"insufficient-orbs", @"incompatible-goals", @"goals-unmet", @"unsafe", @"no-route", @"invalid", @"failed",
-        @"replay-failed"] containsObject:_searchTrace[@"status"]]) return;
+        @"replay-failed", @"team-evidence-unavailable"] containsObject:_searchTrace[@"status"]]) return;
     // Diagnostic evidence only. Later successful searches and config reloads
     // must not erase the most recent failed attempt in this session.
     _lastFailedSearch = _searchTrace;
@@ -163,7 +163,7 @@
             @"spinnerCountdown":@(_preview.spinnerCountdown),
             @"executionLimitMS":@(_fixedGestureMS ? std::min(_fixedGestureMS,unsigned(RouteExecutionLimit(_preview,_route) * 1000)) : unsigned(RouteExecutionLimit(_preview,_route) * 1000))},
         @"search":@{@"quality":_searchTrace[@"quality"] ?: _quality, @"elapsedMS":@(_route.elapsedMS), @"budgetMS":@(_solveOptions.milliseconds),
-            @"onceFollowsTemplate":@(_fixedOnceActive), @"fixedStage":_fixedOnceActive ? _fixedStage[@"id"] : @"",
+            @"onceFollowsTemplate":@(_fixedOnceActive), @"onceSmartPlanning":@(_smartOnceActive), @"fixedStage":_fixedOnceActive ? _fixedStage[@"id"] : @"",
             @"totalCombo":_searchTrace[@"totalCombo"] ?: @{},
             @"turnObjectives":_searchTrace[@"turnObjectives"] ?: @{},
             @"attackPreference":_searchTrace[@"attackPreference"] ?: @{},
@@ -260,8 +260,12 @@
     const bool multiplayerOnceReady = liveReadable && previewReady && leaderReady && timeReady;
     const bool busy = _auto.active() || _oneShot || [self executing];
     const bool battleEnded = PHOrbBattleEnded(&_live);
+    // Idle reads stay lightweight. Only a fresh queueOnce read grants the
+    // team evidence; a known unsupported mode can already disable the button.
+    const bool smartModeUnsupported = [_profileLibrary[@"onceSmartPlanning"] boolValue] &&
+        _live.present && (multiplayer || _live.identity.sourceMode != 0);
     const bool canOnce = _frame.ready && _frame.enabled && !battleEnded && (!multiplayer || multiplayerOnceReady) &&
-        !busy && !_inputFault && !_openingInFlight;
+        !smartModeUnsupported && !busy && !_inputFault && !_openingInFlight;
     const auto &multi = _live.multiplayer;
     NSMutableArray *onceBlockers = [NSMutableArray array];
     if (!_frame.ready) [onceBlockers addObject:@"frame-not-ready"];
@@ -270,6 +274,7 @@
     if (busy) [onceBlockers addObject:@"busy"];
     if (_inputFault) [onceBlockers addObject:@"input-fault"];
     if (_openingInFlight) [onceBlockers addObject:@"opening-in-flight"];
+    if (smartModeUnsupported) [onceBlockers addObject:@"smart-once-requires-solo"];
     if (multiplayer) {
         if (!liveReadable) [onceBlockers addObject:@"live-unreadable"];
         if (!previewReady) [onceBlockers addObject:@"board-not-ready"];
@@ -284,7 +289,8 @@
     NSDictionary *observation = BattleObservationTrace(_observationState, observationCurrent, observationAge, _observationDurationMS,
         _enemyActionObservation);
     NSDictionary *onceReadiness = @{@"canOnce":@(canOnce), @"blockers":onceBlockers,
-        @"source":[_profileLibrary[@"onceFollowsTemplate"] boolValue] ? @"fixed-step" : @"panel", @"capturedFixedStep":_fixedOnceStep[@"id"] ?: @"",
+        @"source":[_profileLibrary[@"onceFollowsTemplate"] boolValue] ? @"fixed-step" :
+            [_profileLibrary[@"onceSmartPlanning"] boolValue] ? @"smart" : @"panel", @"capturedFixedStep":_fixedOnceStep[@"id"] ?: @"",
         @"frameReady":@(_frame.ready), @"frameEnabled":@(_frame.enabled), @"monitoring":@(_monitoring),
         @"readinessMonitoring":@(_readinessMonitoring),
         @"readSucceeded":@(_hasLive), @"liveReadable":@(liveReadable), @"present":@(_live.present),
@@ -331,6 +337,7 @@
             @"正在放開珠子，等待遊戲確認" : @"本次轉珠執行中，可按停止";
         else if (!_frame.ready) multiplayerMessage = @"遊戲校驗或前景尚未就緒";
         else if (!_frame.enabled) multiplayerMessage = @"轉珠功能未啟用，請檢查設定";
+        else if (smartModeUnsupported) multiplayerMessage = @"智慧攻守僅支援一般單人；多人或續玩請改用嚴格設定";
         else if (!liveReadable || !multi.known) multiplayerMessage = @"多人資料未確認，暫不能轉一次";
         else if (_openingInFlight) multiplayerMessage = @"等待已啟動的技能結束";
         else if (!PHOrbCanPreview(&_live)) multiplayerMessage = MultiplayerWaitMessage(_live);

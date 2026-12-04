@@ -1160,11 +1160,25 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
                 @"Absent or multiplayer diagnostics remove prior L/charge text");
             UISwitch *globalStart = (UISwitch *)PHProbeFind(orbWindow, @"padcheaper.orbsEightAutoStart");
             UISegmentedControl *onceSource = (UISegmentedControl *)PHProbeFind(orbWindow, @"padcheaper.orbsOnceSource");
-            PHProbeCheck(onceSource.enabled && onceSource.selectedSegmentIndex == 0 && onceSource.numberOfSegments == 2,
+            PHProbeCheck(onceSource.enabled && onceSource.selectedSegmentIndex == 0 && onceSource.numberOfSegments == 3,
                 @"The manual source selector defaults to panel goals");
             onceSource.selectedSegmentIndex = 1; [onceSource sendActionsForControlEvents:UIControlEventValueChanged];
-            PHProbeCheck([orbAction isEqual:@"orbsOnceFollowsTemplate"] && onceSource.selectedSegmentIndex == 0,
-                @"A template selection not acknowledged by storage returns to panel goals");
+            PHProbeCheck([orbAction isEqual:@"orbsOnceMode"] && [orbValue isEqual:@"smart"] && onceSource.selectedSegmentIndex == 0,
+                @"A smart selection not acknowledged by storage returns to strict panel goals");
+            onceSource.selectedSegmentIndex = 2; [onceSource sendActionsForControlEvents:UIControlEventValueChanged];
+            PHProbeCheck([orbAction isEqual:@"orbsOnceMode"] && [orbValue isEqual:@"template"] && onceSource.selectedSegmentIndex == 0,
+                @"The template segment keeps its own action value and storage acknowledgement");
+            NSDictionary *savedOnceProfiles=ruleFailure[@"profiles"];
+            NSMutableDictionary *onceProfiles=[(savedOnceProfiles ?: @{@"schema":@1,@"selected":@"",@"autoSelect":@NO,@"profiles":@[]}) mutableCopy];
+            for (NSInteger mode=0;mode<3;++mode) {
+                onceProfiles[@"onceSmartPlanning"]=@(mode==1); onceProfiles[@"onceFollowsTemplate"]=@(mode==2);
+                ruleFailure[@"profiles"]=[onceProfiles copy]; [orbController refresh];
+                PHProbeCheck(onceSource.selectedSegmentIndex==mode,
+                    @"Persisted strict, smart and template sources restore their own segment");
+            }
+            if (savedOnceProfiles) ruleFailure[@"profiles"]=savedOnceProfiles;
+            else [ruleFailure removeObjectForKey:@"profiles"];
+            [orbController refresh];
             BOOL originalStart = globalStart.on;
             globalStart.on = !originalStart; [globalStart sendActionsForControlEvents:UIControlEventValueChanged];
             PHProbeCheck([orbAction isEqual:@"orbsEightAutoStart"] && globalStart.on == originalStart &&

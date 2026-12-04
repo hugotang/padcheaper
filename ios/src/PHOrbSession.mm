@@ -544,7 +544,7 @@ struct EightPreparationState {
     double _now, _lastRead, _requestedAt, _stableAt, _previewAt, _startedAt, _stepAt, _sentAt, _frameAt, _executionElapsed;
     double _skillWindowWaitAt;
     bool _hasLive, _hasStable, _readQueued, _staged, _releaseStaged, _releaseComplete;
-    bool _inputFault, _awaitingStart, _startSent, _monitoring, _readinessMonitoring, _oneShot, _oneShotBound;
+    bool _inputFault, _awaitingStart, _startSent, _monitoring, _readinessMonitoring, _oneShot, _oneShotBound, _smartOnceActive;
     PHOrbSnapshot _oneShotOrigin;
     PHOrbAutoRunState _auto;
     PHOrbSnapshot _skillBefore;
@@ -761,16 +761,27 @@ struct EightPreparationState {
     // An ineligible multiplayer tap must never wait for another player's turn.
     PHOrbSnapshot current{}; NSString *reason = nil;
     const BOOL follows = [_profileLibrary[@"onceFollowsTemplate"] boolValue];
-    const BOOL read = follows ? [_engine readAutomation:&current frame:_frame reason:&reason] : [_engine read:&current frame:_frame reason:&reason];
+    const BOOL smart = [_profileLibrary[@"onceSmartPlanning"] boolValue];
+    const BOOL read = (follows || smart) ? [_engine readAutomation:&current frame:_frame reason:&reason] : [_engine read:&current frame:_frame reason:&reason];
     _hasLive = read; _live = current;
     _liveReadReason = [reason copy] ?: @""; _lastReadUptime = NSProcessInfo.processInfo.systemUptime;
     if (!read || !current.valid || !current.present || current.multiplayerDisabled) {
         [self queueStop:reason ?: @"目前盤面無法確認，未排入轉一次"]; return;
     }
     const bool multiplayer = !PHBattleIsSinglePlayer(current.identity.entryMode, current.identity.multiplayer);
+    if (smart && (multiplayer || current.multiplayer.kind != PHOrbMultiplayerNone || current.identity.sourceMode != 0)) {
+        [self queueStop:@"智慧攻守僅支援一般單人；多人或續玩請改用嚴格設定"]; return;
+    }
+    // Skill seals/limits can close the skill window while ordinary dragging
+    // remains legal. Smart once uses no skills and needs the board window.
+    if (smart && (!PHOrbCanPreview(&current) || !current.automation.valid || current.automation.busy ||
+        !current.automation.hpKnown || !current.automation.statusKnown || !current.automation.hp ||
+        current.automation.hp > current.automation.maximumHP)) {
+        [self queueStop:@"智慧攻守：目前隊伍、HP 或操作窗口未能確認，未開始轉珠"]; return;
+    }
     if (follows) {
         if (multiplayer || current.multiplayer.kind != PHOrbMultiplayerNone || current.identity.sourceMode != 0 || !_fixedOnceStep) {
-            [self queueStop:@"跟隨模板：沒有本場單人固定攻略已確認的待轉步驟。可切換至「目前盤面設定」。"]; return;
+            [self queueStop:@"跟隨模板：沒有本場單人固定攻略已確認的待轉步驟。可切換至「嚴格設定」。"]; return;
         }
         _fixedOnceActive = true;
         if (![self checkFixedOnce:&current beforeTouch:YES]) return;
@@ -788,10 +799,23 @@ struct EightPreparationState {
         if (![plan[@"available"] boolValue]) { [self queueStop:plan[@"message"]]; return; }
     }
     [self queueRead];
-    _oneShot = _oneShotBound = true; _oneShotOrigin = current; _fixedOnceActive = follows;
+    _oneShot = _oneShotBound = true; _oneShotOrigin = current; _fixedOnceActive = follows; _smartOnceActive = smart;
     [_engine armMultiplayerOnce:multiplayer];
     _message = multiplayer ? [NSString stringWithFormat:@"%@：只執行本機這一盤，求路完成後轉一次", MultiplayerModeName(current.multiplayer.kind)] :
-        follows ? [NSString stringWithFormat:@"跟隨模板：B%lu · %@，只轉這一盤",(unsigned long)_fixedWave+1,_fixedStage[@"id"]] : @"轉一次：等待盤面穩定，求路成功後執行";
+        follows ? [NSString stringWithFormat:@"跟隨模板：B%lu · %@，只轉這一盤",(unsigned long)_fixedWave+1,_fixedStage[@"id"]] :
+        smart ? @"智慧攻守：依當回合隊伍規劃，只轉這一盤" : @"轉一次：等待盤面穩定，求路成功後執行";
+}
+- (BOOL)validateSmartOnce:(const PHOrbSnapshot *)state beforeTouch:(BOOL)beforeTouch {
+    if (!_smartOnceActive) return YES;
+    if (!_oneShot || !_oneShotBound || !PHBattleIsSinglePlayer(state->identity.entryMode,state->identity.multiplayer) ||
+        state->multiplayer.kind != PHOrbMultiplayerNone || state->identity.sourceMode ||
+        !PHOrbSameTurn(&_oneShotOrigin,state) || !state->automation.valid || state->automation.busy || state->boardTransition ||
+        !PHOrbSameLeaders(&_oneShotOrigin,state) || !PHOrbSameSkillState(&_oneShotOrigin.automation,&state->automation) ||
+        !PHOrbSamePlayerState(&_oneShotOrigin,state) ||
+        (beforeTouch && (!PHOrbCanPreview(state) || !PHOrbSameAutomation(&_oneShotOrigin,state)))) {
+        [self queueStop:@"智慧攻守：回合、隊伍、HP 或技能狀態已改變，請重新按轉一次"]; return NO;
+    }
+    return YES;
 }
 - (void)queueExecute:(NSUInteger)generation {
     if (_phase != PHOrbSessionPhase::Preview || generation != _generation || !_frame.enabled || _inputFault || !_route.goalsMet || !_route.hazardsSafe) return;
@@ -816,6 +840,7 @@ struct EightPreparationState {
         _oneShot && _oneShotBound && PHOrbSameTurn(&_oneShotOrigin,&_live),_auto.active()) isEqual:@"eligible"]) {
         [self queueStop:@"撈珠的模式、操作窗口或剩餘時間已改變，請重新讀盤"]; return;
     }
+    if (_smartOnceActive && (![self validateSmartOnce:&_live beforeTouch:YES] || ![self validateAssistRecovery:&_live])) return;
     if (![self hasThornBudget:&_live]) {
         [self queueStop:@"荊棘路徑的 HP 或待結算傷害已改變，請重新求路"]; return;
     }
@@ -848,7 +873,8 @@ struct EightPreparationState {
 - (BOOL)tryNextTeamTurnPlan:(NSString *)status goals:(NSArray *)goals {
     NSString *tier = _goalPlan[@"teamTurnTier"];
     const auto &leader = _preview.assistRecovery;
-    if (!_auto.active() || _auto.eight() || _fixedOnceActive || _activeProfile[@"fixedPlan"] || _activeProfile[@"activity"] ||
+    if ((!_auto.active() && !_smartOnceActive) || _auto.eight() || _fixedOnceActive ||
+        (!_smartOnceActive && (_activeProfile[@"fixedPlan"] || _activeProfile[@"activity"])) ||
         ![_goalPlan[@"teamTurnLeaderRequired"] boolValue] || [tier isEqual:@"shield"] ||
         !PHOrbCanPreview(&_live) || !PHOrbSameAutomation(&_preview,&_live)) return NO;
     const BOOL shield = leader.leaderShieldKnown && !leader.leaderShieldUnavailable;
@@ -872,16 +898,17 @@ struct EightPreparationState {
     return YES;
 }
 - (void)beginSolveWithTeamFallback:(NSDictionary *)failedAttack {
-    if (_auto.active()) [self cancelWorker]; // Each automatic route has its own UI/worker generation.
+    if (_auto.active() || _smartOnceActive) [self cancelWorker]; // Each retry has its own UI/worker generation.
     // Progress belongs to the candidate below, not the previously executed
     // route. Clear it even when planning or the new search fails.
     [self clearRoute];
     _readQueued = false; _preview = _live;
+    if (_smartOnceActive && ![self validateSmartOnce:&_preview beforeTouch:YES]) return;
     if (_fixedOnceActive && ![self checkFixedOnce:&_preview beforeTouch:YES]) return;
     const bool fixedBoard = _fixedOnceActive || (_auto.active() && _activeProfile[@"fixedPlan"]);
-    const bool assistForBoard = fixedBoard ? [_fixedStage[@"board"][@"assistRecoveryL"] boolValue] : _assistRecoveryL;
-    const bool healingForBoard = (_auto.active() || _fixedOnceActive) && !_auto.eight() &&
-        !_activeProfile[@"activity"] && _preview.multiplayer.kind==PHOrbMultiplayerNone &&
+    const bool assistForBoard = !_smartOnceActive && (fixedBoard ? [_fixedStage[@"board"][@"assistRecoveryL"] boolValue] : _assistRecoveryL);
+    const bool healingForBoard = (_auto.active() || _fixedOnceActive || _smartOnceActive) && !_auto.eight() &&
+        (_smartOnceActive || !_activeProfile[@"activity"]) && _preview.multiplayer.kind==PHOrbMultiplayerNone &&
         PHBattleIsSinglePlayer(_preview.identity.entryMode,_preview.identity.multiplayer);
     _preview.assistRecovery = {};
     _preview.enemyTurn = {};
@@ -920,7 +947,7 @@ struct EightPreparationState {
             @"statusKnown":@(_preview.automation.valid && _preview.automation.statusKnown),
             @"effects":_preview.automation.valid && _preview.automation.statusKnown ? @(_preview.automation.playerEffects) : NSNull.null,
             @"postPlayerHPKnown":@NO, @"survivalKnown":@NO},
-        @"fixedPlan":fixedBoard ? [self fixedProgressTrace] : @{}, @"onceFollowsTemplate":@(_fixedOnceActive),
+        @"fixedPlan":fixedBoard ? [self fixedProgressTrace] : @{}, @"onceFollowsTemplate":@(_fixedOnceActive), @"onceSmartPlanning":@(_smartOnceActive),
         @"thornComboPriority":@(options.thornComboPriority),
         @"allowThornsWithHeartMatch":@(options.allowThornsWithHeartMatch), @"allowThornFishing":@(options.allowThornFishing), @"thorns":ThornBudgetTrace(options),
         @"allowPoisonWithHeartFour":@(options.allowPoisonWithHeartFour), @"diagonal":@(options.diagonal),
@@ -940,9 +967,15 @@ struct EightPreparationState {
             [self recordPlanningStatus:@"assist-unavailable" reason:_message]; return;
         }
     } else if (healingForBoard) {
-        // An optional estimate cannot turn a formerly available plan into a
-        // stop. Once selected, however, its sources and HP are revalidated.
-        [self readAssistRecovery:&_preview reason:nil];
+        // Auto's optional estimate keeps its old fallback. Explicit smart
+        // once requires live team evidence instead of silently acting strict.
+        const BOOL captured = [self readAssistRecovery:&_preview reason:nil];
+        if (_smartOnceActive && (!captured || !_preview.assistRecovery.leaderSignature)) {
+            NSMutableDictionary *plan = [_goalPlan mutableCopy]; plan[@"available"] = @NO;
+            plan[@"message"] = @"智慧攻守：隊長、有效覺醒或回血來源無法確認"; _goalPlan = [plan copy];
+            [self recordPlanningStatus:@"team-evidence-unavailable" reason:@"智慧攻守：隊長、有效覺醒或回血來源無法確認"];
+            [self queueStop:@"智慧攻守：隊長、有效覺醒或回血來源無法確認，未轉珠"]; return;
+        }
     }
     if (fixedBoard) {
         if (![self prepareUnmatchableRecovery:&_preview]) {
@@ -981,7 +1014,7 @@ struct EightPreparationState {
             } else if (failedAttack[@"threat"]) plan[@"teamTurnThreat"]=failedAttack[@"threat"];
             _goalPlan = [plan copy];
         }
-        if (_preview.board.unmatchableColors &&
+        if (!_smartOnceActive && _preview.board.unmatchableColors &&
             ![self prepareGeneralUnmatchableRecovery:&_preview required:_unmatchableRecoveryRequired] && _unmatchableRecoveryRequired) {
             NSMutableDictionary *plan=[_goalPlan mutableCopy]; plan[@"available"]=@NO; plan[@"message"]=_message;
             _goalPlan=[plan copy];
@@ -1008,7 +1041,7 @@ struct EightPreparationState {
     if ((_auto.active() || _fixedOnceActive) && !_auto.eight() && assistForBoard && !_activeProfile[@"activity"])
         _goalPlan = PHOrbPlanForAssistRecoveryTurn(_goalPlan,&_preview);
     if (!fixedBoard && !_auto.eight())
-        _goalPlan = PHOrbPlanWithRecovery(_goalPlan, _recovery, &_preview, _auto.active());
+        _goalPlan = PHOrbPlanWithRecovery(_goalPlan, _recovery, &_preview, _auto.active() || _smartOnceActive);
     if (!_auto.eight() && _preview.multiplayer.kind == PHOrbMultiplayerEight) {
         // A manual one-shot retains the user's goals and never spends skills.
         // Match 8P Auto's conservative first-removal accounting.
@@ -1045,7 +1078,7 @@ struct EightPreparationState {
         }
     }
     if (totalCombo && !_fixedOnceActive && [_goalPlan[@"available"] boolValue]) {
-        const bool supported = !_auto.eight() && !_activeProfile[@"activity"] && !_activeProfile[@"fixedPlan"] &&
+        const bool supported = !_auto.eight() && (_smartOnceActive || (!_activeProfile[@"activity"] && !_activeProfile[@"fixedPlan"])) &&
             _preview.multiplayer.kind == PHOrbMultiplayerNone && _preview.identity.sourceMode == 0 &&
             PHBattleIsSinglePlayer(_preview.identity.entryMode,_preview.identity.multiplayer);
         if (supported && !_preview.enemyCombo.valid && ![self captureEnemyCombo:&_preview]) {
@@ -1094,7 +1127,7 @@ struct EightPreparationState {
         options.healing={[_goalPlan[@"healingNormalRCV"] doubleValue],[_goalPlan[@"healingFourRCV"] doubleValue],
             [_goalPlan[@"healingTarget"] unsignedIntValue]};
     // A blocked recipe still needs its leader evidence to try the attack-only route.
-    else if (!assistForBoard && ![_goalPlan[@"teamTurnActive"] boolValue] &&
+    else if (!_smartOnceActive && !assistForBoard && ![_goalPlan[@"teamTurnActive"] boolValue] &&
         ![_goalPlan[@"teamTurnLeaderRequired"] boolValue]) _preview.assistRecovery={};
     if ([_goalMode isEqual:@"manual"] && _preview.automation.valid &&
         (_preview.automation.members[0].temporaryTurns || _preview.automation.members[5].temporaryTurns)) {
@@ -1931,7 +1964,7 @@ struct EightPreparationState {
     if (_inputFault || ![self executing]) return;
     NSString *reason = nil;
     PHOrbSnapshot current{};
-    BOOL read = (_auto.active() || _fixedOnceActive || _minimumTotalCombo || _openingInFlight || _openingPuzzlePending ||
+    BOOL read = (_auto.active() || _fixedOnceActive || _smartOnceActive || _minimumTotalCombo || _openingInFlight || _openingPuzzlePending ||
         (_historyBound && AcceptedSkillTiming(_historyRules))) ?
         [_engine readAutomation:&current frame:frame reason:&reason] : [_engine read:&current frame:frame reason:&reason];
     if (read && PHOrbBattleEnded(&current)) {
@@ -1958,6 +1991,9 @@ struct EightPreparationState {
         return;
     }
     _live = current; _hasLive = true;
+    if (_smartOnceActive && (_phase == PHOrbSessionPhase::Arming || _phase == PHOrbSessionPhase::Running ||
+        (_phase == PHOrbSessionPhase::Releasing && _releaseComplete)) &&
+        ![self validateSmartOnce:&current beforeTouch:_phase == PHOrbSessionPhase::Arming] && _phase != PHOrbSessionPhase::Releasing) return;
     if (_fixedOnceActive && (_phase != PHOrbSessionPhase::Releasing || _releaseComplete) &&
         ![self checkFixedOnce:&current beforeTouch:_phase == PHOrbSessionPhase::Arming] && _phase != PHOrbSessionPhase::Releasing) return;
     if (_auto.active()) {
@@ -1969,8 +2005,9 @@ struct EightPreparationState {
         // Fall through to the existing owned-orb release path when needed.
     }
     if (!_auto.eight() && ((_phase == PHOrbSessionPhase::Arming) || (_phase == PHOrbSessionPhase::Running)) &&
-        ((_auto.active() && (![self validateAssistRecovery:&current] || ![self validateUnmatchableRecovery:&current])) ||
-         ((_auto.active() || _minimumTotalCombo) && ![self validateEnemyCombo:&current]))) {
+        (((_auto.active() || _smartOnceActive) && ![self validateAssistRecovery:&current]) ||
+         (_auto.active() && ![self validateUnmatchableRecovery:&current]) ||
+         ((_auto.active() || _smartOnceActive || _minimumTotalCombo) && ![self validateEnemyCombo:&current]))) {
         // A failure revokes holds, while retaining the existing owned release.
         if (_phase != PHOrbSessionPhase::Releasing) return;
     }
@@ -2187,7 +2224,7 @@ struct EightPreparationState {
         _eightSkillPending && _eightSkillStarted && (!_eightSkillAcknowledged || !_eightSkillSettled) &&
         [_engine respondsToSelector:@selector(readEightProgress:expected:frame:reason:)];
     BOOL read = eightProgress ? [_engine readEightProgress:&current expected:&_eightHistory frame:frame reason:&reason] :
-        (_auto.active() || _fixedOnceActive || (_minimumTotalCombo && (active || _readQueued || _oneShot ||
+        (_auto.active() || _fixedOnceActive || _smartOnceActive || (_minimumTotalCombo && (active || _readQueued || _oneShot ||
             _phase == PHOrbSessionPhase::Solving || _phase == PHOrbSessionPhase::Preview)) ||
         _openingInFlight || _openingPuzzlePending || _stageResumeProfile ||
         (_historyBound && AcceptedSkillTiming(_historyRules))) ?
@@ -2227,6 +2264,7 @@ struct EightPreparationState {
             if (![self checkFixedOnce:&current beforeTouch:YES]) return;
             _live = current;
         }
+        if (_smartOnceActive && !active && ![self validateSmartOnce:&current beforeTouch:YES]) return;
     }
     if (!_auto.active()) [self observeRuleHistory:&current read:read];
     if (!_auto.active() && _openingInFlight && _openingStarted && read && current.valid && current.automation.valid && !current.multiplayerDisabled &&
@@ -2264,7 +2302,7 @@ struct EightPreparationState {
                 [self openSpinnerCell:-1];
                 _phase = _releaseComplete ? PHOrbSessionPhase::Complete : PHOrbSessionPhase::Stopped;
                 if (_releaseComplete) {
-                    _oneShot = _oneShotBound = _fixedOnceActive = false;
+                    _oneShot = _oneShotBound = _fixedOnceActive = _smartOnceActive = false;
                     ++_completed; _message = current.multiplayer.kind != PHOrbMultiplayerNone ?
                         @"本次路徑已執行並放開；下一盤可操作時可再按轉一次" :
                         @"本次路徑已執行並放開；下一回合請重新讀盤";
@@ -2386,7 +2424,10 @@ struct EightPreparationState {
             ((_phase == PHOrbSessionPhase::Preview) && time - _previewAt > PreviewLifetime)) {
             [self queueStop:(!read || !PHOrbCanPreview(&current)) ? (reason ?: @"盤面已無法讀取，請重新讀盤") :
                 @"盤面、回合或預覽有效期已改變，請重新讀盤"];
-        } else if (!_auto.active() && _minimumTotalCombo && _preview.enemyCombo.valid &&
+        } else if (_smartOnceActive && (_now < _assistCheckedAt || _now - _assistCheckedAt >= 0.25) &&
+            ![self validateAssistRecovery:&current]) {
+            return;
+        } else if (!_auto.active() && (_minimumTotalCombo || _smartOnceActive) && _preview.enemyCombo.valid &&
             (_now < _enemyComboCheckedAt || _now - _enemyComboCheckedAt >= 0.25) && ![self validateEnemyCombo:&current]) {
             return;
         }

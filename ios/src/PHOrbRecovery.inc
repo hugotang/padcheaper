@@ -15,7 +15,7 @@ BOOL PHOrbRecoveryValid(id settings) {
 NSString *PHOrbRecoveryDescription(NSDictionary *settings) {
     if (!PHOrbRecoveryValid(settings)) return @"低血心珠設定無效";
     if (![settings[@"hpAtMost"] unsignedIntegerValue]) return @"低血心珠：已關閉";
-    return [NSString stringWithFormat:@"連續模式 HP ≤ %@%%：心珠%@ × %@ 組", settings[@"hpAtMost"],
+    return [NSString stringWithFormat:@"連續／智慧轉一次 HP ≤ %@%%：心珠%@ × %@ 組", settings[@"hpAtMost"],
         [settings[@"shape"] isEqual:@"four"] ? @"四顆直線" : @"至少三連", settings[@"groups"]];
 }
 
@@ -40,7 +40,7 @@ NSDictionary *PHOrbPlanWithRecovery(NSDictionary *plan, NSDictionary *settings, 
     unsigned hpLimit = [settings[@"hpAtMost"] unsignedIntValue];
     if (!hpLimit) return [result copy];
     if (!automatic) {
-        result[@"recoveryMessage"] = @"低血心珠僅用於連續模式；本次手動求路未套用";
+        result[@"recoveryMessage"] = @"低血心珠用於連續模式與智慧轉一次；本次嚴格求路未套用";
         return [result copy];
     }
     if (!state || !state->present || !state->valid || !state->automation.valid || state->multiplayerDisabled ||

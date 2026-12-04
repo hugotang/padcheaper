@@ -1419,11 +1419,20 @@ static void PHHandleOverlayAction(NSString *action, id value) {
         NSMutableDictionary *stage=[next[@"stageProgression"] mutableCopy] ?: [NSMutableDictionary dictionary];
         stage[[action isEqual:@"orbsStageSellDrops"] ? @"sellDrops" : @"autoTeams"]=value ?: NSNull.null;
         next[@"stageProgression"] = stage;
-    } else if ([action isEqual:@"orbsOnceFollowsTemplate"]) {
+    } else if ([action isEqual:@"orbsOnceMode"] || [action isEqual:@"orbsOnceFollowsTemplate"]) {
         NSDictionary *state = [PHOrbTracker snapshot];
         if ([state[@"busy"] boolValue] || [state[@"inputFault"] boolValue]) return;
         NSMutableDictionary *library = [PHConfigurationOrbProfiles(next) mutableCopy];
-        library[@"onceFollowsTemplate"] = value ?: NSNull.null;
+        if ([action isEqual:@"orbsOnceMode"]) {
+            if (![value isKindOfClass:NSString.class] || ![@[@"strict",@"smart",@"template"] containsObject:value]) return;
+            library[@"onceFollowsTemplate"] = @([value isEqual:@"template"]);
+            library[@"onceSmartPlanning"] = @([value isEqual:@"smart"]);
+        } else {
+            library[@"onceFollowsTemplate"] = value ?: NSNull.null;
+            // Legacy callers can still select a fixed step without leaving
+            // two incompatible sources enabled in the saved library.
+            if ([value isEqual:@YES] && library[@"onceSmartPlanning"]) library[@"onceSmartPlanning"] = @NO;
+        }
         if (!PHOrbProfilesValid(library)) return;
         next[@"orbProfiles"] = library;
     } else if ([action isEqual:@"orbsEightAutoStart"]) {

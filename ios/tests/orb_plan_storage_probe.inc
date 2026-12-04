@@ -321,6 +321,8 @@ static void PHProbePlanStorage(UIWindow *overlay) {
     BOOL autoBlocked = autoMoved && [files createDirectoryAtPath:path withIntermediateDirectories:NO attributes:nil error:NULL];
     PHProbeCheck(autoBlocked, @"Countdown preference fixture blocks the canonical file");
     if (autoBlocked) {
+        action(@"orbsOnceMode", @"smart");
+        PHProbeCheck([snapshot()[@"config"] isEqual:beforeAuto], @"Failed smart one-shot save retains the complete old config");
         action(@"orbsOnceFollowsTemplate", @YES);
         PHProbeCheck([snapshot()[@"config"] isEqual:beforeAuto], @"Failed manual source save does not change settings or selection");
         action(@"orbsEightAutoStart", newAuto);
@@ -351,9 +353,19 @@ static void PHProbePlanStorage(UIWindow *overlay) {
         for (NSNumber *wanted in @[@YES,@NO]) {
             action(@"orbsOnceFollowsTemplate",wanted);
             expectedProfiles[@"onceFollowsTemplate"] = wanted;
+            if (wanted.boolValue && expectedProfiles[@"onceSmartPlanning"]) expectedProfiles[@"onceSmartPlanning"] = @NO;
             PHProbeCheck([PHProbeJSON(@"config.json") isEqual:expectedAuto] && [snapshot()[@"orbState"][@"profiles"] isEqual:expectedProfiles],
                 @"Saving the manual one-shot source changes only its global flag");
         }
+        for (NSString *mode in @[@"smart",@"template",@"strict"]) {
+            action(@"orbsOnceMode",mode);
+            expectedProfiles[@"onceFollowsTemplate"] = @([mode isEqual:@"template"]);
+            expectedProfiles[@"onceSmartPlanning"] = @([mode isEqual:@"smart"]);
+            PHProbeCheck([PHProbeJSON(@"config.json") isEqual:expectedAuto] && [snapshot()[@"orbState"][@"profiles"] isEqual:expectedProfiles],
+                @"Each one-shot mode is saved atomically without changing goals, selected strategy or formation");
+        }
+        action(@"orbsOnceMode",@"unknown");
+        PHProbeCheck([PHProbeJSON(@"config.json") isEqual:expectedAuto], @"Unknown one-shot mode cannot change config");
     } else if (autoMoved) [files moveItemAtPath:autoBackup toPath:path error:NULL];
     BOOL restored = [original writeToFile:path options:NSDataWritingAtomic error:NULL];
     NSDictionary *reloaded = snapshot();

@@ -79,7 +79,20 @@ static void BundledDataCompatibilityTests(void) {
 int main(void) {
     @autoreleasepool {
         NSMutableDictionary *preferences = [PHOrbDefaultProfiles() mutableCopy];
-        Check(PHOrbProfilesValid(preferences) && ![preferences[@"onceFollowsTemplate"] boolValue],"legacy one-shot defaults to panel goals");
+        Check(PHOrbProfilesValid(preferences) && ![preferences[@"onceFollowsTemplate"] boolValue] && ![preferences[@"onceSmartPlanning"] boolValue],
+            "legacy one-shot defaults to strict panel goals");
+        preferences[@"onceSmartPlanning"] = @YES;
+        Check(PHOrbProfilesValid(preferences),"smart one-shot accepts a real boolean");
+        preferences[@"onceFollowsTemplate"] = @YES;
+        Check(!PHOrbProfilesValid(preferences),"smart and fixed-template sources cannot both be selected");
+        preferences[@"onceFollowsTemplate"] = @NO;
+        preferences[@"onceSmartPlanning"] = @1;
+        Check(!PHOrbProfilesValid(preferences),"numeric one is not a smart preference");
+        preferences[@"onceSmartPlanning"] = @YES;
+        NSData *onceData = [NSJSONSerialization dataWithJSONObject:preferences options:0 error:NULL];
+        Check([[[NSJSONSerialization JSONObjectWithData:onceData options:0 error:NULL] objectForKey:@"onceSmartPlanning"] isEqual:@YES],
+            "smart one-shot choice survives JSON persistence");
+        preferences[@"onceSmartPlanning"] = @NO;
         preferences[@"onceFollowsTemplate"] = @YES;
         Check(PHOrbProfilesValid(preferences),"one-shot template selection accepts a real boolean");
         preferences[@"onceFollowsTemplate"] = @1;

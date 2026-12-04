@@ -536,7 +536,7 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     self.comboAbsorbDescription.accessibilityIdentifier = @"padcheaper.orbsComboAbsorbDescription";
     self.goalMode = [[UISegmentedControl alloc] initWithItems:@[@"高 Combo", @"指定形狀", @"隊長盤面"]];
     UILabel *onceTitle = [self label:15 weight:UIFontWeightMedium]; onceTitle.text = @"手動「轉一次」的目標";
-    self.onceSource = [[UISegmentedControl alloc] initWithItems:@[@"目前盤面設定", @"跟隨模板"]];
+    self.onceSource = [[UISegmentedControl alloc] initWithItems:@[@"嚴格設定", @"智慧攻守", @"跟隨模板"]];
     self.onceSource.accessibilityIdentifier = @"padcheaper.orbsOnceSource"; self.onceSource.accessibilityLabel = onceTitle.text;
     [self.onceSource addTarget:self action:@selector(changeOnceSource) forControlEvents:UIControlEventValueChanged];
     self.onceSourceNote = [self label:13 weight:UIFontWeightRegular];
@@ -680,10 +680,11 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     self.editProfiles.enabled = [state[@"canSetProfiles"] boolValue] && ![state[@"busy"] boolValue] && ![state[@"inputFault"] boolValue];
     NSDictionary *profiles = state[@"profiles"] ?: PHOrbDefaultProfiles();
     self.onceSource.enabled = self.editProfiles.enabled;
-    self.onceSource.selectedSegmentIndex = [profiles[@"onceFollowsTemplate"] boolValue] ? 1 : 0;
-    self.onceSourceNote.text = self.onceSource.selectedSegmentIndex ?
-        @"單人固定攻略停在求路時，只轉已確認步驟的這一盤。不開技、不續跑；無法確認步驟就不出手。" :
-        @"沿用上方高 Combo、指定形狀或隊長盤面，不帶入固定樓層步驟。";
+    self.onceSource.selectedSegmentIndex = [profiles[@"onceFollowsTemplate"] boolValue] ? 2 : [profiles[@"onceSmartPlanning"] boolValue] ? 1 : 0;
+    self.onceSourceNote.text = self.onceSource.selectedSegmentIndex == 2 ?
+        @"單人固定攻略停在求路時，只轉已確認步驟的這一盤。不開技、不續跑；無法確認步驟就不出手。" : self.onceSource.selectedSegmentIndex == 1 ?
+        @"僅一般單人：依目前隊長、HP 與有效覺醒規劃攻擊、減傷及回血；原目標做不到時可改求發動或最低盾。只轉一盤、不開技，不自動追加吸收或解除目標。多人請選嚴格設定。" :
+        @"照上方高 Combo、指定形狀或隊長盤面求路，保留必要目標；不自動改求攻守或帶入固定樓層步驟。";
     self.eightAutoStart.enabled = self.editProfiles.enabled;
     self.eightAutoStart.on = [profiles[@"eightAutoStart"] boolValue];
     self.autoStartNotice.text = state[@"autoStartMessage"] ?: @"";
@@ -1103,7 +1104,8 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
 - (void)changeOnceSource {
     if (!self.onceSource.enabled) { [self refresh]; return; }
     NSInteger wanted = self.onceSource.selectedSegmentIndex;
-    self.action(@"orbsOnceFollowsTemplate", wanted == 1 ? @YES : @NO); [self refresh];
+    if (wanted < 0 || wanted > 2) return;
+    self.action(@"orbsOnceMode", @[@"strict",@"smart",@"template"][wanted]); [self refresh];
     if (self.onceSource.selectedSegmentIndex != wanted) self.onceSourceNote.text = @"目標來源未確認儲存，仍使用原設定。";
 }
 - (void)changeEightAutoStart {

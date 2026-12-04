@@ -152,7 +152,7 @@
     [_engine armMultiplayerOnce:NO];
     [_engine armEightPlayerAuto:nullptr];
     [self openSpinnerCell:-1]; // A release is not a down step, so it still works.
-    _auto.stop(); _oneShot = _oneShotBound = _fixedOnceActive = false;
+    _auto.stop(); _oneShot = _oneShotBound = _fixedOnceActive = _smartOnceActive = false;
     _skillWindowWaitAt = 0;
     _readQueued = false; _hasStable = false;
     _message = reason ?: @"已停止";

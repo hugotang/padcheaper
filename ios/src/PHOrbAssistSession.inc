@@ -57,7 +57,8 @@
         trace[@"reason"] = reason ?: @"缺少可核對的原生資料";
         trace[@"failedRead"] = [self assistRecoveryFailedRead:state];
         _assistTrace = [trace copy];
-        [self queueStop:reason ?: @"武裝回復 L：缺少可核對的原生資料，已停止"]; return NO;
+        [self queueStop:reason ?: (_smartOnceActive ? @"智慧攻守：隊伍與回血來源無法確認，已停止" :
+            @"武裝回復 L：缺少可核對的原生資料，已停止")]; return NO;
     }
     return YES;
 }

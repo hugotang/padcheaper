@@ -1,5 +1,14 @@
 // Bounded equal-colour swap: these cases exercise planning and receipts,
 // independently of finding a difficult path. No guest code is executed.
+static PHOrbSession *TeamOnceSession(FakeOrbEngine *engine, NSDictionary *settings, bool smart=true) {
+    auto session=[[PHOrbSession alloc] initWithEngine:engine];
+    Check([session configureSettings:settings],"one-shot team settings accepted");
+    NSMutableDictionary *library=[PHOrbDefaultProfiles() mutableCopy]; library[@"onceSmartPlanning"]=@(smart);
+    Check([session configureProfiles:library],"one-shot mode saved without activating a profile");
+    Check([session.snapshot[@"onceReadiness"][@"source"] isEqual:smart ? @"smart" : @"panel"],
+        "one-shot diagnostics expose the selected public source without a runtime-only profile snapshot");
+    Tick(session,engine,Frame()); [session queueOnce]; return session;
+}
 static void CommonTeamBoard(FixedTestEngine *e, bool blocked) {
     const uint8_t cells[]={1,1,1,1,2,3, 4,4,4,4,3,2, 5,5,5,5,2,3,
         2,3,2,3,2,3, 0,0,0,0,3,2};
@@ -110,7 +119,7 @@ static void TeamAttackAndShieldSessionTests() {
 static void EnemyTurnDecisionSessionTests() {
     // From cell 14 one can swap with 8 to preserve a light T, or with
     // 15 to complete the shield triple at 12..14 and break the T.
-    for (unsigned example=0;example<12;++example) {
+    for (bool smartOnce : {false,true}) for (unsigned example=0;example<12;++example) {
         auto e=[FixedTestEngine new]; CommonTeamBoard(e,false);
         auto &s=e->live; auto &b=s.board; auto &leader=s.assistRecovery;
         const bool healExample=example==3 || example==4;
@@ -136,7 +145,7 @@ static void EnemyTurnDecisionSessionTests() {
         if (example==6) s.enemyTurn.pendingDamage=1;
         NSMutableDictionary *settings=[AssistSettings(NO,@[@{@"kind":@"t",@"colors":@8,@"count":@1,@"length":@0}]) mutableCopy];
         if (example==7) settings[@"recovery"]=@{@"hpAtMost":@70,@"groups":@1,@"shape":@"four"};
-        auto session=AssistSession(e,settings);
+        auto session=smartOnce ? TeamOnceSession(e,settings) : AssistSession(e,settings);
         if (example==5 || example==8) {
             Check(UntilPhase(session,e,@"arming"),"stale enemy-turn fixture reaches the unshielded route");
             if (example==8) UntilDragging(session,e);
@@ -144,7 +153,7 @@ static void EnemyTurnDecisionSessionTests() {
         }
         const bool stopped=example==7 || example==8 || example>=10;
         const bool attack=example==0 || example==3 || example==9;
-        const bool reached=UntilPhase(session,e,stopped ? @"stopped" : @"turnWaiting");
+        const bool reached=UntilPhase(session,e,stopped ? @"stopped" : smartOnce ? @"complete" : @"turnWaiting");
         NSDictionary *plan=session.snapshot[@"goalPlan"];
         if (!reached || (!stopped && ![plan[@"teamTurnTier"] isEqual:attack ? @"unshielded-attack" : @"shield"]))
             std::fprintf(stderr,"Enemy turn example %u phase %s plan %s\n",example,
@@ -165,6 +174,8 @@ static void EnemyTurnDecisionSessionTests() {
         }
         if (stopped) Check(![session.snapshot[@"completed"] unsignedIntValue] && e->releases==unsigned(example==8),
             "mandatory low-HP hearts or a stale held proof cannot produce a completed attack receipt");
+        if (smartOnce) Check(!e->skillAttempts && ![session.snapshot[@"automatic"] boolValue] &&
+            [session.snapshot[@"searchTrace"][@"onceSmartPlanning"] boolValue],"smart one-shot uses the same enemy-bound decision without starting Auto or skills");
         [session queueStop:@"enemy-turn fixture complete"];
     }
 }
