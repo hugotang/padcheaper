@@ -1,0 +1,885 @@
+{
+  "version": "0.5.80-orbs",
+  "commit": "ab46224d3663f09c15ebbec632bf9f2b4f9fa249",
+  "buildVerified": true,
+  "testSuitesExecuted": true,
+  "deviceVerified": false,
+  "checkedOn": "2026-12-04",
+  "ci": {
+    "number": 249,
+    "id": "47301286281",
+    "attempt": 1,
+    "url": "https://github.com/hugotang/padcheaper/actions/runs/47301286281",
+    "runner": "macos-26",
+    "conclusion": "success",
+    "steps": {
+      "Set up job": "success",
+      "Checkout": "success",
+      "Show iOS SDK toolchain": "success",
+      "Validate target and run protocol tests": "success",
+      "Compile arm64 iPhoneOS dylib": "success",
+      "Record selected UI coverage": "success",
+      "Preserve Coral search acceptance results": "success",
+      "Verify editor save and mobile interactions": "success",
+      "Upload editor browser diagnostics": "success",
+      "Inspect Mach-O and signature": "success",
+      "Upload dylib and installation notes": "success",
+      "Verify floating GUI in iOS Simulator": "success",
+      "Upload GUI probe diagnostics": "success",
+      "Build summary": "success",
+      "Post Checkout": "success",
+      "Complete job": "success"
+    },
+    "ui": "full",
+    "skipped": [],
+    "logSHA256": "adc4b24f933a5027b3c776f18fbc1eceef51f6631480782baf85ea8894134db5"
+  },
+  "binary": {
+    "sha256": "7d399a02c6b0512a755e523d884713fae364b007e1a9bf9821db3c05ec5377d9",
+    "size": 12935840,
+    "architecture": "arm64",
+    "platform": "iPhoneOS",
+    "minimumIOS": "15.0",
+    "signatureVerified": true
+  },
+  "artifacts": [
+    {
+      "name": "PADCheaper-iOS-arm64-249",
+      "id": 15826822905,
+      "createdAt": "2026-12-04T09:26:47Z",
+      "sha256": "407114e7a7c8b549ab9a9d9a23af3274db068a2052f6c2f65cbb7e5d547d4c5b"
+    },
+    {
+      "name": "PADCheaper-Coral-acceptance-249",
+      "id": 15824989937,
+      "createdAt": "2026-12-04T09:25:48Z",
+      "sha256": "ad9aab7be60fe6fc0f3f01bc9752b0b3beab119404d4200d2c5e1a1d0e83e1f4"
+    },
+    {
+      "name": "PADCheaper-Editor-browser-249",
+      "id": 15827075534,
+      "createdAt": "2026-12-04T09:26:39Z",
+      "sha256": "29ff2f3d5eef3cd10c8dd069eed25670fd5d33f5bacd5a2c38eda826c71cdee0"
+    },
+    {
+      "name": "PADCheaper-GUI-probe-249",
+      "id": 15827652219,
+      "createdAt": "2026-12-04T09:37:11Z",
+      "sha256": "bc3c6a7459ab99255992bfd05b6b1ae58d16cef37e2991931c7de1ab0509795b"
+    }
+  ],
+  "guiReports": {
+    "overlay-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "floatingHitTests": 110,
+      "stageHitTests": 15,
+      "focusedEditor": {
+        "scroll": 534,
+        "scale": 1,
+        "fits": true,
+        "samples": [
+          {
+            "controls": [
+              {
+                "id": "editor-done",
+                "top": 15,
+                "hit": true,
+                "bottom": 59
+              },
+              {
+                "hit": true,
+                "id": "kind-body",
+                "top": 78,
+                "bottom": 114
+              },
+              {
+                "hit": true,
+                "id": "kind-assist",
+                "top": 78,
+                "bottom": 114
+              },
+              {
+                "id": "previous-slot",
+                "hit": true,
+                "top": 74,
+                "bottom": 118
+              },
+              {
+                "hit": true,
+                "top": 74,
+                "id": "next-slot",
+                "bottom": 118
+              },
+              {
+                "id": "search",
+                "hit": true,
+                "top": 135,
+                "bottom": 179
+              }
+            ],
+            "focused": true,
+            "scale": 1,
+            "height": 390,
+            "fits": true,
+            "scroll": 534,
+            "top": 0,
+            "controlsVisible": true,
+            "elapsedMS": 282,
+            "initial": 1
+          }
+        ],
+        "controlsVisible": true,
+        "initial": 1,
+        "focused": true,
+        "elapsedMS": 494,
+        "height": 390,
+        "frames": 4,
+        "controls": [
+          {
+            "hit": true,
+            "id": "editor-done",
+            "top": 15,
+            "bottom": 59
+          },
+          {
+            "hit": true,
+            "top": 78,
+            "id": "kind-body",
+            "bottom": 114
+          },
+          {
+            "hit": true,
+            "id": "kind-assist",
+            "top": 78,
+            "bottom": 114
+          },
+          {
+            "id": "previous-slot",
+            "top": 74,
+            "hit": true,
+            "bottom": 118
+          },
+          {
+            "hit": true,
+            "top": 74,
+            "id": "next-slot",
+            "bottom": 118
+          },
+          {
+            "id": "search",
+            "top": 135,
+            "hit": true,
+            "bottom": 179
+          }
+        ],
+        "settled": true,
+        "top": 0
+      }
+    },
+    "overlay-restart-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "floatingHitTests": 35,
+      "stageHitTests": 13
+    },
+    "legacy-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "floatingHitTests": 75,
+      "stageHitTests": 13,
+      "focusedEditor": {
+        "scroll": 534,
+        "scale": 1,
+        "fits": true,
+        "focused": true,
+        "controlsVisible": true,
+        "initial": 1,
+        "samples": [
+          {
+            "scroll": 534,
+            "scale": 1,
+            "initial": 1,
+            "height": 390,
+            "fits": true,
+            "focused": true,
+            "top": 0,
+            "controlsVisible": true,
+            "elapsedMS": 156,
+            "controls": [
+              {
+                "hit": true,
+                "id": "editor-done",
+                "top": 15,
+                "bottom": 59
+              },
+              {
+                "hit": true,
+                "top": 78,
+                "id": "kind-body",
+                "bottom": 114
+              },
+              {
+                "id": "kind-assist",
+                "top": 78,
+                "hit": true,
+                "bottom": 114
+              },
+              {
+                "id": "previous-slot",
+                "top": 74,
+                "hit": true,
+                "bottom": 118
+              },
+              {
+                "hit": true,
+                "id": "next-slot",
+                "top": 74,
+                "bottom": 118
+              },
+              {
+                "id": "search",
+                "top": 135,
+                "hit": true,
+                "bottom": 179
+              }
+            ]
+          }
+        ],
+        "frames": 14,
+        "controls": [
+          {
+            "hit": true,
+            "top": 15,
+            "id": "editor-done",
+            "bottom": 59
+          },
+          {
+            "hit": true,
+            "id": "kind-body",
+            "top": 78,
+            "bottom": 114
+          },
+          {
+            "hit": true,
+            "id": "kind-assist",
+            "top": 78,
+            "bottom": 114
+          },
+          {
+            "hit": true,
+            "id": "previous-slot",
+            "top": 74,
+            "bottom": 118
+          },
+          {
+            "hit": true,
+            "top": 74,
+            "id": "next-slot",
+            "bottom": 118
+          },
+          {
+            "hit": true,
+            "id": "search",
+            "top": 135,
+            "bottom": 179
+          }
+        ],
+        "height": 390,
+        "elapsedMS": 369.00000000000364,
+        "settled": true,
+        "top": 0
+      }
+    },
+    "legacy-restart-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "floatingHitTests": 35,
+      "stageHitTests": 13
+    }
+  },
+  "nativeLogMarkers": [
+    "Orb profiles tests: passed",
+    "Orb planning tests: passed",
+    "stage native: 0 failures",
+    "stage session: 0 failures",
+    "Orb solver/model tests: passed",
+    "Private shape guidance tests: passed",
+    "Sanitized solve tests: 0 failures",
+    "Orb native tests: passed",
+    "Orb session tests: passed",
+    "Common team-turn and low-HP Session integration: passed",
+    "Team attack and shield fallback Session tests: passed",
+    "Native battle provider tests: passed",
+    "Battle session tests: passed",
+    "Bundle identity and configuration tests: passed",
+    "Verified enemy-turn attack/shield Session tests: passed",
+    "Native enemy-turn bound and input guards: passed",
+    "Magnard B5 independent replay:",
+    "Editor browser checks passed:",
+    "solver replay browser checks passed",
+    "Simulator overlay probe passed; scope=full"
+  ],
+  "smartOnceSession": {
+    "executed": true,
+    "ordinarySoloOnly": true,
+    "explicitPolicy": true,
+    "noSkillsOrEnemyCounters": true,
+    "noExtraCleanseRequirements": true,
+    "sourceChangesAndCancellation": true,
+    "heldSpinnerWaitRevocation": true,
+    "nextBoardNotStarted": true
+  },
+  "editor": {
+    "nativeFrameSHA256": "2e494ec72976d4f0a5f0b7f77ebd444d70e2e81b82edd0a519f86c170a647614",
+    "bundledOffline": true,
+    "catalogRarity": true,
+    "effectiveCalculatorAttributes": true,
+    "mobileWidths": [
+      320,
+      390,
+      430,
+      768,
+      844
+    ],
+    "nativeLoaderCloseRetryAndStaleCallbacks": true,
+    "deferredCalculator": true,
+    "deviceVerified": false
+  },
+  "localEvidence": {
+    "editor-native-frames.log": "3f79abf2c94a12b799e638cd2ecfef02cbccc43458eb465de8d5ae893d111cd0",
+    "replay-ui.log": "17e85c613cc71f75f40fc6a6baed4da3beeb0eb16067ba6562ad87c68136d923",
+    "models.log": "55c8eaebeb1c8d0cd9b1e9938699c74b9d55e6dd653e2ba8e7c1e9ddf310534f",
+    "native-frame-package-checks.log": "847661239e149dc84a71832fb92a0823bf2ee2781e27e1244689e03d5517c85e",
+    "windows.log": "f8f427797bee925471cd0dbda58c43d1d7f0a38cde5942c6720bedf18add1452",
+    "windows/solver.log": "1ebc7006b190330a72698f8ae897d9bd973b5cb7f07c22e0b8f91f6d3f735cff",
+    "windows/solver-baseline.log": "45d14aa1c1fe942f3cfffb3818889780eb9274ba95af0b3c11732cb64fa5e255",
+    "focused-probe-checks.log": "50403da36102ede08b95f97a317e890286600e73fec9ff783193f39cb3d3537f"
+  },
+  "magnardB5MacOS": [
+    {
+      "missingHP": 115533,
+      "budgetMS": 800,
+      "elapsedMS": 601,
+      "replayed": true,
+      "healing": 48242,
+      "waterFour": true,
+      "firstWaveCombos": 6,
+      "path": [
+        22,
+        17,
+        11,
+        10,
+        9,
+        14,
+        13,
+        8,
+        1,
+        2,
+        7,
+        8,
+        1,
+        2,
+        7,
+        13,
+        19,
+        24,
+        25,
+        19,
+        13,
+        7,
+        2,
+        9,
+        10,
+        11,
+        16,
+        22,
+        21,
+        20,
+        27,
+        21,
+        22,
+        17,
+        11,
+        10,
+        9,
+        2,
+        1,
+        8,
+        9
+      ],
+      "phases": [
+        {
+          "spinner": 1,
+          "combos": 6,
+          "healing": 48242,
+          "waterFour": true
+        },
+        {
+          "spinner": 4,
+          "combos": 6,
+          "healing": 48242,
+          "waterFour": true
+        },
+        {
+          "spinner": 5,
+          "combos": 6,
+          "healing": 48242,
+          "waterFour": true
+        }
+      ]
+    },
+    {
+      "missingHP": 33885,
+      "budgetMS": 800,
+      "elapsedMS": 560,
+      "replayed": true,
+      "healing": 33885,
+      "waterFour": true,
+      "firstWaveCombos": 6,
+      "path": [
+        2,
+        7,
+        8,
+        9,
+        14,
+        13,
+        7,
+        1,
+        8,
+        9,
+        16,
+        21,
+        14,
+        9,
+        10,
+        17
+      ],
+      "phases": [
+        {
+          "spinner": 1,
+          "combos": 6,
+          "healing": 33885,
+          "waterFour": true
+        },
+        {
+          "spinner": 4,
+          "combos": 6,
+          "healing": 33885,
+          "waterFour": true
+        },
+        {
+          "spinner": 5,
+          "combos": 6,
+          "healing": 33885,
+          "waterFour": true
+        }
+      ]
+    }
+  ],
+  "assistRecoveryMacOS": {
+    "passed": true,
+    "routes": 2,
+    "phases": 6,
+    "scope": "captured ordinary paths, first-removal fire/water/recovery L, injured heart four and hazards; device unverified"
+  },
+  "coralMacOS": {
+    "B4": {
+      "floor": 4,
+      "routes": 24,
+      "phases": 144,
+      "passed": true,
+      "scope": "legal paths and exact first-removal groups; no damage or native timing"
+    },
+    "B5": {
+      "floor": 5,
+      "routes": 24,
+      "phases": 144,
+      "passed": true,
+      "scope": "legal paths and exact first-removal groups; no damage or native timing"
+    }
+  },
+  "windowsComparison": {
+    "baseline": "010cd5e",
+    "B15Current": {
+      "solved": true,
+      "goals": 6,
+      "steps": 44,
+      "elapsedMS": 2000,
+      "budgetMS": 2000
+    },
+    "B15Baseline": {
+      "solved": true,
+      "goals": 6,
+      "steps": 44,
+      "elapsedMS": 2000,
+      "budgetMS": 2000
+    },
+    "magnardB5Current": [
+      {
+        "missingHP": 115533,
+        "budgetMS": 800,
+        "elapsedMS": 358,
+        "replayed": true,
+        "healing": 48242,
+        "waterFour": true,
+        "firstWaveCombos": 6,
+        "path": [
+          22,
+          17,
+          11,
+          10,
+          9,
+          14,
+          13,
+          8,
+          1,
+          2,
+          7,
+          8,
+          1,
+          2,
+          7,
+          13,
+          19,
+          24,
+          25,
+          19,
+          13,
+          7,
+          2,
+          9,
+          10,
+          11,
+          16,
+          22,
+          21,
+          20,
+          27,
+          21,
+          22,
+          17,
+          11,
+          10,
+          9,
+          2,
+          1,
+          8,
+          9
+        ],
+        "phases": [
+          {
+            "spinner": 1,
+            "combos": 6,
+            "healing": 48242,
+            "waterFour": true
+          },
+          {
+            "spinner": 4,
+            "combos": 6,
+            "healing": 48242,
+            "waterFour": true
+          },
+          {
+            "spinner": 5,
+            "combos": 6,
+            "healing": 48242,
+            "waterFour": true
+          }
+        ]
+      },
+      {
+        "missingHP": 33885,
+        "budgetMS": 800,
+        "elapsedMS": 185,
+        "replayed": true,
+        "healing": 33885,
+        "waterFour": true,
+        "firstWaveCombos": 6,
+        "path": [
+          2,
+          7,
+          8,
+          9,
+          14,
+          13,
+          7,
+          1,
+          8,
+          9,
+          16,
+          21,
+          14,
+          9,
+          10,
+          17
+        ],
+        "phases": [
+          {
+            "spinner": 1,
+            "combos": 6,
+            "healing": 33885,
+            "waterFour": true
+          },
+          {
+            "spinner": 4,
+            "combos": 6,
+            "healing": 33885,
+            "waterFour": true
+          },
+          {
+            "spinner": 5,
+            "combos": 6,
+            "healing": 33885,
+            "waterFour": true
+          }
+        ]
+      }
+    ],
+    "magnardB5Baseline": [
+      {
+        "missingHP": 115533,
+        "budgetMS": 800,
+        "elapsedMS": 369,
+        "replayed": true,
+        "healing": 48242,
+        "waterFour": true,
+        "firstWaveCombos": 6,
+        "path": [
+          22,
+          17,
+          11,
+          10,
+          9,
+          14,
+          13,
+          8,
+          1,
+          2,
+          7,
+          8,
+          1,
+          2,
+          7,
+          13,
+          19,
+          24,
+          25,
+          19,
+          13,
+          7,
+          2,
+          9,
+          10,
+          11,
+          16,
+          22,
+          21,
+          20,
+          27,
+          21,
+          22,
+          17,
+          11,
+          10,
+          9,
+          2,
+          1,
+          8,
+          9
+        ],
+        "phases": [
+          {
+            "spinner": 1,
+            "combos": 6,
+            "healing": 48242,
+            "waterFour": true
+          },
+          {
+            "spinner": 4,
+            "combos": 6,
+            "healing": 48242,
+            "waterFour": true
+          },
+          {
+            "spinner": 5,
+            "combos": 6,
+            "healing": 48242,
+            "waterFour": true
+          }
+        ]
+      },
+      {
+        "missingHP": 33885,
+        "budgetMS": 800,
+        "elapsedMS": 205,
+        "replayed": true,
+        "healing": 33885,
+        "waterFour": true,
+        "firstWaveCombos": 6,
+        "path": [
+          2,
+          7,
+          8,
+          9,
+          14,
+          13,
+          7,
+          1,
+          8,
+          9,
+          16,
+          21,
+          14,
+          9,
+          10,
+          17
+        ],
+        "phases": [
+          {
+            "spinner": 1,
+            "combos": 6,
+            "healing": 33885,
+            "waterFour": true
+          },
+          {
+            "spinner": 4,
+            "combos": 6,
+            "healing": 33885,
+            "waterFour": true
+          },
+          {
+            "spinner": 5,
+            "combos": 6,
+            "healing": 33885,
+            "waterFour": true
+          }
+        ]
+      }
+    ],
+    "note": "Single recorded runs; no statistically established speedup or native damage proof."
+  },
+  "coralB15MacOS": {
+    "solved": true,
+    "goals": 6,
+    "steps": 44,
+    "elapsedMS": 2000,
+    "budgetMS": 2000
+  },
+  "earlierRuns": [
+    {
+      "number": 242,
+      "id": 47165451211,
+      "conclusion": "failure",
+      "reason": "44pt floating-point equality in Stage probe"
+    },
+    {
+      "number": 243,
+      "id": 47287542256,
+      "commit": "f582a02c96d48688482dfe24b3fb9e3c0fa0df45",
+      "conclusion": "failure",
+      "reason": "Obsolete strict-recovery message assertion"
+    },
+    {
+      "number": 244,
+      "id": 47288231640,
+      "commit": "8051fa575914a7c8ddd9011301d63dbe8ac84b9d",
+      "conclusion": "cancelled",
+      "reason": "Cancelled to include the matching Session assertion correction"
+    },
+    {
+      "number": 245,
+      "id": 47288396686,
+      "commit": "a639c3991ccbbb5dc10dff65542dba362d93c8ed",
+      "conclusion": "failure",
+      "reason": "Smart-once Session fixture referred to a nonexistent held-spinner wait helper; Session tests did not execute"
+    },
+    {
+      "number": 246,
+      "id": 47289876083,
+      "commit": "8082852290ca8fd0758adc3cb5bae344868d05e7",
+      "conclusion": "failure",
+      "reason": "Full non-UI, dylib and browsers passed; first-scene GUI sampled a transient keyboard pan before stable visible geometry"
+    },
+    {
+      "number": 247,
+      "id": 47295733384,
+      "commit": "fd5a7d7105799883e845dd8c077fecab0178a71e",
+      "conclusion": "cancelled",
+      "reason": "Cancelled during non-UI tests to include the loading title width repair found in prior native screenshots"
+    },
+    {
+      "number": 248,
+      "id": 47296555007,
+      "commit": "ab46224d3663f09c15ebbec632bf9f2b4f9fa249",
+      "conclusion": "failure",
+      "reason": "Native and Session suites passed; two of three 800 ms trials of the oldest B5 board missed the search deadline. All 2000 ms trials solved. Solver source unchanged from passing CI246; failure retained as timing variability evidence"
+    }
+  ],
+  "verificationLimits": [
+    "iPhone XS iOS16.6 startup timing and repeated-open behavior require device measurement.",
+    "Simulator and browser checks do not establish phone gestures, native activation, actual damage, healing or survival.",
+    "Smart one-shot remains ordinary solo only; multiplayer permissions are unchanged."
+  ],
+  "coralWindows": {
+    "B4": {
+      "floor": 4,
+      "routes": 24,
+      "phases": 144,
+      "passed": true,
+      "scope": "legal paths and exact first-removal groups; no damage or native timing"
+    },
+    "B5": {
+      "floor": 5,
+      "routes": 24,
+      "phases": 144,
+      "passed": true,
+      "scope": "legal paths and exact first-removal groups; no damage or native timing"
+    }
+  },
+  "delivered": true,
+  "delivery": {
+    "directory": "E:\\ipa\\PADCheaper-0.5.80-orbs",
+    "zip": "E:\\ipa\\PADCheaper-0.5.80-orbs.zip",
+    "zipSHA256": "8f9b0962ff08cb5fa53e268fb143cb7a5b862900fb46aa8137a25fd0ce1f8203",
+    "packageFileHashesVerified": 553,
+    "zipEntriesVerified": 554,
+    "guideLinksVerified": 36,
+    "supplementalSourceFiles": {
+      "solver-search-replay.md": {
+        "source": "ios/docs/solver-search-replay.md",
+        "commit": "ab46224d3663f09c15ebbec632bf9f2b4f9fa249",
+        "sourceSHA256": "5f6657f0deebf487127aaffba27e4b0dc8b4aedc80e742778e3a6273fbb92243",
+        "deliveredSHA256": "45acb706680c14fe3c84241453d3c33ae4195fe540e917321b798cebc304a138"
+      },
+      "tools/solver-replay/index.html": {
+        "source": "ios/tools/solver-replay/index.html",
+        "commit": "ab46224d3663f09c15ebbec632bf9f2b4f9fa249",
+        "sourceSHA256": "33eab7ec071994247ec72b19eaa657f64e915f0b0f5a60726d11444541afbcaa",
+        "deliveredSHA256": "33eab7ec071994247ec72b19eaa657f64e915f0b0f5a60726d11444541afbcaa"
+      },
+      "tools/solver-replay/model.js": {
+        "source": "ios/tools/solver-replay/model.js",
+        "commit": "ab46224d3663f09c15ebbec632bf9f2b4f9fa249",
+        "sourceSHA256": "1ab300324508e440c27feb519fc342a1b52d2d701deda101eb6e48f3463488a0",
+        "deliveredSHA256": "1ab300324508e440c27feb519fc342a1b52d2d701deda101eb6e48f3463488a0"
+      },
+      "tools/solver-replay/replay.js": {
+        "source": "ios/tools/solver-replay/replay.js",
+        "commit": "ab46224d3663f09c15ebbec632bf9f2b4f9fa249",
+        "sourceSHA256": "eff686b50997fb365e49b10bc0bd20c359a5b3af4cd878a0762b97016fa6b621",
+        "deliveredSHA256": "eff686b50997fb365e49b10bc0bd20c359a5b3af4cd878a0762b97016fa6b621"
+      },
+      "tools/solver-replay/replay.css": {
+        "source": "ios/tools/solver-replay/replay.css",
+        "commit": "ab46224d3663f09c15ebbec632bf9f2b4f9fa249",
+        "sourceSHA256": "31635c211b40057b92b4cf40fd3aeabaf385d70413e285e358361cfd121eb692",
+        "deliveredSHA256": "31635c211b40057b92b4cf40fd3aeabaf385d70413e285e358361cfd121eb692"
+      }
+    }
+  }
+}

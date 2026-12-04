@@ -1,6 +1,6 @@
 # 搜尋候選保留與離線回放
 
-本批於 2026-12-04 完成源碼修改及靜態檢查，尚未執行 solver、測試套件或瀏覽器驗收。速度與解題成功率仍待相同盤面、相同預算的對照測試。
+2026-12-04 已完成同盤同預算基線對照、solver／Session／資料模型及瀏覽器驗收，隨 0.5.80-orbs 交付。[CI #249](https://github.com/hugotang/padcheaper/actions/runs/47301286281) · [驗證收據](../research/verification-0.5.80.json)。目前只建立記錄盤面的結果，沒有統計上的速度或成功率提升結論。
 
 ## 參考方向
 
@@ -49,11 +49,11 @@
 
 不同候選不借用選定路線的相位或 beam 統計。執行記錄顯示自己的 `releaseEvaluation`，不拿搜尋評估替代。觀測盤面標示 `observedRead` 與 `observedBoardPreserved`，避免將保留快照誤認為當下盤面。顏色缺口中的「可補選項」是可選的缺色集合，真正所需數量是 `additionalColorsNeeded`；顏色條款全部達成也不能推論其他形狀條件已達成。
 
-## 下次授權編譯測試的驗收
+## 已完成的自動驗收與待驗項目
 
 - C++ 私有選取案例：主要候選不被替換、危險候選不被補位提升、每個缺口的補位、淘汰池不重複、scratch 重用、空層及診斷 ring 回繞。
 - Session 案例：候選與選中路線的統計一致、未知範圍如實標示、執行成功記錄保留該次資料及取色座標。
 - `node ios/tests/solver_replay_tests.js`：真實匯出格式、候選資料隔離、42 格遮罩、取色交換與缺資料退化、無效輸入及容量限制。已接入 `ios/test.sh`。
-- `solver_replay_ui_tests.js`：本機 file 頁面、320–844px 及鍵盤視窗、滑桿鍵盤操作、匯入／清除、候選切換、文字注入隔離及零 HTTP 請求。已接入既有手動 CI 的 full 瀏覽器步驟，未執行。
+- `solver_replay_ui_tests.js`：本機 file 頁面、320–844px 及鍵盤視窗、滑桿鍵盤操作、匯入／清除、候選切換、文字注入隔離及零 HTTP 請求。已於 [CI #249](https://github.com/hugotang/padcheaper/actions/runs/47301286281) 的 full 瀏覽器步驟通過。
 - 以修改前 `010cd5e` 和本批同機重跑 B5 武裝回復與 Coral B4／B5／B15 原盤，保留原步數／預算／危險珠與相位要求。記錄成功率、elapsed、evaluated、複製數及選取時間；既有成功解不能只靠印出的概略分數驗收。
-- 連同尚待驗證的最新原生／編隊 Web UI，執行 `ui_tests=full`、完整非 UI 回歸、ASan／UBSan、iPhoneOS arm64 與實機輸入。舊版 CI239 不涵蓋本批。
+- 最新原生／編隊 Web UI 已完成 `ui_tests=full`、完整非 UI 回歸、ASan／UBSan 與 iPhoneOS arm64 編譯。實機輸入與手機效能仍待確認。

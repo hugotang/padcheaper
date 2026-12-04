@@ -2,7 +2,9 @@
 
 來源版本與功能描述以 [release.json](release.json) 為準；各版變更、驗證與交付紀錄見 [CHANGELOG](CHANGELOG.md)，待驗證的改動見 [開發紀錄](docs/development.md)。
 
-目前交付的 **0.5.79-orbs** 在一般單人 Auto 優先求雙隊長進攻兼開盾。攻守衝突時，以當回合可確認的敵傷上限和首消後的 HP 判斷能否無盾進攻，其餘情況改求最低開盾盤。九份內建模板、單人 Auto、求解器及 iPhoneOS arm64 編譯與簽章已通過測試。手機上的減傷與回血待驗。[版本說明](docs/release-0.5.79.md) · [驗證收據](research/verification-0.5.79.json)
+目前交付的 **0.5.80-orbs** 加入可選的單人智慧轉一次、四鍵浮動快捷列、原生屬性框與圖鑑星數，以及隊伍載入提示／延後試算。普通搜尋保留候選並提供離線診斷回放。完整非 UI、ASan／UBSan、iPhoneOS arm64 編譯與簽章、瀏覽器及四輪原生 GUI 已通過。iPhone XS／iOS 16.6 的載入耗時及實際遊戲效果待驗。[CI #249](https://github.com/hugotang/padcheaper/actions/runs/47301286281) · [版本說明](docs/release-0.5.80.md) · [驗證收據](research/verification-0.5.80.json)
+
+前次交付的 **0.5.79-orbs** 在一般單人 Auto 優先求雙隊長進攻兼開盾。攻守衝突時，以當回合可確認的敵傷上限和首消後的 HP 判斷能否無盾進攻，其餘情況改求最低開盾盤。九份內建模板、單人 Auto、求解器及 iPhoneOS arm64 編譯與簽章已通過測試。手機上的減傷與回血待驗。[版本說明](docs/release-0.5.79.md) · [驗證收據](research/verification-0.5.79.json)
 
 前次交付的 **0.5.78-orbs** 在一般單人 Auto 中加入共用隊長條件、不可消四連回復與首批回血估值，也改善 Coral B15 六色四消搜尋。完整非 UI 回歸、ASan／UBSan、iPhoneOS 建置與簽章已通過。瀏覽器與模擬器 UI 略過，手機待驗。[版本說明](docs/release-0.5.78.md) · [驗證收據](research/verification-0.5.78.json)
 
