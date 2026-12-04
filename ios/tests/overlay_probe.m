@@ -25,6 +25,7 @@ static NSMutableArray<NSDictionary *> *PHProbeGeometry;
 static NSMutableArray<NSDictionary *> *PHProbeFloatingHits;
 static NSMutableArray<NSDictionary *> *PHProbeStageHits;
 static NSMutableDictionary *PHProbeEightResumeStates;
+static NSDictionary *PHProbeFocusedEditor;
 static void *PHProbeDylib;
 
 @interface UIViewController (PHProbeOverlayState)
@@ -95,7 +96,8 @@ static void PHProbeReport(NSString *phase) {
     NSDictionary *report = @{@"phase": phase, @"success": @(PHProbeFailures.count == 0), @"failures": PHProbeFailures,
         @"scope":PHProbeScope(),
         @"geometry":PHProbeGeometry ?: @[], @"floatingHitTests":PHProbeFloatingHits ?: @[],
-        @"stageHitTests":PHProbeStageHits ?: @[], @"eightResume":PHProbeEightResumeStates ?: @{}};
+        @"stageHitTests":PHProbeStageHits ?: @[], @"eightResume":PHProbeEightResumeStates ?: @{},
+        @"focusedEditor":PHProbeFocusedEditor ?: @{}};
     NSData *data = [NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted error:NULL];
     [data writeToFile:[NSHomeDirectory() stringByAppendingPathComponent:@"Documents/overlay-probe.json"] atomically:YES];
 }
@@ -2450,17 +2452,27 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
     // WKWebView's client rects already include its native keyboard pan and
     // correspond to the snapshot's visible origin. Adding offsetTop again
     // falsely rejects the visible header and accepts content below the keyboard.
-    NSString *script = @"(()=>{const vv=visualViewport;const ids=['editor-done','kind-body','kind-assist','previous-slot','next-slot','search'];"
+    // A fixed delay can land between the native keyboard pan and the editor's
+    // next animation frame. Observe stable, visible geometry without changing
+    // focus, scroll or styles; a persistent clipped control still times out.
+    NSString *script = @"return await new Promise(resolve=>{const started=performance.now();let previous='',stableSince=0,stableFrames=0,frames=0,last={},done=false,raf;const samples=[];"
+        "const finish=settled=>{if(done)return;done=true;clearTimeout(timer);cancelAnimationFrame(raf);resolve({...last,settled,frames,elapsedMS:performance.now()-started,samples});};"
+        "const timer=setTimeout(()=>finish(false),3000);const measure=()=>{if(done)return;const vv=visualViewport;const ids=['editor-done','kind-body','kind-assist','previous-slot','next-slot','search'];"
         "const controls=ids.map(id=>{const el=document.getElementById(id),r=el.getBoundingClientRect();"
         "const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {id,top:r.top,bottom:r.bottom,hit:el.contains(hit)};});"
-        "return {focused:document.activeElement.id==='search',scale:vv.scale,initial:PHProbeInitialScale,"
+        "last={focused:document.activeElement.id==='search',scale:vv.scale,initial:PHProbeInitialScale,"
         "fits:document.documentElement.scrollWidth<=innerWidth,top:vv.offsetTop,height:vv.height,scroll:scrollY,controls,"
-        "controlsVisible:controls.every(r=>r.top>=-1&&r.bottom<=vv.height+1&&r.hit)};})()";
-    [self.formationWeb evaluateJavaScript:script completionHandler:^(id value, NSError *error) {
+        "controlsVisible:controls.every(r=>r.top>=-1&&r.bottom<=vv.height+1&&r.hit)};frames++;"
+        "const now=performance.now(),signature=JSON.stringify(last);"
+        "if(signature!==previous){previous=signature;stableSince=now;stableFrames=0;if(samples.length<16)samples.push({...last,elapsedMS:now-started});}"
+        "stableFrames++;if(last.focused&&last.fits&&last.controlsVisible&&Math.abs(last.scale-last.initial)<.01&&stableFrames>=3&&now-stableSince>=200){finish(true);return;}"
+        "raf=requestAnimationFrame(measure);};raf=requestAnimationFrame(measure);});";
+    [self.formationWeb callAsyncJavaScript:script arguments:@{} inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:^(id value, NSError *error) {
+        PHProbeFocusedEditor = [value isKindOfClass:NSDictionary.class] ? value : @{};
         PHProbeCheck(!error && [value[@"focused"] boolValue] && [value[@"fits"] boolValue] &&
             fabs([value[@"scale"] doubleValue] - [value[@"initial"] doubleValue]) < 0.01 &&
             fabs(self.formationWeb.scrollView.zoomScale - 1.0) < 0.01, @"Focused editor input keeps its viewport and native scroll zoom stable");
-        PHProbeCheck([value[@"controlsVisible"] boolValue],
+        PHProbeCheck([value[@"settled"] boolValue] && [value[@"controlsVisible"] boolValue],
             [NSString stringWithFormat:@"Focused input must leave editor navigation and search visible: %@", value]);
         [self.formationWeb takeSnapshotWithConfiguration:nil completionHandler:^(UIImage *snapshot, NSError *failure) {
             PHProbeCheck(snapshot != nil && !failure, @"Focused editor snapshot must render");
