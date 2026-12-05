@@ -151,21 +151,27 @@ bool Capture(PHFourState &s,PHBattleFrame frame,NSString **reason) {
     if (s.menu==15 || s.menu==217 || s.requestedMenu==15 || s.requestedMenu==217) {
         s.blocked=true; if (reason) *reason=@"體力不足，4P 配對已停止"; return true;
     }
-    // 0x1003138AC enters menu 260 with W+7756=11; lobby initialization
-    // sets variant 16. Do not infer this from a stale saved menu category.
-    if (s.variant!=16 || s.category!=11) return true;
+    // 0x100343370 action9627 sets menu267/variant23. Room Match is 266/16.
+    // Permit the 260/16 -> 267/23 transition, never an arbitrary variant change.
+    if (!PHFourRoute(s)) {
+        if (reason && (s.menu==266 || s.requestedMenu==266)) *reason=@"目前是ルームマッチ，請返回大廳或開啟オートマッチ";
+        return true;
+    }
     if (s.phase!=18 || s.menu!=s.requestedMenu) {
         s.page=PHFourTransition; s.stable=false;
         if (s.phase==59 || s.phase==60 || s.phase==42 || s.phase==43 || s.phase==35 || s.phase==25) s.page=PHFourMatching;
         if (s.phase==50 || s.phase==61) s.blocked=true;
         return true;
     }
-    const uintptr_t expected=s.menu==260 ? h+0x2acc5a0 : s.menu==266 ? h+0x2acc650 : s.menu==261 ? h+0x2acc5d0 : 0;
+    const uintptr_t expected=s.menu==260 ? h+0x2acc5a0 : s.menu==267 ? h+0x2acc650 : s.menu==261 ? h+0x2acc5d0 : 0;
     if (!expected) return true;
     uintptr_t node=0,vt=0;
-    if (!Read(s.impl+3704,node) || !Range(node,32) || !Read(node+16,s.window) || !Read(node+24,s.handler) ||
+    // Verify the native dispatch table as well as the current host. Adjacent
+    // menu266 uses 0x2acc638, not the Auto Match handler at 0x2acc650.
+    if (!Read(h+0x12af788+8u*s.menu,check) || check!=expected ||
+        !Read(s.impl+3704,node) || !Range(node,32) || !Read(node+16,s.window) || !Read(node+24,s.handler) ||
         s.handler!=expected || !Read(s.handler,vt) ||
-        vt!=h+(s.menu==260 ? 0x113e230 : s.menu==266 ? 0x113e9a8 : 0x113e4b0)) return false;
+        vt!=h+(s.menu==260 ? 0x113e230 : s.menu==267 ? 0x113e9a8 : 0x113e4b0)) return false;
     uintptr_t callback=0;
     if (s.menu==260) {
         uintptr_t window=0; uint8_t enabled=0; uint32_t onboarding=0;
@@ -173,7 +179,7 @@ bool Capture(PHFourState &s,PHBattleFrame frame,NSString **reason) {
             !Read(s.handler+40,enabled) || !Read(s.handler+16,onboarding)) return false;
         callback=h+0x12ae8f8;
         s.page=PHFourLobby; s.blocked|=s.modalKind || onboarding; s.interactive=(enabled&1u)!=0;
-    } else if (s.menu==266) {
+    } else if (s.menu==267) {
         uintptr_t data=0,window=0;
         if (!Read(s.handler+40,window) || window!=s.window || !Read(s.handler+24,data) || !Range(data,16) ||
             !Read(data,s.modalKind) || !Read(data+8,s.modal)) return false;
@@ -276,9 +282,7 @@ bool RawPoint(uintptr_t header,float x,float y,float *raw) {
         if (state->page!=PHFourDraft || index>=5 || !state->candidates[index].selectable) return NO;
         _candidate=unsigned(index); _x=state->candidates[index].x; _y=state->candidates[index].y;
     } else {
-        _button=action==PHFourOpen && state->page==PHFourLobby ? 9625 :
-            action==PHFourFind && state->page==PHFourOverview ? 41 :
-            action==PHFourConfirm && state->page==PHFourQueueConfirm ? 42 : 0;
+        _button=PHFourButtonID(action,*state);
         uint16_t size[2]{}; int16_t rect[4]{};
         if (!_button || !Code(state->frame.header,reason) || !Viewport(state->frame.header,size) ||
             !(_part=Button(state->frame.header,state->window,_button)) || !Rectangle(state->frame.header,state->window,_part,rect) ||

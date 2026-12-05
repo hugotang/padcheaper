@@ -1,5 +1,9 @@
 # PADCheaper iOS 版本紀錄
 
+## 0.5.83-orbs（2026-12-05，編譯測試中）
+
+- 修正「4P 配對打一場」誤按 Room Match：Auto Match 按鈕改為 `9627`，核對原生 menu `267` 與 variant `23`，拒絕 Room Match 路由。新增前後頁面及嘗試按鈕診斷；回歸案例已撰寫、未執行。[更正紀錄](research/four-player-auto-route-20261205.json)
+
 ## 0.5.82-orbs（2026-12-05 交付）
 
 - 新增「4P 配對打一場」：原生自動配對及四名隊員選擇、倒數後逐盤智慧轉珠、結果即停止。每次明確啟動，保持本機來源與放手／新盤回報；不重配或重抽。詳見 [4P 流程](docs/four-player-auto.md)。

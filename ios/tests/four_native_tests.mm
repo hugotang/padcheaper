@@ -36,22 +36,28 @@ BOOL PHWriteData(uintptr_t p,const void *bytes,size_t n) {
 BOOL PHValidateGuest(const mach_header_64 *header,NSString **reason) { return codeValid; }
 BOOL PHAddressIsGuestCode(uintptr_t p,const mach_header_64 *header) { return Mapped(p,64); }
 static int FourFixtureRectangle(uintptr_t window,uintptr_t part,int16_t *rect,int margin) {
-    const int16_t bounds[]={48,700,540,80}; std::memcpy(rect,bounds,sizeof(bounds)); return 1;
+    float g[4]{}; uintptr_t owner=0;
+    if (!Read(part+64,owner) || owner!=window || !PHReadMemory(part+24,g,sizeof(g))) return 0;
+    const int16_t bounds[]={int16_t(g[2]-g[0]/2),int16_t(g[3]-g[1]/2),int16_t(g[0]),int16_t(g[1])};
+    std::memcpy(rect,bounds,sizeof(bounds)); return 1;
 }
 static PHBattleFrame Frame() { PHBattleFrame f{}; f.header=Header; f.player=42; f.epoch=7; f.ready=f.enabled=true; return f; }
+static void ButtonSeed(uintptr_t w,uintptr_t part,uint16_t action,float y,uintptr_t next=0) {
+    Put<uintptr_t>(part,Header+PHStageButtonVtableRVA); Put<uintptr_t>(part+8,next);
+    Put<uint16_t>(part+42,action); Put<uintptr_t>(part+64,w); Put<int8_t>(part+79,-1);
+    const float geometry[]={540,80,318,y}; std::memcpy(reinterpret_cast<void *>(part+24),geometry,sizeof(geometry));
+}
 static void WindowSeed(uintptr_t w,uintptr_t callback,uint16_t action,uintptr_t part) {
     Put<int32_t>(w,-1); Put<uintptr_t>(w+192,Menu); Put<uint32_t>(w+344,1);
     Put<float>(w+364,1); Put<float>(w+368,1); Put<uintptr_t>(w+480,callback);
-    Put<uintptr_t>(w+416,part); Put<uintptr_t>(part,Header+PHStageButtonVtableRVA);
-    Put<uint16_t>(part+42,action); Put<uintptr_t>(part+64,w); Put<int8_t>(part+79,-1);
-    const float geometry[]={540,80,318,740}; std::memcpy(reinterpret_cast<void *>(part+24),geometry,sizeof(geometry));
+    Put<uintptr_t>(w+416,part); ButtonSeed(w,part,action,740);
 }
 static void Seed(uint32_t page=260) {
     for (auto *v:{&guest,&menu,&objects,&input}) std::fill(v->begin(),v->end(),0);
     writes=0; failWrite=changeOwner=false; codeValid=true; FourTestRectangle=FourFixtureRectangle;
     for (const auto &g:PHFourTextGuards) std::memcpy(guest.data()+g.rva,g.bytes,64);
     const uintptr_t save=Header+PHSaveRVA,object=Header+PHStageMenuObjectRVA,w=Objects+256;
-    Put<uint32_t>(save+PHPlayerIDOffset,42); Put<uint32_t>(save+0x88c0,16);
+    Put<uint32_t>(save+PHPlayerIDOffset,42); Put<uint32_t>(save+0x88c0,page==267 ? 23 : 16);
     Put<uintptr_t>(Header+PHBattleInputRVA,Input); Put<float>(Input+2648,-1); Put<float>(Input+2652,-1);
     Put<uintptr_t>(Header+PHSceneTableRVA+8,object); Put<uintptr_t>(object+88,Menu);
     Put<uintptr_t>(Header+PHStageMenuImplRVA,Menu); Put<uintptr_t>(Menu,object);
@@ -59,11 +65,23 @@ static void Seed(uint32_t page=260) {
     Put<uint16_t>(Menu+7756,11); Put<uint16_t>(Menu+7760,777); Put<uint16_t>(Menu+7762,1);
     Put<int16_t>(Menu+10184,-1); Put<uintptr_t>(Menu+3704,Objects); Put<uintptr_t>(Objects+16,w);
     Put<uint16_t>(Header+PHStageViewportRVA,640); Put<uint16_t>(Header+PHStageViewportRVA+2,960);
-    const uintptr_t handler=Header+(page==260 ? 0x2acc5a0 : 0x2acc650);
-    Put<uintptr_t>(Objects+24,handler); Put<uintptr_t>(handler,Header+(page==260 ? 0x113e230 : 0x113e9a8));
+    // Independent native dispatch entries: 266 is Room Match, 267 Auto Match.
+    Put<uintptr_t>(Header+0x12affa8,Header+0x2acc5a0);
+    Put<uintptr_t>(Header+0x12affb0,Header+0x2acc5d0);
+    Put<uintptr_t>(Header+0x12affd8,Header+0x2acc638);
+    Put<uintptr_t>(Header+0x12affe0,Header+0x2acc650);
+    const uintptr_t handler=Header+(page==260 ? 0x2acc5a0 : page==266 ? 0x2acc638 : 0x2acc650);
+    Put<uintptr_t>(Objects+24,handler);
+    Put<uintptr_t>(handler,Header+(page==260 ? 0x113e230 : page==266 ? 0x113e7c8 : 0x113e9a8));
     if (page==260) {
         Put<uintptr_t>(handler+32,w); Put<uint8_t>(handler+40,1);
-        WindowSeed(w,Header+0x12ae8f8,9625,Objects+1024);
+        WindowSeed(w,Header+0x12ae8f8,9627,Objects+1024);
+        ButtonSeed(w,Objects+1024,9627,500,Objects+1536);
+        ButtonSeed(w,Objects+1280,9625,640,Objects+1024);
+        ButtonSeed(w,Objects+1536,9628,780);
+        Put<uintptr_t>(w+416,Objects+1280); // List order must not choose Room Match.
+    } else if (page==266) {
+        Put<uint8_t>(handler+20,1); WindowSeed(w,Header+0x12ae908,9625,Objects+1024);
     } else {
         Put<uintptr_t>(handler+40,w); Put<uintptr_t>(handler+24,Objects+2048);
         WindowSeed(w,Header+0x13bad00,41,Objects+1024);
@@ -71,6 +89,7 @@ static void Seed(uint32_t page=260) {
 }
 static void DraftSeed() {
     Seed(); const uintptr_t save=Header+PHSaveRVA,h=Header+0x2acc5d0,data=Menu+60000,shared=Header+0x1b38890;
+    Put<uint32_t>(save+0x88c0,23);
     Put<uint32_t>(Menu+7644,261); Put<uint32_t>(Menu+7648,261); Put<uintptr_t>(Objects+24,h);
     Put<uintptr_t>(h,Header+0x113e4b0); Put<uintptr_t>(h+32,data); Put<uintptr_t>(Objects+256+480,Header+0x13ba748);
     Put<uint8_t>(Header+0x2acfbec,1); Put<uint16_t>(Header+0x13ba78e,7); Put<uint16_t>(Header+0x13ba792,0);
@@ -99,26 +118,59 @@ static void DraftSeed() {
     }
 }
 int main() { @autoreleasepool {
-    for (uint32_t page:{260u,266u}) {
+    for (uint32_t page:{260u,267u}) {
         Seed(page); auto engine=PHCreateFourEngine(); PHFourState state{};
         Check([engine read:&state frame:Frame() reason:nil] && state.interactive,"native lobby/overview is independently readable");
         Check([engine perform:page==260 ? PHFourOpen : PHFourFind candidate:0 expected:&state reason:nil],"native button stages a down");
         uintptr_t privateManager=0; Read(Header+PHBattleInputRVA,privateManager);
         Check(privateManager!=Input && reinterpret_cast<uint8_t *>(privateManager)[214],"private down manager published");
+        float x=0,y=0;
+        if (privateManager && privateManager!=Input) {
+            std::memcpy(&x,reinterpret_cast<const void *>(privateManager+4),sizeof(x));
+            std::memcpy(&y,reinterpret_cast<const void *>(privateManager+8),sizeof(y));
+        }
+        Check(x==318 && y==(page==260 ? 500 : 740),"native point hits Auto Match, outside adjacent Room Match and practice buttons");
         Check([engine finishInput:nil] && [engine inputPending],"down pointer restored while paired up remains pending");
-        Put<int32_t>(Objects+256,page==260 ? 9625 : 41);
+        Put<int32_t>(Objects+256,page==260 ? 9627 : 41);
         Check([engine continueInput:Frame() reason:nil],"matching tracked button permits paired release");
         Check([engine finishInput:nil] && ![engine inputPending],"release clears the gesture lease");
         uintptr_t restored=0; Read(Header+PHBattleInputRVA,restored); Check(restored==Input,"original pointer restored");
         for (size_t i=0;i<2664;++i) Check(input[i]==0 || (i>=2648 && i<2656),"real manager untouched");
     }
     {
-        Seed(266); auto engine=PHCreateFourEngine(); PHFourState s{};
+        Seed(267); auto engine=PHCreateFourEngine(); PHFourState s{};
         Put<uint32_t>(Objects+2048,3); Put<uintptr_t>(Objects+2056,Objects+4096);
         WindowSeed(Objects+4096,Header+0x13bad00,42,Objects+5000);
         Check([engine read:&s frame:Frame() reason:nil] && s.page==PHFourQueueConfirm && s.interactive,"only kind-3 queue modal accepted");
         Put<uint32_t>(Objects+2048,2);
         Check([engine read:&s frame:Frame() reason:nil] && s.blocked,"information dialog is never queue confirmation");
+    }
+    {
+        Seed(266); auto engine=PHCreateFourEngine(); PHFourState s{}; NSString *reason=nil;
+        Check([engine read:&s frame:Frame() reason:&reason] && s.page==PHFourOther && !s.interactive &&
+            [reason containsString:@"ルームマッチ"],"Room Match is identified and rejected before inspecting its controls");
+        Check(![engine perform:PHFourFind candidate:0 expected:&s reason:nil] && !writes,"Room Match never emits find-opponents input");
+        Seed(267); Put<uint32_t>(Header+PHSaveRVA+0x88c0,16);
+        Check([engine read:&s frame:Frame() reason:nil] && !s.interactive,"Auto Match page with stale lobby variant cannot act");
+        Seed(267); Put<uintptr_t>(Header+0x12affe0,Header+0x2acc638);
+        Check(![engine read:&s frame:Frame() reason:nil] && !writes,"wrong native dispatch table is not accepted as Auto Match");
+    }
+    {
+        Seed(); auto engine=PHCreateFourEngine(); PHFourState s{}; [engine read:&s frame:Frame() reason:nil];
+        Put<uint16_t>(Objects+1024+42,9650);
+        Check(![engine perform:PHFourOpen candidate:0 expected:&s reason:nil] && !writes,
+            "missing Auto Match never falls back to the visible Room Match button");
+        Seed(); [engine read:&s frame:Frame() reason:nil];
+        Check([engine perform:PHFourOpen candidate:0 expected:&s reason:nil] && [engine finishInput:nil],"Auto Match down staged");
+        Put<int32_t>(Objects+256,9625); unsigned before=writes;
+        Check(![engine continueInput:Frame() reason:nil] && writes==before,"Room Match tracking cannot acknowledge Auto Match down");
+        [engine cancelInput];
+    }
+    {
+        Seed(); auto engine=PHCreateFourEngine(); PHFourState s{};
+        Put<uint32_t>(Header+PHSaveRVA+0x88c0,23); Put<uint32_t>(Menu+7648,267); Put<uint16_t>(Menu+3790,17);
+        Check([engine read:&s frame:Frame() reason:nil] && s.page==PHFourTransition && !s.interactive,
+            "lobby16 to Auto Match23 transition waits without reading a stale handler");
     }
     for (unsigned failure=0;failure<5;++failure) {
         Seed(); auto engine=PHCreateFourEngine(); PHFourState s{};

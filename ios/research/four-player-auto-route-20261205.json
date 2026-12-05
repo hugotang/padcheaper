@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "date": "2026-12-05",
+  "status": "source-only-unbuilt-tests-not-run",
+  "corrects": "four-player-auto-20261205.json",
+  "deliveredBaseline": "0.5.82-orbs",
+  "baselineSourceCommit": "3811488bc622626db47936e9a3a043adb64e42b4",
+  "target": "jp.gungho.pad-ios-23.6.1-107553",
+  "executableSHA256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
+  "report": {
+    "attachment": "5f00650e-d46a-477d-9565-6ffd902ea367",
+    "sha256": "22a5c4687bf7a29807bd3633ee358813bf6fb5260cfcf2637c10a286b7a2c74a",
+    "userObserved": "4P 配對打一場 entered Room Match",
+    "logObserved": "stopped: 4P 原生頁面或操作來源未確認; no receipts, selected members or completed boards; input frames and faults zero",
+    "logLimit": "Schema 1 omitted native menu and attempted action; the log alone cannot reconstruct the click. Source and native routing independently explain the reported destination."
+  },
+  "nativeEvidence": {
+    "tool": "IDA MCP read-only decompilation and disassembly",
+    "localReceipt": "build/four-room-fix-20261205/native-review.json",
+    "menuDispatch": {
+      "tableVA": "0x1012af788",
+      "dispatchFunction": "0x1004c94e8",
+      "indexInstruction": "0x1004c98d4 LDR X22, [X10,W8,UXTW#3]; W8 comes from current menu W+7644",
+      "entries": [
+        {"menu": 260, "tableVA": "0x1012affa8", "handlerVA": "0x102acc5a0", "vtableVA": "0x10113e230"},
+        {"menu": 261, "tableVA": "0x1012affb0", "handlerVA": "0x102acc5d0", "vtableVA": "0x10113e4b0"},
+        {"menu": 266, "tableVA": "0x1012affd8", "handlerVA": "0x102acc638", "vtableVA": "0x10113e7c8"},
+        {"menu": 267, "tableVA": "0x1012affe0", "handlerVA": "0x102acc650", "vtableVA": "0x10113e9a8"}
+      ],
+      "vtableInitializer": "0x10038b030"
+    },
+    "findings": [
+      "0x100342D80 initializes lobby260 at variant16 and constructs buttons9627,9625,9628. Reference IMG_0422 shows Auto Match, Room Match and practice in that visual order.",
+      "0x100343370 action9627 validates the current event and directly assigns requested menu267, phase17, variant23, category11 and four players. Instructions0x1003435FC..0x100343628 confirm these assignments.",
+      "Action9625 instead calls0x100344010 request86; callback0x10034420C opens menu266. Menu266 constructor0x1003592C4 and handler0x10035953C provide the Room Match options and variants17/18/19/21. It is not the Auto Match overview.",
+      "The existing overview reader's handler0x102ACC650/vtable0x10113E9A8 and callback0x1013BAD00 are correct for menu267, not266. Thus0.5.82 both pressed the wrong lobby button and expected the wrong destination/variant.",
+      "Menu267 constructor0x10035AAD0 creates the event-floor overview.0x10035AD30 action41 assigns current event/floor1, checks stamina and creates kind3 confirmation; action42 enters phase59.",
+      "0x100669F7C waits for the native request99;0x100669E08 continues matchmaking;0x100668C48 explicitly recognizes variant23 with four players;0x100668BD0 selects draft host261 for category11. No networking routine is invoked by automation.",
+      "0x100348F9C explicitly handles variant23, initializes the same draft host and event floor shuffle.0x10034FBF4 assigns the selected native floor.0x100347DF4 only allows continuation variants18/19/20; variant23 cannot inherit continuation drafting.",
+      "0x1006192E4 rectangle semantics remain left,top,width,height. The error was routing, not an assumed right/bottom rectangle or fixed screen coordinate."
+    ],
+    "existingGuardsChecked": 52,
+    "guardCoverage": "Existing 64-byte function prefixes, not complete function hashes; all 52 match the open target database. The reader also compares the live dispatch entry to the expected relocated handler.",
+    "codePatching": false
+  },
+  "sourceChanges": [
+    "Open9627; exact lobby260/16 to overview267/23 route; draft261 and battle require23; Room Match266 is rejected.",
+    "Verify the live native menu dispatch entry alongside current handler, vtable, window owner, callback and input identity.",
+    "Direct open transition has eight-second receipt timeout. Only confirmed Auto Match queue transitions receive the longer bounded network wait.",
+    "Schema2 diagnostics retain latest observed menu/variant, native read success, attempted action/button and source, plus receipt from/to pages. New starts reset stale attempts.",
+    "Same-match, local-seat, exact HOLD receipts, paired private input, no retry/rematch/refill/reroll/skills/fishing constraints remain."
+  ],
+  "authoredRegressions": [
+    "Distinct Auto Match, Room Match and practice rectangles with Room first in linked-list traversal; emitted native point must hit Auto only.",
+    "Missing Auto button never falls back to Room; Room tracking cannot acknowledge Auto down.",
+    "Real menu266 handler/vtable/callback is refused; wrong Auto variant or dispatch entry cannot authorize input.",
+    "Lobby16 to Auto23 transition, direct Auto overview start, native queue wait and draft261/23 handoff.",
+    "Wrong destination stops immediately without find; Room cannot borrow a long opening network timeout or a queue/draft receipt.",
+    "Stopped and failed-read diagnostics preserve observed destination and attempted button; restart clears stale attempts."
+  ],
+  "verification": {
+    "sourceReviewed": true,
+    "staticOnly": true,
+    "staticReceipt": "build/four-room-fix-20261205/static-review.json",
+    "suitesExecuted": false,
+    "solverExecuted": false,
+    "objcSDKChecked": false,
+    "compiled": false,
+    "ciDispatched": false,
+    "packaged": false,
+    "deviceVerified": false
+  },
+  "pending": [
+    "Explicit build/test request before native and session regression execution, full non-UI/sanitizer suites and iPhoneOS build.",
+    "No control or layout changes; UI suites can be skipped for this batch with that scope recorded.",
+    "Device verification of Auto Match destination, queue, four selections, one complete match and stop at results."
+  ]
+}

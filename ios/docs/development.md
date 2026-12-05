@@ -1,5 +1,18 @@
 # 分批開發與待驗證清單
 
+## 2026-12-05　0.5.83 編譯測試進行中
+
+- 使用者再次明確要求「編譯測試」，本次範圍為 4P Auto Match 入口、原生頁碼／模式交接、診斷與相應回歸。版本升為 0.5.83-orbs，準備以手動 CI 執行完整非 UI／原生／Session／solver／sanitizer 及 iPhoneOS 建置／簽章。沒有控制項、佈局或瀏覽器程式變更，選擇 `ui_tests=none`；UI 省略不列為通過。
+- 尚未有本版成功 CI 或交付。0.5.82 交付保持原樣，真機仍需驗證 Auto Match 入口、配對、四次選人與完整一場結果停止。[版本說明](release-0.5.83.md)
+
+## 2026-12-05　4P 誤入 Room Match 修正（來源完成，待編譯測試）
+
+- 使用者的 0.5.82 附件 `5f00650e` 回報「4P 配對打一場」點了 Room Match；log 停在「原生頁面或操作來源未確認」，receipts 為空、選人及轉珠皆未開始。舊 log 沒有按鈕／頁碼，不能單靠它重建每次點擊。[原生路由更正與附件雜湊](../research/four-player-auto-route-20261205.json)
+- IDA MCP 重新核對 action `9625→menu266/variant16` 是 Room Match，`9627→menu267/variant23` 才是 Auto Match。原 native dispatch table 的 `266` 指向 `0x102ACC638`，`267` 才指向原本 reader 使用的 `0x102ACC650`；這也是舊版在點錯後讀取失敗的原因。修正入口、目的頁、允許的 `16→23` 過渡、配對／選人／戰鬥模式及網路等待條件；每次讀取另核對原生 dispatch table。原生矩形的寬高解讀沒有問題，不更改座標換算。
+- 診斷 schema 2 增加 `nativePage`／`nativeReadOK`／`lastAttempt`，保留讀取失敗的部分觀察值、嘗試按鈕與前後頁面 receipt。Room Match 有明確停止原因；下一次啟動清掉舊嘗試資料。保留同場來源、按下／放開配對、逐張 HOLD 回報、結算停止及禁止重配限制。
+- 已撰寫相鄰 Auto／Room／練習按鈕不同座標、錯誤 tracking、缺少 Auto 禁止回退、dispatch table 不符、`260/16→267/23→261/23`、錯誤模式／頁面、網路等待與診斷保留案例；**尚未執行**。完成來源／原生證據／C++ 抽取語法、JSON、shell 語法與差異靜態檢查；尚未驗 Objective-C SDK、iOS 建置或真機。
+- 0.5.82 的 CI #255 已履行上一輪「編譯測試」；其 fixture 同樣使用錯誤路由，舊成功收據不代表本修正已驗證。這次沒有升版、編譯、測試套件、派 CI、打包或修改 `E:\ipa` 交付。下次明確要求編譯測試時，需跑新 4P native／Session、相關既有完整非 UI／sanitizer／iPhoneOS；沒有控制項／佈局變更，可選 `ui_tests=none`。真機入口、配對、選人、整場同步與結果停止仍待驗，CI 保持手動。
+
 ## 2026-12-05　0.5.82 已完整驗證並交付
 
 - 使用者明確要求「編譯測試」。[CI #255](https://github.com/hugotang/padcheaper/actions/runs/47512614142) 第 1 次執行，以 `3811488bc622626db47936e9a3a043adb64e42b4` 通過完整非 UI／原生／Session／Profiles／規劃／solver、ASan／UBSan、iPhoneOS arm64 與簽章；`ui_tests=full` 的兩組瀏覽器及 scene／legacy 首開、重啟四輪 GUI 全部通過。CI 保持 `workflow_dispatch`。

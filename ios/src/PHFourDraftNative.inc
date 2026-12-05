@@ -88,7 +88,7 @@ bool DraftSource(uintptr_t save,uintptr_t shared,PHFourState &s) {
     uint16_t savedDungeon=0,floors=0,selectedFloor=0; uint32_t count=0;
     const uintptr_t parent=Parent(save,s.dungeon);
     // 0x100348F9C stores the queued event dungeon; 0x10034FBF4 assigns
-    // W+7762 from the native shuffled list. Variant 16 has one round (index 0).
+    // W+7762 from the native shuffled list. Auto Match variant 23 starts at round 0.
     if (!parent || !Read(parent+36,floors) || !floors || floors>12 ||
         !Read(save+0x88ca,savedDungeon) || savedDungeon!=s.dungeon ||
         !Read(shared+0x14bf4,s.matchSeed) || !Read(shared+0x14bf8,s.matchDungeon) || s.matchDungeon!=s.dungeon ||

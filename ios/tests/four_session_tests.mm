@@ -43,7 +43,12 @@ static void Check(bool ok,const char *why) { if (!ok) { ++failures; std::fprintf
 static PHBattleFrame Frame() { PHBattleFrame f{}; f.header=100; f.player=42; f.epoch=7; f.ready=f.enabled=true; return f; }
 static PHFourState Menu() {
     PHFourState s{}; s.frame=Frame(); s.valid=s.stable=s.interactive=s.inputQuiet=true;
-    s.page=PHFourLobby; s.category=11; s.variant=16; s.dungeon=777; s.floor=1; s.input=20; return s;
+    s.page=PHFourLobby; s.menu=s.requestedMenu=260; s.phase=18;
+    s.category=11; s.variant=16; s.dungeon=777; s.floor=1; s.input=20; return s;
+}
+static void Overview(PHFourState &s) {
+    s.page=PHFourOverview; s.menu=s.requestedMenu=267; s.variant=23; s.phase=18;
+    s.stable=s.interactive=true;
 }
 static PHOrbSnapshot Board() {
     PHOrbSnapshot s{}; s.valid=s.present=s.settled=s.ordinary=true;
@@ -65,10 +70,11 @@ static void Tick(PHFourSession *s,FourEngine *e,double time) {
 }
 static void Draft(PHFourSession *s,FourEngine *e) {
     [s start:Frame() time:1]; Tick(s,e,2); Tick(s,e,2.01);
-    e->live.page=PHFourOverview; Tick(s,e,3); Tick(s,e,3.01);
+    Overview(e->live); Tick(s,e,3); Tick(s,e,3.01);
     e->live.page=PHFourQueueConfirm; Tick(s,e,4); Tick(s,e,4.01);
-    e->live.page=PHFourMatching; Tick(s,e,5);
+    e->live.page=PHFourMatching; e->live.phase=59; e->live.interactive=false; Tick(s,e,5);
     e->live.page=PHFourDraft; e->live.data=90; e->live.seat=1; e->live.leader=9014198;
+    e->live.menu=e->live.requestedMenu=261; e->live.phase=18; e->live.interactive=true;
     e->live.floor=3; e->live.matchDungeon=777; e->live.matchSeed=123; e->live.floorList=80; e->live.draftSourceKnown=true;
     e->live.draftPhase=7; e->live.timerActive=true; e->live.durationLowerBound=20;
     e->live.leaderCard.colors=1; e->live.leaderCard.known=true;
@@ -94,9 +100,56 @@ int main() { @autoreleasepool {
         auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu();
         auto s=[[PHFourSession alloc] initWithEngine:e battle:b];
         [s start:Frame() time:1]; Tick(s,e,2); Tick(s,e,2.01);
-        e->live.page=PHFourTransition; e->live.stable=false; e->live.menu=e->live.requestedMenu=260; e->live.phase=26;
-        Tick(s,e,15); Check(s.active && e->sends==1,"verified opening request may wait beyond eight seconds without retry");
-        Tick(s,e,123); Check(!s.active && e->sends==1,"network wait has a bounded timeout and no retry");
+        e->live.page=PHFourTransition; e->live.stable=false; e->live.requestedMenu=267;
+        e->live.variant=23; e->live.phase=17;
+        Tick(s,e,2.5); Check(s.active && e->sends==1,"native lobby16 to Auto Match23 transition is allowed without another touch");
+        Overview(e->live); Tick(s,e,3);
+        Check(s.active && e->sends==2 && e->action==PHFourFind,"Auto Match overview receives find after opening receipt");
+        NSDictionary *receipt=[s.snapshot[@"receipts"] firstObject];
+        Check([receipt[@"fromMenu"] intValue]==260 && [receipt[@"toMenu"] intValue]==267 &&
+            [receipt[@"fromVariant"] intValue]==16 && [receipt[@"toVariant"] intValue]==23,
+            "receipt exposes the verified native menu and variant transition");
+    }
+    {
+        auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu(); Overview(e->live);
+        auto s=[[PHFourSession alloc] initWithEngine:e battle:b];
+        [s start:Frame() time:1]; Tick(s,e,2); Tick(s,e,2.01);
+        e->live.page=PHFourQueueConfirm; Tick(s,e,3); Tick(s,e,3.01);
+        e->live.page=PHFourTransition; e->live.stable=false; e->live.phase=26;
+        Tick(s,e,15); Check(s.active && e->sends==2,"Auto Match confirmation network request can wait beyond eight seconds");
+        Tick(s,e,124); Check(!s.active && e->sends==2,"network wait has a bounded timeout and never repeats confirmation");
+    }
+    {
+        auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu();
+        auto s=[[PHFourSession alloc] initWithEngine:e battle:b];
+        [s start:Frame() time:1]; Tick(s,e,2); Tick(s,e,2.01);
+        e->live.page=PHFourTransition; e->live.stable=false; e->live.phase=26;
+        Tick(s,e,15); Check(!s.active && e->sends==1,"opening cannot borrow Room Match request86's long network wait");
+    }
+    {
+        auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu();
+        auto s=[[PHFourSession alloc] initWithEngine:e battle:b];
+        [s start:Frame() time:1]; Tick(s,e,2); Tick(s,e,2.01);
+        e->live.page=PHFourOther; e->live.menu=e->live.requestedMenu=266;
+        Tick(s,e,3); Check(!s.active && e->sends==1,"Room Match destination stops immediately and sends no find");
+        NSDictionary *diag=s.snapshot,*attempt=diag[@"lastAttempt"],*native=diag[@"nativePage"];
+        Check([attempt[@"button"] intValue]==9627 && [attempt[@"accepted"] boolValue] &&
+            [native[@"menu"] intValue]==266 && [native[@"variant"] intValue]==16,
+            "stopped diagnostics preserve attempted button and observed wrong destination");
+        e->live=Menu(); e->live.menu=e->live.requestedMenu=266; e->live.page=PHFourOverview;
+        [s start:Frame() time:4];
+        Check(!s.active && e->sends==1 && [s.snapshot[@"lastAttempt"] count]==0,
+            "starting on Room Match refuses even a mislabeled overview and resets stale diagnostics");
+    }
+    {
+        auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu();
+        auto s=[[PHFourSession alloc] initWithEngine:e battle:b];
+        [s start:Frame() time:1]; Tick(s,e,2); Tick(s,e,2.01);
+        e->failRead=true; e->live.menu=e->live.requestedMenu=267; e->live.variant=23;
+        Tick(s,e,3);
+        Check(!s.active && ![s.snapshot[@"nativeReadOK"] boolValue] &&
+            [s.snapshot[@"nativePage"][@"menu"] intValue]==267,
+            "partial native read failure is visible with its observed destination");
     }
     {
         auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu();
@@ -177,8 +230,9 @@ int main() { @autoreleasepool {
         y.dragged=123; Check(!PHFourReleased(x,y),"floor advance with a held token is never release acknowledgement");
         y.dragged=0; ++y.multiplayer.clockStart; Check(!PHFourReleased(x,y),"new match cannot acknowledge the old release");
     }
-    for (unsigned failure=0;failure<6;++failure) {
-        PHFourState queue=Menu(),draft=queue; draft.page=PHFourDraft; draft.floor=3;
+    for (unsigned failure=0;failure<9;++failure) {
+        PHFourState queue=Menu(); Overview(queue);
+        PHFourState draft=queue; draft.page=PHFourDraft; draft.menu=draft.requestedMenu=261; draft.floor=3;
         draft.draftSourceKnown=true; draft.matchDungeon=777; draft.floorList=80;
         Check(PHFourDraftFromQueue(queue,draft),"native event floor selection may differ from queued floor 1");
         if (failure==0) draft.draftSourceKnown=false;
@@ -187,6 +241,9 @@ int main() { @autoreleasepool {
         if (failure==3) draft.input++;
         if (failure==4) draft.impl++;
         if (failure==5) draft.variant=18;
+        if (failure==6) queue.variant=16;
+        if (failure==7) queue.menu=queue.requestedMenu=266;
+        if (failure==8) draft.variant=16;
         Check(!PHFourDraftFromQueue(queue,draft),"unbound floor, other event/round/input/owner/variant cannot inherit the queue");
     }
     for (unsigned failure=0;failure<4;++failure) {
