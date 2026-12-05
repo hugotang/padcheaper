@@ -1,10 +1,10 @@
 # PADCheaper iOS 版本紀錄
 
-## 0.5.82-orbs（2026-12-05 已授權編譯測試）
+## 0.5.82-orbs（2026-12-05 交付）
 
 - 新增「4P 配對打一場」：原生自動配對及四名隊員選擇、倒數後逐盤智慧轉珠、結果即停止。每次明確啟動，保持本機來源與放手／新盤回報；不重配或重抽。詳見 [4P 流程](docs/four-player-auto.md)。
 - 保留完整路線後，依隊員有效覺醒與盤面供珠在原預算內補搜最多四個攻擊方向；保留原目標、回血及危險珠條件。加入原生橫排等價覺醒及已確認 4P 固定隊長任意色遮罩；不保證最高傷害／分數。
-- 已授權完整非 UI／solver／ASan／UBSan／iPhoneOS 及 `ui_tests=full`；結果待回填，舊版驗證不涵蓋本版。[版本說明](docs/release-0.5.82.md)
+- [CI #255](https://github.com/hugotang/padcheaper/actions/runs/47512614142) 以 `3811488bc622626db47936e9a3a043adb64e42b4` 通過完整非 UI／原生／Session／solver、ASan／UBSan、iPhoneOS arm64／簽章、兩組瀏覽器及四輪 GUI。新增 4P 入口／執行中畫面已檢查；12 條同預算形狀路線獨立回放通過。真機待驗。[版本說明](docs/release-0.5.82.md) · [驗證收據](research/verification-0.5.82.json)
 
 ## 0.5.81-orbs（2026-12-05 交付）
 

@@ -1,13 +1,15 @@
 # 分批開發與待驗證清單
 
-## 2026-12-05　0.5.82：已授權完整編譯測試
+## 2026-12-05　0.5.82 已完整驗證並交付
 
-- 使用者明確要求「編譯測試」。本版包含 4P 原生配對／選人／單場逐盤 Auto，以及固定隊長解析、橫排輸出與攻擊形狀補搜。以 `0.5.82-orbs` 驗證，既有 `E:\ipa` 交付保持不變。
-- 執行 Windows 可攜套件與前版比較，手動 CI 使用 `solver_only=false`、`ui_tests=full`，涵蓋新增 4P native／Session、完整非 UI／solver／sanitizers、iPhoneOS arm64 與簽章、瀏覽器及 scene／legacy 首開／重啟。真機配對、點擊與同步仍獨立待驗。
-- 本節先記授權及待驗範圍；下方來源階段紀錄保留。尚未宣稱新來源測試通過或完成交付。[版本說明](release-0.5.82.md)
-- 本機新增攻擊形狀案例、solver／模型與九組 Python／JavaScript 模型測試通過；原生攻擊校驗表及既有 binary 雜湊一致。Windows 的 API smoke 不含 sanitizer；macOS、iPhoneOS、完整 UI 及交付仍待完成。前版比較與 Coral 逐相位回放結果另行保存。
-- CI #253 通過 4P Session（零失敗），於 4P 原生測試編譯發現測試輔助函式 `Rect` 與 macOS SDK 型別撞名；改為 `FourFixtureRectangle`，不改產品邏輯或斷言。失敗 log 保留，修正提交需完整重跑。本機前版比較、Coral B4／B5 各 24 路線／144 相位及兩組瀏覽器測試已通過。
-- CI #254 編譯通過後，選人原生 fixture 暴露配置錯誤：字串物件 `+600` 與視窗 `+256..+743` 重疊，指標覆寫透明度而正確拒絕輸入。把字串區搬到獨立的 `+3000/+3200`，加入視窗完整及已發布 down／等待 up 斷言；產品安全條件不放寬。失敗證據保留，修正來源完整重跑。
+- 使用者明確要求「編譯測試」。[CI #255](https://github.com/hugotang/padcheaper/actions/runs/47512614142) 第 1 次執行，以 `3811488bc622626db47936e9a3a043adb64e42b4` 通過完整非 UI／原生／Session／Profiles／規劃／solver、ASan／UBSan、iPhoneOS arm64 與簽章；`ui_tests=full` 的兩組瀏覽器及 scene／legacy 首開、重啟四輪 GUI 全部通過。CI 保持 `workflow_dispatch`。
+- 新 4P native／Session 零失敗，涵蓋配對、逐張 HOLD 回報、候選變更撤銷、四人選滿後資料退役、放手及新盤交接、結果停止與禁止重配；新按鈕的捲動／命中案例通過，scene／legacy 的入口與執行中截圖已逐張目視檢查。這些是 fixture／模擬器驗證，真機仍未驗。
+- Windows 可攜套件、九組 Python／JavaScript 模型、兩組本機瀏覽器及前版比較通過。Windows 和 macOS 的 Coral B4／B5 各 24 條路線／144 相位完成獨立回放；Magnard B5 保留有效回血與水四消。macOS Coral B15 實際 6/6、44 步、2000ms，八 Combo 記錄盤實際 7 Combo、39 步、138ms；後者仍未達標，不降低要求或出手。Windows API smoke 沒有 sanitizer runtime，ASan／UBSan 由 macOS 執行。
+- 三個同盤同預算形狀案例、前版／本版各兩次，共 12 條路線獨立回放皆滿足原必要條件。兩個合成隊員案例的首消輸出估值提高，並增加步數／搜尋時間；模型估值不代表實際傷害、最高分、手機速度或全域最優。舊八 Combo 失敗盤與這三個案例分開記錄。
+- 以全新 `E:\ipa\PADCheaper-0.5.82-orbs` 及同名 ZIP 交付，核對來源／執行次數、artifact digest、Mach-O／版本／簽章、全部檔案雜湊／ZIP CRC／操作連結；0.5.81 既有交付保持不變。套件保留建置時文件快照，以 `START-HERE-0.5.82.md` 與根目錄 `verification.json` 為交付結論。[版本說明](release-0.5.82.md) · [完整收據](../research/verification-0.5.82.json)
+- 真機配對等待、選人動畫／短按／幾何、原生倒數、整場逐盤同步、取消／背景及結算後停止仍待驗；`deviceVerified=false`。來源階段紀錄保留如下，不作為當前驗證狀態。
+- CI #253 通過 4P Session（零失敗），於 4P 原生測試編譯發現測試輔助函式 `Rect` 與 macOS SDK 型別撞名；改為 `FourFixtureRectangle`，不改產品邏輯或斷言。失敗 log 保留，最終修正提交已由 CI #255 完整重跑通過。本機前版比較、Coral B4／B5 各 24 路線／144 相位及兩組瀏覽器測試已通過。
+- CI #254 編譯通過後，選人原生 fixture 暴露配置錯誤：字串物件 `+600` 與視窗 `+256..+743` 重疊，指標覆寫透明度而正確拒絕輸入。把字串區搬到獨立的 `+3000/+3200`，加入視窗完整及已發布 down／等待 up 斷言；產品安全條件不放寬。失敗證據保留，CI #255 已驗證修正來源。
 
 ## 2026-12-05　4P オートマッチ打一場（來源完成，未編譯測試）
 

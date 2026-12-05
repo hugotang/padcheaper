@@ -1,18 +1,46 @@
 {
   "schema": 1,
   "date": "2026-12-05",
-  "status": "source-only-unbuilt-tests-not-run",
+  "status": "built-tested-delivered-device-pending",
   "extends": "attack-planning-20261204.json",
   "target": "jp.gungho.pad-ios-23.6.1-107553",
   "native": {
     "input": "build/ios-address-23.6.1/23.6.1/pad",
     "sha256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
     "functions": [
-      {"va":"0x10000a004","bytes":568,"sha256":"176ab5b198ed9b488ac218dc5caf9e09bed81e41889116c6207a27a441c22d25","guarded":true},
-      {"va":"0x10059f554","bytes":1228,"sha256":"2979e12e3d33a99a9ebccc3993823a25a39646335a3001b97f3b586fa5592a11","guarded":true},
-      {"va":"0x1005f7cd8","bytes":4160,"sha256":"7052b85cff038caaa5e3d20907e2f549b7bc2493d041689652f3622247b785c2","guarded":true},
-      {"va":"0x100542dd8","bytes":64,"sha256":"6e77f4748f3b415c63174631d400bf7e08897e34edcc55c4408a2e64bd5d15df","guarded":true,"includesTrailingPadding":true,"functionBytes":44},
-      {"va":"0x1005fc954","bytes":22788,"sha256":"840fb55aa687924e7ec96c6ab69a57251ccf7865eb7a3010d30b6f82ac83b431","guarded":false,"existingEntryGuard":"PHOrbMatchRVA"}
+      {
+        "va": "0x10000a004",
+        "bytes": 568,
+        "sha256": "176ab5b198ed9b488ac218dc5caf9e09bed81e41889116c6207a27a441c22d25",
+        "guarded": true
+      },
+      {
+        "va": "0x10059f554",
+        "bytes": 1228,
+        "sha256": "2979e12e3d33a99a9ebccc3993823a25a39646335a3001b97f3b586fa5592a11",
+        "guarded": true
+      },
+      {
+        "va": "0x1005f7cd8",
+        "bytes": 4160,
+        "sha256": "7052b85cff038caaa5e3d20907e2f549b7bc2493d041689652f3622247b785c2",
+        "guarded": true
+      },
+      {
+        "va": "0x100542dd8",
+        "bytes": 64,
+        "sha256": "6e77f4748f3b415c63174631d400bf7e08897e34edcc55c4408a2e64bd5d15df",
+        "guarded": true,
+        "includesTrailingPadding": true,
+        "functionBytes": 44
+      },
+      {
+        "va": "0x1005fc954",
+        "bytes": 22788,
+        "sha256": "840fb55aa687924e7ec96c6ab69a57251ccf7865eb7a3010d30b6f82ac83b431",
+        "guarded": false,
+        "existingEntryGuard": "PHOrbMatchRVA"
+      }
     ]
   },
   "findings": [
@@ -28,13 +56,166 @@
     "Optional preparation rechecks cancellation and the original deadline between context setup, inventory, retained-route evaluation and pattern screening. Quality passes check the clock per candidate; each direction's setup consumes its own share. No runtime timing guarantee is claimed without execution."
   ],
   "logs": [
-    {"attachment":"6c3746bb-42f2-4fb3-88d4-31bb1b3ea291","generation":67,"mode":"4P-smart-once","result":"planning-blocked-before-solver","cause":"unrecognized fixed all-orb mask1023","nativeScoreKnown":false},
-    {"attachment":"1688b8c1-0be8-48a4-877b-a9df7ce3af87","generation":93,"mode":"4P-strict-once","result":"released","firstCombos":5,"totalExistingBoardCombos":8,"steps":26,"solverMS":49,"gestureMS":1833,"nativeScoreKnown":false,"observation":"metadata-only"},
-    {"attachment":"1688b8c1-0be8-48a4-877b-a9df7ce3af87","generation":91,"mode":"4P-strict-once","result":"insufficient-orbs","goalCombos":8,"inventoryComboUpper":7,"inventory":[5,5,4,5,6,5],"solverCandidates":0,"reason":"correct rejection without new skyfall"},
-    {"attachment":"e21be95c-34fc-4947-9313-99e0461e1fa9","generation":118,"version":"0.5.81-orbs","clockStart":25685331097088,"leader":14098,"mode":"4P-strict-once","result":"released","releaseConfirmed":true,"firstCombos":5,"totalExistingBoardCombos":7,"steps":21,"solverMS":86,"gestureMS":1533,"firstExactFive":"wood-T","baselineKnown":false,"nativeScoreKnown":false,"observation":"metadata-only","independentRecordedRouteReplay":true},
-    {"attachment":"e21be95c-34fc-4947-9313-99e0461e1fa9","generation":119,"version":"0.5.81-orbs","clockStart":25685331097088,"leader":14098,"mode":"4P-strict-once","result":"released","releaseConfirmed":true,"firstCombos":5,"totalExistingBoardCombos":7,"steps":15,"solverMS":84,"gestureMS":1133,"firstExactFive":"wood-T","baselineKnown":false,"nativeScoreKnown":false,"observation":"metadata-only","independentRecordedRouteReplay":true},
-    {"attachment":"e21be95c-34fc-4947-9313-99e0461e1fa9","generation":120,"version":"0.5.81-orbs","clockStart":25685331097088,"leader":14098,"mode":"4P-strict-once","result":"released","releaseConfirmed":true,"firstCombos":4,"totalExistingBoardCombos":8,"steps":18,"solverMS":84,"gestureMS":1333,"firstExactFive":"dark-L","baselineKnown":false,"nativeScoreKnown":false,"observation":"metadata-only","independentRecordedRouteReplay":true},
-    {"attachment":"e21be95c-34fc-4947-9313-99e0461e1fa9","generation":102,"version":"0.5.81-orbs","clockStart":25677629798782,"leader":5892,"mode":"4P-strict-once","result":"insufficient-orbs","goalAttackColors":4,"inventoryAttackColorUpper":2,"inventory":[12,0,0,0,18,0],"solverCandidates":0,"solverMS":0,"remainingSeconds":108.38172912597656,"reason":"correct two-color rejection from an earlier different match, not the latest Dain action"}
+    {
+      "attachment": "6c3746bb-42f2-4fb3-88d4-31bb1b3ea291",
+      "generation": 67,
+      "mode": "4P-smart-once",
+      "result": "planning-blocked-before-solver",
+      "cause": "unrecognized fixed all-orb mask1023",
+      "nativeScoreKnown": false
+    },
+    {
+      "attachment": "1688b8c1-0be8-48a4-877b-a9df7ce3af87",
+      "generation": 93,
+      "mode": "4P-strict-once",
+      "result": "released",
+      "firstCombos": 5,
+      "totalExistingBoardCombos": 8,
+      "steps": 26,
+      "solverMS": 49,
+      "gestureMS": 1833,
+      "nativeScoreKnown": false,
+      "observation": "metadata-only"
+    },
+    {
+      "attachment": "1688b8c1-0be8-48a4-877b-a9df7ce3af87",
+      "generation": 91,
+      "mode": "4P-strict-once",
+      "result": "insufficient-orbs",
+      "goalCombos": 8,
+      "inventoryComboUpper": 7,
+      "inventory": [
+        5,
+        5,
+        4,
+        5,
+        6,
+        5
+      ],
+      "solverCandidates": 0,
+      "reason": "correct rejection without new skyfall"
+    },
+    {
+      "attachment": "e21be95c-34fc-4947-9313-99e0461e1fa9",
+      "generation": 118,
+      "version": "0.5.81-orbs",
+      "clockStart": 25685331097088,
+      "leader": 14098,
+      "mode": "4P-strict-once",
+      "result": "released",
+      "releaseConfirmed": true,
+      "firstCombos": 5,
+      "totalExistingBoardCombos": 7,
+      "steps": 21,
+      "solverMS": 86,
+      "gestureMS": 1533,
+      "firstExactFive": "wood-T",
+      "baselineKnown": false,
+      "nativeScoreKnown": false,
+      "observation": "metadata-only",
+      "independentRecordedRouteReplay": true
+    },
+    {
+      "attachment": "e21be95c-34fc-4947-9313-99e0461e1fa9",
+      "generation": 119,
+      "version": "0.5.81-orbs",
+      "clockStart": 25685331097088,
+      "leader": 14098,
+      "mode": "4P-strict-once",
+      "result": "released",
+      "releaseConfirmed": true,
+      "firstCombos": 5,
+      "totalExistingBoardCombos": 7,
+      "steps": 15,
+      "solverMS": 84,
+      "gestureMS": 1133,
+      "firstExactFive": "wood-T",
+      "baselineKnown": false,
+      "nativeScoreKnown": false,
+      "observation": "metadata-only",
+      "independentRecordedRouteReplay": true
+    },
+    {
+      "attachment": "e21be95c-34fc-4947-9313-99e0461e1fa9",
+      "generation": 120,
+      "version": "0.5.81-orbs",
+      "clockStart": 25685331097088,
+      "leader": 14098,
+      "mode": "4P-strict-once",
+      "result": "released",
+      "releaseConfirmed": true,
+      "firstCombos": 4,
+      "totalExistingBoardCombos": 8,
+      "steps": 18,
+      "solverMS": 84,
+      "gestureMS": 1333,
+      "firstExactFive": "dark-L",
+      "baselineKnown": false,
+      "nativeScoreKnown": false,
+      "observation": "metadata-only",
+      "independentRecordedRouteReplay": true
+    },
+    {
+      "attachment": "e21be95c-34fc-4947-9313-99e0461e1fa9",
+      "generation": 102,
+      "version": "0.5.81-orbs",
+      "clockStart": 25677629798782,
+      "leader": 5892,
+      "mode": "4P-strict-once",
+      "result": "insufficient-orbs",
+      "goalAttackColors": 4,
+      "inventoryAttackColorUpper": 2,
+      "inventory": [
+        12,
+        0,
+        0,
+        0,
+        18,
+        0
+      ],
+      "solverCandidates": 0,
+      "solverMS": 0,
+      "remainingSeconds": 108.38172912597656,
+      "reason": "correct two-color rejection from an earlier different match, not the latest Dain action"
+    }
   ],
-  "verification": {"suitesExecuted":false,"compiled":false,"deviceVerified":false,"pending":["native reader and input fixtures","solver policy and bounded alternative search","Session diagnostics and one-shot cancellation","recorded boards with original budgets","full non-UI and sanitizers","iPhoneOS build","device timing, activation and 4P synchronization"]}
+  "verification": {
+    "sourceReviewed": true,
+    "suitesExecuted": true,
+    "solverExecuted": true,
+    "compiled": true,
+    "deviceVerified": false,
+    "ciDispatched": true,
+    "packaged": true,
+    "checkedOn": "2026-12-05",
+    "version": "0.5.82-orbs",
+    "commit": "3811488bc622626db47936e9a3a043adb64e42b4",
+    "ci": "https://github.com/hugotang/padcheaper/actions/runs/47512614142",
+    "attempt": 1,
+    "ui": "full",
+    "receipt": "verification-0.5.82.json"
+  },
+  "sourceStage": {
+    "status": "source-only-unbuilt-tests-not-run",
+    "verification": {
+      "suitesExecuted": false,
+      "compiled": false,
+      "deviceVerified": false,
+      "pending": [
+        "native reader and input fixtures",
+        "solver policy and bounded alternative search",
+        "Session diagnostics and one-shot cancellation",
+        "recorded boards with original budgets",
+        "full non-UI and sanitizers",
+        "iPhoneOS build",
+        "device timing, activation and 4P synchronization"
+      ]
+    }
+  },
+  "pending": [
+    "Device matchmaking latency, animation/geometry, candidate taps and clocks",
+    "Device fixed leader/roster, local countdown, resolve/next-board/results synchronization",
+    "Device interruption, input restoration, stop/background and no-rematch proof",
+    "Device reader timing, awakening activation and actual damage; model scores are not final damage"
+  ]
 }

@@ -2,9 +2,9 @@
 
 來源版本與功能描述以 [release.json](release.json) 為準；各版變更、驗證與交付紀錄見 [CHANGELOG](CHANGELOG.md)，待驗證的改動見 [開發紀錄](docs/development.md)。
 
-**0.5.82-orbs 正在編譯測試**：新增明確啟動的 4P 自動配對、選四名隊員並打一場，以及依隊員覺醒補搜攻擊形狀。採完整非 UI、sanitizers、iPhoneOS 建置及 `ui_tests=full`；尚未交付，真機待驗。[本版範圍](docs/release-0.5.82.md)
+目前交付的 **0.5.82-orbs** 新增明確啟動的 4P 自動配對、選四名隊員並打一場，以及依隊員覺醒補搜攻擊形狀。完整非 UI／原生／Session／solver、ASan／UBSan、iPhoneOS arm64／簽章、瀏覽器及四輪 GUI 已通過，新 4P 入口及執行中畫面已目視檢查。結果即停止，不再次配對；真機同步仍待驗。[CI #255](https://github.com/hugotang/padcheaper/actions/runs/47512614142) · [版本說明](docs/release-0.5.82.md) · [驗證收據](research/verification-0.5.82.json)
 
-目前交付的 **0.5.81-orbs** 加入預設關閉的必要解除技冷卻耐久、逐隊員首消輸出估值、本機 3／4 人及 ThreeSolo 手動智慧單次，並修正純 Combo 前沿未進入回溯。完整非 UI、ASan／UBSan、iPhoneOS arm64／簽章、瀏覽器及四輪 GUI 通過。記錄的 4P 八 Combo 盤仍只找到 7 Combo，保持停止；多人同步、實際傷害與操作耗時待真機。[CI #252](https://github.com/hugotang/padcheaper/actions/runs/47492266313) · [版本說明](docs/release-0.5.81.md) · [驗證收據](research/verification-0.5.81.json)
+前次交付的 **0.5.81-orbs** 加入預設關閉的必要解除技冷卻耐久、逐隊員首消輸出估值、本機 3／4 人及 ThreeSolo 手動智慧單次，並修正純 Combo 前沿未進入回溯。完整非 UI、ASan／UBSan、iPhoneOS arm64／簽章、瀏覽器及四輪 GUI 通過。記錄的 4P 八 Combo 盤仍只找到 7 Combo，保持停止；多人同步、實際傷害與操作耗時待真機。[CI #252](https://github.com/hugotang/padcheaper/actions/runs/47492266313) · [版本說明](docs/release-0.5.81.md) · [驗證收據](research/verification-0.5.81.json)
 
 前次交付的 **0.5.80-orbs** 加入可選的單人智慧轉一次、四鍵浮動快捷列、原生屬性框與圖鑑星數，以及隊伍載入提示／延後試算。普通搜尋保留候選並提供離線診斷回放。完整非 UI、ASan／UBSan、iPhoneOS arm64 編譯與簽章、瀏覽器及四輪原生 GUI 已通過。iPhone XS／iOS 16.6 的載入耗時及實際遊戲效果待驗。[CI #249](https://github.com/hugotang/padcheaper/actions/runs/47301286281) · [版本說明](docs/release-0.5.80.md) · [驗證收據](research/verification-0.5.80.json)
 

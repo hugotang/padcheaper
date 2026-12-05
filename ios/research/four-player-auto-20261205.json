@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "date": "2026-12-05",
-  "status": "source-only-unbuilt-tests-not-run",
+  "status": "built-tested-delivered-device-pending",
   "authorization": "Explicitly start native Auto Match, choose four members, play one local 4P match, stop at results.",
   "target": "jp.gungho.pad-ios-23.6.1-107553",
   "native": {
@@ -80,22 +80,47 @@
   ],
   "verification": {
     "sourceReviewed": true,
-    "suitesExecuted": false,
-    "solverExecuted": false,
-    "compiled": false,
+    "suitesExecuted": true,
+    "solverExecuted": true,
+    "compiled": true,
     "deviceVerified": false,
-    "ciDispatched": false,
-    "packaged": false,
-    "staticCheckReceipt": "build/four-player-auto-20261205/static-review.json",
-    "nativeGuardReceipt": "build/four-player-auto-20261205/native-guard-review.json"
+    "ciDispatched": true,
+    "packaged": true,
+    "checkedOn": "2026-12-05",
+    "version": "0.5.82-orbs",
+    "commit": "3811488bc622626db47936e9a3a043adb64e42b4",
+    "ci": "https://github.com/hugotang/padcheaper/actions/runs/47512614142",
+    "attempt": 1,
+    "ui": "full",
+    "receipt": "verification-0.5.82.json"
   },
   "pending": [
-    "Objective-C/Objective-C++ SDK syntax and linking",
-    "4P session/native/OrbSession, existing solver/planning/full non-UI suites",
-    "ASan/UBSan and iPhoneOS arm64 build",
-    "ui_tests=full and actual new-row visual inspection",
-    "Device lobby/queue latency, animation/geometry, short-tap and timer costs",
-    "Device local countdown, roster, resolve/next-board/finish synchronization",
-    "Device interruption, input restoration, stop/background and no-rematch proof"
-  ]
+    "Device matchmaking latency, animation/geometry, candidate taps and clocks",
+    "Device fixed leader/roster, local countdown, resolve/next-board/results synchronization",
+    "Device interruption, input restoration, stop/background and no-rematch proof",
+    "Device reader timing, awakening activation and actual damage; model scores are not final damage"
+  ],
+  "sourceStage": {
+    "status": "source-only-unbuilt-tests-not-run",
+    "verification": {
+      "sourceReviewed": true,
+      "suitesExecuted": false,
+      "solverExecuted": false,
+      "compiled": false,
+      "deviceVerified": false,
+      "ciDispatched": false,
+      "packaged": false,
+      "staticCheckReceipt": "build/four-player-auto-20261205/static-review.json",
+      "nativeGuardReceipt": "build/four-player-auto-20261205/native-guard-review.json"
+    },
+    "pending": [
+      "Objective-C/Objective-C++ SDK syntax and linking",
+      "4P session/native/OrbSession, existing solver/planning/full non-UI suites",
+      "ASan/UBSan and iPhoneOS arm64 build",
+      "ui_tests=full and actual new-row visual inspection",
+      "Device lobby/queue latency, animation/geometry, short-tap and timer costs",
+      "Device local countdown, roster, resolve/next-board/finish synchronization",
+      "Device interruption, input restoration, stop/background and no-rematch proof"
+    ]
+  }
 }
