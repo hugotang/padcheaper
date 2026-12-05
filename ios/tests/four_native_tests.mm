@@ -84,8 +84,10 @@ static void DraftSeed() {
     Put<uint16_t>(save+0x88ca,777); Put<uint32_t>(shared+0x14bf8,777); Put<uint32_t>(shared+0x14bf4,123);
     Put<uintptr_t>(shared+0x14c40,Objects+5500); Put<uint32_t>(Objects+5524,1); Put<uint16_t>(Objects+5500,1);
     Put<uint16_t>(save+8561044+18,1); Put<uint32_t>(save+8561044+124,1);
-    Put<uintptr_t>(save+0xc761b0,Objects+600); Put<uintptr_t>(Objects+616,Objects+800);
-    const char option[]="|4vslc:9000100"; std::memcpy(reinterpret_cast<void *>(Objects+801),option,sizeof(option));
+    // Keep the string object away from the native window at +256..+743;
+    // its pointer would otherwise overwrite the window's alpha/target fields.
+    Put<uintptr_t>(save+0xc761b0,Objects+3000); Put<uintptr_t>(Objects+3016,Objects+3200);
+    const char option[]="|4vslc:9000100"; std::memcpy(reinterpret_cast<void *>(Objects+3201),option,sizeof(option));
     Put<uint32_t>(save+0x5ef160,110); Put<uint32_t>(save+0x5ef164,110); Put<uintptr_t>(save+0x5ef170,Objects+6000);
     for (unsigned i=0;i<6;++i) {
         const uintptr_t row=Objects+6000+840u*(100+i);
@@ -140,9 +142,11 @@ int main() { @autoreleasepool {
     }
     {
         DraftSeed(); auto engine=PHCreateFourEngine(); PHFourState s{};
+        Check(Window(Objects+256,Menu,Header+0x13ba748),"draft metadata does not overlap the native window fixture");
         Check([engine read:&s frame:Frame() reason:nil] && s.page==PHFourDraft && s.interactive && s.leader==9000100 &&
             s.candidates[4].id==9000105 && s.candidates[4].selectable,"draft uses fixed leader, native candidate centres and live timer");
-        Check([engine perform:PHFourPick candidate:4 expected:&s reason:nil] && [engine finishInput:nil],"candidate uses private native down");
+        Check([engine perform:PHFourPick candidate:4 expected:&s reason:nil] && [engine inputStaged] &&
+            [engine finishInput:nil] && [engine inputPending],"candidate uses private native down");
         Put<int32_t>(Menu+60000+81388,800);
         Check([engine continueInput:Frame() reason:nil] && [engine finishInput:nil],"draft drag origin permits only its paired short release");
         Put<uint32_t>(Header+0x1b38890+85064+16,9000105);
