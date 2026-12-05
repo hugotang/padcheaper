@@ -1,11 +1,13 @@
 # 分批開發與待驗證清單
 
-## 2026-12-05　0.5.84 編譯測試進行中
+## 2026-12-06　0.5.84 編譯測試完成並交付
 
-- 使用者明確授權本批「編譯測試」，合併盤內疊珠與 4P loading／隨機隊長過場修正。版本升為 0.5.84-orbs，預定手動 CI `solver_only=false`、`ui_tests=full`；新增開關需實際介面覆蓋。
-- Windows solver／模型、private shape guidance、API smoke 通過；Coral B4／B5 各 24 路線／144 相位獨立核對通過。原三方塊盤在 800ms 找到水／火各一組，未達三組；另納入既有 2000ms 重試範圍回放。iOS／Objective-C++、sanitizer、UI 及交付尚待本輪 CI。
-- 本機來源測試紀錄位於 `build/verify-0.5.84/`；此前 0.5.83 交付保留不動，真機驗收仍待驗。[版本說明](release-0.5.84.md)
-- CI #257（`10ca0f0`）完整非 UI、iOS arm64／簽章與兩組瀏覽器通過，首輪 GUI 的既有編隊輸入框穩定檢查失敗：3 秒只有 3 次 RAF，最後有效幾何在 3015ms 才到，六控制項均可見且 hit 正確。僅將測試等待上限延至 10 秒，保留連續 3 幀／200ms 穩定與所有可見性／點擊要求；產品及 solver 來源未變。失敗紀錄保留，不交付該次產物；以修正後來源重跑完整 CI。
+- 本批明確「編譯測試」授權涵蓋盤內疊珠與 4P loading／隨機隊長過場修正。[CI #258](https://github.com/hugotang/padcheaper/actions/runs/47536206738) 第 1 次以 `78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed` 通過完整非 UI、4P／既有 native、Session、Profiles、規劃、solver、ASan／UBSan、iPhoneOS arm64 建置及嚴格簽章。
+- `ui_tests=full`：兩組瀏覽器與 scene／legacy 首次開啟／重開四輪 GUI 全過，新增開關儲存、失敗回退、忙碌禁用與點擊可達性有覆蓋，兩種視窗的新開關畫面已檢視。
+- CI #257 在既有編隊輸入框穩定檢查逾時，保留失敗報告與產物雜湊；修正測試的慢速模擬器等待上限後，以本次成功來源重新通過完整 CI，未放寬可見性／點擊／連續穩定要求。
+- Windows／macOS Coral B4／B5 各 24 路線／144 相位及 Magnard B5 回復路徑獨立回放通過。新合成疊珠方塊與十顆合併排除通過；原三方塊盤 macOS：800ms：水 0／火 1 方塊、44 步、實際 800ms；2000ms：水 1／火 1 方塊、46 步、實際 1446ms。仍未達三方塊；測試通過不代表此盤已解出。
+- 下載產物核對本次 source／attempt／建立時間／GitHub ZIP digest、release snapshot、Mach-O、版本及 dylib 雜湊。新建 `E:\ipa\PADCheaper-0.5.84-orbs` 與 ZIP，核對 592 份檔案雜湊／593 個 ZIP 項目；0.5.83 交付不動，CI 保持手動。[版本說明](release-0.5.84.md) · [完整收據](../research/verification-0.5.84.json)
+- `deviceVerified=false`。真機疊珠波次、4P loading／隨機隊長、四次選人、同步與結算停止仍待驗。以下來源完成段落保留當時狀態；交付內文件為建置時快照，START-HERE／verification.json 記錄最終驗證。
 
 ## 2026-12-05　盤內疊珠形狀開關（來源完成，待編譯測試）
 

@@ -1,6 +1,6 @@
 # 4P オートマッチ：配對打一場
 
-**目前新增的 loading／隨機隊長過場修正只有來源，尚未編譯測試。** 0.5.83 新 log 已證實入口正確，卻在進入選人 host 時因遮罩停止。下述被動等待與 schema 3 屬於這批待驗證變更，不包含在已交付的 0.5.83。[過場研究收據](../research/four-player-auto-loading-20261205.json)
+**loading／隨機隊長過場修正已隨 0.5.84 編譯測試通過並交付。** [CI #258](https://github.com/hugotang/padcheaper/actions/runs/47536206738) 第 1 次執行；真機仍待驗。 0.5.83 新 log 已證實入口正確，卻在進入選人 host 時因遮罩停止。下述被動等待與 schema 3 已由本輪 native／Session 套件驗證，不包含在舊 0.5.83。[過場研究收據](../research/four-player-auto-loading-20261205.json)
 
 0.5.82-orbs 於 2026-12-05 交付後，使用者回報此按鈕誤入 Room Match。已確認原始實作把 action `9625`／menu `266`／variant `16` 當成 Auto Match；修正後由大廳 `260/16` 按 `9627`，轉入 Auto Match `267/23`，配對及選人續用 variant `23`。**修正已隨 0.5.83 編譯測試通過並交付。** [CI #256](https://github.com/hugotang/padcheaper/actions/runs/47518632241)，第 1 次執行；真機仍待驗。 [路由更正收據](../research/four-player-auto-route-20261205.json)
 

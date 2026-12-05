@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "date": "2026-12-05",
-  "status": "source-complete-unbuilt",
+  "status": "built-tested-delivered-device-pending",
   "baseline": "0.5.83-orbs",
   "baselineHead": "81a41efab185dd45d6a994b0ea8e637df4650e28",
   "target": "jp.gungho.pad-ios-23.6.1-107553",
@@ -187,15 +187,20 @@
       ],
       "limit": "No Objective-C SDK compilation, executable test cases, product/solver execution or device acceptance."
     },
-    "suitesExecuted": false,
-    "compiled": false,
-    "ciDispatched": false,
-    "packaged": false,
-    "deviceVerified": false
+    "suitesExecuted": true,
+    "compiled": true,
+    "ciDispatched": true,
+    "packaged": true,
+    "deviceVerified": false,
+    "buildCommit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+    "runId": "47536206738",
+    "runNumber": 258,
+    "attempt": 1,
+    "uiScope": "full",
+    "receipt": "verification-0.5.84.json"
   },
   "pending": [
-    "authorized full 4P native/session and existing non-UI suites, sanitizers and iPhoneOS build",
-    "device Auto Match loading and random-leader intro through four selections, one match and results stop",
-    "unknown modal cases require schema3 evidence; no blanket-ignore fallback"
+    "Device loading/random-leader intro, four selections, one match and results stop.",
+    "Unknown modal cases require schema 3 evidence."
   ]
 }

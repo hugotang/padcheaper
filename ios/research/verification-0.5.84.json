@@ -1,0 +1,1077 @@
+{
+  "version": "0.5.84-orbs",
+  "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+  "checkedOn": "2026-12-06",
+  "buildVerified": true,
+  "testSuitesExecuted": true,
+  "deviceVerified": false,
+  "ci": {
+    "number": 258,
+    "id": "47536206738",
+    "attempt": 1,
+    "url": "https://github.com/hugotang/padcheaper/actions/runs/47536206738",
+    "runner": "macos-26",
+    "conclusion": "success",
+    "steps": {
+      "Set up job": "success",
+      "Checkout": "success",
+      "Show iOS SDK toolchain": "success",
+      "Validate target and run protocol tests": "success",
+      "Compile arm64 iPhoneOS dylib": "success",
+      "Record selected UI coverage": "success",
+      "Preserve Coral search acceptance results": "success",
+      "Verify editor save and mobile interactions": "success",
+      "Upload editor browser diagnostics": "success",
+      "Inspect Mach-O and signature": "success",
+      "Upload dylib and installation notes": "success",
+      "Verify floating GUI in iOS Simulator": "success",
+      "Upload GUI probe diagnostics": "success",
+      "Build summary": "success",
+      "Post Checkout": "success",
+      "Complete job": "success"
+    },
+    "ui": "full",
+    "skipped": [],
+    "logSHA256": "03c526209114d253669f2db1913197f2286c5f3a29e065d3a5497683e3d30044"
+  },
+  "binary": {
+    "sha256": "4f769f3b62b271a5d4b0e5515f41638bf2691f3768e21b272fd47d3c89ed302f",
+    "size": 13149584,
+    "architecture": "arm64",
+    "platform": "iPhoneOS",
+    "minimumIOS": "15.0",
+    "signatureVerified": true
+  },
+  "artifacts": [
+    {
+      "name": "PADCheaper-iOS-arm64-258",
+      "id": 15941070434,
+      "createdAt": "2026-12-05T15:55:37Z",
+      "sha256": "af1aa059cf368bfb61eaa59b8d048f9c53fbb617adb25b2e2d31abad2771b069"
+    },
+    {
+      "name": "PADCheaper-Coral-acceptance-258",
+      "id": 15940761050,
+      "createdAt": "2026-12-05T15:54:53Z",
+      "sha256": "660ea2cf45d1f4a7914412ed56ef9554e02f86f470e904463e8210e8835da474"
+    },
+    {
+      "name": "PADCheaper-Editor-browser-258",
+      "id": 15940926026,
+      "createdAt": "2026-12-05T15:55:33Z",
+      "sha256": "75b0a54108baaae2b1eec7c08ea367950267eed1add4cadf2454ac91d16df5a6"
+    },
+    {
+      "name": "PADCheaper-GUI-probe-258",
+      "id": 15940866650,
+      "createdAt": "2026-12-05T16:02:40Z",
+      "sha256": "6e139cd7c49df3d760f32f95b6d54bb9289e227b1d8f67733d5f8a8a899aceda"
+    }
+  ],
+  "guiReports": {
+    "overlay-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full"
+    },
+    "overlay-restart-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full"
+    },
+    "legacy-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full"
+    },
+    "legacy-restart-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full"
+    }
+  },
+  "nativeLogMarkers": [
+    "four session failures: 0",
+    "four native failures: 0",
+    "Orb profiles tests: passed",
+    "Orb planning tests: passed",
+    "stage native: 0 failures",
+    "stage session: 0 failures",
+    "Orb solver/model tests: passed",
+    "Private shape guidance tests: passed",
+    "Sanitized solve tests: 0 failures",
+    "Orb native tests: passed",
+    "Orb session tests: passed",
+    "Common team-turn and low-HP Session integration: passed",
+    "Team attack and shield fallback Session tests: passed",
+    "Native battle provider tests: passed",
+    "Battle session tests: passed",
+    "Bundle identity and configuration tests: passed",
+    "Verified enemy-turn attack/shield Session tests: passed",
+    "Native enemy-turn bound and input guards: passed",
+    "Magnard B5 independent replay:",
+    "Required skill cooldown wait Session tests: passed (31 scenarios)",
+    "Editor browser checks passed:",
+    "solver replay browser checks passed",
+    "Simulator overlay probe passed; scope=full"
+  ],
+  "coralMacOS": {
+    "B4": {
+      "floor": 4,
+      "routes": 24,
+      "phases": 144,
+      "passed": true,
+      "scope": "legal paths and exact first-removal groups; no damage or native timing"
+    },
+    "B5": {
+      "floor": 5,
+      "routes": 24,
+      "phases": 144,
+      "passed": true,
+      "scope": "legal paths and exact first-removal groups; no damage or native timing"
+    }
+  },
+  "magnardB5MacOS": [
+    {
+      "missingHP": 115533,
+      "budgetMS": 800,
+      "elapsedMS": 412,
+      "replayed": true,
+      "healing": 48242,
+      "waterFour": true,
+      "firstWaveCombos": 6,
+      "path": [
+        22,
+        17,
+        11,
+        10,
+        9,
+        14,
+        13,
+        8,
+        1,
+        2,
+        7,
+        8,
+        1,
+        2,
+        7,
+        13,
+        19,
+        24,
+        25,
+        19,
+        13,
+        7,
+        2,
+        9,
+        10,
+        11,
+        16,
+        22,
+        21,
+        20,
+        27,
+        21,
+        22,
+        17,
+        11,
+        10,
+        9,
+        2,
+        1,
+        8,
+        9
+      ],
+      "phases": [
+        {
+          "spinner": 1,
+          "combos": 6,
+          "healing": 48242,
+          "waterFour": true
+        },
+        {
+          "spinner": 4,
+          "combos": 6,
+          "healing": 48242,
+          "waterFour": true
+        },
+        {
+          "spinner": 5,
+          "combos": 6,
+          "healing": 48242,
+          "waterFour": true
+        }
+      ]
+    },
+    {
+      "missingHP": 33885,
+      "budgetMS": 800,
+      "elapsedMS": 236,
+      "replayed": true,
+      "healing": 33885,
+      "waterFour": true,
+      "firstWaveCombos": 6,
+      "path": [
+        2,
+        7,
+        8,
+        9,
+        14,
+        13,
+        7,
+        1,
+        8,
+        9,
+        16,
+        21,
+        14,
+        9,
+        10,
+        17
+      ],
+      "phases": [
+        {
+          "spinner": 1,
+          "combos": 6,
+          "healing": 33885,
+          "waterFour": true
+        },
+        {
+          "spinner": 4,
+          "combos": 6,
+          "healing": 33885,
+          "waterFour": true
+        },
+        {
+          "spinner": 5,
+          "combos": 6,
+          "healing": 33885,
+          "waterFour": true
+        }
+      ]
+    }
+  ],
+  "assistRecoveryMacOS": {
+    "passed": true,
+    "routes": 2,
+    "phases": 6,
+    "scope": "captured ordinary paths, first-removal fire/water/recovery L, injured heart four and hazards; device unverified"
+  },
+  "coralB15MacOS": {
+    "solved": true,
+    "goals": 6,
+    "steps": 44,
+    "elapsedMS": 2000
+  },
+  "cascadeMacOS": {
+    "recordedBoard": [
+      {
+        "budgetMS": 800,
+        "status": 1,
+        "hits": [
+          0,
+          1
+        ],
+        "steps": 44,
+        "elapsedMS": 800,
+        "cascadePasses": 2,
+        "squarePasses": 0,
+        "replayed": true,
+        "cascadeWaves": 0,
+        "path": [
+          27,
+          33,
+          26,
+          32,
+          31,
+          25,
+          32,
+          33,
+          39,
+          38,
+          31,
+          23,
+          30,
+          24,
+          17,
+          23,
+          29,
+          22,
+          28,
+          29,
+          30,
+          24,
+          32,
+          25,
+          17,
+          23,
+          22,
+          16,
+          10,
+          17,
+          23,
+          29,
+          35,
+          28,
+          22,
+          29,
+          37,
+          30,
+          23,
+          29,
+          28,
+          36,
+          29,
+          21,
+          28
+        ],
+        "independentWaves": [
+          [
+            {
+              "color": 1,
+              "cells": [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                11,
+                12,
+                13,
+                14,
+                15,
+                16,
+                18,
+                19,
+                20
+              ],
+              "square": false
+            },
+            {
+              "color": 0,
+              "cells": [
+                21,
+                22,
+                23
+              ],
+              "square": false
+            },
+            {
+              "color": 1,
+              "cells": [
+                24,
+                28,
+                29,
+                30,
+                31,
+                35,
+                36,
+                37,
+                38
+              ],
+              "square": false
+            },
+            {
+              "color": 0,
+              "cells": [
+                25,
+                26,
+                27,
+                32,
+                33,
+                34,
+                39,
+                40,
+                41
+              ],
+              "square": true
+            }
+          ]
+        ],
+        "solved": false
+      },
+      {
+        "budgetMS": 2000,
+        "status": 1,
+        "hits": [
+          1,
+          1
+        ],
+        "steps": 46,
+        "elapsedMS": 1446,
+        "cascadePasses": 2,
+        "squarePasses": 2,
+        "replayed": true,
+        "cascadeWaves": 0,
+        "path": [
+          21,
+          29,
+          22,
+          30,
+          31,
+          23,
+          30,
+          24,
+          32,
+          39,
+          31,
+          30,
+          29,
+          37,
+          38,
+          30,
+          24,
+          25,
+          32,
+          24,
+          17,
+          25,
+          33,
+          26,
+          34,
+          40,
+          32,
+          24,
+          16,
+          10,
+          17,
+          25,
+          26,
+          34,
+          41,
+          33,
+          27,
+          34,
+          33,
+          32,
+          24,
+          16,
+          9,
+          3,
+          10,
+          17,
+          25
+        ],
+        "independentWaves": [
+          [
+            {
+              "color": 1,
+              "cells": [
+                0,
+                1,
+                2,
+                7,
+                8,
+                9,
+                14,
+                15,
+                16
+              ],
+              "square": true
+            },
+            {
+              "color": 0,
+              "cells": [
+                3,
+                10,
+                17
+              ],
+              "square": false
+            },
+            {
+              "color": 1,
+              "cells": [
+                4,
+                5,
+                6,
+                11,
+                12,
+                13,
+                18,
+                19,
+                20,
+                24,
+                25,
+                31,
+                32,
+                33,
+                34,
+                38,
+                39,
+                40,
+                41
+              ],
+              "square": false
+            },
+            {
+              "color": 0,
+              "cells": [
+                21,
+                22,
+                23,
+                28,
+                29,
+                30,
+                35,
+                36,
+                37
+              ],
+              "square": true
+            }
+          ]
+        ],
+        "solved": false
+      }
+    ],
+    "syntheticSquare": true,
+    "mergedTenthHeartRejected": true,
+    "deviceVerified": false
+  },
+  "cascadeWindows": {
+    "recordedBoard": [
+      {
+        "budgetMS": 800,
+        "status": 1,
+        "hits": [
+          1,
+          1
+        ],
+        "steps": 46,
+        "elapsedMS": 800,
+        "cascadePasses": 2,
+        "squarePasses": 2,
+        "replayed": true,
+        "cascadeWaves": 0,
+        "path": [
+          21,
+          29,
+          22,
+          30,
+          31,
+          23,
+          30,
+          24,
+          32,
+          39,
+          31,
+          30,
+          29,
+          37,
+          38,
+          30,
+          24,
+          25,
+          32,
+          24,
+          17,
+          25,
+          33,
+          26,
+          34,
+          40,
+          32,
+          24,
+          16,
+          10,
+          17,
+          25,
+          26,
+          34,
+          41,
+          33,
+          27,
+          34,
+          33,
+          32,
+          24,
+          16,
+          9,
+          3,
+          10,
+          17,
+          25
+        ],
+        "independentWaves": [
+          [
+            {
+              "color": 1,
+              "cells": [
+                0,
+                1,
+                2,
+                7,
+                8,
+                9,
+                14,
+                15,
+                16
+              ],
+              "square": true
+            },
+            {
+              "color": 0,
+              "cells": [
+                3,
+                10,
+                17
+              ],
+              "square": false
+            },
+            {
+              "color": 1,
+              "cells": [
+                4,
+                5,
+                6,
+                11,
+                12,
+                13,
+                18,
+                19,
+                20,
+                24,
+                25,
+                31,
+                32,
+                33,
+                34,
+                38,
+                39,
+                40,
+                41
+              ],
+              "square": false
+            },
+            {
+              "color": 0,
+              "cells": [
+                21,
+                22,
+                23,
+                28,
+                29,
+                30,
+                35,
+                36,
+                37
+              ],
+              "square": true
+            }
+          ]
+        ],
+        "solved": false
+      },
+      {
+        "budgetMS": 2000,
+        "status": 1,
+        "hits": [
+          1,
+          1
+        ],
+        "steps": 46,
+        "elapsedMS": 1177,
+        "cascadePasses": 2,
+        "squarePasses": 2,
+        "replayed": true,
+        "cascadeWaves": 0,
+        "path": [
+          21,
+          29,
+          22,
+          30,
+          31,
+          23,
+          30,
+          24,
+          32,
+          39,
+          31,
+          30,
+          29,
+          37,
+          38,
+          30,
+          24,
+          25,
+          32,
+          24,
+          17,
+          25,
+          33,
+          26,
+          34,
+          40,
+          32,
+          24,
+          16,
+          10,
+          17,
+          25,
+          26,
+          34,
+          41,
+          33,
+          27,
+          34,
+          33,
+          32,
+          24,
+          16,
+          9,
+          3,
+          10,
+          17,
+          25
+        ],
+        "independentWaves": [
+          [
+            {
+              "color": 1,
+              "cells": [
+                0,
+                1,
+                2,
+                7,
+                8,
+                9,
+                14,
+                15,
+                16
+              ],
+              "square": true
+            },
+            {
+              "color": 0,
+              "cells": [
+                3,
+                10,
+                17
+              ],
+              "square": false
+            },
+            {
+              "color": 1,
+              "cells": [
+                4,
+                5,
+                6,
+                11,
+                12,
+                13,
+                18,
+                19,
+                20,
+                24,
+                25,
+                31,
+                32,
+                33,
+                34,
+                38,
+                39,
+                40,
+                41
+              ],
+              "square": false
+            },
+            {
+              "color": 0,
+              "cells": [
+                21,
+                22,
+                23,
+                28,
+                29,
+                30,
+                35,
+                36,
+                37
+              ],
+              "square": true
+            }
+          ]
+        ],
+        "solved": false
+      }
+    ],
+    "syntheticSquare": true,
+    "mergedTenthHeartRejected": true,
+    "deviceVerified": false
+  },
+  "fourPlayerLoading": {
+    "nativeTestsPassed": true,
+    "sessionTestsPassed": true,
+    "deviceVerified": false
+  },
+  "earlierRuns": [
+    {
+      "number": 257,
+      "id": "47532535305",
+      "attempt": 1,
+      "commit": "10ca0f06ba4aa1590e211fef47dfaf396b87f59f",
+      "conclusion": "failure",
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/47532535305",
+      "reason": "GUI focused editor stability timeout: final controls visible/hittable but only 3 RAF callbacks within 3 seconds.",
+      "guiArtifactSHA256": "5d5d2712d6f113d0ee8e59053dc2d260276231d61637a5caf40ce8b447c40e52"
+    }
+  ],
+  "verificationLimits": [
+    "Recorded multi-square board result is reported separately from regression success.",
+    "No phone timing, actual cascade effects, matchmaking synchronization or complete-match acceptance."
+  ],
+  "delivered": true,
+  "delivery": {
+    "directory": "E:\\ipa\\PADCheaper-0.5.84-orbs",
+    "zip": "E:\\ipa\\PADCheaper-0.5.84-orbs.zip",
+    "zipSHA256": "3560dbbc09b743b39d28b919a4a3a6f305ac2f8be7045a2c6801e86225807e1f",
+    "packageFileHashesVerified": 592,
+    "zipEntriesVerified": 593,
+    "guideLinksVerified": 58,
+    "supplementalSourceFiles": {
+      "research/verification-0.5.77.json": {
+        "source": "ios/research/verification-0.5.77.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "5c45b308de61f01eb79f7ef130045a68078dda223a50ffd00a365a5c40517cec",
+        "deliveredSHA256": "5c45b308de61f01eb79f7ef130045a68078dda223a50ffd00a365a5c40517cec"
+      },
+      "research/verification-0.5.38.json": {
+        "source": "ios/research/verification-0.5.38.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "05e53c2672a4c137263d60ebf6265e968c02da28f9b2ddba59251139615eb79c",
+        "deliveredSHA256": "05e53c2672a4c137263d60ebf6265e968c02da28f9b2ddba59251139615eb79c"
+      },
+      "research/verification-0.5.63.json": {
+        "source": "ios/research/verification-0.5.63.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "f31563f205f84118e0ace2b1e660af16d8b42699ee78ceea2cb545cf31c2d955",
+        "deliveredSHA256": "f31563f205f84118e0ace2b1e660af16d8b42699ee78ceea2cb545cf31c2d955"
+      },
+      "research/verification-0.5.83.json": {
+        "source": "ios/research/verification-0.5.83.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "6b50ae583c7203371932c78abecb5cc9cc17dcd7aa5a1c0012a86ad68c824784",
+        "deliveredSHA256": "6b50ae583c7203371932c78abecb5cc9cc17dcd7aa5a1c0012a86ad68c824784"
+      },
+      "research/verification-0.5.82.json": {
+        "source": "ios/research/verification-0.5.82.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "4938bcb95c47b1a2c70d63e70b2b5403235f215a57cb7d1f1745470fc6d77911",
+        "deliveredSHA256": "4938bcb95c47b1a2c70d63e70b2b5403235f215a57cb7d1f1745470fc6d77911"
+      },
+      "research/verification-0.5.81.json": {
+        "source": "ios/research/verification-0.5.81.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "68427b623f5819093d9e659fa0f780e3ddb7036cf5d483e93156fafec5ba72ea",
+        "deliveredSHA256": "68427b623f5819093d9e659fa0f780e3ddb7036cf5d483e93156fafec5ba72ea"
+      },
+      "research/verification-0.5.80.json": {
+        "source": "ios/research/verification-0.5.80.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "98971a75194437b7b06279186153f14abd8eb986de5ef75e1000fcf1895ac99a",
+        "deliveredSHA256": "98971a75194437b7b06279186153f14abd8eb986de5ef75e1000fcf1895ac99a"
+      },
+      "research/verification-0.5.79.json": {
+        "source": "ios/research/verification-0.5.79.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "ffe0693de1ad385533d37ac585d34c8c769d755ba9176273715ba3b064b63251",
+        "deliveredSHA256": "ffe0693de1ad385533d37ac585d34c8c769d755ba9176273715ba3b064b63251"
+      },
+      "research/verification-0.5.59.json": {
+        "source": "ios/research/verification-0.5.59.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "8359882114a860430d2633fe74efab05a81215ceb954bc133b581dae9c8c0573",
+        "deliveredSHA256": "8359882114a860430d2633fe74efab05a81215ceb954bc133b581dae9c8c0573"
+      },
+      "research/verification-0.5.78.json": {
+        "source": "ios/research/verification-0.5.78.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "2d47584f0e104d013cd86f1a8d21653f42b698a4e80570bff32ed8dffae30605",
+        "deliveredSHA256": "2d47584f0e104d013cd86f1a8d21653f42b698a4e80570bff32ed8dffae30605"
+      },
+      "research/verification-0.5.76.json": {
+        "source": "ios/research/verification-0.5.76.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "e45121ff37d8fa60a81741e9aa9e36b24fbb22bfd924c9de4a0f3a64ba3e61bf",
+        "deliveredSHA256": "e45121ff37d8fa60a81741e9aa9e36b24fbb22bfd924c9de4a0f3a64ba3e61bf"
+      },
+      "research/verification-0.5.73.json": {
+        "source": "ios/research/verification-0.5.73.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "6d85bc40a80f17e1ec5d6bca94d0c5e1e1e0d4f61efbc6e782baee2f92e71afd",
+        "deliveredSHA256": "6d85bc40a80f17e1ec5d6bca94d0c5e1e1e0d4f61efbc6e782baee2f92e71afd"
+      },
+      "research/verification-0.5.72.json": {
+        "source": "ios/research/verification-0.5.72.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "14b690f0ac22b00a72feca6f9c0428082795e7a485b380e55c674bbc1289bcdc",
+        "deliveredSHA256": "14b690f0ac22b00a72feca6f9c0428082795e7a485b380e55c674bbc1289bcdc"
+      },
+      "research/verification-0.5.71.json": {
+        "source": "ios/research/verification-0.5.71.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "3aac8ff8f38b7a1a50cfdb63ad1e0f3ffec4a65397bae8e81e91c5d7ebf20dbc",
+        "deliveredSHA256": "3aac8ff8f38b7a1a50cfdb63ad1e0f3ffec4a65397bae8e81e91c5d7ebf20dbc"
+      },
+      "research/verification-0.5.70.json": {
+        "source": "ios/research/verification-0.5.70.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "19c566a90378e9b27a6602bec9b29403b7b120deb54d54b1f3edd80238f3c6a5",
+        "deliveredSHA256": "19c566a90378e9b27a6602bec9b29403b7b120deb54d54b1f3edd80238f3c6a5"
+      },
+      "research/verification-0.5.69.json": {
+        "source": "ios/research/verification-0.5.69.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "77588ae1ab78615242bed15b8d908168de746d4095287f93223528b224f7767a",
+        "deliveredSHA256": "77588ae1ab78615242bed15b8d908168de746d4095287f93223528b224f7767a"
+      },
+      "research/verification-0.5.68.json": {
+        "source": "ios/research/verification-0.5.68.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "e889decb15aa5d2f1fd741d8ca639baf4b74e546f68ab7c902be696c7eed1e4f",
+        "deliveredSHA256": "e889decb15aa5d2f1fd741d8ca639baf4b74e546f68ab7c902be696c7eed1e4f"
+      },
+      "research/verification-0.5.67.json": {
+        "source": "ios/research/verification-0.5.67.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "e0594b469897391bcfefd7473b33d3b58a2cc875cc8bd6d24fe94bf72bfcf3dc",
+        "deliveredSHA256": "e0594b469897391bcfefd7473b33d3b58a2cc875cc8bd6d24fe94bf72bfcf3dc"
+      },
+      "research/verification-0.5.66.json": {
+        "source": "ios/research/verification-0.5.66.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "451d112a6832fe620f6f204dc2f632ea8c7228af3128b0764e9e2b2e8b736d18",
+        "deliveredSHA256": "451d112a6832fe620f6f204dc2f632ea8c7228af3128b0764e9e2b2e8b736d18"
+      },
+      "research/verification-0.5.65.json": {
+        "source": "ios/research/verification-0.5.65.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "18d8e95f5dec0e0b787e656f13e1a24d76da8f400761ff4f5df016ed15b762d3",
+        "deliveredSHA256": "18d8e95f5dec0e0b787e656f13e1a24d76da8f400761ff4f5df016ed15b762d3"
+      },
+      "research/verification-0.5.64.json": {
+        "source": "ios/research/verification-0.5.64.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "3674fee1b2d7b2c1b8f05c8bf102fd1454889ea0379323daf80bf50b62ef87a6",
+        "deliveredSHA256": "3674fee1b2d7b2c1b8f05c8bf102fd1454889ea0379323daf80bf50b62ef87a6"
+      },
+      "research/verification-0.5.62.json": {
+        "source": "ios/research/verification-0.5.62.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "c8c4f20f6ac4b1f81b7cf47246b133a87e0fc92ca1d6730ad091193da323fa7d",
+        "deliveredSHA256": "c8c4f20f6ac4b1f81b7cf47246b133a87e0fc92ca1d6730ad091193da323fa7d"
+      },
+      "research/verification-0.5.61.json": {
+        "source": "ios/research/verification-0.5.61.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "32e73451ed779716d575bfb4df770faebdfb80233ff20b28c2e9b4ab96049c4e",
+        "deliveredSHA256": "32e73451ed779716d575bfb4df770faebdfb80233ff20b28c2e9b4ab96049c4e"
+      },
+      "research/verification-0.5.60.json": {
+        "source": "ios/research/verification-0.5.60.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "44d8020ba43efcb975374c2ce6e17dde2a8fde673e9efad196e51cea88c24b3e",
+        "deliveredSHA256": "44d8020ba43efcb975374c2ce6e17dde2a8fde673e9efad196e51cea88c24b3e"
+      },
+      "research/verification-0.5.58.json": {
+        "source": "ios/research/verification-0.5.58.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "d3fd5efaf6f514031955e9d3a349e24c22308ffeeb8d007989d471925a3f02da",
+        "deliveredSHA256": "d3fd5efaf6f514031955e9d3a349e24c22308ffeeb8d007989d471925a3f02da"
+      },
+      "research/verification-0.5.57.json": {
+        "source": "ios/research/verification-0.5.57.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "e5eb2d4727d50849b71011988344eedd70052faa5a7b31e82e9d7ff5ff4ecb27",
+        "deliveredSHA256": "e5eb2d4727d50849b71011988344eedd70052faa5a7b31e82e9d7ff5ff4ecb27"
+      },
+      "research/verification-0.5.56.json": {
+        "source": "ios/research/verification-0.5.56.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "6eb917127c01d6a34ed95ccfb673822cf2b693dad3e5cb72b43877cceb1abd69",
+        "deliveredSHA256": "6eb917127c01d6a34ed95ccfb673822cf2b693dad3e5cb72b43877cceb1abd69"
+      },
+      "research/verification-0.5.51.json": {
+        "source": "ios/research/verification-0.5.51.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "93e832c664d20edcff254e63309d27c4a594f941f2bf8f8a9351cd290ac4ab25",
+        "deliveredSHA256": "93e832c664d20edcff254e63309d27c4a594f941f2bf8f8a9351cd290ac4ab25"
+      },
+      "research/verification-0.5.50.json": {
+        "source": "ios/research/verification-0.5.50.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "7b65b48034adbadb9be69b3433fbc9be0809253e83ee30e694fd486e89b1bd78",
+        "deliveredSHA256": "7b65b48034adbadb9be69b3433fbc9be0809253e83ee30e694fd486e89b1bd78"
+      },
+      "research/verification-0.5.49.json": {
+        "source": "ios/research/verification-0.5.49.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "ecb3d32139919a6d5d3a6e16eecc6380b98d6d977e821b40ed181cee457ae30a",
+        "deliveredSHA256": "ecb3d32139919a6d5d3a6e16eecc6380b98d6d977e821b40ed181cee457ae30a"
+      },
+      "research/verification-0.5.48.json": {
+        "source": "ios/research/verification-0.5.48.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "726346a0c70d19f963cdc70019953679079d1f66cfead49b8b40c90d65e86571",
+        "deliveredSHA256": "726346a0c70d19f963cdc70019953679079d1f66cfead49b8b40c90d65e86571"
+      },
+      "research/verification-0.5.47.json": {
+        "source": "ios/research/verification-0.5.47.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "6aedb933a0effdac2c3d3c218b3a4253d71784c611ec2bcaf69542f5c4abd38a",
+        "deliveredSHA256": "6aedb933a0effdac2c3d3c218b3a4253d71784c611ec2bcaf69542f5c4abd38a"
+      },
+      "research/verification-0.5.46.json": {
+        "source": "ios/research/verification-0.5.46.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "76dafdb8c44aa97d11db49ab4b00e330a2a4b8d1202d51df3271f67bf0bf0fdc",
+        "deliveredSHA256": "76dafdb8c44aa97d11db49ab4b00e330a2a4b8d1202d51df3271f67bf0bf0fdc"
+      },
+      "research/verification-0.5.41.json": {
+        "source": "ios/research/verification-0.5.41.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "12736c62faa640a06d85965b2c5aafa70f4d7929d2904931f5e00587bd64fff3",
+        "deliveredSHA256": "12736c62faa640a06d85965b2c5aafa70f4d7929d2904931f5e00587bd64fff3"
+      },
+      "research/verification-0.5.40.json": {
+        "source": "ios/research/verification-0.5.40.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "e7fcb79f686be4526e476f132b4bd851236ecb54c6d417a9d6637bc5655f0592",
+        "deliveredSHA256": "e7fcb79f686be4526e476f132b4bd851236ecb54c6d417a9d6637bc5655f0592"
+      },
+      "research/verification-0.5.39.json": {
+        "source": "ios/research/verification-0.5.39.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "bb8bf18a73ae526a7e11727e191de2734ef5347b0baf9da11331c3a514b371f1",
+        "deliveredSHA256": "bb8bf18a73ae526a7e11727e191de2734ef5347b0baf9da11331c3a514b371f1"
+      },
+      "research/verification-0.5.37.json": {
+        "source": "ios/research/verification-0.5.37.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "a9696855c60cb012aebd903e2d62aef2f66e4a33c52de3b096e20c56e3929a79",
+        "deliveredSHA256": "a9696855c60cb012aebd903e2d62aef2f66e4a33c52de3b096e20c56e3929a79"
+      },
+      "research/verification-0.5.36.json": {
+        "source": "ios/research/verification-0.5.36.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "2bff139b7d28fe5f8068460ddb86feb938c3ab91006be8aefe92dd9c904b3d1b",
+        "deliveredSHA256": "2bff139b7d28fe5f8068460ddb86feb938c3ab91006be8aefe92dd9c904b3d1b"
+      },
+      "research/orb-shape-results-0528.json": {
+        "source": "ios/research/orb-shape-results-0528.json",
+        "commit": "78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed",
+        "sourceSHA256": "33c54c61d9162843a834d72ff7543c4cac64200dc56d278d805b250adba9d212",
+        "deliveredSHA256": "33c54c61d9162843a834d72ff7543c4cac64200dc56d278d805b250adba9d212"
+      }
+    }
+  }
+}

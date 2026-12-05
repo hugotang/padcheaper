@@ -1,8 +1,9 @@
 # PADCheaper iOS 版本紀錄
 
-## 0.5.84-orbs（編譯測試中）
+## 0.5.84-orbs（2026-12-06 交付）
 
-- 新增預設關閉的盤內掉落形狀策略設定，並修正 4P loading／隨機隊長動畫誤停。完整回歸、iOS 建置及 UI 驗證進行中，尚未交付。[版本說明](docs/release-0.5.84.md)
+- 新增預設關閉的盤內掉落形狀策略設定，並修正 4P loading／隨機隊長動畫誤停。完整非 UI／solver／sanitizer／iPhoneOS arm64／簽章、瀏覽器及四輪 GUI 通過。[CI #258](https://github.com/hugotang/padcheaper/actions/runs/47536206738)，來源 `78c4b1d60f4bf5687575e4cb38bccd548ab1a4ed`。
+- 原記錄三方塊盤結果另列，未把回歸通過當成必解；手機上的疊珠與 4P 完整一場仍待驗。[版本說明](docs/release-0.5.84.md) · [驗證收據](research/verification-0.5.84.json)
 
 ## 0.5.83-orbs（2026-12-05 交付）
 

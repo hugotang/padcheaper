@@ -2,7 +2,7 @@
 
 來源版本與功能描述以 [release.json](release.json) 為準；各版變更、驗證與交付紀錄見 [CHANGELOG](CHANGELOG.md)，待驗證的改動見 [開發紀錄](docs/development.md)。
 
-目前交付的 **0.5.83-orbs** 修正「4P 配對打一場」誤入 Room Match，核對 Auto Match 按鈕、頁碼與模式，並保留失敗頁面及嘗試按鈕診斷。完整非 UI／原生／Session／solver、ASan／UBSan、iPhoneOS arm64／簽章通過；無介面變更，UI 刻意省略。真機配對及完整一場仍待驗。[CI #256](https://github.com/hugotang/padcheaper/actions/runs/47518632241) · [版本說明](docs/release-0.5.83.md) · [驗證收據](research/verification-0.5.83.json)
+目前交付的 **0.5.84-orbs** 新增預設關閉的盤內疊珠形狀策略設定，並修正 4P loading／隨機隊長動畫誤停。完整非 UI／原生／Session／solver、ASan／UBSan、iPhoneOS arm64／簽章、瀏覽器與四輪 GUI 通過。原三方塊盤仍未解出，真機消除及完整一場待驗。[CI #258](https://github.com/hugotang/padcheaper/actions/runs/47536206738) · [版本說明](docs/release-0.5.84.md) · [驗證收據](research/verification-0.5.84.json)
 
 前次交付的 **0.5.81-orbs** 加入預設關閉的必要解除技冷卻耐久、逐隊員首消輸出估值、本機 3／4 人及 ThreeSolo 手動智慧單次，並修正純 Combo 前沿未進入回溯。完整非 UI、ASan／UBSan、iPhoneOS arm64／簽章、瀏覽器及四輪 GUI 通過。記錄的 4P 八 Combo 盤仍只找到 7 Combo，保持停止；多人同步、實際傷害與操作耗時待真機。[CI #252](https://github.com/hugotang/padcheaper/actions/runs/47492266313) · [版本說明](docs/release-0.5.81.md) · [驗證收據](research/verification-0.5.81.json)
 
