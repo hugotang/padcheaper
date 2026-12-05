@@ -6,6 +6,7 @@
 - 執行 Windows 可攜套件與前版比較，手動 CI 使用 `solver_only=false`、`ui_tests=full`，涵蓋新增 4P native／Session、完整非 UI／solver／sanitizers、iPhoneOS arm64 與簽章、瀏覽器及 scene／legacy 首開／重啟。真機配對、點擊與同步仍獨立待驗。
 - 本節先記授權及待驗範圍；下方來源階段紀錄保留。尚未宣稱新來源測試通過或完成交付。[版本說明](release-0.5.82.md)
 - 本機新增攻擊形狀案例、solver／模型與九組 Python／JavaScript 模型測試通過；原生攻擊校驗表及既有 binary 雜湊一致。Windows 的 API smoke 不含 sanitizer；macOS、iPhoneOS、完整 UI 及交付仍待完成。前版比較與 Coral 逐相位回放結果另行保存。
+- CI #253 通過 4P Session（零失敗），於 4P 原生測試編譯發現測試輔助函式 `Rect` 與 macOS SDK 型別撞名；改為 `FourFixtureRectangle`，不改產品邏輯或斷言。失敗 log 保留，修正提交需完整重跑。本機前版比較、Coral B4／B5 各 24 路線／144 相位及兩組瀏覽器測試已通過。
 
 ## 2026-12-05　4P オートマッチ打一場（來源完成，未編譯測試）
 

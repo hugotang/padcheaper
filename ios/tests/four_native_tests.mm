@@ -35,7 +35,7 @@ BOOL PHWriteData(uintptr_t p,const void *bytes,size_t n) {
 }
 BOOL PHValidateGuest(const mach_header_64 *header,NSString **reason) { return codeValid; }
 BOOL PHAddressIsGuestCode(uintptr_t p,const mach_header_64 *header) { return Mapped(p,64); }
-static int Rect(uintptr_t window,uintptr_t part,int16_t *rect,int margin) {
+static int FourFixtureRectangle(uintptr_t window,uintptr_t part,int16_t *rect,int margin) {
     const int16_t bounds[]={48,700,540,80}; std::memcpy(rect,bounds,sizeof(bounds)); return 1;
 }
 static PHBattleFrame Frame() { PHBattleFrame f{}; f.header=Header; f.player=42; f.epoch=7; f.ready=f.enabled=true; return f; }
@@ -48,7 +48,7 @@ static void WindowSeed(uintptr_t w,uintptr_t callback,uint16_t action,uintptr_t 
 }
 static void Seed(uint32_t page=260) {
     for (auto *v:{&guest,&menu,&objects,&input}) std::fill(v->begin(),v->end(),0);
-    writes=0; failWrite=changeOwner=false; codeValid=true; FourTestRectangle=Rect;
+    writes=0; failWrite=changeOwner=false; codeValid=true; FourTestRectangle=FourFixtureRectangle;
     for (const auto &g:PHFourTextGuards) std::memcpy(guest.data()+g.rva,g.bytes,64);
     const uintptr_t save=Header+PHSaveRVA,object=Header+PHStageMenuObjectRVA,w=Objects+256;
     Put<uint32_t>(save+PHPlayerIDOffset,42); Put<uint32_t>(save+0x88c0,16);
