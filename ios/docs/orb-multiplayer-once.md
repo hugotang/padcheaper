@@ -10,7 +10,7 @@
 
 4 人最新附件的停止是 8 Combo 目標只找到 6 Combo，51ms 主搜尋即結束而未用盡 800ms 預算。純 Combo 目標現可使用既有有限回溯；未降低目標或更動原生時鐘。每次仍須明確點擊並驗證本機操作窗口。3 人撈珠與續玩沿用原先授權；4 人不開放撈珠。
 
-本批以 0.5.81 執行編譯測試中，0.5.80 不含這批修正。Windows 記錄盤面求得 7 Combo、39 步、兩次回溯，仍低於指定 8 Combo；完整原生／Session／iOS CI 與真機尚未完成。資料來源、輸出模型限制與記錄盤面見[逐隊員輸出規劃](member-attack-planning.md)，流程見[共用回合規劃](team-turn-planning.md)。
+0.5.81 已由 [CI #252](https://github.com/hugotang/padcheaper/actions/runs/47492266313) 通過完整原生／Session／iOS、sanitizer、瀏覽器與四輪 GUI，0.5.80 不含這批修正。Windows 記錄盤面求得 7 Combo、39 步、兩次回溯；macOS 為 7 Combo，仍低於指定 8 Combo。真機同步與操作仍待驗收。資料來源、輸出模型限制與記錄盤面見[逐隊員輸出規劃](member-attack-planning.md)，流程見[共用回合規劃](team-turn-planning.md)。
 
 ## 待建置：3 人兩位隊友退出後的單人續玩
 

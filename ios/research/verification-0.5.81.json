@@ -1,98 +1,1641 @@
 {
   "version": "0.5.81-orbs",
-  "status": "authorized-build-test-in-progress",
-  "buildVerified": false,
-  "testSuitesExecuted": false,
+  "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+  "buildVerified": true,
+  "testSuitesExecuted": true,
   "deviceVerified": false,
   "checkedOn": "2026-12-05",
-  "requiredCoverage": {
-    "solver_only": false,
-    "ui_tests": "full",
-    "recordedFourPlayerCombo": "independent replay under original 800 ms budget"
+  "ci": {
+    "number": 252,
+    "id": "47492266313",
+    "attempt": 1,
+    "url": "https://github.com/hugotang/padcheaper/actions/runs/47492266313",
+    "runner": "macos-26",
+    "conclusion": "success",
+    "steps": {
+      "Set up job": "success",
+      "Checkout": "success",
+      "Show iOS SDK toolchain": "success",
+      "Validate target and run protocol tests": "success",
+      "Compile arm64 iPhoneOS dylib": "success",
+      "Record selected UI coverage": "success",
+      "Preserve Coral search acceptance results": "success",
+      "Verify editor save and mobile interactions": "success",
+      "Upload editor browser diagnostics": "success",
+      "Inspect Mach-O and signature": "success",
+      "Upload dylib and installation notes": "success",
+      "Verify floating GUI in iOS Simulator": "success",
+      "Upload GUI probe diagnostics": "success",
+      "Build summary": "success",
+      "Post Checkout": "success",
+      "Complete job": "success"
+    },
+    "ui": "full",
+    "skipped": [],
+    "logSHA256": "f5966d7868e39ba117d628ccb84df72a1b5fbf9cfb8732fe3bf0a08166f1a44f"
   },
-  "local": {
-    "portableSolver": true,
-    "attackPolicy": true,
-    "apiSmoke": true,
-    "apiSmokeSanitized": false,
-    "modelSuites": 9,
+  "binary": {
+    "sha256": "7e4726b61a98bae14789537d2510db04093ca6b619e209f81c05e3dfdc497812",
+    "size": 13020192,
+    "architecture": "arm64",
+    "platform": "iPhoneOS",
+    "minimumIOS": "15.0",
+    "signatureVerified": true
+  },
+  "artifacts": [
+    {
+      "name": "PADCheaper-iOS-arm64-252",
+      "id": 15921658898,
+      "createdAt": "2026-12-05T07:32:48Z",
+      "sha256": "7d1b699700df03dfbd6d49406f855a5ad70f52e892d640ac0e71a16ed3f011b8"
+    },
+    {
+      "name": "PADCheaper-Coral-acceptance-252",
+      "id": 15921913018,
+      "createdAt": "2026-12-05T07:31:44Z",
+      "sha256": "b8ce7fe10ac1d63a11f3b405ad4fb6793c068c3912198419ebf9699a560dda5f"
+    },
+    {
+      "name": "PADCheaper-Editor-browser-252",
+      "id": 15921444264,
+      "createdAt": "2026-12-05T07:32:38Z",
+      "sha256": "54b2a1596e1729c5b2c23b9c4b592af488f4e53fc83446fb7594b1ecd9cd0345"
+    },
+    {
+      "name": "PADCheaper-GUI-probe-252",
+      "id": 15922236973,
+      "createdAt": "2026-12-05T07:42:30Z",
+      "sha256": "7b33d104bd8a7c70a9179d4b808e4d7fd39e726a0bf68dc2dda38905c537ef9b"
+    }
+  ],
+  "guiReports": {
+    "overlay-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "floatingHitTests": 110,
+      "stageHitTests": 15,
+      "focusedEditor": {
+        "scroll": 534,
+        "scale": 1,
+        "fits": true,
+        "focused": true,
+        "controlsVisible": true,
+        "initial": 1,
+        "samples": [
+          {
+            "scale": 1,
+            "height": 390,
+            "focused": true,
+            "scroll": 534,
+            "fits": true,
+            "initial": 1,
+            "top": 0,
+            "controlsVisible": true,
+            "elapsedMS": 192,
+            "controls": [
+              {
+                "id": "editor-done",
+                "top": 15,
+                "hit": true,
+                "bottom": 59
+              },
+              {
+                "hit": true,
+                "id": "kind-body",
+                "top": 78,
+                "bottom": 114
+              },
+              {
+                "id": "kind-assist",
+                "hit": true,
+                "top": 78,
+                "bottom": 114
+              },
+              {
+                "id": "previous-slot",
+                "hit": true,
+                "top": 74,
+                "bottom": 118
+              },
+              {
+                "hit": true,
+                "id": "next-slot",
+                "top": 74,
+                "bottom": 118
+              },
+              {
+                "hit": true,
+                "id": "search",
+                "top": 135,
+                "bottom": 179
+              }
+            ]
+          }
+        ],
+        "frames": 3,
+        "elapsedMS": 451,
+        "controls": [
+          {
+            "id": "editor-done",
+            "hit": true,
+            "top": 15,
+            "bottom": 59
+          },
+          {
+            "id": "kind-body",
+            "top": 78,
+            "hit": true,
+            "bottom": 114
+          },
+          {
+            "id": "kind-assist",
+            "top": 78,
+            "hit": true,
+            "bottom": 114
+          },
+          {
+            "hit": true,
+            "id": "previous-slot",
+            "top": 74,
+            "bottom": 118
+          },
+          {
+            "id": "next-slot",
+            "top": 74,
+            "hit": true,
+            "bottom": 118
+          },
+          {
+            "id": "search",
+            "hit": true,
+            "top": 135,
+            "bottom": 179
+          }
+        ],
+        "height": 390,
+        "settled": true,
+        "top": 0
+      }
+    },
+    "overlay-restart-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "floatingHitTests": 35,
+      "stageHitTests": 13
+    },
+    "legacy-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "floatingHitTests": 75,
+      "stageHitTests": 13,
+      "focusedEditor": {
+        "top": 0,
+        "scale": 1,
+        "fits": true,
+        "focused": true,
+        "controlsVisible": true,
+        "initial": 1,
+        "samples": [
+          {
+            "initial": 1,
+            "scroll": 682,
+            "scale": 1,
+            "controls": [
+              {
+                "hit": true,
+                "top": 15,
+                "id": "editor-done",
+                "bottom": 59
+              },
+              {
+                "id": "kind-body",
+                "top": 78,
+                "hit": true,
+                "bottom": 114
+              },
+              {
+                "hit": true,
+                "id": "kind-assist",
+                "top": 78,
+                "bottom": 114
+              },
+              {
+                "id": "previous-slot",
+                "hit": true,
+                "top": 74,
+                "bottom": 118
+              },
+              {
+                "hit": true,
+                "top": 74,
+                "id": "next-slot",
+                "bottom": 118
+              },
+              {
+                "hit": true,
+                "top": 135,
+                "id": "search",
+                "bottom": 179
+              }
+            ],
+            "fits": true,
+            "height": 390,
+            "top": 0,
+            "controlsVisible": true,
+            "elapsedMS": 1141,
+            "focused": true
+          },
+          {
+            "scroll": 534,
+            "scale": 1,
+            "initial": 1,
+            "height": 390,
+            "fits": true,
+            "focused": true,
+            "top": 0,
+            "controlsVisible": true,
+            "elapsedMS": 1251,
+            "controls": [
+              {
+                "hit": true,
+                "id": "editor-done",
+                "top": 15,
+                "bottom": 59
+              },
+              {
+                "hit": true,
+                "top": 78,
+                "id": "kind-body",
+                "bottom": 114
+              },
+              {
+                "id": "kind-assist",
+                "top": 78,
+                "hit": true,
+                "bottom": 114
+              },
+              {
+                "id": "previous-slot",
+                "top": 74,
+                "hit": true,
+                "bottom": 118
+              },
+              {
+                "hit": true,
+                "id": "next-slot",
+                "top": 74,
+                "bottom": 118
+              },
+              {
+                "id": "search",
+                "top": 135,
+                "hit": true,
+                "bottom": 179
+              }
+            ]
+          }
+        ],
+        "height": 390,
+        "frames": 7,
+        "controls": [
+          {
+            "hit": true,
+            "id": "editor-done",
+            "top": 15,
+            "bottom": 59
+          },
+          {
+            "id": "kind-body",
+            "top": 78,
+            "hit": true,
+            "bottom": 114
+          },
+          {
+            "id": "kind-assist",
+            "hit": true,
+            "top": 78,
+            "bottom": 114
+          },
+          {
+            "id": "previous-slot",
+            "top": 74,
+            "hit": true,
+            "bottom": 118
+          },
+          {
+            "hit": true,
+            "top": 74,
+            "id": "next-slot",
+            "bottom": 118
+          },
+          {
+            "id": "search",
+            "top": 135,
+            "hit": true,
+            "bottom": 179
+          }
+        ],
+        "elapsedMS": 1468,
+        "settled": true,
+        "scroll": 534
+      }
+    },
+    "legacy-restart-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "floatingHitTests": 35,
+      "stageHitTests": 13
+    }
+  },
+  "nativeLogMarkers": [
+    "Orb profiles tests: passed",
+    "Orb planning tests: passed",
+    "stage native: 0 failures",
+    "stage session: 0 failures",
+    "Orb solver/model tests: passed",
+    "Private shape guidance tests: passed",
+    "Sanitized solve tests: 0 failures",
+    "Orb native tests: passed",
+    "Orb session tests: passed",
+    "Common team-turn and low-HP Session integration: passed",
+    "Team attack and shield fallback Session tests: passed",
+    "Native battle provider tests: passed",
+    "Battle session tests: passed",
+    "Bundle identity and configuration tests: passed",
+    "Verified enemy-turn attack/shield Session tests: passed",
+    "Native enemy-turn bound and input guards: passed",
+    "Magnard B5 independent replay:",
+    "Required skill cooldown wait Session tests: passed (31 scenarios)",
+    "Editor browser checks passed:",
+    "solver replay browser checks passed",
+    "Simulator overlay probe passed; scope=full"
+  ],
+  "requiredSkillCooldown": {
+    "executed": true,
+    "scenarios": 31,
+    "setting": "waitRequiredSkill",
+    "default": false,
+    "supported": [
+      "damage_absorb",
+      "attribute_absorb",
+      "damage_void",
+      "combo_absorb",
+      "awoken_bind",
+      "unmatchable"
+    ],
+    "scope": "ordinary solo Auto, explicit body only",
+    "independentComboShieldUnderAwokenBind": true,
+    "effectiveLatentProvidersRequired": true,
+    "residualUnmatchableNeedsFreshPlan": true,
+    "readinessRecheckedPerTurn": true,
+    "sourceChangeRevokes": true,
+    "universalSurvivalProven": false,
+    "profileRoundtrip": true,
+    "atomicSaveFailure": true,
+    "fullGUI": true,
+    "deviceVerified": false,
+    "independentLightHeartShieldUnderAwokenBind": true,
+    "blockedLightOrHeartRequiresRecovery": true,
+    "magnardAwakeningShieldSuppressedUnderAwokenBind": true,
+    "portableBoardProbeCases": 7
+  },
+  "sixFourSelection": {
+    "equivalence": {
+      "coral-b4-ordinary.jsonl": {
+        "routes": 24,
+        "pathsAndWorkIdentical": true,
+        "medianOldMS": 116.0,
+        "medianNewMS": 108.0
+      },
+      "coral-b5-acceptance.jsonl": {
+        "routes": 24,
+        "pathsAndWorkIdentical": true,
+        "medianOldMS": 36.0,
+        "medianNewMS": 32.5,
+        "old5050": [
+          374,
+          392,
+          414,
+          414,
+          440,
+          352
+        ],
+        "new5050": [
+          306,
+          332,
+          308,
+          313,
+          295,
+          324
+        ]
+      }
+    },
+    "sameBudgetsAndPasses": true,
+    "devicePerformanceVerified": false
+  },
+  "smartOnceSession": {
+    "executed": true,
+    "supportedModes": [
+      "solo",
+      "3P",
+      "ThreeSolo",
+      "4P"
+    ],
+    "fourPlayerOneLeaderFiveMembers": true,
+    "explicitPolicy": true,
+    "noSkillsOrEnemyCounters": true,
+    "noExtraCleanseRequirements": true,
+    "sourceChangesAndCancellation": true,
+    "heldSpinnerWaitRevocation": true,
+    "nextBoardNotStarted": true
+  },
+  "editor": {
+    "nativeFrameSHA256": "2e494ec72976d4f0a5f0b7f77ebd444d70e2e81b82edd0a519f86c170a647614",
+    "bundledOffline": true,
+    "catalogRarity": true,
+    "effectiveCalculatorAttributes": true,
+    "mobileWidths": [
+      320,
+      390,
+      430,
+      768,
+      844
+    ],
+    "nativeLoaderCloseRetryAndStaleCallbacks": true,
+    "deferredCalculator": true,
+    "deviceVerified": false
+  },
+  "localEvidence": {
+    "models.log": "7a5240c3b0b7a8f32f6378696ce9b56f7ae10e5efb856e4dca69029b094f2009",
+    "windows.log": "04b48a64cd1c514bb82a48c63488a6199ee280db86945ae6c9878af7716cdb9c",
+    "windows-comparison.log": "ba4bb975d6daf350b2a04605d0ee97fd84173b6df2edb4036fef5b4313183b08",
+    "coral.log": "780c08d12dc014dde84daa63c309cac3bf364539d8b157839ba962d171003315",
+    "windows/solver.log": "5bfdae823de4bb22a10c1d18677ed41606df60e31211e8fe8ddcf13d4f599551",
+    "windows/solver-baseline.log": "f353562878352ce384af6883a16657dbbf16fa2aea9991cd7bdc4d93ee886c1c",
+    "solver-frontier-failure.log": "6c77e4b60773354aeb71ca099af7a15d4973db3e0fa0c68dc300ab5ce19c0367",
+    "windows-environment-failure.log": "f07a2a56862048aa09f1c6e30e0d9d5a73f0dfdff3f762bdb3a5c71c72e613d6",
+    "attack-cost.jsonl": "d23cfcd2c2d69c23c4a7388ef5fdbfe0f1629a7c88e23d1db800c2a02026d11e",
+    "four-combo-independent.json": "aa800a7e7936f213149b8078fd72190ca68c4c9a4ed44e0bac05cc45b5c0b817",
+    "selection-windows.log": "e25dbf071470580327a5bad0f530f2aaccf537451deea7ece3ac29b404e20727",
+    "selection/windows/solver.log": "c4edadb9cb2796532d8f3b731fc4c7322a03a61b5cb73bf6a633e2ffb3525da7",
+    "selection-equivalence.json": "b6d2579cf856d04f0a0dccd402f775bea92c3946e7cc0be43142363599c2988a",
+    "cooldown-board-probe.cpp": "ca93bab5417e8e24da3360bc9c7e2822ea8744679b42515c7dd16522489eb4ad",
+    "cooldown-board-probe.log": "360719c2c5b90f8bcbeb3091da0ad7306091b09789cafc537c61185b827146a7"
+  },
+  "magnardB5MacOS": [
+    {
+      "missingHP": 115533,
+      "budgetMS": 800,
+      "elapsedMS": 452,
+      "replayed": true,
+      "healing": 48242,
+      "waterFour": true,
+      "firstWaveCombos": 6,
+      "path": [
+        22,
+        17,
+        11,
+        10,
+        9,
+        14,
+        13,
+        8,
+        1,
+        2,
+        7,
+        8,
+        1,
+        2,
+        7,
+        13,
+        19,
+        24,
+        25,
+        19,
+        13,
+        7,
+        2,
+        9,
+        10,
+        11,
+        16,
+        22,
+        21,
+        20,
+        27,
+        21,
+        22,
+        17,
+        11,
+        10,
+        9,
+        2,
+        1,
+        8,
+        9
+      ],
+      "phases": [
+        {
+          "spinner": 1,
+          "combos": 6,
+          "healing": 48242,
+          "waterFour": true
+        },
+        {
+          "spinner": 4,
+          "combos": 6,
+          "healing": 48242,
+          "waterFour": true
+        },
+        {
+          "spinner": 5,
+          "combos": 6,
+          "healing": 48242,
+          "waterFour": true
+        }
+      ]
+    },
+    {
+      "missingHP": 33885,
+      "budgetMS": 800,
+      "elapsedMS": 237,
+      "replayed": true,
+      "healing": 33885,
+      "waterFour": true,
+      "firstWaveCombos": 6,
+      "path": [
+        2,
+        7,
+        8,
+        9,
+        14,
+        13,
+        7,
+        1,
+        8,
+        9,
+        16,
+        21,
+        14,
+        9,
+        10,
+        17
+      ],
+      "phases": [
+        {
+          "spinner": 1,
+          "combos": 6,
+          "healing": 33885,
+          "waterFour": true
+        },
+        {
+          "spinner": 4,
+          "combos": 6,
+          "healing": 33885,
+          "waterFour": true
+        },
+        {
+          "spinner": 5,
+          "combos": 6,
+          "healing": 33885,
+          "waterFour": true
+        }
+      ]
+    }
+  ],
+  "assistRecoveryMacOS": {
+    "passed": true,
+    "routes": 2,
+    "phases": 6,
+    "scope": "captured ordinary paths, first-removal fire/water/recovery L, injured heart four and hazards; device unverified"
+  },
+  "coralMacOS": {
+    "B4": {
+      "floor": 4,
+      "routes": 24,
+      "phases": 144,
+      "passed": true,
+      "scope": "legal paths and exact first-removal groups; no damage or native timing"
+    },
+    "B5": {
+      "floor": 5,
+      "routes": 24,
+      "phases": 144,
+      "passed": true,
+      "scope": "legal paths and exact first-removal groups; no damage or native timing"
+    }
+  },
+  "windowsComparison": {
     "baseline": "419b7d28023763106af39b3e0bc1c8484c43c710",
-    "coralB4": {
-      "routes": 24,
-      "phases": 144,
-      "passed": true
+    "B15Current": {
+      "solved": true,
+      "goals": 6,
+      "steps": 44,
+      "elapsedMS": 2000,
+      "budgetMS": 2000
     },
-    "coralB5": {
-      "routes": 24,
-      "phases": 144,
-      "passed": true
+    "B15Baseline": {
+      "solved": true,
+      "goals": 6,
+      "steps": 44,
+      "elapsedMS": 2000,
+      "budgetMS": 2000
     },
-    "fourPlayer": {
+    "magnardB5Current": [
+      {
+        "missingHP": 115533,
+        "budgetMS": 800,
+        "elapsedMS": 344,
+        "replayed": true,
+        "healing": 48242,
+        "waterFour": true,
+        "firstWaveCombos": 6,
+        "path": [
+          22,
+          17,
+          11,
+          10,
+          9,
+          14,
+          13,
+          8,
+          1,
+          2,
+          7,
+          8,
+          1,
+          2,
+          7,
+          13,
+          19,
+          24,
+          25,
+          19,
+          13,
+          7,
+          2,
+          9,
+          10,
+          11,
+          16,
+          22,
+          21,
+          20,
+          27,
+          21,
+          22,
+          17,
+          11,
+          10,
+          9,
+          2,
+          1,
+          8,
+          9
+        ],
+        "phases": [
+          {
+            "spinner": 1,
+            "combos": 6,
+            "healing": 48242,
+            "waterFour": true
+          },
+          {
+            "spinner": 4,
+            "combos": 6,
+            "healing": 48242,
+            "waterFour": true
+          },
+          {
+            "spinner": 5,
+            "combos": 6,
+            "healing": 48242,
+            "waterFour": true
+          }
+        ]
+      },
+      {
+        "missingHP": 33885,
+        "budgetMS": 800,
+        "elapsedMS": 196,
+        "replayed": true,
+        "healing": 33885,
+        "waterFour": true,
+        "firstWaveCombos": 6,
+        "path": [
+          2,
+          7,
+          8,
+          9,
+          14,
+          13,
+          7,
+          1,
+          8,
+          9,
+          16,
+          21,
+          14,
+          9,
+          10,
+          17
+        ],
+        "phases": [
+          {
+            "spinner": 1,
+            "combos": 6,
+            "healing": 33885,
+            "waterFour": true
+          },
+          {
+            "spinner": 4,
+            "combos": 6,
+            "healing": 33885,
+            "waterFour": true
+          },
+          {
+            "spinner": 5,
+            "combos": 6,
+            "healing": 33885,
+            "waterFour": true
+          }
+        ]
+      }
+    ],
+    "magnardB5Baseline": [
+      {
+        "missingHP": 115533,
+        "budgetMS": 800,
+        "elapsedMS": 362,
+        "replayed": true,
+        "healing": 48242,
+        "waterFour": true,
+        "firstWaveCombos": 6,
+        "path": [
+          22,
+          17,
+          11,
+          10,
+          9,
+          14,
+          13,
+          8,
+          1,
+          2,
+          7,
+          8,
+          1,
+          2,
+          7,
+          13,
+          19,
+          24,
+          25,
+          19,
+          13,
+          7,
+          2,
+          9,
+          10,
+          11,
+          16,
+          22,
+          21,
+          20,
+          27,
+          21,
+          22,
+          17,
+          11,
+          10,
+          9,
+          2,
+          1,
+          8,
+          9
+        ],
+        "phases": [
+          {
+            "spinner": 1,
+            "combos": 6,
+            "healing": 48242,
+            "waterFour": true
+          },
+          {
+            "spinner": 4,
+            "combos": 6,
+            "healing": 48242,
+            "waterFour": true
+          },
+          {
+            "spinner": 5,
+            "combos": 6,
+            "healing": 48242,
+            "waterFour": true
+          }
+        ]
+      },
+      {
+        "missingHP": 33885,
+        "budgetMS": 800,
+        "elapsedMS": 192,
+        "replayed": true,
+        "healing": 33885,
+        "waterFour": true,
+        "firstWaveCombos": 6,
+        "path": [
+          2,
+          7,
+          8,
+          9,
+          14,
+          13,
+          7,
+          1,
+          8,
+          9,
+          16,
+          21,
+          14,
+          9,
+          10,
+          17
+        ],
+        "phases": [
+          {
+            "spinner": 1,
+            "combos": 6,
+            "healing": 33885,
+            "waterFour": true
+          },
+          {
+            "spinner": 4,
+            "combos": 6,
+            "healing": 33885,
+            "waterFour": true
+          },
+          {
+            "spinner": 5,
+            "combos": 6,
+            "healing": 33885,
+            "waterFour": true
+          }
+        ]
+      }
+    ],
+    "note": "Single recorded runs; no statistically established speedup or native damage proof."
+  },
+  "coralB15MacOS": {
+    "solved": true,
+    "goals": 6,
+    "steps": 44,
+    "elapsedMS": 2000,
+    "budgetMS": 2000
+  },
+  "recordedFourPlayer": {
+    "windows": {
+      "status": "goals-unmet",
       "combos": 7,
       "target": 8,
+      "solved": false,
       "steps": 39,
       "backtracks": 2,
       "elapsedMS": 53,
       "budgetMS": 800,
+      "deadlineReached": false,
+      "independentReplay": true,
+      "firstWaveCombos": 4,
+      "waves": [
+        [
+          {
+            "color": 3,
+            "size": 3
+          },
+          {
+            "color": 5,
+            "size": 3
+          },
+          {
+            "color": 5,
+            "size": 3
+          },
+          {
+            "color": 5,
+            "size": 3
+          }
+        ],
+        [
+          {
+            "color": 1,
+            "size": 3
+          },
+          {
+            "color": 2,
+            "size": 3
+          }
+        ],
+        [
+          {
+            "color": 3,
+            "size": 3
+          }
+        ]
+      ],
+      "path": [
+        27,
+        21,
+        20,
+        26,
+        27,
+        21,
+        15,
+        9,
+        3,
+        4,
+        10,
+        16,
+        22,
+        21,
+        27,
+        28,
+        22,
+        21,
+        15,
+        14,
+        8,
+        7,
+        6,
+        12,
+        13,
+        14,
+        8,
+        2,
+        1,
+        7,
+        13,
+        14,
+        8,
+        9,
+        10,
+        16,
+        15,
+        9,
+        3,
+        2
+      ],
+      "fixtureSHA256": "540f5afdc19ea9027aa468a6f7917da4b3169d21c3543dfb1c6f1c5cfab6ec32"
+    },
+    "macOS": {
       "status": "goals-unmet",
-      "independentReplay": true
-    },
-    "logs": {
-      "models.log": "7a5240c3b0b7a8f32f6378696ce9b56f7ae10e5efb856e4dca69029b094f2009",
-      "windows.log": "04b48a64cd1c514bb82a48c63488a6199ee280db86945ae6c9878af7716cdb9c",
-      "windows-comparison.log": "ba4bb975d6daf350b2a04605d0ee97fd84173b6df2edb4036fef5b4313183b08",
-      "coral.log": "780c08d12dc014dde84daa63c309cac3bf364539d8b157839ba962d171003315",
-      "windows/solver.log": "5bfdae823de4bb22a10c1d18677ed41606df60e31211e8fe8ddcf13d4f599551",
-      "windows/solver-baseline.log": "f353562878352ce384af6883a16657dbbf16fa2aea9991cd7bdc4d93ee886c1c",
-      "solver-frontier-failure.log": "6c77e4b60773354aeb71ca099af7a15d4973db3e0fa0c68dc300ab5ce19c0367",
-      "windows-environment-failure.log": "f07a2a56862048aa09f1c6e30e0d9d5a73f0dfdff3f762bdb3a5c71c72e613d6",
-      "selection-windows.log": "e25dbf071470580327a5bad0f530f2aaccf537451deea7ece3ac29b404e20727",
-      "selection-equivalence.json": "b6d2579cf856d04f0a0dccd402f775bea92c3946e7cc0be43142363599c2988a",
-      "selection/windows/solver.log": "c4edadb9cb2796532d8f3b731fc4c7322a03a61b5cb73bf6a633e2ffb3525da7"
-    },
-    "sixFourSelection": {
-      "portableSuitePassed": true,
-      "equivalence": {
-        "coral-b4-ordinary.jsonl": {
-          "routes": 24,
-          "pathsAndWorkIdentical": true,
-          "medianOldMS": 116.0,
-          "medianNewMS": 108.0
-        },
-        "coral-b5-acceptance.jsonl": {
-          "routes": 24,
-          "pathsAndWorkIdentical": true,
-          "medianOldMS": 36.0,
-          "medianNewMS": 32.5,
-          "old5050": [
-            374,
-            392,
-            414,
-            414,
-            440,
-            352
-          ],
-          "new5050": [
-            306,
-            332,
-            308,
-            313,
-            295,
-            324
-          ]
-        }
-      },
-      "devicePerformanceVerified": false
+      "combos": 7,
+      "target": 8,
+      "solved": false,
+      "steps": 39,
+      "backtracks": 2,
+      "elapsedMS": 89,
+      "budgetMS": 800,
+      "deadlineReached": false,
+      "independentReplay": true,
+      "firstWaveCombos": 4,
+      "waves": [
+        [
+          {
+            "color": 3,
+            "size": 3
+          },
+          {
+            "color": 5,
+            "size": 3
+          },
+          {
+            "color": 5,
+            "size": 3
+          },
+          {
+            "color": 5,
+            "size": 3
+          }
+        ],
+        [
+          {
+            "color": 1,
+            "size": 3
+          },
+          {
+            "color": 2,
+            "size": 3
+          }
+        ],
+        [
+          {
+            "color": 3,
+            "size": 3
+          }
+        ]
+      ],
+      "path": [
+        27,
+        21,
+        20,
+        26,
+        27,
+        21,
+        15,
+        9,
+        3,
+        4,
+        10,
+        16,
+        22,
+        21,
+        27,
+        28,
+        22,
+        21,
+        15,
+        14,
+        8,
+        7,
+        6,
+        12,
+        13,
+        14,
+        8,
+        2,
+        1,
+        7,
+        13,
+        14,
+        8,
+        9,
+        10,
+        16,
+        15,
+        9,
+        3,
+        2
+      ],
+      "fixtureSHA256": "540f5afdc19ea9027aa468a6f7917da4b3169d21c3543dfb1c6f1c5cfab6ec32"
     }
   },
-  "pendingCoverage": [
-    "Required cooldown planner and 31 Session scenarios",
-    "Native awoken-bind independent Combo shield",
-    "Default-off profile import/export and atomic save failure",
-    "Full scene/legacy first launch/restart GUI",
-    "Corrected six-four selection macOS Coral acceptance",
-    "iPhoneOS arm64 build and signature"
-  ],
+  "attackCostProbe": {
+    "scope": "Synthetic two-member ranking on the recorded board, three trials, no device performance claim",
+    "results": [
+      {
+        "goal": 6,
+        "trial": 0,
+        "attack": false,
+        "status": 0,
+        "combos": 6,
+        "steps": 24,
+        "elapsedMS": 23,
+        "evaluated": 51079,
+        "baseline": 0.0,
+        "path": [
+          27,
+          21,
+          20,
+          26,
+          27,
+          21,
+          15,
+          9,
+          3,
+          4,
+          10,
+          16,
+          22,
+          21,
+          27,
+          28,
+          22,
+          21,
+          15,
+          14,
+          8,
+          2,
+          1,
+          7,
+          8
+        ]
+      },
+      {
+        "goal": 6,
+        "trial": 0,
+        "attack": true,
+        "status": 0,
+        "combos": 6,
+        "steps": 25,
+        "elapsedMS": 27,
+        "evaluated": 51079,
+        "baseline": 200.0,
+        "path": [
+          27,
+          21,
+          20,
+          26,
+          27,
+          21,
+          15,
+          9,
+          3,
+          4,
+          10,
+          16,
+          22,
+          21,
+          27,
+          28,
+          22,
+          21,
+          15,
+          14,
+          8,
+          2,
+          1,
+          7,
+          8,
+          14
+        ]
+      },
+      {
+        "goal": 6,
+        "trial": 1,
+        "attack": false,
+        "status": 0,
+        "combos": 6,
+        "steps": 24,
+        "elapsedMS": 24,
+        "evaluated": 51079,
+        "baseline": 0.0,
+        "path": [
+          27,
+          21,
+          20,
+          26,
+          27,
+          21,
+          15,
+          9,
+          3,
+          4,
+          10,
+          16,
+          22,
+          21,
+          27,
+          28,
+          22,
+          21,
+          15,
+          14,
+          8,
+          2,
+          1,
+          7,
+          8
+        ]
+      },
+      {
+        "goal": 6,
+        "trial": 1,
+        "attack": true,
+        "status": 0,
+        "combos": 6,
+        "steps": 25,
+        "elapsedMS": 30,
+        "evaluated": 51079,
+        "baseline": 200.0,
+        "path": [
+          27,
+          21,
+          20,
+          26,
+          27,
+          21,
+          15,
+          9,
+          3,
+          4,
+          10,
+          16,
+          22,
+          21,
+          27,
+          28,
+          22,
+          21,
+          15,
+          14,
+          8,
+          2,
+          1,
+          7,
+          8,
+          14
+        ]
+      },
+      {
+        "goal": 6,
+        "trial": 2,
+        "attack": false,
+        "status": 0,
+        "combos": 6,
+        "steps": 24,
+        "elapsedMS": 27,
+        "evaluated": 51079,
+        "baseline": 0.0,
+        "path": [
+          27,
+          21,
+          20,
+          26,
+          27,
+          21,
+          15,
+          9,
+          3,
+          4,
+          10,
+          16,
+          22,
+          21,
+          27,
+          28,
+          22,
+          21,
+          15,
+          14,
+          8,
+          2,
+          1,
+          7,
+          8
+        ]
+      },
+      {
+        "goal": 6,
+        "trial": 2,
+        "attack": true,
+        "status": 0,
+        "combos": 6,
+        "steps": 25,
+        "elapsedMS": 39,
+        "evaluated": 51079,
+        "baseline": 200.0,
+        "path": [
+          27,
+          21,
+          20,
+          26,
+          27,
+          21,
+          15,
+          9,
+          3,
+          4,
+          10,
+          16,
+          22,
+          21,
+          27,
+          28,
+          22,
+          21,
+          15,
+          14,
+          8,
+          2,
+          1,
+          7,
+          8,
+          14
+        ]
+      },
+      {
+        "goal": 8,
+        "trial": 0,
+        "attack": false,
+        "status": 1,
+        "combos": 7,
+        "steps": 39,
+        "elapsedMS": 74,
+        "evaluated": 114681,
+        "baseline": 0.0,
+        "path": [
+          27,
+          21,
+          20,
+          26,
+          27,
+          21,
+          15,
+          9,
+          3,
+          4,
+          10,
+          16,
+          22,
+          21,
+          27,
+          28,
+          22,
+          21,
+          15,
+          14,
+          8,
+          7,
+          6,
+          12,
+          13,
+          14,
+          8,
+          2,
+          1,
+          7,
+          13,
+          14,
+          8,
+          9,
+          10,
+          16,
+          15,
+          9,
+          3,
+          2
+        ]
+      },
+      {
+        "goal": 8,
+        "trial": 0,
+        "attack": true,
+        "status": 1,
+        "combos": 7,
+        "steps": 39,
+        "elapsedMS": 67,
+        "evaluated": 114681,
+        "baseline": 0.0,
+        "path": [
+          27,
+          21,
+          20,
+          26,
+          27,
+          21,
+          15,
+          9,
+          3,
+          4,
+          10,
+          16,
+          22,
+          21,
+          27,
+          28,
+          22,
+          21,
+          15,
+          14,
+          8,
+          7,
+          6,
+          12,
+          13,
+          14,
+          8,
+          2,
+          1,
+          7,
+          13,
+          14,
+          8,
+          9,
+          10,
+          16,
+          15,
+          9,
+          3,
+          2
+        ]
+      },
+      {
+        "goal": 8,
+        "trial": 1,
+        "attack": false,
+        "status": 1,
+        "combos": 7,
+        "steps": 39,
+        "elapsedMS": 61,
+        "evaluated": 114681,
+        "baseline": 0.0,
+        "path": [
+          27,
+          21,
+          20,
+          26,
+          27,
+          21,
+          15,
+          9,
+          3,
+          4,
+          10,
+          16,
+          22,
+          21,
+          27,
+          28,
+          22,
+          21,
+          15,
+          14,
+          8,
+          7,
+          6,
+          12,
+          13,
+          14,
+          8,
+          2,
+          1,
+          7,
+          13,
+          14,
+          8,
+          9,
+          10,
+          16,
+          15,
+          9,
+          3,
+          2
+        ]
+      },
+      {
+        "goal": 8,
+        "trial": 1,
+        "attack": true,
+        "status": 1,
+        "combos": 7,
+        "steps": 39,
+        "elapsedMS": 57,
+        "evaluated": 114681,
+        "baseline": 0.0,
+        "path": [
+          27,
+          21,
+          20,
+          26,
+          27,
+          21,
+          15,
+          9,
+          3,
+          4,
+          10,
+          16,
+          22,
+          21,
+          27,
+          28,
+          22,
+          21,
+          15,
+          14,
+          8,
+          7,
+          6,
+          12,
+          13,
+          14,
+          8,
+          2,
+          1,
+          7,
+          13,
+          14,
+          8,
+          9,
+          10,
+          16,
+          15,
+          9,
+          3,
+          2
+        ]
+      },
+      {
+        "goal": 8,
+        "trial": 2,
+        "attack": false,
+        "status": 1,
+        "combos": 7,
+        "steps": 39,
+        "elapsedMS": 54,
+        "evaluated": 114681,
+        "baseline": 0.0,
+        "path": [
+          27,
+          21,
+          20,
+          26,
+          27,
+          21,
+          15,
+          9,
+          3,
+          4,
+          10,
+          16,
+          22,
+          21,
+          27,
+          28,
+          22,
+          21,
+          15,
+          14,
+          8,
+          7,
+          6,
+          12,
+          13,
+          14,
+          8,
+          2,
+          1,
+          7,
+          13,
+          14,
+          8,
+          9,
+          10,
+          16,
+          15,
+          9,
+          3,
+          2
+        ]
+      },
+      {
+        "goal": 8,
+        "trial": 2,
+        "attack": true,
+        "status": 1,
+        "combos": 7,
+        "steps": 39,
+        "elapsedMS": 70,
+        "evaluated": 114681,
+        "baseline": 0.0,
+        "path": [
+          27,
+          21,
+          20,
+          26,
+          27,
+          21,
+          15,
+          9,
+          3,
+          4,
+          10,
+          16,
+          22,
+          21,
+          27,
+          28,
+          22,
+          21,
+          15,
+          14,
+          8,
+          7,
+          6,
+          12,
+          13,
+          14,
+          8,
+          2,
+          1,
+          7,
+          13,
+          14,
+          8,
+          9,
+          10,
+          16,
+          15,
+          9,
+          3,
+          2
+        ]
+      }
+    ]
+  },
   "earlierRuns": [
     {
       "number": 250,
@@ -136,5 +1679,261 @@
         }
       ]
     }
-  ]
+  ],
+  "verificationLimits": [
+    "Recorded 4P eight-Combo board remains goals-unmet at seven Combo; no eight-Combo fix claimed.",
+    "Simulator and browser checks do not establish phone gestures, native activation, actual damage, healing or survival.",
+    "3P/4P smart one-shot requires fresh local operation window, team, clocks, input and held-token identity; no Auto or skills.",
+    "Windows API smoke used no sanitizer runtime; macOS ASan/UBSan gates are separate.",
+    "Cooldown wait defaults off; shield activation alone is not proof against every enemy action."
+  ],
+  "coralWindows": {
+    "B4": {
+      "floor": 4,
+      "routes": 24,
+      "phases": 144,
+      "passed": true,
+      "scope": "legal paths and exact first-removal groups; no damage or native timing"
+    },
+    "B5": {
+      "floor": 5,
+      "routes": 24,
+      "phases": 144,
+      "passed": true,
+      "scope": "legal paths and exact first-removal groups; no damage or native timing"
+    }
+  },
+  "delivered": true,
+  "delivery": {
+    "directory": "E:\\ipa\\PADCheaper-0.5.81-orbs",
+    "zip": "E:\\ipa\\PADCheaper-0.5.81-orbs.zip",
+    "zipSHA256": "4135ba037587a66f15bda3662376b971ef8ae1e0fb3ccfb5de8facf4019b3051",
+    "packageFileHashesVerified": 588,
+    "zipEntriesVerified": 589,
+    "guideLinksVerified": 52,
+    "supplementalSourceFiles": {
+      "research/verification-0.5.77.json": {
+        "source": "ios/research/verification-0.5.77.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "5c45b308de61f01eb79f7ef130045a68078dda223a50ffd00a365a5c40517cec",
+        "deliveredSHA256": "5c45b308de61f01eb79f7ef130045a68078dda223a50ffd00a365a5c40517cec"
+      },
+      "research/verification-0.5.38.json": {
+        "source": "ios/research/verification-0.5.38.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "05e53c2672a4c137263d60ebf6265e968c02da28f9b2ddba59251139615eb79c",
+        "deliveredSHA256": "05e53c2672a4c137263d60ebf6265e968c02da28f9b2ddba59251139615eb79c"
+      },
+      "research/verification-0.5.63.json": {
+        "source": "ios/research/verification-0.5.63.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "f31563f205f84118e0ace2b1e660af16d8b42699ee78ceea2cb545cf31c2d955",
+        "deliveredSHA256": "f31563f205f84118e0ace2b1e660af16d8b42699ee78ceea2cb545cf31c2d955"
+      },
+      "research/verification-0.5.81.json": {
+        "source": "ios/research/verification-0.5.81.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "43ebdb0885440b7ba19113c293f19ce5fac9ce21b4a245e2cafb0b58a0967142",
+        "deliveredSHA256": "43ebdb0885440b7ba19113c293f19ce5fac9ce21b4a245e2cafb0b58a0967142"
+      },
+      "research/verification-0.5.80.json": {
+        "source": "ios/research/verification-0.5.80.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "98971a75194437b7b06279186153f14abd8eb986de5ef75e1000fcf1895ac99a",
+        "deliveredSHA256": "98971a75194437b7b06279186153f14abd8eb986de5ef75e1000fcf1895ac99a"
+      },
+      "research/verification-0.5.79.json": {
+        "source": "ios/research/verification-0.5.79.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "ffe0693de1ad385533d37ac585d34c8c769d755ba9176273715ba3b064b63251",
+        "deliveredSHA256": "ffe0693de1ad385533d37ac585d34c8c769d755ba9176273715ba3b064b63251"
+      },
+      "research/verification-0.5.59.json": {
+        "source": "ios/research/verification-0.5.59.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "8359882114a860430d2633fe74efab05a81215ceb954bc133b581dae9c8c0573",
+        "deliveredSHA256": "8359882114a860430d2633fe74efab05a81215ceb954bc133b581dae9c8c0573"
+      },
+      "research/verification-0.5.78.json": {
+        "source": "ios/research/verification-0.5.78.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "2d47584f0e104d013cd86f1a8d21653f42b698a4e80570bff32ed8dffae30605",
+        "deliveredSHA256": "2d47584f0e104d013cd86f1a8d21653f42b698a4e80570bff32ed8dffae30605"
+      },
+      "research/verification-0.5.76.json": {
+        "source": "ios/research/verification-0.5.76.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "e45121ff37d8fa60a81741e9aa9e36b24fbb22bfd924c9de4a0f3a64ba3e61bf",
+        "deliveredSHA256": "e45121ff37d8fa60a81741e9aa9e36b24fbb22bfd924c9de4a0f3a64ba3e61bf"
+      },
+      "research/verification-0.5.73.json": {
+        "source": "ios/research/verification-0.5.73.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "6d85bc40a80f17e1ec5d6bca94d0c5e1e1e0d4f61efbc6e782baee2f92e71afd",
+        "deliveredSHA256": "6d85bc40a80f17e1ec5d6bca94d0c5e1e1e0d4f61efbc6e782baee2f92e71afd"
+      },
+      "research/verification-0.5.72.json": {
+        "source": "ios/research/verification-0.5.72.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "14b690f0ac22b00a72feca6f9c0428082795e7a485b380e55c674bbc1289bcdc",
+        "deliveredSHA256": "14b690f0ac22b00a72feca6f9c0428082795e7a485b380e55c674bbc1289bcdc"
+      },
+      "research/verification-0.5.71.json": {
+        "source": "ios/research/verification-0.5.71.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "3aac8ff8f38b7a1a50cfdb63ad1e0f3ffec4a65397bae8e81e91c5d7ebf20dbc",
+        "deliveredSHA256": "3aac8ff8f38b7a1a50cfdb63ad1e0f3ffec4a65397bae8e81e91c5d7ebf20dbc"
+      },
+      "research/verification-0.5.70.json": {
+        "source": "ios/research/verification-0.5.70.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "19c566a90378e9b27a6602bec9b29403b7b120deb54d54b1f3edd80238f3c6a5",
+        "deliveredSHA256": "19c566a90378e9b27a6602bec9b29403b7b120deb54d54b1f3edd80238f3c6a5"
+      },
+      "research/verification-0.5.69.json": {
+        "source": "ios/research/verification-0.5.69.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "77588ae1ab78615242bed15b8d908168de746d4095287f93223528b224f7767a",
+        "deliveredSHA256": "77588ae1ab78615242bed15b8d908168de746d4095287f93223528b224f7767a"
+      },
+      "research/verification-0.5.68.json": {
+        "source": "ios/research/verification-0.5.68.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "e889decb15aa5d2f1fd741d8ca639baf4b74e546f68ab7c902be696c7eed1e4f",
+        "deliveredSHA256": "e889decb15aa5d2f1fd741d8ca639baf4b74e546f68ab7c902be696c7eed1e4f"
+      },
+      "research/verification-0.5.67.json": {
+        "source": "ios/research/verification-0.5.67.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "e0594b469897391bcfefd7473b33d3b58a2cc875cc8bd6d24fe94bf72bfcf3dc",
+        "deliveredSHA256": "e0594b469897391bcfefd7473b33d3b58a2cc875cc8bd6d24fe94bf72bfcf3dc"
+      },
+      "research/verification-0.5.66.json": {
+        "source": "ios/research/verification-0.5.66.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "451d112a6832fe620f6f204dc2f632ea8c7228af3128b0764e9e2b2e8b736d18",
+        "deliveredSHA256": "451d112a6832fe620f6f204dc2f632ea8c7228af3128b0764e9e2b2e8b736d18"
+      },
+      "research/verification-0.5.65.json": {
+        "source": "ios/research/verification-0.5.65.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "18d8e95f5dec0e0b787e656f13e1a24d76da8f400761ff4f5df016ed15b762d3",
+        "deliveredSHA256": "18d8e95f5dec0e0b787e656f13e1a24d76da8f400761ff4f5df016ed15b762d3"
+      },
+      "research/verification-0.5.64.json": {
+        "source": "ios/research/verification-0.5.64.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "3674fee1b2d7b2c1b8f05c8bf102fd1454889ea0379323daf80bf50b62ef87a6",
+        "deliveredSHA256": "3674fee1b2d7b2c1b8f05c8bf102fd1454889ea0379323daf80bf50b62ef87a6"
+      },
+      "research/verification-0.5.62.json": {
+        "source": "ios/research/verification-0.5.62.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "c8c4f20f6ac4b1f81b7cf47246b133a87e0fc92ca1d6730ad091193da323fa7d",
+        "deliveredSHA256": "c8c4f20f6ac4b1f81b7cf47246b133a87e0fc92ca1d6730ad091193da323fa7d"
+      },
+      "research/verification-0.5.61.json": {
+        "source": "ios/research/verification-0.5.61.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "32e73451ed779716d575bfb4df770faebdfb80233ff20b28c2e9b4ab96049c4e",
+        "deliveredSHA256": "32e73451ed779716d575bfb4df770faebdfb80233ff20b28c2e9b4ab96049c4e"
+      },
+      "research/verification-0.5.60.json": {
+        "source": "ios/research/verification-0.5.60.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "44d8020ba43efcb975374c2ce6e17dde2a8fde673e9efad196e51cea88c24b3e",
+        "deliveredSHA256": "44d8020ba43efcb975374c2ce6e17dde2a8fde673e9efad196e51cea88c24b3e"
+      },
+      "research/verification-0.5.58.json": {
+        "source": "ios/research/verification-0.5.58.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "d3fd5efaf6f514031955e9d3a349e24c22308ffeeb8d007989d471925a3f02da",
+        "deliveredSHA256": "d3fd5efaf6f514031955e9d3a349e24c22308ffeeb8d007989d471925a3f02da"
+      },
+      "research/verification-0.5.57.json": {
+        "source": "ios/research/verification-0.5.57.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "e5eb2d4727d50849b71011988344eedd70052faa5a7b31e82e9d7ff5ff4ecb27",
+        "deliveredSHA256": "e5eb2d4727d50849b71011988344eedd70052faa5a7b31e82e9d7ff5ff4ecb27"
+      },
+      "research/verification-0.5.56.json": {
+        "source": "ios/research/verification-0.5.56.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "6eb917127c01d6a34ed95ccfb673822cf2b693dad3e5cb72b43877cceb1abd69",
+        "deliveredSHA256": "6eb917127c01d6a34ed95ccfb673822cf2b693dad3e5cb72b43877cceb1abd69"
+      },
+      "research/verification-0.5.51.json": {
+        "source": "ios/research/verification-0.5.51.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "93e832c664d20edcff254e63309d27c4a594f941f2bf8f8a9351cd290ac4ab25",
+        "deliveredSHA256": "93e832c664d20edcff254e63309d27c4a594f941f2bf8f8a9351cd290ac4ab25"
+      },
+      "research/verification-0.5.50.json": {
+        "source": "ios/research/verification-0.5.50.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "7b65b48034adbadb9be69b3433fbc9be0809253e83ee30e694fd486e89b1bd78",
+        "deliveredSHA256": "7b65b48034adbadb9be69b3433fbc9be0809253e83ee30e694fd486e89b1bd78"
+      },
+      "research/verification-0.5.49.json": {
+        "source": "ios/research/verification-0.5.49.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "ecb3d32139919a6d5d3a6e16eecc6380b98d6d977e821b40ed181cee457ae30a",
+        "deliveredSHA256": "ecb3d32139919a6d5d3a6e16eecc6380b98d6d977e821b40ed181cee457ae30a"
+      },
+      "research/verification-0.5.48.json": {
+        "source": "ios/research/verification-0.5.48.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "726346a0c70d19f963cdc70019953679079d1f66cfead49b8b40c90d65e86571",
+        "deliveredSHA256": "726346a0c70d19f963cdc70019953679079d1f66cfead49b8b40c90d65e86571"
+      },
+      "research/verification-0.5.47.json": {
+        "source": "ios/research/verification-0.5.47.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "6aedb933a0effdac2c3d3c218b3a4253d71784c611ec2bcaf69542f5c4abd38a",
+        "deliveredSHA256": "6aedb933a0effdac2c3d3c218b3a4253d71784c611ec2bcaf69542f5c4abd38a"
+      },
+      "research/verification-0.5.46.json": {
+        "source": "ios/research/verification-0.5.46.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "76dafdb8c44aa97d11db49ab4b00e330a2a4b8d1202d51df3271f67bf0bf0fdc",
+        "deliveredSHA256": "76dafdb8c44aa97d11db49ab4b00e330a2a4b8d1202d51df3271f67bf0bf0fdc"
+      },
+      "research/verification-0.5.41.json": {
+        "source": "ios/research/verification-0.5.41.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "12736c62faa640a06d85965b2c5aafa70f4d7929d2904931f5e00587bd64fff3",
+        "deliveredSHA256": "12736c62faa640a06d85965b2c5aafa70f4d7929d2904931f5e00587bd64fff3"
+      },
+      "research/verification-0.5.40.json": {
+        "source": "ios/research/verification-0.5.40.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "e7fcb79f686be4526e476f132b4bd851236ecb54c6d417a9d6637bc5655f0592",
+        "deliveredSHA256": "e7fcb79f686be4526e476f132b4bd851236ecb54c6d417a9d6637bc5655f0592"
+      },
+      "research/verification-0.5.39.json": {
+        "source": "ios/research/verification-0.5.39.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "bb8bf18a73ae526a7e11727e191de2734ef5347b0baf9da11331c3a514b371f1",
+        "deliveredSHA256": "bb8bf18a73ae526a7e11727e191de2734ef5347b0baf9da11331c3a514b371f1"
+      },
+      "research/verification-0.5.37.json": {
+        "source": "ios/research/verification-0.5.37.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "a9696855c60cb012aebd903e2d62aef2f66e4a33c52de3b096e20c56e3929a79",
+        "deliveredSHA256": "a9696855c60cb012aebd903e2d62aef2f66e4a33c52de3b096e20c56e3929a79"
+      },
+      "research/verification-0.5.36.json": {
+        "source": "ios/research/verification-0.5.36.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "2bff139b7d28fe5f8068460ddb86feb938c3ab91006be8aefe92dd9c904b3d1b",
+        "deliveredSHA256": "2bff139b7d28fe5f8068460ddb86feb938c3ab91006be8aefe92dd9c904b3d1b"
+      },
+      "research/orb-shape-results-0528.json": {
+        "source": "ios/research/orb-shape-results-0528.json",
+        "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+        "sourceSHA256": "33c54c61d9162843a834d72ff7543c4cac64200dc56d278d805b250adba9d212",
+        "deliveredSHA256": "33c54c61d9162843a834d72ff7543c4cac64200dc56d278d805b250adba9d212"
+      }
+    }
+  }
 }

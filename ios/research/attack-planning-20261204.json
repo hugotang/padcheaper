@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "date": "2026-12-04",
-  "status": "local-regressions-passed-full-ci-pending",
+  "status": "full-ci-passed-delivered-device-pending",
   "target": "jp.gungho.pad-ios-23.6.1-107553",
   "native": {
     "input": "build/ios-address-23.6.1/23.6.1/pad",
@@ -119,13 +119,108 @@
       "budgetMS": 800,
       "independentReplay": true,
       "eightComboVerified": false
+    },
+    "macOSCandidate": {
+      "status": "goals-unmet",
+      "combos": 7,
+      "target": 8,
+      "solved": false,
+      "steps": 39,
+      "backtracks": 2,
+      "elapsedMS": 89,
+      "budgetMS": 800,
+      "deadlineReached": false,
+      "independentReplay": true,
+      "firstWaveCombos": 4,
+      "waves": [
+        [
+          {
+            "color": 3,
+            "size": 3
+          },
+          {
+            "color": 5,
+            "size": 3
+          },
+          {
+            "color": 5,
+            "size": 3
+          },
+          {
+            "color": 5,
+            "size": 3
+          }
+        ],
+        [
+          {
+            "color": 1,
+            "size": 3
+          },
+          {
+            "color": 2,
+            "size": 3
+          }
+        ],
+        [
+          {
+            "color": 3,
+            "size": 3
+          }
+        ]
+      ],
+      "path": [
+        27,
+        21,
+        20,
+        26,
+        27,
+        21,
+        15,
+        9,
+        3,
+        4,
+        10,
+        16,
+        22,
+        21,
+        27,
+        28,
+        22,
+        21,
+        15,
+        14,
+        8,
+        7,
+        6,
+        12,
+        13,
+        14,
+        8,
+        2,
+        1,
+        7,
+        13,
+        14,
+        8,
+        9,
+        10,
+        16,
+        15,
+        9,
+        3,
+        2
+      ],
+      "fixtureSHA256": "540f5afdc19ea9027aa468a6f7917da4b3169d21c3543dfb1c6f1c5cfab6ec32"
     }
   },
   "verification": {
-    "compiled": false,
-    "suitesRun": false,
+    "compiled": true,
+    "suitesRun": true,
     "deviceVerified": false,
     "portableCompiled": true,
-    "portableSolverAndPolicyPassed": true
+    "portableSolverAndPolicyPassed": true,
+    "commit": "e69c16b6c121e00749ba87e0b88aeca7526b6d51",
+    "ci": "https://github.com/hugotang/padcheaper/actions/runs/47492266313",
+    "attempt": 1
   }
 }
