@@ -1,0 +1,191 @@
+#import <Foundation/Foundation.h>
+#include <cstdio>
+#include <vector>
+#define PH_FOUR_TESTS 1
+#include "../src/PHFourNative.mm"
+
+static std::vector<uint8_t> guest(0x3000000),menu(3169336),objects(100000),input(PHOrbInputBytes);
+static const uintptr_t Header=reinterpret_cast<uintptr_t>(guest.data()),Menu=reinterpret_cast<uintptr_t>(menu.data()),
+    Objects=reinterpret_cast<uintptr_t>(objects.data()),Input=reinterpret_cast<uintptr_t>(input.data());
+static unsigned failures,writes;
+static bool failWrite,codeValid=true,changeOwner;
+static void Check(bool ok,const char *why) { if (!ok) { ++failures; std::fprintf(stderr,"FAIL: %s\n",why); } }
+template<class T> static void Put(uintptr_t p,T value) { std::memcpy(reinterpret_cast<void *>(p),&value,sizeof(value)); }
+static bool Mapped(uintptr_t p,size_t n) {
+    for (auto *bytes:{&guest,&menu,&objects,&input}) {
+        uintptr_t base=reinterpret_cast<uintptr_t>(bytes->data());
+        if (p>=base && p-base<=bytes->size() && n<=bytes->size()-(p-base)) return true;
+    }
+    return false;
+}
+BOOL PHReadMemory(uintptr_t p,void *out,size_t n) {
+    if (!Mapped(p,n)) return NO;
+    std::memcpy(out,reinterpret_cast<void *>(p),n);
+    if (changeOwner && p==Header+PHOrbTransformEnabledRVA) {
+        changeOwner=false; Put<uintptr_t>(Objects+256+192,Menu+8);
+    }
+    return YES;
+}
+BOOL PHMemoryHasProtection(uintptr_t p,size_t n,vm_prot_t required,vm_prot_t forbidden) { return Mapped(p,n); }
+BOOL PHWriteData(uintptr_t p,const void *bytes,size_t n) {
+    ++writes;
+    Check(p==Header+PHBattleInputRVA && n==sizeof(uintptr_t),"only the native input pointer is ever published/restored");
+    if (failWrite || p!=Header+PHBattleInputRVA || n!=sizeof(uintptr_t)) return NO;
+    std::memcpy(reinterpret_cast<void *>(p),bytes,n); return YES;
+}
+BOOL PHValidateGuest(const mach_header_64 *header,NSString **reason) { return codeValid; }
+BOOL PHAddressIsGuestCode(uintptr_t p,const mach_header_64 *header) { return Mapped(p,64); }
+static int Rect(uintptr_t window,uintptr_t part,int16_t *rect,int margin) {
+    const int16_t bounds[]={48,700,540,80}; std::memcpy(rect,bounds,sizeof(bounds)); return 1;
+}
+static PHBattleFrame Frame() { PHBattleFrame f{}; f.header=Header; f.player=42; f.epoch=7; f.ready=f.enabled=true; return f; }
+static void WindowSeed(uintptr_t w,uintptr_t callback,uint16_t action,uintptr_t part) {
+    Put<int32_t>(w,-1); Put<uintptr_t>(w+192,Menu); Put<uint32_t>(w+344,1);
+    Put<float>(w+364,1); Put<float>(w+368,1); Put<uintptr_t>(w+480,callback);
+    Put<uintptr_t>(w+416,part); Put<uintptr_t>(part,Header+PHStageButtonVtableRVA);
+    Put<uint16_t>(part+42,action); Put<uintptr_t>(part+64,w); Put<int8_t>(part+79,-1);
+    const float geometry[]={540,80,318,740}; std::memcpy(reinterpret_cast<void *>(part+24),geometry,sizeof(geometry));
+}
+static void Seed(uint32_t page=260) {
+    for (auto *v:{&guest,&menu,&objects,&input}) std::fill(v->begin(),v->end(),0);
+    writes=0; failWrite=changeOwner=false; codeValid=true; FourTestRectangle=Rect;
+    for (const auto &g:PHFourTextGuards) std::memcpy(guest.data()+g.rva,g.bytes,64);
+    const uintptr_t save=Header+PHSaveRVA,object=Header+PHStageMenuObjectRVA,w=Objects+256;
+    Put<uint32_t>(save+PHPlayerIDOffset,42); Put<uint32_t>(save+0x88c0,16);
+    Put<uintptr_t>(Header+PHBattleInputRVA,Input); Put<float>(Input+2648,-1); Put<float>(Input+2652,-1);
+    Put<uintptr_t>(Header+PHSceneTableRVA+8,object); Put<uintptr_t>(object+88,Menu);
+    Put<uintptr_t>(Header+PHStageMenuImplRVA,Menu); Put<uintptr_t>(Menu,object);
+    Put<uint16_t>(Menu+3790,18); Put<uint32_t>(Menu+7644,page); Put<uint32_t>(Menu+7648,page);
+    Put<uint16_t>(Menu+7756,11); Put<uint16_t>(Menu+7760,777); Put<uint16_t>(Menu+7762,1);
+    Put<int16_t>(Menu+10184,-1); Put<uintptr_t>(Menu+3704,Objects); Put<uintptr_t>(Objects+16,w);
+    Put<uint16_t>(Header+PHStageViewportRVA,640); Put<uint16_t>(Header+PHStageViewportRVA+2,960);
+    const uintptr_t handler=Header+(page==260 ? 0x2acc5a0 : 0x2acc650);
+    Put<uintptr_t>(Objects+24,handler); Put<uintptr_t>(handler,Header+(page==260 ? 0x113e230 : 0x113e9a8));
+    if (page==260) {
+        Put<uintptr_t>(handler+32,w); Put<uint8_t>(handler+40,1);
+        WindowSeed(w,Header+0x12ae8f8,9625,Objects+1024);
+    } else {
+        Put<uintptr_t>(handler+40,w); Put<uintptr_t>(handler+24,Objects+2048);
+        WindowSeed(w,Header+0x13bad00,41,Objects+1024);
+    }
+}
+static void DraftSeed() {
+    Seed(); const uintptr_t save=Header+PHSaveRVA,h=Header+0x2acc5d0,data=Menu+60000,shared=Header+0x1b38890;
+    Put<uint32_t>(Menu+7644,261); Put<uint32_t>(Menu+7648,261); Put<uintptr_t>(Objects+24,h);
+    Put<uintptr_t>(h,Header+0x113e4b0); Put<uintptr_t>(h+32,data); Put<uintptr_t>(Objects+256+480,Header+0x13ba748);
+    Put<uint8_t>(Header+0x2acfbec,1); Put<uint16_t>(Header+0x13ba78e,7); Put<uint16_t>(Header+0x13ba792,0);
+    Put<uint16_t>(data+81456,1); Put<int16_t>(data+81444,-1); Put<int32_t>(data+81388,-1);
+    Put<float>(Header+0x13ba910,1); Put<uint8_t>(data+80768,1); Put<uint64_t>(data+80760,mach_absolute_time());
+    mach_timebase_info_data_t tb{}; mach_timebase_info(&tb);
+    Put<uint32_t>(Header+PHOrbMultiClockNumeratorRVA,tb.numer); Put<uint32_t>(Header+PHOrbMultiClockDenominatorRVA,tb.denom);
+    Put<uint16_t>(save+13071400+22,UINT16_MAX);
+    Put<uint32_t>(save+13066656,1); Put<uint32_t>(save+7182740+4u*(777&511),0);
+    Put<uint16_t>(save+7184788+30,777); Put<uint16_t>(save+7184788+36,1); Put<uint16_t>(save+7184788+38,0);
+    Put<uint16_t>(save+0x88ca,777); Put<uint32_t>(shared+0x14bf8,777); Put<uint32_t>(shared+0x14bf4,123);
+    Put<uintptr_t>(shared+0x14c40,Objects+5500); Put<uint32_t>(Objects+5524,1); Put<uint16_t>(Objects+5500,1);
+    Put<uint16_t>(save+8561044+18,1); Put<uint32_t>(save+8561044+124,1);
+    Put<uintptr_t>(save+0xc761b0,Objects+600); Put<uintptr_t>(Objects+616,Objects+800);
+    const char option[]="|4vslc:9000100"; std::memcpy(reinterpret_cast<void *>(Objects+801),option,sizeof(option));
+    Put<uint32_t>(save+0x5ef160,110); Put<uint32_t>(save+0x5ef164,110); Put<uintptr_t>(save+0x5ef170,Objects+6000);
+    for (unsigned i=0;i<6;++i) {
+        const uintptr_t row=Objects+6000+840u*(100+i);
+        Put<uint32_t>(row,9000100+i); Put<int8_t>(row+12,i%5); Put<int8_t>(row+204,-1); Put<int8_t>(row+216,-1);
+        if (i) {
+            const uintptr_t c=shared+85720+140u*(i-1);
+            Put<float>(c,96+200*((i-1)%3)); Put<float>(c+4,i<=3 ? 660 : 800); Put<uint32_t>(c+8,9000100+i);
+        }
+    }
+}
+int main() { @autoreleasepool {
+    for (uint32_t page:{260u,266u}) {
+        Seed(page); auto engine=PHCreateFourEngine(); PHFourState state{};
+        Check([engine read:&state frame:Frame() reason:nil] && state.interactive,"native lobby/overview is independently readable");
+        Check([engine perform:page==260 ? PHFourOpen : PHFourFind candidate:0 expected:&state reason:nil],"native button stages a down");
+        uintptr_t privateManager=0; Read(Header+PHBattleInputRVA,privateManager);
+        Check(privateManager!=Input && reinterpret_cast<uint8_t *>(privateManager)[214],"private down manager published");
+        Check([engine finishInput:nil] && [engine inputPending],"down pointer restored while paired up remains pending");
+        Put<int32_t>(Objects+256,page==260 ? 9625 : 41);
+        Check([engine continueInput:Frame() reason:nil],"matching tracked button permits paired release");
+        Check([engine finishInput:nil] && ![engine inputPending],"release clears the gesture lease");
+        uintptr_t restored=0; Read(Header+PHBattleInputRVA,restored); Check(restored==Input,"original pointer restored");
+        for (size_t i=0;i<2664;++i) Check(input[i]==0 || (i>=2648 && i<2656),"real manager untouched");
+    }
+    {
+        Seed(266); auto engine=PHCreateFourEngine(); PHFourState s{};
+        Put<uint32_t>(Objects+2048,3); Put<uintptr_t>(Objects+2056,Objects+4096);
+        WindowSeed(Objects+4096,Header+0x13bad00,42,Objects+5000);
+        Check([engine read:&s frame:Frame() reason:nil] && s.page==PHFourQueueConfirm && s.interactive,"only kind-3 queue modal accepted");
+        Put<uint32_t>(Objects+2048,2);
+        Check([engine read:&s frame:Frame() reason:nil] && s.blocked,"information dialog is never queue confirmation");
+    }
+    for (unsigned failure=0;failure<5;++failure) {
+        Seed(); auto engine=PHCreateFourEngine(); PHFourState s{};
+        Check([engine read:&s frame:Frame() reason:nil],"failure fixture captured");
+        if (failure==0) Put<uint32_t>(Header+PHSaveRVA+0x88c0,23);
+        if (failure==1) Put<uintptr_t>(Objects+1024+8,Objects+1024);
+        if (failure==2) Put<uint8_t>(Input+214,1);
+        if (failure==3) changeOwner=true;
+        if (failure==4) guest[PHFourTextGuards[0].rva]^=1;
+        Check(![engine perform:PHFourOpen candidate:0 expected:&s reason:nil] && writes==0,
+            "wrong variant, cyclic button list, real touch, changed owner and code mismatch reject before write");
+    }
+    {
+        Seed(); auto engine=PHCreateFourEngine(); PHFourState s{}; [engine read:&s frame:Frame() reason:nil];
+        Check([engine perform:PHFourOpen candidate:0 expected:&s reason:nil],"restore fixture stages down");
+        uintptr_t manager=0; Read(Header+PHBattleInputRVA,manager); failWrite=true;
+        Check(![engine finishInput:nil] && [engine inputStaged] && ![engine inputPending],"restore failure retains allocation but revokes intent");
+        const uint8_t *bytes=reinterpret_cast<const uint8_t *>(manager);
+        Check(!bytes[213] && !bytes[214] && !bytes[215] && !bytes[219] && !bytes[1336+214],"both banks cleared while restore is retried");
+        failWrite=false; Check([engine finishInput:nil],"later frame restores without replay");
+    }
+    {
+        DraftSeed(); auto engine=PHCreateFourEngine(); PHFourState s{};
+        Check([engine read:&s frame:Frame() reason:nil] && s.page==PHFourDraft && s.interactive && s.leader==9000100 &&
+            s.candidates[4].id==9000105 && s.candidates[4].selectable,"draft uses fixed leader, native candidate centres and live timer");
+        Check([engine perform:PHFourPick candidate:4 expected:&s reason:nil] && [engine finishInput:nil],"candidate uses private native down");
+        Put<int32_t>(Menu+60000+81388,800);
+        Check([engine continueInput:Frame() reason:nil] && [engine finishInput:nil],"draft drag origin permits only its paired short release");
+        Put<uint32_t>(Header+0x1b38890+85064+16,9000105);
+        Check([engine read:&s frame:Frame() reason:nil] && !s.candidates[4].selectable,"selected card can never be tapped again");
+        Put<uint8_t>(Menu+60000+80768,0);
+        Check([engine read:&s frame:Frame() reason:nil] && !s.interactive,"retired timer closes selection window");
+        Put<uint16_t>(Menu+60000+81456,0x101);
+        Check([engine read:&s frame:Frame() reason:nil] && s.blocked,"native host overlay blocks draft");
+    }
+    for (unsigned failure=0;failure<4;++failure) {
+        DraftSeed(); auto engine=PHCreateFourEngine(); PHFourState s{};
+        if (failure==0) Put<uint16_t>(Objects+5500,2);
+        if (failure==1) Put<uint8_t>(Header+0x1b38890+0x14c30,1);
+        if (failure==2) Put<uint32_t>(Header+0x1b38890+0x14bf8,778);
+        if (failure==3) Put<uint32_t>(Objects+5524,13);
+        Check(![engine read:&s frame:Frame() reason:nil] && !writes,"native floor list and event origin are required before selecting");
+    }
+    {
+        DraftSeed(); auto engine=PHCreateFourEngine(); PHFourState s{};
+        Put<int32_t>(Header+0x1b38890+85720+16,1);
+        Check([engine read:&s frame:Frame() reason:nil] && !s.interactive,
+            "unsettled candidate waits before ranking any offered card");
+        Put<uint16_t>(Header+0x13ba78e,8); Put<uint8_t>(Menu+60000+80768,0);
+        Put<uint64_t>(Menu+60000+80760,0);
+        Put<uint32_t>(Header+PHOrbMultiClockDenominatorRVA,0);
+        for (unsigned i=0;i<5;++i) Put<uint32_t>(Header+0x1b38890+85720+140u*i+8,0);
+        for (unsigned i=0;i<4;++i) Put<uint32_t>(Header+0x1b38890+85064+16+4u*i,9000101+i);
+        Check([engine read:&s frame:Frame() reason:nil] && s.page==PHFourWaiting && !s.interactive &&
+            PHFourSelected(s)==4 && s.leader==9000100 && !s.candidates[0].id,
+            "waiting reads bound roster without requiring retired candidates or timer conversion");
+    }
+    {
+        double lower=20;
+        Check(DurationText("other=\"x,y\",v4mp=8.6\nnext=1",lower) && lower==9,"native duration syntax lowers conservative deadline");
+        Check(DurationText("v4mp=30",lower) && lower==9,"larger override cannot lengthen lower bound");
+        Check(!DurationText("v4mp=0",lower) && !DurationText("v4mp=nan",lower),"invalid duration never authorizes late input");
+        Seed(); const uintptr_t save=Header+PHSaveRVA;
+        Put<uint16_t>(save+13071400+22,UINT16_MAX);
+        Check(DurationLower(save,lower) && lower==20,"verified absent overrides preserve native default");
+        Put<uint16_t>(save+13071400+22,0); Put<uint32_t>(save+0xc77418,1); Put<uintptr_t>(save+0xc77c28,Objects+6000);
+        Check(!DurationLower(save,lower),"event list cycle is bounded and rejected");
+        unsigned budget=0; PHFourPreference p{};
+        Check(!Preference(save,1,p,budget) && budget==0,"exhausted leader tree budget never underflows");
+    }
+    std::printf("four native failures: %u\n",failures); return failures ? 1 : 0;
+} }

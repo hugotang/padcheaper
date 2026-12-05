@@ -16,6 +16,7 @@ python3 ios/tools/generate_target.py
 python3 ios/tools/generate_battle.py
 python3 ios/tools/generate_orbs.py
 python3 ios/tools/generate_stage.py
+python3 ios/tools/generate_four.py
 python3 ios/tools/generate_editor.py
 python3 ios/tools/generate_leaders.py
 sdk_path="$(xcrun --sdk iphonesimulator --show-sdk-path)"
@@ -36,7 +37,7 @@ raise SystemExit(result.returncode)
 PY
 }
 
-for native in PHBattleNative PHTimer PHMusic PHOrbNative PHOrbSession PHStageNative PHStageSession; do
+for native in PHBattleNative PHTimer PHMusic PHOrbNative PHOrbSession PHStageNative PHStageSession PHFourNative PHFourSession; do
 "$clang_path" -arch "$architecture" -isysroot "$sdk_path" -mios-simulator-version-min=16.0 \
     -std=c++17 -fobjc-arc -fblocks -fexceptions -O2 -Wall -Wextra -Werror \
     -Wno-unused-parameter -Wno-unused-const-variable -Iios/src -Iios/generated \
@@ -55,7 +56,8 @@ done
     ios/src/PHInputModel.c ios/src/PHBattleModel.c ios/src/PHBattlePreset.c ios/src/PHBattleSession.m ios/src/PHBadgeModel.c ios/src/PHBadges.m \
     ios/src/PHTimerModel.c ios/src/PHOrbModel.c ios/src/PHOrbController.m ios/src/PHOrbPlanning.m ios/src/PHOrbRules.m ios/src/PHOrbRuleEditor.m ios/src/PHOrbRecoveryEditor.m ios/src/PHOrbProfiles.m ios/src/PHOrbEight.m ios/src/PHOrbProfileEditor.m ios/src/PHOrbDungeonReport.m \
     "$build_dir/PHOrbNative.o" "$build_dir/PHOrbSession.o" "$build_dir/PHOrbSolver.o" \
-    "$build_dir/PHBattleNative.o" "$build_dir/PHTimer.o" "$build_dir/PHMusic.o" "$build_dir/PHStageNative.o" "$build_dir/PHStageSession.o" -lc++ \
+    "$build_dir/PHBattleNative.o" "$build_dir/PHTimer.o" "$build_dir/PHMusic.o" "$build_dir/PHStageNative.o" "$build_dir/PHStageSession.o" \
+    "$build_dir/PHFourNative.o" "$build_dir/PHFourSession.o" -lc++ \
     -framework Foundation -framework CoreFoundation -framework UIKit -framework CoreGraphics -framework QuartzCore -framework WebKit -framework UniformTypeIdentifiers \
     -o "$app_dir/Frameworks/PADCheaperTest.dylib"
 "$clang_path" -arch "$architecture" -isysroot "$sdk_path" -mios-simulator-version-min=16.0 \

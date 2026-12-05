@@ -39,6 +39,12 @@ static void TeamTurnPlanningTests(void) {
     Check([h[@"healingPreferenceActive"] boolValue] && [h[@"healingTarget"] isEqual:@500] &&
         [h[@"goals"] isEqual:p[@"goals"]] && ![h[@"healingSurvivalAuthorized"] boolValue],
         "numeric healing preference preserves every assembled requirement");
+    PHOrbSnapshot competitive=s; competitive.multiplayer.kind=PHOrbMultiplayerFour;
+    NSDictionary *strictFour=PHOrbPlanWithHealingPreference(base,&competitive,NO);
+    Check([strictFour[@"goalPriorityOrder"] isEqual:@[@"release-hazards",@"all-required-goals",@"avoid-extra-damage",@"combo-and-route"]] &&
+        [strictFour[@"goals"] isEqual:base[@"goals"]] && ![strictFour[@"healingPreferenceActive"] boolValue] &&
+        [strictFour[@"healingEstimateReason"] isEqual:@"four-player-no-solo-healing"],
+        "strict 4P diagnostics do not claim optional member output or solo healing is active");
     e->leaderGoals.count=2; e->leaderGoals.items[0]=(PHOrbGoal){PHOrbGoalMatch,1,1,3};
     e->leaderGoals.items[1]=(PHOrbGoal){PHOrbGoalMatch,2,1,3};
     s.board.unmatchableColors=50; s.unmatchableKnown=true; s.unmatchableTurns=3;

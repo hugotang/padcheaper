@@ -1,0 +1,177 @@
+// Read-only draft metadata. These preferences never grant battle authority.
+bool Text(uintptr_t object, uint32_t offset, std::string &out) {
+    uintptr_t base=0; out.clear();
+    if (offset>0x1000000 || !Range(object,24) || !Read(object+16,base) || !base ||
+        base>UINTPTR_MAX-offset-16384) return false;
+    for (unsigned i=0;i<16384;++i) {
+        char c=0; if (!Read(base+offset+i,c)) return false;
+        if (!c) return true;
+        out.push_back(c);
+    }
+    return false;
+}
+// A lower bound across default, base config and ALL matching event overrides
+// (including inactive events) is never later than the native deadline. This
+// avoids guessing 20 s or invoking native event/parser/allocation routines.
+bool DurationText(const std::string &text, double &lower) {
+    bool quoted=false; size_t start=0;
+    for (size_t i=0;i<=text.size();++i) {
+        if (i<text.size() && text[i]=='"') quoted=!quoted;
+        if (i<text.size() && (quoted || (text[i]!=',' && text[i]!='\n'))) continue;
+        std::string part=text.substr(start,i-start); start=i+1;
+        if (part.compare(0,5,"v4mp=")!=0) continue;
+        std::string value=part.substr(5);
+        if (value.size()>=2 && value.front()=='"' && value.back()=='"') value=value.substr(1,value.size()-2);
+        char *end=nullptr; const double seconds=std::strtod(value.c_str(),&end);
+        if (!end || end==value.c_str() || *end || !std::isfinite(seconds) || seconds<1 || seconds>600) return false;
+        lower=std::min(lower,std::floor(seconds+.5));
+    }
+    return !quoted;
+}
+bool DurationLower(uintptr_t save,double &lower) {
+    lower=20; uint32_t offset=0,count=0; uintptr_t strings=0,events=0; std::string text;
+    if (!Read(save+0x5c8664,offset)) return false;
+    if (offset && (!Read(save+0x5cc1f0,strings) || !Text(strings,offset,text) || !DurationText(text,lower))) return false;
+    if (!Read(save+0xc77418,count) || count>32768 || !Read(save+0xc77c28,events)) return false;
+    uint16_t index=UINT16_MAX;
+    if (!Read(save+13071400+22,index)) return false; // hash(0) = 11
+    std::array<uint16_t,512> seen{};
+    for (unsigned n=0;index!=UINT16_MAX;++n) {
+        if (n>=seen.size() || index>=count || !events || events>UINTPTR_MAX-56u*(index+1u)) return false;
+        for (unsigned j=0;j<n;++j) if (seen[j]==index) return false;
+        seen[n]=index; const uintptr_t row=events+56u*index; uint16_t key=0,type=0;
+        if (!Range(row,56) || !Read(row+32,key) || !Read(row+36,type) || !Read(row+44,offset)) return false;
+        if (!key && type==23 && offset && (!Read(save+0xc77420,strings) || !Text(strings,offset,text) || !DurationText(text,lower))) return false;
+        if (!Read(row+48,index)) return false;
+    }
+    return true;
+}
+uintptr_t Catalog(uintptr_t save,uint32_t id) {
+    uintptr_t table=0; uint32_t count=0,records=0,index=id%100000;
+    if (!id || id>INT32_MAX || id==10000000 || !Read(save+0x5ef170,table) || !Read(save+0x5ef160,count) || !Read(save+0x5ef164,records) ||
+        !count || count>65536 || records<count || records>0x20000 || !table || table>UINTPTR_MAX-840u*records ||
+        (id>=count && id<=100000)) return 0;
+    for (unsigned n=0;n<128;++n) {
+        if (index>=records) return 0;
+        const uintptr_t row=table+840u*index; uint32_t current=0;
+        if (!Range(row,840) || !Read(row,current)) return 0;
+        if (current==id) return row;
+        if (!Read(row+828,index) || !index) return 0;
+    }
+    return 0;
+}
+bool Card(uintptr_t save,PHFourCandidate &card) {
+    const uintptr_t row=Catalog(save,card.id); if (!row) return false;
+    card.colors=0;
+    for (unsigned offset:{12u,204u,216u}) {
+        int8_t color=-1; if (!Read(row+offset,color) || color<-1 || color>4) return false;
+        if (color>=0) card.colors|=1u<<color;
+    }
+    if (!PHReadMemory(row+748,card.awakenings,sizeof(card.awakenings))) return false;
+    for (unsigned value:card.awakenings) if (value>255) return false;
+    card.known=true; return true;
+}
+uintptr_t Parent(uintptr_t save,uint16_t dungeon) {
+    uint32_t count=0,index=0; uintptr_t parent=0;
+    if (!dungeon || !Read(save+13066656,count) || !count || count>16384 ||
+        !Read(save+7182740+4u*(dungeon&511),index)) return 0;
+    for (unsigned n=0;n<128 && index!=UINT32_MAX;++n) {
+        if (index>=count) return 0;
+        uintptr_t row=save+7184788+84u*index; uint16_t id=0;
+        if (!Read(row+30,id)) return 0;
+        if (id==dungeon) { parent=row; break; }
+        if (!Read(row+20,index)) return 0;
+    }
+    return parent;
+}
+bool DraftSource(uintptr_t save,uintptr_t shared,PHFourState &s) {
+    uint16_t savedDungeon=0,floors=0,selectedFloor=0; uint32_t count=0;
+    const uintptr_t parent=Parent(save,s.dungeon);
+    // 0x100348F9C stores the queued event dungeon; 0x10034FBF4 assigns
+    // W+7762 from the native shuffled list. Variant 16 has one round (index 0).
+    if (!parent || !Read(parent+36,floors) || !floors || floors>12 ||
+        !Read(save+0x88ca,savedDungeon) || savedDungeon!=s.dungeon ||
+        !Read(shared+0x14bf4,s.matchSeed) || !Read(shared+0x14bf8,s.matchDungeon) || s.matchDungeon!=s.dungeon ||
+        !Read(shared+0x14c30,s.roundIndex) || s.roundIndex!=0 ||
+        !Read(shared+0x14c40,s.floorList) || !Range(s.floorList,32) ||
+        !Read(s.floorList+24,count) || count!=floors ||
+        !Read(s.floorList+2u*s.roundIndex,selectedFloor) || !selectedFloor || selectedFloor!=s.floor) return false;
+    s.draftSourceKnown=true; return true;
+}
+bool Leader(uintptr_t save,PHFourState &s) {
+    const uintptr_t parent=Parent(save,s.dungeon);
+    uint16_t first=0,floors=0; uintptr_t floor=0;
+    if (!s.floor || !parent || !Read(parent+36,floors) || !floors || floors>128 || !Read(parent+38,first) || unsigned(first)+floors>20480) return false;
+    for (unsigned i=0;i<floors;++i) {
+        uintptr_t row=save+8561044+220u*(first+i); uint16_t id=0;
+        if (!Read(row+18,id)) return false;
+        if (id==s.floor) { floor=row; break; }
+    }
+    uint32_t offset=0; uintptr_t strings=0; std::string text;
+    if (!floor || !Read(floor+124,offset) || !Read(save+0xc761b0,strings) || !Text(strings,offset,text)) return false;
+    for (size_t start=0;start<text.size();) {
+        size_t end=text.find('|',start); if (end==std::string::npos) end=text.size();
+        const std::string part=text.substr(start,end-start); start=end+1;
+        if (part.compare(0,6,"4vslc:")!=0) continue;
+        char *last=nullptr; const unsigned long id=std::strtoul(part.c_str()+6,&last,10);
+        if (s.leader || last==part.c_str()+6 || *last || !id || id>UINT32_MAX) return false;
+        s.leader=uint32_t(id);
+    }
+    s.leaderCard.id=s.leader;
+    return Card(save,s.leaderCard);
+}
+bool Preference(uintptr_t save,uint32_t skill,PHFourPreference &p,unsigned &budget) {
+    uintptr_t table=0; uint32_t count=0;
+    if (!budget) return false;
+    --budget;
+    if (!Read(save+0xc761c8,table) || !Read(save+0xc761bc,count) || !count || count>100000 ||
+        !skill || skill>=count || !table || table>UINTPTR_MAX-52u*count) return false;
+    struct Skill { uint32_t text[3]; uint16_t type,level,cooldown; int16_t delta; int32_t p[8]; } r{};
+    static_assert(sizeof(r)==52,"native skill size");
+    if (!PHReadMemory(table+52u*skill,&r,sizeof(r))) return false;
+    for (int value:r.p) if (value<0) return false;
+    if (r.type==138) {
+        bool known=true;
+        for (int child:r.p) if (child) known=Preference(save,unsigned(child),p,budget) && known;
+        return known;
+    }
+    const unsigned mask=r.p[0]==1023 ? 63 : unsigned(r.p[0]);
+    switch (r.type) {
+        case 66: case 98: case 166: case 169: case 223:
+            if (r.p[0]<1 || r.p[0]>30) return false;
+            p.combo=std::max(p.combo,uint8_t(r.p[0])); return true;
+        case 109: case 182: case 219: case 200:
+            if (!mask || mask>63 || r.p[1]<3 || r.p[1]>42) return false;
+            p.length=std::max(p.length,uint8_t(r.p[1])); return true;
+        case 235:
+            if (!mask || mask>63 || r.p[1]>42 || r.p[2]>42 ||
+                (r.p[1]!=0)==(r.p[2]!=0) || std::max(r.p[1],r.p[2])<3) return false;
+            p.length=std::max(p.length,uint8_t(r.p[1])); p.exact=std::max(p.exact,uint8_t(r.p[2])); return true;
+        case 165: case 170: case 194: case 199:
+            if (!mask || mask>31 || r.p[1]<1 || r.p[1]>__builtin_popcount(mask)) return false;
+            p.colors|=mask; p.colorCount=std::max(p.colorCount,uint8_t(r.p[1])); return true;
+        case 171: case 201: case 206: {
+            unsigned colors=0,groups=0,n=r.type==206 ? 5u : 4u;
+            for (unsigned i=0;i<n;++i) if (r.p[i]) {
+                if (r.p[i]>63 || (r.p[i] & (r.p[i]-1))) return false;
+                colors|=r.p[i]; ++groups;
+            }
+            if (!groups || unsigned(r.p[n])!=groups) return false;
+            // Heart matches need no member attribute provider. The battle
+            // planner still enforces their actual match count and geometry.
+            p.colors|=colors&31;
+            p.colorCount=std::max(p.colorCount,uint8_t(__builtin_popcount(colors&31))); return true;
+        }
+        case 271: case 285: {
+            const unsigned ids[]={27,48,60,78,126,22,23,24,25,26,79,80,81,45,50,73,74,75,76,77,20,82,133,134,135};
+            unsigned n=r.type==271 ? 25 : 7;
+            if (!r.p[0] || unsigned(r.p[0])>>n) return false;
+            for (unsigned i=0;i<n;++i) if (unsigned(r.p[0])&(1u<<i)) {
+                if (p.awakeningCount>=32) return false;
+                p.awakenings[p.awakeningCount++]=r.type==271 ? ids[i] : i<5 ? 149+i : i==5 ? 44 : 59;
+            }
+            return true;
+        }
+        default: return false; // Explicitly diagnostic-only partial preferences.
+    }
+}

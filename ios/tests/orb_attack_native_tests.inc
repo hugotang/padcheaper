@@ -80,4 +80,32 @@ static void AttackNativeTests() {
             "duplicate native ramp storage never combines a constant sibling with a scaling sibling");
     }
     Check(!writes && !canUseCalls && !readinessCalls && !skillStartCalls,"attack evidence never invokes native getters or actions");
+    for (unsigned fault=0;fault<6;++fault) {
+        AttackNativeFixture(); engine=[FixtureSkillEngine new];
+        SetSkillRecord(900,169,{6,2000,25});
+        for (unsigned slot=0;slot<6;++slot) {
+            const uintptr_t address=Impl+PHBattleMemberOffset+slot*PHBattleMemberStride;
+            Put<uint8_t>(address+1286,0);
+        }
+        const uintptr_t provider=Impl+PHBattleMemberOffset+PHBattleMemberStride;
+        const uintptr_t row=Load<uintptr_t>(reinterpret_cast<uint8_t *>(provider+PHBattleCardParamOffset));
+        Put<uint8_t>(provider+1286,2);
+        Put<uint16_t>(row+748,22); Put<uint16_t>(row+750,116);
+        Put<uint8_t>(row+12,4); Put<int8_t>(row+204,-1); Put<int8_t>(row+216,-1);
+        if (fault==1) Protected(provider+PHOrbSkillBindOffset,1,0x6a875a8b);
+        if (fault==2) Put<uint16_t>(Impl+PHBattleAwakeningStateOffset,3);
+        if (fault==3) Put<uint8_t>(Impl+PHOrbObservationAwakeningGrantsOffset+4,116);
+        if (fault==4) Protected(provider+PHOrbObservationAddedAwakeningsOffset,116,0x6a875a8b);
+        if (fault==5) {
+            const uintptr_t profile=Header+0x1900100;
+            Put<uintptr_t>(provider+PHOrbObservationProfileOffset,profile);
+            Put<uint32_t>(profile+16,116); Put<uint16_t>(provider+1296,120);
+        }
+        state=CaptureAssist(engine);
+        if (fault==3) Check(!state.assistRecovery.attackRoster.known,
+            "unsupported dynamic row grants disable the baseline rather than estimating their count");
+        else Check(state.assistRecovery.attackRoster.known &&
+            std::abs(state.assistRecovery.attackRoster.rowBonus[0]-(fault==1 || fault==2 ? 0 : fault>=4 ? 2.7 : 1.8))<1e-8,
+            "row equivalents count once across the effective team, including a non-fire provider, with binds respected");
+    }
 }

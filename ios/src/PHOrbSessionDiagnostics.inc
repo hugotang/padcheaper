@@ -75,6 +75,7 @@
     for (unsigned c=0;c<5;++c) { [fours addObject:@(_solveOptions.attack.four[c])]; [columns addObject:@(_solveOptions.attack.column[c])]; }
     trace[@"attackPreference"]=@{@"fourWeights":fours,@"columnWeights":columns,@"minimal":@(_solveOptions.attack.minimal),
         @"baselineKnown":@(roster.known),@"members":members,@"leaderScaling":scales,
+        @"teamRowBonus":@[@(roster.rowBonus[0]),@(roster.rowBonus[1]),@(roster.rowBonus[2]),@(roster.rowBonus[3]),@(roster.rowBonus[4])],
         @"baselineSignature":@(_solveOptions.attack.roster.signature),@"comboAdjustment":@(_solveOptions.attack.comboAdjustment),
         @"baselineScope":@"first-wave-member-atk-awakenings-supported-leader-scaling-no-final-damage",
         @"nativeFourPlayerScoreKnown":@NO,@"damageEstimated":@NO};
@@ -90,7 +91,7 @@
     trace[@"colorRecoveryEligibilityReason"] = @(PHOrbColorRecoveryEligibilityReason(_preview.board,colorOptions));
     trace[@"colorRecoveryConfiguredPasses"] = @(colorOptions.recoveryPasses);
     trace[@"baseGoals"] = _goalPlan[@"enemyCounterBaseGoals"] ?: _goalPlan[@"assistRecoveryBaseGoals"] ?: trace[@"goals"];
-    trace[@"totalCombo"] = @{ @"target":_goalPlan[@"totalComboTarget"] ?: @(_fixedOnceActive ||
+    trace[@"totalCombo"] = @{ @"target":_goalPlan[@"totalComboTarget"] ?: @(_fixedOnceActive || _fourPuzzle ||
         [_goalPlan[@"teamTurnTier"] isEqual:@"shield"] || [_goalPlan[@"teamTurnTier"] isEqual:@"leader-attack"] ||
         [_goalPlan[@"teamTurnTier"] isEqual:@"unshielded-attack"] ? 0 : _minimumTotalCombo),
         @"minimumActual":_goalPlan[@"totalComboRequired"] ?: @0, @"debit":_goalPlan[@"totalComboDebit"] ?: @0,
@@ -201,6 +202,9 @@
             @"evaluationBreakdownKnown":_searchTrace[@"evaluationBreakdownKnown"] ?: @NO,
             @"searchPasses":@(_route.searchPasses), @"backtracks":@(_route.backtracks), @"exploredDepth":@(_route.exploredDepth),
             @"squareRecoveryPasses":@(_route.squareRecoveryPasses),
+            @"attackAlternativePasses":@(_route.attackAlternativePasses),
+            @"attackAlternativeCandidates":@(_route.attackAlternativeCandidates),
+            @"attackAlternativeImprovements":@(_route.attackAlternativeImprovements),
             @"sixFourRepairPasses":@(_route.sixFourRepairPasses),
             @"sixFourRepairCandidates":@(_route.sixFourRepairCandidates),
             @"sixFourGuidePasses":@(_route.sixFourGuidePasses),
@@ -323,7 +327,7 @@
         @"leaderRead":LeaderReadTrace(_live),
         @"busy":@(busy), @"inputFault":@(_inputFault), @"openingInFlight":@(_openingInFlight),
         @"sessionPhase":SessionPhaseText(_phase), @"nativePhase":@(_live.phase), @"generation":@(_generation),
-        @"completed":@(_completed), @"readReason":_liveReadReason,
+        @"completed":@(_completed), @"readReason":_liveReadReason, @"fourPlayerBoard":@(_fourPuzzle),
         @"uptimeMS":@(uint64_t(uptime * 1000)),
         @"readAgeMS":@(_lastReadUptime > 0 ? std::max(0.0, uptime - _lastReadUptime) * 1000 : -1),
         @"multiplayer":MultiplayerTrace(_live)};
@@ -495,6 +499,9 @@
         @"evaluationBreakdownKnown":@(_route.count && [_searchTrace[@"evaluationBreakdownKnown"] boolValue]),
         @"searchPasses":@(_route.searchPasses), @"backtracks":@(_route.backtracks), @"exploredDepth":@(_route.exploredDepth),
         @"squareRecoveryPasses":@(_route.squareRecoveryPasses),
+        @"attackAlternativePasses":@(_route.attackAlternativePasses),
+        @"attackAlternativeCandidates":@(_route.attackAlternativeCandidates),
+        @"attackAlternativeImprovements":@(_route.attackAlternativeImprovements),
         @"sixFourRepairPasses":@(_route.sixFourRepairPasses),
         @"sixFourRepairCandidates":@(_route.sixFourRepairCandidates),
         @"sixFourGuidePasses":@(_route.sixFourGuidePasses),

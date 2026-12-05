@@ -1,4 +1,5 @@
 #import "PHOrbSession.h"
+#include "PHFourPolicy.h"
 #import "PHOrbPlanning.h"
 #import "PHOrbRules.h"
 #import "PHOrbProfiles.h"
@@ -299,6 +300,9 @@ NSMutableDictionary *SearchAttemptTrace(const PHOrbSolveOptions &options, PHOrbS
         @"diagonal":@(options.diagonal),
         @"searchPasses":@(route.searchPasses), @"backtracks":@(route.backtracks),
         @"squareRecoveryPasses":@(route.squareRecoveryPasses),
+        @"attackAlternativePasses":@(route.attackAlternativePasses),
+        @"attackAlternativeCandidates":@(route.attackAlternativeCandidates),
+        @"attackAlternativeImprovements":@(route.attackAlternativeImprovements),
         @"sixFourRepairPasses":@(route.sixFourRepairPasses),
         @"sixFourRepairCandidates":@(route.sixFourRepairCandidates),
         @"sixFourGuidePasses":@(route.sixFourGuidePasses),
@@ -547,7 +551,7 @@ struct EightPreparationState {
     double _now, _lastRead, _requestedAt, _stableAt, _previewAt, _startedAt, _stepAt, _sentAt, _frameAt, _executionElapsed;
     double _skillWindowWaitAt;
     bool _hasLive, _hasStable, _readQueued, _staged, _releaseStaged, _releaseComplete;
-    bool _inputFault, _awaitingStart, _startSent, _monitoring, _readinessMonitoring, _oneShot, _oneShotBound, _smartOnceActive;
+    bool _inputFault, _awaitingStart, _startSent, _monitoring, _readinessMonitoring, _oneShot, _oneShotBound, _smartOnceActive, _fourPuzzle;
     PHOrbSnapshot _oneShotOrigin;
     PHOrbAutoRunState _auto;
     PHOrbSnapshot _skillBefore;
@@ -807,7 +811,7 @@ struct EightPreparationState {
         if (![plan[@"available"] boolValue]) { [self queueStop:plan[@"message"]]; return; }
     }
     [self queueRead];
-    _oneShot = _oneShotBound = true; _oneShotOrigin = current; _fixedOnceActive = follows; _smartOnceActive = smart;
+    _oneShot = _oneShotBound = true; _oneShotOrigin = current; _fixedOnceActive = follows; _smartOnceActive = smart; _fourPuzzle=false;
     [_engine armMultiplayerOnce:multiplayer];
     _message = multiplayer ? [NSString stringWithFormat:@"%@：只執行本機這一盤，求路完成後轉一次", MultiplayerModeName(current.multiplayer.kind)] :
         follows ? [NSString stringWithFormat:@"跟隨模板：B%lu · %@，只轉這一盤",(unsigned long)_fixedWave+1,_fixedStage[@"id"]] :
@@ -946,7 +950,7 @@ struct EightPreparationState {
     _solveOptions = options;
     _traceOrigin = _preview;
     _searchTrace = @{@"schema":@2, @"generation":@(_generation), @"status":@"planning", @"solverStarted":@NO,
-        @"goalMode":_goalMode, @"leadersValid":@(_preview.leadersValid),
+        @"goalMode":_fourPuzzle ? @"four-player-team" : _goalMode, @"leadersValid":@(_preview.leadersValid),
         @"leaderNumbers":@[@(_preview.leaderNumbers[0]), @(_preview.leaderNumbers[1])],
         @"leaderContext":LeaderTrace(_preview),
         @"scope":_auto.active() ? @"continuous" : _oneShot ? @"once" : @"preview",
@@ -969,7 +973,8 @@ struct EightPreparationState {
         @"allowPoisonWithHeartFour":@(options.allowPoisonWithHeartFour), @"diagonal":@(options.diagonal),
         @"ignoreComboAbsorb":@(_ignoreComboAbsorb)};
     _skillWindowWaitAt = 0;
-    _goalPlan = [_goalMode isEqual:@"leaders"] ? PHOrbPlanForLeaders(&_preview) :
+    _goalPlan = _fourPuzzle ? @{@"available":@YES,@"goals":@[],@"message":@"4P 本機固定隊長",@"warning":@"",@"leaders":@[]} :
+        [_goalMode isEqual:@"leaders"] ? PHOrbPlanForLeaders(&_preview) :
         @{@"available":@YES, @"goals":[_goalMode isEqual:@"manual"] ? _manualGoals : @[],
           @"message":PHOrbGoalsDescription([_goalMode isEqual:@"manual"] ? _manualGoals : @[]), @"warning":@"", @"leaders":@[]};
     // Capture before temporary base-goal selection so HP recovery and enemy
@@ -1088,7 +1093,8 @@ struct EightPreparationState {
         [_goalPlan[@"teamTurnTier"] isEqual:@"unshielded-attack"];
     // A saved total-Combo target belongs to the offensive recipe. A shield
     // with a Combo trigger and the current enemy counter keep their own minima.
-    const NSUInteger totalCombo = MAX(leaderMinimum ? NSUInteger(0) : _minimumTotalCombo, [_goalPlan[@"teamTurnLeaderMinimumCombo"] unsignedIntegerValue]);
+    const NSUInteger totalCombo = MAX((leaderMinimum || _fourPuzzle) ? NSUInteger(0) : _minimumTotalCombo,
+        [_goalPlan[@"teamTurnLeaderMinimumCombo"] unsignedIntegerValue]);
     if ((_auto.active() || _fixedOnceActive) && !_auto.eight() && (!fixedBoard || [self fixedAttackBoard])) {
         const bool ignore = _ignoreComboAbsorb && !fixedBoard &&
             !_activeProfile[@"activity"] && _preview.multiplayer.kind == PHOrbMultiplayerNone &&
@@ -1167,7 +1173,7 @@ struct EightPreparationState {
     // A blocked recipe still needs its leader evidence to try the attack-only route.
     else if (!_smartOnceActive && !assistForBoard && ![_goalPlan[@"teamTurnActive"] boolValue] &&
         ![_goalPlan[@"teamTurnLeaderRequired"] boolValue]) _preview.assistRecovery={};
-    if ([_goalMode isEqual:@"manual"] && _preview.automation.valid &&
+    if (!_fourPuzzle && [_goalMode isEqual:@"manual"] && _preview.automation.valid &&
         (_preview.automation.members[0].temporaryTurns || _preview.automation.members[5].temporaryTurns)) {
         NSMutableDictionary *plan = [_goalPlan mutableCopy];
         NSString *warning = @"隊長／助人正在暫時變身；保留指定盤面目標，這些目標不代表目前隊長的倍率或減傷已發動。";
@@ -1280,7 +1286,7 @@ struct EightPreparationState {
     const PHOrbBoard board = _preview.board;
     const bool solo = PHBattleIsSinglePlayer(_preview.identity.entryMode, _preview.identity.multiplayer) &&
         !_auto.eight() && !_preview.multiplayerDisabled;
-    const bool panelOnce = _oneShot && !fixedBoard && [_goalMode isEqual:@"manual"];
+    const bool panelOnce = _oneShot && !_fourPuzzle && !fixedBoard && [_goalMode isEqual:@"manual"];
     NSArray<NSDictionary *> *const assistCandidates = _goalPlan[@"assistRecoveryCandidates"] ?: @[];
     const bool multiNeedsRecovery = solo && (_auto.active() || _fixedOnceActive) && assistForBoard && _preview.assistRecovery.turns;
     // This exact first-wave geometry cannot fit within the existing exchange
@@ -1835,6 +1841,9 @@ struct EightPreparationState {
             trace[@"searchPasses"] = @(route.searchPasses); trace[@"backtracks"] = @(route.backtracks);
             trace[@"beamSelection"] = BeamSelectionTrace(route.beamSelection);
             trace[@"squareRecoveryPasses"] = @(route.squareRecoveryPasses);
+            trace[@"attackAlternativePasses"] = @(route.attackAlternativePasses);
+            trace[@"attackAlternativeCandidates"] = @(route.attackAlternativeCandidates);
+            trace[@"attackAlternativeImprovements"] = @(route.attackAlternativeImprovements);
             trace[@"sixFourRepairPasses"] = @(route.sixFourRepairPasses);
             trace[@"sixFourRepairCandidates"] = @(route.sixFourRepairCandidates);
             trace[@"sixFourGuidePasses"] = @(route.sixFourGuidePasses);
@@ -2309,9 +2318,10 @@ struct EightPreparationState {
     if (readinessOnly) return;
     if (_oneShot) {
         const bool multiplayer = _oneShotOrigin.multiplayer.kind != PHOrbMultiplayerNone;
+        const bool fourReleased=_fourPuzzle && _releaseStaged && PHFourReleased(_oneShotOrigin,current);
         if (!read || !current.valid || !current.present || current.multiplayerDisabled || !_oneShotBound ||
-            !PHBattleSameIdentity(&_oneShotOrigin.identity, &current.identity) || current.wave != _oneShotOrigin.wave ||
-            !PHOrbSameMultiplayerTurn(&_oneShotOrigin.multiplayer, &current.multiplayer)) {
+            (!fourReleased && (!PHBattleSameIdentity(&_oneShotOrigin.identity, &current.identity) || current.wave != _oneShotOrigin.wave ||
+            !PHOrbSameMultiplayerTurn(&_oneShotOrigin.multiplayer, &current.multiplayer)))) {
             [self queueStop:!read ? (reason ?: @"讀盤失敗，已取消轉一次") :
                 @"場景、本機席位或回合已改變，已取消轉一次"];
         } else if (multiplayer && !active &&
@@ -2341,7 +2351,8 @@ struct EightPreparationState {
     if (active && _staged) {
         if (!read || !current.valid || current.multiplayerDisabled ||
             (!PHOrbSameTurn(&_expected, &current) && !(_auto.eight() && _releaseStaged && !current.dragged &&
-                PHOrbSameEightMatch(&_auto.origin,&current)))) {
+                PHOrbSameEightMatch(&_auto.origin,&current)) &&
+                !(_fourPuzzle && _releaseStaged && PHFourReleased(_expected,current)))) {
             if (_phase != PHOrbSessionPhase::Releasing || _releaseComplete)
                 [self queueStop:@"原生執行後場景已改變，已停止"];
             _ownedOrb = 0; _phase = PHOrbSessionPhase::Stopped; _recordingExecution = false; return;
@@ -2362,7 +2373,7 @@ struct EightPreparationState {
                 [self openSpinnerCell:-1];
                 _phase = _releaseComplete ? PHOrbSessionPhase::Complete : PHOrbSessionPhase::Stopped;
                 if (_releaseComplete) {
-                    _oneShot = _oneShotBound = _fixedOnceActive = _smartOnceActive = false;
+                    _oneShot = _oneShotBound = _fixedOnceActive = _smartOnceActive = _fourPuzzle = false;
                     ++_completed; _message = current.multiplayer.kind != PHOrbMultiplayerNone ?
                         @"本次路徑已執行並放開；下一盤可操作時可再按轉一次" :
                         @"本次路徑已執行並放開；下一回合請重新讀盤";

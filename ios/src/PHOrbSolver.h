@@ -199,6 +199,12 @@ bool PHOrbEvaluateRoute(const PHOrbBoard &board, const PHOrbRoute &route, const 
 // replays its suffix. Tape/spinners remain closed, steps stay bounded, and all
 // original phase/release conditions still apply. No thorn/special-orb recovery
 // or fishing enters this repair. A missed search remains GoalsUnmet.
+// With a validated member baseline, an already complete ordinary route may
+// spend the remaining original budget on at most four attack directions.
+// Exact/minimum groups may refine to useful shapes; Combo/color triggers also
+// participate. Temporary goals guide exploration only. Canonical original
+// goals, hazards, healing and full-board output always decide the winner.
+// Fishing, latent recovery and activity contracts keep their existing policy.
 constexpr unsigned PHOrbMaxSearchMilliseconds = 2500, PHOrbSoloRetryMilliseconds = 2000;
 PHOrbSolveStatus PHOrbSolve(const PHOrbBoard &board, PHOrbSolveOptions options,
                            const std::atomic_bool &cancel, PHOrbRoute &route) noexcept;

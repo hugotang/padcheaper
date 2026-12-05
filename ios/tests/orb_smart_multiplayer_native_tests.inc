@@ -9,6 +9,56 @@ static void SmartMultiplayerNativeFixture(unsigned players, bool continuation=fa
     SetSkillRecord(900,169,{8,2000,25});
 }
 static void SmartMultiplayerNativeTests() {
+    // Recorded fixed Dain composite, with deliberately synthetic record IDs.
+    for (unsigned mask:{1023u,63u,64u,95u}) {
+        SmartMultiplayerNativeFixture(4);
+        SetSkillRecord(900,138,{901,902});
+        SetSkillRecord(901,235,{int32_t(mask),0,5,250});
+        SetSkillRecord(902,170,{31,3,100,25});
+        const uintptr_t dark=Impl+PHBattleMemberOffset+PHBattleMemberStride;
+        Put<uint8_t>(Load<uintptr_t>(reinterpret_cast<uint8_t *>(dark+PHBattleCardParamOffset))+12,4);
+        auto engine=[FixtureSkillEngine new]; PHOrbSnapshot state{};
+        Check([engine readSmartOnce:&state frame:Frame() reason:nil],"fixed any-orb leader captures the local 4P source");
+        [engine armMultiplayerOnce:YES];
+        Check([engine readAssistRecovery:&state frame:Frame() reason:nil] && state.assistRecovery.leaderSignature,
+            "fixed composite retains independent readable leader evidence");
+        const auto &e=state.assistRecovery;
+        if (mask==1023 || mask==63) Check(e.leaderGoalsKnown && e.leaderGoals.count==2 &&
+            e.leaderGoals.items[0].kind==PHOrbGoalExact && e.leaderGoals.items[0].colors==63 &&
+            e.leaderGoals.items[0].length==5 && e.leaderGoals.items[1].kind==PHOrbGoalColors &&
+            e.leaderGoals.items[1].count==3 && e.leaderGoals.items[1].colors==31,
+            "fixed any-orb exact five and three attacking colors both survive native parsing");
+        else Check(!e.leaderGoalsKnown,"hazard-only and mixed unknown masks are never truncated into safe basic colors");
+    }
+    for (bool fixed:{false,true}) {
+        if (fixed) SmartMultiplayerNativeFixture(4); else AttackNativeFixture();
+        SetSkillRecord(900,138,{901,902});
+        SetSkillRecord(901,fixed ? 170 : 235,fixed ? std::initializer_list<int32_t>{1023,3,100,25} :
+            std::initializer_list<int32_t>{1023,0,5,250});
+        SetSkillRecord(902,169,{6,2000,25});
+        auto engine=[FixtureSkillEngine new]; PHOrbSnapshot state{};
+        if (fixed) {
+            Check([engine readSmartOnce:&state frame:Frame() reason:nil],"fixed invalid attack-color mask captures local source");
+            [engine armMultiplayerOnce:YES];
+            Check([engine readAssistRecovery:&state frame:Frame() reason:nil],"fixed invalid attack-color clause retains sibling Combo evidence");
+        } else state=CaptureAssist(engine);
+        Check(state.assistRecovery.leaderSignature && !state.assistRecovery.leaderGoalsKnown,
+            "any-orb normalization does not expand ordinary leaders or attack-color-count clauses");
+    }
+    SmartMultiplayerNativeFixture(4);
+    for (unsigned slot=0;slot<6;++slot) {
+        const uintptr_t member=Impl+PHBattleMemberOffset+slot*PHBattleMemberStride;
+        const uintptr_t row=Load<uintptr_t>(reinterpret_cast<uint8_t *>(member+PHBattleCardParamOffset));
+        Put<uint8_t>(member+1286,1); Put<uint16_t>(row+748,116);
+    }
+    {
+        auto engine=[FixtureSkillEngine new]; PHOrbSnapshot state{};
+        Check([engine readSmartOnce:&state frame:Frame() reason:nil],"4P row fixture captures the local team");
+        [engine armMultiplayerOnce:YES];
+        Check([engine readAssistRecovery:&state frame:Frame() reason:nil] && state.assistRecovery.attackRoster.known &&
+            std::abs(state.assistRecovery.attackRoster.rowBonus[0]-3.0)<1e-8,
+            "mode11 uses 0.6 per effective row awakening and excludes the extra active-skill slot");
+    }
     for (unsigned mode=0;mode<3;++mode) {
         const unsigned players=mode==1 ? 4 : 3;
         SmartMultiplayerNativeFixture(players,mode==2);

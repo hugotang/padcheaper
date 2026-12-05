@@ -5,6 +5,35 @@
 }
 - (BOOL)stageAutomatic { return _auto.active() && !_auto.eight(); }
 - (BOOL)stageInputFault { return _inputFault; }
+- (BOOL)readFourBattle:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
+    return state && frame.ready && [self readSmartOnceState:state frame:frame reason:reason];
+}
+- (BOOL)fourRosterMatches:(const PHFourState *)draft battle:(const PHOrbSnapshot *)state {
+    if (!draft || !state || !PHOrbCanPreview(state) || !state->automation.valid ||
+        !PHOrbLeaderContextReady(state) || state->multiplayer.kind!=PHOrbMultiplayerFour ||
+        state->multiplayer.localSeat!=draft->seat || state->leaderContext.catalogIDs[0]!=draft->leader) return NO;
+    for (unsigned i=0;i<4;++i) if (!draft->selected[i] ||
+        !state->automation.members[i+1].active || state->automation.members[i+1].nativeCatalogIDs[0]!=draft->selected[i]) return NO;
+    return YES;
+}
+- (BOOL)startFourBoard:(const PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
+    if (!state || [self stageBusy] || !frame.ready || !frame.enabled) return NO;
+    PHOrbSnapshot live{};
+    if (![self readSmartOnceState:&live frame:frame reason:reason] || live.multiplayer.kind!=PHOrbMultiplayerFour ||
+        !PHOrbCanPreview(&live) || !PHOrbSameTurn(state,&live) || !PHOrbSameAutomation(state,&live) ||
+        !PHOrbSamePlanBoard(&state->board,&live.board) || !PHOrbSameLeaders(state,&live) ||
+        live.identity.header!=frame.header || live.identity.player!=frame.player || live.identity.epoch!=frame.epoch ||
+        !live.automation.valid || !live.automation.statusKnown || live.automation.busy || live.moves || live.dragged ||
+        TimeAvailable(live)<=ArmDelay+TimeMargin+StepDuration(live)) return NO;
+    _frame=frame; _now=NSProcessInfo.processInfo.systemUptime;
+    _hasLive=true; _live=live; _liveReadReason=@""; _lastReadUptime=_now;
+    [self queueRead];
+    _requiredWaitRules=0; _stageAvoidColors=0; _stageSkillsOnly=_stageLightQuick=false;
+    _oneShot=_oneShotBound=_smartOnceActive=_fourPuzzle=true; _fixedOnceActive=false; _oneShotOrigin=live;
+    [_engine armMultiplayerOnce:YES];
+    _message=@"4P 本場：本機固定隊長與所選隊員求路";
+    return YES;
+}
 - (NSString *)stageStopReasonForEntry:(const PHBattleIdentity *)entry {
     return _stageStopReason && entry && PHBattleSameIdentity(&_stageStopIdentity,entry) ? _stageStopReason : nil;
 }
@@ -159,7 +188,7 @@
     [_engine armMultiplayerOnce:NO];
     [_engine armEightPlayerAuto:nullptr];
     [self openSpinnerCell:-1]; // A release is not a down step, so it still works.
-    _auto.stop(); _oneShot = _oneShotBound = _fixedOnceActive = _smartOnceActive = false;
+    _auto.stop(); _oneShot = _oneShotBound = _fixedOnceActive = _smartOnceActive = _fourPuzzle = false;
     _skillWindowWaitAt = 0;
     _readQueued = false; _hasStable = false;
     _message = reason ?: @"已停止";

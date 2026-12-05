@@ -13,6 +13,7 @@ struct AssistLeaderReader {
     unsigned scaleKinds=0;
     bool scalesKnown=true;
     bool scalingSupported=false;
+    bool fixedAnyMatchColors=false;
     bool attackClausesKnown = true, hasAttackMultiplier = false;
     unsigned shieldMinimumCombo = 0;
     uint64_t signature = UINT64_C(14695981039346656037);
@@ -202,6 +203,10 @@ struct AssistLeaderReader {
     }
     bool clause(const SkillDiagnosticRecord &r) {
         const auto &p = r.params;
+        // Fixed leaders use the native ten-orb wildcard. The same sufficient
+        // six-colour subset as the catalog avoids planning poison/bomb clears.
+        // Never truncate an unknown mask, or an attack-colour-count clause.
+        const unsigned matchColors = fixedAnyMatchColors && p[0] == 1023 ? 63u : unsigned(p[0]);
         auto tail = [&](unsigned start) {
             for (unsigned i = start; i < 8; ++i) if (p[i]) return false;
             return true;
@@ -241,9 +246,9 @@ struct AssistLeaderReader {
                 return true;
             }
             case 109: case 219: case 200:
-                return tail(3) && add(PHOrbGoalMatch,p[0],1,p[1]);
+                return tail(3) && add(PHOrbGoalMatch,matchColors,1,p[1]);
             case 182:
-                return tail(4) && p[3] <= 100 && add(PHOrbGoalMatch,p[0],1,p[1]);
+                return tail(4) && p[3] <= 100 && add(PHOrbGoalMatch,matchColors,1,p[1]);
             case 192:
                 if (!tail(4) || !p[0] || p[0] > 63) return false;
                 for (unsigned c = 0; c < 6; ++c)
@@ -274,13 +279,13 @@ struct AssistLeaderReader {
                 }
                 return true;
             }
-            case 193: return tail(4) && p[3] <= 100 && add(PHOrbGoalL,p[0]);
-            case 220: case 221: return tail(2) && add(PHOrbGoalL,p[0]);
+            case 193: return tail(4) && p[3] <= 100 && add(PHOrbGoalL,matchColors);
+            case 220: case 221: return tail(2) && add(PHOrbGoalL,matchColors);
             case 151: return tail(3) && p[2] <= 100 && add(PHOrbGoalCross,32);
             case 209: return tail(1) && add(PHOrbGoalCross,32);
             case 235:
                 if (p[4] > 100 || (p[1] != 0) == (p[2] != 0)) return false;
-                return p[1] ? add(PHOrbGoalMatch,p[0],1,p[1]) : add(PHOrbGoalExact,p[0],1,p[2]);
+                return p[1] ? add(PHOrbGoalMatch,matchColors,1,p[1]) : add(PHOrbGoalExact,matchColors,1,p[2]);
             case 271: case 285: {
                 static const unsigned ids[] = {27,48,60,78,126,22,23,24,25,26,79,80,81,45,50,73,74,75,76,77,20,82,133,134,135};
                 const unsigned count = r.type == 271 ? 25 : 7;
@@ -310,6 +315,7 @@ bool CollectAssistLeaderGoals(const PHOrbSnapshot &state, uint32_t key1, uint32_
     for (auto &colors : structural.rainbowOwnerColors) colors = 31;
     AssistLeaderReader scan{tables,structural,state.automation.skillUses};
     scan.scalingSupported=attackCodeKnown;
+    scan.fixedAnyMatchColors=state.multiplayer.kind==PHOrbMultiplayerFour && PHOrbLeaderContextReady(&state);
     uint32_t skills[2]{}, ids[2]{}; uintptr_t parameters[2]{};
     unsigned index = 0;
     for (unsigned slot : {0u,5u}) {
@@ -332,6 +338,7 @@ bool CollectAssistLeaderGoals(const PHOrbSnapshot &state, uint32_t key1, uint32_
     if (!CollectComboBonus(state,key1,key2,providers,scan.requiredProviders,profiles,profilesKnown)) return false;
     AssistLeaderReader reader{tables,providers,state.automation.skillUses};
     reader.scalingSupported=scan.scalingSupported;
+    reader.fixedAnyMatchColors=scan.fixedAnyMatchColors;
     for (unsigned i=0;i<index;++i) {
         reader.scaleKinds=0;
         if (!reader.skill(skills[i])) return false;

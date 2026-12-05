@@ -1,4 +1,5 @@
-// Read-only JP23.6.1 baseline. See attack-planning-20261204.json for native
+// Read-only JP23.6.1 baseline. See attack-planning-20261204.json and
+// attack-shapes-20261205.json for native
 // consumers; no previous-removal +924/+928/+932 caches or native getters.
 #include "PHOrbAttackGuards.h"
 #include "PHOrbAttackScore.h"
@@ -25,6 +26,7 @@ bool CollectAttackRoster(const PHOrbSnapshot &state, uint32_t key1, uint32_t key
     if (!out.attackAwakeningsKnown ||
         (state.board.minErase && state.board.minErase!=3) || state.board.minMatch>3) return false;
     PHOrbAttackRoster result{};
+    unsigned rowCounts[5]{};
     const bool four=state.multiplayer.kind==PHOrbMultiplayerFour;
     uint64_t signature=UINT64_C(14695981039346656037);
     auto mix=[&](uint64_t value) { for (unsigned i=0;i<8;++i) { signature^=uint8_t(value>>(8*i)); signature*=UINT64_C(1099511628211); } };
@@ -70,7 +72,12 @@ bool CollectAttackRoster(const PHOrbSnapshot &state, uint32_t key1, uint32_t key
         m.combo10=power(5,equivalent(61,111)); m.combo15=power(100,counts[144]); m.link12=power(12,counts[82]);
         const double rainbow[]{3.5,4.5,5};
         for (unsigned i=0;i<3;++i) { m.rainbow[i]=power(rainbow[i],equivalent(79+i,112+i)); m.paired[i]=power(50,counts[133+i]); }
-        for (unsigned c=0;c<5;++c) m.column[c]=power(7,counts[149+c]);
+        for (unsigned c=0;c<5;++c) {
+            m.column[c]=power(7,counts[149+c]);
+            // Native 0x10000A004/0x100481C78: each 116..120 is ONE
+            // equivalent 22..26, including base/equip and super/sync sources.
+            rowCounts[c]+=unsigned(counts[22+c])+counts[116+c];
+        }
         mix(slot); mix(member.number); mix(attack); mix(protectedStats);
         for (unsigned c=0;c<3;++c) { mix(raw[c]); mix(uint32_t(attrs[c])); }
         for (uint8_t value:overrides) mix(value);
@@ -78,6 +85,7 @@ bool CollectAttackRoster(const PHOrbSnapshot &state, uint32_t key1, uint32_t key
         for (unsigned c=0;c<5;++c) if (m.attribute[c]>0) result.colors|=uint8_t(1u<<c);
     }
     if (!result.colors) return false;
+    for (unsigned c=0;c<5;++c) result.rowBonus[c]=rowCounts[c]*(four ? .6 : .9);
     result.scaleCount=out.leaderAttackScaleCount;
     std::memcpy(result.scales,out.leaderAttackScales,sizeof(result.scales));
     mix(out.leaderSignature); mix(four);

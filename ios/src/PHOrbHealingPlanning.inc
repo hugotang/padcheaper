@@ -9,8 +9,12 @@ NSDictionary *PHOrbPlanWithHealingPreference(NSDictionary *plan, const PHOrbSnap
     result[@"healingSurvivalAuthorized"]=@NO;
     result[@"healingEstimateScope"]=@"first-wave-baseline-no-bonus-combo-or-enhancement-or-badge-no-skyfall";
     if (state && state->multiplayer.kind==PHOrbMultiplayerFour) {
-        result[@"goalPriorityOrder"]=@[@"release-hazards",@"all-required-goals",@"avoid-extra-damage",@"member-attack-baseline",@"combo-and-route"];
-        result[@"healingEstimateReason"]=@"four-player-offense";
+        // Strict once never captures/ranks the member roster. Smart output
+        // remains optional: later Combo/board validation can disable it.
+        result[@"goalPriorityOrder"]=[plan[@"teamTurnActive"] boolValue] ?
+            @[@"release-hazards",@"all-required-goals",@"avoid-extra-damage",@"optional-attack-quality",@"combo-and-route"] :
+            @[@"release-hazards",@"all-required-goals",@"avoid-extra-damage",@"combo-and-route"];
+        result[@"healingEstimateReason"]=@"four-player-no-solo-healing";
         return result;
     }
     if (!enabled || ![plan[@"available"] boolValue] || !state || !state->automation.valid ||

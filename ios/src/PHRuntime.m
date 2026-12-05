@@ -59,6 +59,7 @@ static PHTimer *PHTimerTracker;
 static PHMusic *PHMusicTracker;
 static PHOrbSession *PHOrbTracker;
 static PHStageSession *PHStageTracker;
+static PHFourSession *PHFourTracker;
 static NSString *PHOrbQualityNotice;
 static NSString *PHOrbThornNotice;
 static NSString *PHOrbPoisonNotice;
@@ -224,6 +225,8 @@ static void PHConfigureStage(void) {
 static void PHReloadConfig(void) {
     NSDictionary *next = PHReadJSON(@"config.json");
     PHConfigValid = PHConfigurationIsValid(next);
+    if (PHFourTracker.active && (!PHConfigValid || ![PHConfig isEqual:next]))
+        [PHFourTracker stop:@"設定已改變或無法讀取，4P 本場流程已停止"];
     PHConfig = PHConfigValid ? next : PHConfig ?: PHDefaultConfiguration();
     if (PHConfigValid && next[@"formations"]) PHPublishFormationLibrary(next[@"formations"]);
     PHConfigureStage();
@@ -381,6 +384,7 @@ static PHBattleFrame PHOrbFrameContext(void) {
 static void PHResetAccount(uint32_t player, BOOL loginSuccess) {
     if (player != PHPlayer || loginSuccess) {
         [PHStageTracker stop:@"帳號或登入狀態已改變，推進已停止"];
+        if (PHFourTracker.active) [PHFourTracker stop:@"帳號或登入狀態已改變，4P 已停止"];
         PHPlayer = player;
         PHAccountEpoch++;
         PHAccountReady = loginSuccess && player != 0;
@@ -559,11 +563,12 @@ static void PHDrawFrame(id self, SEL command) {
     }
     [PHOrbTracker finishNativeFrame];
     [PHStageTracker finishNativeFrame];
-    if (PHStageTracker.inputStaged) {
+    [PHFourTracker finishNativeFrame];
+    if (PHStageTracker.inputStaged || PHFourTracker.inputStaged) {
         // A failed restore retains the private allocation. Only native frame
         // processing and restoration may run until that lease is removed.
         @try { PHOriginalDraw(self, command); }
-        @finally { [PHStageTracker finishNativeFrame]; }
+        @finally { [PHStageTracker finishNativeFrame]; [PHFourTracker finishNativeFrame]; }
         return;
     }
     if (!PHValidated) {
@@ -573,20 +578,25 @@ static void PHDrawFrame(id self, SEL command) {
     PHFrameMainThread = YES;
     [PHTimerTracker onFrame:PHTimerFrameContext() atTime:CFAbsoluteTimeGetCurrent() force:NO];
     PHParseObservation before = PHBeforeFrame();
-    NSDictionary *stageBattle = PHStageTracker.active ? [PHBattleTracker snapshot] : nil;
+    NSDictionary *stageBattle = (PHStageTracker.active || PHFourTracker.active) ? [PHBattleTracker snapshot] : nil;
     if ([stageBattle[@"restorePending"] boolValue] || [stageBattle[@"pendingMask"] unsignedIntegerValue] ||
-        [stageBattle[@"fault"] boolValue] || [stageBattle[@"restoreFailedMask"] unsignedIntegerValue])
+        [stageBattle[@"fault"] boolValue] || [stageBattle[@"restoreFailedMask"] unsignedIntegerValue]) {
         [PHStageTracker stop:@"隊伍有待處理的套用／還原或校驗失敗，推進已停止"];
+        if (PHFourTracker.active) [PHFourTracker stop:@"隊伍有待處理的套用／還原或校驗失敗，4P 已停止"];
+    }
     [PHStageTracker beforeFrame:PHOrbFrameContext() time:NSProcessInfo.processInfo.systemUptime];
     if (!PHStageTracker.inputStaged)
+        [PHFourTracker beforeFrame:PHOrbFrameContext() time:NSProcessInfo.processInfo.systemUptime];
+    if (!PHStageTracker.inputStaged && !PHFourTracker.inputStaged)
         [PHOrbTracker beforeFrame:PHOrbFrameContext() time:NSProcessInfo.processInfo.systemUptime];
     @try {
         PHOriginalDraw(self, command);
     } @finally {
         [PHOrbTracker finishNativeFrame];
         [PHStageTracker finishNativeFrame];
+        [PHFourTracker finishNativeFrame];
     }
-    if (PHStageTracker.inputStaged) return;
+    if (PHStageTracker.inputStaged || PHFourTracker.inputStaged) return;
     PHFrameCount++;
     PHAfterParse(before);
     CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
@@ -603,6 +613,7 @@ static void PHDrawFrame(id self, SEL command) {
 
 static void PHRestoreBackground(id self, SEL command) {
     if (NSThread.isMainThread) [PHStageTracker stop:@"遊戲從背景返回，推進已停止"];
+    if (NSThread.isMainThread && PHFourTracker.active) [PHFourTracker stop:@"遊戲從背景返回，4P 已停止"];
     if (NSThread.isMainThread) [PHOrbTracker stopForLifecycle:@"遊戲從背景返回；先前的轉珠路徑已停止"];
     PHOriginalBackground(self, command);
     if (NSThread.isMainThread && PHValidated)
@@ -835,15 +846,24 @@ static NSDictionary *PHRuntimeSnapshot(void) {
     NSDictionary *music = [PHMusicTracker snapshot];
     NSMutableDictionary *orbs = [[PHOrbTracker snapshot] mutableCopy];
     orbs[@"stageProgression"] = [PHStageTracker snapshot] ?: @{};
+    orbs[@"fourPlayerAuto"] = [PHFourTracker snapshot] ?: @{};
     orbs[@"stagePreview"] = PHStagePreview ?: @{};
     orbs[@"canStartStage"] = @(PHOrbFrameContext().ready && PHOrbFrameContext().enabled &&
-        !PHStageTracker.active && !PHStageTracker.inputStaged && ![PHOrbTracker stageBusy] && ![PHOrbTracker stageInputFault]);
+        !PHStageTracker.active && !PHStageTracker.inputStaged && !PHFourTracker.active && !PHFourTracker.inputStaged &&
+        ![PHOrbTracker stageBusy] && ![PHOrbTracker stageInputFault]);
+    orbs[@"canStartFour"] = orbs[@"canStartStage"];
     if (PHStageTracker.active || PHStageTracker.inputStaged) {
         orbs[@"busy"] = @YES; orbs[@"canStop"] = @YES;
         orbs[@"canRead"] = @NO; orbs[@"canStart"] = @NO; orbs[@"canOnce"] = @NO; orbs[@"canExecute"] = @NO;
         if (![orbs[@"automatic"] boolValue]) orbs[@"message"] = orbs[@"stageProgression"][@"message"];
     }
     if (PHStageTracker.inputStaged) orbs[@"inputFault"] = @YES;
+    if (PHFourTracker.active || PHFourTracker.inputStaged) {
+        orbs[@"busy"]=@YES; orbs[@"canStop"]=@YES; orbs[@"automatic"]=@YES;
+        orbs[@"canRead"]=@NO; orbs[@"canStart"]=@NO; orbs[@"canOnce"]=@NO; orbs[@"canExecute"]=@NO;
+        orbs[@"message"]=orbs[@"fourPlayerAuto"][@"message"];
+    }
+    if (PHFourTracker.inputStaged) orbs[@"inputFault"]=@YES;
     orbs[@"dungeonExportResult"] = PHOrbDungeonExportResult ?: @{};
     if (PHOrbDungeonComparisonResult) orbs[@"dungeonComparisonResult"] = PHOrbDungeonComparisonResult;
     orbs[@"canSetQuality"] = @(PHStorageReady && ![orbs[@"busy"] boolValue] && ![orbs[@"inputFault"] boolValue]);
@@ -1134,7 +1154,7 @@ static NSDictionary *PHRuntimeSnapshot(void) {
     NSData *timingData = [NSJSONSerialization dataWithJSONObject:orbs[@"ruleTiming"] ?: @{} options:NSJSONWritingSortedKeys error:NULL];
     diagnostics = [diagnostics stringByAppendingFormat:@"\nRetained rule timing: %@",
         timingData ? [[NSString alloc] initWithData:timingData encoding:NSUTF8StringEncoding] : @"null"];
-    for (NSString *key in @[@"skillEvidenceContext",@"skillUseHistory",@"requiredSkillStop",@"stageProgression"]) {
+    for (NSString *key in @[@"skillEvidenceContext",@"skillUseHistory",@"requiredSkillStop",@"stageProgression",@"fourPlayerAuto"]) {
         NSData *data = [NSJSONSerialization dataWithJSONObject:orbs[key] ?: @{} options:NSJSONWritingSortedKeys error:NULL];
         diagnostics = [diagnostics stringByAppendingFormat:@"\nOrb %@: %@",key,
             data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : @"null"];
@@ -1239,8 +1259,20 @@ static void PHHandleOverlayAction(NSString *action, id value) {
         }
         PHStagePreview=preview ?: @{}; return;
     }
-    if (PHStageTracker.inputStaged && ![@[@"orbsStop",@"copied",@"overlayVisible"] containsObject:action]) return;
+    if ((PHStageTracker.inputStaged || PHFourTracker.inputStaged) && ![@[@"orbsStop",@"copied",@"overlayVisible"] containsObject:action]) return;
+    if ([action isEqual:@"orbsFourStart"]) {
+        PHReloadConfig();
+        if (PHStageTracker.active || PHStageTracker.inputStaged || PHFourTracker.active) return;
+        NSDictionary *battle=[PHBattleTracker snapshot];
+        if ([battle[@"restorePending"] boolValue] || [battle[@"pendingMask"] unsignedIntegerValue] ||
+            [battle[@"fault"] boolValue] || [battle[@"restoreFailedMask"] unsignedIntegerValue]) {
+            [PHFourTracker stop:@"請先完成待處理的套隊／還原，4P 尚未送出操作"]; return;
+        }
+        [PHFourTracker start:PHOrbFrameContext() time:NSProcessInfo.processInfo.systemUptime];
+        PHLastStatus=0; return;
+    }
     if ([action isEqual:@"orbsStageStart"]) {
+        if (PHFourTracker.active) [PHFourTracker stop:@"已改用單人推進，4P 已停止"];
         PHReloadConfig();
         [PHStageTracker start:PHOrbFrameContext() time:NSProcessInfo.processInfo.systemUptime selection:value];
         NSDictionary *battle = [PHBattleTracker snapshot];
@@ -1250,6 +1282,7 @@ static void PHHandleOverlayAction(NSString *action, id value) {
         PHLastStatus = 0; return;
     }
     if ([action isEqual:@"orbsStop"]) {
+        if (PHFourTracker.active || PHFourTracker.inputStaged) [PHFourTracker stop:@"已手動停止 4P 本場流程"];
         [PHOrbTracker stopByUser];
         [PHStageTracker stop:@"已手動停止推進／周回"];
         return;
@@ -1259,6 +1292,8 @@ static void PHHandleOverlayAction(NSString *action, id value) {
     // against the captured config on every reload.
     if (PHStageTracker.active && ![@[@"orbsObserve",@"orbsDungeonCapture",@"orbsDungeonExport",@"orbsDungeonCompare",@"copied",@"overlayVisible"] containsObject:action])
         [PHStageTracker stop:@"已收到其他手動操作，推進已停止"];
+    if (PHFourTracker.active && ![@[@"orbsObserve",@"orbsDungeonCapture",@"orbsDungeonExport",@"orbsDungeonCompare",@"copied",@"overlayVisible"] containsObject:action])
+        [PHFourTracker stop:@"已收到其他手動操作，4P 已停止"];
     if ([action isEqual:@"orbsProfiles"]) {
         NSString *requestID = [value isKindOfClass:NSDictionary.class] && [value[@"requestID"] isKindOfClass:NSString.class] ? value[@"requestID"] : @"";
         PHOrbProfileSaveResult = @{@"requestID":requestID, @"ok":@NO};
@@ -1693,6 +1728,7 @@ static void PADCheaperInitialize(void) {
         PHTimerTracker = [PHTimer new];
         PHOrbTracker = [[PHOrbSession alloc] initWithEngine:PHCreateOrbEngine()];
         PHStageTracker = [[PHStageSession alloc] initWithEngine:PHCreateStageEngine() battle:PHOrbTracker teams:PHBattleTracker];
+        PHFourTracker = [[PHFourSession alloc] initWithEngine:PHCreateFourEngine() battle:PHOrbTracker];
         PHFlagPatches = [NSMutableArray array];
         PHLastBanks = @{};
         PHConfig = PHDefaultConfiguration();
@@ -1706,6 +1742,7 @@ static void PADCheaperInitialize(void) {
                 queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *notification) {
                     [PHOrbTracker stopForLifecycle:@"遊戲離開前景，已停止自動轉珠"];
                     [PHStageTracker stop:@"遊戲離開前景，推進已停止"];
+                    if (PHFourTracker.active) [PHFourTracker stop:@"遊戲離開前景，4P 已停止"];
                 }];
             PHBootstrap(0, PHBootstrapGeneration);
         });

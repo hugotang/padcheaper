@@ -335,6 +335,8 @@
 @property(nonatomic, strong) UIButton *executeButton;
 @property(nonatomic, strong) UIButton *stopButton;
 @property(nonatomic, strong) UIButton *startButton;
+@property(nonatomic, strong) UIButton *fourButton;
+@property(nonatomic, strong) UILabel *fourStatus;
 @property(nonatomic, strong) UIButton *editRules;
 @property(nonatomic, strong) UILabel *ruleDescription;
 @property(nonatomic, strong) UILabel *playerDescription;
@@ -419,7 +421,7 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     [self.view addSubview:scroll];
     UILabel *title = [self label:26 weight:UIFontWeightBold]; title.text = @"自動轉珠";
     UILabel *subtitle = [self label:14 weight:UIFontWeightRegular];
-    subtitle.text = @"6×5／7×6／5×4 · 單人／8 人本場 Auto";
+    subtitle.text = @"6×5／7×6／5×4 · 單人／4 人／8 人本場 Auto";
     self.status = [self label:17 weight:UIFontWeightSemibold]; self.status.accessibilityIdentifier = @"padcheaper.orbsStatus";
     self.boardView = [PHOrbBoardView new];
     self.boardView.layer.cornerRadius = 12; self.boardView.clipsToBounds = YES;
@@ -441,6 +443,11 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     [self.stopButton.widthAnchor constraintEqualToConstant:96].active = YES;
     self.startButton = [self button:@"開始連續轉珠" selector:@selector(startAutomatic) identifier:@"padcheaper.orbsStart"];
     UIButton *stageOpen = [self button:@"開啟推進面板" selector:@selector(showStage) identifier:@"padcheaper.orbsStageOpen"];
+    self.fourButton = [self button:@"4P 配對打一場" selector:@selector(startFour) identifier:@"padcheaper.orbsFourStart"];
+    self.fourStatus = [self label:13 weight:UIFontWeightRegular];
+    self.fourStatus.accessibilityIdentifier=@"padcheaper.orbsFourStatus";
+    UILabel *fourHelp=[self label:13 weight:UIFontWeightRegular];
+    fourHelp.text=@"先開啟 4 人對戰大廳。自動配對並從目前候選選四名隊員，依固定隊長逐盤轉珠，結算後停止。選人不引き直す；本場不開技能。可隨時按停止。";
     self.editRules = [self button:@"編輯自動技能規則" selector:@selector(editSkillRules) identifier:@"padcheaper.orbsRuleEdit"];
     self.ruleDescription = [self label:13 weight:UIFontWeightRegular];
     self.ruleDescription.accessibilityIdentifier = @"padcheaper.orbsRuleDescription";
@@ -612,6 +619,7 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
             self.eightDescription, self.decisionDescription]],
         [self section:@"策略選用" views:@[self.editProfiles, self.profileDescription]],
         [self section:@"單人未通關推進" views:@[stageOpen]],
+        [self section:@"4 人オートマッチ · 一場" views:@[self.fourButton,fourHelp,self.fourStatus]],
         [self section:@"8 人自動開始 · 全域" views:@[autoStartRow, autoStartHelp, self.autoStartNotice]],
         [self section:@"盤面與求路" views:@[qualityTitle, self.qualityControl,
             self.qualityDescription, diagonalRow, self.diagonalDescription, thornRow, self.thornDescription,
@@ -687,6 +695,9 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     self.readButton.enabled = [state[@"canRead"] boolValue]; self.executeButton.enabled = [state[@"canExecute"] boolValue];
     self.stopButton.enabled = [state[@"canStop"] boolValue];
     self.startButton.enabled = [state[@"canStart"] boolValue];
+    self.fourButton.enabled = [state[@"canStartFour"] boolValue];
+    NSDictionary *four=state[@"fourPlayerAuto"] ?: @{};
+    self.fourStatus.text=[four[@"selectionReason"] length] ? [NSString stringWithFormat:@"%@\n%@",four[@"message"],four[@"selectionReason"]] : four[@"message"];
     self.editProfiles.enabled = [state[@"canSetProfiles"] boolValue] && ![state[@"busy"] boolValue] && ![state[@"inputFault"] boolValue];
     NSDictionary *profiles = state[@"profiles"] ?: PHOrbDefaultProfiles();
     self.onceSource.enabled = self.editProfiles.enabled;
@@ -1069,6 +1080,11 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     PHOverlayHaptic(NO);
     self.action(@"orbsStart", nil); [self refresh];
     if ([self.state[@"automatic"] boolValue]) self.close();
+}
+- (void)startFour {
+    if (![self.state[@"canStartFour"] boolValue]) return;
+    PHOverlayHaptic(NO); self.action(@"orbsFourStart",nil); [self refresh];
+    if ([self.state[@"fourPlayerAuto"][@"active"] boolValue]) self.close();
 }
 - (void)showStage { if (self.openStage && !self.presentedViewController) self.openStage(); }
 - (void)showStrategySelection {

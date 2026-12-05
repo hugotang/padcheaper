@@ -12,6 +12,7 @@ python3 ios/tools/generate_target.py
 python3 ios/tools/generate_battle.py
 python3 ios/tools/generate_orbs.py
 python3 ios/tools/generate_stage.py
+python3 ios/tools/generate_four.py
 python3 ios/tools/generate_editor.py
 python3 ios/tools/generate_leaders.py
 python3 ios/tests/release_metadata_tests.py
@@ -79,6 +80,17 @@ done
     "$build_dir/PHFormationModel.o" "$build_dir/PHBattlePreset.o" "$build_dir/PHOrbModel.o" \
     "$build_dir/PHBattleModel.o" "$build_dir/PHInputModel.o" -lc++ -framework Foundation -framework CoreFoundation -o "$build_dir/stage-session-tests"
 "$build_dir/stage-session-tests"
+"$clang_path" -isysroot "$sdk_path" -std=c++17 -fobjc-arc -fblocks -fexceptions \
+    -Wall -Wextra -Werror -Wno-unused-parameter -Iios/src -Iios/generated \
+    ios/src/PHFourSession.mm ios/tests/four_session_tests.mm \
+    "$build_dir/PHOrbModel.o" "$build_dir/PHBattleModel.o" "$build_dir/PHInputModel.o" \
+    -lc++ -framework Foundation -framework CoreFoundation -o "$build_dir/four-session-tests"
+"$build_dir/four-session-tests"
+"$clang_path" -isysroot "$sdk_path" -std=c++17 -fobjc-arc -fblocks -fexceptions \
+    -Wall -Wextra -Werror -Wno-unused-parameter -Wno-unused-const-variable -Iios/src -Iios/generated \
+    ios/tests/four_native_tests.mm "$build_dir/PHInputModel.o" "$build_dir/PHBattleModel.o" \
+    -lc++ -framework Foundation -framework CoreFoundation -o "$build_dir/four-native-tests"
+"$build_dir/four-native-tests"
 "$clang_path" -isysroot "$sdk_path" -std=c++17 -fobjc-arc -fblocks -fexceptions \
     -Wall -Wextra -Werror -Wno-unused-parameter -Wno-unused-const-variable -Iios/src -Iios/generated \
     ios/tests/stage_native_tests.mm "$build_dir/PHInputModel.o" "$build_dir/PHBattleModel.o" \

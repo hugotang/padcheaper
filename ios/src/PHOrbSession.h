@@ -1,6 +1,7 @@
 #import <Foundation/Foundation.h>
 #include "PHOrbModel.h"
 #import "PHStageSession.h"
+#import "PHFourSession.h"
 
 typedef NS_ENUM(NSInteger, PHOrbSkillResult) {
     PHOrbSkillRejected, PHOrbSkillUnavailable, PHOrbSkillStarted,
@@ -78,7 +79,7 @@ typedef NS_ENUM(NSInteger, PHOrbSkillResult) {
 - (NSDictionary *)observeDungeon:(const PHOrbSnapshot *)state waveIndex:(NSUInteger)index;
 @end
 
-@interface PHOrbSession : NSObject <PHStageBattleDriver>
+@interface PHOrbSession : NSObject <PHStageBattleDriver, PHFourBattleDriver>
 - (instancetype)initWithEngine:(id<PHOrbEngine>)engine;
 // Publish only a successfully saved setting. A change invalidates old previews;
 // an in-flight native gesture retains its captured options until it finishes.

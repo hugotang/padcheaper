@@ -634,6 +634,8 @@ static bool SameAttackRoster(const PHOrbAttackRoster *a, const PHOrbAttackRoster
     // C++ aggregate assignment. Padding must never revoke a held gesture.
     if (a->known != b->known || a->signature != b->signature || a->colors != b->colors ||
         a->scaleCount != b->scaleCount) return false;
+    for (unsigned c = 0; c < 5; ++c)
+        if (a->rowBonus[c] != b->rowBonus[c]) return false;
     for (unsigned i = 0; i < 4; ++i)
         if (!SameAttackScale(&a->scales[i], &b->scales[i])) return false;
     for (unsigned i = 0; i < 6; ++i) {

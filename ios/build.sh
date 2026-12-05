@@ -10,6 +10,7 @@ python3 ios/tools/generate_target.py
 python3 ios/tools/generate_battle.py
 python3 ios/tools/generate_orbs.py
 python3 ios/tools/generate_stage.py
+python3 ios/tools/generate_four.py
 python3 ios/tools/generate_editor.py
 python3 ios/tools/generate_leaders.py
 
@@ -17,7 +18,7 @@ sdk_path="$(xcrun --sdk iphoneos --show-sdk-path)"
 clang_path="$(xcrun --sdk iphoneos --find clang)"
 min_version="${IPHONEOS_DEPLOYMENT_TARGET:-$(python3 ios/tools/release_metadata.py minimum-ios)}"
 
-for native in PHBattleNative PHTimer PHMusic PHOrbNative PHOrbSession PHStageNative PHStageSession; do
+for native in PHBattleNative PHTimer PHMusic PHOrbNative PHOrbSession PHStageNative PHStageSession PHFourNative PHFourSession; do
 "$clang_path" -arch arm64 -isysroot "$sdk_path" \
     "-miphoneos-version-min=$min_version" -std=c++17 -fobjc-arc -fblocks -fexceptions \
     -O2 -Wall -Wextra -Werror -Wno-unused-parameter -Wno-unused-const-variable \
@@ -37,7 +38,8 @@ done
     ios/src/PHInputModel.c ios/src/PHBattleModel.c ios/src/PHBattlePreset.c ios/src/PHBattleSession.m ios/src/PHBadgeModel.c ios/src/PHBadges.m \
     ios/src/PHTimerModel.c ios/src/PHOrbModel.c ios/src/PHOrbController.m ios/src/PHOrbPlanning.m ios/src/PHOrbRules.m ios/src/PHOrbRuleEditor.m ios/src/PHOrbRecoveryEditor.m ios/src/PHOrbProfiles.m ios/src/PHOrbEight.m ios/src/PHOrbProfileEditor.m ios/src/PHOrbDungeonReport.m \
     "$build_dir/PHOrbNative.o" "$build_dir/PHOrbSession.o" "$build_dir/PHOrbSolver.o" \
-    "$build_dir/PHBattleNative.o" "$build_dir/PHTimer.o" "$build_dir/PHMusic.o" "$build_dir/PHStageNative.o" "$build_dir/PHStageSession.o" -lc++ \
+    "$build_dir/PHBattleNative.o" "$build_dir/PHTimer.o" "$build_dir/PHMusic.o" "$build_dir/PHStageNative.o" "$build_dir/PHStageSession.o" \
+    "$build_dir/PHFourNative.o" "$build_dir/PHFourSession.o" -lc++ \
     -framework Foundation -framework CoreFoundation -framework UIKit -framework CoreGraphics -framework QuartzCore -framework WebKit -framework UniformTypeIdentifiers \
     -Wl,-dead_strip -o "$build_dir/PADCheaper.dylib"
 
@@ -134,12 +136,14 @@ cp ios/docs/assist-recovery.md "$build_dir/assist-recovery.md"
 cp ios/docs/unmatchable-recovery.md "$build_dir/unmatchable-recovery.md"
 cp ios/docs/team-turn-planning.md "$build_dir/team-turn-planning.md"
 cp ios/docs/member-attack-planning.md "$build_dir/member-attack-planning.md"
+cp ios/docs/four-player-auto.md "$build_dir/"
 cp ios/docs/solver-search-replay.md "$build_dir/solver-search-replay.md"
 cp ios/docs/coral-b4-2026-11-19.md "$build_dir/coral-b4-2026-11-19.md"
 cp ios/docs/coral-b4-2026-11-20.md "$build_dir/"
 cp ios/docs/coral-b5-2026-11-20.md "$build_dir/coral-b5-2026-11-20.md"
 cp ios/targets/orbs-23.6.1.json "$build_dir/orb-target.json"
 cp ios/targets/stage-23.6.1.json "$build_dir/stage-target.json"
+cp ios/targets/four-23.6.1.json "$build_dir/four-target.json"
 mkdir -p "$build_dir/third_party/pazusoba"
 cp ios/third_party/pazusoba/LICENSE ios/third_party/pazusoba/NOTICE.md "$build_dir/third_party/pazusoba/"
 mkdir -p "$build_dir/third_party/PADDashFormation" "$build_dir/editor-source/assets"
@@ -156,6 +160,8 @@ cp ios/tools/generate_coral_fixed_plan.py "$build_dir/tools/"
 cp ios/tools/verify_coral_first_waves.py "$build_dir/tools/"
 cp ios/editor/dungeon-guides.json "$build_dir/dungeon-guides.json"
 mkdir -p "$build_dir/research"
+cp ios/research/four-player-auto-20261205.json "$build_dir/research/"
+cp ios/research/attack-shapes-20261205.json "$build_dir/research/"
 cp ios/research/stage-progression-20261128.json "$build_dir/research/"
 cp ios/research/stage-progression-followup-20261128.json "$build_dir/research/"
 cp ios/research/stage-entry-20261129.json "$build_dir/research/"
@@ -223,6 +229,6 @@ mkdir -p "$build_dir/targets"
 cp ios/targets/pad-23.6.0.json ios/targets/battle-23.6.0.json ios/targets/orbs-23.6.0.json "$build_dir/targets/"
 cp LICENSE "$build_dir/LICENSE"
 
-rm "$build_dir/PHBattleNative.o" "$build_dir/PHTimer.o" "$build_dir/PHMusic.o" "$build_dir/PHOrbNative.o" "$build_dir/PHOrbSession.o" "$build_dir/PHOrbSolver.o" "$build_dir/PHStageNative.o" "$build_dir/PHStageSession.o"
+rm "$build_dir/PHBattleNative.o" "$build_dir/PHTimer.o" "$build_dir/PHMusic.o" "$build_dir/PHOrbNative.o" "$build_dir/PHOrbSession.o" "$build_dir/PHOrbSolver.o" "$build_dir/PHStageNative.o" "$build_dir/PHStageSession.o" "$build_dir/PHFourNative.o" "$build_dir/PHFourSession.o"
 
 python3 ios/tools/release_metadata.py finalize "$build_dir" --minimum-ios "$min_version"

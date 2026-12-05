@@ -1,5 +1,6 @@
 #include "orb_attack_fixture.h"
 #include <cstddef>
+#include "orb_attack_alternatives_tests.inc"
 
 static void AttackCaptureIdentityTests() {
     PHOrbAssistRecoveryState original{}; original.valid=true;
@@ -20,13 +21,14 @@ static void AttackCaptureIdentityTests() {
     fillPadding(&padded.attackRoster,offsetof(PHOrbAttackRoster,known)+sizeof(padded.attackRoster.known),sizeof(padded.attackRoster));
     Check(PHOrbSameAssistRecovery(&original,&padded),
         "unchanged member and leader captures ignore C/C++ padding bytes");
-    for (unsigned change=0;change<5;++change) {
+    for (unsigned change=0;change<6;++change) {
         auto changed=padded;
         if (!change) ++changed.attackRoster.members[0].attribute[0];
         if (change==1) ++changed.attackRoster.members[0].combo14;
         if (change==2) ++changed.attackRoster.scales[0].maximum;
         if (change==3) ++changed.leaderAttackScales[0].step;
         if (change==4) ++changed.attackRoster.signature;
+        if (change==5) changed.attackRoster.rowBonus[0]=.9;
         Check(!PHOrbSameAssistRecovery(&original,&changed),
             "changed attack or leader evidence still revokes the old gesture");
     }
@@ -34,6 +36,9 @@ static void AttackCaptureIdentityTests() {
 
 static void AttackPolicyTests() {
     AttackCaptureIdentityTests();
+    AttackRowPolicyTests();
+    AttackAlternativePolicyTests();
+    RecordedFourPlayerInventoryTests();
     auto roster=AttackRosterFixture();
     PHOrbAttackMatches fire{},water{};
     fire.combos=water.combos=1; fire.colors=1; water.colors=2;

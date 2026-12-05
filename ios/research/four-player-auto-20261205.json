@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "date": "2026-12-05",
+  "status": "source-only-unbuilt-tests-not-run",
+  "authorization": "Explicitly start native Auto Match, choose four members, play one local 4P match, stop at results.",
+  "target": "jp.gungho.pad-ios-23.6.1-107553",
+  "native": {
+    "tool": "IDA MCP read-only decompilation and disassembly",
+    "input": "build/ios-address-23.6.1/23.6.1/pad",
+    "sha256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
+    "guardManifest": "../targets/four-23.6.1.json",
+    "guardCount": 52,
+    "guardCoverage": "64-byte function entry prefixes, not complete function hashes",
+    "codePatching": false
+  },
+  "references": [
+    {
+      "path": "reference/IMG_0422.PNG",
+      "sha256": "192b224742fb8a4cdb97f1e8d75983231a2ac8a73f16e3cd83884192c83a35a3",
+      "role": "lobby-auto-match",
+      "use": "Visual flow reference only; no live execution evidence"
+    },
+    {
+      "path": "reference/IMG_0423.PNG",
+      "sha256": "8f287dde3d99ff26ee514f0db834d3a5b6f6a5d7a4e2026d5da3544889d4839f",
+      "role": "event-overview-find-opponents",
+      "use": "Visual flow reference only; no live execution evidence"
+    },
+    {
+      "path": "reference/IMG_0424.PNG",
+      "sha256": "0243ea4394fa1846531cea7c6e16e4883e942eb4a29510572a296043bae3ab0d",
+      "role": "draft-five-candidates-hold",
+      "use": "Visual flow reference only; no live execution evidence"
+    },
+    {
+      "path": "reference/IMG_0425.PNG",
+      "sha256": "58b8c1ea691a30618972e5803fd64eaaae15f6697e72ed055f7d586ffd911286",
+      "role": "selected-team-waiting",
+      "use": "Visual flow reference only; no live execution evidence"
+    }
+  ],
+  "findings": [
+    "0x1003135EC handles lobby entry 9631: requested menu260, phase17, category11 and four players. 0x100342D80 initializes variant16; only that Auto Match variant is accepted.",
+    "0x100343370/0x100344010 action9625 uses native request86 via phase25->26 and callback0x10034420C opens menu266. These request functions are observed, never called by automation.",
+    "0x10035AD30 action41 assigns event dungeon/floor1, performs native stamina checks and creates kind3 confirmation; confirmation42 starts phase59. Other dialogs are rejected.",
+    "0x100669F7C/0x100669E08/0x100668C48/0x100668BD0 wait for native matchmaking then category11 selects host261. Verified transitions may wait120s without repeating the touch.",
+    "0x100348F9C/0x10034D03C create native event floor shuffle; 0x10034FBF4 assigns W+7762 from list[round]. Queue and draft floors can differ only with verified event, list and round0.",
+    "Draft host pointer is handler+32; phase7 is selection,8/9 waiting. Local selected4 catalogIDs are shared+85064+16*seat. Candidate5 records at shared+85720 stride140 carry x,y,id,previousID,state.",
+    "0x100357B00 writes actual candidate centers;0x10034F49C/0x1000480D0 hit-test them within native clip/selection region.0x100352B8C short release<0.25s invokes0x100352ADC. Selected-card retaps can unselect, so uncertain picks are never retried.",
+    "0x100354FE0 reads v4mp default20. Conservative lower bound also reads base config and all matching overrides; the original timer is never changed.",
+    "0x1005B5180 resets move count before local idle. Next-board authority requires a confirmed release and observed native resolve-to-idle edge, same local match, roster and input identity.",
+    "Only private input-manager pointer publication/restoration writes guest memory. Native helpers used for coordinate conversion/button rectangles are guarded; native networking, timer, roster and skill routines are not invoked.",
+    "Draft preference is a bounded heuristic and can fall back; battle policy independently requires current leader/team evidence and a legal route. No competitive score, optimal damage or clear-rate claim."
+  ],
+  "implementation": [
+    "ios/src/PHFourSession.mm",
+    "ios/src/PHFourNative.mm",
+    "ios/src/PHFourPolicy.h",
+    "ios/src/PHFourDraftNative.inc",
+    "ios/src/PHOrbAutoLifecycle.inc",
+    "ios/src/PHOrbSession.mm",
+    "ios/src/PHRuntime.m",
+    "ios/src/PHOrbController.m"
+  ],
+  "authoredTests": [
+    "ios/tests/four_session_tests.mm",
+    "ios/tests/four_native_tests.mm",
+    "ios/tests/orb_smart_once_session_tests.inc",
+    "ios/tests/overlay_probe.m",
+    "ios/tests/release_metadata_tests.py"
+  ],
+  "regressionCoverage": [
+    "Verified network wait timeout and no unknown touch retry",
+    "Candidate identity changes revoke pending picks; exact fourth pick survives waiting-page metadata retirement",
+    "Unsettled candidates wait before ranking; waiting does not read retired candidate/timer conversion fields",
+    "Same-frame release with wave/turn advancement is acknowledged only within the bound local match",
+    "Saved solo goals are isolated; results never rearm a match",
+    "New panel button scrolls into view with hit checks/screenshots, rejects, closes on acceptance, disables repeated starts and exposes stop",
+    "Packaged four-player target links point to the copied four-target.json"
+  ],
+  "verification": {
+    "sourceReviewed": true,
+    "suitesExecuted": false,
+    "solverExecuted": false,
+    "compiled": false,
+    "deviceVerified": false,
+    "ciDispatched": false,
+    "packaged": false,
+    "staticCheckReceipt": "build/four-player-auto-20261205/static-review.json",
+    "nativeGuardReceipt": "build/four-player-auto-20261205/native-guard-review.json"
+  },
+  "pending": [
+    "Objective-C/Objective-C++ SDK syntax and linking",
+    "4P session/native/OrbSession, existing solver/planning/full non-UI suites",
+    "ASan/UBSan and iPhoneOS arm64 build",
+    "ui_tests=full and actual new-row visual inspection",
+    "Device lobby/queue latency, animation/geometry, short-tap and timer costs",
+    "Device local countdown, roster, resolve/next-board/finish synchronization",
+    "Device interruption, input restoration, stop/background and no-rematch proof"
+  ]
+}

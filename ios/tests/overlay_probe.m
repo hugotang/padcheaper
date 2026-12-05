@@ -961,6 +961,52 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
             [(UIButton *)PHProbeFind(orbWindow,@"padcheaper.orbsStop") sendActionsForControlEvents:UIControlEventTouchUpInside];
             PHProbeCheck([orbAction isEqual:@"orbsStop"],@"8P Stop uses the existing immediate stop action");
             orbAction = nil; orbValue = nil; orbFixture = baseOrbFixture; [orbController refresh];
+            {
+                NSMutableDictionary *fourState=[baseOrbFixture[@"orbState"] mutableCopy];
+                fourState[@"canStartFour"]=@YES;
+                fourState[@"fourPlayerAuto"]=@{@"active":@NO,@"message":@"到 4 人對戰大廳，按配對打一場"};
+                orbFixture=@{@"orbState":fourState}; [orbController refresh];
+                UIButton *fourStart=(UIButton *)PHProbeFind(orbWindow,@"padcheaper.orbsFourStart");
+                UILabel *fourStatus=(UILabel *)PHProbeFind(orbWindow,@"padcheaper.orbsFourStatus");
+                UIScrollView *fourScroll=PHProbeScrollParent(fourStart);
+                [orbWindow layoutIfNeeded];
+                CGRect fourRows=CGRectUnion([fourStart convertRect:fourStart.bounds toView:fourScroll],
+                    [fourStatus convertRect:fourStatus.bounds toView:fourScroll]);
+                [fourScroll scrollRectToVisible:CGRectInset(fourRows,0,-8) animated:NO];
+                [orbWindow layoutIfNeeded];
+                CGRect fourButtonBounds=[fourStart convertRect:fourStart.bounds toView:orbWindow];
+                CGRect fourViewport=CGRectIntersection(orbWindow.bounds,[fourScroll convertRect:fourScroll.bounds toView:orbWindow]);
+                CGPoint fourCenter=CGPointMake(CGRectGetMidX(fourButtonBounds),CGRectGetMidY(fourButtonBounds));
+                UIView *fourHit=[orbWindow hitTest:fourCenter withEvent:nil];
+                PHProbeCheck(fourStart && fourScroll && CGRectGetWidth(fourButtonBounds)>=44 &&
+                    CGRectGetHeight(fourButtonBounds)>=44-1e-6 && CGRectContainsRect(fourViewport,fourButtonBounds) &&
+                    (fourHit==fourStart || [fourHit isDescendantOfView:fourStart]),
+                    @"4P entry row scrolls fully into view with a native tappable target");
+                PHProbeCheck(fourStatus && CGRectContainsRect(fourViewport,[fourStatus convertRect:fourStatus.bounds toView:orbWindow]),
+                    @"4P entry instructions remain visible beside the action");
+                PHProbeRender(self.window,orbWindow,@"orbs-four-entry");
+                id savedClose=[orbController valueForKey:@"close"];
+                __block NSUInteger closes=0;
+                [orbController setValue:[^{ ++closes; } copy] forKey:@"close"];
+                PHProbeCheck(fourStart.enabled && [fourStatus.text containsString:@"大廳"],@"4P one-match button explains its entry page");
+                [fourStart sendActionsForControlEvents:UIControlEventTouchUpInside];
+                PHProbeCheck([orbAction isEqual:@"orbsFourStart"] && closes==0,@"rejected 4P start keeps its diagnostic panel open");
+                fourState[@"fourPlayerAuto"]=@{@"active":@YES,@"message":@"4P：等待本機 HOLD 名單確認",
+                    @"selectionReason":@"固定隊長的屬性／覺醒來源優先"};
+                [fourStart sendActionsForControlEvents:UIControlEventTouchUpInside];
+                PHProbeCheck(closes==1,@"accepted 4P start closes the panel once");
+                fourState[@"canStartFour"]=@NO; fourState[@"canStop"]=@YES; fourState[@"busy"]=@YES;
+                [orbController refresh];
+                PHProbeCheck(!fourStart.enabled && [fourStatus.text containsString:@"HOLD"] &&
+                    [fourStatus.text containsString:@"覺醒"],@"4P running state prevents duplicate entry and shows selection evidence");
+                [orbWindow layoutIfNeeded];
+                [fourScroll scrollRectToVisible:[fourStatus convertRect:fourStatus.bounds toView:fourScroll] animated:NO];
+                PHProbeRender(self.window,orbWindow,@"orbs-four-running");
+                [(UIButton *)PHProbeFind(orbWindow,@"padcheaper.orbsStop") sendActionsForControlEvents:UIControlEventTouchUpInside];
+                PHProbeCheck([orbAction isEqual:@"orbsStop"],@"4P uses the existing immediate Stop action");
+                [orbController setValue:savedClose forKey:@"close"];
+                orbAction=nil; orbValue=nil; orbFixture=baseOrbFixture; [orbController refresh];
+            }
             for (NSArray<NSNumber *> *dimensions in @[@[@7,@6], @[@5,@4]]) {
                 const NSUInteger width = dimensions[0].unsignedIntegerValue, height = dimensions[1].unsignedIntegerValue;
                 NSMutableArray *types = [NSMutableArray array], *enhanced = [NSMutableArray array];

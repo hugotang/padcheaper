@@ -126,6 +126,7 @@ def rewrite_artifact_links(directory, commit=None):
                                ("battle-23.6.1.json", "battle-target.json"),
                                ("orbs-23.6.1.json", "orb-target.json"),
                                ("stage-23.6.1.json", "stage-target.json"),
+                               ("four-23.6.1.json", "four-target.json"),
                                ("pad-23.6.0.json", "targets/pad-23.6.0.json"),
                                ("battle-23.6.0.json", "targets/battle-23.6.0.json"),
                                ("orbs-23.6.0.json", "targets/orbs-23.6.0.json")):

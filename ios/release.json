@@ -1,12 +1,14 @@
 {
   "schema": 1,
-  "dylib_version": "0.5.81-orbs",
+  "dylib_version": "0.5.82-orbs",
   "minimum_ios": "15.0",
   "architecture": "arm64",
   "platform": "iPhoneOS",
   "signing": "ad-hoc; use the existing Dopamine rootless injection setup, or re-sign in LiveContainer",
   "mode": "diagnostic by default; experimental writes opt in",
   "summary_features": {
+    "4P 自動配對選人打一場": "four_player_auto_match",
+    "依隊員覺醒補搜攻擊形狀": "member_attack_shape_search",
     "必要解除技冷卻時嘗試耐久": "required_skill_cooldown_wait",
     "單人與 3／4 人智慧轉一次": "smart_solo_once",
     "逐隊員首消輸出估值": "member_attack_planning",
@@ -98,6 +100,8 @@
     "斜轉六色四消搜尋時限": "six_four_diagonal_budget"
   },
   "features": {
+    "four_player_auto_match": "Explicit foreground button starts native variant16 Auto Match from the 4P lobby/overview, confirms one queue, chooses four offered members using fixed-leader color/provider and awakening preferences, waits for the native countdown, and authorizes one local smart puzzle at a time until results. Bound native page/button/candidate identity, exact pick receipts, local roster/input/match clocks and observed resolve-to-idle are required. Stops on interruption, unknown state, missing receipts or no complete route; never requeues, rerolls, refills, uses 4P skills/fishing, edits game clocks/packets or replaces multiplayer teams. No persisted auto-start; device synchronization pending.",
+    "member_attack_shape_search": "After retaining a complete safe ordinary route, explore at most four bounded awakening-driven directions within the original search budget: exact four/five, L/T/cross/square, row/pure column/12-link, Combo/rainbow/paired colors. Preserve every original goal and rescore candidates for useful healing and per-member first-removal attack; forbidden colors, cancellation and deadlines remain enforced. Native team row equivalents and verified fixed-4P wildcard1023 parsing are included. Heuristic search does not prove maximum damage, event score or phone speed.",
     "smart_solo_once": "Explicit smart one-shot supports ordinary solo, locally owned 3-player and native ThreeSolo continuation, and 4-player using one leader and five attacking members. Solo and 3-player derive supported leader attack/shield and useful healing goals; 4-player excludes solo HP and healing fallback. Survival-proven unshielded offense remains ordinary solo only. Fresh owner, team, clocks, input and held-token evidence is required through release. No skills, extra cleanse goals, multiplayer Auto or next-turn automation. Device verification pending.",
     "member_attack_planning": "Supported first-removal estimates use current per-member ATK, main/sub/third attributes, effective awakenings and global leader Combo/color ramps 98/165/166/169/170. Native mode-11 factors are separate. Mandatory goals, hazards and useful healing retain priority, and spinner scoring uses the conservative minimum across phases. No final damage, kill, survival or 4-player event-score guarantee.",
     "combo_frontier_recovery": "Pure Combo goals retain discarded beam frontiers for the existing bounded backtracking budget. Goal count, step limit and deadline remain unchanged. Recorded 4-player eight-Combo board acceptance is reported separately from the solver suite result.",

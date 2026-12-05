@@ -22,6 +22,7 @@ typedef struct {
 typedef struct {
     PHOrbAttackMember members[6];
     PHOrbAttackScale scales[4]; // At most one color and one Combo descriptor per leader.
+    double rowBonus[5]; // Additive team bonus per row-containing removed group, by attack attribute.
     uint64_t signature;
     uint8_t colors, scaleCount;
     bool known;

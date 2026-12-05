@@ -104,6 +104,7 @@ class ReleaseMetadataTests(unittest.TestCase):
                              "[current battle](../targets/battle-23.6.1.json)\n"
                              "[current orbs](../targets/orbs-23.6.1.json)\n"
                              "[current stage](../targets/stage-23.6.1.json)\n"
+                             "[current four](../targets/four-23.6.1.json)\n"
                              "[old](../targets/pad-23.6.0.json)\n"
                              "[old battle](../targets/battle-23.6.0.json)\n"
                              "[old orbs](../targets/orbs-23.6.0.json)\n"
@@ -119,6 +120,7 @@ class ReleaseMetadataTests(unittest.TestCase):
             self.assertEqual(notes.read_text(encoding="utf-8"),
                              "[current](target.json)\n[current battle](battle-target.json)\n"
                              "[current orbs](orb-target.json)\n[current stage](stage-target.json)\n"
+                             "[current four](four-target.json)\n"
                              "[old](targets/pad-23.6.0.json)\n"
                              "[old battle](targets/battle-23.6.0.json)\n"
                              "[old orbs](targets/orbs-23.6.0.json)\n"

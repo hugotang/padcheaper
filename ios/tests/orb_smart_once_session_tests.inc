@@ -17,6 +17,22 @@
 }
 @end
 
+@interface FourReleaseAdvanceEngine : SmartOnceTestEngine {
+@public
+    bool replaceMatchOnRelease;
+}
+@end
+@implementation FourReleaseAdvanceEngine
+- (void)nativeFrame {
+    const bool released=staged && !down && live.dragged;
+    [super nativeFrame];
+    if (released && !live.dragged) {
+        ++live.wave; ++live.multiplayer.turnSerial;
+        if (replaceMatchOnRelease) ++live.multiplayer.clockStart;
+    }
+}
+@end
+
 static void SmartMultiplayerBoard(SmartOnceTestEngine *e, unsigned players, bool continuation=false) {
     CommonTeamBoard(e,false);
     const auto team=e->live.automation;
@@ -34,6 +50,46 @@ static void SmartMultiplayerBoard(SmartOnceTestEngine *e, unsigned players, bool
 }
 
 static void SmartMultiplayerSessionTests() {
+    for (bool replaced:{false,true}) {
+        auto e=[FourReleaseAdvanceEngine new]; SmartMultiplayerBoard(e,4);
+        e->replaceMatchOnRelease=replaced;
+        auto session=[[PHOrbSession alloc] initWithEngine:e];
+        Check([session configureSettings:CommonTurnSettings()],"release-advance fixture configures smart goals");
+        Tick(session,e,Frame()); PHOrbSnapshot current{};
+        Check([session readFourBattle:&current frame:Frame() reason:nil] &&
+            [session startFourBoard:&current frame:Frame() reason:nil],"4P release-advance fixture starts one board");
+        Check(UntilPhase(session,e,replaced ? @"stopped" : @"complete") && e->releases==1 && !e->live.dragged &&
+            [session.snapshot[@"completed"] unsignedIntegerValue]==NSUInteger(!replaced),
+            "same-frame release and wave advance completes once, but a replacement match never acknowledges the old release");
+    }
+    {
+        auto e=[SmartOnceTestEngine new]; SmartMultiplayerBoard(e,4);
+        auto session=[[PHOrbSession alloc] initWithEngine:e];
+        NSMutableDictionary *settings=[CommonTurnSettings() mutableCopy];
+        settings[@"minimumTotalCombo"]=@99; // Deliberately impossible saved solo target.
+        Check([session configureSettings:settings],"4P bridge fixture preserves saved panel settings");
+        Tick(session,e,Frame()); PHOrbSnapshot current{};
+        Check([session readFourBattle:&current frame:Frame() reason:nil] &&
+            [session startFourBoard:&current frame:Frame() reason:nil],"outer 4P owner arms one fresh smart board");
+        Check(UntilPhase(session,e,@"complete") && e->releases==1 && !e->skillAttempts && !e->eightArmed,
+            "4P bridge executes one board without inheriting solo total Combo or skills");
+        Check([session.snapshot[@"searchTrace"][@"goalMode"] isEqual:@"four-player-team"] &&
+            [session.snapshot[@"minimumTotalCombo"] isEqual:@99],
+            "4P effective leader goals do not rewrite saved settings");
+        const NSUInteger arms=e->multiplayerArms;
+        for (unsigned i=0;i<20;++i) Tick(session,e,Frame());
+        Check(e->multiplayerArms==arms && e->releases==1,"outer owner must explicitly authorize the next board");
+    }
+    for (bool known:{false,true}) {
+        auto e=[SmartOnceTestEngine new]; SmartMultiplayerBoard(e,4);
+        e->live.assistRecovery.leaderGoalsKnown=known;
+        e->live.assistRecovery.attackRoster={};
+        NSDictionary *plan=PHOrbPlanForTeamTurn(@{@"available":@YES,@"goals":@[]},&e->live,NO);
+        if (known) Check([plan[@"available"] boolValue] && [plan[@"teamTurnTier"] isEqual:@"four-player"],
+            "optional member baseline is not a mandatory 4P leader-source gate");
+        else Check(![plan[@"available"] boolValue] && [plan[@"message"] containsString:@"隊長條件尚未完整解析"],
+            "4P diagnostics identify incomplete leader parsing instead of blaming optional member output");
+    }
     for (unsigned mode=0;mode<3;++mode) {
         auto e=[SmartOnceTestEngine new]; SmartMultiplayerBoard(e,mode==1 ? 4 : 3,mode==2);
         auto session=TeamOnceSession(e,AssistSettings(NO));
@@ -45,9 +101,15 @@ static void SmartMultiplayerSessionTests() {
             [trace[@"evaluation"][@"memberAttackBaselineActive"] boolValue] &&
             ![trace[@"attackPreference"][@"nativeFourPlayerScoreKnown"] boolValue],
             "member output is observable without claiming the competitive event score");
+        Check([trace[@"attackPreference"][@"teamRowBonus"] count]==5,
+            "diagnostics expose the effective team row coefficients separately from member factors");
+        Check(trace[@"attackAlternativePasses"] && trace[@"attackAlternativeCandidates"] &&
+            trace[@"attackAlternativeImprovements"] && [trace[@"attackAlternativePasses"] unsignedIntValue]<=4,
+            "search diagnostics distinguish bounded optional attack work from the ordinary search");
         if (mode==1) Check([session.snapshot[@"goalPlan"][@"teamTurnTier"] isEqual:@"four-player"] &&
             ![session.snapshot[@"goalPlan"][@"recoveryActive"] boolValue] &&
-            ![session.snapshot[@"goalPlan"][@"healingPreferenceActive"] boolValue],
+            ![session.snapshot[@"goalPlan"][@"healingPreferenceActive"] boolValue] &&
+            [trace[@"turnObjectives"][@"goalPriorityOrder"] containsObject:@"optional-attack-quality"],
             "4P uses its single-leader tier and never inserts a solo HP target");
         const auto stages=e->stages;
         for (unsigned i=0;i<30;++i) Tick(session,e,Frame());
@@ -55,7 +117,7 @@ static void SmartMultiplayerSessionTests() {
         Check(e->stages==stages && e->releases==1 && ![session.snapshot[@"automatic"] boolValue],
             "smart multiplayer never automatically plays another board");
     }
-    for (unsigned players : {3u,4u}) for (bool held : {false,true}) for (unsigned change=0;change<4;++change) {
+    for (unsigned players : {3u,4u}) for (bool held : {false,true}) for (unsigned change=0;change<5;++change) {
         auto e=[SmartOnceTestEngine new]; SmartMultiplayerBoard(e,players);
         auto session=TeamOnceSession(e,AssistSettings(NO));
         Check(UntilPhase(session,e,@"arming"),"multiplayer attack fixture reaches arming");
@@ -64,6 +126,7 @@ static void SmartMultiplayerSessionTests() {
         if (change==1) ++e->live.automation.members[0].number;
         if (change==2) ++e->live.enemyCombo.bonus.sourceSignature;
         if (change==3) e->failAssist=YES;
+        if (change==4) e->live.assistRecovery.attackRoster.rowBonus[0]=.9;
         Check(UntilPhase(session,e,@"stopped") && ![session.snapshot[@"completed"] unsignedIntValue] &&
             !e->live.dragged && e->releases==unsigned(held) && !e->skillAttempts,
             "changed member/Combo sources cancel before touch or cleanly release the owned multiplayer orb");

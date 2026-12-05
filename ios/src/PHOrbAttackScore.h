@@ -7,7 +7,7 @@ enum { PHOrbAttackPlain, PHOrbAttackFour, PHOrbAttackL, PHOrbAttackT,
     PHOrbAttackCross, PHOrbAttackSquare, PHOrbAttackShapes };
 struct PHOrbAttackMatches {
     double groups[5][PHOrbAttackShapes]{};
-    unsigned columns[5]{}, largest[5]{}, combos=0, colors=0;
+    unsigned columns[5]{}, rows[5]{}, largest[5]{}, combos=0, colors=0;
 };
 
 // Saturate each operation, including zero times a saturated factor. An extreme
@@ -20,6 +20,8 @@ inline double PHOrbAttackProduct(double a, double b) {
 inline bool PHOrbAttackRosterValid(const PHOrbAttackRoster &roster) {
     if (!roster.known || !roster.signature || !roster.colors || roster.colors>31 || roster.scaleCount>4) return false;
     unsigned actualColors=0;
+    for (double value:roster.rowBonus)
+        if (!std::isfinite(value) || value<0 || value>1e6) return false;
     for (const auto &m:roster.members) {
         bool active=false;
         for (double value:m.attribute) {
@@ -74,8 +76,14 @@ inline double PHOrbAttackBaseline(const PHOrbAttackRoster &roster, const PHOrbAt
         if (linked) factor=PHOrbAttackProduct(factor,m.link12);
         double member=0;
         const double shape[]{1,m.four,m.ell,m.tee,m.cross,m.square};
-        for (unsigned c=0;c<5;++c) for (unsigned s=0;s<PHOrbAttackShapes;++s)
-            member=std::min(1e60,member+PHOrbAttackProduct(PHOrbAttackProduct(m.attribute[c],matches.groups[c][s]),shape[s]));
+        for (unsigned c=0;c<5;++c) {
+            double attribute=0;
+            for (unsigned s=0;s<PHOrbAttackShapes;++s)
+                attribute=std::min(1e60,attribute+PHOrbAttackProduct(PHOrbAttackProduct(m.attribute[c],matches.groups[c][s]),shape[s]));
+            // Team rows boost this attribute, including its non-row groups.
+            // They do not boost the holder's other attacking attributes.
+            member=std::min(1e60,member+PHOrbAttackProduct(attribute,1+roster.rowBonus[c]*matches.rows[c]));
+        }
         total=std::min(1e60,total+PHOrbAttackProduct(member,factor));
     }
     for (unsigned i=0;i<roster.scaleCount;++i) {

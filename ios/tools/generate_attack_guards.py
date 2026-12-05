@@ -65,6 +65,10 @@ def main():
     mode.add_argument('--output', type=Path)
     args = parser.parse_args()
     receipt = json.loads((root / 'ios/research/attack-planning-20261204.json').read_text(encoding='utf-8'))
+    extension = json.loads((root / 'ios/research/attack-shapes-20261205.json').read_text(encoding='utf-8'))
+    if extension['native']['sha256'] != receipt['native']['sha256']:
+        raise ValueError('Attack guard receipts refer to different binaries')
+    receipt['native']['functions'].extend(extension['native']['functions'])
     text = generate(args.binary, receipt)
     if args.check:
         saved = (root / 'ios/src/PHOrbAttackGuards.h').read_text(encoding='utf-8')

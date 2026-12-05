@@ -16,9 +16,12 @@ NSDictionary *PHOrbPlanForTeamTurn(NSDictionary *plan, const PHOrbSnapshot *stat
     if (state->multiplayer.kind==PHOrbMultiplayerFour) {
         // Competitive local turn: one native fixed-variant leader and four
         // selected members. No solo HP recipe or invented event-score weights.
-        if (!PHOrbLeaderContextReady(state) || !state->leaderContext.extraHelper || !e->leaderGoalsKnown ||
-            !e->leaderSignature || recovery || asksAttack || asksShield)
-            return AssistBlocked([plan mutableCopy],@"four-player-team-unavailable",@"4 人單次：本機單邊隊長或實際隊員輸出來源未確認");
+        if (!PHOrbLeaderContextReady(state) || !state->leaderContext.extraHelper || !e->leaderSignature)
+            return AssistBlocked([plan mutableCopy],@"four-player-team-unavailable",@"4 人單次：本機單邊隊長來源未確認");
+        if (!e->leaderGoalsKnown)
+            return AssistBlocked([plan mutableCopy],@"four-player-leader-unsupported",@"4 人單次：隊長條件尚未完整解析，可改用嚴格設定並確認隊長目標");
+        if (recovery || asksAttack || asksShield)
+            return AssistBlocked([plan mutableCopy],@"four-player-tier-unavailable",@"4 人單次不套用單人解除或耐久層級");
         for (unsigned i=0;i<e->leaderGoals.count;++i)
             if (!AssistMergeLeaderGoal(&base,e->leaderGoals.items[i]))
                 return AssistBlocked([plan mutableCopy],@"goal-limit",@"4 人隊長與指定目標超過六項");
