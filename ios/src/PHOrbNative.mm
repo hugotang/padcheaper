@@ -143,6 +143,8 @@ bool ReadBoardEffects(PHOrbSnapshot &state, uintptr_t impl, uint32_t key1, uint3
 
 #include "PHOrbMultiplayer.inc"
 
+void ReadNoSkyfall(PHOrbSnapshot &state);
+
 bool Read(PHOrbSnapshot &state, PHBattleFrame frame, NSString **reason,
     PHOrbMultiplayerKind observedKind, bool multiplayerDisabled,
     const PHBattleIdentity *observedEntry, bool &entryConfirmed) {
@@ -337,6 +339,7 @@ bool Read(PHOrbSnapshot &state, PHBattleFrame frame, NSString **reason,
         !PHReadU32(header + PHBattleKey1RVA, &lastKey1) || lastKey1 != key1 ||
         !PHReadU32(header + PHBattleKey2RVA, &lastKey2) || lastKey2 != key2) return false;
     state.leadersValid = ReadLeaders(state, save, impl);
+    ReadNoSkyfall(state);
     state.valid = true;
     if (state.multiplayer.kind != PHOrbMultiplayerNone && !PHOrbMultiplayerWindow(&state)) {
         state.ordinary = false;
@@ -361,6 +364,23 @@ bool Read(PHOrbSnapshot &state, PHBattleFrame frame, NSString **reason,
 #include "PHOrbComboBonus.inc"
 #include "PHOrbAssistRecovery.inc"
 #include "PHOrbEnemyCombo.inc"
+
+void ReadNoSkyfall(PHOrbSnapshot &state) {
+    state.noSkyfall = {};
+    if (state.multiplayer.kind != PHOrbMultiplayerNone ||
+        !PHBattleIsSinglePlayer(state.identity.entryMode,state.identity.multiplayer) ||
+        !CheckEnemyPolicyCode(state.identity.header,PHOrbStageAbsorbTextGuards)) return;
+    // The guarded tail of 0x10054835C ORs these two sufficient sources.
+    // Other native sources (badge/dungeon rule) are deliberately not inferred.
+    uint8_t flag[2]{}; uint16_t turns[2]{};
+    for (unsigned i = 0; i < 2; ++i) {
+        if (!PHReadU8(state.identity.impl + PHOrbStageNoSkyfallOffset,&flag[i]) ||
+            !PHReadU16(state.identity.impl + PHOrbNoSkyfallDurationOffset,&turns[i])) return;
+        flag[i] &= 1; turns[i] &= 0x3ffu;
+    }
+    if (flag[0] != flag[1] || turns[0] != turns[1] || turns[0] > 511) return;
+    state.noSkyfall = {turns[0],flag[0],true};
+}
 #include "PHOrbEnemyTurnGuards.h"
 #include "PHOrbEnemyTurn.inc"
 #include "PHOrbEightNative.inc"
@@ -1017,6 +1037,10 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         return NO;
     }
     const bool multiplayer = live.multiplayer.kind != PHOrbMultiplayerNone;
+    if (expected->verifyCascadeShapes && !PHOrbSameNoSkyfall(expected,&live)) {
+        if (reason) *reason = @"盤內掉落形狀：無天降來源已改變，未繼續輸入";
+        return NO;
+    }
     if (multiplayer) {
         const bool sameGesture = _multiplayerOwnedOrb && live.dragged == _multiplayerOwnedOrb &&
             PHOrbSameTurn(&_multiplayerGesture, &live);
@@ -1169,6 +1193,17 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
             !last.ordinary || last.boardTransition || last.moves!=live.moves || last.dragged!=live.dragged ||
             last.inputManager!=live.inputManager || !PHOrbSamePlanBoard(&live.board,&last.board) ||
             !PHInputIsQuiet(&last.input) || !fishingInputReady(last)) return NO;
+    }
+    if (expected->verifyCascadeShapes) {
+        PHOrbSnapshot final{};
+        if (![self read:&final frame:frame reason:reason] || !final.valid || !final.ordinary || final.boardTransition || final.multiplayerDisabled ||
+            !PHOrbSameNoSkyfall(expected,&final) || !PHOrbSameTurn(&live,&final) ||
+            final.phase != 2 || final.dragged != live.dragged || final.moves != live.moves ||
+            !PHOrbSamePlanBoard(&live.board,&final.board) || !PHOrbSameLeaders(&live,&final) ||
+            !PHInputIsQuiet(&final.input)) {
+            if (reason) *reason = @"盤內掉落形狀：座標轉換後無天降或盤面已改變，未繼續輸入";
+            return NO;
+        }
     }
     if (!fishingInputReady(live)) return NO;
     if (beginning) {

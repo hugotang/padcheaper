@@ -44,6 +44,7 @@ static PHBattleFrame Frame() { PHBattleFrame f{}; f.header=100; f.player=42; f.e
 static PHFourState Menu() {
     PHFourState s{}; s.frame=Frame(); s.valid=s.stable=s.interactive=s.inputQuiet=true;
     s.page=PHFourLobby; s.menu=s.requestedMenu=260; s.phase=18;
+    s.globalOverlay=s.request=-1;
     s.category=11; s.variant=16; s.dungeon=777; s.floor=1; s.input=20; return s;
 }
 static void Overview(PHFourState &s) {
@@ -68,19 +69,34 @@ static void Tick(PHFourSession *s,FourEngine *e,double time) {
     [s finishNativeFrame]; [s beforeFrame:Frame() time:time]; [s finishNativeFrame];
     (void)e;
 }
-static void Draft(PHFourSession *s,FourEngine *e) {
+static void Queue(PHFourSession *s,FourEngine *e) {
     [s start:Frame() time:1]; Tick(s,e,2); Tick(s,e,2.01);
     Overview(e->live); Tick(s,e,3); Tick(s,e,3.01);
     e->live.page=PHFourQueueConfirm; Tick(s,e,4); Tick(s,e,4.01);
     e->live.page=PHFourMatching; e->live.phase=59; e->live.interactive=false; Tick(s,e,5);
-    e->live.page=PHFourDraft; e->live.data=90; e->live.seat=1; e->live.leader=9014198;
-    e->live.menu=e->live.requestedMenu=261; e->live.phase=18; e->live.interactive=true;
-    e->live.floor=3; e->live.matchDungeon=777; e->live.matchSeed=123; e->live.floorList=80; e->live.draftSourceKnown=true;
-    e->live.draftPhase=7; e->live.timerActive=true; e->live.durationLowerBound=20;
-    e->live.leaderCard.colors=1; e->live.leaderCard.known=true;
+}
+static void DraftPage(PHFourState &s) {
+    s.page=PHFourDraft; s.data=90; s.seat=1; s.leader=9014198;
+    s.menu=s.requestedMenu=261; s.phase=18; s.interactive=s.stable=true;
+    s.floor=3; s.matchDungeon=777; s.matchSeed=123; s.floorList=80;
+    s.draftSourceKnown=s.eventSourceKnown=s.hostKnown=true; s.hostFlags=3;
+    s.modal=0; s.modalKind=0; s.modalOwned=s.blocked=false; s.wait=PHFourWaitNone;
+    s.draftPhase=7; s.timerActive=true; s.durationLowerBound=20;
+    s.leaderCard.colors=1; s.leaderCard.known=true;
     for (unsigned i=0;i<5;++i) {
-        auto &c=e->live.candidates[i]; c.id=9000100+i; c.colors=1u<<i; c.selectable=c.known=true;
+        auto &c=s.candidates[i]; c.id=9000100+i; c.colors=1u<<i; c.selectable=c.known=true;
     }
+}
+static void IntroPage(PHFourState &s,uint16_t phase=0,uint32_t modal=25) {
+    DraftPage(s); s.page=PHFourMatching; s.draftPhase=phase;
+    s.floor=1; s.leader=0; s.leaderCard={};
+    s.interactive=s.draftSourceKnown=s.timerActive=false;
+    for (auto &c:s.candidates) c={};
+    s.modalKind=modal; s.modal=modal ? 50 : 0; s.modalOwned=s.blocked=modal!=0;
+    s.wait=PHFourPassiveWait(s);
+}
+static void Draft(PHFourSession *s,FourEngine *e) {
+    Queue(s,e); DraftPage(e->live);
     Tick(s,e,6);
 }
 static void Picks(PHFourSession *s,FourEngine *e,bool retireOnLast=false) {
@@ -96,6 +112,62 @@ static void Picks(PHFourSession *s,FourEngine *e,bool retireOnLast=false) {
     }
 }
 int main() { @autoreleasepool {
+    {
+        auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu();
+        auto s=[[PHFourSession alloc] initWithEngine:e battle:b]; Queue(s,e);
+        IntroPage(e->live); e->live.matchSeed=122; e->live.floorList=79; Tick(s,e,6);
+        Check(s.active && e->sends==3 && !b->starts,"known blocked wait modal preserves confirmed queue without input");
+        Tick(s,e,40);
+        IntroPage(e->live,3,0); e->live.floor=3; Tick(s,e,50);
+        Check(s.active && e->sends==3 && [s.snapshot[@"message"] containsString:@"動畫"],
+            "native start can replace the provisional seed/list and choose the floor before leader binding");
+        IntroPage(e->live,6,0); Tick(s,e,55);
+        DraftPage(e->live); Tick(s,e,60);
+        Check(s.active && e->sends==4 && e->action==PHFourPick,"settled verified draft resumes selection exactly once");
+        NSArray<NSDictionary *> *history=s.snapshot[@"nativeHistory"];
+        NSDictionary *first=history.lastObject[@"page"];
+        Check([s.snapshot[@"schema"] intValue]==3 && first[@"draftPhase"]!=nil && first[@"globalOverlay"]!=nil,
+            "bounded transition history includes modal and phase diagnostics");
+    }
+    {
+        auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu(); Overview(e->live);
+        auto s=[[PHFourSession alloc] initWithEngine:e battle:b];
+        [s start:Frame() time:1]; Tick(s,e,2); Tick(s,e,2.01);
+        e->live.page=PHFourQueueConfirm; Tick(s,e,3); Tick(s,e,3.01);
+        IntroPage(e->live,3,0); e->live.floor=3; Tick(s,e,15);
+        Check(s.active && e->sends==2 && ![s.snapshot[@"awaitingReceipt"] boolValue],
+            "first observed host may already be in roulette after the native floor changed");
+        for (unsigned i=0;i<30;++i) { e->live.draftStep=i%6; Tick(s,e,16+i); }
+        Check([s.snapshot[@"nativeHistory"] count]==24,"diagnostic history is bounded");
+        Tick(s,e,124);
+        Check(!s.active && e->sends==2,"phase updates never renew confirmation-to-draft timeout or repeat confirmation");
+    }
+    for (unsigned failure=0;failure<12;++failure) {
+        auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu();
+        auto s=[[PHFourSession alloc] initWithEngine:e battle:b]; Queue(s,e);
+        IntroPage(e->live,3,0); Tick(s,e,6);
+        if (failure==0) { e->live.modalKind=19; e->live.modal=50; e->live.blocked=true; }
+        if (failure==1) e->live.inputQuiet=false;
+        if (failure==2) ++e->live.input;
+        if (failure==3) ++e->live.seat;
+        if (failure==4) ++e->live.matchSeed;
+        if (failure==5) ++e->live.data;
+        if (failure==6) ++e->live.serial;
+        if (failure==7) { DraftPage(e->live); ++e->live.floorList; }
+        if (failure==8) e->live.selected[0]=9000101;
+        if (failure==9) e->failRead=true;
+        if (failure==10) e->live.draftPhase=0;
+        if (failure==11) [s stop:@"manual stop"];
+        Tick(s,e,7);
+        Check(!s.active && e->sends==3 && !b->starts,
+            "modal, takeover, input, seat, match, window, selection, read failure, regression or stop revokes waiting");
+    }
+    {
+        auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu();
+        auto s=[[PHFourSession alloc] initWithEngine:e battle:b]; Draft(s,e); Tick(s,e,6.01);
+        IntroPage(e->live,3,0); Tick(s,e,7);
+        Check(!s.active && e->sends==4,"a bound draft cannot return to an intro or abandon its pending pick");
+    }
     {
         auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu();
         auto s=[[PHFourSession alloc] initWithEngine:e battle:b];

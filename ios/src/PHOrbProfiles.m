@@ -48,6 +48,7 @@ NSDictionary *PHOrbCanonicalSettings(id settings) {
     NSNumber *allowThornsWithHeartMatch = settings[@"allowThornsWithHeartMatch"] ?: @NO;
     NSNumber *allowPoisonWithHeartFour = settings[@"allowPoisonWithHeartFour"] ?: @NO;
     NSNumber *diagonal = settings[@"diagonal"] ?: @NO;
+    NSNumber *allowCascadeShapes = settings[@"allowCascadeShapes"] ?: @NO;
     NSNumber *assistRecoveryL = settings[@"assistRecoveryL"] ?: @NO;
     NSNumber *ignoreComboAbsorb = settings[@"ignoreComboAbsorb"] ?: @NO;
     NSNumber *waitRequiredSkill = settings[@"waitRequiredSkill"] ?: @NO;
@@ -57,7 +58,7 @@ NSDictionary *PHOrbCanonicalSettings(id settings) {
         !PHOrbReadGoals(settings[@"goals"], &goals) || ([mode isEqual:@"manual"] && !goals.count) ||
         !PHOrbSkillRulesValid(rules) || !PHOrbRecoveryValid(recovery) || !PHOrbProfileIsBoolean(thornComboPriority) ||
         !PHOrbProfileIsBoolean(allowThornsWithHeartMatch) || !PHOrbProfileIsBoolean(allowThornFishing) ||
-        !PHOrbProfileIsBoolean(allowPoisonWithHeartFour) || !PHOrbProfileIsBoolean(diagonal) ||
+        !PHOrbProfileIsBoolean(allowPoisonWithHeartFour) || !PHOrbProfileIsBoolean(diagonal) || !PHOrbProfileIsBoolean(allowCascadeShapes) ||
         !PHOrbProfileIsBoolean(assistRecoveryL) || !PHOrbProfileIsBoolean(ignoreComboAbsorb) ||
         !PHOrbProfileIsBoolean(waitRequiredSkill) || !Integer(minimumTotalCombo,100)) return nil;
     NSMutableArray *saved = [NSMutableArray array];
@@ -65,7 +66,7 @@ NSDictionary *PHOrbCanonicalSettings(id settings) {
     return @{@"quality":quality, @"mode":mode, @"goals":PHOrbGoalsJSON(&goals), @"rules":[saved copy],
         @"recovery":[recovery copy], @"thornComboPriority":thornComboPriority,
         @"allowThornsWithHeartMatch":allowThornsWithHeartMatch, @"allowThornFishing":allowThornFishing,
-        @"allowPoisonWithHeartFour":allowPoisonWithHeartFour, @"diagonal":diagonal, @"assistRecoveryL":assistRecoveryL,
+        @"allowPoisonWithHeartFour":allowPoisonWithHeartFour, @"diagonal":diagonal, @"allowCascadeShapes":allowCascadeShapes, @"assistRecoveryL":assistRecoveryL,
         @"ignoreComboAbsorb":ignoreComboAbsorb, @"waitRequiredSkill":waitRequiredSkill, @"minimumTotalCombo":minimumTotalCombo};
 }
 
@@ -99,7 +100,7 @@ BOOL PHOrbProfilesValid(id library) {
             (![record[@"dungeon"] unsignedIntValue] && [record[@"floor"] unsignedIntValue]) ||
             !PHOrbCanonicalSettings(record[@"settings"]) ||
             !KeysWithOptional(record[@"settings"], @[@"quality", @"mode", @"goals", @"rules"],
-                @[@"recovery", @"thornComboPriority", @"allowThornsWithHeartMatch", @"allowThornFishing", @"allowPoisonWithHeartFour", @"diagonal", @"assistRecoveryL", @"ignoreComboAbsorb", @"waitRequiredSkill", @"minimumTotalCombo"])) return NO;
+                @[@"recovery", @"thornComboPriority", @"allowThornsWithHeartMatch", @"allowThornFishing", @"allowPoisonWithHeartFour", @"diagonal", @"allowCascadeShapes", @"assistRecoveryL", @"ignoreComboAbsorb", @"waitRequiredSkill", @"minimumTotalCombo"])) return NO;
         for (id number in record[@"team"]) {
             uint16_t catalogID = 0;
             if (!Integer(number, UINT16_MAX) || ([number unsignedIntValue] &&
@@ -318,7 +319,7 @@ NSDictionary *PHOrbProfileFromPlan(id plan, NSString **reason) {
         !OpeningValidWithReason(plan[@"opening"], plan[@"formation"], reason)) return nil;
     if (reason) *reason = @"盤面 board 含缺少或不支援的欄位；未匯入";
     if (!KeysWithOptional(plan[@"board"], @[@"quality", @"mode", @"goals", @"recovery"],
-            @[@"thornComboPriority", @"allowThornsWithHeartMatch", @"allowThornFishing", @"allowPoisonWithHeartFour", @"diagonal", @"assistRecoveryL", @"ignoreComboAbsorb", @"waitRequiredSkill", @"minimumTotalCombo"])) return nil;
+            @[@"thornComboPriority", @"allowThornsWithHeartMatch", @"allowThornFishing", @"allowPoisonWithHeartFour", @"diagonal", @"allowCascadeShapes", @"assistRecoveryL", @"ignoreComboAbsorb", @"waitRequiredSkill", @"minimumTotalCombo"])) return nil;
     if (reason) *reason = @"盤面目標或循環技能 rotation 的條件／數值無效；未匯入";
     NSMutableDictionary *settings = [plan[@"board"] mutableCopy]; settings[@"rules"] = plan[@"rotation"];
     NSDictionary *canonical = PHOrbCanonicalSettings(settings);
@@ -462,6 +463,9 @@ NSString *PHOrbPlanDescription(NSDictionary *plan) {
     [lines addObject:[NSString stringWithFormat:@"\n盤面目標：%@\n求路品質：%@", PHOrbGoalsDescription(profile[@"settings"][@"goals"]), profile[@"settings"][@"quality"]]];
     [lines addObject:[profile[@"settings"][@"diagonal"] boolValue] ?
         @"斜向轉珠：開啟；可走相鄰八方向，消除仍按橫直規則" : @"斜向轉珠：關閉；只走上下左右"];
+    [lines addObject:[profile[@"settings"][@"allowCascadeShapes"] boolValue] ?
+        @"盤內掉落形狀：開啟；僅確認無天降的單人普通盤，首消回復／加算及固定計畫維持原規則" :
+        @"盤內掉落形狀：關閉；形狀目標只算首消"];
     [lines addObject:[profile[@"settings"][@"thornComboPriority"] boolValue] ?
         @"荊棘盤優先 Combo：開啟；仍需符合回復條件及整條路徑的 HP 預算" : @"荊棘盤優先 Combo：關閉；優先較少傷害"];
     [lines addObject:[profile[@"settings"][@"allowThornsWithHeartMatch"] boolValue] ?

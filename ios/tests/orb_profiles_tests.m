@@ -19,6 +19,22 @@ static NSDictionary *Library(NSArray *profiles, NSString *selected, BOOL automat
 #include "orb_eight_profiles_tests.inc"
 static void SharingTests(void) {
     NSString *reason = nil;
+    Check([PHOrbCanonicalSettings(Settings())[@"allowCascadeShapes"] isEqual:@NO],"old profiles default cascade shapes off");
+    NSMutableDictionary *cascadeProfile = Profile(@"cascade-shapes");
+    NSMutableDictionary *cascadeSettings = [Settings() mutableCopy]; cascadeSettings[@"allowCascadeShapes"] = @YES;
+    cascadeProfile[@"settings"] = cascadeSettings;
+    NSData *cascadeData = PHOrbExportProfileData(cascadeProfile,&reason);
+    NSDictionary *cascadeLibrary = PHOrbProfilesImportingData(PHOrbDefaultProfiles(),cascadeData,&reason);
+    Check(cascadeLibrary && [cascadeLibrary[@"profiles"][0][@"settings"][@"allowCascadeShapes"] isEqual:@YES],
+        "cascade shape preference survives profile export and import");
+    cascadeSettings[@"allowCascadeShapes"] = @1;
+    Check(!PHOrbCanonicalSettings(cascadeSettings),"numeric cascade shape preference is rejected");
+    NSMutableDictionary *cascadePlan = [ReadPlanFixture() mutableCopy];
+    NSMutableDictionary *cascadeBoard = [cascadePlan[@"board"] mutableCopy];
+    cascadeBoard[@"allowCascadeShapes"] = @YES; cascadePlan[@"board"] = cascadeBoard;
+    NSDictionary *cascadePlanProfile = PHOrbProfileFromPlan(cascadePlan,&reason);
+    Check(cascadePlanProfile && [PHOrbPlanFromProfile(cascadePlanProfile)[@"board"][@"allowCascadeShapes"] isEqual:@YES],
+        "team plan board preserves the same opt-in through import and export");
     NSDictionary *profile = Profile(@"portable");
     NSData *data = PHOrbExportProfileData(profile,&reason);
     NSDictionary *package = data ? [NSJSONSerialization JSONObjectWithData:data options:NSJSONReadingMutableContainers error:NULL] : nil;

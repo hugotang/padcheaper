@@ -1,5 +1,9 @@
 # PADCheaper iOS 版本紀錄
 
+## 0.5.84-orbs（編譯測試中）
+
+- 新增預設關閉的盤內掉落形狀策略設定，並修正 4P loading／隨機隊長動畫誤停。完整回歸、iOS 建置及 UI 驗證進行中，尚未交付。[版本說明](docs/release-0.5.84.md)
+
 ## 0.5.83-orbs（2026-12-05 交付）
 
 - 修正「4P 配對打一場」誤按 Room Match：Auto Match 按鈕改為 `9627`，核對原生 menu `267` 與 variant `23`，拒絕 Room Match 路由。新增前後頁面及嘗試按鈕診斷；原生／Session 回歸已執行通過。[更正紀錄](research/four-player-auto-route-20261205.json)

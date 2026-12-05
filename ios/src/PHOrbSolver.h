@@ -76,7 +76,15 @@ struct PHOrbSolveOptions {
     unsigned retryFocusGoal = PHOrbMaxGoals;
     PHOrbHealingObjective healing{}; // Optional supported solo baseline; hard goals/hazards always win.
     PHOrbAttackObjective attack{};
+    // Session-only effective opt-in, after fresh native no-skyfall proof.
+    // Saved preference alone must never set this. First-wave-only contracts,
+    // fixed plans and spinner/fishing searches retain their existing scope.
+    bool allowCascadeShapes = false;
 };
+
+// Structural gate only; native no-skyfall/solo/recovery evidence belongs to
+// the session. A non-eligible request must not relax any shape goals.
+const char *PHOrbCascadeShapesEligibilityReason(const PHOrbBoard &board, const PHOrbSolveOptions &options) noexcept;
 
 enum class PHOrbSearchQuality { Fast, Balanced, Thorough };
 PHOrbSolveOptions PHOrbOptionsForQuality(PHOrbSearchQuality quality) noexcept;
@@ -113,7 +121,8 @@ struct PHOrbFishingPlan {
 // passing the exchange bound first, and select at most two. fishColor is output
 // here, not an input filter. comboUpper ignores shape layout and route geometry.
 PHOrbFishingPlan PHOrbPlanFishing(const PHOrbBoard &board, const PHOrbSolveOptions &options) noexcept;
-// Re-evaluate a released board. Shape goals require the first removal wave;
+// Re-evaluate a released board. Shape goals default to the first removal wave;
+// WithOptions may opt into verified no-skyfall existing-orb cascades.
 // combos/colors/connected-match counts may include deterministic cascades.
 // Four means exactly four marked, connected orbs in a line; unmarked same-
 // colour neighbours are allowed. L/T/cross/square retain their conservative
@@ -177,9 +186,13 @@ bool PHOrbEvaluateRoute(const PHOrbBoard &board, const PHOrbRoute &route, const 
 // scoring. Evaluation calls can exceed candidate counts when scores are checked
 // under both guidance policies. Shape-specific spinner, fishing and activity
 // policies remain separate from ordinary colour recovery.
-// After ordinary thorn-free single-square goals fail, up to two extra beams
+// After ordinary thorn-free square goals fail, up to two extra beams
 // use distinct-donor and filled-template guidance in the original remaining
-// deadline. squareRecoveryPasses is included in searchPasses, not backtracks.
+// deadline, focusing the largest remaining group deficit (including count>1).
+// squareRecoveryPasses is included in searchPasses, not backtracks.
+// Explicit verified no-skyfall shape mode may reserve at most two additional
+// beams for actual gravity-board hints. They share the original deadline and
+// step limit; cascadeRecoveryPasses is also included in searchPasses.
 // Strict six-colour-four ordinary attacks first use at most 48 beams of
 // cached per-colour template hints, normally within two thirds of the same
 // deadline. Orthogonal exactly-four transport may use the whole original

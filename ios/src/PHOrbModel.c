@@ -211,6 +211,18 @@ bool PHOrbSameFishingPlanBoard(const PHOrbBoard *a, const PHOrbBoard *b, unsigne
     return false;
 }
 
+bool PHOrbNoSkyfallConfirmed(const PHOrbSnapshot *state) {
+    return state && state->noSkyfall.known && state->multiplayer.kind == PHOrbMultiplayerNone &&
+        PHBattleIsSinglePlayer(state->identity.entryMode,state->identity.multiplayer) &&
+        (state->noSkyfall.stageFlag == 1 ||
+            (state->noSkyfall.skillTurns > 0 && state->noSkyfall.skillTurns <= 511));
+}
+
+bool PHOrbSameNoSkyfall(const PHOrbSnapshot *a, const PHOrbSnapshot *b) {
+    return PHOrbNoSkyfallConfirmed(a) && PHOrbNoSkyfallConfirmed(b) &&
+        a->noSkyfall.stageFlag == b->noSkyfall.stageFlag && a->noSkyfall.skillTurns == b->noSkyfall.skillTurns;
+}
+
 bool PHOrbSameTurn(const PHOrbSnapshot *a, const PHOrbSnapshot *b) {
     return a && b && PHBattleSameIdentity(&a->identity, &b->identity) && a->wave == b->wave &&
         PHOrbSameMultiplayerTurn(&a->multiplayer, &b->multiplayer) &&

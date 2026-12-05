@@ -10,6 +10,37 @@ static inline bool PHFourSameFrame(PHBattleFrame a, PHBattleFrame b) {
 static inline unsigned PHFourSelected(const PHFourState &s) {
     unsigned n=0; for (uint32_t id:s.selected) n+=id!=0; return n;
 }
+// Passive only: native host/queue identity is checked separately from the
+// shuffled floor and leader, which are not final during phases 0..6.
+static inline PHFourWait PHFourPassiveWait(const PHFourState &s) {
+    if (!s.valid || !s.stable || !s.inputQuiet || !s.hostKnown || !s.eventSourceKnown ||
+        s.page!=PHFourMatching || s.scene || s.requestedScene || s.phase!=18 || s.menu!=261 || s.requestedMenu!=261 ||
+        s.variant!=23 || s.category!=11 || s.seat>=4 || s.roundIndex || PHFourSelected(s) ||
+        s.globalModal || s.globalOverlay>=0 || !(s.hostFlags&2u) ||
+        (s.hostFlags&(0x20u|0x40u|0x100u|0x200u|0x400u)) || (s.implFlags&0x340u) ||
+        (s.request!=-1 && s.request!=93) || s.draftPhase>6 || s.draftStep>5) return PHFourWaitNone;
+    // 0x10034DA98 builds 24/25/26 for the three Auto Match layouts;
+    // 0x10034A100 closes them when phase 1 begins. No acknowledgement tap.
+    if (s.modal || s.modalKind)
+        return s.modal && s.modalOwned && s.modalKind>=24 && s.modalKind<=26 && s.draftPhase<=1 ?
+            PHFourWaitPlayers : PHFourWaitNone;
+    return s.draftPhase<=1 ? PHFourWaitPlayers : PHFourWaitIntro;
+}
+static inline bool PHFourIntroFromQueue(const PHFourState &queue,const PHFourState &s) {
+    return PHFourPassiveWait(s)!=PHFourWaitNone && PHFourSameFrame(queue.frame,s.frame) &&
+        queue.input==s.input && queue.impl==s.impl && queue.variant==23 &&
+        queue.menu==267 && queue.requestedMenu==267 && queue.category==11 && queue.floor==1 &&
+        queue.dungeon==s.dungeon && s.matchDungeon==s.dungeon && s.floorList;
+}
+static inline bool PHFourSameIntro(const PHFourState &a,const PHFourState &b) {
+    return PHFourSameFrame(a.frame,b.frame) && a.input==b.input && a.impl==b.impl &&
+        a.handler==b.handler && a.window==b.window && a.serial==b.serial && a.data==b.data && a.seat==b.seat &&
+        a.variant==b.variant && a.dungeon==b.dungeon && a.eventSourceKnown && b.eventSourceKnown &&
+        a.matchDungeon==b.matchDungeon && a.roundIndex==b.roundIndex &&
+        // Native message 47 can replace the provisional seed/list at match
+        // start (0x1003A0550 -> 0x10039ECB4). Freeze them once intro begins.
+        (a.draftPhase<=1 || (a.matchSeed==b.matchSeed && a.floorList==b.floorList));
+}
 // JP 23.6.1: lobby 260/16 --9627--> overview 267/23 --> draft 261/23.
 // 9625 enters Room Match (266/16). A lobby variant is not match authority.
 static inline bool PHFourRoute(const PHFourState &s) {

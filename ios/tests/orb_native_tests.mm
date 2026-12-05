@@ -414,6 +414,7 @@ static void ReadIssueNativeTests() {
 #include "orb_effect_native_tests.inc"
 #include "orb_thorn_native_tests.inc"
 #include "orb_diagonal_native_tests.inc"
+#include "orb_cascade_native_tests.inc"
 #include "orb_skill_window_native_tests.inc"
 #include "orb_multiplayer_native_tests.inc"
 #include "orb_eight_native_tests.inc"
@@ -421,6 +422,7 @@ static void ReadIssueNativeTests() {
 
 int main() {
     @autoreleasepool {
+        CascadeNativeTests();
         FixedNativeTests();
         MultiplayerNativeTests();
         Reset(); id<PHOrbEngine> engine = PHCreateOrbEngine(); PHOrbSnapshot state{}; NSString *reason = nil;

@@ -29,6 +29,7 @@
   "orbs": {
     "quality": "balanced",
     "diagonal": false,
+    "allowCascadeShapes": false,
     "thornComboPriority": false,
     "allowThornsWithHeartMatch": false,
     "allowPoisonWithHeartFour": false,

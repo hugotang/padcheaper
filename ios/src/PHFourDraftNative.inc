@@ -84,8 +84,8 @@ uintptr_t Parent(uintptr_t save,uint16_t dungeon) {
     }
     return parent;
 }
-bool DraftSource(uintptr_t save,uintptr_t shared,PHFourState &s) {
-    uint16_t savedDungeon=0,floors=0,selectedFloor=0; uint32_t count=0;
+bool DraftEventSource(uintptr_t save,uintptr_t shared,PHFourState &s) {
+    uint16_t savedDungeon=0,floors=0; uint32_t count=0;
     const uintptr_t parent=Parent(save,s.dungeon);
     // 0x100348F9C stores the queued event dungeon; 0x10034FBF4 assigns
     // W+7762 from the native shuffled list. Auto Match variant 23 starts at round 0.
@@ -94,7 +94,12 @@ bool DraftSource(uintptr_t save,uintptr_t shared,PHFourState &s) {
         !Read(shared+0x14bf4,s.matchSeed) || !Read(shared+0x14bf8,s.matchDungeon) || s.matchDungeon!=s.dungeon ||
         !Read(shared+0x14c30,s.roundIndex) || s.roundIndex!=0 ||
         !Read(shared+0x14c40,s.floorList) || !Range(s.floorList,32) ||
-        !Read(s.floorList+24,count) || count!=floors ||
+        !Read(s.floorList+24,count) || count!=floors) return false;
+    s.eventSourceKnown=true; return true;
+}
+bool DraftSource(uintptr_t save,uintptr_t shared,PHFourState &s) {
+    uint16_t selectedFloor=0;
+    if (!DraftEventSource(save,shared,s) ||
         !Read(s.floorList+2u*s.roundIndex,selectedFloor) || !selectedFloor || selectedFloor!=s.floor) return false;
     s.draftSourceKnown=true; return true;
 }

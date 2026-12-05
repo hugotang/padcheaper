@@ -38,11 +38,14 @@ bool Code(uintptr_t header,NSString **reason) {
     }
     return true;
 }
+bool WindowSource(uintptr_t w,uintptr_t impl,uintptr_t callback) {
+    uintptr_t owner=0,cb=0;
+    return Range(w,488) && Read(w+192,owner) && owner==impl && Read(w+480,cb) && cb==callback;
+}
 bool Window(uintptr_t w,uintptr_t impl,uintptr_t callback) {
-    uint32_t flags=0; float alpha=0,target=0; uintptr_t owner=0,cb=0;
-    return Range(w,488) && Read(w+344,flags) && (flags&1u) && !(flags&(2u|0x80u|0x4000000u)) &&
-        Read(w+364,alpha) && Read(w+368,target) && alpha==1 && target==1 &&
-        Read(w+192,owner) && owner==impl && Read(w+480,cb) && cb==callback;
+    uint32_t flags=0; float alpha=0,target=0;
+    return WindowSource(w,impl,callback) && Read(w+344,flags) && (flags&1u) && !(flags&(2u|0x80u|0x4000000u)) &&
+        Read(w+364,alpha) && Read(w+368,target) && alpha==1 && target==1;
 }
 bool Viewport(uintptr_t header,uint16_t (&size)[2]) {
     return PHReadMemory(header+PHStageViewportRVA,size,sizeof(size)) &&
@@ -71,20 +74,24 @@ uintptr_t Button(uintptr_t header,uintptr_t w,uint16_t id) {
 
 bool Draft(PHFourState &s) {
     uintptr_t h=s.frame.header,save=h+PHSaveRVA,shared=h+0x1b38890;
-    float fade=0,offset=0,target=0; int32_t velocity=0; int16_t request=0; uint32_t flags=0;
+    float fade=0,offset=0,target=0; int32_t velocity=0;
     uint8_t active=0;
     if (!Read(s.handler+32,s.data) || !Range(s.data,81600) || !Read(h+0x2acfbec,s.seat) || s.seat>=4 ||
         !Read(h+0x13ba78e,s.draftPhase) || !Read(h+0x13ba792,s.draftStep) ||
         !Read(s.data+81428,s.modalKind) || !Read(s.data+81432,s.modal) ||
-        !Read(s.data+81456,s.hostFlags) || !Read(s.data+81444,request) || !Read(s.impl+46036,flags) ||
+        !Read(s.data+81456,s.hostFlags) || !Read(s.data+81444,s.request) || !Read(s.impl+46036,s.implFlags) ||
         !Read(s.data+81260,offset) || !Read(s.data+81264,target) || !Read(s.data+81392,velocity) ||
         !Read(h+0x13ba910,fade) || !Read(s.data+80760,s.clock) || !Read(s.data+80768,active) || active>1 ||
         !PHReadMemory(shared+85064+16u*s.seat,s.selected,sizeof(s.selected))) return false;
     s.timerActive=active;
-    s.blocked|=s.modal || s.modalKind || (s.hostFlags&0x100u);
+    s.hostKnown=WindowSource(s.window,s.impl,h+0x13ba748);
+    if (!s.hostKnown || !DraftEventSource(save,shared,s)) return false;
+    s.modalOwned=s.modal && WindowSource(s.modal,s.impl,h+0x13ba748);
+    s.blocked|=s.modal || s.modalKind || (s.hostFlags&0x100u) || s.draftPhase>9;
     s.page=s.draftPhase==7 ? PHFourDraft : s.draftPhase==8 || s.draftPhase==9 ? PHFourWaiting : PHFourMatching;
+    s.wait=PHFourPassiveWait(s);
     s.interactive &= s.draftPhase==7 && (s.draftStep==0 || s.draftStep==3) &&
-        !s.blocked && (s.hostFlags&1u) && request==-1 && !(flags&0x40u) &&
+        !s.blocked && (s.hostFlags&1u) && s.request==-1 && !(s.implFlags&0x40u) &&
         std::isfinite(offset) && offset==target && velocity==0 && fade==1 && active && s.clock;
     if (s.draftPhase!=7 && s.draftPhase!=8 && s.draftPhase!=9) return true;
     if (!DraftSource(save,shared,s) || !Leader(save,s)) return false;
@@ -128,7 +135,7 @@ bool Draft(PHFourState &s) {
     return true;
 }
 bool Capture(PHFourState &s,PHBattleFrame frame,NSString **reason) {
-    s={}; s.frame=frame; s.seat=UINT8_MAX; s.page=PHFourOther;
+    s={}; s.frame=frame; s.seat=UINT8_MAX; s.page=PHFourOther; s.globalOverlay=s.request=-1;
     if (reason) *reason=@"4P 原生頁面或操作來源未確認";
     if (!NSThread.isMainThread || !frame.ready || !frame.enabled || !frame.header || frame.header>UINTPTR_MAX-0x3000000) return false;
     const uintptr_t h=frame.header,save=h+PHSaveRVA; uint32_t player=0;
@@ -145,9 +152,9 @@ bool Capture(PHFourState &s,PHBattleFrame frame,NSString **reason) {
         !Read(h+PHStageMenuImplRVA,check) || check!=s.impl || !Read(s.impl,back) || back!=object ||
         !Read(s.impl+3790,s.phase) || !Read(s.impl+7644,s.menu) || !Read(s.impl+7648,s.requestedMenu) ||
         !Read(s.impl+7756,s.category) || !Read(s.impl+7760,s.dungeon) || !Read(s.impl+7762,s.floor)) return false;
-    uintptr_t modal=0; int16_t overlay=-1; uint8_t blocked=0;
-    if (!Read(s.impl+10128,modal) || !Read(s.impl+10184,overlay) || !Read(s.impl+7908,blocked)) return false;
-    s.blocked=modal || overlay>=0;
+    if (!Read(s.impl+10128,s.globalModal) || !Read(s.impl+10184,s.globalOverlay) ||
+        !Read(s.impl+7908,s.nativeInputBlocked)) return false;
+    s.blocked=s.globalModal || s.globalOverlay>=0;
     if (s.menu==15 || s.menu==217 || s.requestedMenu==15 || s.requestedMenu==217) {
         s.blocked=true; if (reason) *reason=@"體力不足，4P 配對已停止"; return true;
     }
@@ -191,7 +198,7 @@ bool Capture(PHFourState &s,PHBattleFrame frame,NSString **reason) {
     } else {
         callback=h+0x13ba748; s.interactive=true;
     }
-    s.interactive &= !blocked && !s.blocked && Window(s.window,s.impl,callback);
+    s.interactive &= !s.nativeInputBlocked && !s.blocked && Window(s.window,s.impl,callback);
     if (!Read(s.window+338,s.serial)) return false;
     if (s.menu==261 && !Draft(s)) return false;
     uint8_t scenes[2]{}; uint32_t menu=0,variant=0,requested=0; uint16_t phase=0,category=0,dungeon=0,floor=0;
@@ -201,7 +208,7 @@ bool Capture(PHFourState &s,PHBattleFrame frame,NSString **reason) {
         !Read(s.impl+7648,requested) || requested!=s.requestedMenu || !Read(s.impl+7756,category) || category!=s.category ||
         !Read(s.impl+7760,dungeon) || dungeon!=s.dungeon || !Read(s.impl+7762,floor) || floor!=s.floor ||
         !Read(h+PHBattleInputRVA,check) || check!=s.input) return false;
-    if (reason) *reason=s.blocked ? @"4P 出現其他原生視窗，流程已停止" : nil;
+    if (reason) *reason=s.blocked && s.wait==PHFourWaitNone ? @"4P 出現其他原生視窗或連線異常，流程已停止" : nil;
     return true;
 }
 bool RawPoint(uintptr_t header,float x,float y,float *raw) {

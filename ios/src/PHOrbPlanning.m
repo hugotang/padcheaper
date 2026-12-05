@@ -60,15 +60,17 @@ NSArray<NSDictionary *> *PHOrbGoalsJSON(const PHOrbGoalSet *goals) {
     return result;
 }
 
-NSString *PHOrbGoalDescription(NSDictionary *goal) {
+NSString *PHOrbGoalDescriptionForScope(NSDictionary *goal, BOOL cascadeShapes) {
     NSString *kind = goal[@"kind"], *color = PHOrbColorTitle([goal[@"colors"] unsignedIntegerValue]);
     NSUInteger count = [goal[@"count"] unsignedIntegerValue];
     if ([kind isEqual:@"combo"]) return [NSString stringWithFormat:@"至少 %lu Combo", (unsigned long)count];
     if ([kind isEqual:@"colors"]) return [NSString stringWithFormat:@"%@中消除 %lu 種顏色", color, (unsigned long)count];
     NSString *shape = [kind isEqual:@"match"] ? [NSString stringWithFormat:@"至少 %@ 顆連消", goal[@"length"]] : PHOrbGoalTitle(kind);
-    if ([kind isEqual:@"exact"]) shape = [NSString stringWithFormat:@"首批剛好 %@ 顆連消", goal[@"length"]];
+    if ([kind isEqual:@"exact"]) shape = [NSString stringWithFormat:cascadeShapes ? @"剛好 %@ 顆連消（含盤內掉落）" : @"首批剛好 %@ 顆連消", goal[@"length"]];
     return [NSString stringWithFormat:@"%@ %@ × %lu 組", color, shape, (unsigned long)count];
 }
+
+NSString *PHOrbGoalDescription(NSDictionary *goal) { return PHOrbGoalDescriptionForScope(goal,NO); }
 
 NSString *PHOrbGoalsDescription(NSArray *goals) {
     if (!goals.count) return @"優先提高 Combo";

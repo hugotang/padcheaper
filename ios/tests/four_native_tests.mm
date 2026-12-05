@@ -93,7 +93,7 @@ static void DraftSeed() {
     Put<uint32_t>(Menu+7644,261); Put<uint32_t>(Menu+7648,261); Put<uintptr_t>(Objects+24,h);
     Put<uintptr_t>(h,Header+0x113e4b0); Put<uintptr_t>(h+32,data); Put<uintptr_t>(Objects+256+480,Header+0x13ba748);
     Put<uint8_t>(Header+0x2acfbec,1); Put<uint16_t>(Header+0x13ba78e,7); Put<uint16_t>(Header+0x13ba792,0);
-    Put<uint16_t>(data+81456,1); Put<int16_t>(data+81444,-1); Put<int32_t>(data+81388,-1);
+    Put<uint16_t>(data+81456,3); Put<int16_t>(data+81444,-1); Put<int32_t>(data+81388,-1);
     Put<float>(Header+0x13ba910,1); Put<uint8_t>(data+80768,1); Put<uint64_t>(data+80760,mach_absolute_time());
     mach_timebase_info_data_t tb{}; mach_timebase_info(&tb);
     Put<uint32_t>(Header+PHOrbMultiClockNumeratorRVA,tb.numer); Put<uint32_t>(Header+PHOrbMultiClockDenominatorRVA,tb.denom);
@@ -117,7 +117,57 @@ static void DraftSeed() {
         }
     }
 }
+static void IntroSeed(uint32_t kind=25,uint16_t phase=0) {
+    DraftSeed(); const uintptr_t data=Menu+60000;
+    Put<uint16_t>(Header+0x13ba78e,phase);
+    Put<uint8_t>(data+80768,0); Put<uint64_t>(data+80760,0);
+    Put<uint32_t>(Header+PHOrbMultiClockDenominatorRVA,0);
+    // Before the roulette finishes, the queued floor differs from list[0].
+    Put<uint16_t>(Header+PHSaveRVA+7184788+36,3);
+    Put<uint32_t>(Objects+5524,3); Put<uint16_t>(Objects+5500,3);
+    Put<uint32_t>(data+81428,kind); Put<uintptr_t>(data+81432,kind ? Objects+4096 : 0);
+    if (kind) {
+        WindowSeed(Objects+4096,Header+0x13ba748,0,Objects+5000);
+        Put<float>(Objects+4096+364,.25f); // Fading wait overlay is not an input target.
+    }
+    Put<float>(Objects+256+364,.5f); Put<float>(Header+0x13ba910,0);
+    for (unsigned i=0;i<5;++i) Put<uint32_t>(Header+0x1b38890+85720+140u*i+8,0);
+}
 int main() { @autoreleasepool {
+    for (uint32_t kind:{24u,25u,26u}) {
+        IntroSeed(kind); auto engine=PHCreateFourEngine(); PHFourState s{};
+        Check([engine read:&s frame:Frame() reason:nil] && s.blocked && s.wait==PHFourWaitPlayers &&
+            s.hostKnown && s.modalOwned && s.eventSourceKnown && !s.draftSourceKnown && !s.interactive,
+            "native matching layout is passively identified despite fading windows and unfinished floor");
+        Check(![engine perform:PHFourPick candidate:0 expected:&s reason:nil] && !writes,
+            "recognized wait dialog never authorizes any touch");
+    }
+    for (uint16_t phase=1;phase<=6;++phase) {
+        IntroSeed(0,phase); auto engine=PHCreateFourEngine(); PHFourState s{};
+        Check([engine read:&s frame:Frame() reason:nil] && !s.blocked && s.wait!=PHFourWaitNone &&
+            !s.interactive && !s.leader && !s.candidates[0].id && !writes,
+            "intro animation waits without reading an unavailable leader, candidates or active timer");
+    }
+    for (unsigned failure=0;failure<14;++failure) {
+        IntroSeed(); auto engine=PHCreateFourEngine(); PHFourState s{}; const uintptr_t data=Menu+60000;
+        if (failure==0) Put<uint32_t>(data+81428,19); // native network error
+        if (failure==1) Put<uint32_t>(data+81428,43); // user-opened details
+        if (failure==2) Put<uintptr_t>(Objects+4096+192,Menu+8);
+        if (failure==3) Put<uintptr_t>(Objects+4096+480,Header+0x13bad00);
+        if (failure==4) Put<uintptr_t>(Menu+10128,Objects+4096);
+        if (failure==5) Put<int16_t>(Menu+10184,0);
+        if (failure==6) Put<uint16_t>(data+81456,0x103);
+        if (failure==7) Put<uint32_t>(Menu+46036,0x40);
+        if (failure==8) Put<uintptr_t>(data+81432,0);
+        if (failure==9) Put<uint8_t>(Header+0x1b38890+0x14c30,1);
+        if (failure==10) Put<uint8_t>(Input+214,1);
+        if (failure==11) Put<uint32_t>(Header+0x1b38890+85064+16,9000101);
+        if (failure==12) Put<uintptr_t>(Objects+256+192,Menu+8);
+        if (failure==13) Put<uint16_t>(Header+0x13ba78e,2); // wait modal must be gone before roulette
+        const bool ok=[engine read:&s frame:Frame() reason:nil];
+        Check((!ok || s.wait==PHFourWaitNone) && !writes,
+            "error, foreign modal, context change, user touch and unknown host cannot borrow passive waiting");
+    }
     for (uint32_t page:{260u,267u}) {
         Seed(page); auto engine=PHCreateFourEngine(); PHFourState state{};
         Check([engine read:&state frame:Frame() reason:nil] && state.interactive,"native lobby/overview is independently readable");

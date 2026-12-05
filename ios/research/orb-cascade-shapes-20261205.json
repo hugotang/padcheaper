@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "status": "source-only-unbuilt-tests-not-run",
+  "target": "jp.gungho.pad-ios-23.6.1-107553",
+  "binarySHA256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
+  "userDecision": {"setting": "allowCascadeShapes", "default": false, "meaning": "existing-orb gravity shapes, not random skyfall"},
+  "fixture": "orb-cascade-shapes-board-20261205.json",
+  "nativeEvidence": {
+    "predicate": "0x10054835c",
+    "stageFlagOffset": "0xb629a",
+    "positiveSignedTenBitTurnsOffset": "0xb48ec",
+    "dropSuppressionCall": "0x100603884",
+    "settling": "0x100603360",
+    "matchingLoop": "0x100603df4",
+    "shapeClassifier": "0x1005f7cd8",
+    "guardsRecheckedUsingIDAMCP": [
+      {"address": "0x1005483ac", "length": 64, "sha256": "e9c1db8a5294059a02cfc55059d4d3e621db8c8b4a59dc79939d068c888a41ef"},
+      {"address": "0x100603880", "length": 64, "sha256": "07337578a5a64dc1de489a17993f5f0cd6306cb56ebde3b5de0063574e1ae6b1"}
+    ],
+    "unimplementedNoSkyfallSources": ["native dungeon-rule branch", "native badge branch"],
+    "readsOnly": true
+  },
+  "policy": {
+    "eligible": "explicit preference plus current verified no-skyfall in ordinary single-player",
+    "shapes": ["L", "T", "cross", "square", "four", "row", "column", "pure_column", "exact"],
+    "unknownNoSkyfall": "retain legacy first-wave semantics",
+    "exclusions": ["multiplayer", "spinner or fishing", "fixed or activity contract", "assist or unmatchable recovery", "first-wave recovery", "first-wave bonus proof", "required-skill cooldown waiting", "stage attribute-avoidance"],
+    "preserved": ["first-wave combo threshold", "first-wave heart healing", "first-wave poison and thorn recovery", "first-wave bomb clearing", "native minimum run and connected-group constraints", "first-wave attack baseline"],
+    "inputChecks": ["before initial touch", "every drag frame", "release completion", "after native coordinate conversion"],
+    "revocation": "stop; release owned input without success receipt",
+    "randomDropSimulation": false
+  },
+  "search": {
+    "cascadeRecoveryPassLimit": 2,
+    "budget": "original search deadline and step limit; existing solo retry unchanged",
+    "guidance": "per-wave remaining inventory, template holes and marked borders on actually simulated gravity boards",
+    "coordinateRule": "never combine hints or donors from different waves",
+    "squareFocus": "largest missing group count, including square count greater than one",
+    "proof": "full original goals and hazards; route replay and live release evaluation"
+  },
+  "verification": {
+    "sourceReview": true,
+    "syntaxOnly": true,
+    "staticChecks": "passed-source-static-only",
+    "staticScope": ["C++17 solver and authored solver/guidance test translation units", "C11 model", "extracted native no-skyfall reader helper", "JSON duplicate keys and target scope", "Python AST", "Objective-C delimiters only", "documentation links", "manual workflow", "git diff whitespace"],
+    "suitesExecuted": false,
+    "compiled": false,
+    "deviceVerified": false,
+    "recordedBoardSolved": false,
+    "authoredTests": ["orb_cascade_shape_tests.inc", "orb_cascade_native_tests.inc", "orb_cascade_session_tests.inc", "configuration_tests.m", "orb_profiles_tests.m", "orb_planning_tests.m", "overlay_probe.m"]
+  }
+}

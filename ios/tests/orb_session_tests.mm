@@ -58,6 +58,7 @@ static void Check(bool ok, const char *message) { if (!ok) { std::fprintf(stderr
     unsigned stageSkillWaveAdvance;
     BOOL stageSkillConsumes;
     BOOL stageNoSkyfall, revokeStageNoSkyfallAtRelease;
+    BOOL revokeCascadeAtRelease;
     std::vector<unsigned> stageSkillWaveSequence;
     uint32_t stageEvolvedSkill[6];
     PHOrbSkillSource chosenSource[6];
@@ -281,6 +282,13 @@ static void Check(bool ok, const char *message) { if (!ok) { std::fprintf(stderr
 }
 - (BOOL)stageCell:(NSUInteger)target down:(BOOL)hold beginning:(BOOL)begin
     expected:(const PHOrbSnapshot *)expected frame:(PHBattleFrame)frame reason:(NSString **)reason {
+    if (!hold && expected->verifyCascadeShapes && revokeCascadeAtRelease) {
+        revokeCascadeAtRelease = NO; live.noSkyfall = {};
+    }
+    if (expected->verifyCascadeShapes && !PHOrbSameNoSkyfall(expected,&live)) {
+        if (reason) *reason = @"盤內掉落形狀：無天降來源已失效";
+        return NO;
+    }
     if (!hold && expected->enemyCombo.avoidAttributeColors && revokeStageNoSkyfallAtRelease) {
         revokeStageNoSkyfallAtRelease=NO; stageNoSkyfall=NO;
         if (reason) *reason=@"放手前無天降已失效";
@@ -575,6 +583,7 @@ static void UntilDragging(PHOrbSession *session, FakeOrbEngine *engine) {
 #include "orb_uryu_startup_session_tests.inc"
 #include "orb_skill_window_session_tests.inc"
 #include "orb_diagonal_session_tests.inc"
+#include "orb_cascade_session_tests.inc"
 #include "orb_multiplayer_session_tests.inc"
 #include "orb_eight_session_tests.inc"
 #include "orb_auto_lifecycle_session_tests.inc"
@@ -663,6 +672,7 @@ int main() {
         if (failures) return 1;
         SkillWindowSessionTests();
         DiagonalSessionTests();
+        CascadeSessionTests();
         ShortcutSessionTests();
         MultiplayerSessionTests();
         FramePacingSessionTests();

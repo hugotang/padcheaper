@@ -762,6 +762,25 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
     }
     PHProbeRender(self.window, orbWindow, @"orbs-poison-heart-four");
     UISwitch *diagonal = (UISwitch *)PHProbeFind(orbWindow, @"padcheaper.orbsDiagonal");
+    UISwitch *cascadeShapes = (UISwitch *)PHProbeFind(orbWindow, @"padcheaper.orbsCascadeShapes");
+    PHProbeCheck(cascadeShapes.enabled && !cascadeShapes.on,@"Cascade shapes default off without enabling input");
+    UILabel *cascadeHelp = (UILabel *)PHProbeFind(orbWindow,@"padcheaper.orbsCascadeShapesDescription");
+    UIScrollView *cascadeScroll = PHProbeScrollParent(cascadeShapes);
+    [orbWindow layoutIfNeeded];
+    CGRect cascadeRows = CGRectUnion([cascadeShapes.superview convertRect:cascadeShapes.superview.bounds toView:cascadeScroll],
+        [cascadeHelp convertRect:cascadeHelp.bounds toView:cascadeScroll]);
+    [cascadeScroll scrollRectToVisible:CGRectInset(cascadeRows,0,-8) animated:NO];
+    [orbWindow layoutIfNeeded];
+    CGPoint cascadePoint = [cascadeShapes convertPoint:CGPointMake(CGRectGetMidX(cascadeShapes.bounds),CGRectGetMidY(cascadeShapes.bounds)) toView:orbWindow];
+    UIView *cascadeHit = [orbWindow hitTest:cascadePoint withEvent:nil];
+    PHProbeCheck(cascadeHit == cascadeShapes || [cascadeHit isDescendantOfView:cascadeShapes],@"Cascade switch is reachable after scrolling into view");
+    PHProbeRender(self.window,orbWindow,@"orbs-cascade-shapes");
+    for (NSNumber *enabled in @[@YES,@NO]) {
+        cascadeShapes.on = enabled.boolValue; [cascadeShapes sendActionsForControlEvents:UIControlEventValueChanged];
+        PHProbeCheck([PHProbeJSON(@"config.json")[@"orbs"][@"allowCascadeShapes"] isEqual:enabled] &&
+            cascadeShapes.on == enabled.boolValue && ![(UIButton *)PHProbeFind(orbWindow,@"padcheaper.orbsExecute") isEnabled],
+            @"Cascade preference follows acknowledged storage without starting a gesture");
+    }
     PHProbeCheck(diagonal.enabled && !diagonal.on, @"Diagonal movement defaults off and can be configured without enabling input");
     for (NSNumber *enabled in @[@YES,@NO]) {
         diagonal.on = enabled.boolValue; [diagonal sendActionsForControlEvents:UIControlEventValueChanged];
@@ -886,6 +905,7 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
                 @"thornComboPriority":@NO, @"canSetThornPolicy":@YES,
                 @"allowPoisonWithHeartFour":@NO, @"canSetPoisonPolicy":@YES,
                 @"diagonal":@NO, @"canSetDiagonal":@YES,
+                @"allowCascadeShapes":@NO, @"canSetCascadeShapes":@YES,
                 @"assistRecoveryL":@NO, @"canSetAssistRecovery":@YES,
                 @"ignoreComboAbsorb":@NO, @"canSetComboAbsorbPolicy":@YES,
                 @"rules":@[], @"canSetRules":@YES, @"canStart":@YES, @"automatic":@NO,
@@ -1080,6 +1100,11 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
                 [((UILabel *)PHProbeFind(orbWindow, @"padcheaper.orbsThornDescription")).text containsString:@"未能儲存"],
                 @"Unacknowledged thorn switch restores the saved value and displays its own error");
             qualityFailure[@"diagonalMessage"] = @"斜向轉珠設定未能儲存，仍保留原設定"; [orbController refresh];
+            qualityFailure[@"cascadeShapesMessage"] = @"盤內掉落形狀設定未能儲存，仍保留原設定"; [orbController refresh];
+            cascadeShapes.on = YES; [cascadeShapes sendActionsForControlEvents:UIControlEventValueChanged];
+            PHProbeCheck([orbAction isEqual:@"orbsCascadeShapes"] && [orbValue isEqual:@YES] && !cascadeShapes.on &&
+                [((UILabel *)PHProbeFind(orbWindow,@"padcheaper.orbsCascadeShapesDescription")).text containsString:@"未能儲存"],
+                @"Rejected cascade preference save restores the actual saved switch");
             diagonal.on = YES; [diagonal sendActionsForControlEvents:UIControlEventValueChanged];
             PHProbeCheck([orbAction isEqual:@"orbsDiagonal"] && [orbValue isEqual:@YES] && !diagonal.on &&
                 [((UILabel *)PHProbeFind(orbWindow,@"padcheaper.orbsDiagonalDescription")).text containsString:@"未能儲存"],
@@ -1096,6 +1121,8 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
             PHProbeCheck(!thornPriority.enabled && orbAction == nil, @"Busy session cannot change thorn ranking for a running route");
             diagonal.on = YES; [diagonal sendActionsForControlEvents:UIControlEventValueChanged];
             PHProbeCheck(!diagonal.enabled && orbAction == nil, @"Busy session cannot change the captured movement policy");
+            cascadeShapes.on = YES; [cascadeShapes sendActionsForControlEvents:UIControlEventValueChanged];
+            PHProbeCheck(!cascadeShapes.enabled && orbAction == nil,@"Busy session cannot change the captured cascade scope");
             assistRecovery.on = YES; [assistRecovery sendActionsForControlEvents:UIControlEventValueChanged];
             PHProbeCheck(!assistRecovery.enabled && orbAction == nil,@"Busy session cannot change its captured assist policy");
             qualityFailure[@"busy"] = @NO; qualityFailure[@"inputFault"] = @YES; qualityFailure[@"canRead"] = @NO;

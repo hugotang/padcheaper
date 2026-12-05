@@ -25,7 +25,7 @@ def generate(manifest):
                              'connected_match': True,
                              'continuous': True, 'input': 'scoped-private-manager',
                              'goal_modes': ['combo', 'manual', 'leaders'], 'max_goals': 6,
-                             'shape_wave': 'first-removal-only', 'leader_planning': 'minimum-board-conditions-only',
+                             'shape_wave': 'first-removal-default-optional-verified-no-skyfall-existing-orbs', 'leader_planning': 'minimum-board-conditions-only',
                              'full_leader_activation': False, 'skill_rules': 'ordered-conjunctive-single-player',
                              'max_skill_rules': 12, 'skill_entry': 'native-confirmed-current-skill',
                              'skill_source_choice': 'native-same-family-body',
@@ -362,6 +362,8 @@ def generate(manifest):
     stage_absorb_guards = {'PHOrbStageNoSkyfallPredicateRVA', 'PHOrbStageNoSkyfallDropRVA'}
     if int(manifest['fields']['PHOrbStageNoSkyfallOffset'], 0) != 0xb629a:
         raise ValueError('Unreviewed Stage no-skyfall layout')
+    if int(manifest['fields']['PHOrbNoSkyfallDurationOffset'], 0) != 0xb48ec:
+        raise ValueError('Unreviewed temporary no-skyfall duration')
     enemy_threat_guards = {'PHOrbEnemyThreat' + name + 'RVA' for name in (
         'PrepareAttached', 'PrepareOrder', 'MultiRange', 'MultiClamp', 'MultiHit', 'PercentParam', 'PercentExecute',
         'Gravity', 'DamageEnrage', 'DamageAddition', 'FloatRound', 'LayerRound', 'GravityFloor',

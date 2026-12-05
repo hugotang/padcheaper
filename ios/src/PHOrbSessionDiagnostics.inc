@@ -48,6 +48,10 @@
     trace[@"reason"] = reason ?: @""; trace[@"planAvailable"] = _goalPlan[@"available"] ?: @NO;
     trace[@"goalsKnown"] = @(goalsKnown); trace[@"goals"] = PHOrbGoalsJSON(&goals);
     trace[@"goalCount"] = @(goals.count);
+    trace[@"cascadeShapes"] = @{@"requested":@(_allowCascadeShapes), @"effective":@(_solveOptions.allowCascadeShapes),
+        @"reason":_cascadeShapeReason ?: @"awaiting-board", @"noSkyfallKnown":@(_preview.noSkyfall.known),
+        @"stageFlag":@(_preview.noSkyfall.stageFlag), @"skillTurns":@(_preview.noSkyfall.skillTurns),
+        @"randomDropsPredicted":@NO};
     trace[@"turnObjectives"]=[_goalPlan dictionaryWithValuesForKeys:@[@"goalPriorityOrder",@"teamTurnActive",@"teamTurnRecovery",
         @"teamTurnOriginalGoals",@"teamTurnLeaderGoals",@"teamTurnLeaderRequired",@"teamTurnLeaderReduced",@"teamTurnLeaderPartial",
         @"teamTurnLeaderMinimumCombo",@"teamTurnLeaderSkillUsesRequired",@"teamTurnObservedSkillUses",
@@ -202,6 +206,7 @@
             @"evaluationBreakdownKnown":_searchTrace[@"evaluationBreakdownKnown"] ?: @NO,
             @"searchPasses":@(_route.searchPasses), @"backtracks":@(_route.backtracks), @"exploredDepth":@(_route.exploredDepth),
             @"squareRecoveryPasses":@(_route.squareRecoveryPasses),
+            @"cascadeRecoveryPasses":@(_route.cascadeRecoveryPasses),
             @"attackAlternativePasses":@(_route.attackAlternativePasses),
             @"attackAlternativeCandidates":@(_route.attackAlternativeCandidates),
             @"attackAlternativeImprovements":@(_route.attackAlternativeImprovements),
@@ -457,7 +462,8 @@
         @"thornComboPriority":@(_thornComboPriority),
         @"allowThornsWithHeartMatch":@(_allowThornsWithHeartMatch), @"allowThornFishing":@(_allowThornFishing),
         @"allowPoisonWithHeartFour":@(_allowPoisonWithHeartFour),
-        @"diagonal":@(_diagonal), @"routeDiagonal":@(_route.diagonal),
+        @"diagonal":@(_diagonal), @"routeDiagonal":@(_route.diagonal), @"allowCascadeShapes":@(_allowCascadeShapes),
+        @"cascadeShapesEffective":@(_solveOptions.allowCascadeShapes), @"cascadeShapesReason":_cascadeShapeReason ?: @"awaiting-board",
         @"assistRecoveryL":@(_assistRecoveryL), @"assistRecoveryTrace":_assistTrace, @"unmatchableRecoveryTrace":_unmatchableTrace,
         @"ignoreComboAbsorb":@(_ignoreComboAbsorb),
         @"waitRequiredSkill":@(_waitRequiredSkill),
@@ -499,6 +505,7 @@
         @"evaluationBreakdownKnown":@(_route.count && [_searchTrace[@"evaluationBreakdownKnown"] boolValue]),
         @"searchPasses":@(_route.searchPasses), @"backtracks":@(_route.backtracks), @"exploredDepth":@(_route.exploredDepth),
         @"squareRecoveryPasses":@(_route.squareRecoveryPasses),
+        @"cascadeRecoveryPasses":@(_route.cascadeRecoveryPasses),
         @"attackAlternativePasses":@(_route.attackAlternativePasses),
         @"attackAlternativeCandidates":@(_route.attackAlternativeCandidates),
         @"attackAlternativeImprovements":@(_route.attackAlternativeImprovements),

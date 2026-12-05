@@ -6,6 +6,7 @@ typedef NS_ENUM(uint8_t, PHFourPage) {
     PHFourOther, PHFourTransition, PHFourLobby, PHFourOverview,
     PHFourQueueConfirm, PHFourMatching, PHFourDraft, PHFourWaiting, PHFourBattle
 };
+typedef NS_ENUM(uint8_t, PHFourWait) { PHFourWaitNone, PHFourWaitPlayers, PHFourWaitIntro };
 typedef struct {
     uint32_t id;
     uint8_t colors;
@@ -22,11 +23,15 @@ typedef struct {
 typedef struct {
     PHBattleFrame frame;
     PHFourPage page;
+    PHFourWait wait;
     bool valid, stable, interactive, inputQuiet, blocked, timerActive, draftSourceKnown;
+    bool eventSourceKnown, hostKnown, modalOwned;
     uint8_t scene, requestedScene, seat, roundIndex;
+    uint8_t nativeInputBlocked;
     uint16_t phase, category, dungeon, floor, draftPhase, draftStep, hostFlags, serial;
-    uint32_t menu, requestedMenu, variant, modalKind, leader, matchSeed, matchDungeon;
-    uintptr_t impl, handler, window, data, modal, input, floorList;
+    int16_t globalOverlay, request;
+    uint32_t menu, requestedMenu, variant, modalKind, leader, matchSeed, matchDungeon, implFlags;
+    uintptr_t impl, handler, window, data, modal, globalModal, input, floorList;
     uint64_t clock;
     double elapsed, durationLowerBound;
     uint32_t selected[4];

@@ -7,6 +7,7 @@ FOUNDATION_EXPORT NSString *PHOrbColorTitle(NSUInteger mask);
 FOUNDATION_EXPORT BOOL PHOrbReadGoals(id value, PHOrbGoalSet *goals);
 FOUNDATION_EXPORT NSArray<NSDictionary *> *PHOrbGoalsJSON(const PHOrbGoalSet *goals);
 FOUNDATION_EXPORT NSString *PHOrbGoalDescription(NSDictionary *goal);
+FOUNDATION_EXPORT NSString *PHOrbGoalDescriptionForScope(NSDictionary *goal, BOOL cascadeShapes);
 FOUNDATION_EXPORT NSDictionary *PHOrbClosestFailedAttempt(NSArray<NSDictionary *> *attempts, NSArray *baseGoals);
 FOUNDATION_EXPORT NSString *PHOrbGoalsDescription(NSArray *goals);
 FOUNDATION_EXPORT NSDictionary *PHOrbDefaultRecovery(void);

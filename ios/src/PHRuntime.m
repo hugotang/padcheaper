@@ -64,6 +64,7 @@ static NSString *PHOrbQualityNotice;
 static NSString *PHOrbThornNotice;
 static NSString *PHOrbPoisonNotice;
 static NSString *PHOrbDiagonalNotice;
+static NSString *PHOrbCascadeShapesNotice;
 static NSString *PHOrbAssistRecoveryNotice;
 static NSString *PHOrbComboAbsorbNotice;
 static NSString *PHOrbRequiredSkillWaitNotice;
@@ -878,6 +879,8 @@ static NSDictionary *PHRuntimeSnapshot(void) {
     orbs[@"poisonPolicyMessage"] = PHOrbPoisonNotice ?: @"";
     orbs[@"canSetDiagonal"] = orbs[@"canSetQuality"];
     orbs[@"diagonalMessage"] = PHOrbDiagonalNotice ?: @"";
+    orbs[@"canSetCascadeShapes"] = orbs[@"canSetQuality"];
+    orbs[@"cascadeShapesMessage"] = PHOrbCascadeShapesNotice ?: @"";
     orbs[@"canSetAssistRecovery"] = orbs[@"canSetQuality"];
     orbs[@"canSetComboAbsorbPolicy"] = orbs[@"canSetQuality"];
     orbs[@"assistRecoveryMessage"] = PHOrbAssistRecoveryNotice ?: @"";
@@ -1235,6 +1238,7 @@ static void PHSetActionNotice(NSString *action, NSString *notice) {
     if ([action isEqual:@"orbsThornPriority"] || [action isEqual:@"orbsThornsWithHeartMatch"] || [action isEqual:@"orbsThornFishing"]) PHOrbThornNotice = notice;
     if ([action isEqual:@"orbsPoisonWithHeartFour"]) PHOrbPoisonNotice = notice;
     if ([action isEqual:@"orbsDiagonal"]) PHOrbDiagonalNotice = notice;
+    if ([action isEqual:@"orbsCascadeShapes"]) PHOrbCascadeShapesNotice = notice;
     if ([action isEqual:@"orbsAssistRecoveryL"]) PHOrbAssistRecoveryNotice = notice;
     if ([action isEqual:@"orbsIgnoreComboAbsorb"]) PHOrbComboAbsorbNotice = notice;
     if ([action isEqual:@"orbsWaitRequiredSkill"]) PHOrbRequiredSkillWaitNotice = notice;
@@ -1439,6 +1443,7 @@ static void PHHandleOverlayAction(NSString *action, id value) {
         if ([action isEqual:@"orbsThornPriority"] || [action isEqual:@"orbsThornsWithHeartMatch"] || [action isEqual:@"orbsThornFishing"]) PHOrbThornNotice = PHFeedback;
         if ([action isEqual:@"orbsPoisonWithHeartFour"]) PHOrbPoisonNotice = PHFeedback;
         if ([action isEqual:@"orbsDiagonal"]) PHOrbDiagonalNotice = PHFeedback;
+        if ([action isEqual:@"orbsCascadeShapes"]) PHOrbCascadeShapesNotice = PHFeedback;
         if ([action isEqual:@"orbsAssistRecoveryL"]) PHOrbAssistRecoveryNotice = PHFeedback;
         if ([action isEqual:@"orbsIgnoreComboAbsorb"]) PHOrbComboAbsorbNotice = PHFeedback;
         if ([action isEqual:@"orbsWaitRequiredSkill"]) PHOrbRequiredSkillWaitNotice = PHFeedback;
@@ -1500,7 +1505,7 @@ static void PHHandleOverlayAction(NSString *action, id value) {
         next = [saved mutableCopy];
     } else if ([action isEqual:@"orbsQuality"] || [action isEqual:@"orbsGoals"] || [action isEqual:@"orbsRules"] ||
         [action isEqual:@"orbsRecovery"] || ([action isEqual:@"orbsThornPriority"] || [action isEqual:@"orbsThornsWithHeartMatch"] || [action isEqual:@"orbsThornFishing"]) || [action isEqual:@"orbsPoisonWithHeartFour"] ||
-        [action isEqual:@"orbsDiagonal"] || [action isEqual:@"orbsAssistRecoveryL"] || [action isEqual:@"orbsIgnoreComboAbsorb"] ||
+        [action isEqual:@"orbsDiagonal"] || [action isEqual:@"orbsCascadeShapes"] || [action isEqual:@"orbsAssistRecoveryL"] || [action isEqual:@"orbsIgnoreComboAbsorb"] ||
         [action isEqual:@"orbsWaitRequiredSkill"]) {
         NSDictionary *orbState = [PHOrbTracker snapshot];
         if ([orbState[@"busy"] boolValue] || [orbState[@"inputFault"] boolValue]) return;
@@ -1518,6 +1523,9 @@ static void PHHandleOverlayAction(NSString *action, id value) {
         } else if ([action isEqual:@"orbsDiagonal"]) {
             if (!value) return;
             settings[@"diagonal"] = value;
+        } else if ([action isEqual:@"orbsCascadeShapes"]) {
+            if (!value) return;
+            settings[@"allowCascadeShapes"] = value;
         } else if ([action isEqual:@"orbsWaitRequiredSkill"]) {
             if (!value) return;
             settings[@"waitRequiredSkill"] = value;
@@ -1543,6 +1551,7 @@ static void PHHandleOverlayAction(NSString *action, id value) {
             if ([action isEqual:@"orbsThornPriority"] || [action isEqual:@"orbsThornsWithHeartMatch"] || [action isEqual:@"orbsThornFishing"]) PHOrbThornNotice = @"荊棘設定或目前策略無效，未儲存。";
             else if ([action isEqual:@"orbsPoisonWithHeartFour"]) PHOrbPoisonNotice = @"消毒設定或目前策略無效，未儲存。";
             else if ([action isEqual:@"orbsDiagonal"]) PHOrbDiagonalNotice = @"斜向轉珠設定或目前策略無效，未儲存。";
+            else if ([action isEqual:@"orbsCascadeShapes"]) PHOrbCascadeShapesNotice = @"盤內掉落形狀設定或目前策略無效，未儲存。";
             else if ([action isEqual:@"orbsAssistRecoveryL"]) PHOrbAssistRecoveryNotice = @"武裝回復 L 設定或目前策略無效，未儲存。";
             else if ([action isEqual:@"orbsIgnoreComboAbsorb"]) PHOrbComboAbsorbNotice = @"Combo 吸收設定或目前策略無效，未儲存。";
             else if ([action isEqual:@"orbsWaitRequiredSkill"]) PHOrbRequiredSkillWaitNotice = @"冷卻耐久設定或目前策略無效，未儲存。";
@@ -1556,6 +1565,7 @@ static void PHHandleOverlayAction(NSString *action, id value) {
             if ([action isEqual:@"orbsThornPriority"] || [action isEqual:@"orbsThornsWithHeartMatch"] || [action isEqual:@"orbsThornFishing"]) PHOrbThornNotice = @"荊棘設定與目前策略無法一致儲存，請重新檢查。";
             else if ([action isEqual:@"orbsPoisonWithHeartFour"]) PHOrbPoisonNotice = @"消毒設定與目前策略無法一致儲存，請重新檢查。";
             else if ([action isEqual:@"orbsDiagonal"]) PHOrbDiagonalNotice = @"斜向轉珠設定與目前策略無法一致儲存，請重新檢查。";
+            else if ([action isEqual:@"orbsCascadeShapes"]) PHOrbCascadeShapesNotice = @"盤內掉落形狀設定與目前策略無法一致儲存，請重新檢查。";
             else if ([action isEqual:@"orbsAssistRecoveryL"]) PHOrbAssistRecoveryNotice = @"武裝回復 L 與目前策略無法一致儲存，請重新檢查。";
             else if ([action isEqual:@"orbsIgnoreComboAbsorb"]) PHOrbComboAbsorbNotice = @"Combo 吸收設定與目前策略無法一致儲存，請重新檢查。";
             else if ([action isEqual:@"orbsWaitRequiredSkill"]) PHOrbRequiredSkillWaitNotice = @"冷卻耐久設定與目前策略無法一致儲存，請重新檢查。";
@@ -1625,6 +1635,7 @@ static void PHHandleOverlayAction(NSString *action, id value) {
         PHOrbThornNotice = nil;
         PHOrbPoisonNotice = nil;
         PHOrbDiagonalNotice = nil;
+        PHOrbCascadeShapesNotice = nil;
         PHOrbAssistRecoveryNotice = nil;
         PHOrbComboAbsorbNotice = nil;
         PHOrbRequiredSkillWaitNotice = nil;
@@ -1642,6 +1653,7 @@ static void PHHandleOverlayAction(NSString *action, id value) {
         if ([action isEqual:@"orbsThornPriority"] || [action isEqual:@"orbsThornsWithHeartMatch"] || [action isEqual:@"orbsThornFishing"]) PHOrbThornNotice = @"荊棘設定未能儲存，仍保留原設定；請重新檢查儲存空間。";
         if ([action isEqual:@"orbsPoisonWithHeartFour"]) PHOrbPoisonNotice = @"消毒設定未能儲存，仍保留原設定；請重新檢查儲存空間。";
         if ([action isEqual:@"orbsDiagonal"]) PHOrbDiagonalNotice = @"斜向轉珠設定未能儲存，仍保留原設定；請重新檢查儲存空間。";
+        if ([action isEqual:@"orbsCascadeShapes"]) PHOrbCascadeShapesNotice = @"盤內掉落形狀設定未能儲存，仍保留原設定；請重新檢查儲存空間。";
         if ([action isEqual:@"orbsAssistRecoveryL"]) PHOrbAssistRecoveryNotice = @"武裝回復 L 未能儲存，仍保留原設定；請重新檢查儲存空間。";
         if ([action isEqual:@"orbsIgnoreComboAbsorb"]) PHOrbComboAbsorbNotice = @"Combo 吸收設定未能儲存，仍保留原設定；請重新檢查儲存空間。";
         if ([action isEqual:@"orbsWaitRequiredSkill"]) PHOrbRequiredSkillWaitNotice = @"冷卻耐久設定未能儲存，仍保留原設定；請重新檢查儲存空間。";

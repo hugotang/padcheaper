@@ -164,8 +164,8 @@
     UIButton *add = [self button:@"＋ 新增條件"]; add.enabled = self.draft.count < PHOrbMaxGoals;
     add.accessibilityIdentifier = @"padcheaper.orbsGoalAdd";
     [add addTarget:self action:@selector(add) forControlEvents:UIControlEventTouchUpInside]; [self.rows addArrangedSubview:add];
-    [self.rows addArrangedSubview:[self label:@"獨立整直行：首批實際消除群組須剛好一整列，不能併入同色橫向消除；用於縱列攻擊覺醒。"]];
-    [self.rows addArrangedSubview:[self label:@"所有條件需同時達成。相同條件請增加組數，最多 6 項。\n\nL／十字／T 須獨立 5 顆，3×3 須獨立 9 顆，周邊不連同色珠。四連須實際消除的一組直線 4 顆；未消同色鄰珠可保留，合併成五顆以上不符合。精確顆數須實際消除一組剛好指定數量的珠子，不限形狀。形狀與精確顆數以首批消除為準。橫排與直行依實際盤面寬高判定。多組目標需分成不同 Combo。\n\nCombo、多色與最少連消可包含盤內連鎖，不含天降或隊長加算。"]];
+    [self.rows addArrangedSubview:[self label:@"獨立整直行：實際消除群組須剛好一整列，不能併入同色橫向消除；用於縱列攻擊覺醒。"]];
+    [self.rows addArrangedSubview:[self label:@"所有條件需同時達成。相同條件請增加組數，最多 6 項。\n\nL／十字／T 須獨立 5 顆，3×3 須獨立 9 顆，不得併入其他同色消除群；未消除的同色鄰珠可保留。四連須實際消除的一組直線 4 顆；未消同色鄰珠可保留，合併成五顆以上不符合。精確顆數須實際消除一組剛好指定數量的珠子，不限形狀。形狀與精確顆數預設以首批消除為準；開啟「允許盤內掉落形狀」且確認無天降的普通單人盤，也可計入盤內既有珠子掉落後的形狀。橫排與直行依實際盤面寬高判定。多組目標需分成不同 Combo。\n\nCombo、多色與最少連消可包含盤內連鎖，不含天降或隊長加算。"]];
 }
 - (void)add {
     if (self.draft.count >= PHOrbMaxGoals) return;
@@ -317,6 +317,8 @@
 @property(nonatomic, strong) UILabel *poisonDescription;
 @property(nonatomic, strong) UISwitch *diagonal;
 @property(nonatomic, strong) UILabel *diagonalDescription;
+@property(nonatomic, strong) UISwitch *cascadeShapes;
+@property(nonatomic, strong) UILabel *cascadeShapesDescription;
 @property(nonatomic, strong) UISwitch *assistRecoveryL;
 @property(nonatomic, strong) UILabel *assistRecoveryDescription;
 @property(nonatomic, strong) UISwitch *ignoreComboAbsorb;
@@ -495,6 +497,14 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     UIStackView *diagonalRow = PHOrbSwitchRow(diagonalTitle, self.diagonal);
     self.diagonalDescription = [self label:13 weight:UIFontWeightRegular];
     self.diagonalDescription.accessibilityIdentifier = @"padcheaper.orbsDiagonalDescription";
+    UILabel *cascadeTitle = [self label:15 weight:UIFontWeightMedium]; cascadeTitle.text = @"允許盤內掉落形狀";
+    self.cascadeShapes = [UISwitch new];
+    self.cascadeShapes.accessibilityIdentifier = @"padcheaper.orbsCascadeShapes";
+    self.cascadeShapes.accessibilityLabel = cascadeTitle.text;
+    [self.cascadeShapes addTarget:self action:@selector(changeCascadeShapes) forControlEvents:UIControlEventValueChanged];
+    UIStackView *cascadeRow = PHOrbSwitchRow(cascadeTitle,self.cascadeShapes);
+    self.cascadeShapesDescription = [self label:13 weight:UIFontWeightRegular];
+    self.cascadeShapesDescription.accessibilityIdentifier = @"padcheaper.orbsCascadeShapesDescription";
     UILabel *thornTitle = [self label:15 weight:UIFontWeightMedium]; thornTitle.text = @"荊棘盤優先 Combo";
     self.thornPriority = [UISwitch new];
     self.thornPriority.accessibilityIdentifier = @"padcheaper.orbsThornPriority";
@@ -622,7 +632,7 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
         [self section:@"4 人オートマッチ · 一場" views:@[self.fourButton,fourHelp,self.fourStatus]],
         [self section:@"8 人自動開始 · 全域" views:@[autoStartRow, autoStartHelp, self.autoStartNotice]],
         [self section:@"盤面與求路" views:@[qualityTitle, self.qualityControl,
-            self.qualityDescription, diagonalRow, self.diagonalDescription, thornRow, self.thornDescription,
+            self.qualityDescription, diagonalRow, self.diagonalDescription, cascadeRow, self.cascadeShapesDescription, thornRow, self.thornDescription,
             thornRecoveryRow, self.thornRecoveryDescription, thornFishingRow, self.thornFishingDescription, poisonRow,
             self.poisonDescription, comboRow, self.comboAbsorbDescription, self.goalMode, self.editGoals, self.goalDescription,
             onceTitle, self.onceSource, self.onceSourceNote]],
@@ -809,6 +819,12 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
         @"求路可使用相鄰斜格，可能縮短路徑或減少荊棘接觸；搜尋方向增加，同樣時間內不保證更快達標。每步確認遊戲實際交換後才繼續。" :
         @"預設只走上下左右。開啟後可走八方向，消除與形狀仍按橫直規則；設定會與目前策略一同儲存。";
     self.diagonalDescription.textColor = diagonalMessage.length ? UIColor.systemRedColor : UIColor.secondaryLabelColor;
+    self.cascadeShapes.on = [state[@"allowCascadeShapes"] boolValue];
+    self.cascadeShapes.enabled = [state[@"canSetCascadeShapes"] boolValue] && ![state[@"busy"] boolValue] && ![state[@"inputFault"] boolValue];
+    NSString *cascadeMessage = state[@"cascadeShapesMessage"];
+    self.cascadeShapesDescription.text = cascadeMessage.length ? cascadeMessage :
+        @"預設關閉。開啟後，確認無天降的單人普通盤可把盤內掉落形成的形狀／剛好顆數計入目標；無法確認時仍只算首消。回復、加算、固定計畫及轉轉盤維持原規則，設定隨策略儲存。";
+    self.cascadeShapesDescription.textColor = cascadeMessage.length ? UIColor.systemRedColor : UIColor.secondaryLabelColor;
     self.thornPriority.on = [state[@"thornComboPriority"] boolValue];
     self.thornPriority.enabled = [state[@"canSetThornPolicy"] boolValue] && ![state[@"busy"] boolValue] && ![state[@"inputFault"] boolValue];
     NSString *thornMessage = state[@"thornPolicyMessage"];
@@ -881,8 +897,10 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
         for (NSUInteger i = 0; i < activeGoals.count; ++i) {
             BOOL met = [hits[i] unsignedIntegerValue] >= [activeGoals[i][@"count"] unsignedIntegerValue];
             [goalLines addObject:[NSString stringWithFormat:@"%@ %@（%@／%@）", met ? @"✓" : @"未達成：",
-                PHOrbGoalDescription(activeGoals[i]), hits[i], activeGoals[i][@"count"]]];
+                PHOrbGoalDescriptionForScope(activeGoals[i],[state[@"cascadeShapesEffective"] boolValue]), hits[i], activeGoals[i][@"count"]]];
         }
+        if ([state[@"allowCascadeShapes"] boolValue]) [goalLines addObject:[state[@"cascadeShapesEffective"] boolValue] ?
+            @"本盤形狀可包含既有珠掉落後的消除。" : @"本盤未符合盤內掉落條件，形狀仍只算首消。"];
     }
     if ([state[@"enemyCounterStatus"] length]) [goalLines addObject:state[@"enemyCounterStatus"]];
     if ([plan[@"totalComboMessage"] length]) [goalLines addObject:plan[@"totalComboMessage"]];
@@ -1011,6 +1029,10 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
 }
 - (void)changeDiagonal {
     if (self.diagonal.enabled) self.action(@"orbsDiagonal", @(self.diagonal.on));
+    [self refresh];
+}
+- (void)changeCascadeShapes {
+    if (self.cascadeShapes.enabled) self.action(@"orbsCascadeShapes",@(self.cascadeShapes.on));
     [self refresh];
 }
 - (void)changeAssistRecovery {
@@ -1162,7 +1184,7 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
         @"allowThornsWithHeartMatch":state[@"allowThornsWithHeartMatch"] ?: @NO,
         @"allowThornFishing":state[@"allowThornFishing"] ?: @NO,
         @"allowPoisonWithHeartFour":state[@"allowPoisonWithHeartFour"] ?: @NO,
-        @"diagonal":state[@"diagonal"] ?: @NO, @"assistRecoveryL":state[@"assistRecoveryL"] ?: @NO,
+        @"diagonal":state[@"diagonal"] ?: @NO, @"allowCascadeShapes":state[@"allowCascadeShapes"] ?: @NO, @"assistRecoveryL":state[@"assistRecoveryL"] ?: @NO,
         @"ignoreComboAbsorb":state[@"ignoreComboAbsorb"] ?: @NO, @"waitRequiredSkill":state[@"waitRequiredSkill"] ?: @NO,
         @"minimumTotalCombo":state[@"minimumTotalCombo"] ?: @0};
     __weak PHOrbController *weakSelf = self;
@@ -1186,7 +1208,7 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
                 @"allowThornsWithHeartMatch":saved[@"allowThornsWithHeartMatch"] ?: @NO,
                 @"allowThornFishing":saved[@"allowThornFishing"] ?: @NO,
                 @"allowPoisonWithHeartFour":saved[@"allowPoisonWithHeartFour"] ?: @NO,
-                @"diagonal":saved[@"diagonal"] ?: @NO, @"assistRecoveryL":saved[@"assistRecoveryL"] ?: @NO,
+                @"diagonal":saved[@"diagonal"] ?: @NO, @"allowCascadeShapes":saved[@"allowCascadeShapes"] ?: @NO, @"assistRecoveryL":saved[@"assistRecoveryL"] ?: @NO,
                 @"ignoreComboAbsorb":saved[@"ignoreComboAbsorb"] ?: @NO, @"waitRequiredSkill":saved[@"waitRequiredSkill"] ?: @NO,
                 @"minimumTotalCombo":saved[@"minimumTotalCombo"] ?: @0});
             NSString *message = saved[@"profileMessage"];

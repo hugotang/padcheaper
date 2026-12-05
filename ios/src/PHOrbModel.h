@@ -60,6 +60,10 @@ typedef struct {
     uint32_t attackShapeValue; // Effective-awakening heuristic, never native damage.
     double attackBaseline; // Per-member first-wave baseline; excludes final-damage modifiers.
     bool minimalRoute, attackPreference, attackBaselineKnown;
+    // Explicit no-skyfall shape policy only. These are predicted existing-orb
+    // matches, never new drops or first-removal recovery/healing evidence.
+    uint8_t cascadeGoalHits[PHOrbMaxGoals], cascadeWaves;
+    bool cascadeShapes;
 } PHOrbEvaluation;
 
 // Top row first. Coordinates belong to cells; tokens and orb data move.
@@ -387,6 +391,12 @@ typedef struct {
 } PHOrbLeaderReadDiagnostics;
 
 typedef struct {
+    uint16_t skillTurns; // Native signed ten-bit duration, masked to ten bits.
+    uint8_t stageFlag; // Native no-skyfall bit only.
+    bool known; // Narrow sufficient sources; false/inactive does not prove skyfall.
+} PHOrbNoSkyfallState;
+
+typedef struct {
     PHBattleIdentity identity;
     PHOrbBoard board;
     PHInputState input;
@@ -430,6 +440,8 @@ typedef struct {
     bool orbMotionKnown;
     bool verifyFixedRelease;
     bool verifyTeamRelease; // Completed team-aware route; cleanup must clear this gate.
+    PHOrbNoSkyfallState noSkyfall;
+    bool verifyCascadeShapes; // Bound input policy; cleanup must clear this gate.
 } PHOrbSnapshot;
 
 enum { PHOrbRouteMaxFishingExchanges = 6 };
@@ -474,6 +486,7 @@ typedef struct {
     bool allowThornFishing;
     PHOrbFishingExchange fishingExchanges[PHOrbRouteMaxFishingExchanges];
     uint8_t squareRecoveryPasses; // Subset of searchPasses, at most two; same deadline.
+    uint8_t cascadeRecoveryPasses; // Subset of searchPasses; actual gravity-board hints.
     uint8_t attackAlternativePasses, attackAlternativeImprovements; // At most four optional directions, same deadline.
     uint32_t attackAlternativeCandidates; // Canonically scored against the original goals.
     uint8_t sixFourRepairPasses; // Subset of searchPasses; full-gesture segment repair, at most two.
@@ -511,6 +524,8 @@ bool PHOrbSamePlanBoard(const PHOrbBoard *a, const PHOrbBoard *b);
 // visual flag tolerance, and the selected cell cannot recolor while held.
 bool PHOrbSameFishingPlanBoard(const PHOrbBoard *a, const PHOrbBoard *b, unsigned fishCell, uintptr_t heldToken);
 bool PHOrbSameTurn(const PHOrbSnapshot *a, const PHOrbSnapshot *b);
+bool PHOrbNoSkyfallConfirmed(const PHOrbSnapshot *state);
+bool PHOrbSameNoSkyfall(const PHOrbSnapshot *a, const PHOrbSnapshot *b);
 PHOrbMultiplayerKind PHOrbMultiplayerMode(int16_t mode, uint32_t multiplayer);
 bool PHOrbMultiplayerTransitionAllowed(PHOrbMultiplayerKind from, PHOrbMultiplayerKind to);
 bool PHOrbMultiplayerWindow(const PHOrbSnapshot *state);

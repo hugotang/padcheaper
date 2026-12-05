@@ -81,6 +81,7 @@ int main(void) {
         Check([PHConfigurationOrbSettings(defaults)[@"allowPoisonWithHeartFour"] isEqual:@NO],
             "new and legacy configurations keep normal poison consumption opt-in");
         Check([PHConfigurationOrbSettings(defaults)[@"diagonal"] isEqual:@NO], "diagonal movement defaults off in new and legacy settings");
+        Check([PHConfigurationOrbSettings(defaults)[@"allowCascadeShapes"] isEqual:@NO], "cascade shapes default off in new and legacy settings");
         Check([PHConfigurationOrbSettings(defaults)[@"assistRecoveryL"] isEqual:@NO], "assist recovery defaults off in new and legacy settings");
         Check([PHConfigurationOrbSettings(defaults)[@"ignoreComboAbsorb"] isEqual:@NO], "enemy Combo opt-out defaults off");
         Check([PHConfigurationOrbSettings(defaults)[@"waitRequiredSkill"] isEqual:@NO], "required-skill cooldown wait defaults off");
@@ -111,6 +112,10 @@ int main(void) {
             json = [NSJSONSerialization dataWithJSONObject:thornConfig options:0 error:NULL];
             readback = [NSJSONSerialization JSONObjectWithData:json options:0 error:NULL];
             Check(PHConfigurationIsValid(readback) == valid, "saved diagonal movement requires a true JSON Boolean");
+            thornConfig[@"orbs"] = @{@"allowCascadeShapes":value};
+            json = [NSJSONSerialization dataWithJSONObject:thornConfig options:0 error:NULL];
+            readback = [NSJSONSerialization JSONObjectWithData:json options:0 error:NULL];
+            Check(PHConfigurationIsValid(readback) == valid, "cascade shape setting requires a JSON Boolean and survives storage");
             thornConfig[@"orbs"] = @{@"assistRecoveryL":value};
             json = [NSJSONSerialization dataWithJSONObject:thornConfig options:0 error:NULL];
             readback = [NSJSONSerialization JSONObjectWithData:json options:0 error:NULL];

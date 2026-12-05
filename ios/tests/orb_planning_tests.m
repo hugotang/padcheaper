@@ -112,6 +112,9 @@ int main(void) {
         Check(PHOrbReadGoals(manual, &goals) && goals.count == 3 && [PHOrbGoalsJSON(&goals) isEqual:manual],
               "manual multi-goal plan round-trips without changing meaning");
         NSArray *exact = @[Goal(@"exact",63,1,5),Goal(@"match",63,1,5)];
+        Check([PHOrbGoalDescriptionForScope(exact[0],YES) containsString:@"含盤內掉落"] &&
+            ![PHOrbGoalDescriptionForScope(exact[0],YES) containsString:@"首批"],
+            "effective cascade scope describes exact length without claiming first-removal proof");
         Check(PHOrbReadGoals(exact,&goals) && [PHOrbGoalsJSON(&goals) isEqual:exact] &&
             [PHOrbGoalDescription(exact[0]) containsString:@"首批剛好 5 顆"],
             "copied fixed-team goals preserve exact semantics in manual JSON and descriptions");

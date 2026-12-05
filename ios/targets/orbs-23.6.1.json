@@ -76,7 +76,7 @@
       "leaders"
     ],
     "max_goals": 6,
-    "shape_wave": "first-removal-only",
+    "shape_wave": "first-removal-default-optional-verified-no-skyfall-existing-orbs",
     "leader_planning": "minimum-board-conditions-only",
     "full_leader_activation": false,
     "skill_rules": "ordered-conjunctive-single-player",
@@ -464,6 +464,7 @@
     "PHOrbEnemyComboSubtractOffset": "0xb4ab0",
     "PHOrbEnemyComboUpperDurationOffset": "0x980",
     "PHOrbStageNoSkyfallOffset": "0xb629a",
+    "PHOrbNoSkyfallDurationOffset": "0xb48ec",
     "PHOrbComboBonusLeaderOffset": "0xb5d44",
     "PHOrbComboBonusBadgeOffset": "0xb6004",
     "PHOrbComboBonusColorsOffset": "0xb62b0",

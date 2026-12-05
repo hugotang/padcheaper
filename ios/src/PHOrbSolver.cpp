@@ -74,6 +74,20 @@ const char *ColorRecoveryReason(const PHOrbBoard &board, const PHOrbGoalSet &goa
     return multipleColors || Count(requiredMatchColors) >= 2 ? "eligible" : "no-multicolor-goal";
 }
 bool ShapeGoal(unsigned kind) { return (kind >= PHOrbGoalL && kind <= PHOrbGoalFour) || kind == PHOrbGoalPureColumn; }
+const char *CascadeShapesReason(const PHOrbBoard &board, const PHOrbSolveOptions &options) {
+    if (!options.allowCascadeShapes) return "disabled";
+    if (board.spinnerMask || options.fishCell >= 0) return "spinner-or-fishing";
+    if (options.activity.firstWaveOnly || options.activity.preparation || options.activity.colors || options.activity.comboPriority)
+        return "activity";
+    const auto &fixed = options.fixedBoard;
+    if (fixed.mode != PHOrbFixedBoardMode::Normal || fixed.firstColors || fixed.requireHeartFour ||
+        fixed.unmatchableRecoveryColors || fixed.requireSixColorFours || fixed.forbiddenMatchColors || fixed.generalUnmatchableRecovery)
+        return "fixed-or-recovery-contract";
+    if (options.goals.bonusFirstWave || options.goals.firstWaveHearts) return "first-wave-contract";
+    for (unsigned g = 0; g < options.goals.count; ++g)
+        if (ShapeGoal(options.goals.items[g].kind) || options.goals.items[g].kind == PHOrbGoalExact) return "eligible";
+    return "no-shape-goal";
+}
 // PAD 23.6.1 0x1005F7CD8 classifies T/L/cross (removed count 5) and square
 // (9); its caller checks count 4. Only the template's actually removed
 // same-colour cells are checked. Unmarked same-colour neighbours do not matter.
@@ -106,6 +120,7 @@ struct Context {
     bool alternateShapeHints = false;
     bool repairDiversity = false; // Existing ordinary recovery passes only.
     bool squareUniqueSupply = false;
+    bool cascadeShapes = false, cascadeGuidance = false;
     unsigned borderRepairWeight = 2;
     unsigned shapeHoleWeight = 2, shapeDistanceWeight = 1;
     std::array<bool, PHOrbMaxGoals> hasStableLayouts{};
@@ -206,7 +221,7 @@ void AddPattern(std::vector<Pattern> &patterns, Bits cells, unsigned w, unsigned
 Context MakeContext(const PHOrbBoard &board, const PHOrbGoalSet &goals, bool guidance = true,
                     bool allowPoisonWithHeartFour = false, bool diagonal = false, PHOrbActivityObjective activity = {},
                     int fishCell = -1, unsigned fishColor = 0, PHOrbFixedBoardPolicy fixedBoard = {},
-                    PHOrbHealingObjective healing = {}, PHOrbAttackObjective attack = {}) {
+                    PHOrbHealingObjective healing = {}, PHOrbAttackObjective attack = {}, bool cascadeShapes = false) {
     const unsigned w = board.width, h = board.height;
     Context context{w, h, goals, {}};
     context.allowPoisonWithHeartFour = allowPoisonWithHeartFour;
@@ -214,6 +229,7 @@ Context MakeContext(const PHOrbBoard &board, const PHOrbGoalSet &goals, bool gui
     context.activity = activity;
     context.fixedBoard = fixedBoard;
     context.attack = attack;
+    context.cascadeShapes = cascadeShapes;
     // A first-removal baseline cannot rank a latent recovery cascade or an
     // activity's own scoring policy. Retain the existing policy in those cases.
     if (!PHOrbAttackRosterValid(attack.roster) || fixedBoard.unmatchableRecoveryColors ||
@@ -765,6 +781,63 @@ unsigned ShapeNear(const ShapeHints &hints, unsigned remaining) {
     return near;
 }
 
+// Hints on an ACTUALLY simulated gravity board. Coordinates and donors from
+// different waves are never combined. No movement-distance claim survives
+// gravity; only remaining colour inventory, holes and marked borders guide.
+unsigned CascadeShapeNear(const std::array<Bits, PHOrbTypes> &colors, unsigned g,
+    unsigned remaining, const Context &context) {
+    const auto &goal = context.goals.items[g];
+    if (goal.kind == PHOrbGoalExact) {
+        unsigned near = 0;
+        for (unsigned c = 0; c < PHOrbBasicTypes; ++c) {
+            if (!(goal.colors & (1u << c)) || (context.unmatchable & (1u << c))) continue;
+            Bits pending = colors[c];
+            while (pending) {
+                Bits group = pending & (~pending + 1), frontier = group;
+                while (frontier) { frontier = Neighbours(frontier,context) & pending & ~group; group |= frontier; }
+                pending &= ~group;
+                const unsigned size = Count(group), filled = std::min(size,unsigned(goal.length));
+                near = std::max(near,3072 * filled / (goal.length + (size > goal.length ? size-goal.length : 0)));
+            }
+        }
+        return near; // One optimistic group only; never double-count its donors.
+    }
+    if (!ShapeGoal(goal.kind)) return 0;
+    ShapeHints hints;
+    for (unsigned c = 0; c < PHOrbBasicTypes; ++c) {
+        if (!(goal.colors & (1u << c)) || (context.unmatchable & (1u << c))) continue;
+        const Bits color = colors[c];
+        for (unsigned p = 0; p < context.patterns[g].size(); ++p) {
+            const auto &pattern = context.patterns[g][p];
+            const unsigned size = Count(pattern.cells);
+            if (Count(color) < size) continue;
+            const bool exact = goal.kind != PHOrbGoalRow && goal.kind != PHOrbGoalColumn;
+            const unsigned holes = Count(pattern.cells & ~color);
+            const unsigned border = exact ? Count(MarkedRuns(color | pattern.cells,context) & pattern.border) : 0;
+            const unsigned value = 3072 * size / (size + context.shapeHoleWeight * holes + context.borderRepairWeight * border);
+            OfferHint(hints,{pattern.cells,pattern.border,value,uint16_t(1 + p * PHOrbBasicTypes + c),uint8_t(c),exact});
+        }
+    }
+    unsigned near = 0, selectedCount = 0;
+    std::array<unsigned,HintLimit> selected{};
+    std::array<unsigned,PHOrbBasicTypes> supply{};
+    for (unsigned c = 0; c < PHOrbBasicTypes; ++c) supply[c] = Count(colors[c]);
+    for (unsigned i = 0; i < hints.count && selectedCount < remaining; ++i) {
+        const auto &candidate = hints.items[i];
+        const unsigned needed = Count(candidate.cells);
+        if (supply[candidate.color] < needed) continue;
+        bool compatible = true;
+        for (unsigned k = 0; k < selectedCount; ++k) {
+            const auto &other = hints.items[selected[k]];
+            if ((candidate.cells & other.cells) || (candidate.color == other.color && (candidate.border & other.cells)))
+                compatible = false;
+        }
+        if (!compatible) continue;
+        supply[candidate.color] -= needed; selected[selectedCount++] = i; near += candidate.value;
+    }
+    return near;
+}
+
 unsigned LayoutConflict(const ShapeHint &a, const ShapeHint &b) {
     if (a.color != b.color) return Count(a.cells & b.cells);
     // Equal-colour goals may reuse an identical/subset match, e.g. a four
@@ -825,6 +898,8 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
     std::array<Bits, PHOrbTypes> colors{};
     std::array<Bits, PHOrbMaxGoals> used{};
     std::array<ShapeHints, PHOrbMaxGoals> hints{};
+    std::array<unsigned, PHOrbMaxGoals> cascadeProgress{};
+    result.cascadeShapes = context.cascadeShapes;
     unsigned matchedColors = 0, firstColors = 0, resolvedCombos = 0;
     unsigned unmatchable = context.unmatchable;
     const bool recovery = context.fixedBoard.unmatchableRecoveryColors != 0;
@@ -843,6 +918,13 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
     auto waveColors = colors;
     std::array<Bits,PHOrbBasicTypes> afterClearColors{};
     for (unsigned wave = 0; wave < size / 3; ++wave) {
+        if (wave && context.cascadeGuidance) {
+            for (unsigned g = 0; g < context.goals.count; ++g) {
+                const unsigned required = context.goals.items[g].count, hits = result.goalHits[g];
+                if (hits < required) cascadeProgress[g] = std::max(cascadeProgress[g],
+                    (hits * 4096 + CascadeShapeNear(waveColors,g,required-hits,context)) / required);
+            }
+        }
         // The first board on which a blocked colour can actually form its four.
         if (wave == 1 && context.guidance && context.fixedBoard.generalUnmatchableRecovery && result.unmatchableRecovered)
             std::copy_n(waveColors.begin(),afterClearColors.size(),afterClearColors.begin());
@@ -863,6 +945,7 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
         }
         if (!wave) result.unmatchedBombs = uint8_t(Count(waveColors[PHOrbBomb] & ~marked));
         if (!marked) break;
+        if (wave) result.cascadeWaves = uint8_t(wave);
         Bits pending = marked;
         while (pending) {
             const unsigned start = unsigned(__builtin_ctzll(pending)), color = cells[start];
@@ -984,12 +1067,16 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
                 const bool recoveredShape = wave && result.unmatchableRecovered && context.fixedBoard.generalUnmatchableRecovery &&
                     (context.unmatchable & (1u<<color)) && ShapeGoal(goal.kind) && ShapeMatches(group,goal,context.patterns[g]);
                 bool hit = recoveredFour || recoveredShape || (goal.kind == PHOrbGoalMatch ? count >= goal.length :
-                    goal.kind == PHOrbGoalExact ? !wave && count == goal.length :
-                    !wave && ShapeGoal(goal.kind) && ShapeMatches(group, goal, context.patterns[g]));
+                    goal.kind == PHOrbGoalExact ? (!wave || context.cascadeShapes) && count == goal.length :
+                    (!wave || context.cascadeShapes) && ShapeGoal(goal.kind) && ShapeMatches(group, goal, context.patterns[g]));
                 // Native column-awakening activation requires a single-column
                 // removed group. The ordinary goal also permits side branches.
                 if (context.goals.bonusFirstWave && goal.kind == PHOrbGoalColumn && count != height) hit = false;
-                if (hit) { ++result.goalHits[g]; if (!wave) used[g] |= group; }
+                if (hit) {
+                    ++result.goalHits[g]; if (!wave) used[g] |= group;
+                    if (wave && context.cascadeShapes && (ShapeGoal(goal.kind) || goal.kind == PHOrbGoalExact))
+                        ++result.cascadeGoalHits[g];
+                }
             }
         }
         if (recovery && !wave && firstGroupRecovers &&
@@ -1034,6 +1121,13 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
         // Public replay validation needs actual hits only. Avoid template
         // repair/distance work on the session's main-thread verification.
         if (!context.guidance) continue;
+        if (result.cascadeGoalHits[g]) {
+            // Some original donors have already been consumed after gravity.
+            // Do not add original-coordinate hints to those later hits.
+            if (result.goalHits[g] < goal.count) score.goalProgress[g] =
+                std::max(result.goalHits[g] * 4096u / goal.count,cascadeProgress[g]);
+            continue;
+        }
         if (ShapeGoal(goal.kind)) {
             hints[g] = FindShapeHints(colors, used[g], result.goalHits[g], g, context);
             if (hints[g].count) score.layouts[g] = hints[g].items[0].tag;
@@ -1075,9 +1169,9 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
                 near = std::max(near, 3072 * filled / (goal.length + excess));
             }
         }
-        score.goalProgress[g] = (result.goalHits[g] * 4096 + near) / goal.count;
+        score.goalProgress[g] = std::max((result.goalHits[g] * 4096 + near) / goal.count,cascadeProgress[g]);
     }
-    if (context.guidance && context.shapeGoals > 1) JointGuidance(score, hints, context);
+    if (context.guidance && context.shapeGoals > 1 && !context.cascadeShapes) JointGuidance(score, hints, context);
     FinishProgress(score, context);
     score.matchedColors = uint8_t(goalColors);
     result.firstWaveColors = uint8_t(firstColors & 63u);
@@ -1167,6 +1261,7 @@ Score Evaluate(Cells cells, const Context &context) {
         const auto &b = variant.result;
         a.combos = std::min(a.combos, b.combos); a.erased = std::min(a.erased, b.erased);
         a.firstWaveCombos = std::min(a.firstWaveCombos,b.firstWaveCombos);
+        a.cascadeWaves = std::max(a.cascadeWaves,b.cascadeWaves);
         a.firstWaveColors &= b.firstWaveColors;
         a.resolvedAttackColors |= b.resolvedAttackColors;
         a.firstWaveFourColors &= b.firstWaveFourColors;
@@ -1529,6 +1624,11 @@ const char *PHOrbColorRecoveryEligibilityReason(const PHOrbBoard &board, const P
     return ColorRecoveryReason(board,options.goals,options.activity,options.fishCell);
 }
 
+const char *PHOrbCascadeShapesEligibilityReason(const PHOrbBoard &board, const PHOrbSolveOptions &options) noexcept {
+    if (!PHOrbBoardValid(&board) || !PHOrbGoalsValid(&options.goals)) return "invalid-input";
+    return CascadeShapesReason(board,options);
+}
+
 PHOrbInventoryIssue PHOrbInspectInventory(const PHOrbBoard &board, const PHOrbGoalSet &goals) noexcept {
     PHOrbSolveOptions options; options.goals = goals;
     return PHOrbInspectInventory(board, options);
@@ -1605,7 +1705,8 @@ bool PHOrbEvaluateWithOptions(const PHOrbBoard &board, const PHOrbSolveOptions &
         (options.fixedBoard.unmatchableRecoveryColors && (options.activity.firstWaveOnly || options.goals.bonusFirstWave || options.fishCell>=0))) return false;
     try {
         Cells cells{}; std::copy(board.types,board.types + board.width * board.height,cells.begin());
-        result = Evaluate(cells,MakeContext(board,options.goals,false,options.allowPoisonWithHeartFour,options.diagonal,options.activity,-1,0,options.fixedBoard,options.healing,options.attack)).result;
+        const bool cascade = std::strcmp(CascadeShapesReason(board,options),"eligible") == 0;
+        result = Evaluate(cells,MakeContext(board,options.goals,false,options.allowPoisonWithHeartFour,options.diagonal,options.activity,-1,0,options.fixedBoard,options.healing,options.attack,cascade)).result;
         return true;
     } catch (...) { return false; }
 }
@@ -1652,7 +1753,8 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         std::array<uint32_t, 128> damageTable{};
         for (unsigned p = 1; p < damageTable.size(); ++p) damageTable[p] = PHOrbThornDamage(p, t.maximumHP);
         const Context context = MakeContext(board, options.goals, true, options.allowPoisonWithHeartFour, options.diagonal, options.activity,
-            options.fishCell, options.fishColor, options.fixedBoard,options.healing,options.attack);
+            options.fishCell, options.fishColor, options.fixedBoard,options.healing,options.attack,
+            std::strcmp(CascadeShapesReason(board,options),"eligible") == 0);
         const Bits blocked = PHOrbBlockedCells(&board);
         // Shape guidance and shared spinner phases cost more than combo-only
         // evaluation. Check the clock between each such candidate.
@@ -1702,7 +1804,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         std::vector<Frontier> saved;
         Node best;
         bool found = false, timedOut = false, hadContactCandidates = false;
-        unsigned evaluated = 0, passes = 0, backtracks = 0, exploredDepth = 0, squarePasses = 0;
+        unsigned evaluated = 0, passes = 0, backtracks = 0, exploredDepth = 0, squarePasses = 0, cascadePasses = 0;
         unsigned sixFourRepairPasses = 0, sixFourRepairCandidates = 0;
         unsigned sixFourGuidePasses = 0, sixFourGuideCandidates = 0;
         unsigned attackAlternativePasses=0, attackAlternativeCandidates=0, attackAlternativeImprovements=0;
@@ -1772,7 +1874,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         // Strict six-four attacks first use cached colour-template beams;
         // the general beam and segment repair share the remaining deadline.
         const auto twoThirds = start + (deadline - start) * 2 / 3;
-        const auto primaryDeadline = sixFourRepair || (recover && !context.colorRecovery &&
+        const auto primaryDeadline = (context.cascadeShapes && options.recoveryPasses) || sixFourRepair || (recover && !context.colorRecovery &&
             context.fixedBoard.mode != PHOrbFixedBoardMode::FourAttack) ? twoThirds : deadline;
         const auto colorFocus = [&](const Context &scoring) {
             if (!found || !scoring.colorGuidance) return unsigned(PHOrbBasicTypes);
@@ -1815,7 +1917,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             bool passEnded = false;
             // Optional passes pay for both guided and original evaluations;
             // do not reuse a cheap main pass's batched deadline interval.
-            const unsigned passClockMask=qualityGoal || scoring.shapeGoals || scoring.colorRecovery ? 0u : deadlineMask;
+            const unsigned passClockMask=qualityGoal || scoring.shapeGoals || scoring.colorRecovery || scoring.cascadeGuidance ? 0u : deadlineMask;
             for (unsigned depth = firstDepth; depth < options.steps && !passEnded && !timedOut; ++depth) {
                 if (cannotImprove(depth)) break;
                 next.clear(); visited.clear();
@@ -1835,7 +1937,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                             // for a different score or a discarded frontier.
                             // Optional row passes run only after a feasible
                             // route exists, so they must honor their own share.
-                            if (now >= passDeadline && (!met() || activityRows || qualityGoal)) { passEnded = true; break; }
+                            if (now >= passDeadline && (!met() || activityRows || qualityGoal || scoring.cascadeGuidance)) { passEnded = true; break; }
                             // A legal recovery is already retained. Give a missing
                             // attack four its share even on slower devices.
                             if (targetColors && !qualityGoal && now >= twoThirds && missingRecoveryFour()) { passEnded = true; break; }
@@ -1979,6 +2081,27 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             search(context, startDepth, primaryFocus, mainDeadline, retain);
         }
         collectRepairSeeds = false;
+        // Explicit cascade mode reserves two bounded explorations before
+        // ordinary recovery spends the remainder. They observe real gravity
+        // states and focus all missing shape copies, including square count>1.
+        // Each uses half the remaining ORIGINAL deadline and original steps.
+        for (unsigned pass = 0; pass < 2 && context.cascadeShapes && options.recoveryPasses &&
+                !met() && !timedOut && !cancel.load(std::memory_order_relaxed); ++pass) {
+            const auto now = Clock::now();
+            if (now >= deadline) break;
+            unsigned focus = PHOrbMaxGoals, missing = 0;
+            for (unsigned g = 0; g < options.goals.count; ++g) {
+                const auto &goal = options.goals.items[g];
+                if (!ShapeGoal(goal.kind) && goal.kind != PHOrbGoalExact) continue;
+                const unsigned hits = found ? best.score.result.goalHits[g] : 0;
+                if (goal.count > hits && goal.count - hits > missing) { focus = g; missing = goal.count - hits; }
+            }
+            if (focus == PHOrbMaxGoals) break;
+            Context attempt = context; attempt.cascadeGuidance = true; attempt.alternateShapeHints = true;
+            attempt.shapeHoleWeight = pass ? 8 : 4; attempt.borderRepairWeight = pass ? 1 : 3;
+            beam = starts; ++cascadePasses;
+            search(attempt,startDepth,focus,now + (deadline-now)/2,false);
+        }
         if (sixFourRepair && found && !met() && !timedOut) {
             RepairSixFours(options,context,repairSeeds,cancel,deadline,best,evaluationCache,
                 evaluated,exploredDepth,passes,sixFourRepairPasses,sixFourRepairCandidates);
@@ -2073,10 +2196,18 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         // on at most two complementary full-depth beams. No extra wall budget.
         if (!met() && ordinaryShapeRecovery && options.recoveryPasses && !thornCells && !timedOut) {
             unsigned squareGoal = PHOrbMaxGoals;
-            for (unsigned g = 0; g < options.goals.count; ++g)
-                if (options.goals.items[g].kind == PHOrbGoalSquare && options.goals.items[g].count == 1) {
-                    squareGoal = g; break;
+            unsigned missingSquares = 0;
+            for (unsigned g = 0; g < options.goals.count; ++g) {
+                const auto &goal = options.goals.items[g];
+                const unsigned hits = found ? best.score.result.goalHits[g] : 0;
+                if (goal.kind == PHOrbGoalSquare && goal.count > hits && goal.count-hits > missingSquares) {
+                    squareGoal = g; missingSquares = goal.count-hits;
                 }
+            }
+            // Preserve the established alternative-layout opportunity when a
+            // square is already present but a companion goal is still missing.
+            if (squareGoal == PHOrbMaxGoals) for (unsigned g = 0; g < options.goals.count; ++g)
+                if (options.goals.items[g].kind == PHOrbGoalSquare) { squareGoal = g; break; }
             for (unsigned pass = 0; pass < 2 && squareGoal < PHOrbMaxGoals && !met() && !timedOut &&
                     !cancel.load(std::memory_order_relaxed); ++pass) {
                 const auto now = Clock::now();
@@ -2226,6 +2357,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         route.elapsedMS = uint32_t(std::chrono::duration_cast<std::chrono::milliseconds>(finished - start).count());
         route.searchPasses = uint8_t(passes); route.backtracks = uint8_t(backtracks); route.exploredDepth = uint8_t(exploredDepth);
         route.squareRecoveryPasses = uint8_t(squarePasses);
+        route.cascadeRecoveryPasses = uint8_t(cascadePasses);
         route.attackAlternativePasses=uint8_t(attackAlternativePasses);
         route.attackAlternativeCandidates=attackAlternativeCandidates;
         route.attackAlternativeImprovements=uint8_t(attackAlternativeImprovements);

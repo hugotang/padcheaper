@@ -1,0 +1,201 @@
+{
+  "schema": 1,
+  "date": "2026-12-05",
+  "status": "source-complete-unbuilt",
+  "baseline": "0.5.83-orbs",
+  "baselineHead": "81a41efab185dd45d6a994b0ea8e637df4650e28",
+  "target": "jp.gungho.pad-ios-23.6.1-107553",
+  "executableSHA256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
+  "report": {
+    "attachment": "124cc53b-41ad-4a28-80d9-6cbcfadfbd19",
+    "sha256": "154a28cc0fdadea7bd6ac3b6349a12be106780a653e8cdcdf797d0bab8419c32",
+    "observed": {
+      "active": false,
+      "awaitingReceipt": false,
+      "boards": 0,
+      "draftSourceKnown": false,
+      "dungeon": 0,
+      "floor": 0,
+      "inputStaged": false,
+      "lastAttempt": {
+        "accepted": true,
+        "action": "confirm",
+        "button": 42,
+        "card": 0,
+        "source": {
+          "blocked": false,
+          "category": 11,
+          "dungeon": 8030,
+          "floor": 1,
+          "interactive": true,
+          "menu": 267,
+          "nativePhase": 18,
+          "page": "confirm",
+          "requestedMenu": 267,
+          "requestedScene": 0,
+          "scene": 0,
+          "stable": true,
+          "valid": true,
+          "variant": 23
+        }
+      },
+      "leader": 0,
+      "message": "4P 出現其他原生視窗，流程已停止",
+      "nativePage": {
+        "blocked": true,
+        "category": 11,
+        "dungeon": 8030,
+        "floor": 1,
+        "interactive": false,
+        "menu": 261,
+        "nativePhase": 18,
+        "page": "matching",
+        "requestedMenu": 261,
+        "requestedScene": 0,
+        "scene": 0,
+        "stable": true,
+        "valid": true,
+        "variant": 23
+      },
+      "nativeReadOK": true,
+      "phase": "stopped",
+      "receipts": [
+        {
+          "action": "open",
+          "card": 0,
+          "fromMenu": 260,
+          "fromVariant": 16,
+          "seconds": 0.22401054168585688,
+          "toMenu": 267,
+          "toVariant": 23
+        },
+        {
+          "action": "find",
+          "card": 0,
+          "fromMenu": 267,
+          "fromVariant": 23,
+          "seconds": 0.5582741666585207,
+          "toMenu": 267,
+          "toVariant": 23
+        },
+        {
+          "action": "confirm",
+          "card": 0,
+          "fromMenu": 267,
+          "fromVariant": 23,
+          "seconds": 0.8915717500494793,
+          "toMenu": 267,
+          "toVariant": 23
+        }
+      ],
+      "releaseConfirmed": false,
+      "rematch": false,
+      "sawResolve": false,
+      "schema": 2,
+      "selected": [],
+      "selectionReason": ""
+    },
+    "limit": "Schema 2 collapsed all blockers. It proves a stop at menu261/variant23 after confirmation, before drafting or puzzles; it cannot identify the actual modalKind/hostFlags/global overlay. The separate random-leader report has no separate log."
+  },
+  "nativeEvidence": {
+    "tool": "IDA MCP read-only decompilation, xrefs and original target bytes",
+    "localCache": "build/four-loading-fix-20261205",
+    "findings": [
+      "0x10034DA98 creates modal kinds24/25/26 for Auto Match while draftPhase is0; display mode3 selects24, normal25, layout2 selects26. Native kind19 and implFlags0x40 are network-error paths in0x10034D4CC; kind14 is disconnect and43 is user-opened details.",
+      "0x10034D610 assigns modal owner at+192 to menu impl and callback at+480 to0x1013BA748. Native matching layouts are not input authorization; fading windows may be observed during passive waiting.",
+      "0x100348F9C initializes host flag2 for menu261, event dungeon/seed, shuffled list and empty HOLD.0x10034A100 phase1 closes the matching modal; phases2/3 show the shuffle; phases4/5/6 settle into phase7 draft.",
+      "0x10034FBF4 assigns menu floor from the shuffled list before the roulette settles. During phases0..6 only event identity and list shape are read; final list[round]==floor, leader and five candidates remain mandatory before selecting.",
+      "0x1003A0550 native message47 can replace the provisional seed/dungeon;0x10039ECB4 regenerates the list. The same queued dungeon is required throughout; seed/list may settle during phases0/1 and are frozen from the first observed phase2+.",
+      "hostFlags0x100 is not accepted as a generic loading indicator. Global modals/overlays, unknown modals, network-error/leave flags and read failures still revoke the intent.",
+      "0x10061CD90 allocates the window serial at+338 from a monotonically incremented allocation counter;0x10061C998 changes close/fade flags and alpha without changing that serial. Intro continuity binds the main host window allocation rather than the fading modal."
+    ],
+    "guardCount": 57,
+    "guardCoverage": "64-byte entry prefixes; not whole-function checksums",
+    "newGuardRVAs": [
+      "0x34da98",
+      "0x34d610",
+      "0x34d4cc",
+      "0x3a0550",
+      "0x39ecb4"
+    ],
+    "cacheSHA256": {
+      "0x10034d2d0.c": "c9d2cfb17094c4f4e341ad842748fb5d14ddb1c14e838031302c914965940de1",
+      "0x10034d37c.c": "4669f2b5619749036b58bddc085c5a34b0a55b94319a2a4f665fa45b2b562497",
+      "0x10034d434.c": "e52f53b6f37e3a6a6eb0af57d6d71821c4d8155b8d1370c84d1140876d8db41d",
+      "0x10034d4cc.c": "56137acb1a9aa7d1032bb7f8811221f6bbef7b2962f72049f0620298045e747f",
+      "0x10034d610.c": "4e82b3ebbe993af21b45ab9b727701f5b483ac3a91d090e99d949a1866cfc4eb",
+      "0x10034d930.c": "0edbca8e881c3a69ec3c1915a6cc14d298c38486aa281526fa0d96dc1d0b37c6",
+      "0x10034da98.c": "433f38ae7b3ab214b8418e2f5b66c36d623ee457b04a1750b056571779baafc2",
+      "0x10034f37c.c": "e3851875b0bd6f297118c579538556ac09b5c56c0bc47549e5d3b3a72ed816d2",
+      "0x10034fb48.c": "a7a07af0ae0084acaeedfc80a2d8b92508cfaeb137ce98e0511e0ca9c74690c7",
+      "0x1003502e0.c": "e93cdc4d1bfc1fb005fec26e706cbfc998dce9840329be94c71fd9e029cea26f",
+      "0x1003514bc.c": "2e9bf3bd3c26f9329758f65946392a8726ff0ddd27af51546bb1feeb2a4911af",
+      "0x100351a3c.c": "aaa3f522e15a270a119fbe7903c9e6775781aea52d57567d1be5824fe702c622",
+      "0x100351e08.c": "6d30c43bdd3f3518c4f943e78d1bff4479d1d96db13e9477678ef3ab8e4cbcbd",
+      "0x100352008.c": "e256a3d09bb9bf909a3904ddc3af8f85e8475861cf18459b802f7c34eab2a0de",
+      "0x100352610.c": "f22006de290e2e17b4ea6dc3c9c8743f69b7194b058f32dd150d1f8fb2b208c0",
+      "0x10035391c.c": "7dc4bf0dc6be7586d3d5117ab22c648fc88d18e06d272b5a7544dd02ca2536ca",
+      "0x10039ecb4.c": "14f969aad2b1ba7c09c7232e5149beb252c0cd44ce461777623d149b8a01a799",
+      "incoming-start.c": "04bb32dac09fe046c5171b9463368feffdf1494387e337496ffd379813f9a26c",
+      "0x10061cd90.c": "2478e9669f38008c235caa7182d71d240565a6fde84def0909f8adb828fe8c12",
+      "0x10061c998.c": "be40aa0c459145000fe24b074b3a541297e62affc1c36dccb3aed45901d1d154"
+    }
+  },
+  "implementation": {
+    "passiveModalKinds": [
+      24,
+      25,
+      26
+    ],
+    "passivePhases": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "deadlineSeconds": 120,
+    "deadlineOrigin": "accepted confirmation touch; never renewed by modal/phase changes",
+    "diagnosticSchema": 3,
+    "historyLimit": 24,
+    "inputsDuringPassiveWait": 0,
+    "binding": "same frame/account/foreground/epoch, input, menu impl, handler, window+serial, data, seat and event. Phase regression stops; final draft validates the chosen floor, leader and candidate roster."
+  },
+  "authoredRegressionCases": [
+    "three native wait modal layouts and fading windows",
+    "intro phases1..6 with absent candidates/clock and unselected floor",
+    "unowned/global/error dialogs, host flags, user touch, wrong event/round",
+    "confirmed queue through loading/roulette into exactly one first selection",
+    "first observed host after floor change",
+    "provisional native seed/list update, then frozen intro identity",
+    "bounded history and non-renewing timeout",
+    "seat/window/source/manual-stop/read failure and phase regression revoke"
+  ],
+  "verification": {
+    "sourceReview": true,
+    "staticChecks": {
+      "status": "passed-source-static-only",
+      "report": "build/four-loading-fix-20261205/static-review.json",
+      "checks": [
+        "extracted C++ policy, metadata and native reader syntax with warnings treated as errors",
+        "JSON duplicate-key rejection, Python AST, source delimiters and local documentation links",
+        "bash -n ios/build.sh and git diff --check",
+        "57 manifest entry prefixes matched original target bytes in IDA",
+        "workflow_dispatch-only CI and research receipt packaging reference"
+      ],
+      "limit": "No Objective-C SDK compilation, executable test cases, product/solver execution or device acceptance."
+    },
+    "suitesExecuted": false,
+    "compiled": false,
+    "ciDispatched": false,
+    "packaged": false,
+    "deviceVerified": false
+  },
+  "pending": [
+    "authorized full 4P native/session and existing non-UI suites, sanitizers and iPhoneOS build",
+    "device Auto Match loading and random-leader intro through four selections, one match and results stop",
+    "unknown modal cases require schema3 evidence; no blanket-ignore fallback"
+  ]
+}

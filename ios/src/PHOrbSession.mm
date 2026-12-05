@@ -297,9 +297,10 @@ NSMutableDictionary *SearchAttemptTrace(const PHOrbSolveOptions &options, PHOrbS
         @"deadline":@(route.deadlineReached), @"evaluated":@(route.evaluated),
         @"evaluationCalls":@(route.evaluationCalls), @"evaluationCacheHits":@(route.evaluationCacheHits),
         @"fishingRequested":@(options.fishCell >= 0), @"fishing":@(route.fishing),
-        @"diagonal":@(options.diagonal),
+        @"diagonal":@(options.diagonal), @"allowCascadeShapes":@(options.allowCascadeShapes),
         @"searchPasses":@(route.searchPasses), @"backtracks":@(route.backtracks),
         @"squareRecoveryPasses":@(route.squareRecoveryPasses),
+        @"cascadeRecoveryPasses":@(route.cascadeRecoveryPasses),
         @"attackAlternativePasses":@(route.attackAlternativePasses),
         @"attackAlternativeCandidates":@(route.attackAlternativeCandidates),
         @"attackAlternativeImprovements":@(route.attackAlternativeImprovements),
@@ -468,6 +469,8 @@ struct EightPreparationState {
     PHOrbSessionPhase _phase;
     NSString *_message, *_quality, *_goalMode;
     bool _thornComboPriority, _allowThornsWithHeartMatch, _allowThornFishing, _allowPoisonWithHeartFour, _diagonal, _assistRecoveryL, _ignoreComboAbsorb, _waitRequiredSkill;
+    bool _allowCascadeShapes;
+    NSString *_cascadeShapeReason;
     NSUInteger _minimumTotalCombo;
     bool _assistAwaitingResult;
     double _assistCheckedAt, _enemyComboCheckedAt, _unmatchableCheckedAt;
@@ -681,7 +684,7 @@ struct EightPreparationState {
     return [self configureSettings:@{@"quality":quality, @"mode":_goalMode, @"goals":_manualGoals, @"rules":_skillRules,
         @"recovery":_recovery, @"thornComboPriority":@(_thornComboPriority),
         @"allowThornsWithHeartMatch":@(_allowThornsWithHeartMatch), @"allowThornFishing":@(_allowThornFishing),
-        @"allowPoisonWithHeartFour":@(_allowPoisonWithHeartFour), @"diagonal":@(_diagonal),
+        @"allowPoisonWithHeartFour":@(_allowPoisonWithHeartFour), @"diagonal":@(_diagonal), @"allowCascadeShapes":@(_allowCascadeShapes),
         @"assistRecoveryL":@(_assistRecoveryL), @"ignoreComboAbsorb":@(_ignoreComboAbsorb),
         @"waitRequiredSkill":@(_waitRequiredSkill), @"minimumTotalCombo":@(_minimumTotalCombo)}];
 }
@@ -694,6 +697,7 @@ struct EightPreparationState {
         _allowThornsWithHeartMatch == [canonical[@"allowThornsWithHeartMatch"] boolValue] &&
         _allowThornFishing == [canonical[@"allowThornFishing"] boolValue] &&
         _allowPoisonWithHeartFour == [canonical[@"allowPoisonWithHeartFour"] boolValue] &&
+        _allowCascadeShapes == [canonical[@"allowCascadeShapes"] boolValue] &&
         _diagonal == [canonical[@"diagonal"] boolValue] && _assistRecoveryL == [canonical[@"assistRecoveryL"] boolValue] &&
         _ignoreComboAbsorb == [canonical[@"ignoreComboAbsorb"] boolValue] &&
         _waitRequiredSkill == [canonical[@"waitRequiredSkill"] boolValue] &&
@@ -718,6 +722,8 @@ struct EightPreparationState {
     _solveOptions.allowPoisonWithHeartFour = _allowPoisonWithHeartFour;
     _diagonal = [settings[@"diagonal"] boolValue];
     _solveOptions.diagonal = _diagonal;
+    _allowCascadeShapes = [settings[@"allowCascadeShapes"] boolValue];
+    _cascadeShapeReason = _allowCascadeShapes ? @"awaiting-board" : @"disabled";
     _assistRecoveryL = [settings[@"assistRecoveryL"] boolValue];
     _ignoreComboAbsorb = [settings[@"ignoreComboAbsorb"] boolValue];
     _waitRequiredSkill = [settings[@"waitRequiredSkill"] boolValue];
@@ -847,6 +853,9 @@ struct EightPreparationState {
         [self queueStop:@"盤面或回合已改變，請重新讀盤"];
         return;
     }
+    if (_solveOptions.allowCascadeShapes && !PHOrbSameNoSkyfall(&_preview,&_live)) {
+        [self queueStop:@"無天降來源已改變，請重新讀盤確認盤內掉落形狀"]; return;
+    }
     if (!HasRouteTime(_live, _route, ArmDelay)) {
         _message = @"操作時間不足，請重新讀盤取得較短路徑";
         if (_oneShot || _auto.active()) [self queueStop:_message];
@@ -949,6 +958,7 @@ struct EightPreparationState {
     if (!PHBattleIsSinglePlayer(_preview.identity.entryMode,_preview.identity.multiplayer)) options.thorns = {};
     _solveOptions = options;
     _traceOrigin = _preview;
+    _cascadeShapeReason = _allowCascadeShapes ? @"planning" : @"disabled";
     _searchTrace = @{@"schema":@2, @"generation":@(_generation), @"status":@"planning", @"solverStarted":@NO,
         @"goalMode":_fourPuzzle ? @"four-player-team" : _goalMode, @"leadersValid":@(_preview.leadersValid),
         @"leaderNumbers":@[@(_preview.leaderNumbers[0]), @(_preview.leaderNumbers[1])],
@@ -1247,6 +1257,17 @@ struct EightPreparationState {
         [self recordPlanningStatus:@"unmatchable-recovery-bonus-unsupported" reason:_message]; return;
     }
     const bool multiplayer = !PHBattleIsSinglePlayer(_live.identity.entryMode, _live.identity.multiplayer);
+    // The saved preference never authorizes later-wave recovery, conditional
+    // bonus credit or a fixed/activity/multiplayer puzzle contract.
+    options.allowCascadeShapes = _allowCascadeShapes;
+    _cascadeShapeReason = !_allowCascadeShapes ? @"disabled" :
+        multiplayer || _preview.multiplayer.kind != PHOrbMultiplayerNone ? @"single-player-only" :
+        fixedBoard || _stageAvoidColors || _requiredWaitRules ? @"fixed-or-enemy-contract" :
+        _preview.assistRecovery.turns || _preview.unmatchableRecovery.valid ||
+            [_goalPlan[@"teamTurnRecovery"] boolValue] || [_goalPlan[@"recoveryActive"] boolValue] ? @"first-wave-recovery" :
+        !PHOrbNoSkyfallConfirmed(&_preview) ? @"no-skyfall-unconfirmed" :
+        @(PHOrbCascadeShapesEligibilityReason(_preview.board,options));
+    options.allowCascadeShapes = [_cascadeShapeReason isEqual:@"eligible"];
     double remaining = available;
     if (multiplayer) {
         if (!PHOrbCanPreview(&_live) || available <= TimeMargin + StepDuration(_live)) {
@@ -1841,6 +1862,7 @@ struct EightPreparationState {
             trace[@"searchPasses"] = @(route.searchPasses); trace[@"backtracks"] = @(route.backtracks);
             trace[@"beamSelection"] = BeamSelectionTrace(route.beamSelection);
             trace[@"squareRecoveryPasses"] = @(route.squareRecoveryPasses);
+            trace[@"cascadeRecoveryPasses"] = @(route.cascadeRecoveryPasses);
             trace[@"attackAlternativePasses"] = @(route.attackAlternativePasses);
             trace[@"attackAlternativeCandidates"] = @(route.attackAlternativeCandidates);
             trace[@"attackAlternativeImprovements"] = @(route.attackAlternativeImprovements);
@@ -1976,7 +1998,7 @@ struct EightPreparationState {
                 if (phaseMissing.length) [missing addObject:[NSString stringWithFormat:@"未達標候選的顏色缺口：%@",phaseMissing]];
                 for (unsigned g = 0; g < checkedOptions.goals.count; ++g) if (route.goalHits[g] < checkedOptions.goals.items[g].count)
                     [missing addObject:[NSString stringWithFormat:@"未達成：%@（%u／%u）",
-                        PHOrbGoalDescription(goals[g]), route.goalHits[g], checkedOptions.goals.items[g].count]];
+                        PHOrbGoalDescriptionForScope(goals[g],checkedOptions.allowCascadeShapes), route.goalHits[g], checkedOptions.goals.items[g].count]];
                 summary = [NSString stringWithFormat:@"%@\n%@", [missing componentsJoinedByString:@"\n"], summary];
             }
             session->_message = !route.hazardsSafe ? [NSString stringWithFormat:
@@ -2057,6 +2079,11 @@ struct EightPreparationState {
         return;
     }
     _live = current; _hasLive = true;
+    if (_solveOptions.allowCascadeShapes && (_phase != PHOrbSessionPhase::Releasing || _releaseComplete) &&
+        !PHOrbSameNoSkyfall(&_preview,&current)) {
+        [self queueStop:@"盤內掉落形狀所需的無天降來源已改變，已停止並放開"];
+        if (_phase != PHOrbSessionPhase::Releasing) return;
+    }
     if (_smartOnceActive && (_phase == PHOrbSessionPhase::Arming || _phase == PHOrbSessionPhase::Running ||
         (_phase == PHOrbSessionPhase::Releasing && _releaseComplete)) &&
         ![self validateSmartOnce:&current beforeTouch:_phase == PHOrbSessionPhase::Arming] && _phase != PHOrbSessionPhase::Releasing) return;
@@ -2234,7 +2261,8 @@ struct EightPreparationState {
         }
         current.verifyFixedRelease = _releaseComplete && _fixedOnceActive;
         current.verifyTeamRelease = _releaseComplete && (_preview.assistRecovery.valid || _preview.unmatchableRecovery.valid);
-        const bool guardedRelease = _releaseComplete && (_stageAvoidColors || current.verifyFixedRelease || current.verifyTeamRelease);
+        current.verifyCascadeShapes = _releaseComplete && _solveOptions.allowCascadeShapes;
+        const bool guardedRelease = _releaseComplete && (_stageAvoidColors || current.verifyFixedRelease || current.verifyTeamRelease || current.verifyCascadeShapes);
         if (!guardedRelease) current.enemyCombo.avoidAttributeColors = 0;
         _expected = current;
         // Use the dragged orb's actual cell when a partial move was rejected.
@@ -2260,6 +2288,7 @@ struct EightPreparationState {
         _fishStepOrigin = current;
     }
     if (_fixedOnceActive && _awaitingStart && !_startSent) { _fixedOnceStep = nil; _fixedConsumed = true; }
+    current.verifyCascadeShapes = _solveOptions.allowCascadeShapes;
     _staged = [_engine stageCell:_route.cells[_target] down:YES beginning:(_awaitingStart && !_startSent)
         expected:&current frame:frame reason:&reason];
     if (!_staged) [self queueStop:[self stageAbsorbFailure:reason ?: @"輸入前校驗失敗，已停止"]];
@@ -2495,6 +2524,8 @@ struct EightPreparationState {
             ((_phase == PHOrbSessionPhase::Preview) && time - _previewAt > PreviewLifetime)) {
             [self queueStop:(!read || !PHOrbCanPreview(&current)) ? (reason ?: @"盤面已無法讀取，請重新讀盤") :
                 @"盤面、回合或預覽有效期已改變，請重新讀盤"];
+        } else if (_solveOptions.allowCascadeShapes && !PHOrbSameNoSkyfall(&_preview,&current)) {
+            [self queueStop:@"無天降來源已改變，請重新讀盤確認盤內掉落形狀"];
         } else if (_smartOnceActive && (_now < _assistCheckedAt || _now - _assistCheckedAt >= 0.25) &&
             ![self validateAssistRecovery:&current]) {
             return;
