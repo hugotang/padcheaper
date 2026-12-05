@@ -1,0 +1,411 @@
+{
+  "format": "padcheaper-template-reference",
+  "schemaVersion": 1,
+  "status": "reference-not-executable",
+  "source": {
+    "url": "https://xn--0ck4aw2h.gamewith.jp/article/show/565705",
+    "retrievedDate": "2026-12-05",
+    "articleUpdated": "2026-12-05T05:51:04+09:00",
+    "snapshotSHA256": "8a3cfce6830e7ecb5979bfdcf5955c88aac90c94b580f08f2fe592fdc126220b"
+  },
+  "catalog": {
+    "revision": "a453f90b6565cb2a314975459d6cc7a9fe75285d",
+    "cardSHA256": "1cfbc6d76fd84f3d4cb3ee1c7bbe6a5c4d13ccb3a895fd862aa09e3f8be6c042",
+    "skillSHA256": "541f54e3cc37b6764c382ef8c3d803615790b18250504cc03fbf37ae9c134c26",
+    "binarySource": "ff2051412a7423b974e378a2abb4875669ae6c26"
+  },
+  "articleFacts": {
+    "bodyNumbers": [
+      14451,
+      14454,
+      14462,
+      14458,
+      14456,
+      14460
+    ],
+    "transformedBodyNumbers": [
+      14452,
+      14454,
+      14462,
+      14458,
+      14456,
+      14460
+    ],
+    "assistNumbers": [
+      11458,
+      14132,
+      10646,
+      13010,
+      13955,
+      13785
+    ],
+    "bodyLevels": [
+      99,
+      120,
+      120,
+      120,
+      120,
+      120
+    ],
+    "latents": [
+      [],
+      [],
+      [
+        48
+      ],
+      [],
+      [
+        41
+      ],
+      []
+    ],
+    "openingIconNumbers": [
+      14462,
+      13955,
+      14132,
+      14451,
+      13785,
+      14454,
+      14456,
+      14452,
+      13010,
+      14460
+    ],
+    "badge": {
+      "siteIcon": "badge77.png",
+      "name": "4色攻撃強化",
+      "projectId": 101
+    },
+    "alternativeBadge": "攻撃タイプ強化",
+    "picturedSuperAwakenings": [
+      138,
+      141,
+      141,
+      141,
+      142,
+      142
+    ],
+    "currentTextRecommendation": "Use all-parameter-plus before the master-multicolor buff; this template follows that recommendation.",
+    "boardColors": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ]
+  },
+  "adaptation": {
+    "userSelected": "Sayaka may counter absorb/void before B6 and continues on demand on later floors.",
+    "reason": "reserveUntil blocks the entire slot, including emergency rules; floor is exact-only. No floor>=6-only optional loop in the existing schema.",
+    "sayakaUnconditionalLoop": false,
+    "sayakaReserveUntil": 0,
+    "waitRequiredSkill": false,
+    "waitPolicy": "Keep the user-approved opt-in cooldown-wait switch disabled by default.",
+    "superAwakenings": [
+      138,
+      142,
+      142,
+      142,
+      142,
+      142
+    ]
+  },
+  "assumptions": {
+    "bodyPlusEachStat": 297,
+    "assistPlusEachStat": 99,
+    "bodySkills": "maximum",
+    "assistSkills": 1,
+    "assistLevels": "catalog maximum (Paimon #10646 is level 1)",
+    "ordinaryAwakenings": "all",
+    "unspecifiedLatents": "empty",
+    "damageAndSurvivalVerified": false
+  },
+  "skillFacts": [
+    {
+      "number": 10646,
+      "name": "奇怪冠の聖魔王・パイモンのキャンディ",
+      "activeSkillId": 39679,
+      "type": 116,
+      "params": [
+        39680,
+        39681
+      ],
+      "maxSkillLevel": 1,
+      "initialCooldown": 20,
+      "apiSource": "https://sanbon.me/api/team-builder-monster",
+      "apiRequest": {
+        "region": "jp",
+        "num": 10646,
+        "language": "ja"
+      },
+      "apiSHA256": "2701e74be62d83974cae328d237bacef24beb85d82c3bb151162f85b250c1cc3"
+    },
+    {
+      "number": 11458,
+      "name": "戦馬の支援機・スティード",
+      "activeSkillId": 46363,
+      "type": 116,
+      "params": [
+        46364,
+        46365,
+        46366,
+        46367
+      ],
+      "maxSkillLevel": 1,
+      "initialCooldown": 20,
+      "apiSource": "https://sanbon.me/api/team-builder-monster",
+      "apiRequest": {
+        "region": "jp",
+        "num": 11458,
+        "language": "ja"
+      },
+      "apiSHA256": "b055532d47be86ff2ee3a83fcaaa317dec55fec6e7627e5202bc771d12b8c821"
+    },
+    {
+      "number": 13010,
+      "name": "風神コロコロクリリン",
+      "activeSkillId": 57700,
+      "type": 116,
+      "params": [
+        57701,
+        57702,
+        57703
+      ],
+      "maxSkillLevel": 1,
+      "initialCooldown": 14,
+      "apiSource": "https://sanbon.me/api/team-builder-monster",
+      "apiRequest": {
+        "region": "jp",
+        "num": 13010,
+        "language": "ja"
+      },
+      "apiSHA256": "297da794719bc1e1ffd957610a44bdd182ce6078c9dcc2fa49d41bc9fc6b3711"
+    },
+    {
+      "number": 13785,
+      "name": "千速のヘルメット",
+      "activeSkillId": 62823,
+      "type": 116,
+      "params": [
+        90,
+        62824,
+        62825
+      ],
+      "maxSkillLevel": 1,
+      "initialCooldown": 21,
+      "apiSource": "https://sanbon.me/api/team-builder-monster",
+      "apiRequest": {
+        "region": "jp",
+        "num": 13785,
+        "language": "ja"
+      },
+      "apiSHA256": "fd4b7ef8435d1bbd1d35c709dc8bbbce6f70c0743c2b44fde7400dc915fcc468"
+    },
+    {
+      "number": 13955,
+      "name": "熱血の龍喚士・エースのスクロール",
+      "activeSkillId": 63988,
+      "type": 116,
+      "params": [
+        63989,
+        63990
+      ],
+      "maxSkillLevel": 1,
+      "initialCooldown": 6,
+      "apiSource": "https://sanbon.me/api/team-builder-monster",
+      "apiRequest": {
+        "region": "jp",
+        "num": 13955,
+        "language": "ja"
+      },
+      "apiSHA256": "3819742765153da17fee4db8168b767b78163cb3a1038b4fb8d43e6a691c71d6"
+    },
+    {
+      "number": 14132,
+      "name": "Gフェニックスの起動キー",
+      "activeSkillId": 65428,
+      "type": 116,
+      "params": [
+        65429,
+        65430,
+        65431,
+        65432,
+        65433
+      ],
+      "maxSkillLevel": 1,
+      "initialCooldown": 14,
+      "apiSource": "https://sanbon.me/api/team-builder-monster",
+      "apiRequest": {
+        "region": "jp",
+        "num": 14132,
+        "language": "ja"
+      },
+      "apiSHA256": "cf33817781565b7f0215c7a2f9818f460b32f4d639358aac48a93655c74b7bf6"
+    },
+    {
+      "number": 14451,
+      "name": "百江なぎさ",
+      "activeSkillId": 67482,
+      "type": 116,
+      "params": [
+        67483,
+        67484,
+        67485
+      ],
+      "maxSkillLevel": 5,
+      "initialCooldown": 24,
+      "apiSource": "https://sanbon.me/api/team-builder-monster",
+      "apiRequest": {
+        "region": "jp",
+        "num": 14451,
+        "language": "ja"
+      },
+      "apiSHA256": "0e29105ce97522f6a250dab9942d58baba8db05c7804f1654d6af56514a72389"
+    },
+    {
+      "number": 14452,
+      "name": "魔法少女・百江なぎさ",
+      "activeSkillId": 67489,
+      "type": 116,
+      "params": [
+        67490,
+        67491,
+        67492,
+        67493
+      ],
+      "maxSkillLevel": 1,
+      "initialCooldown": 2,
+      "apiSource": "https://sanbon.me/api/team-builder-monster",
+      "apiRequest": {
+        "region": "jp",
+        "num": 14452,
+        "language": "ja"
+      },
+      "apiSHA256": "cbe3fe16e1fe83d09a140dbb011166cf33eb6cc6e37e662b8b85947aa500c85f"
+    },
+    {
+      "number": 14454,
+      "name": "〈ワルプルギスの廻天〉鹿目まどか",
+      "activeSkillId": 67521,
+      "type": 116,
+      "params": [
+        67522,
+        67523,
+        67524,
+        67525,
+        67526,
+        67540,
+        67541
+      ],
+      "maxSkillLevel": 1,
+      "initialCooldown": 4,
+      "apiSource": "https://sanbon.me/api/team-builder-monster",
+      "apiRequest": {
+        "region": "jp",
+        "num": 14454,
+        "language": "ja"
+      },
+      "apiSHA256": "4731a0981bb58374e09491a8cddff084d2730dcee6ffd375d485bb343cfc9462"
+    },
+    {
+      "number": 14456,
+      "name": "〈ワルプルギスの廻天〉暁美ほむら",
+      "activeSkillId": 67513,
+      "type": 116,
+      "params": [
+        67514,
+        67515,
+        67516,
+        67517,
+        67539
+      ],
+      "maxSkillLevel": 1,
+      "initialCooldown": 5,
+      "apiSource": "https://sanbon.me/api/team-builder-monster",
+      "apiRequest": {
+        "region": "jp",
+        "num": 14456,
+        "language": "ja"
+      },
+      "apiSHA256": "66fa75b2456298a1aa80332c9bbdd3d1a6b7464a13ab0060fb1f6375a623d64f"
+    },
+    {
+      "number": 14458,
+      "name": "〈ワルプルギスの廻天〉美樹さやか",
+      "activeSkillId": 67531,
+      "type": 116,
+      "params": [
+        67532,
+        67533,
+        67534,
+        67542,
+        67543
+      ],
+      "maxSkillLevel": 1,
+      "initialCooldown": 6,
+      "apiSource": "https://sanbon.me/api/team-builder-monster",
+      "apiRequest": {
+        "region": "jp",
+        "num": 14458,
+        "language": "ja"
+      },
+      "apiSHA256": "b1d17c8f2c5da4c55261efdb19e4cc10ab713359db779b9eecf2a4b769656be0"
+    },
+    {
+      "number": 14460,
+      "name": "〈ワルプルギスの廻天〉巴マミ",
+      "activeSkillId": 67497,
+      "type": 116,
+      "params": [
+        67498,
+        67499,
+        67500,
+        67501
+      ],
+      "maxSkillLevel": 1,
+      "initialCooldown": 2,
+      "apiSource": "https://sanbon.me/api/team-builder-monster",
+      "apiRequest": {
+        "region": "jp",
+        "num": 14460,
+        "language": "ja"
+      },
+      "apiSHA256": "ae93523cb04dc60909320db2cc457b0a0087b7e3c0e7faf14e5b7c3c2f95b084"
+    },
+    {
+      "number": 14462,
+      "name": "〈ワルプルギスの廻天〉佐倉杏子",
+      "activeSkillId": 67505,
+      "type": 116,
+      "params": [
+        67506,
+        67507,
+        67508,
+        67509
+      ],
+      "maxSkillLevel": 1,
+      "initialCooldown": 4,
+      "apiSource": "https://sanbon.me/api/team-builder-monster",
+      "apiRequest": {
+        "region": "jp",
+        "num": 14462,
+        "language": "ja"
+      },
+      "apiSHA256": "42c277c39e78d26cf4bedfa1807b3d4d81f2bc5219e45ca97bb30d4107c03eff"
+    }
+  ],
+  "limits": [
+    "No dungeon-specific targeting, skill-saving or lethal-hit plan.",
+    "HP/RCV/stat debuffs and shield break have no dedicated generic triggers in this template; scheduled casts retain native effects.",
+    "Opening and skill-effect timing require phone validation; public cooldown arithmetic is not native runtime evidence.",
+    "One first puzzle after opening is required before supplier rotation; use full plan only in a fresh solo entry.",
+    "The current engine may fall back from six-color offense to confirmed leader attack/shield conditions when the full recipe is unavailable."
+  ],
+  "files": {
+    "fullPlan": "team-plan.json",
+    "manualOpeningProfile": "post-opening.json",
+    "formation": "formation.json",
+    "share": "formation-share.txt"
+  }
+}

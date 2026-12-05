@@ -1,0 +1,556 @@
+{
+  "format": "padcheaper-team-plan",
+  "schema": 1,
+  "target": "jp.gungho.pad-ios-23.6.1-107553",
+  "id": "mami-nagisa-gw565705-full-r1",
+  "name": "百江なぎさ × 巴マミ｜十步開場・六色",
+  "formation": {
+    "schema": 1,
+    "title": "百江なぎさ × 巴マミ｜GameWith 565705",
+    "badge": 101,
+    "slots": [
+      {
+        "body": {
+          "id": 14451,
+          "level": 99,
+          "skill": 5,
+          "awakenings": 5,
+          "plus": [
+            297,
+            297,
+            297
+          ],
+          "superAwakening": 138,
+          "latents": []
+        },
+        "assist": {
+          "id": 11458,
+          "level": 99,
+          "skill": 1,
+          "awakenings": 7,
+          "plus": [
+            99,
+            99,
+            99
+          ],
+          "superAwakening": 0,
+          "latents": []
+        }
+      },
+      {
+        "body": {
+          "id": 14454,
+          "level": 120,
+          "skill": 1,
+          "awakenings": 9,
+          "plus": [
+            297,
+            297,
+            297
+          ],
+          "superAwakening": 142,
+          "latents": []
+        },
+        "assist": {
+          "id": 14132,
+          "level": 99,
+          "skill": 1,
+          "awakenings": 8,
+          "plus": [
+            99,
+            99,
+            99
+          ],
+          "superAwakening": 0,
+          "latents": []
+        }
+      },
+      {
+        "body": {
+          "id": 14462,
+          "level": 120,
+          "skill": 1,
+          "awakenings": 9,
+          "plus": [
+            297,
+            297,
+            297
+          ],
+          "superAwakening": 142,
+          "latents": [
+            48
+          ]
+        },
+        "assist": {
+          "id": 10646,
+          "level": 1,
+          "skill": 1,
+          "awakenings": 8,
+          "plus": [
+            99,
+            99,
+            99
+          ],
+          "superAwakening": 0,
+          "latents": []
+        }
+      },
+      {
+        "body": {
+          "id": 14458,
+          "level": 120,
+          "skill": 1,
+          "awakenings": 9,
+          "plus": [
+            297,
+            297,
+            297
+          ],
+          "superAwakening": 142,
+          "latents": []
+        },
+        "assist": {
+          "id": 13010,
+          "level": 99,
+          "skill": 1,
+          "awakenings": 7,
+          "plus": [
+            99,
+            99,
+            99
+          ],
+          "superAwakening": 0,
+          "latents": []
+        }
+      },
+      {
+        "body": {
+          "id": 14456,
+          "level": 120,
+          "skill": 1,
+          "awakenings": 9,
+          "plus": [
+            297,
+            297,
+            297
+          ],
+          "superAwakening": 142,
+          "latents": [
+            41
+          ]
+        },
+        "assist": {
+          "id": 13955,
+          "level": 99,
+          "skill": 1,
+          "awakenings": 5,
+          "plus": [
+            99,
+            99,
+            99
+          ],
+          "superAwakening": 0,
+          "latents": []
+        }
+      },
+      {
+        "body": {
+          "id": 14460,
+          "level": 120,
+          "skill": 1,
+          "awakenings": 9,
+          "plus": [
+            297,
+            297,
+            297
+          ],
+          "superAwakening": 142,
+          "latents": []
+        },
+        "assist": {
+          "id": 13785,
+          "level": 99,
+          "skill": 1,
+          "awakenings": 8,
+          "plus": [
+            99,
+            99,
+            99
+          ],
+          "superAwakening": 0,
+          "latents": []
+        }
+      }
+    ]
+  },
+  "opening": [
+    {
+      "slot": 3,
+      "source": "body",
+      "monster": 14462,
+      "assist": 10646,
+      "skill": 67505,
+      "afterMonster": 0,
+      "requireReceipt": true
+    },
+    {
+      "slot": 5,
+      "source": "assist",
+      "monster": 14456,
+      "assist": 13955,
+      "skill": 63988,
+      "afterMonster": 0,
+      "consumeAssist": true
+    },
+    {
+      "slot": 2,
+      "source": "assist",
+      "monster": 14454,
+      "assist": 14132,
+      "skill": 65428,
+      "afterMonster": 0
+    },
+    {
+      "slot": 1,
+      "source": "body",
+      "monster": 14451,
+      "assist": 11458,
+      "skill": 67482,
+      "afterMonster": 14452
+    },
+    {
+      "slot": 6,
+      "source": "assist",
+      "monster": 14460,
+      "assist": 13785,
+      "skill": 62823,
+      "afterMonster": 0
+    },
+    {
+      "slot": 2,
+      "source": "body",
+      "monster": 14454,
+      "assist": 14132,
+      "skill": 67521,
+      "afterMonster": 0
+    },
+    {
+      "slot": 5,
+      "source": "body",
+      "monster": 14456,
+      "assist": 0,
+      "skill": 67513,
+      "afterMonster": 0
+    },
+    {
+      "slot": 1,
+      "source": "body",
+      "monster": 14452,
+      "assist": 11458,
+      "skill": 67489,
+      "afterMonster": 0
+    },
+    {
+      "slot": 4,
+      "source": "assist",
+      "monster": 14458,
+      "assist": 13010,
+      "skill": 57700,
+      "afterMonster": 0
+    },
+    {
+      "slot": 6,
+      "source": "body",
+      "monster": 14460,
+      "assist": 13785,
+      "skill": 67497,
+      "afterMonster": 0,
+      "puzzleAfter": true
+    }
+  ],
+  "rotation": [
+    {
+      "enabled": true,
+      "slot": 2,
+      "monster": 14454,
+      "every": 1,
+      "floor": 0,
+      "color": -1,
+      "below": 0,
+      "enemy": "none",
+      "group": 1,
+      "once": false,
+      "reserveUntil": 0,
+      "obstacle": "none",
+      "unmatchableColors": 0,
+      "hpAtMost": 0,
+      "status": "awoken_bind",
+      "required": true,
+      "source": "body",
+      "skill": 67521,
+      "atLeast": 0,
+      "intervalMode": "accepted",
+      "startAfter": 0,
+      "boardSize": "any",
+      "excludeLeftColumn": false
+    },
+    {
+      "enabled": true,
+      "slot": 2,
+      "monster": 14454,
+      "every": 1,
+      "floor": 0,
+      "color": -1,
+      "below": 0,
+      "enemy": "none",
+      "group": 1,
+      "once": false,
+      "reserveUntil": 0,
+      "obstacle": "unmatchable",
+      "unmatchableColors": 63,
+      "hpAtMost": 0,
+      "status": "none",
+      "required": true,
+      "source": "body",
+      "skill": 67521,
+      "atLeast": 0,
+      "intervalMode": "accepted",
+      "startAfter": 0,
+      "boardSize": "any",
+      "excludeLeftColumn": false
+    },
+    {
+      "enabled": true,
+      "slot": 2,
+      "monster": 14454,
+      "every": 1,
+      "floor": 0,
+      "color": -1,
+      "below": 0,
+      "enemy": "none",
+      "group": 1,
+      "once": false,
+      "reserveUntil": 0,
+      "obstacle": "none",
+      "unmatchableColors": 0,
+      "hpAtMost": 0,
+      "status": "none",
+      "required": false,
+      "source": "body",
+      "skill": 67521,
+      "atLeast": 0,
+      "intervalMode": "accepted",
+      "startAfter": 1,
+      "boardSize": "any",
+      "excludeLeftColumn": false
+    },
+    {
+      "enabled": true,
+      "slot": 4,
+      "monster": 14458,
+      "every": 1,
+      "floor": 0,
+      "color": -1,
+      "below": 0,
+      "enemy": "damage_absorb",
+      "group": 2,
+      "once": false,
+      "reserveUntil": 0,
+      "obstacle": "none",
+      "unmatchableColors": 0,
+      "hpAtMost": 0,
+      "status": "none",
+      "required": true,
+      "source": "body",
+      "skill": 67531,
+      "atLeast": 0,
+      "intervalMode": "accepted",
+      "startAfter": 0,
+      "boardSize": "any",
+      "excludeLeftColumn": false
+    },
+    {
+      "enabled": true,
+      "slot": 4,
+      "monster": 14458,
+      "every": 1,
+      "floor": 0,
+      "color": -1,
+      "below": 0,
+      "enemy": "attribute_absorb",
+      "group": 2,
+      "once": false,
+      "reserveUntil": 0,
+      "obstacle": "none",
+      "unmatchableColors": 0,
+      "hpAtMost": 0,
+      "status": "none",
+      "required": true,
+      "source": "body",
+      "skill": 67531,
+      "atLeast": 0,
+      "intervalMode": "accepted",
+      "startAfter": 0,
+      "boardSize": "any",
+      "excludeLeftColumn": false
+    },
+    {
+      "enabled": true,
+      "slot": 4,
+      "monster": 14458,
+      "every": 1,
+      "floor": 0,
+      "color": -1,
+      "below": 0,
+      "enemy": "damage_void",
+      "group": 2,
+      "once": false,
+      "reserveUntil": 0,
+      "obstacle": "none",
+      "unmatchableColors": 0,
+      "hpAtMost": 0,
+      "status": "none",
+      "required": true,
+      "source": "body",
+      "skill": 67531,
+      "atLeast": 0,
+      "intervalMode": "accepted",
+      "startAfter": 0,
+      "boardSize": "any",
+      "excludeLeftColumn": false
+    },
+    {
+      "enabled": true,
+      "slot": 5,
+      "monster": 14456,
+      "every": 1,
+      "floor": 0,
+      "color": -1,
+      "below": 0,
+      "enemy": "none",
+      "group": 0,
+      "once": false,
+      "reserveUntil": 0,
+      "obstacle": "none",
+      "unmatchableColors": 0,
+      "hpAtMost": 0,
+      "status": "none",
+      "required": false,
+      "source": "body",
+      "skill": 67513,
+      "atLeast": 0,
+      "intervalMode": "accepted",
+      "startAfter": 1,
+      "boardSize": "any",
+      "excludeLeftColumn": false
+    },
+    {
+      "enabled": true,
+      "slot": 3,
+      "monster": 14462,
+      "every": 1,
+      "floor": 0,
+      "color": -1,
+      "below": 0,
+      "enemy": "none",
+      "group": 0,
+      "once": false,
+      "reserveUntil": 0,
+      "obstacle": "none",
+      "unmatchableColors": 0,
+      "hpAtMost": 0,
+      "status": "none",
+      "required": false,
+      "source": "body",
+      "skill": 67505,
+      "atLeast": 0,
+      "intervalMode": "accepted",
+      "startAfter": 1,
+      "boardSize": "any",
+      "excludeLeftColumn": false
+    },
+    {
+      "enabled": true,
+      "slot": 1,
+      "monster": 14452,
+      "every": 1,
+      "floor": 0,
+      "color": -1,
+      "below": 0,
+      "enemy": "none",
+      "group": 3,
+      "once": false,
+      "reserveUntil": 0,
+      "obstacle": "none",
+      "unmatchableColors": 0,
+      "hpAtMost": 0,
+      "status": "none",
+      "required": true,
+      "source": "body",
+      "skill": 67489,
+      "atLeast": 0,
+      "intervalMode": "accepted",
+      "startAfter": 1,
+      "boardSize": "any",
+      "excludeLeftColumn": false
+    },
+    {
+      "enabled": true,
+      "slot": 6,
+      "monster": 14460,
+      "every": 1,
+      "floor": 0,
+      "color": -1,
+      "below": 0,
+      "enemy": "none",
+      "group": 3,
+      "once": false,
+      "reserveUntil": 0,
+      "obstacle": "none",
+      "unmatchableColors": 0,
+      "hpAtMost": 0,
+      "status": "none",
+      "required": true,
+      "source": "body",
+      "skill": 67497,
+      "atLeast": 0,
+      "intervalMode": "accepted",
+      "startAfter": 1,
+      "boardSize": "any",
+      "excludeLeftColumn": false
+    }
+  ],
+  "board": {
+    "quality": "thorough",
+    "mode": "manual",
+    "goals": [
+      {
+        "kind": "colors",
+        "colors": 31,
+        "count": 5,
+        "length": 0
+      },
+      {
+        "kind": "match",
+        "colors": 32,
+        "count": 1,
+        "length": 3
+      }
+    ],
+    "recovery": {
+      "hpAtMost": 0,
+      "groups": 1,
+      "shape": "match"
+    },
+    "thornComboPriority": false,
+    "allowPoisonWithHeartFour": false,
+    "diagonal": true,
+    "assistRecoveryL": true,
+    "ignoreComboAbsorb": false,
+    "waitRequiredSkill": false,
+    "minimumTotalCombo": 0
+  },
+  "dungeon": 0,
+  "floor": 0,
+  "source": "https://xn--0ck4aw2h.gamewith.jp/article/show/565705；2026-12-05 核對。十步開場，首盤保留供珠，第二盤起なぎさ／マミ輪替。美樹さやか各層按敵人效果使用，不鎖到 B6。獨立資料模板，適用 0.5.81–0.5.83；未真機驗證。"
+}

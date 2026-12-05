@@ -1,0 +1,231 @@
+{
+  "schema": 1,
+  "date": "2026-12-05",
+  "version": "data-template-r1",
+  "compatibleRuntime": "0.5.81-orbs or newer; checked against 0.5.83 source",
+  "binarySource": "ff2051412a7423b974e378a2abb4875669ae6c26",
+  "solverChanged": false,
+  "nativeSourceChanged": false,
+  "newBuildRequired": false,
+  "executedChecks": [
+    "Duplicate-free JSON and current schema/source contract inspection",
+    "Article body/assist/opening icon sequence comparison",
+    "Live Sanbon card cooldown/awakening facts versus bundled catalog",
+    "Independent ten-step cooldown/haste/assist-consumption arithmetic",
+    "12-turn no-delay supplier and shield-refresh arithmetic",
+    "Existing formation editor JSON import/share round-trip"
+  ],
+  "nativeParserExecuted": false,
+  "sessionTestsExecuted": false,
+  "solverExecuted": false,
+  "deviceVerified": false,
+  "startingSkillBoost": 19,
+  "openingArithmetic": [
+    {
+      "step": 1,
+      "slot": 3,
+      "skill": 67505,
+      "source": "body",
+      "chargeBefore": 19,
+      "requiredCharge": 4,
+      "haste": 0
+    },
+    {
+      "step": 2,
+      "slot": 5,
+      "skill": 63988,
+      "source": "assist",
+      "chargeBefore": 19,
+      "requiredCharge": 11,
+      "haste": 2
+    },
+    {
+      "step": 3,
+      "slot": 2,
+      "skill": 65428,
+      "source": "assist",
+      "chargeBefore": 21,
+      "requiredCharge": 18,
+      "haste": 2
+    },
+    {
+      "step": 4,
+      "slot": 1,
+      "skill": 67482,
+      "source": "body",
+      "chargeBefore": 23,
+      "requiredCharge": 20,
+      "haste": 2
+    },
+    {
+      "step": 5,
+      "slot": 6,
+      "skill": 62823,
+      "source": "assist",
+      "chargeBefore": 25,
+      "requiredCharge": 23,
+      "haste": 3
+    },
+    {
+      "step": 6,
+      "slot": 2,
+      "skill": 67521,
+      "source": "body",
+      "chargeBefore": 5,
+      "requiredCharge": 4,
+      "haste": 0
+    },
+    {
+      "step": 7,
+      "slot": 5,
+      "skill": 67513,
+      "source": "body",
+      "chargeBefore": 7,
+      "requiredCharge": 5,
+      "haste": 0
+    },
+    {
+      "step": 8,
+      "slot": 1,
+      "skill": 67489,
+      "source": "body",
+      "chargeBefore": 3,
+      "requiredCharge": 2,
+      "haste": 0
+    },
+    {
+      "step": 9,
+      "slot": 4,
+      "skill": 57700,
+      "source": "assist",
+      "chargeBefore": 28,
+      "requiredCharge": 20,
+      "haste": 2
+    },
+    {
+      "step": 10,
+      "slot": 6,
+      "skill": 67497,
+      "source": "body",
+      "chargeBefore": 2,
+      "requiredCharge": 2,
+      "haste": 0
+    }
+  ],
+  "chargeAfterOpening": [
+    2,
+    2,
+    11,
+    0,
+    2,
+    0
+  ],
+  "normalTurnArithmetic": [
+    {
+      "turn": 1,
+      "slots": [],
+      "supplier": null
+    },
+    {
+      "turn": 2,
+      "slots": [
+        3,
+        1
+      ],
+      "supplier": 1
+    },
+    {
+      "turn": 3,
+      "slots": [
+        2,
+        6
+      ],
+      "supplier": 6
+    },
+    {
+      "turn": 4,
+      "slots": [
+        5,
+        1
+      ],
+      "supplier": 1
+    },
+    {
+      "turn": 5,
+      "slots": [
+        6
+      ],
+      "supplier": 6
+    },
+    {
+      "turn": 6,
+      "slots": [
+        3,
+        1
+      ],
+      "supplier": 1
+    },
+    {
+      "turn": 7,
+      "slots": [
+        2,
+        6
+      ],
+      "supplier": 6
+    },
+    {
+      "turn": 8,
+      "slots": [
+        1
+      ],
+      "supplier": 1
+    },
+    {
+      "turn": 9,
+      "slots": [
+        5,
+        6
+      ],
+      "supplier": 6
+    },
+    {
+      "turn": 10,
+      "slots": [
+        3,
+        1
+      ],
+      "supplier": 1
+    },
+    {
+      "turn": 11,
+      "slots": [
+        2,
+        6
+      ],
+      "supplier": 6
+    },
+    {
+      "turn": 12,
+      "slots": [
+        1
+      ],
+      "supplier": 1
+    }
+  ],
+  "rotationRules": 10,
+  "sayakaPolicy": "all-floor on-demand rescue, no slot reservation or unconditional loop",
+  "sourceFileHashes": {
+    "formation-share.txt": "128b650a3159ef57d90c7dc4a1e28af7148a9f762f3ba8e09b4d77f182132ea2",
+    "formation.json": "d84d1edfb06aec70e902726e7d4fa9aa25fe5cb722436415ca77b03493658e27",
+    "post-opening.json": "0f27830090257485f83ed5e7873981674878b48a1beba226597af0ab94d897d1",
+    "README.md": "c345710cb4078e096faa11368822938f5665f87d62e71ce9580c5ff53bf7aa6a",
+    "strategy.reference.json": "d7ba808c2f91ce1e7d38503bb406bffd8e6e28bc270cec30669c10ea9a7d393e",
+    "team-plan.json": "048638051e296fc25fcf16e206bd81fa68a686fa0c2c05896657bf7b283b9eaa"
+  },
+  "localLinksChecked": 6,
+  "limits": [
+    "These new JSON files were created after CI #256 dispatched and are not covered by that run.",
+    "Arithmetic assumes the quoted public facts, 19 SB, no delays or external skill casts; it does not prove native timing or survival.",
+    "Phone import, ten-step opening, effect receipts, combat and stop/resume remain unverified."
+  ]
+}
