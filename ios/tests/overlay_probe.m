@@ -2542,9 +2542,12 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
     // A fixed delay can land between the native keyboard pan and the editor's
     // next animation frame. Observe stable, visible geometry without changing
     // focus, scroll or styles; a persistent clipped control still times out.
+    // CI257 delivered only three RAF callbacks in 3 s, with the final valid
+    // geometry arriving at 3015 ms. Allow slow simulator scheduling while
+    // retaining three identical frames spanning 200 ms and every hit test.
     NSString *script = @"return await new Promise(resolve=>{const started=performance.now();let previous='',stableSince=0,stableFrames=0,frames=0,last={},done=false,raf;const samples=[];"
         "const finish=settled=>{if(done)return;done=true;clearTimeout(timer);cancelAnimationFrame(raf);resolve({...last,settled,frames,elapsedMS:performance.now()-started,samples});};"
-        "const timer=setTimeout(()=>finish(false),3000);const measure=()=>{if(done)return;const vv=visualViewport;const ids=['editor-done','kind-body','kind-assist','previous-slot','next-slot','search'];"
+        "const timer=setTimeout(()=>finish(false),10000);const measure=()=>{if(done)return;const vv=visualViewport;const ids=['editor-done','kind-body','kind-assist','previous-slot','next-slot','search'];"
         "const controls=ids.map(id=>{const el=document.getElementById(id),r=el.getBoundingClientRect();"
         "const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {id,top:r.top,bottom:r.bottom,hit:el.contains(hit)};});"
         "last={focused:document.activeElement.id==='search',scale:vv.scale,initial:PHProbeInitialScale,"
