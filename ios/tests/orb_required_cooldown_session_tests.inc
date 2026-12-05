@@ -1,0 +1,131 @@
+static void RequiredCooldownSessionTests() {
+    enum Case { WaitReady, Attribute, MissingShield, MissingHP, MissingHearts, OtherRequired,
+        WrongSkill, NoDeficit, ChargeChanged, AbsorbChanged, HeldChargeChanged, StopRestart,
+        KnownBound, LethalBound, SavedCombo, UpperCombo, DamageVoid, Combo, Disabled, AwokenCombo,
+        AwokenProvider, UnmatchableIrrelevant, UnmatchableShield, UnmatchableLatent, ReappliedUnmatchable,
+        UnmatchableHeldChange, BothDebuffs, AwokenLatentBlocked, AllCases };
+    for (unsigned scenario=0;scenario<AllCases;++scenario) {
+        auto e=[FixedTestEngine new]; CommonTeamBoard(e,false);
+        auto &s=e->live; auto &leader=s.assistRecovery;
+        leader.leaderShieldKnown=leader.leaderAttackFloorKnown=leader.leaderAttackGoalsKnown=true;
+        leader.leaderShieldGoals.count=1; leader.leaderShieldGoals.items[0]={PHOrbGoalMatch,2,1,3};
+        leader.leaderAttackGoals=leader.leaderShieldGoals;
+        s.automation.enemyEffects=scenario==Attribute ? PHOrbEnemyAttributeAbsorb : PHOrbEnemyDamageAbsorb;
+        s.automation.attributeAbsorbColors=scenario==Attribute ? 2 : 0;
+        s.automation.members[0].charge=2; e->minimumSkillCharge[0]=5;
+        e->chosenSource[0]=PHOrbSkillBody; e->chosenSkill[0]=123;
+        e->bypassAfterSkillSlotPlusOne=1;
+        NSMutableDictionary *rule=[PHOrbDefaultSkillRule() mutableCopy];
+        rule[@"source"]=@"body"; rule[@"skill"]=@123; rule[@"required"]=@YES;
+        rule[@"enemy"]=scenario==Attribute ? @"attribute_absorb" : @"damage_absorb";
+        if (scenario==DamageVoid) { rule[@"enemy"]=@"damage_void"; s.automation.enemyEffects=PHOrbEnemyDamageVoid; }
+        if (scenario==Combo) {
+            rule[@"enemy"]=@"combo_absorb"; s.automation.enemyEffects=PHOrbEnemyComboAbsorb;
+            s.enemyCombo.turns[0]=3; s.enemyCombo.thresholds[0]=14;
+        }
+        if (scenario==AwokenCombo || scenario==AwokenProvider || scenario==BothDebuffs || scenario==AwokenLatentBlocked) {
+            rule[@"enemy"]=@"none"; rule[@"status"]=@"awoken_bind";
+            s.automation.enemyEffects=0; s.automation.playerEffects=PHOrbPlayerAwokenBind;
+            leader.heartFourProviders=0; std::fill_n(leader.attackFour,5,0); std::fill_n(leader.attackColumn,5,0);
+            if (scenario!=BothDebuffs && scenario!=AwokenLatentBlocked) {
+                leader.leaderShieldGoals={}; leader.leaderShieldMinimumCombo=6;
+                // Six actual groups, with a harmless equal-colour swap.
+                const uint8_t cells[]={0,0,0,1,1,1, 2,2,2,3,3,3, 4,4,4,5,5,5,
+                    2,3,2,3,2,3, 0,0,0,0,3,2};
+                std::copy(std::begin(cells),std::end(cells),s.board.types);
+                s.enemyCombo.bonus={}; s.enemyCombo.bonus.valid=true;
+            }
+            if (scenario==AwokenProvider) { leader.leaderShieldKnown=false; leader.leaderShieldUnavailable=true; }
+        }
+        if (scenario>=UnmatchableIrrelevant) {
+            rule[@"enemy"]=@"none"; rule[@"obstacle"]=@"unmatchable"; rule[@"unmatchableColors"]=@63;
+            s.automation.enemyEffects=0; s.unmatchableTurns=3;
+            s.board.unmatchableColors=scenario==UnmatchableIrrelevant || scenario==BothDebuffs ? 16 : 2;
+            s.unmatchableRecovery={}; s.unmatchableRecovery.valid=true; s.unmatchableRecovery.turns=3;
+            if (scenario==UnmatchableLatent || scenario==ReappliedUnmatchable || scenario==UnmatchableHeldChange) {
+                s.unmatchableRecovery.providers[0]=1; s.unmatchableRecovery.perColor[0]=3;
+                s.unmatchableRecovery.colors[0]=1; s.unmatchableRecovery.awakenings[0]=3; s.unmatchableRecovery.latents[0]=1;
+            }
+        }
+        NSMutableArray *rules=[NSMutableArray arrayWithObject:rule];
+        if (scenario==MissingShield || scenario==KnownBound || scenario==LethalBound) {
+            leader.leaderShieldKnown=false; leader.leaderShieldUnavailable=true;
+        }
+        if (scenario==KnownBound || scenario==LethalBound) {
+            s.enemyTurn.known=true; s.enemyTurn.enemies=1; s.enemyTurn.source[0]=8;
+            s.enemyTurn.damageUpper=scenario==KnownBound ? 600 : 1000; s.enemyTurn.oneHeartHealLower=200;
+        }
+        if (scenario==MissingHP) s.automation.hpKnown=false;
+        if (scenario==MissingHearts) for (unsigned i=0;i<30;++i) if (s.board.types[i]==5) s.board.types[i]=3;
+        if (scenario==OtherRequired) {
+            NSMutableDictionary *other=[rule mutableCopy]; other[@"slot"]=@2; other[@"enemy"]=@"none"; other[@"status"]=@"member_bind";
+            [rules addObject:other]; s.automation.playerEffects=PHOrbPlayerMemberBind; e->unavailableSkills[1]=YES;
+        }
+        if (scenario==WrongSkill) rule[@"skill"]=@124;
+        if (scenario==NoDeficit) { s.automation.members[0].charge=5; e->unavailableSkills[0]=YES; }
+        if (scenario==UpperCombo) s.enemyCombo.upperTurns[0]=3;
+        NSMutableDictionary *settings=[AssistSettings(NO,@[@{@"kind":@"four",@"colors":@2,@"count":@1,@"length":@0}],rules) mutableCopy];
+        if (scenario!=Disabled) settings[@"waitRequiredSkill"]=@YES;
+        if (scenario==SavedCombo) settings[@"minimumTotalCombo"]=@20;
+        auto session=AssistSession(e,settings);
+        const bool blocked=scenario==MissingShield || scenario==MissingHP || scenario==MissingHearts ||
+            scenario==OtherRequired || scenario==WrongSkill || scenario==NoDeficit || scenario==LethalBound || scenario==Disabled ||
+            scenario==AwokenProvider || scenario==UnmatchableShield || scenario==AwokenLatentBlocked;
+        if (blocked) {
+            Check(UntilPhase(session,e,@"stopped") && !e->stages && e->skillOrder.empty(),
+                "cooldown wait rejects unknown defense/HP, missing hearts, other rescue requirements and non-CD refusals");
+        } else {
+            Check(UntilPhase(session,e,@"arming") && !e->stages && e->skillOrder.empty() &&
+                [session.snapshot[@"requiredSkillWait"][@"active"] boolValue] &&
+                [session.snapshot[@"goalPlan"][@"skillCooldownWait"] boolValue],
+                "a native cooling required body reaches the current shield/healing plan without a skill receipt");
+            NSDictionary *trace=session.snapshot[@"goalPlan"][@"skillCooldownWaitTrace"];
+            Check([trace[@"deferred"] boolValue] && ![trace[@"survivalKnown"] boolValue] &&
+                ![trace[@"futureChargeKnown"] boolValue] &&
+                [trace[@"rules"][0][@"nativeDecision"][@"bodyChargeDeficit"] isEqual:@3],
+                "wait diagnostics retain the actual deficit without guessing future charge or survival");
+            if (scenario==HeldChargeChanged || scenario==UnmatchableHeldChange) UntilDragging(session,e);
+            if (scenario==ChargeChanged || scenario==HeldChargeChanged) ++s.automation.members[0].charge;
+            if (scenario==AbsorbChanged) s.automation.enemyEffects=0;
+            if (scenario==UnmatchableHeldChange) { --s.unmatchableTurns; s.unmatchableRecovery.turns=s.unmatchableTurns; }
+            if (scenario==StopRestart) [session stopByUser];
+            const bool revoked=scenario==ChargeChanged || scenario==HeldChargeChanged || scenario==AbsorbChanged ||
+                scenario==StopRestart || scenario==UnmatchableHeldChange;
+            Check(UntilPhase(session,e,revoked ? @"stopped" : @"turnWaiting") &&
+                [session.snapshot[@"completed"] unsignedIntValue]==unsigned(!revoked) &&
+                e->releases==unsigned(!revoked || scenario==HeldChargeChanged || scenario==UnmatchableHeldChange),
+                "changed wait evidence cancels before touch or cleans up its owned held orb");
+            if (scenario==WaitReady) {
+                s.automation.members[0].charge=3;
+                Check(NextOrbTurn(session,e) && e->skillOrder.empty() && e->releases==2,
+                    "the next observed turn rereads a still-cooling body and waits once more");
+                s.automation.members[0].charge=5;
+                Check(NextOrbTurn(session,e) && e->skillOrder==std::vector<NSUInteger>{0} && e->releases==3 &&
+                    ![session.snapshot[@"requiredSkillWait"][@"active"] boolValue] &&
+                    ![session.snapshot[@"goalPlan"][@"skillCooldownWait"] boolValue],
+                    "actual native readiness casts absorb bypass first and restores the ordinary attack recipe");
+            }
+            if (scenario==AwokenCombo)
+                Check([session.snapshot[@"searchTrace"][@"totalCombo"][@"target"] isEqual:@6] &&
+                    [session.snapshot[@"searchTrace"][@"evaluation"][@"firstWaveCombos"] unsignedIntValue]>=6,
+                    "awoken bind keeps a six-Combo shield without crediting suppressed awakenings");
+            if (scenario==UnmatchableLatent || scenario==ReappliedUnmatchable)
+                Check([[session.snapshot[@"executionHistory"] lastObject][@"releaseEvaluation"][@"unmatchableRecoveryPredicted"] boolValue],
+                    "a required cooldown wait uses a current effective latent to unlock the shield color");
+            if (scenario==ReappliedUnmatchable) {
+                Check(NextOrbTurn(session,e) && e->releases==2 && e->skillOrder.empty(),
+                    "known residual or reapplied unmatchable starts a fresh plan rather than interrupting opted-in Auto");
+                NSDictionary *prior=session.snapshot[@"executionHistory"][0][@"unmatchableRecovery"];
+                Check([prior[@"status"] isEqual:@"replan-required"] && ![prior[@"actualConfirmed"] boolValue],
+                    "continued Auto never calls a residual debuff an observed latent success");
+            }
+            if (scenario==StopRestart) {
+                [session queueAutomatic];
+                Check(UntilPhase(session,e,@"turnWaiting") && e->releases==1 && e->skillOrder.empty(),
+                    "restart requires a fresh native refusal and preserves the unspent skill");
+            }
+        }
+        [session queueStop:@"end required skill cooldown fixture"];
+    }
+    std::printf("Required skill cooldown wait Session tests: passed (%u scenarios)\n",unsigned(AllCases));
+}

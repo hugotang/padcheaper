@@ -143,6 +143,14 @@ static void AssistRecoveryTurnNativeTests() {
     Check(state.assistRecovery.leaderShieldKnown && !state.assistRecovery.leaderShieldGoals.count &&
         state.assistRecovery.leaderShieldMinimumCombo==7 && state.assistRecovery.leaderMinimumTotalCombo==15,
         "a shield may depend only on total Combo and can have a lower threshold than the attack");
+    SetSkillRecord(901,169,{6,100,75});
+    Put<uint16_t>(Impl+PHBattleAwakeningStateOffset,3);
+    state=CaptureAssist(engine);
+    Check((state.automation.playerEffects & PHOrbPlayerAwokenBind) && state.assistRecovery.leaderShieldKnown &&
+        !state.assistRecovery.leaderShieldUnavailable && state.assistRecovery.leaderShieldMinimumCombo==6 &&
+        !state.assistRecovery.heartFourProviders,
+        "awoken bind suppresses awakening providers while preserving an independent native six-Combo shield");
+    Put<uint16_t>(Impl+PHBattleAwakeningStateOffset,0);
     SetSkillRecord(900,138,{901,902,903,904,905,906,907});
     for (unsigned i=0;i<7;++i) SetSkillRecord(901+i,235,{1<<int(i%6),0,i<6 ? 4 : 5,100});
     state = CaptureAssist(engine);

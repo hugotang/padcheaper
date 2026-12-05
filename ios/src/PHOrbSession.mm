@@ -463,7 +463,7 @@ struct EightPreparationState {
     PHOrbRoute _route;
     PHOrbSessionPhase _phase;
     NSString *_message, *_quality, *_goalMode;
-    bool _thornComboPriority, _allowThornsWithHeartMatch, _allowThornFishing, _allowPoisonWithHeartFour, _diagonal, _assistRecoveryL, _ignoreComboAbsorb;
+    bool _thornComboPriority, _allowThornsWithHeartMatch, _allowThornFishing, _allowPoisonWithHeartFour, _diagonal, _assistRecoveryL, _ignoreComboAbsorb, _waitRequiredSkill;
     NSUInteger _minimumTotalCombo;
     bool _assistAwaitingResult;
     double _assistCheckedAt, _enemyComboCheckedAt, _unmatchableCheckedAt;
@@ -488,6 +488,9 @@ struct EightPreparationState {
     uint8_t _stageAvoidColors;
     NSUInteger _stageAbsorbRule;
     PHOrbSnapshot _stageAbsorbRefusal;
+    uint16_t _requiredCooldownRules, _requiredWaitRules;
+    PHOrbSnapshot _requiredCooldownRefusal;
+    NSDictionary *_requiredWaitTrace;
     bool _stageTracksStop;
     PHBattleIdentity _stageStopIdentity;
     NSString *_stageStopReason;
@@ -662,6 +665,7 @@ struct EightPreparationState {
     _recordingExecution = false;
 }
 #include "PHOrbSkillEvidence.inc"
+#include "PHOrbRequiredCooldownSession.inc"
 #include "PHOrbSessionDiagnostics.inc"
 #include "PHOrbAssistSession.inc"
 #include "PHOrbEnemyComboSession.inc"
@@ -674,7 +678,8 @@ struct EightPreparationState {
         @"recovery":_recovery, @"thornComboPriority":@(_thornComboPriority),
         @"allowThornsWithHeartMatch":@(_allowThornsWithHeartMatch), @"allowThornFishing":@(_allowThornFishing),
         @"allowPoisonWithHeartFour":@(_allowPoisonWithHeartFour), @"diagonal":@(_diagonal),
-        @"assistRecoveryL":@(_assistRecoveryL), @"ignoreComboAbsorb":@(_ignoreComboAbsorb), @"minimumTotalCombo":@(_minimumTotalCombo)}];
+        @"assistRecoveryL":@(_assistRecoveryL), @"ignoreComboAbsorb":@(_ignoreComboAbsorb),
+        @"waitRequiredSkill":@(_waitRequiredSkill), @"minimumTotalCombo":@(_minimumTotalCombo)}];
 }
 - (BOOL)configureSettings:(NSDictionary *)settings {
     NSDictionary *canonical = PHOrbCanonicalSettings(settings);
@@ -687,6 +692,7 @@ struct EightPreparationState {
         _allowPoisonWithHeartFour == [canonical[@"allowPoisonWithHeartFour"] boolValue] &&
         _diagonal == [canonical[@"diagonal"] boolValue] && _assistRecoveryL == [canonical[@"assistRecoveryL"] boolValue] &&
         _ignoreComboAbsorb == [canonical[@"ignoreComboAbsorb"] boolValue] &&
+        _waitRequiredSkill == [canonical[@"waitRequiredSkill"] boolValue] &&
         _minimumTotalCombo == [canonical[@"minimumTotalCombo"] unsignedIntegerValue]) return YES;
     [self cancelWorker];
     [self loadSettings:canonical];
@@ -710,6 +716,7 @@ struct EightPreparationState {
     _solveOptions.diagonal = _diagonal;
     _assistRecoveryL = [settings[@"assistRecoveryL"] boolValue];
     _ignoreComboAbsorb = [settings[@"ignoreComboAbsorb"] boolValue];
+    _waitRequiredSkill = [settings[@"waitRequiredSkill"] boolValue];
     _minimumTotalCombo = [settings[@"minimumTotalCombo"] unsignedIntegerValue];
     _skillRules = settings[@"rules"];
     _recovery = settings[@"recovery"];
@@ -881,7 +888,7 @@ struct EightPreparationState {
 - (BOOL)tryNextTeamTurnPlan:(NSString *)status goals:(NSArray *)goals {
     NSString *tier = _goalPlan[@"teamTurnTier"];
     const auto &leader = _preview.assistRecovery;
-    if ((!_auto.active() && !_smartOnceActive) || _auto.eight() || _fixedOnceActive ||
+    if ((!_auto.active() && !_smartOnceActive) || _auto.eight() || _fixedOnceActive || _requiredWaitRules ||
         _preview.multiplayer.kind==PHOrbMultiplayerFour ||
         (!_smartOnceActive && (_activeProfile[@"fixedPlan"] || _activeProfile[@"activity"])) ||
         ![_goalPlan[@"teamTurnLeaderRequired"] boolValue] || [tier isEqual:@"shield"] ||
@@ -996,6 +1003,7 @@ struct EightPreparationState {
         _goalPlan = [self planEightBoard:&_preview options:&options];
     }
     if (healingForBoard && !fixedBoard) {
+        if (_requiredWaitRules && ![self validateRequiredCooldown:&_preview]) return;
         if (failedAttack) {
             if (!_preview.assistRecovery.valid || !_preview.assistRecovery.leaderSignature ||
                 _preview.assistRecovery.leaderSignature != [failedAttack[@"signature"] unsignedLongLongValue]) {
@@ -1029,7 +1037,23 @@ struct EightPreparationState {
             _goalPlan=[plan copy];
             [self recordPlanningStatus:@"unmatchable-recovery-unavailable" reason:_message]; return;
         }
-        _goalPlan=PHOrbPlanForTeamTurn(_goalPlan,&_preview,
+        if (_requiredWaitRules && _preview.unmatchableRecovery.valid) _unmatchableRecoveryRequired=true;
+        if (_requiredWaitRules) {
+            const auto &e=_preview.assistRecovery;
+            const bool shield=e.leaderShieldKnown && !e.leaderShieldUnavailable &&
+                (e.leaderShieldGoals.count || e.leaderShieldMinimumCombo);
+            if (!shield && [_engine respondsToSelector:@selector(readEnemyTurnBound:frame:)])
+                [_engine readEnemyTurnBound:&_preview frame:_frame];
+            _goalPlan=PHOrbPlanForSkillCooldown(_goalPlan,&_preview);
+            NSMutableDictionary *trace=[_requiredWaitTrace mutableCopy];
+            trace[@"status"]=[_goalPlan[@"available"] boolValue] ? @"planned" : @"blocked";
+            trace[@"tier"]=_goalPlan[@"teamTurnTier"] ?: @"";
+            trace[@"reason"]=_goalPlan[@"teamTurnReason"] ?: _goalPlan[@"message"] ?: @"";
+            trace[@"enemyTurnBoundKnown"]=@(_preview.enemyTurn.known);
+            _requiredWaitTrace=[trace copy];
+            NSMutableDictionary *plan=[_goalPlan mutableCopy]; plan[@"skillCooldownWaitTrace"]=_requiredWaitTrace;
+            _goalPlan=[plan copy];
+        } else _goalPlan=PHOrbPlanForTeamTurn(_goalPlan,&_preview,
             (assistForBoard && _preview.assistRecovery.turns) || _preview.unmatchableRecovery.valid);
         if (_preview.unmatchableRecovery.valid) {
             const unsigned colors=[_unmatchableTrace[@"eligibleColors"] unsignedIntValue];
@@ -1037,7 +1061,7 @@ struct EightPreparationState {
             options.fixedBoard.unmatchableRecoveryColors=uint8_t(colors);
             options.fixedBoard.generalUnmatchableRecovery=true;
         }
-        if ([_goalPlan[@"teamTurnActive"] boolValue]) {
+        if ([_goalPlan[@"teamTurnActive"] boolValue] && !_requiredWaitRules) {
             options.attack.minimal=[_goalPlan[@"teamTurnRecovery"] boolValue];
             options.attack.roster=_preview.assistRecovery.attackRoster;
             if (_preview.assistRecovery.attackAwakeningsKnown) for (unsigned c=0;c<5;++c) {
@@ -1069,10 +1093,15 @@ struct EightPreparationState {
         const bool ignore = _ignoreComboAbsorb && !fixedBoard &&
             !_activeProfile[@"activity"] && _preview.multiplayer.kind == PHOrbMultiplayerNone &&
             _preview.identity.sourceMode == 0 && PHBattleIsSinglePlayer(_preview.identity.entryMode,_preview.identity.multiplayer);
-        if (ignore && !_stageAvoidColors) {
+        if ((ignore || _requiredWaitRules) && !_stageAvoidColors) {
             // A separate total-Combo target, if present, still captures and
             // revalidates its own bonus/debit evidence below.
             _goalPlan = PHOrbPlanIgnoringEnemyCombo(_goalPlan);
+            if (_requiredWaitRules) {
+                NSMutableDictionary *plan=[_goalPlan mutableCopy];
+                plan[@"enemyCounterMessage"]=@"必要技能冷卻中，本回合依減傷回血目標耐久，不要求突破敵方 Combo 吸收。";
+                _goalPlan=[plan copy];
+            }
         } else if (![self captureEnemyCombo:&_preview avoidingAttributeColors:_stageAvoidColors]) {
             NSMutableDictionary *plan = [_goalPlan mutableCopy];
             plan[@"available"] = @NO; plan[@"message"] = _message;
@@ -2185,7 +2214,7 @@ struct EightPreparationState {
         }
         if (_releaseComplete && _stageAvoidColors && [self validateEnemyCombo:&current] && !SamePosition(current,_expected))
             [self queueStop:[self stageAbsorbFailure:@"放手前避色盤面已改變，取消本次光 L"]];
-        if (_releaseComplete && !_stageAvoidColors && _solveOptions.attack.roster.known)
+        if (_releaseComplete && !_stageAvoidColors && (_requiredWaitRules || _solveOptions.attack.roster.known))
             [self validateEnemyCombo:&current];
         if (_releaseComplete && _fixedOnceActive && !SameFishingPosition(current,_expected,_route))
             [self queueStop:@"跟隨模板：放手前盤面已改變，取消本次轉珠"];

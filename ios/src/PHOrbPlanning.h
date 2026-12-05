@@ -20,6 +20,7 @@ FOUNDATION_EXPORT NSDictionary *PHOrbPlanWithRecovery(NSDictionary *plan, NSDict
 FOUNDATION_EXPORT NSDictionary *PHOrbPlanWithHealingPreference(NSDictionary *plan,
     const PHOrbSnapshot *state, BOOL enabled);
 FOUNDATION_EXPORT NSDictionary *PHOrbPlanForTeamTurn(NSDictionary *plan, const PHOrbSnapshot *state, BOOL recovery);
+FOUNDATION_EXPORT NSDictionary *PHOrbPlanForSkillCooldown(NSDictionary *plan, const PHOrbSnapshot *state);
 FOUNDATION_EXPORT NSDictionary *PHOrbPlanForUnmatchableTurn(NSDictionary *plan, const PHOrbSnapshot *state, unsigned colors);
 // Shared solo recovery turn. A complete current leader proof permits reducing
 // ordinary output goals; fixed plans mark assistRecoveryKeepGoals. HP healing

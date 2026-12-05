@@ -63,6 +63,7 @@
     return YES;
 }
 - (BOOL)validateAssistRecovery:(PHOrbSnapshot *)state {
+    if (_requiredWaitRules && ![self validateRequiredCooldown:state]) return NO;
     if (!_preview.assistRecovery.valid) return YES;
     if (([_goalPlan[@"assistRecoveryHPDependent"] boolValue] || [_goalPlan[@"healingPreferenceActive"] boolValue] ||
         [_goalPlan[@"teamTurnHPDependent"] boolValue]) &&

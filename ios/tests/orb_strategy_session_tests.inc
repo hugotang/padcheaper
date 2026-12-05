@@ -98,7 +98,7 @@ static void StrategySessionTests() {
     NSMutableDictionary *cycling = [profile mutableCopy];
     cycling[@"settings"] = @{@"quality":@"fast",@"mode":@"combo",@"goals":@[],@"rules":@[a,b],
         @"thornComboPriority":@YES,@"allowThornsWithHeartMatch":@YES,@"allowThornFishing":@YES,@"allowPoisonWithHeartFour":@YES,
-        @"ignoreComboAbsorb":@YES};
+        @"ignoreComboAbsorb":@YES,@"waitRequiredSkill":@YES};
     library = @{@"schema":@1,@"selected":@"",@"autoSelect":@YES,@"profiles":@[cycling]};
     engine = [FakeOrbEngine new]; session = [[PHOrbSession alloc] initWithEngine:engine];
     Check([session configureProfiles:library] && [session configureSettings:common], "automatic profile starts from different common rules");
@@ -110,6 +110,7 @@ static void StrategySessionTests() {
     Check([session.snapshot[@"allowThornFishing"] isEqual:@YES], "automatic profile selection restores solo thorn fishing preference");
     Check([session.snapshot[@"allowPoisonWithHeartFour"] isEqual:@YES], "automatic matching uses the selected team's poison policy");
     Check([session.snapshot[@"ignoreComboAbsorb"] isEqual:@YES], "automatic matching restores the selected team's Combo policy");
+    Check([session.snapshot[@"waitRequiredSkill"] isEqual:@YES], "automatic matching restores the selected team's cooldown wait policy");
     [session queueStop:@"pause matched profile before dragging"];
     for (unsigned i = 0; i < 30; ++i) Tick(session,engine,Frame());
     Check([session configureSettings:common], "idle runtime reload restores the persisted common settings");
@@ -118,6 +119,7 @@ static void StrategySessionTests() {
     Check([session.snapshot[@"allowThornFishing"] isEqual:@NO], "common settings do not inherit another team's thorn fishing permission");
     Check([session.snapshot[@"allowPoisonWithHeartFour"] isEqual:@NO], "returning to common settings does not retain another team's poison permission");
     Check([session.snapshot[@"ignoreComboAbsorb"] isEqual:@NO], "common settings do not inherit another team's Combo opt-out");
+    Check([session.snapshot[@"waitRequiredSkill"] isEqual:@NO], "common settings do not inherit another team's cooldown wait policy");
     [session queueAutomatic];
     Check(UntilPhase(session,engine,@"turnWaiting") && engine->skillOrder.size() == 1,
         "reloading common settings cannot allow a second group cast in the same orb turn");

@@ -4,7 +4,7 @@
   "buildVerified": false,
   "testSuitesExecuted": false,
   "deviceVerified": false,
-  "checkedOn": "2026-12-04",
+  "checkedOn": "2026-12-05",
   "requiredCoverage": {
     "solver_only": false,
     "ui_tests": "full",
@@ -45,7 +45,75 @@
       "windows/solver.log": "5bfdae823de4bb22a10c1d18677ed41606df60e31211e8fe8ddcf13d4f599551",
       "windows/solver-baseline.log": "f353562878352ce384af6883a16657dbbf16fa2aea9991cd7bdc4d93ee886c1c",
       "solver-frontier-failure.log": "6c77e4b60773354aeb71ca099af7a15d4973db3e0fa0c68dc300ab5ce19c0367",
-      "windows-environment-failure.log": "f07a2a56862048aa09f1c6e30e0d9d5a73f0dfdff3f762bdb3a5c71c72e613d6"
+      "windows-environment-failure.log": "f07a2a56862048aa09f1c6e30e0d9d5a73f0dfdff3f762bdb3a5c71c72e613d6",
+      "selection-windows.log": "e25dbf071470580327a5bad0f530f2aaccf537451deea7ece3ac29b404e20727",
+      "selection-equivalence.json": "b6d2579cf856d04f0a0dccd402f775bea92c3946e7cc0be43142363599c2988a",
+      "selection/windows/solver.log": "c4edadb9cb2796532d8f3b731fc4c7322a03a61b5cb73bf6a633e2ffb3525da7"
+    },
+    "sixFourSelection": {
+      "portableSuitePassed": true,
+      "equivalence": {
+        "coral-b4-ordinary.jsonl": {
+          "routes": 24,
+          "pathsAndWorkIdentical": true,
+          "medianOldMS": 116.0,
+          "medianNewMS": 108.0
+        },
+        "coral-b5-acceptance.jsonl": {
+          "routes": 24,
+          "pathsAndWorkIdentical": true,
+          "medianOldMS": 36.0,
+          "medianNewMS": 32.5,
+          "old5050": [
+            374,
+            392,
+            414,
+            414,
+            440,
+            352
+          ],
+          "new5050": [
+            306,
+            332,
+            308,
+            313,
+            295,
+            324
+          ]
+        }
+      },
+      "devicePerformanceVerified": false
     }
-  }
+  },
+  "pendingCoverage": [
+    "Required cooldown planner and 28 Session scenarios",
+    "Native awoken-bind independent Combo shield",
+    "Default-off profile import/export and atomic save failure",
+    "Full scene/legacy first launch/restart GUI",
+    "Corrected six-four selection macOS Coral acceptance",
+    "iPhoneOS arm64 build and signature"
+  ],
+  "earlierRuns": [
+    {
+      "number": 250,
+      "id": "47332485550",
+      "attempt": 1,
+      "commit": "de2a1a60449362c1004eee2007bae7f531f8e0a4",
+      "conclusion": "failure",
+      "reason": "Coral B5 historical 800 ms acceptance missed; native, Session and sanitizer suites passed; dylib not built.",
+      "logSHA256": "f60ade4dc5ebd68f7004e36bbb14cefbe16c8eb0768f37cec7190288750779bd",
+      "artifacts": [
+        {
+          "id": 15841908350,
+          "name": "PADCheaper-Coral-acceptance-250",
+          "digest": "sha256:5ae95c963ca2e4083da98e2ae74b950d4cdf2ca7d6aa6aa17b0a3eddadea3993"
+        },
+        {
+          "id": 15840259066,
+          "name": "PADCheaper-Editor-browser-250",
+          "digest": "sha256:6852897c46d4ee2e8f8da7e4d592f174fd32484df48eb432df24686026bcf2b9"
+        }
+      ]
+    }
+  ]
 }

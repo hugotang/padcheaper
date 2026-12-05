@@ -232,6 +232,12 @@ static void PlanTests(void) {
         "full opening plans roundtrip the optional ordinary Auto Combo policy");
     ignorePlan[@"board"][@"ignoreComboAbsorb"] = @1;
     Check(!PHOrbProfileFromPlan(ignorePlan,NULL), "plan Combo opt-out rejects numeric booleans");
+    NSMutableDictionary *waitPlan=ReadPlanFixture(); waitPlan[@"board"][@"waitRequiredSkill"]=@YES;
+    NSDictionary *waitProfile=PHOrbProfileFromPlan(waitPlan,NULL);
+    Check(waitProfile && [PHOrbPlanFromProfile(waitProfile)[@"board"][@"waitRequiredSkill"] isEqual:@YES],
+        "full opening plans roundtrip the required-skill cooldown wait policy");
+    waitPlan[@"board"][@"waitRequiredSkill"]=@1;
+    Check(!PHOrbProfileFromPlan(waitPlan,NULL),"plan cooldown wait rejects numeric booleans");
     NSDictionary *poisonProfile = PHOrbProfileFromPlan(poisonPlan, &reason);
     Check(poisonProfile && [PHOrbPlanFromProfile(poisonProfile)[@"board"][@"allowPoisonWithHeartFour"] isEqual:@YES] &&
         [PHOrbProfileFromPlan(PHOrbPlanFromProfile(poisonProfile), NULL) isEqual:poisonProfile] &&

@@ -140,6 +140,20 @@
         _executionHistory[_executionHistory.count-1]=[record copy];
         if (clear) _lastUnmatchableRecoverySuccess = _executionHistory.lastObject;
     }
+    if (!clear && context && _waitRequiredSkill && _auto.active() && !_auto.eight() &&
+        !_stageSkillsOnly && !_stageLightQuick && !_fixedOnceActive &&
+        !_activeProfile[@"fixedPlan"] && !_activeProfile[@"activity"] &&
+        state->multiplayer.kind==PHOrbMultiplayerNone && !state->identity.sourceMode &&
+        PHBattleIsSinglePlayer(state->identity.entryMode,state->identity.multiplayer) &&
+        state->unmatchableKnown && state->unmatchableTurns && state->board.unmatchableColors) {
+        // A residual/reapplied debuff is a new turn to plan, never a latent
+        // success receipt. Skills and effective providers will be read anew.
+        trace[@"status"]=@"replan-required"; trace[@"continuationNeedsFreshPlan"]=@YES;
+        _unmatchableTrace=[trace copy];
+        NSMutableDictionary *record=[last mutableCopy]; record[@"unmatchableRecovery"]=_unmatchableTrace;
+        _executionHistory[_executionHistory.count-1]=[record copy];
+        return YES;
+    }
     if (!clear) { [self queueStop:@"轉珠後尚未確認不可消已解除，可能殘留或再次施加；已停止"]; return NO; }
     return YES;
 }

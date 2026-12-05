@@ -405,7 +405,7 @@
             [self queueStop:@"固定傷害後的樓層、操作或技能使用記錄不符，已停止推進"]; return;
         }
         [self recordConfirmedRuleSkill];
-        ++_auto.skills; _unavailableRules = 0; // Haste may make a formerly unavailable member ready.
+        ++_auto.skills; _unavailableRules = 0; _requiredCooldownRules=0; // Haste may make a formerly unavailable member ready.
         [_unavailableReasons removeAllObjects];
         if (_stageSkillsOnly) {
             // One breath may leave enemies alive. A confirmed, settled receipt
@@ -476,6 +476,7 @@
     }
     _temporaryMask = temporaryMask;
     if (_decisionTurn != _auto.turn) {
+        _requiredCooldownRules=0;
         [_skillAttemptContexts removeAllObjects]; _unmatchableSkillRefusal={}; _unmatchableRefusalRule=NSNotFound;
     }
     _unmatchableRecoveryRequired=false;
@@ -547,7 +548,7 @@
     }
     // Defer this check until other eligible skills and grouped alternatives
     // had their chance to heal, cleanse or haste, then reevaluate the trigger.
-    if (unmetRequired) {
+    if (unmetRequired && ![self prepareRequiredCooldown:unmetRequired]) {
         for (NSUInteger i = 0; i < _skillRules.count; ++i) if (unmetRequired & (1u << i)) {
             NSDictionary *rule = _skillRules[i], *attempt = _skillAttemptContexts[@(i)];
             if (unmetRequired==(1u<<i) && (_unavailableRules&(1u<<i)) &&
@@ -695,13 +696,17 @@
         NSDictionary *rule = _skillRules[_skillRule];
         const PHOrbSkillRequest request = PHOrbRequestForRule(rule);
         NSUInteger deficit = 0;
-        const bool readBodyDeficit = ((_stageLightQuick && [rule[@"enemy"] isEqual:@"attribute_absorb"]) ||
+        const bool readBodyDeficit = ((_waitRequiredSkill && RequiredCooldownRule(rule)) || (_stageLightQuick && [rule[@"enemy"] isEqual:@"attribute_absorb"]) ||
             [rule[@"obstacle"] isEqual:@"unmatchable"]) &&
             [_engine respondsToSelector:@selector(useSkill:request:expected:frame:bodyChargeDeficit:reason:)];
         PHOrbSkillResult result = readBodyDeficit ?
             [_engine useSkill:slot request:request expected:&_skillBefore frame:frame bodyChargeDeficit:&deficit reason:&reason] :
             [_engine useSkill:slot request:request expected:&_skillBefore frame:frame reason:&reason];
         if (result == PHOrbSkillUnavailable && deficit) {
+            if (RequiredCooldownRule(rule)) {
+                if (!PHOrbSameAutomation(&_requiredCooldownRefusal,&current)) _requiredCooldownRules=0;
+                _requiredCooldownRefusal=current; _requiredCooldownRules|=1u<<_skillRule;
+            }
             _stageAbsorbRefusal = current;
             // Optional attempts must not replace the required rule's older
             // capture and make a stale refusal look current again.

@@ -320,6 +320,8 @@
 @property(nonatomic, strong) UISwitch *assistRecoveryL;
 @property(nonatomic, strong) UILabel *assistRecoveryDescription;
 @property(nonatomic, strong) UISwitch *ignoreComboAbsorb;
+@property(nonatomic, strong) UISwitch *waitRequiredSkill;
+@property(nonatomic, strong) UILabel *waitRequiredSkillDescription;
 @property(nonatomic, strong) UILabel *comboAbsorbDescription;
 @property(nonatomic, strong) UISegmentedControl *goalMode;
 @property(nonatomic, strong) UISegmentedControl *onceSource;
@@ -534,6 +536,14 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     UIStackView *comboRow = PHOrbSwitchRow(comboTitle, self.ignoreComboAbsorb);
     self.comboAbsorbDescription = [self label:13 weight:UIFontWeightRegular];
     self.comboAbsorbDescription.accessibilityIdentifier = @"padcheaper.orbsComboAbsorbDescription";
+    UILabel *waitTitle = [self label:15 weight:UIFontWeightMedium]; waitTitle.text = @"必要技能冷卻時嘗試耐久";
+    self.waitRequiredSkill = [UISwitch new];
+    self.waitRequiredSkill.accessibilityIdentifier = @"padcheaper.orbsWaitRequiredSkill";
+    self.waitRequiredSkill.accessibilityLabel = waitTitle.text;
+    [self.waitRequiredSkill addTarget:self action:@selector(changeRequiredSkillWait) forControlEvents:UIControlEventValueChanged];
+    UIStackView *waitRow = PHOrbSwitchRow(waitTitle,self.waitRequiredSkill);
+    self.waitRequiredSkillDescription = [self label:13 weight:UIFontWeightRegular];
+    self.waitRequiredSkillDescription.accessibilityIdentifier = @"padcheaper.orbsWaitRequiredSkillDescription";
     self.goalMode = [[UISegmentedControl alloc] initWithItems:@[@"高 Combo", @"指定形狀", @"隊長盤面"]];
     UILabel *onceTitle = [self label:15 weight:UIFontWeightMedium]; onceTitle.text = @"手動「轉一次」的目標";
     self.onceSource = [[UISegmentedControl alloc] initWithItems:@[@"嚴格設定", @"智慧攻守", @"跟隨模板"]];
@@ -608,7 +618,7 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
             thornRecoveryRow, self.thornRecoveryDescription, thornFishingRow, self.thornFishingDescription, poisonRow,
             self.poisonDescription, comboRow, self.comboAbsorbDescription, self.goalMode, self.editGoals, self.goalDescription,
             onceTitle, self.onceSource, self.onceSourceNote]],
-        self.skillCard = [self section:@"技能與回復" views:@[self.editRules, self.ruleDescription, self.editRecovery, self.recoveryDescription,
+        self.skillCard = [self section:@"技能與回復" views:@[self.editRules, self.ruleDescription, waitRow, self.waitRequiredSkillDescription, self.editRecovery, self.recoveryDescription,
             self.playerDescription, assistRow, self.assistRecoveryDescription]],
         self.dungeonCard = [self section:@"關卡資料" views:@[self.dungeonCaptureButton, dungeonActions, self.dungeonDescription, self.dungeonNotice,
             self.battleObservationDescription]],
@@ -828,6 +838,12 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     self.comboAbsorbDescription.text = comboMessage.length ? comboMessage :
         @"僅一般單人 Auto：略過 Combo 吸收的額外求路條件與停止判斷，保留指定形狀及自訂 Combo 目標。敵人仍可能吸收傷害；固定樓層計畫及多人不適用。設定隨目前策略儲存。";
     self.comboAbsorbDescription.textColor = comboMessage.length ? UIColor.systemRedColor : UIColor.secondaryLabelColor;
+    self.waitRequiredSkill.on = [state[@"waitRequiredSkill"] boolValue];
+    self.waitRequiredSkill.enabled = self.ignoreComboAbsorb.enabled;
+    NSString *waitMessage = state[@"requiredSkillWaitMessage"];
+    self.waitRequiredSkillDescription.text = waitMessage.length ? waitMessage :
+        @"僅一般單人 Auto。必要的解吸收、傷害無效、覺醒無效或不可消本體技冷卻時，依當下有效隊長減傷與回復來源嘗試耐久，每回合重查；就緒後優先施放。不可消可用有效二體攻擊＋回復潛覺處理。預設關閉，隨策略儲存；減傷發動不保證能承受所有敵招。";
+    self.waitRequiredSkillDescription.textColor = waitMessage.length ? UIColor.systemRedColor : UIColor.secondaryLabelColor;
     NSString *mode = state[@"goalMode"] ?: @"combo";
     NSUInteger modeIndex = [@[@"combo", @"manual", @"leaders"] indexOfObject:mode];
     self.goalMode.selectedSegmentIndex = modeIndex == NSNotFound ? 0 : (NSInteger)modeIndex;
@@ -994,6 +1010,10 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     if (self.ignoreComboAbsorb.enabled) self.action(@"orbsIgnoreComboAbsorb", @(self.ignoreComboAbsorb.on));
     [self refresh];
 }
+- (void)changeRequiredSkillWait {
+    if (self.waitRequiredSkill.enabled) self.action(@"orbsWaitRequiredSkill",@(self.waitRequiredSkill.on));
+    [self refresh];
+}
 - (void)changePoisonPolicy {
     if (self.poisonWithHeartFour.enabled) self.action(@"orbsPoisonWithHeartFour", @(self.poisonWithHeartFour.on));
     [self refresh];
@@ -1127,7 +1147,8 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
         @"allowThornFishing":state[@"allowThornFishing"] ?: @NO,
         @"allowPoisonWithHeartFour":state[@"allowPoisonWithHeartFour"] ?: @NO,
         @"diagonal":state[@"diagonal"] ?: @NO, @"assistRecoveryL":state[@"assistRecoveryL"] ?: @NO,
-        @"ignoreComboAbsorb":state[@"ignoreComboAbsorb"] ?: @NO, @"minimumTotalCombo":state[@"minimumTotalCombo"] ?: @0};
+        @"ignoreComboAbsorb":state[@"ignoreComboAbsorb"] ?: @NO, @"waitRequiredSkill":state[@"waitRequiredSkill"] ?: @NO,
+        @"minimumTotalCombo":state[@"minimumTotalCombo"] ?: @0};
     __weak PHOrbController *weakSelf = self;
     NSDictionary *baseProfiles = state[@"profiles"] ?: PHOrbDefaultProfiles();
     PHOrbProfileEditor *editor = [[PHOrbProfileEditor alloc] initWithLibrary:baseProfiles
@@ -1150,7 +1171,8 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
                 @"allowThornFishing":saved[@"allowThornFishing"] ?: @NO,
                 @"allowPoisonWithHeartFour":saved[@"allowPoisonWithHeartFour"] ?: @NO,
                 @"diagonal":saved[@"diagonal"] ?: @NO, @"assistRecoveryL":saved[@"assistRecoveryL"] ?: @NO,
-                @"ignoreComboAbsorb":saved[@"ignoreComboAbsorb"] ?: @NO, @"minimumTotalCombo":saved[@"minimumTotalCombo"] ?: @0});
+                @"ignoreComboAbsorb":saved[@"ignoreComboAbsorb"] ?: @NO, @"waitRequiredSkill":saved[@"waitRequiredSkill"] ?: @NO,
+                @"minimumTotalCombo":saved[@"minimumTotalCombo"] ?: @0});
             NSString *message = saved[@"profileMessage"];
             const BOOL formationSaved = !selected[@"formation"] ||
                 ([snapshot[@"formationDraft"] isEqual:selected[@"formation"]] &&

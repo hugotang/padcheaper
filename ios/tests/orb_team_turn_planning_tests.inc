@@ -8,6 +8,29 @@ static void TeamTurnPlanningTests(void) {
     e->healing=(PHOrbHealingState){1000,1500,91,true};
     NSDictionary *base=RecoveryBase(@[Goal(@"four",1,1,0),Goal(@"column",2,1,0),Goal(@"square",4,1,0)]);
     NSDictionary *p=PHOrbPlanForTeamTurn(base,&s,NO);
+    PHOrbSnapshot waiting=s;
+    waiting.identity.entryMode=1; waiting.automation.statusKnown=true;
+    waiting.assistRecovery.leaderShieldKnown=true;
+    waiting.assistRecovery.leaderShieldGoals.count=1;
+    waiting.assistRecovery.leaderShieldGoals.items[0]=(PHOrbGoal){PHOrbGoalMatch,2,1,3};
+    NSDictionary *wait=PHOrbPlanForSkillCooldown(base,&waiting);
+    Check([wait[@"available"] boolValue] && [wait[@"skillCooldownWait"] boolValue] &&
+        [wait[@"goals"] isEqual:@[Goal(@"match",2,1,3),Goal(@"match",32,1,3)]] &&
+        [wait[@"teamTurnNeedsFirstHearts"] boolValue] && [wait[@"teamTurnOriginalGoals"] isEqual:base[@"goals"]],
+        "cooldown waiting replaces the attack recipe with current shield and mandatory first-wave healing");
+    for (unsigned i=0;i<8;++i) waiting.board.types[i]=5;
+    NSDictionary *strictWait=PHOrbPlanWithRecovery(wait,@{@"hpAtMost":@60,@"groups":@2,@"shape":@"four"},&waiting,YES);
+    Check([strictWait[@"available"] boolValue] && [strictWait[@"goals"] containsObject:Goal(@"four",32,2,0)],
+        "cooldown waiting preserves the user's stricter low-HP rule");
+    for (unsigned scenario=0;scenario<4;++scenario) {
+        PHOrbSnapshot invalid=waiting;
+        if (scenario==0) invalid.automation.hpKnown=false;
+        if (scenario==1) invalid.assistRecovery.leaderShieldKnown=false;
+        if (scenario==2) invalid.assistRecovery.leaderShieldUnavailable=true;
+        if (scenario==3) invalid.multiplayer.kind=PHOrbMultiplayerFour;
+        Check(![PHOrbPlanForSkillCooldown(base,&invalid)[@"available"] boolValue],
+            "cooldown waiting rejects missing HP/shield evidence and multiplayer");
+    }
     Check([p[@"teamTurnActive"] boolValue] && [p[@"goals"] containsObject:Goal(@"match",3,1,3)] &&
         [p[@"goals"] containsObject:Goal(@"four",32,1,0)] && [p[@"goals"] containsObject:Goal(@"square",4,1,0)] &&
         ![p[@"goals"] containsObject:Goal(@"column",2,1,0)] && [p[@"teamTurnOriginalGoals"] isEqual:base[@"goals"]],

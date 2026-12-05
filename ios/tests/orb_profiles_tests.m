@@ -117,6 +117,7 @@ int main(void) {
         Check([PHOrbCanonicalSettings(Settings())[@"diagonal"] isEqual:@NO], "legacy profiles retain orthogonal-only movement");
         Check([PHOrbCanonicalSettings(Settings())[@"assistRecoveryL"] isEqual:@NO], "legacy profiles default to no conditional L recovery");
         Check([PHOrbCanonicalSettings(Settings())[@"ignoreComboAbsorb"] isEqual:@NO], "legacy profiles retain enemy Combo checks");
+        Check([PHOrbCanonicalSettings(Settings())[@"waitRequiredSkill"] isEqual:@NO], "legacy profiles retain required-skill stops");
         Check([PHOrbCanonicalSettings(Settings())[@"minimumTotalCombo"] isEqual:@0],"legacy profiles do not acquire a total-Combo goal");
         for (id invalid in @[@YES,@(-1),@101,@1.5,@"15",NSNull.null]) {
             NSMutableDictionary *bad = [Settings() mutableCopy]; bad[@"minimumTotalCombo"] = invalid;
@@ -137,6 +138,8 @@ int main(void) {
             Check(!PHOrbCanonicalSettings(settings), "assist recovery requires a real JSON Boolean");
             [settings removeObjectForKey:@"assistRecoveryL"]; settings[@"ignoreComboAbsorb"] = invalid;
             Check(!PHOrbCanonicalSettings(settings), "ignoring Combo absorption requires a real JSON Boolean");
+            [settings removeObjectForKey:@"ignoreComboAbsorb"]; settings[@"waitRequiredSkill"] = invalid;
+            Check(!PHOrbCanonicalSettings(settings), "required-skill wait requires a real JSON Boolean");
         }
         NSMutableDictionary *diagonalProfile = Profile(@"diagonal");
         NSMutableDictionary *diagonalSettings = [Settings() mutableCopy]; diagonalSettings[@"diagonal"] = @YES;
@@ -147,15 +150,20 @@ int main(void) {
             "an exported profile retains diagonal permission on import");
         NSMutableDictionary *ignoreProfile = Profile(@"ignore-combo");
         NSMutableDictionary *ignoreSettings = [Settings() mutableCopy]; ignoreSettings[@"ignoreComboAbsorb"] = @YES;
+        ignoreSettings[@"waitRequiredSkill"] = @YES;
         ignoreProfile[@"settings"] = ignoreSettings;
         NSDictionary *ignoreLibrary = PHOrbProfilesImportingData(PHOrbDefaultProfiles(), PHOrbExportProfileData(ignoreProfile,NULL), NULL);
         Check([PHOrbProfileNamed(ignoreLibrary,@"ignore-combo")[@"settings"][@"ignoreComboAbsorb"] isEqual:@YES],
             "portable ordinary profiles retain the explicit Combo opt-out");
+        Check([PHOrbProfileNamed(ignoreLibrary,@"ignore-combo")[@"settings"][@"waitRequiredSkill"] isEqual:@YES],
+            "portable ordinary profiles retain required-skill waiting");
         for (NSDictionary *restricted in @[CoralPreflightProfile(7), EightGuideProfileFixture(YES)]) {
             NSMutableDictionary *bad = [restricted mutableCopy], *settings = [restricted[@"settings"] mutableCopy];
             settings[@"ignoreComboAbsorb"] = @YES; bad[@"settings"] = settings;
             Check(!PHOrbProfilesValid(Library(@[bad],bad[@"id"],NO)), "fixed and activity profiles cannot opt out of their Combo policy");
-            settings[@"ignoreComboAbsorb"] = @NO; settings[@"minimumTotalCombo"] = @15;
+            settings[@"ignoreComboAbsorb"] = @NO; settings[@"waitRequiredSkill"] = @YES;
+            Check(!PHOrbProfilesValid(Library(@[bad],bad[@"id"],NO)), "fixed and activity profiles cannot acquire cooldown waiting");
+            settings[@"waitRequiredSkill"] = @NO; settings[@"minimumTotalCombo"] = @15;
             Check(!PHOrbProfilesValid(Library(@[bad],bad[@"id"],NO)),"fixed and activity profiles cannot acquire ordinary total-Combo policy");
         }
         NSMutableDictionary *generic = Profile(@"generic"), *team = Profile(@"team"), *stage = Profile(@"stage");

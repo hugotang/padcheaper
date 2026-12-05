@@ -154,6 +154,48 @@ NSDictionary *PHOrbPlanForTeamTurn(NSDictionary *plan, const PHOrbSnapshot *stat
     return result;
 }
 
+// The offensive recipe resumes after the actual native skill becomes ready.
+// A waiting turn needs current shield activation or an independent enemy-turn
+// bound; activating a shield alone is not a proof against every enemy action.
+NSDictionary *PHOrbPlanForSkillCooldown(NSDictionary *plan, const PHOrbSnapshot *state) {
+    NSMutableDictionary *request=[plan mutableCopy];
+    if (!state || state->multiplayer.kind!=PHOrbMultiplayerNone || state->identity.sourceMode ||
+        !PHBattleIsSinglePlayer(state->identity.entryMode,state->identity.multiplayer) ||
+        !PHOrbCanPreview(state) || !state->automation.valid || !state->automation.hpKnown ||
+        !state->automation.statusKnown || !state->automation.hp ||
+        state->automation.hp>state->automation.maximumHP || !state->assistRecovery.valid)
+        return AssistBlocked(request,@"cooldown-state-unavailable",@"等候必要解除技：目前隊伍或 HP 未確認，已停止");
+    const PHOrbAssistRecoveryState *e=&state->assistRecovery;
+    const BOOL shield=AssistHasLeaderConditions(e) && e->leaderShieldKnown && !e->leaderShieldUnavailable &&
+        PHOrbGoalsValid(&e->leaderShieldGoals) && (e->leaderShieldGoals.count || e->leaderShieldMinimumCombo);
+    if (!shield && !PHOrbCanTakeEnemyTurn(state,true))
+        return AssistBlocked(request,@"cooldown-defense-unavailable",@"等候必要解除技：缺少可發動的隊長減傷或可承受敵傷的證據，已停止");
+    request[@"teamTurnTier"]=shield ? @"shield" : @"unshielded-attack";
+    NSMutableDictionary *result=[PHOrbPlanForTeamTurn(request,state,NO) mutableCopy];
+    if (![result[@"available"] boolValue]) return result;
+    if (![result[@"teamTurnActive"] boolValue])
+        return AssistBlocked(result,@"cooldown-plan-unavailable",@"等候必要技能：耐久規劃未能建立，已停止");
+    PHOrbGoalSet goals={0};
+    if (!PHOrbReadGoals(result[@"goals"],&goals))
+        return AssistBlocked(result,@"cooldown-goals-unavailable",@"等候必要解除技：耐久目標無法確認，已停止");
+    if (state->automation.hp<state->automation.maximumHP) {
+        // Injured turns require a heart group; the user's stricter low-HP
+        // rule is merged later by the ordinary planner.
+        if (!AssistMergeLeaderGoal(&goals,(PHOrbGoal){PHOrbGoalMatch,32,1,3}))
+            return AssistBlocked(result,@"goal-limit",@"等候必要解除技：減傷與回血目標超過六項，已停止");
+        // A proved latent route may unlock hearts for a later existing-orb
+        // cascade. It receives no first-wave healing lower-bound credit.
+        result[@"teamTurnNeedsFirstHearts"]=@(!shield || !(state->board.unmatchableColors&32u) ||
+            !state->unmatchableRecovery.valid);
+    }
+    result[@"goals"]=PHOrbGoalsJSON(&goals);
+    result[@"skillCooldownWait"]=@YES;
+    result[@"teamTurnReason"]=shield ? @"必要解除技冷卻中：本回合先發動隊長減傷與回血，下一回合重查技能" :
+        @"必要解除技冷卻中：按已核對的敵傷上限繼續本回合，下一回合重查技能";
+    result[@"message"]=PHOrbGoalsDescription(result[@"goals"]);
+    return result;
+}
+
 NSDictionary *PHOrbPlanForUnmatchableTurn(NSDictionary *plan, const PHOrbSnapshot *state, unsigned colors) {
     PHOrbGoalSet goals={0};
     if (![plan[@"available"] boolValue] || !state || !state->unmatchableKnown || !state->unmatchableTurns ||

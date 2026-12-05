@@ -313,6 +313,37 @@ static void PHProbePlanStorage(UIWindow *overlay) {
             ![comboRestoredState[@"orbState"][@"comboAbsorbPolicyMessage"] length],
             @"Combo policy can be saved in both Boolean directions after storage recovery");
     } else if (comboMoved) [files moveItemAtPath:comboBackup toPath:path error:NULL];
+    NSDictionary *beforeWait = PHProbeJSON(@"config.json");
+    NSNumber *oldWait = beforeWait[@"orbs"][@"waitRequiredSkill"] ?: @NO;
+    NSNumber *newWait = oldWait.boolValue ? @NO : @YES;
+    NSString *waitBackup = [path stringByAppendingFormat:@".wait-probe-%@",NSUUID.UUID.UUIDString];
+    BOOL waitMoved = [files moveItemAtPath:path toPath:waitBackup error:NULL];
+    BOOL waitBlocked = waitMoved && [files createDirectoryAtPath:path withIntermediateDirectories:NO attributes:nil error:NULL];
+    PHProbeCheck(waitBlocked,@"Cooldown wait fixture blocks the selected plan's canonical file");
+    if (waitBlocked) {
+        action(@"orbsWaitRequiredSkill",newWait);
+        NSDictionary *failedWait = snapshot();
+        PHProbeCheck([failedWait[@"config"] isEqual:beforeWait] &&
+            [failedWait[@"orbState"][@"waitRequiredSkill"] isEqual:oldWait] &&
+            ![failedWait[@"storageReady"] boolValue] && [failedWait[@"orbState"][@"requiredSkillWaitMessage"] length],
+            @"Failed cooldown wait save retains both common and selected-profile settings");
+        BOOL repairedWait = [files removeItemAtPath:path error:NULL] && [files moveItemAtPath:waitBackup toPath:path error:NULL];
+        PHProbeCheck(repairedWait,@"Cooldown wait fixture restores its original canonical file");
+        if (!repairedWait) return;
+        action(@"retry",nil); action(@"orbsWaitRequiredSkill",newWait);
+        NSDictionary *waitDisk=PHProbeJSON(@"config.json");
+        PHProbeCheck([waitDisk[@"orbs"][@"waitRequiredSkill"] isEqual:newWait] &&
+            [profileNamed(configProfiles(waitDisk),library[@"selected"])[@"settings"][@"waitRequiredSkill"] isEqual:newWait] &&
+            [snapshot()[@"orbState"][@"waitRequiredSkill"] isEqual:newWait],
+            @"Cooldown wait is committed atomically with the selected strategy");
+        action(@"orbsQuality",@"fast");
+        PHProbeCheck([PHProbeJSON(@"config.json")[@"orbs"][@"waitRequiredSkill"] isEqual:newWait],
+            @"Quality changes retain the strategy's cooldown wait preference");
+        action(@"orbsWaitRequiredSkill",oldWait);
+        PHProbeCheck([snapshot()[@"orbState"][@"waitRequiredSkill"] isEqual:oldWait] &&
+            ![snapshot()[@"orbState"][@"requiredSkillWaitMessage"] length],
+            @"Cooldown wait can be restored after storage recovery");
+    } else if (waitMoved) [files moveItemAtPath:waitBackup toPath:path error:NULL];
     NSDictionary *beforeAuto = PHProbeJSON(@"config.json");
     NSNumber *oldAuto = configProfiles(beforeAuto)[@"eightAutoStart"] ?: @NO;
     NSNumber *newAuto = oldAuto.boolValue ? @NO : @YES;

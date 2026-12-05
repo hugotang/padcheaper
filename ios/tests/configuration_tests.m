@@ -83,6 +83,7 @@ int main(void) {
         Check([PHConfigurationOrbSettings(defaults)[@"diagonal"] isEqual:@NO], "diagonal movement defaults off in new and legacy settings");
         Check([PHConfigurationOrbSettings(defaults)[@"assistRecoveryL"] isEqual:@NO], "assist recovery defaults off in new and legacy settings");
         Check([PHConfigurationOrbSettings(defaults)[@"ignoreComboAbsorb"] isEqual:@NO], "enemy Combo opt-out defaults off");
+        Check([PHConfigurationOrbSettings(defaults)[@"waitRequiredSkill"] isEqual:@NO], "required-skill cooldown wait defaults off");
         Check([PHConfigurationOrbSettings(defaults)[@"minimumTotalCombo"] isEqual:@0],"legacy configs have no total-Combo threshold");
         for (id value in @[@0,@15,@100,@YES,@(-1),@101,@1.5,@"15",NSNull.null]) {
             NSMutableDictionary *candidate = [defaults mutableCopy]; candidate[@"orbs"] = @{@"minimumTotalCombo":value};
@@ -118,6 +119,10 @@ int main(void) {
             json = [NSJSONSerialization dataWithJSONObject:thornConfig options:0 error:NULL];
             readback = [NSJSONSerialization JSONObjectWithData:json options:0 error:NULL];
             Check(PHConfigurationIsValid(readback) == valid, "saved Combo opt-out requires a true JSON Boolean");
+            thornConfig[@"orbs"] = @{@"waitRequiredSkill":value};
+            json = [NSJSONSerialization dataWithJSONObject:thornConfig options:0 error:NULL];
+            readback = [NSJSONSerialization JSONObjectWithData:json options:0 error:NULL];
+            Check(PHConfigurationIsValid(readback) == valid, "saved required-skill wait requires a true JSON Boolean");
         }
         Check([PHConfigurationOrbSettings(defaults)[@"mode"] isEqual:@"combo"] &&
             [PHConfigurationOrbSettings(defaults)[@"goals"] count] == 0, "existing behavior remains the default without leader inference");

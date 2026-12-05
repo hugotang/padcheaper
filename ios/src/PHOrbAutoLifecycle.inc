@@ -140,6 +140,13 @@
     [self queueStop:@"已手動停止自動轉珠"];
 }
 - (void)queueStop:(NSString *)reason {
+    if (_requiredWaitRules && _auto.active()) {
+        for (NSUInteger i=0;i<_skillRules.count;++i) if (_requiredWaitRules & (1u<<i)) {
+            _ruleDecisions[i]=[_ruleDecisions[i] stringByAppendingFormat:@"；%@",reason ?: @"已停止等候"];
+            [self recordRequiredSkillStop:i]; break;
+        }
+    }
+    _requiredWaitRules=0;
     _stageAvoidColors=0;
     _stageSkillsOnly=_stageLightQuick=false;
     const bool wasAutomatic = _auto.active();
@@ -225,6 +232,7 @@
     [self beginSoloAutomatic];
 }
 - (void)beginSoloAutomatic {
+    _requiredWaitRules=_requiredCooldownRules=0; _requiredWaitTrace=@{};
     _unmatchableSkillRefusal={}; _unmatchableRefusalRule=NSNotFound; _unmatchableRecoveryRequired=false;
     _fixedOnceStep = nil;
     _stageAvoidColors=0;
@@ -250,6 +258,7 @@
     if (_automationLog.count > 12) [_automationLog removeObjectAtIndex:0];
 }
 - (void)waitForAutomationBoard {
+    _requiredWaitRules=0;
     _stageAvoidColors=0;
     _phase = PHOrbSessionPhase::AutoWaiting; _auto.phaseAt = _now; _hasStable = false;
     _message = [NSString stringWithFormat:@"連續第 %lu 回合 · 等待盤面穩定", (unsigned long)_auto.turn];

@@ -52,7 +52,7 @@
         @"teamTurnOriginalGoals",@"teamTurnLeaderGoals",@"teamTurnLeaderRequired",@"teamTurnLeaderReduced",@"teamTurnLeaderPartial",
         @"teamTurnLeaderMinimumCombo",@"teamTurnLeaderSkillUsesRequired",@"teamTurnObservedSkillUses",
         @"teamTurnReason",@"teamTurnLeaderShieldGoals",@"teamTurnTier",@"teamTurnThreat",@"teamTurnNeedsFirstHearts",
-        @"teamTurnAttackStatus",@"teamTurnAttackGoals",@"healingPreferenceActive",@"healingEstimateReason",
+        @"teamTurnAttackStatus",@"teamTurnAttackGoals",@"skillCooldownWait",@"skillCooldownWaitTrace",@"healingPreferenceActive",@"healingEstimateReason",
         @"healingTarget",@"healingNormalRCV",@"healingFourRCV",@"healingEstimateScope",@"healingSurvivalAuthorized"]];
     NSMutableArray *fours=[NSMutableArray array], *columns=[NSMutableArray array];
     NSMutableArray *members=[NSMutableArray array], *scales=[NSMutableArray array];
@@ -414,6 +414,7 @@
             @"ruleLastUseTurns":ruleUses, @"groupLastUseTurns":groupUses},
         @"ruleDecisionDetails":decisionDetails, @"decisionPhase":@(_decisionState.phase),
         @"skillUseHistory":[_skillUseHistory copy],@"requiredSkillStop":_requiredSkillStop ?: @{},
+        @"requiredSkillWait":@{@"active":@(_requiredWaitRules!=0),@"lastPlan":_requiredWaitTrace ?: @{}},
         @"skillEvidenceContext":@{@"battle":@(_skillEvidenceBattle),@"timingEpoch":@(_skillEvidenceTimingEpoch),
             @"current":@(_skillEvidenceBound && liveReadable && PHBattleSameIdentity(&_skillEvidenceIdentity,&_live.identity)),
             @"lastStopMatchesBattle":@(_skillEvidenceBound && liveReadable &&
@@ -455,6 +456,7 @@
         @"diagonal":@(_diagonal), @"routeDiagonal":@(_route.diagonal),
         @"assistRecoveryL":@(_assistRecoveryL), @"assistRecoveryTrace":_assistTrace, @"unmatchableRecoveryTrace":_unmatchableTrace,
         @"ignoreComboAbsorb":@(_ignoreComboAbsorb),
+        @"waitRequiredSkill":@(_waitRequiredSkill),
         @"minimumTotalCombo":@(_minimumTotalCombo),
         @"assistRecoveryStatus":_goalPlan[@"assistRecoveryMessage"] ?: @"",
         @"enemyCounterStatus":_goalPlan[@"enemyCounterMessage"] ?: @"",

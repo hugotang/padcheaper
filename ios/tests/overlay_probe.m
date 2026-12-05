@@ -790,6 +790,16 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
     }
     PHProbeCheck([[(UILabel *)PHProbeFind(orbWindow,@"padcheaper.orbsComboAbsorbDescription") text] containsString:@"吸收傷害"],
         @"Combo option explains that actual enemy absorption remains");
+    UISwitch *waitSkill = (UISwitch *)PHProbeFind(orbWindow,@"padcheaper.orbsWaitRequiredSkill");
+    PHProbeCheck(waitSkill.enabled && !waitSkill.on,@"Required-skill cooldown wait defaults off");
+    for (NSNumber *enabled in @[@YES,@NO]) {
+        waitSkill.on = enabled.boolValue; [waitSkill sendActionsForControlEvents:UIControlEventValueChanged];
+        PHProbeCheck([PHProbeJSON(@"config.json")[@"orbs"][@"waitRequiredSkill"] isEqual:enabled] &&
+            waitSkill.on == enabled.boolValue && ![(UIButton *)PHProbeFind(orbWindow,@"padcheaper.orbsExecute") isEnabled],
+            @"Cooldown wait switch follows the acknowledged save without starting gameplay");
+    }
+    PHProbeCheck([[(UILabel *)PHProbeFind(orbWindow,@"padcheaper.orbsWaitRequiredSkillDescription") text] containsString:@"每回合重查"],
+        @"Cooldown wait help explains per-turn native readiness");
     NSArray *qualityIDs = @[@"fast", @"balanced", @"thorough"];
     for (NSUInteger index = 0; index < qualityIDs.count; ++index) {
         qualityControl.selectedSegmentIndex = (NSInteger)index;

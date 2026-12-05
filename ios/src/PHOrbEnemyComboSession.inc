@@ -7,7 +7,7 @@
     NSString *reason = nil; unsigned minimum = 0;
     const bool hasTotalTarget = _minimumTotalCombo || [_goalPlan[@"teamTurnLeaderMinimumCombo"] unsignedIntegerValue] ||
         _solveOptions.attack.roster.known;
-    const bool totalOnly = !colors && hasTotalTarget && (!_auto.active() || _ignoreComboAbsorb) &&
+    const bool totalOnly = !colors && hasTotalTarget && (!_auto.active() || _ignoreComboAbsorb || _requiredWaitRules) &&
         (_smartOnceActive || (!_activeProfile[@"fixedPlan"] && !_activeProfile[@"activity"])) &&
         PHOrbSmartPlanningMode(state) && (state->multiplayer.kind==PHOrbMultiplayerNone || _smartOnceActive);
     if (colors && (!PHOrbSameTurn(&_stageAbsorbRefusal,state) ||

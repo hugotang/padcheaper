@@ -16,6 +16,47 @@ struct SixFourGuideNode {
     uint8_t length = 1, mask = 0;
 };
 
+// Sort compact ranks instead of repeatedly moving the board, thorns and
+// path. Reuse storage across depths/passes; only retained nodes are copied.
+// Candidate keys are unique within a depth (the caller's VisitedSet).
+class SixFourGuideSelection {
+    struct Rank { uint64_t key; unsigned score; size_t index; };
+    std::vector<Rank> _ranked;
+    std::vector<uint8_t> _selected;
+    VisitedSet _layouts;
+public:
+    explicit SixFourGuideSelection(size_t expected) : _layouts(expected) {
+        _ranked.reserve(expected); _selected.reserve(expected);
+    }
+    void select(const std::vector<SixFourGuideNode> &next, std::vector<SixFourGuideNode> &beam,
+        unsigned limit, unsigned depth, unsigned width, bool spreadEndpoints) {
+        _ranked.clear();
+        for (size_t i=0;i<next.size();++i) _ranked.push_back({next[i].key,next[i].score,i});
+        std::sort(_ranked.begin(),_ranked.end(),[](const Rank &a,const Rank &b) {
+            return a.score!=b.score ? a.score>b.score : a.key<b.key;
+        });
+        const size_t keep=std::min(next.size(),size_t(limit));
+        beam.clear(); _layouts.clear(); _selected.assign(next.size(),0);
+        std::array<unsigned,PHOrbMaxCells> endpoints{};
+        for (size_t i=0;i<_ranked.size() && beam.size()<keep;++i) {
+            const auto &node=next[_ranked[i].index];
+            if (spreadEndpoints) {
+                if (endpoints[node.path[depth+1]]++<std::max(1u,limit/32)) {
+                    beam.push_back(node); _selected[i]=1;
+                }
+                continue;
+            }
+            uint64_t key=node.path[0];
+            for (auto tag:node.layouts) { key^=tag; key*=UINT64_C(1099511628211); }
+            key^=node.path[depth+1]/width;
+            const bool distinct=_layouts.insert(key);
+            if (beam.size()<keep/2 || distinct) { beam.push_back(node); _selected[i]=1; }
+        }
+        for (size_t i=0;i<_ranked.size() && beam.size()<keep;++i)
+            if (!_selected[i]) beam.push_back(next[_ranked[i].index]);
+    }
+};
+
 class SixFourGuide {
     struct Entry { Bits key = UINT64_MAX; uint16_t value = 0, layout = 0; bool hit = false; };
     const Context &_context;
@@ -140,6 +181,7 @@ bool SearchSixFourGuide(const PHOrbBoard &board, const PHOrbSolveOptions &option
     std::vector<SixFourGuideNode> beam, next;
     beam.reserve(std::max(size,options.beam)); next.reserve(options.beam*(options.diagonal ? 8u:4u));
     VisitedSet visited(options.beam*(options.diagonal ? 8u:4u));
+    SixFourGuideSelection selection(options.beam*(options.diagonal ? 8u:4u));
     std::array<unsigned,PHOrbBasicTypes> inventory{};
     for (unsigned i=0;i<size;++i) if (board.types[i]<PHOrbBasicTypes && !(context.dynamicSpinners&(Bits(1)<<i))) ++inventory[board.types[i]];
     unsigned rare=0;
@@ -251,27 +293,7 @@ bool SearchSixFourGuide(const PHOrbBoard &board, const PHOrbSolveOptions &option
                 }
             }
             if (interrupted() || next.empty()) break;
-            const auto order=[](const auto &a,const auto &b) { return a.score!=b.score ? a.score>b.score : a.key<b.key; };
-            std::sort(next.begin(),next.end(),order);
-            const size_t keep=std::min(next.size(),size_t(options.beam));
-            beam.clear(); std::unordered_set<uint64_t> layouts;
-            std::array<unsigned,PHOrbMaxCells> endpoints{};
-            std::vector<bool> selected(next.size());
-            for (size_t i=0;i<next.size() && beam.size()<keep;++i) {
-                if (transportPass || rarePass) {
-                    if (endpoints[next[i].path[depth+1]]++<std::max(1u,options.beam/32)) {
-                        beam.push_back(next[i]); selected[i]=true;
-                    }
-                    continue;
-                }
-                uint64_t key=next[i].path[0];
-                for (auto tag:next[i].layouts) { key^=tag; key*=UINT64_C(1099511628211); }
-                key^=next[i].path[depth+1]/context.width;
-                const bool distinct=layouts.insert(key).second;
-                if (beam.size()<keep/2 || distinct) { beam.push_back(next[i]); selected[i]=true; }
-            }
-            for (size_t i=0;i<next.size() && beam.size()<keep;++i)
-                if (!selected[i]) beam.push_back(next[i]);
+            selection.select(next,beam,options.beam,depth,context.width,transportPass || rarePass);
         }
         if (partial.length>1 && !interrupted()) {
             Node candidate; candidate.cells=partial.cells; candidate.path=partial.path; candidate.length=partial.length;
