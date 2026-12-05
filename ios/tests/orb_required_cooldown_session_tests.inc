@@ -3,8 +3,10 @@ static void RequiredCooldownSessionTests() {
         WrongSkill, NoDeficit, ChargeChanged, AbsorbChanged, HeldChargeChanged, StopRestart,
         KnownBound, LethalBound, SavedCombo, UpperCombo, DamageVoid, Combo, Disabled, AwokenCombo,
         AwokenProvider, UnmatchableIrrelevant, UnmatchableShield, UnmatchableLatent, ReappliedUnmatchable,
-        UnmatchableHeldChange, BothDebuffs, AwokenLatentBlocked, AllCases };
+        UnmatchableHeldChange, BothDebuffs, AwokenLatentBlocked, AwokenLightHeart,
+        AwokenLightBlocked, AwokenHeartBlocked, AllCases };
     for (unsigned scenario=0;scenario<AllCases;++scenario) {
+        const unsigned previousFailures=failures;
         auto e=[FixedTestEngine new]; CommonTeamBoard(e,false);
         auto &s=e->live; auto &leader=s.assistRecovery;
         leader.leaderShieldKnown=leader.leaderAttackFloorKnown=leader.leaderAttackGoalsKnown=true;
@@ -23,11 +25,19 @@ static void RequiredCooldownSessionTests() {
             rule[@"enemy"]=@"combo_absorb"; s.automation.enemyEffects=PHOrbEnemyComboAbsorb;
             s.enemyCombo.turns[0]=3; s.enemyCombo.thresholds[0]=14;
         }
-        if (scenario==AwokenCombo || scenario==AwokenProvider || scenario==BothDebuffs || scenario==AwokenLatentBlocked) {
+        if (scenario==AwokenCombo || scenario==AwokenProvider || scenario==BothDebuffs || scenario==AwokenLatentBlocked ||
+            scenario>=AwokenLightHeart) {
             rule[@"enemy"]=@"none"; rule[@"status"]=@"awoken_bind";
             s.automation.enemyEffects=0; s.automation.playerEffects=PHOrbPlayerAwokenBind;
             leader.heartFourProviders=0; std::fill_n(leader.attackFour,5,0); std::fill_n(leader.attackColumn,5,0);
-            if (scenario!=BothDebuffs && scenario!=AwokenLatentBlocked) {
+            if (scenario>=AwokenLightHeart) {
+                leader.leaderShieldGoals.count=2;
+                leader.leaderShieldGoals.items[0]={PHOrbGoalMatch,8,1,3};
+                leader.leaderShieldGoals.items[1]={PHOrbGoalMatch,32,1,3};
+                leader.leaderAttackUnavailable=true;
+                s.board.types[6]=s.board.types[7]=s.board.types[8]=3;
+                s.board.types[15]=4;
+            } else if (scenario!=BothDebuffs && scenario!=AwokenLatentBlocked) {
                 leader.leaderShieldGoals={}; leader.leaderShieldMinimumCombo=6;
                 // Six actual groups, with a harmless equal-colour swap.
                 const uint8_t cells[]={0,0,0,1,1,1, 2,2,2,3,3,3, 4,4,4,5,5,5,
@@ -37,10 +47,12 @@ static void RequiredCooldownSessionTests() {
             }
             if (scenario==AwokenProvider) { leader.leaderShieldKnown=false; leader.leaderShieldUnavailable=true; }
         }
-        if (scenario>=UnmatchableIrrelevant) {
+        if (scenario>=UnmatchableIrrelevant && scenario!=AwokenLightHeart) {
             rule[@"enemy"]=@"none"; rule[@"obstacle"]=@"unmatchable"; rule[@"unmatchableColors"]=@63;
             s.automation.enemyEffects=0; s.unmatchableTurns=3;
             s.board.unmatchableColors=scenario==UnmatchableIrrelevant || scenario==BothDebuffs ? 16 : 2;
+            if (scenario==AwokenLightBlocked) s.board.unmatchableColors=8;
+            if (scenario==AwokenHeartBlocked) s.board.unmatchableColors=32;
             s.unmatchableRecovery={}; s.unmatchableRecovery.valid=true; s.unmatchableRecovery.turns=3;
             if (scenario==UnmatchableLatent || scenario==ReappliedUnmatchable || scenario==UnmatchableHeldChange) {
                 s.unmatchableRecovery.providers[0]=1; s.unmatchableRecovery.perColor[0]=3;
@@ -70,7 +82,8 @@ static void RequiredCooldownSessionTests() {
         auto session=AssistSession(e,settings);
         const bool blocked=scenario==MissingShield || scenario==MissingHP || scenario==MissingHearts ||
             scenario==OtherRequired || scenario==WrongSkill || scenario==NoDeficit || scenario==LethalBound || scenario==Disabled ||
-            scenario==AwokenProvider || scenario==UnmatchableShield || scenario==AwokenLatentBlocked;
+            scenario==AwokenProvider || scenario==UnmatchableShield || scenario==AwokenLatentBlocked ||
+            scenario==AwokenLightBlocked || scenario==AwokenHeartBlocked;
         if (blocked) {
             Check(UntilPhase(session,e,@"stopped") && !e->stages && e->skillOrder.empty(),
                 "cooldown wait rejects unknown defense/HP, missing hearts, other rescue requirements and non-CD refusals");
@@ -109,6 +122,12 @@ static void RequiredCooldownSessionTests() {
                 Check([session.snapshot[@"searchTrace"][@"totalCombo"][@"target"] isEqual:@6] &&
                     [session.snapshot[@"searchTrace"][@"evaluation"][@"firstWaveCombos"] unsignedIntValue]>=6,
                     "awoken bind keeps a six-Combo shield without crediting suppressed awakenings");
+            if (scenario==AwokenLightHeart)
+                Check([session.snapshot[@"goalPlan"][@"teamTurnTier"] isEqual:@"shield"] &&
+                    [session.snapshot[@"goalPlan"][@"goals"] isEqual:@[
+                        @{@"kind":@"match",@"colors":@8,@"count":@1,@"length":@3},
+                        @{@"kind":@"match",@"colors":@32,@"count":@1,@"length":@3}]],
+                    "awoken-bound light/heart leaders wait with both independent triple shields and no T-attack demand");
             if (scenario==UnmatchableLatent || scenario==ReappliedUnmatchable)
                 Check([[session.snapshot[@"executionHistory"] lastObject][@"releaseEvaluation"][@"unmatchableRecoveryPredicted"] boolValue],
                     "a required cooldown wait uses a current effective latent to unlock the shield color");
@@ -125,6 +144,8 @@ static void RequiredCooldownSessionTests() {
                     "restart requires a fresh native refusal and preserves the unspent skill");
             }
         }
+        if (failures!=previousFailures)
+            std::fprintf(stderr,"Cooldown scenario %u failed: %s\n",scenario,[session.snapshot.description UTF8String]);
         [session queueStop:@"end required skill cooldown fixture"];
     }
     std::printf("Required skill cooldown wait Session tests: passed (%u scenarios)\n",unsigned(AllCases));

@@ -137,6 +137,17 @@ static void AssistRecoveryTurnNativeTests() {
         uryu.leaderShieldKnown && uryu.leaderShieldGoals.count==2 && uryu.leaderShieldGoals.items[0].colors==8 &&
         uryu.leaderShieldGoals.items[1].colors==32 && uryu.leaderShieldGoals.items[1].length==3,
         "both actual light/heart shields require one match per color while only the attack needs an effective T");
+    Put<uint16_t>(Impl+PHBattleAwakeningStateOffset,3);
+    state=CaptureAssist(engine);
+    Check((state.automation.playerEffects & PHOrbPlayerAwokenBind) && state.assistRecovery.leaderShieldKnown &&
+        !state.assistRecovery.leaderShieldUnavailable && state.assistRecovery.leaderShieldGoals.count==2 &&
+        state.assistRecovery.leaderShieldGoals.items[0].kind==PHOrbGoalMatch &&
+        state.assistRecovery.leaderShieldGoals.items[0].colors==8 && state.assistRecovery.leaderShieldGoals.items[0].length==3 &&
+        state.assistRecovery.leaderShieldGoals.items[1].kind==PHOrbGoalMatch &&
+        state.assistRecovery.leaderShieldGoals.items[1].colors==32 && state.assistRecovery.leaderShieldGoals.items[1].length==3 &&
+        state.assistRecovery.leaderAttackUnavailable && !state.assistRecovery.heartFourProviders,
+        "Uryu light-and-heart triple shields remain under awoken bind while T offense and heart-four providers do not");
+    Put<uint16_t>(Impl+PHBattleAwakeningStateOffset,0);
     Put<uint32_t>(helperRow+PHOrbLeaderSkillOffset,900);
     SetSkillRecord(900,138,{901,902}); SetSkillRecord(901,169,{7,100,75}); SetSkillRecord(902,66,{15,15000});
     state=CaptureAssist(engine);

@@ -86,7 +86,7 @@
     }
   },
   "pendingCoverage": [
-    "Required cooldown planner and 28 Session scenarios",
+    "Required cooldown planner and 31 Session scenarios",
     "Native awoken-bind independent Combo shield",
     "Default-off profile import/export and atomic save failure",
     "Full scene/legacy first launch/restart GUI",
@@ -112,6 +112,27 @@
           "id": 15840259066,
           "name": "PADCheaper-Editor-browser-250",
           "digest": "sha256:6852897c46d4ee2e8f8da7e4d592f174fd32484df48eb432df24686026bcf2b9"
+        }
+      ]
+    },
+    {
+      "number": 251,
+      "id": "47491632175",
+      "attempt": 1,
+      "commit": "e30d888076008d9f6df2286af5742667d543c48e",
+      "conclusion": "cancelled",
+      "reason": "Cancelled during protocol tests to include user-requested Uryu light/heart awoken-bind and blocked-color regression cases in the final source; no full validation claimed.",
+      "logSHA256": "0cfab69648be19fd2c7fa2c3cc2126d2c0b0d9064456cbbee6c2b06ac29f6437",
+      "artifacts": [
+        {
+          "id": 15920866606,
+          "name": "PADCheaper-Editor-browser-251",
+          "digest": "sha256:4db87264478c8530eaa276c364f004253b8bc06ec425ad3bf9abe7d8aa24d0ae"
+        },
+        {
+          "id": 15920707188,
+          "name": "PADCheaper-Coral-acceptance-251",
+          "digest": "sha256:fc912d37ffc059294f1fc0eb0a15515f85c5c6bbf313b2389bd13ebb0a606de8"
         }
       ]
     }
