@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "date": "2026-12-05",
-  "status": "source-only-unbuilt-tests-not-run",
+  "status": "built-tested-delivered-device-pending",
   "corrects": "four-player-auto-20261205.json",
   "deliveredBaseline": "0.5.82-orbs",
   "baselineSourceCommit": "3811488bc622626db47936e9a3a043adb64e42b4",
@@ -22,10 +22,30 @@
       "dispatchFunction": "0x1004c94e8",
       "indexInstruction": "0x1004c98d4 LDR X22, [X10,W8,UXTW#3]; W8 comes from current menu W+7644",
       "entries": [
-        {"menu": 260, "tableVA": "0x1012affa8", "handlerVA": "0x102acc5a0", "vtableVA": "0x10113e230"},
-        {"menu": 261, "tableVA": "0x1012affb0", "handlerVA": "0x102acc5d0", "vtableVA": "0x10113e4b0"},
-        {"menu": 266, "tableVA": "0x1012affd8", "handlerVA": "0x102acc638", "vtableVA": "0x10113e7c8"},
-        {"menu": 267, "tableVA": "0x1012affe0", "handlerVA": "0x102acc650", "vtableVA": "0x10113e9a8"}
+        {
+          "menu": 260,
+          "tableVA": "0x1012affa8",
+          "handlerVA": "0x102acc5a0",
+          "vtableVA": "0x10113e230"
+        },
+        {
+          "menu": 261,
+          "tableVA": "0x1012affb0",
+          "handlerVA": "0x102acc5d0",
+          "vtableVA": "0x10113e4b0"
+        },
+        {
+          "menu": 266,
+          "tableVA": "0x1012affd8",
+          "handlerVA": "0x102acc638",
+          "vtableVA": "0x10113e7c8"
+        },
+        {
+          "menu": 267,
+          "tableVA": "0x1012affe0",
+          "handlerVA": "0x102acc650",
+          "vtableVA": "0x10113e9a8"
+        }
       ],
       "vtableInitializer": "0x10038b030"
     },
@@ -60,19 +80,23 @@
   ],
   "verification": {
     "sourceReviewed": true,
-    "staticOnly": true,
+    "staticOnly": false,
     "staticReceipt": "build/four-room-fix-20261205/static-review.json",
-    "suitesExecuted": false,
-    "solverExecuted": false,
-    "objcSDKChecked": false,
-    "compiled": false,
-    "ciDispatched": false,
-    "packaged": false,
-    "deviceVerified": false
+    "suitesExecuted": true,
+    "solverExecuted": true,
+    "objcSDKChecked": true,
+    "compiled": true,
+    "ciDispatched": true,
+    "packaged": true,
+    "deviceVerified": false,
+    "buildCommit": "ff2051412a7423b974e378a2abb4875669ae6c26",
+    "runId": "47518632241",
+    "runNumber": 256,
+    "attempt": 1,
+    "uiScope": "none",
+    "receipt": "verification-0.5.83.json"
   },
   "pending": [
-    "Explicit build/test request before native and session regression execution, full non-UI/sanitizer suites and iPhoneOS build.",
-    "No control or layout changes; UI suites can be skipped for this batch with that scope recorded.",
     "Device verification of Auto Match destination, queue, four selections, one complete match and stop at results."
   ]
 }

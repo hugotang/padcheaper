@@ -8,10 +8,13 @@
 - 編隊 JSON 匯入／分享往返、JSON 欄位與位置來源、19 SB 十步充能及 12 回合無延遲輪替算術已檢查；資料見[獨立驗證](../templates/mami-gamewith-565705/validation.json)。這些檔案晚於 CI #256 啟動，不能以該 CI 宣稱已跑新模板的原生 parser／Session。真機匯入、開場效果、循環、解除及接續仍待驗。
 - 已獨立交付 `E:\ipa\PADCheaper-template-mami-gw565705-r1` 及同名 ZIP，核對 7 份檔案雜湊／8 個 ZIP 項目，ZIP SHA256 `ba7b802ae536ea8d3b05485f31b6846c09b7796341aa816898d0af0942061ded`；不混入 0.5.83 二進位來源快照，既有版本交付不變。
 
-## 2026-12-05　0.5.83 編譯測試進行中
+## 2026-12-05　0.5.83 編譯測試完成並交付
 
-- 使用者再次明確要求「編譯測試」，本次範圍為 4P Auto Match 入口、原生頁碼／模式交接、診斷與相應回歸。版本升為 0.5.83-orbs，準備以手動 CI 執行完整非 UI／原生／Session／solver／sanitizer 及 iPhoneOS 建置／簽章。沒有控制項、佈局或瀏覽器程式變更，選擇 `ui_tests=none`；UI 省略不列為通過。
-- 尚未有本版成功 CI 或交付。0.5.82 交付保持原樣，真機仍需驗證 Auto Match 入口、配對、四次選人與完整一場結果停止。[版本說明](release-0.5.83.md)
+- 使用者要求「編譯測試」。[CI #256](https://github.com/hugotang/padcheaper/actions/runs/47518632241) 第 1 次執行以 `ff2051412a7423b974e378a2abb4875669ae6c26` 通過完整非 UI、4P 與既有 native／Session／Profiles／規劃／solver、ASan／UBSan、iPhoneOS arm64 建置及嚴格簽章。4P native／Session 均為零失敗，包含相鄰 Auto／Room 按鈕、錯誤 tracking／dispatch、`16→23` 過渡、錯誤目的頁拒絕與診斷保留。
+- 沒有控制項／佈局／瀏覽器程式變更，選擇 `ui_tests=none`，核對四個預期 UI 步驟確實省略；UI 不列為通過。原 0.5.82 CI 成功不當成本次修正證據。
+- 下載產物綁定本次 source／attempt／建立時間及 GitHub ZIP digest，核對 release snapshot、Mach-O、版本、最低 iOS 15.0 與 dylib 雜湊；本機版本資料／交付範圍的 10 項測試通過。Coral B4／B5 各 24 路線／144 相位獨立回放與 Magnard B5 回復核對通過。B15 實際 6/6、44 步、2000ms；沒有新增手機效能主張。
+- 新建 `E:\ipa\PADCheaper-0.5.83-orbs` 與 ZIP，核對 439 份檔案雜湊及 440 個 ZIP 項目，保留來源及 CI 文件快照；交付狀態由 START-HERE／verification.json 提供。0.5.82 既有交付未更動，CI 仍只有手動 dispatch。[版本說明](release-0.5.83.md) · [完整收據](../research/verification-0.5.83.json)
+- `deviceVerified=false`。真機仍需驗正確進入 Auto Match、配對等待、四次選人、原生倒數、完整一場同步及結算停止。下列「來源完成」段落保留當時尚未建置的歷史狀態。
 
 ## 2026-12-05　4P 誤入 Room Match 修正（來源完成，待編譯測試）
 

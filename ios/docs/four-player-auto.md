@@ -1,6 +1,6 @@
 # 4P オートマッチ：配對打一場
 
-0.5.82-orbs 於 2026-12-05 交付後，使用者回報此按鈕誤入 Room Match。已確認原始實作把 action `9625`／menu `266`／variant `16` 當成 Auto Match；修正後由大廳 `260/16` 按 `9627`，轉入 Auto Match `267/23`，配對及選人續用 variant `23`。**這項修正只完成來源與靜態檢查，尚未編譯或執行回歸測試。** [路由更正收據](../research/four-player-auto-route-20261205.json)
+0.5.82-orbs 於 2026-12-05 交付後，使用者回報此按鈕誤入 Room Match。已確認原始實作把 action `9625`／menu `266`／variant `16` 當成 Auto Match；修正後由大廳 `260/16` 按 `9627`，轉入 Auto Match `267/23`，配對及選人續用 variant `23`。**修正已隨 0.5.83 編譯測試通過並交付。** [CI #256](https://github.com/hugotang/padcheaper/actions/runs/47518632241)，第 1 次執行；真機仍待驗。 [路由更正收據](../research/four-player-auto-route-20261205.json)
 
 [CI #255](https://github.com/hugotang/padcheaper/actions/runs/47512614142) 的編譯／測試成功屬於原 0.5.82 來源；當時 fixture 也使用錯誤頁碼，不能證明真機入口正確，更不涵蓋這次修正。既有交付與[驗證收據](../research/verification-0.5.82.json)保持原樣。
 
@@ -29,6 +29,6 @@
 
 目標為 JP PAD 23.6.1 / 107553，原始執行檔 SHA256 `3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6`。使用 IDA MCP 只讀反編譯及指令核對；[目標清單](../targets/four-23.6.1.json)保存獨立的 64-byte 程式碼入口校驗，[研究收據](../research/four-player-auto-20261205.json)記錄來源、圖片雜湊及待驗項目。入口校驗不能代替完整機制或裝置驗證。
 
-原 0.5.82 的 4P Session／原生輸入與選人資料、轉珠交接、UI 啟動／拒絕／停止案例曾執行通過，但漏了真實原生路由對照。這次已補上兩顆不同位置的 Auto／Room 按鈕、原生 dispatch table、`16→23` 轉換、錯誤目的頁／模式及診斷保留案例，均待執行。
+原 0.5.82 的 4P Session／原生輸入與選人資料、轉珠交接、UI 啟動／拒絕／停止案例曾執行通過，但漏了真實原生路由對照。這次已補上兩顆不同位置的 Auto／Room 按鈕、原生 dispatch table、`16→23` 轉換、錯誤目的頁／模式及診斷保留案例，已在 0.5.83 的 4P native／Session 套件執行通過。
 
-下一次明確要求編譯測試後須執行新案例及相關 native／Session／完整非 UI、ASan／UBSan、iPhoneOS arm64 建置。控制項與佈局沒有變更，本批可省略 UI 套件。真機還需確認 Auto Match 入口、配對延遲、不同螢幕的選人幾何／動畫、原生網路等待、完整一場同步、放手及換盤時序、倒數不足／手動停止／背景返回，並確認結算後無新輸入。`deviceVerified=false`，狀態統一記於[開發清單](development.md)。
+0.5.83 已執行新案例及相關 native／Session／完整非 UI、ASan／UBSan、iPhoneOS arm64 建置與簽章。控制項與佈局沒有變更，本批刻意省略 UI 套件。真機還需確認 Auto Match 入口、配對延遲、不同螢幕的選人幾何／動畫、原生網路等待、完整一場同步、放手及換盤時序、倒數不足／手動停止／背景返回，並確認結算後無新輸入。`deviceVerified=false`，狀態統一記於[開發清單](development.md)。

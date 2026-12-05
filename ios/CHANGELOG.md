@@ -1,8 +1,9 @@
 # PADCheaper iOS 版本紀錄
 
-## 0.5.83-orbs（2026-12-05，編譯測試中）
+## 0.5.83-orbs（2026-12-05 交付）
 
-- 修正「4P 配對打一場」誤按 Room Match：Auto Match 按鈕改為 `9627`，核對原生 menu `267` 與 variant `23`，拒絕 Room Match 路由。新增前後頁面及嘗試按鈕診斷；回歸案例已撰寫、未執行。[更正紀錄](research/four-player-auto-route-20261205.json)
+- 修正「4P 配對打一場」誤按 Room Match：Auto Match 按鈕改為 `9627`，核對原生 menu `267` 與 variant `23`，拒絕 Room Match 路由。新增前後頁面及嘗試按鈕診斷；原生／Session 回歸已執行通過。[更正紀錄](research/four-player-auto-route-20261205.json)
+- [CI #256](https://github.com/hugotang/padcheaper/actions/runs/47518632241) 第 1 次執行以 `ff2051412a7423b974e378a2abb4875669ae6c26` 通過完整非 UI／solver／sanitizer／iPhoneOS arm64 與簽章；無介面變更，UI 刻意省略。真機完整一場仍待驗。[版本說明](docs/release-0.5.83.md) · [驗證收據](research/verification-0.5.83.json)
 
 ## 0.5.82-orbs（2026-12-05 交付）
 
