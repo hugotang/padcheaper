@@ -4,6 +4,7 @@
 
 - 使用者已明確要求「編譯測試」，涵蓋下列達人多色與 0.5.84 真機回報修正。建立 0.5.85 新版本，保留所有既有交付與巴マミ × なぎさ模板資料。
 - 執行 Windows portable 與原盤獨立回放，再以確切來源提交派送手動 CI：`solver_only=false`、`ui_tests=full`。完整非 UI／sanitizer／iPhoneOS／簽章／UI 結果與交付收據完成前不宣稱通過。[版本說明](release-0.5.85.md)
+- CI #260 的 4P native／Session、solver／ASan／UBSan、原生讀取通過，完整 Session 失敗。修正測試 fixture 清空目標後仍使用 manual mode 的無效設定，並修正 Combo 模式只設定最低總 Combo 時，智慧單次 fallback 也須保留此最低要求。保留失敗 log，以新來源重跑完整 CI。
 
 ## 2026-12-06　達人多色求路（來源完成，未編譯測試）
 

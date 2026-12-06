@@ -146,7 +146,7 @@ static void EnemyTurnDecisionSessionTests() {
         NSMutableDictionary *settings=[AssistSettings(NO,@[@{@"kind":@"t",@"colors":@8,@"count":@1,@"length":@0}]) mutableCopy];
         // Native leader evidence already requires T for offense. Keep the
         // smart fixture free of explicit T so its shield choice is permitted.
-        if (smartOnce) settings[@"goals"]=@[];
+        if (smartOnce) { settings[@"goals"]=@[]; settings[@"mode"]=@"combo"; }
         if (example==7) settings[@"recovery"]=@{@"hpAtMost":@70,@"groups":@1,@"shape":@"four"};
         auto session=smartOnce ? TeamOnceSession(e,settings) : AssistSession(e,settings);
         if (example==5 || example==8) {
@@ -196,6 +196,9 @@ static void SmartManualGoalFallbackTests() {
         NSMutableDictionary *settings=[AssistSettings(NO,required) mutableCopy];
         if (goal==2) settings[@"minimumTotalCombo"]=@20;
         auto session=TeamOnceSession(e,settings);
+        Check([session.snapshot[@"goalMode"] isEqual:goal==2 ? @"combo" : @"manual"] &&
+            [session.snapshot[@"minimumTotalCombo"] unsignedIntValue]==(goal==2 ? 20 : 0),
+            "manual shapes and a Combo-only minimum both retain their configured source");
         Check(UntilPhase(session,e,@"stopped") && !e->stages && !e->releases &&
             [session.snapshot[@"completed"] unsignedIntValue]==0,
             "failed manual square, T or total-Combo never becomes a successful leader-only gesture");

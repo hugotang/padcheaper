@@ -1005,7 +1005,7 @@ struct EightPreparationState {
         [_goalMode isEqual:@"leaders"] ? PHOrbPlanForLeaders(&_preview) :
         @{@"available":@YES, @"goals":[_goalMode isEqual:@"manual"] ? _manualGoals : @[],
           @"message":PHOrbGoalsDescription([_goalMode isEqual:@"manual"] ? _manualGoals : @[]), @"warning":@"", @"leaders":@[]};
-    if (_smartOnceActive && [_goalMode isEqual:@"manual"]) {
+    if (_smartOnceActive && ([_goalMode isEqual:@"manual"] || _minimumTotalCombo)) {
         NSMutableDictionary *plan=[_goalPlan mutableCopy];
         plan[@"teamTurnPreserveRequiredGoals"]=@YES;
         _goalPlan=[plan copy];
