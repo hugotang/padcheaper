@@ -1973,7 +1973,7 @@ struct EightPreparationState {
                 @"首消 %u Combo＋已核對隊長加算 %@ · %u 步 · 約 %.1f 秒",
                 evaluation.firstWaveCombos,session->_goalPlan[@"leaderAddedCombos"] ?: @0,
                 route.count - 1,(route.count - 1) * StepDuration(session->_preview)];
-            else if (checkedOptions.activity.firstWaveOnly) summary = [NSString stringWithFormat:
+            else if (checkedOptions.activity.firstWaveOnly || checkedOptions.goals.comboFirstWave) summary = [NSString stringWithFormat:
                 @"首消 %u Combo（不含加算）· %u 步 · 約 %.1f 秒",evaluation.firstWaveCombos,
                 route.count - 1,(route.count - 1) * StepDuration(session->_preview)];
             if (session->_eightPrep.active) summary = [session->_eightPrep.plan[@"scoreTurn"] boolValue] ?

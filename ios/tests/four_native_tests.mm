@@ -90,7 +90,7 @@ static void Seed(uint32_t page=260) {
 }
 static void DraftSeed(uint32_t page=261) {
     Seed(); const uintptr_t save=Header+PHSaveRVA,h=Header+0x2acc5d0,data=Menu+60000,shared=Header+0x1b38890;
-    Put<uint32_t>(save+0x88c0,23);
+    Put<uint32_t>(save+0x88c0,23); Put<uint32_t>(save+0x5cc200,9000100);
     Put<uint32_t>(Menu+7644,page); Put<uint32_t>(Menu+7648,page); Put<uintptr_t>(Objects+24,h);
     Put<uintptr_t>(h,Header+0x113e4b0); Put<uintptr_t>(h+32,data); Put<uintptr_t>(Objects+256+480,Header+0x13ba748);
     Put<uint8_t>(Header+0x2acfbec,1); Put<uint16_t>(Header+0x13ba78e,7); Put<uint16_t>(Header+0x13ba792,0);
@@ -134,6 +134,21 @@ static void IntroSeed(uint32_t kind=25,uint16_t phase=0,uint32_t page=261) {
     }
     Put<float>(Objects+256+364,.5f); Put<float>(Header+0x13ba910,0);
     for (unsigned i=0;i<5;++i) Put<uint32_t>(Header+0x1b38890+85720+140u*i+8,0);
+}
+static void ReadySeed(uint32_t page=261,uint32_t layout=2,uint32_t display=0) {
+    DraftSeed(page); const uintptr_t data=Menu+60000,shared=Header+0x1b38890;
+    Put<uint16_t>(Header+0x13ba78e,9); Put<uint32_t>(Menu+46036,0x811);
+    Put<float>(Header+0x13ba974,1); Put<float>(Header+0x13ba978,1);
+    Put<uint32_t>(Header+PHStageLayoutRVA,layout); Put<uint32_t>(Header+0x1b4efb8,display);
+    Put<uint16_t>(Header+PHStageViewportRVA+2,1200);
+    // Runtime sprite table: native 1209 height, independent of button fixtures.
+    Put<uintptr_t>(Header+0x2c97f08,Menu+200000); Put<uintptr_t>(Menu+200016,Menu+210000);
+    Put<uint16_t>(Menu+210000+16*1209+10,24);
+    for (unsigned seat=0;seat<4;++seat) {
+        Put<uint32_t>(shared+9408u*seat+28,seat+1);
+        for (unsigned i=0;i<4;++i) Put<uint32_t>(shared+85064+16u*seat+4u*i,9000101+i);
+    }
+    Put<uint64_t>(data+80760,mach_absolute_time());
 }
 int main() { @autoreleasepool {
     for (uint32_t page:{261u,262u}) for (uint32_t kind:{24u,25u,26u}) {
@@ -299,6 +314,8 @@ int main() { @autoreleasepool {
         Check(DurationText("other=\"x,y\",v4mp=8.6\nnext=1",lower) && lower==9,"native duration syntax lowers conservative deadline");
         Check(DurationText("v4mp=30",lower) && lower==9,"larger override cannot lengthen lower bound");
         Check(!DurationText("v4mp=0",lower) && !DurationText("v4mp=nan",lower),"invalid duration never authorizes late input");
+        lower=10;
+        Check(DurationText("v4mp=2,v4as=6",lower,"v4as=") && lower==6,"host timer uses v4as independently of member-pick duration");
         Seed(); const uintptr_t save=Header+PHSaveRVA;
         Put<uint16_t>(save+13071400+22,UINT16_MAX);
         Check(DurationLower(save,lower) && lower==20,"verified absent overrides preserve native default");
@@ -306,6 +323,113 @@ int main() { @autoreleasepool {
         Check(!DurationLower(save,lower),"event list cycle is bounded and rejected");
         unsigned budget=0; PHFourPreference p{};
         Check(!Preference(save,1,p,budget) && budget==0,"exhausted leader tree budget never underflows");
+    }
+    for (uint32_t layout:{0u,2u}) for (uint32_t display:{0u,3u}) {
+        DraftSeed(); auto engine=PHCreateFourEngine(); PHFourState s{};
+        Put<uint32_t>(Header+PHStageLayoutRVA,layout); Put<uint32_t>(Header+0x1b4efb8,display);
+        Put<uint16_t>(Header+PHStageViewportRVA+2,1200);
+        Check([engine read:&s frame:Frame() reason:nil] && s.canRefresh && PHFourButtonID(PHFourRefresh,s)==9720,
+            "initial offer has a native custom refresh target without a cWP button");
+        Check([engine perform:PHFourRefresh candidate:0 expected:&s reason:nil],"refresh uses paired custom-hitbox down");
+        uintptr_t manager=0; Read(Header+PHBattleInputRVA,manager); float x=0,y=0;
+        if (manager!=Input) {
+            std::memcpy(&x,reinterpret_cast<const void *>(manager+4),4);
+            std::memcpy(&y,reinterpret_cast<const void *>(manager+8),4);
+        }
+        Check(x==320 && y==(layout==2 ? 850 : display==3 ? 1052 : 1023),"refresh follows each native layout geometry");
+        Check([engine finishInput:nil],"refresh down restores input");
+        Put<int32_t>(Objects+256,9720);
+        Check([engine continueInput:Frame() reason:nil] && [engine finishInput:nil],"only tracked refresh permits release");
+    }
+    for (unsigned fault=0;fault<7;++fault) {
+        DraftSeed(); auto engine=PHCreateFourEngine(); PHFourState s{};
+        Put<uint32_t>(Header+PHStageLayoutRVA,2);
+        Check([engine read:&s frame:Frame() reason:nil] && s.canRefresh,"refresh lease fixture is valid");
+        Check([engine perform:PHFourRefresh candidate:0 expected:&s reason:nil] && [engine finishInput:nil],"refresh stages down once");
+        Put<int32_t>(Objects+256,9720);
+        if (fault==0) Put<int32_t>(Objects+256,9890); // adjacent leader-info control
+        if (fault==1) Put<uint32_t>(Header+0x1b38890+0x14d88,1);
+        if (fault==2) Put<uint32_t>(Header+0x1b38890+85064+16,9000101);
+        if (fault==3) Put<uint32_t>(Menu+46036,0x800);
+        if (fault==4) Put<uint8_t>(Menu+60000+80768,0);
+        if (fault==5) Put<uint32_t>(Header+PHSaveRVA+0x5cc200,9000102);
+        if (fault==6) Put<uint16_t>(Objects+6000+840*101+748,43);
+        const unsigned before=writes;
+        Check(![engine continueInput:Frame() reason:nil] && writes==before,"changed control, offer, HOLD, clock or scoring source revokes release");
+        [engine cancelInput];
+    }
+    {
+        DraftSeed(); auto engine=PHCreateFourEngine(); PHFourState s{};
+        const uintptr_t shared=Header+0x1b38890;
+        Put<uint32_t>(shared+0x14d88,1); Put<uint16_t>(Header+0x13ba792,2);
+        Put<float>(Header+0x13ba924,1.5); Put<float>(Header+0x13ba928,2);
+        for (unsigned i=0;i<5;++i) Put<int32_t>(shared+85720+140u*i+16,1);
+        Check([engine read:&s frame:Frame() reason:nil] && !s.interactive,"refresh step2 waits for the slide animation");
+        Put<uint16_t>(Header+0x13ba792,0); Put<float>(Header+0x13ba924,2);
+        Check([engine read:&s frame:Frame() reason:nil] && s.interactive && s.candidates[0].selectable,
+            "settled refreshed row remains state1 and is still selectable");
+        Check([engine perform:PHFourPick candidate:0 expected:&s reason:nil] && [engine finishInput:nil],"refreshed state1 card accepts down");
+        Put<int32_t>(Menu+60000+81388,660);
+        Check([engine continueInput:Frame() reason:nil] && [engine finishInput:nil],"refreshed state1 card accepts its paired release");
+        Put<uint32_t>(shared+0x14d88,2);
+        Check([engine read:&s frame:Frame() reason:nil] && s.interactive && !s.canRefresh,"third offer cannot refresh again");
+        Put<uint32_t>(shared+0x14d88,3);
+        Check(![engine read:&s frame:Frame() reason:nil],"out-of-contract offer counter is rejected");
+    }
+    for (uint32_t layout:{0u,2u}) for (uint32_t display:{0u,3u}) {
+        ReadySeed(261,layout,display); auto engine=PHCreateFourEngine(); PHFourState s{};
+        Check([engine read:&s frame:Frame() reason:nil] && s.readyToStart && s.canStart && !s.interactive && s.durationLowerBound==10,
+            "host Start has its own readiness, timer and geometry");
+        Check(s.startY==(display==3 ? 1012 : layout==2 ? 828 : 947),"Start uses runtime viewport or sprite height");
+        Check([engine perform:PHFourStart candidate:0 expected:&s reason:nil] && [engine finishInput:nil],"ready host stages Start");
+        Put<int32_t>(Objects+256,9708);
+        Check([engine continueInput:Frame() reason:nil] && [engine finishInput:nil],"host Start releases its own native tracked action");
+    }
+    for (unsigned fault=0;fault<9;++fault) {
+        ReadySeed(); auto engine=PHCreateFourEngine(); PHFourState s{};
+        if (fault==0) ReadySeed(262);
+        if (fault==1) Put<uint32_t>(Header+0x1b38890+85064+16*2,0);
+        if (fault==2) Put<uint16_t>(Header+0x1b38890+9408+24,0x2000);
+        if (fault==3) Put<uint16_t>(Menu+60000+81456,7);
+        if (fault==4) Put<float>(Header+0x13ba974,.5);
+        if (fault==5) Put<uint8_t>(Menu+60000+80768,0);
+        if (fault==6) Put<uint32_t>(Menu+46036,0x810);
+        if (fault==7) for (unsigned i:{0u,2u,3u}) Put<uint32_t>(Header+0x1b38890+9408u*i+28,0);
+        if (fault==8) Put<uintptr_t>(Header+0x2c97f08,0);
+        Check([engine read:&s frame:Frame() reason:nil] && !s.canStart &&
+            ![engine perform:PHFourStart candidate:0 expected:&s reason:nil] && !writes,
+            "client, incomplete rosters, departed host, started match, animation, clock, hidden button or unknown geometry waits without input");
+    }
+    {
+        ReadySeed(); auto engine=PHCreateFourEngine(); PHFourState s{};
+        Check([engine read:&s frame:Frame() reason:nil] && [engine perform:PHFourStart candidate:0 expected:&s reason:nil] &&
+            [engine finishInput:nil],"host readiness lease down");
+        Put<int32_t>(Objects+256,9708); Put<uint32_t>(Header+0x1b38890+9408*2+28,999);
+        const unsigned before=writes;
+        Check(![engine continueInput:Frame() reason:nil] && writes==before,"participant identity change revokes Start even if all slots remain filled");
+        [engine cancelInput];
+    }
+    {
+        Seed(); const uintptr_t save=Header+PHSaveRVA,table=Objects+6000;
+        Put<uintptr_t>(save+0xc761c8,table); Put<uint32_t>(save+0xc761bc,20);
+        FourSkillRecord r{}; r.type=138; r.p[0]=2; r.p[1]=3; Put(table+52,r);
+        r={}; r.type=169; r.p[0]=8; r.p[1]=2000; r.p[2]=25; Put(table+104,r);
+        r={}; r.type=999; Put(table+156,r);
+        PHFourPreference p{}; unsigned budget=32;
+        Check(!Preference(save,1,p,budget) && p.combo==8,"unknown composite child preserves the known eight-Combo requirement");
+        r={}; r.type=235; r.p[0]=1; r.p[1]=6; r.p[3]=2000; Put(table+156,r);
+        p={}; budget=32;
+        Check(Preference(save,1,p,budget) && p.combo==8 && p.length==6 && p.lengthColors==1,"leader length retains its required color mask");
+        r={}; r.type=116; r.cooldown=8; r.p[0]=5; r.p[1]=6; Put(table+208,r);
+        r={}; r.type=160; r.p[0]=2; r.p[1]=4; Put(table+260,r);
+        r={}; r.type=71; r.p[0]=0; r.p[1]=1; r.p[2]=2; r.p[3]=3; r.p[4]=4; r.p[5]=5; r.p[6]=-1; Put(table+312,r);
+        PHFourSkill k{}; budget=32;
+        Check(SkillPreference(save,4,k,budget) && k.combos==4 && k.boardColors==63 && k.cooldown==8 && k.signature,
+            "native composite reads manual combo and six-color board compatibility");
+        const auto signature=k.signature; r.p[5]=-1; r.p[6]=0; Put(table+312,r); k={}; budget=32;
+        Check(SkillPreference(save,4,k,budget) && k.signature!=signature,"skill parameter changes alter the selection lease signature");
+        r={}; r.type=116; r.p[0]=4; Put(table+208,r); k={}; budget=32;
+        Check(!SkillPreference(save,4,k,budget),"recursive skill tree terminates without a native invocation");
     }
     std::printf("four native failures: %u\n",failures); return failures ? 1 : 0;
 } }

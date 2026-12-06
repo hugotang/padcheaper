@@ -81,10 +81,11 @@ static void DraftPage(PHFourState &s,uint32_t menu=261) {
     s.floor=3; s.matchDungeon=777; s.matchSeed=123; s.floorList=80;
     s.draftSourceKnown=s.eventSourceKnown=s.hostKnown=true; s.hostFlags=menu==261 ? 3 : 1;
     s.modal=0; s.modalKind=0; s.modalOwned=s.blocked=false; s.wait=PHFourWaitNone;
-    s.draftPhase=7; s.timerActive=true; s.durationLowerBound=20;
+    s.draftPhase=7; s.timerActive=true; s.durationLowerBound=20; s.clock=100; s.canRefresh=true;
+    s.preference.known=true; s.preference.combo=8;
     s.leaderCard.colors=1; s.leaderCard.known=true;
     for (unsigned i=0;i<5;++i) {
-        auto &c=s.candidates[i]; c.id=9000100+i; c.colors=1u<<i; c.selectable=c.known=true;
+        auto &c=s.candidates[i]; c.id=9000100+i; c.colors=1u<<i; c.selectable=c.known=true; c.awakenings[0]=43;
     }
 }
 static void IntroPage(PHFourState &s,uint16_t phase=0,uint32_t modal=25,uint32_t menu=261) {
@@ -99,16 +100,29 @@ static void Draft(PHFourSession *s,FourEngine *e,uint32_t menu=261) {
     Queue(s,e); DraftPage(e->live,menu);
     Tick(s,e,6);
 }
+static void RefreshOffer(PHFourState &live) {
+    ++live.offerIndex; ++live.clock; live.canRefresh=live.offerIndex<2;
+    for (unsigned i=0;i<5;++i) {
+        auto &c=live.candidates[i]; c.id=9000100+10*live.offerIndex+i; c.selectable=c.known=true; c.awakenings[0]=43;
+    }
+}
 static void Picks(PHFourSession *s,FourEngine *e,bool retireOnLast=false) {
-    for (unsigned i=0;i<4;++i) {
-        Tick(s,e,6.01+i); e->live.selected[i]=e->live.candidates[e->pick].id;
-        e->live.candidates[e->pick].selectable=false;
-        if (retireOnLast && i==3) {
-            e->live.page=PHFourWaiting; e->live.draftPhase=8;
-            e->live.interactive=e->live.timerActive=false; e->live.clock=0;
-            for (auto &c:e->live.candidates) c={};
+    double time=6.01;
+    for (unsigned action=0;action<6 && s.active;++action) {
+        Tick(s,e,time); time+=.1;
+        if (e->action==PHFourRefresh) RefreshOffer(e->live);
+        else {
+            const unsigned i=PHFourSelected(e->live);
+            e->live.selected[i]=e->live.candidates[e->pick].id;
+            e->live.held[i]=e->live.candidates[e->pick];
+            e->live.candidates[e->pick].selectable=false;
+            if (retireOnLast && i==3) {
+                e->live.page=PHFourWaiting; e->live.draftPhase=8;
+                e->live.interactive=e->live.timerActive=e->live.canRefresh=false; e->live.clock=0;
+                for (auto &c:e->live.candidates) c={};
+            }
         }
-        Tick(s,e,7+i);
+        Tick(s,e,time); time+=.1;
     }
 }
 int main() { @autoreleasepool {
@@ -129,7 +143,7 @@ int main() { @autoreleasepool {
         Check(s.active && e->sends==4 && e->action==PHFourPick,"settled verified draft resumes selection exactly once");
         NSArray<NSDictionary *> *history=s.snapshot[@"nativeHistory"];
         NSDictionary *first=history.lastObject[@"page"];
-        Check([s.snapshot[@"schema"] intValue]==3 && first[@"draftPhase"]!=nil && first[@"globalOverlay"]!=nil,
+        Check([s.snapshot[@"schema"] intValue]==4 && first[@"draftPhase"]!=nil && first[@"globalOverlay"]!=nil,
             "bounded transition history includes modal and phase diagnostics");
     }
     {
@@ -239,8 +253,8 @@ int main() { @autoreleasepool {
     for (uint32_t menu:{261u,262u}) {
         auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu(); b->roster=true;
         auto s=[[PHFourSession alloc] initWithEngine:e battle:b]; Draft(s,e,menu); Picks(s,e);
-        Check(s.active && e->sends==7 && [s.snapshot[@"selected"] count]==4,"one queue and four acknowledged picks");
-        e->live.page=PHFourWaiting; Tick(s,e,11); Check(e->sends==7,"waiting never presses reroll or ready");
+        Check(s.active && e->sends==9 && [s.snapshot[@"selected"] count]==4,"one queue, two refreshes and four acknowledged picks");
+        e->live.page=PHFourWaiting; Tick(s,e,11); Check(e->sends==9,"waiting without native host eligibility sends no action");
         e->live.page=PHFourBattle; b->live=Board();
         Check(PHOrbCanPreview(&b->live),"fixture is a legal native local board"); Tick(s,e,12);
         Check(b->starts==1,"one board starts after roster binding");
@@ -250,8 +264,8 @@ int main() { @autoreleasepool {
         b->live.phase=3; Tick(s,e,14); b->live.phase=2; Tick(s,e,15);
         Check(b->starts==2,"observed resolve and fresh local idle permit the next board");
         b->live.phase=67; b->live.multiplayer.clockKnown=false; Tick(s,e,16);
-        Check(!s.active && [s.snapshot[@"phase"] isEqual:@"complete"] && e->sends==7,"results stop even after native clock retires");
-        e->live=Menu(); Tick(s,e,17); Check(e->sends==7,"results never rematch");
+        Check(!s.active && [s.snapshot[@"phase"] isEqual:@"complete"] && e->sends==9,"results stop even after native clock retires");
+        e->live=Menu(); Tick(s,e,17); Check(e->sends==9,"results never rematch");
     }
     for (unsigned failure=0;failure<6;++failure) {
         auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu(); b->roster=true;
@@ -271,9 +285,9 @@ int main() { @autoreleasepool {
     {
         auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu(); b->roster=true;
         auto s=[[PHFourSession alloc] initWithEngine:e battle:b]; Draft(s,e); Picks(s,e,true);
-        Check(s.active && e->sends==7 && [s.snapshot[@"selected"] count]==4,
+        Check(s.active && e->sends==9 && [s.snapshot[@"selected"] count]==4,
             "last exact pick receipt survives native retirement of candidates and draft timer");
-        Tick(s,e,11); Check(s.active && e->sends==7,"retired waiting page never selects again");
+        Tick(s,e,11); Check(s.active && e->sends==9,"retired waiting page never selects again");
         e->live.page=PHFourBattle; b->live=Board(); Tick(s,e,12);
         Check(b->starts==1,"confirmed waiting roster can enter the first board");
     }
@@ -297,7 +311,7 @@ int main() { @autoreleasepool {
         b.page=PHFourWaiting;
         Check(PHFourPickReceipt(a,b,10),"waiting retires candidates but preserves exact selection identity");
         b.selected[1]=11; Check(!PHFourPickReceipt(a,b,10),"timeout autofill cannot impersonate a pick");
-        a=Menu(); a.leaderCard.colors=1; a.preference.known=true; a.preference.colors=31; a.preference.colorCount=5;
+        a=Menu(); a.offerIndex=2; a.leaderCard.colors=1; a.preference.known=true; a.preference.colors=31; a.preference.colorCount=5;
         for (unsigned i=0;i<5;++i) { a.candidates[i].id=i+1; a.candidates[i].known=a.candidates[i].selectable=true; a.candidates[i].colors=1u<<i; }
         Check(PHFourChoose(a)==1,"draft combination preserves scarce leader attack colors");
         a.selected[0]=999; Check(PHFourChoose(a)==-1,"unknown selected card prevents heuristic continuation");
@@ -337,6 +351,98 @@ int main() { @autoreleasepool {
         if (failure==2) b->live.identity.floor=1;
         if (failure==3) e->live.variant=18;
         Tick(s,e,12); Check(!s.active && !b->starts,"manual board, foreign roster/floor or non-Auto-Match battle stops before a gesture");
+    }
+    {
+        PHFourState a=Menu(); DraftPage(a); a.preference.combo=8;
+        for (auto &c:a.candidates) c.awakenings[0]=0;
+        a.candidates[0].awakenings[0]=82; // Twelve-link does not follow an eight-Combo leader.
+        a.candidates[1].awakenings[0]=107;
+        Check(PHFourChoose(a)==1,"eight-Combo leader retains combo-plus before generic color coverage or link12");
+        a.selected[0]=a.candidates[1].id; a.held[0]=a.candidates[1]; a.candidates[1].selectable=false;
+        Check(PHFourChoose(a)==-2,"unfavorable first offer keeps a slot open and refreshes");
+        auto b=a; RefreshOffer(b);
+        Check(PHFourRefreshReceipt(a,b),"one next offer, new clock and unchanged HOLD acknowledge refresh");
+        auto bad=b; bad.selected[0]=123;
+        Check(!PHFourRefreshReceipt(a,bad),"manual unhold cannot acknowledge refresh");
+        bad=b; bad.clock=a.clock;
+        Check(!PHFourRefreshReceipt(a,bad),"candidate replacement without the next native clock is not a receipt");
+        bad=b; bad.offerIndex=2;
+        Check(!PHFourRefreshTransition(a,bad),"skipping an offer is never authorized");
+        bad=b; ++bad.serial;
+        Check(!PHFourRefreshTransition(a,bad),"new native window cannot inherit refresh");
+        a=b; a.offerIndex=2;
+        Check(PHFourChoose(a)>=0,"last offer can fill using a HOLD absent from its new five candidates");
+        a.preference={}; a.preference.length=6; a.preference.lengthColors=1;
+        auto c=a.candidates[0]; c.colors=2; c.awakenings[0]=23; c.skill={};
+        Check(PHFourMemberFit(a,c,31).awakenings==0,"fire-link preference does not reward a water row");
+        c.colors=1; c.awakenings[0]=82;
+        Check(PHFourMemberFit(a,c,31).awakenings==0,"six-link preference does not imply a twelve-link awakening");
+        a.preference={}; a.preference.colors=31; a.preference.colorCount=5;
+        c.skill.known=true; c.skill.boardColors=7;
+        Check(PHFourMemberFit(a,c,31).skill<0,"three-color board change conflicts with five-color leader");
+    }
+    for (bool host:{false,true}) {
+        auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu(); b->roster=true;
+        auto s=[[PHFourSession alloc] initWithEngine:e battle:b]; Draft(s,e,host ? 261 : 262); Picks(s,e,true);
+        e->live.draftPhase=9; e->live.canStart=host; e->live.readyToStart=true;
+        Tick(s,e,11);
+        Check(e->sends==(host ? 10u : 9u),"only an eligible host sends Start");
+        if (host) {
+            Check(e->action==PHFourStart,"host uses Start, not refresh or member input");
+            Tick(s,e,11.01); e->live.hostFlags|=4; e->live.canStart=false; Tick(s,e,11.1);
+            Tick(s,e,11.2); Check(e->sends==10,"start receipt never re-arms Start");
+        }
+        // Device log: ~43 s from the final pick to the battle scene. Allow a
+        // further countdown after scene entry without inheriting that delay.
+        e->live.page=PHFourBattle; b->live=Board(); b->live.settled=false;
+        Tick(s,e,54); Tick(s,e,60);
+        Check(s.active && !b->starts,"lobby delay does not consume the first board window");
+        b->live.settled=true; Tick(s,e,61);
+        Check(s.active && b->starts==1,"first board starts once its actual native window opens");
+    }
+    for (bool readable:{false,true}) {
+        auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu(); b->roster=true;
+        auto s=[[PHFourSession alloc] initWithEngine:e battle:b]; Draft(s,e); Picks(s,e,true);
+        e->live.page=PHFourBattle; b->live=Board(); b->live.settled=false; b->failRead=!readable;
+        Tick(s,e,54); Tick(s,e,55);
+        Check(s.active,"first battle wait is initially bounded from scene entry");
+        Tick(s,e,readable ? 100 : 85);
+        Check(!s.active && !b->starts,"repeated battle frames never extend the first-board deadline");
+    }
+    for (unsigned fault=0;fault<5;++fault) {
+        auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu();
+        auto s=[[PHFourSession alloc] initWithEngine:e battle:b]; Queue(s,e); DraftPage(e->live);
+        e->live.preference={}; for (auto &c:e->live.candidates) c.awakenings[0]=0;
+        Tick(s,e,6); Check(e->action==PHFourRefresh,"no useful first-offer member requests refresh");
+        Tick(s,e,6.01);
+        if (fault==0) { RefreshOffer(e->live); for (auto &c:e->live.candidates) c.awakenings[0]=0; }
+        if (fault==1) { RefreshOffer(e->live); e->live.offerIndex=2; }
+        if (fault==2) e->live.selected[0]=e->live.candidates[0].id;
+        if (fault==3) e->live.inputQuiet=false;
+        if (fault==4) [s stop:@"manual stop"];
+        Tick(s,e,7);
+        if (fault==0) Check(s.active && e->sends==5,"valid refresh advances exactly once");
+        else Check(!s.active && e->sends==4,"foreign refresh, timeout fill, takeover and stop never repeat the action");
+    }
+    {
+        auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu();
+        auto s=[[PHFourSession alloc] initWithEngine:e battle:b]; Queue(s,e); DraftPage(e->live);
+        e->live.preference={}; for (auto &c:e->live.candidates) c.awakenings[0]=0;
+        Tick(s,e,6); Tick(s,e,6.01); Tick(s,e,15);
+        Check(!s.active && e->sends==4,"missing refresh receipt stops at the original deadline with no retry");
+    }
+    for (bool transition:{false,true}) {
+        auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu(); b->roster=true;
+        auto s=[[PHFourSession alloc] initWithEngine:e battle:b]; Draft(s,e); Picks(s,e,true);
+        e->live.draftPhase=9; e->live.canStart=true; Tick(s,e,11); Tick(s,e,11.01);
+        if (transition) {
+            e->live.page=PHFourTransition; e->live.phase=17; e->live.stable=false; Tick(s,e,12);
+            e->live.page=PHFourBattle; b->live=Board(); Tick(s,e,13);
+            Check(s.active && b->starts==1 && e->sends==10,"observed battle transition can acknowledge Start before its intermediate flag was sampled");
+        } else {
+            Tick(s,e,20);
+            Check(!s.active && e->sends==10,"missing host Start receipt is never retried");
+        }
     }
     std::printf("four session failures: %u\n",failures); return failures ? 1 : 0;
 } }

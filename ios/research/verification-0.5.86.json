@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "version": "0.5.86-orbs",
+  "date": "2026-12-06",
+  "status": "build-test-authorized-pending",
+  "buildVerified": false,
+  "testSuitesExecuted": false,
+  "deviceVerified": false,
+  "uiScope": "none",
+  "scope": [
+    "three native offers with HOLD and up to two refreshes",
+    "leader-compatible awakening and manual skill scoring",
+    "ready host native Start once",
+    "first battle entry timeout",
+    "first-wave Combo preview"
+  ],
+  "pending": [
+    "local and macOS full non-UI tests",
+    "4P native and Session cases",
+    "ASan/UBSan and iPhoneOS arm64 signature",
+    "exact source and artifact verification",
+    "new immutable delivery",
+    "device match synchronization and native controls"
+  ]
+}

@@ -13,13 +13,13 @@ bool Text(uintptr_t object, uint32_t offset, std::string &out) {
 // A lower bound across default, base config and ALL matching event overrides
 // (including inactive events) is never later than the native deadline. This
 // avoids guessing 20 s or invoking native event/parser/allocation routines.
-bool DurationText(const std::string &text, double &lower) {
+bool DurationText(const std::string &text, double &lower,const char *key="v4mp=") {
     bool quoted=false; size_t start=0;
     for (size_t i=0;i<=text.size();++i) {
         if (i<text.size() && text[i]=='"') quoted=!quoted;
         if (i<text.size() && (quoted || (text[i]!=',' && text[i]!='\n'))) continue;
         std::string part=text.substr(start,i-start); start=i+1;
-        if (part.compare(0,5,"v4mp=")!=0) continue;
+        if (part.compare(0,5,key)!=0) continue;
         std::string value=part.substr(5);
         if (value.size()>=2 && value.front()=='"' && value.back()=='"') value=value.substr(1,value.size()-2);
         char *end=nullptr; const double seconds=std::strtod(value.c_str(),&end);
@@ -28,10 +28,11 @@ bool DurationText(const std::string &text, double &lower) {
     }
     return !quoted;
 }
-bool DurationLower(uintptr_t save,double &lower) {
-    lower=20; uint32_t offset=0,count=0; uintptr_t strings=0,events=0; std::string text;
+bool DurationLower(uintptr_t save,double &lower,bool starting=false) {
+    lower=starting ? 10 : 20; const char *durationKey=starting ? "v4as=" : "v4mp=";
+    uint32_t offset=0,count=0; uintptr_t strings=0,events=0; std::string text;
     if (!Read(save+0x5c8664,offset)) return false;
-    if (offset && (!Read(save+0x5cc1f0,strings) || !Text(strings,offset,text) || !DurationText(text,lower))) return false;
+    if (offset && (!Read(save+0x5cc1f0,strings) || !Text(strings,offset,text) || !DurationText(text,lower,durationKey))) return false;
     if (!Read(save+0xc77418,count) || count>32768 || !Read(save+0xc77c28,events)) return false;
     uint16_t index=UINT16_MAX;
     if (!Read(save+13071400+22,index)) return false; // hash(0) = 11
@@ -41,7 +42,8 @@ bool DurationLower(uintptr_t save,double &lower) {
         for (unsigned j=0;j<n;++j) if (seen[j]==index) return false;
         seen[n]=index; const uintptr_t row=events+56u*index; uint16_t key=0,type=0;
         if (!Range(row,56) || !Read(row+32,key) || !Read(row+36,type) || !Read(row+44,offset)) return false;
-        if (!key && type==23 && offset && (!Read(save+0xc77420,strings) || !Text(strings,offset,text) || !DurationText(text,lower))) return false;
+        if (!key && type==23 && offset && (!Read(save+0xc77420,strings) || !Text(strings,offset,text) ||
+            !DurationText(text,lower,durationKey))) return false;
         if (!Read(row+48,index)) return false;
     }
     return true;
@@ -60,6 +62,74 @@ uintptr_t Catalog(uintptr_t save,uint32_t id) {
     }
     return 0;
 }
+struct FourSkillRecord { uint32_t text[3]; uint16_t type,level,cooldown; int16_t delta; int32_t p[8]; };
+static_assert(sizeof(FourSkillRecord)==52,"native skill size");
+bool SkillRecord(uintptr_t save,uint32_t id,FourSkillRecord &r,uint64_t &signature) {
+    uintptr_t table=0; uint32_t count=0;
+    if (!id || !Read(save+0xc761c8,table) || !Read(save+0xc761bc,count) || count>100000 || id>=count ||
+        !table || table>UINTPTR_MAX-52u*count || !PHReadMemory(table+52u*id,&r,sizeof(r))) return false;
+    if (!signature) signature=UINT64_C(14695981039346656037);
+    auto mix=[&](uint32_t v) { for (unsigned i=0;i<4;++i) { signature^=uint8_t(v>>(8*i)); signature*=UINT64_C(1099511628211); } };
+    mix(id); mix(r.type); mix(r.level); mix(r.cooldown); mix(uint16_t(r.delta));
+    for (int v:r.p) mix(uint32_t(v));
+    return true;
+}
+bool SkillPreference(uintptr_t save,uint32_t id,PHFourSkill &out,unsigned &budget,unsigned depth=0) {
+    FourSkillRecord r{};
+    if (!budget || depth>6) return false;
+    --budget;
+    if (!SkillRecord(save,id,r,out.signature)) return false;
+    if (!depth) out.cooldown=r.cooldown;
+    const auto &p=r.p;
+    auto tail=[&](unsigned n) { for (;n<8;++n) if (p[n]) return false; return true; };
+    if (r.type==116) {
+        bool known=true; unsigned children=0;
+        for (int child:p) if (child) { ++children; known=child>0 && SkillPreference(save,unsigned(child),out,budget,depth+1) && known; }
+        return children && known;
+    }
+    if (r.type==71) {
+        unsigned colors=0; bool ended=false;
+        for (int c:p) {
+            if (c==-1) { ended=true; continue; }
+            if (ended) { if (c) return false; continue; }
+            if (c<0 || c>=6) return false;
+            colors|=1u<<c;
+        }
+        if (!colors) return false;
+        out.boardColors=uint8_t(colors); return true;
+    }
+    for (int v:p) if (v<0) return false;
+    auto convert=[&](int from,int to) {
+        if (from>=6 || to>=6 || from==to) return false;
+        out.generatedColors|=1u<<to; out.consumedColors|=1u<<from; return true;
+    };
+    switch (r.type) {
+        case 9: return tail(2) && convert(p[0],p[1]);
+        case 20: return tail(4) && convert(p[0],p[1]) && convert(p[2],p[3]);
+        case 141:
+            if (!tail(3) || p[0]<1 || p[0]>30 || !p[1] || p[1]>63 || p[2]!=p[1]) return false;
+            out.generatedColors|=p[1]; return true;
+        case 128: case 127: // fixed row / column masks and their generated colors
+            if (!tail(2) || !p[0] || p[0]>(r.type==128 ? 31 : 63) || !p[1] || p[1]>63) return false;
+            out.generatedColors|=p[1]; return true;
+        case 160:
+            if (!tail(2) || !p[0] || p[0]>99 || !p[1] || p[1]>20) return false;
+            out.combos=std::max(out.combos,uint8_t(p[1])); return true;
+        case 132:
+            if (!tail(3) || !p[0] || p[0]>99 || p[1]>600 || p[2]) return false;
+            out.timeTenths=std::max(out.timeTenths,uint16_t(p[1])); return true;
+        case 50: case 90:
+            if (!tail(r.type==50 ? 3 : 4) || !p[0] || p[0]>99 || p[1]>5 || (r.type==90 && p[2]>4) ||
+                p[r.type==50 ? 2 : 3]>10000) return false;
+            if (p[1]<5) out.attackColors|=1u<<p[1];
+            if (r.type==90) out.attackColors|=1u<<p[2];
+            out.attackPercent=std::max(out.attackPercent,uint16_t(p[r.type==50 ? 2 : 3])); return true;
+        case 146: return tail(2) && p[0]<=p[1] && p[1]<=99; // haste, no standalone compatibility credit
+        case 173: return tail(4) && p[0]>0 && p[0]<=99 && p[1]<=1 && p[2]<=1 && p[3]<=1;
+        case 172: return tail(0);
+        default: return false;
+    }
+}
 bool Card(uintptr_t save,PHFourCandidate &card) {
     const uintptr_t row=Catalog(save,card.id); if (!row) return false;
     card.colors=0;
@@ -69,6 +139,10 @@ bool Card(uintptr_t save,PHFourCandidate &card) {
     }
     if (!PHReadMemory(row+748,card.awakenings,sizeof(card.awakenings))) return false;
     for (unsigned value:card.awakenings) if (value>255) return false;
+    card.skill={};
+    if (!Read(row+84,card.skill.id)) return false;
+    unsigned budget=32;
+    card.skill.known=!card.skill.id || SkillPreference(save,card.skill.id,card.skill,budget);
     card.known=true; return true;
 }
 uintptr_t Parent(uintptr_t save,uint16_t dungeon) {
@@ -123,36 +197,39 @@ bool Leader(uintptr_t save,PHFourState &s) {
         s.leader=uint32_t(id);
     }
     s.leaderCard.id=s.leader;
-    return Card(save,s.leaderCard);
+    uint32_t displayed=0;
+    return Read(save+0x5cc200,displayed) && displayed==s.leader && Card(save,s.leaderCard);
 }
 bool Preference(uintptr_t save,uint32_t skill,PHFourPreference &p,unsigned &budget) {
-    uintptr_t table=0; uint32_t count=0;
     if (!budget) return false;
     --budget;
-    if (!Read(save+0xc761c8,table) || !Read(save+0xc761bc,count) || !count || count>100000 ||
-        !skill || skill>=count || !table || table>UINTPTR_MAX-52u*count) return false;
-    struct Skill { uint32_t text[3]; uint16_t type,level,cooldown; int16_t delta; int32_t p[8]; } r{};
-    static_assert(sizeof(r)==52,"native skill size");
-    if (!PHReadMemory(table+52u*skill,&r,sizeof(r))) return false;
+    FourSkillRecord r{};
+    if (!SkillRecord(save,skill,r,p.signature)) return false;
     for (int value:r.p) if (value<0) return false;
     if (r.type==138) {
-        bool known=true;
-        for (int child:r.p) if (child) known=Preference(save,unsigned(child),p,budget) && known;
-        return known;
+        bool known=true; unsigned children=0;
+        for (int child:r.p) if (child) { ++children; known=Preference(save,unsigned(child),p,budget) && known; }
+        return children && known;
     }
     const unsigned mask=r.p[0]==1023 ? 63 : unsigned(r.p[0]);
     switch (r.type) {
         case 66: case 98: case 166: case 169: case 223:
             if (r.p[0]<1 || r.p[0]>30) return false;
             p.combo=std::max(p.combo,uint8_t(r.p[0])); return true;
-        case 109: case 182: case 219: case 200:
+        case 109: case 119: case 159: case 182: case 219: case 200:
             if (!mask || mask>63 || r.p[1]<3 || r.p[1]>42) return false;
-            p.length=std::max(p.length,uint8_t(r.p[1])); return true;
+            p.length=std::max(p.length,uint8_t(r.p[1])); p.lengthColors|=mask; return true;
         case 235:
             if (!mask || mask>63 || r.p[1]>42 || r.p[2]>42 ||
                 (r.p[1]!=0)==(r.p[2]!=0) || std::max(r.p[1],r.p[2])<3) return false;
-            p.length=std::max(p.length,uint8_t(r.p[1])); p.exact=std::max(p.exact,uint8_t(r.p[2])); return true;
-        case 165: case 170: case 194: case 199:
+            p.length=std::max(p.length,uint8_t(r.p[1])); p.exact=std::max(p.exact,uint8_t(r.p[2]));
+            if (r.p[1]) p.lengthColors|=mask; else p.exactColors|=mask;
+            return true;
+        case 193: case 220: case 221:
+            if (!mask || mask>63) return false;
+            p.ellColors|=mask; return true;
+        case 151: case 209: p.crossColors|=32; return true;
+        case 61: case 165: case 170: case 194: case 199:
             if (!mask || mask>31 || r.p[1]<1 || r.p[1]>__builtin_popcount(mask)) return false;
             p.colors|=mask; p.colorCount=std::max(p.colorCount,uint8_t(r.p[1])); return true;
         case 171: case 201: case 206: {

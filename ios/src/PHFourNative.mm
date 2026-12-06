@@ -74,7 +74,7 @@ uintptr_t Button(uintptr_t header,uintptr_t w,uint16_t id) {
 
 bool Draft(PHFourState &s) {
     uintptr_t h=s.frame.header,save=h+PHSaveRVA,shared=h+0x1b38890;
-    float fade=0,offset=0,target=0; int32_t velocity=0;
+    float fade=0,offset=0,target=0,offerPosition=0,offerTarget=0; int32_t velocity=0;
     uint8_t active=0;
     if (!Read(s.handler+32,s.data) || !Range(s.data,81600) || !Read(h+0x2acfbec,s.seat) || s.seat>=4 ||
         !Read(h+0x13ba78e,s.draftPhase) || !Read(h+0x13ba792,s.draftStep) ||
@@ -90,29 +90,69 @@ bool Draft(PHFourState &s) {
     s.blocked|=s.modal || s.modalKind || (s.hostFlags&0x100u) || s.draftPhase>9;
     s.page=s.draftPhase==7 ? PHFourDraft : s.draftPhase==8 || s.draftPhase==9 ? PHFourWaiting : PHFourMatching;
     s.wait=PHFourPassiveWait(s);
-    s.interactive &= s.draftPhase==7 && (s.draftStep==0 || s.draftStep==3) &&
-        !s.blocked && (s.hostFlags&1u) && s.request==-1 && !(s.implFlags&0x40u) &&
-        std::isfinite(offset) && offset==target && velocity==0 && fade==1 && active && s.clock;
+    const bool controls=s.interactive && !s.blocked && (s.hostFlags&1u) && s.request==-1 &&
+        !(s.hostFlags&(0x20u|0x40u|0x100u|0x200u|0x400u)) && !(s.implFlags&0x340u) &&
+        std::isfinite(offset) && offset==target && velocity==0;
+    s.interactive=false;
     if (s.draftPhase!=7 && s.draftPhase!=8 && s.draftPhase!=9) return true;
-    if (!DraftSource(save,shared,s) || !Leader(save,s)) return false;
+    if (!DraftSource(save,shared,s) || !Leader(save,s) || !Read(shared+0x14d88,s.offerIndex) || s.offerIndex>2) return false;
     uint32_t skill=0; unsigned budget=32;
     if (Read(Catalog(save,s.leader)+92,skill)) s.preference.known=Preference(save,skill,s.preference,budget);
-    // Partial/unknown leader layouts use attribute coverage only, explicitly
-    // reported by the session. Battle still requires full smart-team evidence.
-    if (!s.preference.known) s.preference={};
-    if (s.draftPhase!=7) return true;
-    if (!DurationLower(save,s.durationLowerBound)) return false;
-    uint32_t numerator=0,denominator=0; const uint64_t now=mach_absolute_time();
-    if (!Read(h+PHOrbMultiClockNumeratorRVA,numerator) || !numerator ||
-        !Read(h+PHOrbMultiClockDenominatorRVA,denominator) || !denominator || now<s.clock) return false;
-    const float nanos=(float(now-s.clock)*float(numerator))/float(denominator);
-    if (!std::isfinite(nanos) || nanos<0 || double(nanos)>=double(UINT64_MAX)) return false;
-    s.elapsed=double(float(uint64_t(nanos))/1000000000.0f);
-    if (!std::isfinite(s.elapsed)) return false;
-    s.interactive &= s.durationLowerBound-s.elapsed>1;
+    // Keep independently decoded clauses even if another child is unsupported.
+    // They guide the draft only; battle activation still needs complete evidence.
+    for (unsigned i=0;i<4;++i) if (s.selected[i]) {
+        s.held[i].id=s.selected[i];
+        if (!Card(save,s.held[i])) return false;
+        for (unsigned j=0;j<i;++j) if (s.selected[j]==s.selected[i]) return false;
+    }
+    if (s.draftPhase==8) return true;
+    if (!DurationLower(save,s.durationLowerBound,s.draftPhase==9)) return false;
+    if (active && s.clock) {
+        uint32_t numerator=0,denominator=0; const uint64_t now=mach_absolute_time();
+        if (!Read(h+PHOrbMultiClockNumeratorRVA,numerator) || !numerator ||
+            !Read(h+PHOrbMultiClockDenominatorRVA,denominator) || !denominator || now<s.clock) return false;
+        const float nanos=(float(now-s.clock)*float(numerator))/float(denominator);
+        if (!std::isfinite(nanos) || nanos<0 || double(nanos)>=double(UINT64_MAX)) return false;
+        s.elapsed=double(float(uint64_t(nanos))/1000000000.0f);
+        if (!std::isfinite(s.elapsed)) return false;
+    }
+    const bool timeReady=active && s.clock && s.durationLowerBound-s.elapsed>1;
     uint16_t size[2]{}; uint32_t layout=0,display=0; uint8_t tall=0;
     if (!Viewport(h,size) || !Read(h+PHStageLayoutRVA,layout) || !Read(h+PHStageTallLayoutRVA,tall) || tall>1 ||
         !Read(h+0x1b4efb8,display)) return false;
+    if (s.draftPhase==9) {
+        // 0x100353BA0: at least two present players, every present player's
+        // four native HOLD slots populated. The host's ready bit is separate.
+        unsigned present=0; bool ready=true; float targetStart=0,currentStart=0;
+        if (!Read(shared+9408u*s.seat+24,s.localFlags) ||
+            !Read(h+0x13ba974,targetStart) || !Read(h+0x13ba978,currentStart)) return false;
+        for (unsigned i=0;i<4;++i) {
+            if (!Read(shared+9408u*i+28,s.participants[i]) ||
+                !PHReadMemory(shared+85064+16u*i,s.readyMembers[i],sizeof(s.readyMembers[i]))) return false;
+            if (!s.participants[i]) continue;
+            ++present;
+            for (uint32_t id:s.readyMembers[i]) if (!id) ready=false;
+        }
+        s.readyToStart=present>=2 && ready && s.participants[s.seat] && PHFourSelected(s)==4;
+        if (!(controls && timeReady && targetStart==1 && currentStart==1 &&
+            (s.implFlags&1u) && (s.hostFlags&2u) && !(s.hostFlags&4u) && !(s.localFlags&0x2000u) &&
+            s.readyToStart)) return true;
+        s.startX=float(size[0]>>1);
+        if (display==3) s.startY=float(int(size[1])-188);
+        else {
+            // Native 0x10056E6F8 -> sprite1209 height, not a guessed screen offset.
+            uintptr_t resources=0,table=0; uint16_t spriteHeight=0;
+            if (!Read(h+0x2c97f08,resources) || !Range(resources,64) || !Read(resources+16,table) ||
+                !table || table>UINTPTR_MAX-16u*1210 || !Read(table+16u*1209+10,spriteHeight)) return true;
+            s.startY=float(spriteHeight+(layout==2 ? 804 : 923));
+        }
+        s.canStart=s.startX>=104 && s.startX+104<=size[0] && s.startY>=46 && s.startY+46<=size[1];
+        return true;
+    }
+    s.interactive=controls && (s.draftStep==0 || s.draftStep==3) && fade==1 && timeReady;
+    if (!Read(h+0x13ba924,offerPosition) || !Read(h+0x13ba928,offerTarget) ||
+        !std::isfinite(offerPosition) || !std::isfinite(offerTarget)) return false;
+    s.refreshX=float(size[0]>>1); s.refreshY=layout==2 ? 850 : display==3 ? 1052 : 1023;
     const int height=tall ? (layout==2 && size[1]>960 ? 2*int(size[1])-1512 : int(size[1])-552) :
         (layout==2 && size[1]>960 ? int(size[1])-552 : 408);
     const int bottom=tall || (layout==2 && size[1]>960) ? int(size[1])-96 : 864;
@@ -121,9 +161,11 @@ bool Draft(PHFourState &s) {
         if (!Read(row,c.x) || !Read(row+4,c.y) || !Read(row+8,c.id) || !Read(row+16,animation) ||
             !std::isfinite(c.x) || !std::isfinite(c.y) || !c.id || !Card(save,c)) return false;
         for (unsigned j=0;j<i;++j) if (s.candidates[j].id==c.id) return false;
-        // Fresh Auto Match candidates have state 0. States 1/3 are reroll /
-        // retained-card transitions; state 4 belongs to continuation variants.
-        c.selectable=animation==0 && c.x>=24 && c.x<float(size[0])-32 && c.y>616 &&
+        // 0x100351188 leaves row state 1 after refresh. The actual animation
+        // is 13ba924/928 -> 2 and draftStep 2 -> 0, not a state-1 -> 0 edge.
+        const bool settled=animation==0 || (animation==1 && s.offerIndex>0 && s.draftStep==0 &&
+            offerPosition==2 && offerTarget==2);
+        c.selectable=settled && c.x>=24 && c.x<float(size[0])-32 && c.y>616 &&
             c.y<float(608+height+(display==3 ? 0 : 97))-8 && c.y<float(bottom)-8;
         bool selected=false;
         for (uint32_t id:s.selected) selected|=id==c.id;
@@ -132,6 +174,8 @@ bool Draft(PHFourState &s) {
         if (!selected && !c.selectable) s.interactive=false;
         if (selected) c.selectable=false;
     }
+    s.canRefresh=s.interactive && s.offerIndex<2 && PHFourSelected(s)<4 && !(s.implFlags&0x800u) &&
+        s.refreshX>=138 && s.refreshX+138<=size[0] && s.refreshY>=40 && s.refreshY+40<=size[1];
     return true;
 }
 bool Capture(PHFourState &s,PHBattleFrame frame,NSString **reason) {
@@ -249,14 +293,20 @@ bool RawPoint(uintptr_t header,float x,float y,float *raw) {
     PHFourState live{},final{}; float raw[2]{}; uintptr_t real=0;
     if (reason) *reason=@"4P 原生點擊來源已改變，未重送操作";
     if (_staged || ![self read:&live frame:frame reason:reason] || !PHFourSamePage(_page,live) ||
-        !live.interactive || live.blocked || !live.inputQuiet || (!begin && NSProcessInfo.processInfo.systemUptime-_downAt>=.2) ||
+        !PHFourActionReady(_action,live) || (!begin && NSProcessInfo.processInfo.systemUptime-_downAt>=.2) ||
         !Read(frame.header+PHBattleInputRVA,real) || real!=live.input || !Range(real,PHOrbInputBytes) ||
         (!begin && real!=_real) || !RawPoint(frame.header,_x,_y,raw) || !Capture(final,frame,reason) ||
-        !PHFourSamePage(live,final) || !final.interactive || final.blocked || !final.inputQuiet) return NO;
+        !PHFourSamePage(live,final) || !PHFourActionReady(_action,final)) return NO;
     if (_action==PHFourPick) {
         const auto &a=_page.candidates[_candidate],&b=final.candidates[_candidate]; int32_t drag=-1;
         if (!b.selectable || a.id!=b.id || a.x!=b.x || a.y!=b.y ||
             !Read(final.data+81388,drag) || (begin ? drag!=-1 : drag!=int(_y))) return NO;
+    } else if (_action==PHFourRefresh || _action==PHFourStart) {
+        int32_t tracking=-1;
+        const float x=_action==PHFourRefresh ? final.refreshX : final.startX;
+        const float y=_action==PHFourRefresh ? final.refreshY : final.startY;
+        if (PHFourButtonID(_action,final)!=_button || _x!=x || _y!=y ||
+            !Read(final.window,tracking) || (begin ? tracking>=0 : tracking!=_button)) return NO;
     } else {
         int16_t rect[4]{}; int32_t tracking=-1;
         if (Button(frame.header,final.window,_button)!=_part || !Rectangle(frame.header,final.window,_part,rect) ||
@@ -283,11 +333,16 @@ bool RawPoint(uintptr_t header,float x,float y,float *raw) {
     _staged=true; _pending=begin; if (reason) *reason=nil; return YES;
 }
 - (BOOL)perform:(PHFourAction)action candidate:(NSUInteger)index expected:(const PHFourState *)state reason:(NSString **)reason {
-    if (!state || _staged || _pending || !state->interactive || state->blocked || !state->inputQuiet) return NO;
+    if (!state || _staged || _pending || !PHFourActionReady(action,*state)) return NO;
     _page=*state; _action=action; _button=0; _part=0;
     if (action==PHFourPick) {
         if (state->page!=PHFourDraft || index>=5 || !state->candidates[index].selectable) return NO;
         _candidate=unsigned(index); _x=state->candidates[index].x; _y=state->candidates[index].y;
+    } else if (action==PHFourRefresh || action==PHFourStart) {
+        _button=PHFourButtonID(action,*state);
+        if (!_button) return NO;
+        _x=action==PHFourRefresh ? state->refreshX : state->startX;
+        _y=action==PHFourRefresh ? state->refreshY : state->startY;
     } else {
         _button=PHFourButtonID(action,*state);
         uint16_t size[2]{}; int16_t rect[4]{};

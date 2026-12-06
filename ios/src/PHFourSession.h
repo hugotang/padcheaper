@@ -9,37 +9,50 @@ typedef NS_ENUM(uint8_t, PHFourPage) {
 typedef NS_ENUM(uint8_t, PHFourWait) { PHFourWaitNone, PHFourWaitPlayers, PHFourWaitIntro };
 typedef struct {
     uint32_t id;
+    uint64_t signature;
+    uint8_t boardColors, generatedColors, consumedColors, combos, attackColors;
+    uint16_t timeTenths, cooldown, attackPercent;
+    bool known;
+} PHFourSkill;
+typedef struct {
+    uint32_t id;
     uint8_t colors;
     uint16_t awakenings[10];
+    PHFourSkill skill;
     bool known, selectable;
     float x, y;
 } PHFourCandidate;
 typedef struct {
-    uint8_t colors, colorCount, combo, length, exact;
+    uint8_t colors, colorCount, combo, length, exact, lengthColors, exactColors, ellColors, crossColors;
     uint16_t awakenings[32];
     uint8_t awakeningCount;
     bool known;
+    uint64_t signature;
 } PHFourPreference;
 typedef struct {
     PHBattleFrame frame;
     PHFourPage page;
     PHFourWait wait;
     bool valid, stable, interactive, inputQuiet, blocked, timerActive, draftSourceKnown;
-    bool eventSourceKnown, hostKnown, modalOwned;
+    bool eventSourceKnown, hostKnown, modalOwned, canRefresh, canStart, readyToStart;
     uint8_t scene, requestedScene, seat, roundIndex;
     uint8_t nativeInputBlocked;
     uint16_t phase, category, dungeon, floor, draftPhase, draftStep, hostFlags, serial;
     int16_t globalOverlay, request;
     uint32_t menu, requestedMenu, variant, modalKind, leader, matchSeed, matchDungeon, implFlags;
+    uint32_t offerIndex, participants[4], readyMembers[4][4];
+    uint16_t localFlags;
+    float refreshX, refreshY, startX, startY;
     uintptr_t impl, handler, window, data, modal, globalModal, input, floorList;
     uint64_t clock;
     double elapsed, durationLowerBound;
     uint32_t selected[4];
     PHFourCandidate candidates[5];
+    PHFourCandidate held[4];
     PHFourCandidate leaderCard;
     PHFourPreference preference;
 } PHFourState;
-typedef NS_ENUM(uint8_t, PHFourAction) { PHFourOpen, PHFourFind, PHFourConfirm, PHFourPick };
+typedef NS_ENUM(uint8_t, PHFourAction) { PHFourOpen, PHFourFind, PHFourConfirm, PHFourPick, PHFourRefresh, PHFourStart };
 
 @protocol PHFourEngine <NSObject>
 - (BOOL)read:(PHFourState *)state frame:(PHBattleFrame)frame reason:(NSString **)reason;

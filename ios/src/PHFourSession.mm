@@ -27,6 +27,7 @@ NSString *ActionName(PHFourAction action) {
     switch (action) {
         case PHFourOpen:return @"open"; case PHFourFind:return @"find";
         case PHFourConfirm:return @"confirm"; case PHFourPick:return @"pick";
+        case PHFourRefresh:return @"refresh"; case PHFourStart:return @"start";
     }
     return @"unknown";
 }
@@ -43,16 +44,27 @@ NSDictionary *PageSnapshot(const PHFourState &s) {
         @"globalModalPresent":@(s.globalModal!=0),@"globalOverlay":@(s.globalOverlay),
         @"nativeInputBlocked":@(s.nativeInputBlocked),@"implFlags":@(s.implFlags),@"nativeRequest":@(s.request),
         @"hostKnown":@(s.hostKnown),@"eventSourceKnown":@(s.eventSourceKnown),@"passiveWait":WaitName(s.wait),
+        @"offer":@(s.offerIndex+1),@"refreshRemaining":@(s.offerIndex<2 ? 2-s.offerIndex : 0),
+        @"canRefresh":@(s.canRefresh),@"canStart":@(s.canStart),@"readyToStart":@(s.readyToStart),
         @"seat":@(s.seat),@"round":@(s.roundIndex),@"selectedCount":@(PHFourSelected(s)),@"timerActive":@(s.timerActive)};
 }
 bool SameDraft(const PHFourState &a,const PHFourState &b) {
-    return PHFourSameFrame(a.frame,b.frame) && a.data==b.data && a.seat==b.seat && a.variant==b.variant &&
-        a.menu==b.menu && PHFourDraftRole(a) && PHFourDraftRole(b) &&
-        a.input==b.input && a.impl==b.impl && a.dungeon==b.dungeon && a.floor==b.floor && a.leader==b.leader &&
-        a.draftSourceKnown && b.draftSourceKnown && a.roundIndex==b.roundIndex &&
-        a.matchSeed==b.matchSeed && a.matchDungeon==b.matchDungeon && a.floorList==b.floorList &&
-        (b.page!=PHFourDraft || PHFourSameCandidates(a,b)) &&
+    return PHFourDraftIdentity(a,b) &&
+        (b.page!=PHFourDraft || (a.offerIndex==b.offerIndex && PHFourSameCandidates(a,b))) &&
         !std::memcmp(a.selected,b.selected,sizeof(a.selected));
+}
+NSArray *CandidateSnapshot(const PHFourState &s) {
+    NSMutableArray *rows=[NSMutableArray new];
+    const auto base=PHFourComposition(s,0);
+    for (unsigned i=0;i<5;++i) {
+        const auto &c=s.candidates[i]; if (!c.id) continue;
+        bool held=false; for (uint32_t id:s.selected) held|=id && id==c.id;
+        const auto fit=held ? base : PHFourComposition(s,1u<<i);
+        [rows addObject:@{@"card":@(c.id),@"colors":@(c.colors),@"selectable":@(c.selectable),
+            @"providerGain":@(fit.providers-base.providers),@"awakeningFit":@(fit.awakenings-base.awakenings),
+            @"manualSkillFit":@(fit.skill-base.skill),@"activeSkill":@(c.skill.id),@"skillKnown":@(c.skill.known)}];
+    }
+    return rows;
 }
 }
 @implementation PHFourSession {
@@ -64,12 +76,12 @@ bool SameDraft(const PHFourState &a,const PHFourState &b) {
     PHOrbSnapshot _match,_submitted;
     PHFourAction _action;
     NSString *_message,*_selection;
-    NSMutableArray<NSDictionary *> *_receipts,*_nativeHistory;
-    NSTimeInterval _started,_changed,_sentAt,_lastTime,_queueStarted;
+    NSMutableArray<NSDictionary *> *_receipts,*_nativeHistory,*_decisions;
+    NSTimeInterval _started,_changed,_sentAt,_lastTime,_queueStarted,_battleEntered;
     NSUInteger _completedBefore,_boards;
     uint32_t _pick;
     bool _active,_awaiting,_draftBound,_battleBound,_submittedBoard,_sawResolve,_confirmedRelease;
-    bool _readOK,_attempted,_accepted,_introBound;
+    bool _readOK,_attempted,_accepted,_introBound,_startAttempted,_battleSeen;
 }
 - (instancetype)initWithEngine:(id<PHFourEngine>)engine battle:(id<PHFourBattleDriver>)battle {
     if ((self=[super init])) { _engine=engine; _battle=battle; _message=@"到 4 人對戰大廳，按配對打一場"; _receipts=[NSMutableArray new]; }
@@ -89,7 +101,8 @@ bool SameDraft(const PHFourState &a,const PHFourState &b) {
     PHFourState s{}; NSString *reason=nil;
     _attempted=_accepted=_introBound=false; _queue=_sent=_draft=_intro={}; _match=_submitted={};
     _draftBound=_battleBound=_submittedBoard=_sawResolve=_confirmedRelease=_awaiting=false;
-    _boards=0; _pick=0; _receipts=[NSMutableArray new]; _nativeHistory=[NSMutableArray new]; _selection=@"";
+    _startAttempted=_battleSeen=false; _battleEntered=0;
+    _boards=0; _pick=0; _receipts=[NSMutableArray new]; _nativeHistory=[NSMutableArray new]; _decisions=[NSMutableArray new]; _selection=@"";
     _readOK=std::isfinite(time) && frame.ready && frame.enabled && [_engine read:&s frame:frame reason:&reason];
     _page=s;
     if (!_readOK || !PHFourRoute(s) ||
@@ -110,20 +123,26 @@ bool SameDraft(const PHFourState &a,const PHFourState &b) {
         [self stop:reason ?: @"4P 點擊條件未能確認，未重送操作"]; return;
     }
     if (action==PHFourConfirm) { _queue=*s; _queueStarted=time; }
+    if (action==PHFourStart) _startAttempted=true;
     _awaiting=true; _sentAt=time;
     _message=action==PHFourOpen ? @"4P：等待オートマッチ頁" : action==PHFourFind ? @"4P：等待配對確認" :
-        action==PHFourConfirm ? @"4P：等待遊戲完成配對" : @"4P：等待本機 HOLD 名單確認";
+        action==PHFourConfirm ? @"4P：等待遊戲完成配對" : action==PHFourRefresh ? @"4P：保留 HOLD，等待下一批候選" :
+        action==PHFourStart ? @"4P：host 已按開始，等待原生開戰回報" : @"4P：等待本機 HOLD 名單確認";
 }
 - (void)receipt:(NSString *)kind time:(NSTimeInterval)time {
     if (_receipts.count<32) [_receipts addObject:@{@"action":kind,@"seconds":@(time-_started),@"card":@(_pick),
         @"fromMenu":@(_sent.menu),@"fromVariant":@(_sent.variant),
+        @"fromOffer":@(_sent.offerIndex+1),@"toOffer":@(_page.offerIndex+1),
         @"toMenu":@(_page.menu),@"toVariant":@(_page.variant)}];
     _awaiting=false; _changed=time;
 }
 - (void)play:(PHBattleFrame)frame time:(NSTimeInterval)time {
+    // Start this bounded window once at the observed scene entry. Waiting for
+    // other players, drafting and the lobby countdown consume a different clock.
+    if (!_battleSeen) { _battleSeen=true; _battleEntered=time; _phase=FourRun::Battle; }
     PHOrbSnapshot s{}; NSString *reason=nil;
     if (![_battle readFourBattle:&s frame:frame reason:&reason] || !s.valid || !s.present) {
-        if (_battleBound || time-_changed>30) [self stop:reason ?: @"4P 戰鬥來源無法確認，已停止"];
+        if (_battleBound || time-_battleEntered>30) [self stop:reason ?: @"4P 戰鬥來源無法確認，已停止"];
         return;
     }
     if (!_draftBound || PHFourSelected(_draft)!=4 || s.identity.header!=frame.header ||
@@ -166,7 +185,7 @@ bool SameDraft(const PHFourState &a,const PHFourState &b) {
         [self stop:@"4P 本盤已由其他操作開始，已停止"]; return;
     }
     if (!PHOrbCanPreview(&s) || s.moves || s.dragged || s.multiplayer.resolvePending) {
-        if (time-_changed>45) [self stop:@"4P 等待本機操作窗口逾時，已停止"];
+        if (time-(_battleBound ? _changed : _battleEntered)>45) [self stop:@"4P 等待本機操作窗口逾時，已停止"];
         return;
     }
     if ([_battle stageBusy] || ![_battle fourRosterMatches:&_draft battle:&s]) {
@@ -230,6 +249,8 @@ bool SameDraft(const PHFourState &a,const PHFourState &b) {
         [self stop:@"4P 入場過場交接來源已改變，已停止"]; return;
     }
     if (s.page==PHFourBattle) {
+        if (_awaiting && _action==PHFourStart && _draftBound && PHFourSelected(_draft)==4)
+            [self receipt:@"start-transition" time:time];
         if (_awaiting) { [self stop:@"4P 選人尚未確認便已進場，已停止"]; return; }
         [self play:frame time:time]; return;
     }
@@ -243,7 +264,18 @@ bool SameDraft(const PHFourState &a,const PHFourState &b) {
             [self receipt:@"confirm" time:time]; _phase=FourRun::Queue;
         } else if (_action==PHFourPick && (s.page==PHFourDraft || s.page==PHFourWaiting) && PHFourPickReceipt(_sent,s,_pick)) {
             [self receipt:@"pick" time:time]; _draft=s;
+        } else if (_action==PHFourRefresh && PHFourRefreshReceipt(_sent,s)) {
+            [self receipt:@"refresh" time:time]; _draft=s;
+        } else if (_action==PHFourStart && s.page==PHFourWaiting && SameDraft(_sent,s) && (s.hostFlags&4u)) {
+            [self receipt:@"start" time:time];
+        } else if (_action==PHFourStart && s.page==PHFourTransition) {
+            // The exact roster and local battle origin are checked on entry.
+            if (time-_sentAt>30) [self stop:@"4P host 開始後的進場回報逾時，已停止"];
+            return;
         } else {
+            if (_action==PHFourRefresh && !PHFourRefreshTransition(_sent,s)) {
+                [self stop:@"4P 換批期間的 HOLD、批次或場次來源已改變，已停止"]; return;
+            }
             const double limit=PHFourNetworkWait(_action,_sent,s) ? 120 : 8;
             if (time-_sentAt>limit || (s.stable && s.page==PHFourOther)) [self stop:@"4P 原生操作沒有確認回報，已停止且不重送"];
             return;
@@ -262,7 +294,7 @@ bool SameDraft(const PHFourState &a,const PHFourState &b) {
         if (s.interactive) [self send:PHFourConfirm index:0 state:&s time:time];
     } else if ((_phase==FourRun::Queue || _phase==FourRun::Draft) && (s.page==PHFourDraft || s.page==PHFourWaiting)) {
         if (!_draftBound) {
-            if (s.page!=PHFourDraft || PHFourSelected(s) || !PHFourDraftFromQueue(_queue,s)) {
+            if (s.page!=PHFourDraft || s.offerIndex || PHFourSelected(s) || !PHFourDraftFromQueue(_queue,s)) {
                 [self stop:@"4P 初次選人來源已改變或逾時，已停止"]; return;
             }
             _draft=s; _draftBound=true; _changed=time;
@@ -271,11 +303,19 @@ bool SameDraft(const PHFourState &a,const PHFourState &b) {
         if (PHFourSelected(s)==4) {
             _message=@"4P：四名隊員已確認，等待遊戲倒數進場";
             if (time-_changed>90) [self stop:@"4P 等待開戰逾時，已停止"];
+            else if (s.canStart && !_startAttempted) [self send:PHFourStart index:0 state:&s time:time];
         } else if (s.interactive) {
             const int pick=PHFourChoose(s);
-            if (pick<0) { [self stop:@"4P 剩餘候選隊員無法確認，已停止"]; return; }
-            _selection=s.preference.known ? @"固定隊長的屬性／覺醒來源優先，再比較隊員消法偏好" :
-                @"隊長選人偏好未完整解析，本次以隊伍屬性覆蓋選人";
+            if (pick==-2 && s.canRefresh) {
+                _selection=[NSString stringWithFormat:@"第 %u／3 批：保留 %u 名 HOLD，換下一批比較隊長相容覺醒",s.offerIndex+1,PHFourSelected(s)];
+                if (_decisions.count<16) [_decisions addObject:@{@"offer":@(s.offerIndex+1),@"action":@"refresh",@"candidates":CandidateSnapshot(s)}];
+                [self send:PHFourRefresh index:0 state:&s time:time]; return;
+            }
+            if (pick<0) { [self stop:@"4P 剩餘候選或原生換批按鈕無法確認，已停止"]; return; }
+            _selection=[NSString stringWithFormat:@"第 %u／3 批：隊長 Combo ≥ %u、屬性／形狀及覺醒相容優先；技能只比較手動使用價值%@",
+                s.offerIndex+1,s.preference.combo,s.preference.known ? @"" : @"（部分隊長條件未解析）"];
+            if (_decisions.count<16) [_decisions addObject:@{@"offer":@(s.offerIndex+1),@"action":@"pick",@"card":@(s.candidates[pick].id),
+                @"leaderKnown":@(s.preference.known),@"combo":@(s.preference.combo),@"candidates":CandidateSnapshot(s)}];
             [self send:PHFourPick index:NSUInteger(pick) state:&s time:time];
         } else if (s.timerActive && s.durationLowerBound-s.elapsed<=1) {
             [self stop:@"4P 選人剩餘時間不足，已停止；後續由遊戲處理"];
@@ -291,10 +331,12 @@ bool SameDraft(const PHFourState &a,const PHFourState &b) {
     for (uint32_t id:_draft.selected) if (id) [selected addObject:@(id)];
     NSDictionary *attempt=_attempted ? @{@"action":ActionName(_action),@"button":@(PHFourButtonID(_action,_sent)),
         @"card":@(_pick),@"accepted":@(_accepted),@"source":PageSnapshot(_sent)} : @{};
-    return @{@"schema":@3,@"active":@(_active),@"phase":RunName(_phase),@"message":_message ?: @"",
+    return @{@"schema":@4,@"active":@(_active),@"phase":RunName(_phase),@"message":_message ?: @"",
         @"selectionReason":_selection ?: @"",@"selected":selected,@"leader":@(_draft.leader),
         @"dungeon":@(_draft.dungeon),@"floor":@(_draft.floor),@"draftSourceKnown":@(_draft.draftSourceKnown),
         @"boards":@(_boards),@"releaseConfirmed":@(_confirmedRelease),
+        @"draftDecisions":[_decisions copy] ?: @[],@"hostStartAttempted":@(_startAttempted),
+        @"battleEntrySeen":@(_battleSeen),@"battleEntrySeconds":@(_battleSeen ? _battleEntered-_started : 0),
         @"sawResolve":@(_sawResolve),@"inputStaged":@(self.inputStaged),@"awaitingReceipt":@(_awaiting),
         @"receipts":[_receipts copy] ?: @[],@"nativeHistory":[_nativeHistory copy] ?: @[],@"rematch":@NO,
         @"nativeReadOK":@(_readOK),@"nativePage":PageSnapshot(_page),@"lastAttempt":attempt};

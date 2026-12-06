@@ -1,0 +1,284 @@
+{
+  "schema": 1,
+  "date": "2026-12-06",
+  "status": "source-only-unbuilt-tests-not-run",
+  "baseline": "0.5.85-orbs",
+  "baselineHead": "285bac3d5762d678f28471f65135639141d531fe",
+  "authorization": "Use the three native member offers, retain compatible HOLD members, refresh at most twice, and press native Start as the ready host, within the already explicitly started single 4P match. No automatic battle skills or rematch.",
+  "target": "jp.gungho.pad-ios-23.6.1-107553",
+  "executableSHA256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
+  "report": {
+    "attachment": "e534ed93-d664-4654-86ad-20cfa5d2bc6e",
+    "sha256": "69f3bb735172a1fca3022812721077f4ae23590cb5fa36870d2d1c80ba146110",
+    "bytes": 151267,
+    "observed": {
+      "boards": 0,
+      "leader": 9012829,
+      "selected": [
+        10003747,
+        10004413,
+        10012781,
+        10002395
+      ],
+      "dungeon": 8030,
+      "floor": 1,
+      "phase": "stopped",
+      "message": "4P 等待本機操作窗口逾時，已停止"
+    },
+    "pickReceipts": [
+      {
+        "action": "pick",
+        "card": 10003747,
+        "fromMenu": 261,
+        "fromVariant": 23,
+        "seconds": 23.50382666673977,
+        "toMenu": 261,
+        "toVariant": 23
+      },
+      {
+        "action": "pick",
+        "card": 10004413,
+        "fromMenu": 261,
+        "fromVariant": 23,
+        "seconds": 23.570515375002287,
+        "toMenu": 261,
+        "toVariant": 23
+      },
+      {
+        "action": "pick",
+        "card": 10012781,
+        "fromMenu": 261,
+        "fromVariant": 23,
+        "seconds": 23.637904791743495,
+        "toMenu": 261,
+        "toVariant": 23
+      },
+      {
+        "action": "pick",
+        "card": 10002395,
+        "fromMenu": 261,
+        "fromVariant": 23,
+        "seconds": 23.704776916769333,
+        "toMenu": 261,
+        "toVariant": 23
+      }
+    ],
+    "draftFirstSeenSeconds": 23.43812025000807,
+    "battleFirstSeenSeconds": 66.69316220842302,
+    "seat": 0,
+    "menu": 261,
+    "hostFlags": 4107,
+    "noRefreshOrStart": true,
+    "fullCandidateMetadataInLog": false,
+    "laterManualSearch": {
+      "generation": 40,
+      "fourPlayerAutoBoard": false,
+      "firstWaveCombos": 7,
+      "existingOrbResolvedCombos": 8,
+      "comboFirstWaveRequired": true,
+      "requiredCombo": 8,
+      "status": "goals-unmet",
+      "finding": "Preview used resolved Combo while the goal used first wave. Show first-wave count whenever first-wave Combo is required; keep solver and acceptance unchanged."
+    },
+    "rawLogCommitted": false
+  },
+  "native": {
+    "tool": "IDA MCP read-only pseudocode and original entry bytes",
+    "guardManifest": "../targets/four-23.6.1.json",
+    "guardCount": 69,
+    "newGuards": [
+      {
+        "rva": "0x35110c",
+        "length_bytes": 64,
+        "bytes_hex": "28bf00f00841229109b189522900a072096969b82a0900110bc000b06b4100910c1891526b696cb82c8689522c00a0720c696c389f010072ec0080528c159f1a",
+        "sha256": "40ba4ca4ed4ea9b85dc0137c19092ff4cc88c4759e5f5ffc674cd6321269564e"
+      },
+      {
+        "rva": "0x351188",
+        "length_bytes": 64,
+        "bytes_hex": "ffc301d1fc6f01a9fa6702a9f85f03a9f65704a9f44f05a9fd7b06a9fd830191e00700f9080080d2180080520ac000b04a41009109189152496969b82ebf00f0",
+        "sha256": "0c10109675b1621744d9708e7971aba44d22988475fddf7c300f2c83eed44a56"
+      },
+      {
+        "rva": "0x3514bc",
+        "length_bytes": 64,
+        "bytes_hex": "ffc301d1fc6f01a9fa6702a9f85f03a9f65704a9f44f05a9fd7b06a9fd830191f90302aaf30301aaf40300aafa61f49728bf00f008412291098689522900a072",
+        "sha256": "7887f80e1a2ebabf30bd8ea3a1e4129f455a76ddc6c7cb8fe21c68ae5fb7f0ea"
+      },
+      {
+        "rva": "0x353ba0",
+        "length_bytes": 64,
+        "bytes_hex": "0900805228bf00b0084122910a7100918b0080520c9884524d0140b9bf0100712905891a4a010c8b6b0500f161ffff543f0900716200005400008052c0035fd6",
+        "sha256": "a4f9c2c4a501dedc79791bb16f8b423883ba0e8ccfbd02dc975d662d517249d3"
+      },
+      {
+        "rva": "0x61cd14",
+        "length_bytes": 64,
+        "bytes_hex": "f44fbea9fd7b01a9fd430091f30306aaf40300aa887c440b4204884ba87c450b6304884b060080d218f0ff971f080071800100541f04007101010054e003271e",
+        "sha256": "b26214d69ada36cfd71516089a939951397132d191f8f840c1e0bbc87f693ab0"
+      },
+      {
+        "rva": "0x56e6f8",
+        "length_bytes": 64,
+        "bytes_hex": "f44fbea9fd7b01a9fd43009108af009008713e9113a5407920978052f3e005946002004bfd7b41a9f44fc2a8c0035fd6f44fbea9fd7b01a9fd430091f30301aa",
+        "sha256": "0c0ce3afb2258afd2f7944fd1ec78bb7d05b9b9a5d8db836059ea6a185e4529e"
+      },
+      {
+        "rva": "0x6e6ae0",
+        "length_bytes": 64,
+        "bytes_hex": "882d01b0088547f91f184071cb000054081940f90851208b087d41d108d93fd104000014080940f908d1208b0829009100014079c0035fd6882d01b0088547f9",
+        "sha256": "6ad3afd5eac4e25352ff76d209fbac192220a7ff44d00c4aa17bd4190deaa92c"
+      },
+      {
+        "rva": "0x3506ac",
+        "length_bytes": 64,
+        "bytes_hex": "f657bda9f44f01a9fd7b02a9fd830091081040f909c387522900a072086969f8c80000b420008052fd7b42a9f44f41a9f657c3a8c0035fd6f50302aaf40301aa",
+        "sha256": "8e673740a5454a14c8fa99853fb5ca9841bdaffdde02767a93430d85f467e4d9"
+      },
+      {
+        "rva": "0x352a5c",
+        "length_bytes": 64,
+        "bytes_hex": "f44fbea9fd7b01a9fd430091f30301aa4083009000201d91a6f9ff976001003408c000900841009109189152086969b81f4500710419577ac1000054a87a9652",
+        "sha256": "8920bd2e1401e2c7b74ce03e33d091fe85c98fdd171804d3b7f9dd1021892c8c"
+      },
+      {
+        "rva": "0x35391c",
+        "length_bytes": 64,
+        "bytes_hex": "ffc301d1fc6f01a9fa6702a9f85f03a9f65704a9f44f05a9fd7b06a9fd830191e00700f9170080d235bf00b0b5422291a852409118913b91367c4093b90e168b",
+        "sha256": "ad703beae1328f638ef8d790ec62b8fabb7d4d848ac915e0c8d6dbe182930294"
+      }
+    ],
+    "functions": [
+      {
+        "address": "0x10035110c",
+        "meaning": "For Auto Match variant23, round0, remaining refreshes = 2 - shared+0x14d88."
+      },
+      {
+        "address": "0x1003507d8",
+        "meaning": "Action9720 at native layout center requests step1 while slots remain. Step1 finalizes HOLD supply state, calls351188, resets draft timer, then step2 waits for slide2 before step0."
+      },
+      {
+        "address": "0x100351188",
+        "meaning": "Replace five offered candidates, preserve active selected slots shared+85064, clear unheld recovery bank85128, increment offer counter; candidate row state remains1."
+      },
+      {
+        "address": "0x100357b00",
+        "meaning": "Card positions depend on slide13ba924/928 and layout. Row state1 is not a missing state0 transition; wait for slide2 and draftStep0."
+      },
+      {
+        "address": "0x1003514bc",
+        "meaning": "Phase9 Start action9708: viewport center, display3 y=height-188; otherwise sprite1209 height + (layout2?804:923). Uses custom hitbox618d9c via61cd14, not cWP button list."
+      },
+      {
+        "address": "0x100353ba0",
+        "meaning": "At least two participants at shared+9408*seat+28 and each present participant has four nonzero selected IDs."
+      },
+      {
+        "address": "0x10034a100",
+        "meaning": "Phase9 start result takes effect only for hostFlags bit2 and local status24 without0x2000; native sets hostFlags bit4. Automation never calls network functions."
+      },
+      {
+        "address": "0x100352688",
+        "meaning": "Separate native v4mp20 and v4as10 clocks; every input retains strictly greater than1 second conservative margin."
+      },
+      {
+        "address": "0x1003506ac",
+        "meaning": "Displayed fixed leader at save+0x5cc200; compare with floor4vslc before scoring its catalog+92 leader skill."
+      }
+    ],
+    "decompilationSHA256": {
+      "0x10002ab68.c": "96a12c2264f8f8b1dc92fb8fa207b59b78fbdaafe7fa73c14ffa537129a14c31",
+      "0x100347f78.c": "aad204bf60c5dcf5029d9c01d4b145a485e26f3a2a9fdb6703e851f855f1cf6b",
+      "0x10034a100.c": "fdc931654c4d9506d0a19e2831185acfd410bf066932bd98472ba0cc21419ea0",
+      "0x10034c914.c": "ebcc5bbf1f512b337a8f1bc0ca853b951f563f3c30767d498fce2f6c1d61bd04",
+      "0x10034ccf4.c": "93007dd5af57e666b6aa8e6756f351e7686142a543c81b88b9974aa63da345f1",
+      "0x10034d37c.c": "4669f2b5619749036b58bddc085c5a34b0a55b94319a2a4f665fa45b2b562497",
+      "0x1003502e0.c": "e93cdc4d1bfc1fb005fec26e706cbfc998dce9840329be94c71fd9e029cea26f",
+      "0x1003506ac.c": "6f37cdb0e4f8a84e0fb5b46298c9ecff8245cca4639c3e62fbfaca11fb080e0c",
+      "0x1003507d8.c": "8b10f751ac1b50e7525a65896858da72a73864555229b16320dc342152bbb43e",
+      "0x10035110c.c": "fbe65f4abe8e9d7b63a2d2826a59a937f78336677b7166b8ae1339bcaf76a887",
+      "0x100351188.c": "1c1fc247b6412bc3918d242e22c5e2e71e98e48257676a3394950803dd631b39",
+      "0x1003514bc.c": "cb572ff718f1118987ba331e2f247803d3758e2114a435fb80f8d0f48a2cb8c0",
+      "0x100352424.c": "86a27ac37fff7b598d85e5c47f54956417ecb55f4650d8d96f0c6fa551f40d92",
+      "0x100352520.c": "51cca44202b51c67eb24d1f1032c3f7e156430de398e2f64059b3380b71c7d13",
+      "0x100352610.c": "f22006de290e2e17b4ea6dc3c9c8743f69b7194b058f32dd150d1f8fb2b208c0",
+      "0x100352688.c": "caa500bfdebf518c4b6dd753c81e6e17f6c4206de62411501999af46e7e4253c",
+      "0x100352a5c.c": "147382223aec3b7b53935ff049e1cf5fce023efae7a0ecfbd75ed0e61bae3686",
+      "0x100352adc.c": "fa63e95463523ae35f15e5e2936674a82ccab9236567038eb93b74740eeccb76",
+      "0x100352b8c.c": "344de9241d672631a764c566437a95a576d285aef4d4bc5a6055c813461b23b9",
+      "0x10035391c.c": "7dc4bf0dc6be7586d3d5117ab22c648fc88d18e06d272b5a7544dd02ca2536ca",
+      "0x100353ba0.c": "309264e3356fed82348f3db6d2d3f5ec7e5519ec5e74829e403cf3a44ff86652",
+      "0x100353c2c.c": "b1cd9dbec0f4def6ae85705ed91ec01cf8c4cbcabdd7c23b34a3cbd8c1f52a05",
+      "0x100357b00.c": "185f2a8af01a83452188b1f3e40ebad5ce2c0b9cba690a9aa46ea6fa2a01529a",
+      "0x10056e6f8.c": "049ffd7870dd15aa53aaec1fb200bb0461547c28d27d7dd2db815cbcf62a428f",
+      "0x10061cd14.c": "c29bfc95375033df3eb55a4f7dacd165347ed0a52b5b4c382fe2a045092a89a6",
+      "0x1006e6ae0.c": "afe22a9272f3ff436f0585aaaffc5eee86eff7b64f9bea061fc28dbb17fb4665",
+      "0x1006e6b18.c": "0dcbdbdaecba7a5272dcfbbf0f31b3efb2570a1c2515d4d326e3941d3d1f0960"
+    },
+    "codePatched": false,
+    "nativeActionsInvoked": false
+  },
+  "scoring": {
+    "leader": {
+      "catalogID": 9012829,
+      "skill": 46303,
+      "type": 169,
+      "params": [
+        8,
+        2000,
+        25
+      ]
+    },
+    "strategy": "Keep at most2 then3 compatible members, leave room through two refreshes, fill4 on third offer from bounded composition enumeration. Prior HOLDs use independent catalog records.",
+    "priorities": [
+      "leader color and awakening provider coverage",
+      "Combo and color-matched shape awakenings",
+      "supported manual skill compatibility and cooldown",
+      "small general attribute coverage tiebreak"
+    ],
+    "partialLeaders": "Keep decoded children; report unsupported parts. Full battle conditions remain independently required.",
+    "activeSkillSemanticsReference": "Existing native52-byte skill layout; source-only local PADDashFormation parser and stored variant catalog. No current online fetch.",
+    "referenceHashes": {
+      "build/research/leader-skills/script-skill-parser.js": "c922adfdb9909a9999c5946bbfb94568ef5d570e75123e27c15011d32b953c4e",
+      "build/coral-variants-20261117/upstream/ja-card.json": "bc2d9234d95c2051634e2d96484ad8a758ea7a30174313ee4311bdd0ab222d2f",
+      "build/coral-variants-20261117/upstream/ja-skill.json": "ee633a8a3d16d978d9793e1a52d425efe8850f30ea60cac5e7319b26d5cd8b82",
+      "ios/data/fixed-leader-skills.json": "495e1411c387662a731cef5ae1a8b2eef6d27436dd8a2fafa6e543a1cd178419"
+    },
+    "automaticSkillUse": false,
+    "optimalDamageClaim": false,
+    "unseenOfferPrediction": false
+  },
+  "fixes": [
+    "Use both native refresh opportunities instead of filling all slots on the first offer",
+    "Retain HOLD across changed candidate sets with exact receipt and source checks",
+    "Separate move-time19/53 from skill-boost21/56, retain length color masks and avoid six-link implying link12",
+    "Ready host Start exactly once, clients wait",
+    "Start first-board30/45-second deadline once at actual battle entry, not the last selected member",
+    "Bind skill metadata signatures, selected-card metadata, input and custom control tracking on both down/up",
+    "Diagnostic schema4 with per-offer candidate fit, refresh/start receipts and battle-entry time",
+    "Show first-wave Combo in the preview when the goal requires first wave, avoiding the recorded 7/8 versus predicted8 scope ambiguity"
+  ],
+  "authoredTests": [
+    "ios/tests/four_session_tests.mm",
+    "ios/tests/four_native_tests.mm"
+  ],
+  "verification": {
+    "sourceReviewed": true,
+    "staticCheckReceipt": "build/review-four-draft-20261206/static-review.json",
+    "nativeGuardReceipt": "build/review-four-draft-20261206/native-guard-review.json",
+    "suitesExecuted": false,
+    "solverExecuted": false,
+    "objcSDKChecked": false,
+    "compiled": false,
+    "ciDispatched": false,
+    "packaged": false,
+    "deviceVerified": false
+  },
+  "pending": [
+    "Objective-C++ SDK syntax/linking, native/session/full non-UI suites, ASan/UBSan and iPhoneOS arm64/signature after explicit build request",
+    "Device first/second refresh HOLD persistence and animation on each screen layout",
+    "Device host/client readiness, native Start receipt, countdown and first-board transition",
+    "Complete one local match, resolve/release/next-board/results and no-rematch",
+    "No new panel layout; ui_tests=none is appropriate, native game controls still need device coverage"
+  ]
+}
