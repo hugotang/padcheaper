@@ -1,6 +1,17 @@
 // Separate offline-only model. Reuse exact shape evaluation and ordinary
 // hint functions without changing PHOrbSolve/PHOrbRoute execution semantics.
 namespace {
+PHOrbMasterTiming TimedMasterTiming(PHOrbMasterTiming timing, bool releaseWait) {
+    // This offline model reserves full cycles, including a conditional release
+    // color. It cannot borrow the online multi-take safe-window bound.
+    timing.multiWaitFrames=timing.singleWaitFrames;
+    if (releaseWait) {
+        const unsigned frames=unsigned(timing.releaseFrames)+timing.singleWaitFrames;
+        if (!timing.singleWaitFrames || frames>UINT16_MAX) timing.known=false;
+        else timing.releaseFrames=uint16_t(frames);
+    }
+    return timing;
+}
 bool TimedFishingBoardValid(const PHOrbBoard &board, int fish) {
     if (!PHOrbBoardValid(&board) || fish < 0 || unsigned(fish) >= unsigned(board.width) * board.height ||
         board.spinnerMask != (Bits(1) << fish) || (board.spinnerColors & ~63u) ||
@@ -161,6 +172,9 @@ void MergeTimedFishingEvaluation(PHOrbEvaluation &worst, const PHOrbEvaluation &
     worst.healingProgress=std::min(worst.healingProgress,value.healingProgress);
     worst.attackShapeValue=std::min(worst.attackShapeValue,value.attackShapeValue);
     worst.attackBaseline=std::min(worst.attackBaseline,value.attackBaseline);
+    worst.attackUntimedBaseline=std::min(worst.attackUntimedBaseline,value.attackUntimedBaseline);
+    worst.masterAttackBaseline=std::min(worst.masterAttackBaseline,value.masterAttackBaseline);
+    worst.masterColors=std::min(worst.masterColors,value.masterColors);
     worst.poisonErased = std::max(worst.poisonErased,value.poisonErased);
     worst.mortalPoisonErased = std::max(worst.mortalPoisonErased,value.mortalPoisonErased);
     worst.unmatchedBombs = std::max(worst.unmatchedBombs,value.unmatchedBombs);
@@ -188,7 +202,7 @@ void SelectTimedFishingBeam(std::vector<TimedFishingNode> &next, std::vector<Tim
     unsigned limit, unsigned fish, const PHOrbSolveOptions &options) {
     const size_t keep = std::min(size_t(limit), next.size());
     std::stable_sort(next.begin(), next.end(), [&](const auto &a, const auto &b) {
-        return Better(a.drag, b.drag, false, options.allowPoisonWithHeartFour, {},false,options.fixedBoard);
+        return Better(a.drag, b.drag, false, options.allowPoisonWithHeartFour, {},false,options.fixedBoard,options.attack.masterTiming);
     });
     if (keep < 4 || keep == next.size()) { next.resize(keep); beam.swap(next); return; }
     beam.clear(); const size_t elite = keep / 2;
@@ -284,7 +298,10 @@ bool PHOrbEvaluateTimedFishing(const PHOrbBoard &board, const PHOrbTimedFishingR
             context.spinnerStates[context.variants++][route.fishCell] = uint8_t(color);
         Cells cells{}; std::copy(replay.types,replay.types + board.width * board.height,cells.begin());
         cells[route.fishCell] = context.spinnerStates[0][route.fishCell];
-        result = Evaluate(cells,context).result; return true;
+        result = Evaluate(cells,context).result;
+        PHOrbApplyMasterRoute(result,TimedMasterTiming(options.attack.masterTiming,route.releaseColors!=board.spinnerColors),
+            route.count-1,route.exchangeCount,true);
+        return true;
     } catch (...) { return false; }
 }
 
@@ -305,8 +322,10 @@ PHOrbTimedFishingReservation PHOrbReserveTimedFishing(const PHOrbBoard &board,
         uint32_t(releaseWait), uint32_t(settle), uint32_t(required)};
 }
 
-PHOrbSolveStatus PHOrbSolveTimedFishing(const PHOrbBoard &board, const PHOrbSolveOptions &options,
+PHOrbSolveStatus PHOrbSolveTimedFishing(const PHOrbBoard &board, const PHOrbSolveOptions &sourceOptions,
     unsigned maxExchanges, const std::atomic_bool &cancel, PHOrbTimedFishingRoute &route) noexcept {
+    auto options=sourceOptions;
+    options.attack.masterTiming=TimedMasterTiming(sourceOptions.attack.masterTiming,true);
     route = {};
     if (!TimedFishingBoardValid(board, options.fishCell) || !PHOrbGoalsValid(&options.goals) ||
         maxExchanges > PHOrbTimedFishingMaxExchanges || !TimedFishingActivitySupported(options.activity) || (!FixedBoardValid(board,options.fixedBoard) || options.fixedBoard.unmatchableRecoveryColors) ||
@@ -375,12 +394,13 @@ PHOrbSolveStatus PHOrbSolveTimedFishing(const PHOrbBoard &board, const PHOrbSolv
                         std::swap(child.drag.cells[current],child.drag.cells[target]);
                         if (!visited.insert(TimedFishingHash(child,size))) continue;
                         child.drag.score = TimedFishingScore(child.drag.cells,context,fish,plan.releaseColor);
+                        child.drag.masterTakes=child.entries; child.drag.masterMulti=true;
                         ++evaluated; depthReached = std::max(depthReached,depth + 1);
                         const bool complete = child.entries == plan.count && target != fish;
                         // An attractive layout before the prescribed exchanges
                         // is guidance only; it must not masquerade as Solved.
                         child.drag.score.result.goalsMet &= complete;
-                        if (complete && (!found || Better(child.drag,best.drag,false,options.allowPoisonWithHeartFour,{},true,options.fixedBoard))) {
+                        if (complete && (!found || Better(child.drag,best.drag,false,options.allowPoisonWithHeartFour,{},true,options.fixedBoard,options.attack.masterTiming))) {
                             best = child; bestPlan = plan; found = true;
                         }
                         next.push_back(std::move(child));
@@ -430,6 +450,8 @@ PHOrbSolveStatus PHOrbSolveTimedFishing(const PHOrbBoard &board, const PHOrbSolv
                 }
             }
         if (cancel.load(std::memory_order_relaxed)) { route = {}; return PHOrbSolveStatus::Cancelled; }
+        PHOrbApplyMasterRoute(route.evaluation,TimedMasterTiming(sourceOptions.attack.masterTiming,
+            route.releaseColors!=board.spinnerColors),route.count-1,route.exchangeCount,true);
         stamp();
         if (!route.evaluation.hazardsSafe) return PHOrbSolveStatus::Unsafe;
         return route.evaluation.goalsMet ? PHOrbSolveStatus::Solved : PHOrbSolveStatus::GoalsUnmet;

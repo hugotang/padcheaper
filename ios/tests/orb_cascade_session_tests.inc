@@ -29,13 +29,26 @@ static void CascadeSessionTests() {
         else Check(engine->releases == 1 && ![session.snapshot[@"completed"] unsignedIntegerValue],
             "mid-drag or final boundary revocation releases without a successful completion receipt");
     }
-    for (unsigned inactive = 0; inactive < 2; ++inactive) {
+    for (unsigned mode = 0; mode < 3; ++mode) {
         FakeOrbEngine *engine = [[FakeOrbEngine alloc] initWithWidth:7 height:6]; SetCascadeSessionBoard(engine);
-        if (inactive) engine->live.noSkyfall = {};
+        engine->live.noSkyfall = mode==2 ? PHOrbNoSkyfallState{0,0,true} : PHOrbNoSkyfallState{};
         PHOrbSession *session = [[PHOrbSession alloc] initWithEngine:engine];
-        [session configureSettings:CascadeSessionSettings(inactive != 0)]; Preview(session,engine);
-        Check(![session.snapshot[@"canExecute"] boolValue] && ![session.snapshot[@"cascadeShapesEffective"] boolValue],
-            "disabled or unknown no-skyfall state retains strict first-removal goals");
+        [session configureSettings:CascadeSessionSettings(mode != 0)]; Preview(session,engine);
+        Check([session.snapshot[@"canExecute"] boolValue]==bool(mode) &&
+            [session.snapshot[@"cascadeShapesEffective"] boolValue]==bool(mode),
+            "ordinary refill and unknown no-skyfall boards can predict existing-orb shapes only when opted in");
+        if (mode) {
+            NSDictionary *trace=session.snapshot[@"searchTrace"];
+            Check([trace[@"cascadeShapes"][@"refillPossible"] boolValue] &&
+                [trace[@"cascadeShapes"][@"scope"] isEqual:@"existing-orbs-prediction"] &&
+                ![trace[@"cascadeShapes"][@"randomDropsPredicted"] boolValue] &&
+                [trace[@"evaluation"][@"cascadeGoalHits"][0] isEqual:@1] &&
+                [session.snapshot[@"message"] containsString:@"新天降"],
+                "ordinary cascade prediction is labelled and never claims to predict new drops");
+            Execute(session);
+            Check(UntilPhase(session,engine,@"complete") && engine->releases==1,
+                "ordinary cascade route does not require a nonexistent no-skyfall lease");
+        }
     }
     FakeOrbEngine *engine = [[FakeOrbEngine alloc] initWithWidth:7 height:6]; SetCascadeSessionBoard(engine);
     PHOrbSession *session = [[PHOrbSession alloc] initWithEngine:engine];

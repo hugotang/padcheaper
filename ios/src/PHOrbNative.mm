@@ -48,6 +48,7 @@ bool CheckCode(uintptr_t header, NSString **reason) {
 }
 
 #include "PHOrbLeaders.inc"
+#include "PHOrbMasterNative.inc"
 
 bool ReadSpinner(PHOrbSnapshot &state, uintptr_t impl, uint32_t key1, uint32_t key2) {
     auto &count = state.spinnerRawCount, &period = state.spinnerRawPeriod, &colors = state.spinnerRawColors;
@@ -241,6 +242,7 @@ bool Read(PHOrbSnapshot &state, PHBattleFrame frame, NSString **reason,
     state.boardTransition = resize[0] != resize[1] || resize[0] >= 1;
     state.minErase = shape[4]; state.freeMovement = shape[5];
     state.board.width = shape[0]; state.board.height = shape[1];
+    ReadMasterClock(state); // Optional output evidence; failure never blocks ordinary input.
     if (!ReadMultiplayerFields(state)) {
         if (reason) *reason = @"多人本機席位、回合或連線資料未通過讀取校驗";
         return false;

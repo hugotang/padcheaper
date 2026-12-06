@@ -12,7 +12,21 @@ typedef struct {
     double four, ell, tee, cross, square;
     double combo7, combo10, combo14, combo15, link12;
     double rainbow[3], paired[3], column[5];
+    uint8_t masterRainbow; // Effective awakening 141 count on this holder.
 } PHOrbAttackMember;
+
+// Native operation frames. Planning time before grabbing is not charged.
+// All wait bounds are phase-independent; zero/unknown evidence earns no bonus.
+typedef struct {
+    uint16_t limitFrames, elapsedFrames, framesPerMove, releaseFrames;
+    uint16_t singleWaitFrames, multiWaitFrames, settleFrames;
+    bool known;
+} PHOrbMasterTiming;
+
+typedef struct {
+    uint16_t limitFrames, elapsedFrames;
+    bool known, finalized;
+} PHOrbMasterClock;
 
 typedef struct {
     double base, step;

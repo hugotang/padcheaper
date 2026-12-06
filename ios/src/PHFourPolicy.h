@@ -10,13 +10,20 @@ static inline bool PHFourSameFrame(PHBattleFrame a, PHBattleFrame b) {
 static inline unsigned PHFourSelected(const PHFourState &s) {
     unsigned n=0; for (uint32_t id:s.selected) n+=id!=0; return n;
 }
+static inline bool PHFourDraftMenu(uint32_t menu) { return menu==261 || menu==262; }
+static inline bool PHFourDraftRole(const PHFourState &s) {
+    // Both entries dispatch to the same draft handler. Its constructor sets
+    // flag 2 only for menu261; menu262 receives the native match-start event.
+    return PHFourDraftMenu(s.menu) && s.requestedMenu==s.menu &&
+        bool(s.hostFlags&2u)==(s.menu==261);
+}
 // Passive only: native host/queue identity is checked separately from the
 // shuffled floor and leader, which are not final during phases 0..6.
 static inline PHFourWait PHFourPassiveWait(const PHFourState &s) {
     if (!s.valid || !s.stable || !s.inputQuiet || !s.hostKnown || !s.eventSourceKnown ||
-        s.page!=PHFourMatching || s.scene || s.requestedScene || s.phase!=18 || s.menu!=261 || s.requestedMenu!=261 ||
+        s.page!=PHFourMatching || s.scene || s.requestedScene || s.phase!=18 || !PHFourDraftRole(s) ||
         s.variant!=23 || s.category!=11 || s.seat>=4 || s.roundIndex || PHFourSelected(s) ||
-        s.globalModal || s.globalOverlay>=0 || !(s.hostFlags&2u) ||
+        s.globalModal || s.globalOverlay>=0 ||
         (s.hostFlags&(0x20u|0x40u|0x100u|0x200u|0x400u)) || (s.implFlags&0x340u) ||
         (s.request!=-1 && s.request!=93) || s.draftPhase>6 || s.draftStep>5) return PHFourWaitNone;
     // 0x10034DA98 builds 24/25/26 for the three Auto Match layouts;
@@ -35,13 +42,14 @@ static inline bool PHFourIntroFromQueue(const PHFourState &queue,const PHFourSta
 static inline bool PHFourSameIntro(const PHFourState &a,const PHFourState &b) {
     return PHFourSameFrame(a.frame,b.frame) && a.input==b.input && a.impl==b.impl &&
         a.handler==b.handler && a.window==b.window && a.serial==b.serial && a.data==b.data && a.seat==b.seat &&
+        a.menu==b.menu && PHFourDraftRole(a) && PHFourDraftRole(b) &&
         a.variant==b.variant && a.dungeon==b.dungeon && a.eventSourceKnown && b.eventSourceKnown &&
         a.matchDungeon==b.matchDungeon && a.roundIndex==b.roundIndex &&
         // Native message 47 can replace the provisional seed/list at match
         // start (0x1003A0550 -> 0x10039ECB4). Freeze them once intro begins.
         (a.draftPhase<=1 || (a.matchSeed==b.matchSeed && a.floorList==b.floorList));
 }
-// JP 23.6.1: lobby 260/16 --9627--> overview 267/23 --> draft 261/23.
+// JP 23.6.1: lobby 260/16 --9627--> overview 267/23 --> draft 261 or262 /23.
 // 9625 enters Room Match (266/16). A lobby variant is not match authority.
 static inline bool PHFourRoute(const PHFourState &s) {
     if (s.variant==16)
@@ -50,8 +58,8 @@ static inline bool PHFourRoute(const PHFourState &s) {
     if (s.scene || s.requestedScene) return true; // Bound draft/battle checked by the session.
     if (s.category!=11) return false;
     return (s.menu==260 && s.requestedMenu==267 && s.phase==17) ||
-        (s.menu==267 && (s.requestedMenu==267 || s.requestedMenu==261)) ||
-        (s.menu==261 && s.requestedMenu==261);
+        (s.menu==267 && (s.requestedMenu==267 || (s.phase==17 && PHFourDraftMenu(s.requestedMenu)))) ||
+        (PHFourDraftMenu(s.menu) && s.requestedMenu==s.menu);
 }
 static inline uint16_t PHFourButtonID(PHFourAction action,const PHFourState &s) {
     if (!PHFourRoute(s) || s.scene || s.requestedScene || s.phase!=18 || s.menu!=s.requestedMenu) return 0;
@@ -67,7 +75,7 @@ static inline bool PHFourNetworkWait(PHFourAction action,const PHFourState &sent
     // Opening Auto Match is a direct menu transition, not Room Match's request86.
     if (action==PHFourConfirm)
         return s.dungeon==sent.dungeon && s.floor==sent.floor &&
-            (s.menu==267 || s.menu==261) && (s.requestedMenu==267 || s.requestedMenu==261) &&
+            (s.menu==267 || PHFourDraftMenu(s.menu)) && (s.requestedMenu==267 || PHFourDraftMenu(s.requestedMenu)) &&
             (s.phase==59 || s.phase==60 || s.phase==42 || s.phase==43 || s.phase==35 || s.phase==25 || s.phase==26 || s.phase==17);
     return false;
 }
@@ -92,6 +100,7 @@ static inline bool PHFourSamePage(const PHFourState &a,const PHFourState &b) {
 }
 static inline bool PHFourPickReceipt(const PHFourState &a,const PHFourState &b,uint32_t id) {
     if (!id || a.seat!=b.seat || a.data!=b.data || a.dungeon!=b.dungeon || a.floor!=b.floor ||
+        a.menu!=b.menu || !PHFourDraftRole(a) || !PHFourDraftRole(b) ||
         a.input!=b.input || a.variant!=b.variant || !a.draftSourceKnown || !b.draftSourceKnown ||
         a.roundIndex!=b.roundIndex || a.matchSeed!=b.matchSeed || a.floorList!=b.floorList ||
         a.matchDungeon!=b.matchDungeon || (b.page==PHFourDraft && !PHFourSameCandidates(a,b)) ||
@@ -108,7 +117,7 @@ static inline bool PHFourDraftFromQueue(const PHFourState &queue,const PHFourSta
     // The reader independently confirms list[round] == floor and its dungeon.
     return PHFourSameFrame(queue.frame,draft.frame) && queue.input==draft.input &&
         queue.impl==draft.impl && queue.variant==23 && draft.variant==23 &&
-        queue.menu==267 && queue.requestedMenu==267 && draft.menu==261 && draft.requestedMenu==261 &&
+        queue.menu==267 && queue.requestedMenu==267 && PHFourDraftRole(draft) &&
         queue.category==11 && draft.category==11 && queue.floor==1 &&
         queue.dungeon==draft.dungeon && draft.matchDungeon==draft.dungeon &&
         draft.draftSourceKnown && draft.floorList && draft.roundIndex==0;

@@ -8,6 +8,21 @@ static void TeamTurnPlanningTests(void) {
     e->healing=(PHOrbHealingState){1000,1500,91,true};
     NSDictionary *base=RecoveryBase(@[Goal(@"four",1,1,0),Goal(@"column",2,1,0),Goal(@"square",4,1,0)]);
     NSDictionary *p=PHOrbPlanForTeamTurn(base,&s,NO);
+    for (NSString *tier in @[@"recipe",@"leader-attack",@"shield",@"unshielded-attack"]) {
+        PHOrbSnapshot manual=s; manual.automation.hp=manual.automation.maximumHP;
+        PHOrbAssistRecoveryState *proof=&manual.assistRecovery;
+        proof->leaderAttackFloorKnown=proof->leaderShieldKnown=proof->leaderAttackGoalsKnown=true;
+        proof->leaderGoals.count=1; proof->leaderGoals.items[0]=(PHOrbGoal){PHOrbGoalMatch,1,1,3};
+        proof->leaderShieldGoals=proof->leaderAttackGoals=proof->leaderGoals;
+        manual.enemyTurn.known=true; manual.enemyTurn.enemies=1; manual.enemyTurn.damageUpper=1;
+        NSArray *squares=@[Goal(@"square",2,2,0),Goal(@"square",1,1,0)];
+        NSMutableDictionary *request=[RecoveryBase(squares) mutableCopy];
+        request[@"teamTurnTier"]=tier; request[@"teamTurnPreserveRequiredGoals"]=@YES;
+        NSDictionary *retained=PHOrbPlanForTeamTurn(request,&manual,NO);
+        Check([retained[@"available"] boolValue] && [retained[@"teamTurnOriginalGoals"] isEqual:squares] &&
+            [retained[@"goals"] containsObject:squares[0]] && [retained[@"goals"] containsObject:squares[1]],
+            "every smart manual tier retains two water squares and one fire square alongside native leader goals");
+    }
     PHOrbSnapshot waiting=s;
     waiting.identity.entryMode=1; waiting.automation.statusKnown=true;
     waiting.assistRecovery.leaderShieldKnown=true;

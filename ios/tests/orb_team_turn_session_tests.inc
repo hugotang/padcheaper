@@ -144,6 +144,9 @@ static void EnemyTurnDecisionSessionTests() {
         if (example==11) { s.automation.hp=600; s.enemyTurn.oneHeartHealLower=0; }
         if (example==6) s.enemyTurn.pendingDamage=1;
         NSMutableDictionary *settings=[AssistSettings(NO,@[@{@"kind":@"t",@"colors":@8,@"count":@1,@"length":@0}]) mutableCopy];
+        // Native leader evidence already requires T for offense. Keep the
+        // smart fixture free of explicit T so its shield choice is permitted.
+        if (smartOnce) settings[@"goals"]=@[];
         if (example==7) settings[@"recovery"]=@{@"hpAtMost":@70,@"groups":@1,@"shape":@"four"};
         auto session=smartOnce ? TeamOnceSession(e,settings) : AssistSession(e,settings);
         if (example==5 || example==8) {
@@ -177,6 +180,34 @@ static void EnemyTurnDecisionSessionTests() {
         if (smartOnce) Check(!e->skillAttempts && ![session.snapshot[@"automatic"] boolValue] &&
             [session.snapshot[@"searchTrace"][@"onceSmartPlanning"] boolValue],"smart one-shot uses the same enemy-bound decision without starting Auto or skills");
         [session queueStop:@"enemy-turn fixture complete"];
+    }
+}
+static void SmartManualGoalFallbackTests() {
+    for (unsigned goal=0;goal<3;++goal) {
+        auto e=[FixedTestEngine new]; CommonTeamBoard(e,false);
+        e->live.automation.hp=e->live.automation.maximumHP;
+        auto &leader=e->live.assistRecovery;
+        leader.leaderShieldKnown=leader.leaderAttackFloorKnown=true;
+        leader.leaderShieldGoals=leader.leaderGoals;
+        e->live.enemyCombo.bonus.valid=true;
+        NSArray *required=goal==0 ? @[@{@"kind":@"square",@"colors":@2,@"count":@2,@"length":@0},
+            @{@"kind":@"square",@"colors":@1,@"count":@1,@"length":@0}] : goal==1 ?
+            @[@{@"kind":@"t",@"colors":@2,@"count":@1,@"length":@0}] : @[];
+        NSMutableDictionary *settings=[AssistSettings(NO,required) mutableCopy];
+        if (goal==2) settings[@"minimumTotalCombo"]=@20;
+        auto session=TeamOnceSession(e,settings);
+        Check(UntilPhase(session,e,@"stopped") && !e->stages && !e->releases &&
+            [session.snapshot[@"completed"] unsignedIntValue]==0,
+            "failed manual square, T or total-Combo never becomes a successful leader-only gesture");
+        NSDictionary *plan=session.snapshot[@"goalPlan"];
+        Check([session.snapshot[@"goals"] isEqual:required] && [plan[@"teamTurnOriginalGoals"] isEqual:required] &&
+            [plan[@"teamTurnPreserveRequiredGoals"] boolValue],
+            "smart retries preserve the saved goals and expose their required scope");
+        for (NSDictionary *item in required) Check([plan[@"goals"] containsObject:item],
+            "all explicit mandatory shapes survive the final fallback tier");
+        if (goal==2) Check([session.snapshot[@"searchTrace"][@"totalCombo"][@"target"] unsignedIntValue]==20,
+            "failed smart fallback diagnostics retain the manual total-Combo target");
+        [session queueStop:@"manual required-goal fixture complete"];
     }
 }
 static void OtherTemplateShieldSessionTests() {

@@ -1,5 +1,7 @@
 # 編譯及載入 PADCheaper
 
+**0.5.85-orbs 編譯測試中**：實際有效達人多色、一般盤內堆疊、智慧單次保留必要目標及 4P 選人過場修正；[本版說明](docs/release-0.5.85.md)。
+
 來源版本與功能描述以 [release.json](release.json) 為準；各版變更、驗證與交付紀錄見 [CHANGELOG](CHANGELOG.md)，待驗證的改動見 [開發紀錄](docs/development.md)。
 
 目前交付的 **0.5.84-orbs** 新增預設關閉的盤內疊珠形狀策略設定，並修正 4P loading／隨機隊長動畫誤停。完整非 UI／原生／Session／solver、ASan／UBSan、iPhoneOS arm64／簽章、瀏覽器與四輪 GUI 通過。原三方塊盤仍未解出，真機消除及完整一場待驗。[CI #258](https://github.com/hugotang/padcheaper/actions/runs/47536206738) · [版本說明](docs/release-0.5.84.md) · [驗證收據](research/verification-0.5.84.json)

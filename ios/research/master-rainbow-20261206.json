@@ -1,0 +1,363 @@
+{
+  "schema": 1,
+  "date": "2026-12-06",
+  "status": "source-complete-unbuilt",
+  "target": "jp.gungho.pad-ios-23.6.1-107553",
+  "executableSHA256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
+  "userChoice": "Keep the formation and selected awakenings; support actual effective awakening 141.",
+  "native": {
+    "limitInitializer": "0x100604908",
+    "liveHUDClock": "0x100487EA0",
+    "finalizedElapsed": "0x1005471D0",
+    "matchAccumulator": "0x1005FC954",
+    "memberAttack": "0x100612084",
+    "followUpConsumer": "0x10060AAE0",
+    "offsets": {
+      "initialFrames": 603020,
+      "timeModifier": 603022,
+      "remainingFrames": 603024,
+      "liveSpecialFrames": 603026,
+      "finalizedElapsed": 603030,
+      "masterLimit": 603032,
+      "started": 600476,
+      "specialMode": 600632,
+      "fourOrFiveColors": 746402,
+      "fiveColorAwakeningCount": 746404,
+      "providers": 746406
+    },
+    "attackFactorPerEffectiveAwakening": 50,
+    "minimumAttackColors": 4,
+    "fiveColorBasisPointsPerAwakening": 500,
+    "followUpCeilingBasisPoints": 10000,
+    "guardRanges": [
+      [
+        "0x100604908",
+        "0x100604eac"
+      ],
+      [
+        "0x1004894fc",
+        "0x1004895c4"
+      ],
+      [
+        "0x100547cf4",
+        "0x100547d9c"
+      ],
+      [
+        "0x1005fe2ec",
+        "0x1005fe524"
+      ],
+      [
+        "0x100600df0",
+        "0x100600ed0"
+      ],
+      [
+        "0x10060b180",
+        "0x10060b1ec"
+      ]
+    ],
+    "guards": [
+      {
+        "rva": "0x604908",
+        "bytes": "ff8301d1e923016df85f02a9f65703a9f44f04a9fd7b05a9fd430191f30300aa173840f9e8d2429118110e91e84e429108290e910901c0792001221e0190241e"
+      },
+      {
+        "rva": "0x604948",
+        "bytes": "0018211e018f4dbd2028201e56aa00f0d6821e91c962c0392101221e02103c1e0208011f03102c1e010c011f0820201e414c211e2900381e090d00790859a852"
+      },
+      {
+        "rva": "0x604988",
+        "bytes": "0101271e0808211e08e481526801a072e86a68f8088540398806103708d3457908651a53083d00131f010071ec050054e23f0091e00313aa6102805203008052"
+      },
+      {
+        "rva": "0x6049c8",
+        "bytes": "04008052e26afe9700fc021e0859a8520901271e0008291e0029201e683a40f908cd42910961d4792101221e8946009022014ebd2108221e2108291e0839d579"
+      },
+      {
+        "rva": "0x604a08",
+        "bytes": "0201221e0028211e884600b0010945bd4108211e2108291e0828211ee23f0091e00313aaa10680520300805204008052c76afe970000221e0008291e0828281e"
+      },
+      {
+        "rva": "0x604a48",
+        "bytes": "e23f0091e00313aa611280520300805204008052be6afe970000221e0028201e0008291e0829201ee00313aa0a6ffe9794a2fd970859a8520101271e0820011f"
+      },
+      {
+        "rva": "0x604a88",
+        "bytes": "e00313aa046ffe97f40300aa75aa00d0b5420091e00315aae10314aa020080520300805288a0fd971f040071e101005428279452880ba072a86a683868010836"
+      },
+      {
+        "rva": "0x604ac8",
+        "bytes": "60aa00d000400091e10314aa42008052030080527ca0fd970000221e0859a8520101271e0820011f94538c527401a072c862c0390001221e0009201e01102c1e"
+      },
+      {
+        "rva": "0x604b08",
+        "bytes": "0028211e00b8a15e00d8215e0859a8520101271e0018211e050ce997683a40f9097286522901a072006929780903407929651a53293d00133f0500712b090054"
+      },
+      {
+        "rva": "0x604b48",
+        "bytes": "e8d2429100610e914ab1fd97c0040034683a40f9c97186522901a0720869e978890c8052087d091b0001221e0990241e0018291e0839201ee8d2429100210e91"
+      },
+      {
+        "rva": "0x604b88",
+        "bytes": "7ab1fd970000221e0009201e0859a8520101271e0018211e683a40f9094d42912a1dc7794201221e4208211e4218291e4828201e0019211eca62c0394101221e"
+      },
+      {
+        "rva": "0x604bc8",
+        "bytes": "02103c1e0208011f03102c1e010c011f0820201e404c211e0a00381e2a21077920000014157188527501a072e002158b5eb1fd970000221e0990241e0018291e"
+      },
+      {
+        "rva": "0x604c08",
+        "bytes": "c862c0390101221e02103c1e0208011f03102c1e010c011f0820201e404c211e0800381e693a40f90a7286522a01a0722b696a786801084b28692a78e002158b"
+      },
+      {
+        "rva": "0x604c48",
+        "bytes": "4ab1fd970000221e0859b8520101271e0008211e0018291e0829201e683a40f909e481526901a072006969f83ef1f097683a40f9094d429129390e911f040071"
+      },
+      {
+        "rva": "0x604c88",
+        "bytes": "eb0200542a01c0790b000a0b6001221e0190241e0018211ecb62c0396201221e03103c1e030c021f04102c1e0210021f0820201e604c221e0b00381e0000231e"
+      },
+      {
+        "rva": "0x604cc8",
+        "bytes": "4201221e2b0500790a59a8524301271e4208231e4218211e0808011fcad68f526a01a072eb6af4787f0100712d0300542d01c079ac010b0b8001221e6b3d0012"
+      },
+      {
+        "rva": "0x604d08",
+        "bytes": "0190241e0218211ecc62c0398001221e03103c1e430c001f04102c1e4410001f4820201e624c241e4c00381e6201231ea301221e2c0500790b59a8526401271e"
+      },
+      {
+        "rva": "0x604d48",
+        "bytes": "6308241e6318211e480c011f040000142c054079cb62c0396001221e0b3d87526b01a07201102c1e0004011f0d00381ebfa12c6b6d0000542d05007908102c1e"
+      },
+      {
+        "rva": "0x604d88",
+        "bytes": "0a69ea785f0500712b010054493d00122001231e0959a8522101271e0008211e09696b78290118320b0000142901c0792001221e0959b8522101271e0008211e"
+      },
+      {
+        "rva": "0x604dc8",
+        "bytes": "0190241e0018211e0029201e09696b782979171209692b780820201ee803271e094d201e683a40f9893d87526901a072096929bc097386522901a072eaff9f52"
+      },
+      {
+        "rva": "0x604e08",
+        "bytes": "0a692978e23b0091e00313aaa11180520300805204008052cd69fe97683a40f908494291086d26911f0400714b0200540090241e2019201e0190221e0020211e"
+      },
+      {
+        "rva": "0x604e48",
+        "bytes": "2045281e008c211ec962c0392101221e02103c1e0208011f03102c1e010c011f0820201e404c211e0900381e0af527914901007909d52791290140790ac52791"
+      },
+      {
+        "rva": "0x604e6c",
+        "bytes": "404c211e0900381e0af527914901007909d52791290140790ac52791490100791f010039fd7b45a9f44f44a9f65743a9f85f42a9e923416dff830191c0035fd6"
+      },
+      {
+        "rva": "0x4894fc",
+        "bytes": "683a40f909dd42912be11c91094942912a71269149f953796cfdce799f0100718d0000546101402d0020211e811a00542b3d00137f0500712b1a00544b014039"
+      },
+      {
+        "rva": "0x48953c",
+        "bytes": "7f050071c10000544b9d40b97f01156ba100005456edd3791a00001416008052180000144be5d3796001221e0b59a8526101271e0008211e0290241e0018221e"
+      },
+      {
+        "rva": "0x48957c",
+        "bytes": "0018211e4be1d3794ae9d3792cb600d08c811e918c61c0398101221e02103c1e0208011f03102c1e010c011f0820201e404c211e0c00381e6a010a4b56010c4b"
+      },
+      {
+        "rva": "0x489584",
+        "bytes": "4ae9d3792cb600d08c811e918c61c0398101221e02103c1e0208011f03102c1e010c011f0820201e404c211e0c00381e6a010a4b56010c4bdf02096bca150054"
+      },
+      {
+        "rva": "0x547cf4",
+        "bytes": "0949429129692691d77080521701a0722a0080522a1901390a1791522a01a0721f692af83ff513793f0100392ae149b85f01176b610000542af153791a000014"
+      },
+      {
+        "rva": "0x547d34",
+        "bytes": "2ae9d3794001221e0a59a8524101271e0008211e0290241e0018221e0018211e2ae5d3792bedd3794cb000908c811e918c61c0398101221e02103c1e0208011f"
+      },
+      {
+        "rva": "0x547d5c",
+        "bytes": "4cb000908c811e918c61c0398101221e02103c1e0208011f03102c1e010c011f0820201e404c211e0c00381e8b010b0beb032b2a6a010a0b4a7daa0a2af91379"
+      },
+      {
+        "rva": "0x5fe2ec",
+        "bytes": "c802c0391f150071e96f40b928b9417a6a000054f41f40f9c5000014680240f9084d4291092dc7790831c7793f01086bf41f40f9ac170054fa4740f948bf4079"
+      },
+      {
+        "rva": "0x5fe32c",
+        "bytes": "001100126e28e997f50300aa48bb4079001100126a28e997bf02006b6a160054680240f949748c526901a072086969781f1000714109005428090035e0031baa"
+      },
+      {
+        "rva": "0x5fe36c",
+        "bytes": "c10380520200801203008052040080d2a3f6ff97e89340b90800080be89300b9683b40f9e0cf40bdc202c03909cf86526901a0720001098ba11180527b9be997"
+      },
+      {
+        "rva": "0x5fe3ac",
+        "bytes": "683b40f949748c526901a0720901098bfa0316aa967086523601a0720801168b8a0080522a010079ea8343392b1140396a010a2a2a1100390979c0790ad1c039"
+      },
+      {
+        "rva": "0x5fe3ec",
+        "bytes": "0b01c0796c0111126c3d4c0b8c3d00134a058c0b6929091b2001221e0971c07929290b1b2101221e0038211e00082f1e0028211e097dc0790a05c0796c67c139"
+      },
+      {
+        "rva": "0x5fe42c",
+        "bytes": "8901094b29290b1b2101221e0875c0798801084b08290b1b0201221e2138221e21082f1e2128221e02103e1ee0031baa81118052020080529c9efe97400d00b4"
+      },
+      {
+        "rva": "0x5fe46c",
+        "bytes": "f50300aae0031baae10315aa0200805221cbfe97bf0e00b9510000141f140071410c00541f110071010c0054e0031baac10380520200801203008052040080d2"
+      },
+      {
+        "rva": "0x5fe4ac",
+        "bytes": "57f6ff97e89340b90800080be89300b9683b40f9e0cf40bdc202c03909cf86526901a0720001098ba11180522f9be997683b40f949748c526901a0720901098b"
+      },
+      {
+        "rva": "0x5fe4e4",
+        "bytes": "6901a0720901098bfa0316aa967086523601a0720801168baa0080522a0100792a054079eb6f40b94a010b0b2a050079ea8343392b1140396a010a2a2a110039"
+      },
+      {
+        "rva": "0x600df0",
+        "bytes": "cb050054680240f9084d4291092dc7790831c7793f01086b0c05005488bf407900110012b51de997f50300aa88bb407900110012b11de997bf02006bca030054"
+      },
+      {
+        "rva": "0x600e30",
+        "bytes": "680240f949748c526901a072086969781f100071c1000054a800003594008052080000148600805275feff171f140071210200541f110071e1010054b4008052"
+      },
+      {
+        "rva": "0x600e70",
+        "bytes": "e0031baac10380520200801203008052040080d2e1ebff97e89340b90800080be89300b9683b40f949748c526901a07214692978ef430491e86740b91f050071"
+      },
+      {
+        "rva": "0x600e90",
+        "bytes": "e89300b9683b40f949748c526901a07214692978ef430491e86740b91f0500712b080054e8c740b91f310071cb070054c802c0391f110071cc0a0054140080d2"
+      },
+      {
+        "rva": "0x60b180",
+        "bytes": "ff1700f9683a40f908d9429100c10d910197fd971f000071e9d79f1a683a40f90ad942914a890e9155014079bf160071c10100544005407d00d8217e497fa852"
+      },
+      {
+        "rva": "0x60b1ac",
+        "bytes": "bf160071c10100544005407d00d8217e497fa8522101271e0008211e0900381e0be284523f010b6b3ab18b1a2900805204000014ff2b00b9040300141a008052"
+      }
+    ],
+    "guardCount": 45,
+    "guardHeaderSHA256": "6f04652f6fc09ecea92e2b3b3b8d0281e5f688aa3281b62869befa22448b3843",
+    "originalBytesRechecked": true,
+    "guestFunctionsExecuted": false,
+    "memoryWritten": false
+  },
+  "decompileSHA256": {
+    "0x100487ea0.c": "1503926cdb67ef88ed56c8d670e920eff3f89c542dd21e1aa2df6dbdb8f6a98b",
+    "0x1005471d0.c": "455bcc1469095aa10ef8eb2040da1f642e35a0850b4176e1f9fccbe6285cee0f",
+    "0x1005fc954.c": "5a3a2292440f36ec391961b268dd3ac9f767bff2d6152de1de8e6a0a08e09ba7",
+    "0x100603df4.c": "7ecabc12f809916dcfe69d9db7293bce2afd63c15266a220c31f33afb8afdf1f",
+    "0x100604908.c": "3684ff7d95c2a22140e29f611fdcd988f4df3817e28e35c062cc47c4d68238fa",
+    "0x1006075e8.c": "2855a62d48dcdadaffec30f14f42e8c933f118db216e2c4d3602d1e47960eaf2",
+    "0x1006083e4.c": "9721706d597a299359db6d8640e17823eb8e07535531ba4b27ad5b03309bf999",
+    "0x10060aae0.c": "f455afd4d4146baa5b6f410bcd9089e404b93c56ed5e52f20cdab4291bbacfbe",
+    "0x10060d578.c": "ad34f1d260ed07e3190a1588d2a243b7d2affa1c454b3198db2dc397da02578a"
+  },
+  "template": {
+    "catalogSHA256": "451077345da9e5fa2cdc48b296517284f41093d509a10e06483a54fcc49cfa2a",
+    "members": [
+      {
+        "slot": 1,
+        "body": 14451,
+        "currentNumber": 14452,
+        "selectedAwakening": 138,
+        "catalogBase141": 1,
+        "catalogSelected141": 0,
+        "assist": 11458,
+        "catalogAssist141": 0
+      },
+      {
+        "slot": 2,
+        "body": 14454,
+        "currentNumber": 14454,
+        "selectedAwakening": 142,
+        "catalogBase141": 0,
+        "catalogSelected141": 0,
+        "assist": 14132,
+        "catalogAssist141": 0
+      },
+      {
+        "slot": 3,
+        "body": 14462,
+        "currentNumber": 14462,
+        "selectedAwakening": 142,
+        "catalogBase141": 0,
+        "catalogSelected141": 0,
+        "assist": 10646,
+        "catalogAssist141": 0
+      },
+      {
+        "slot": 4,
+        "body": 14458,
+        "currentNumber": 14458,
+        "selectedAwakening": 142,
+        "catalogBase141": 0,
+        "catalogSelected141": 0,
+        "assist": 13010,
+        "catalogAssist141": 0
+      },
+      {
+        "slot": 5,
+        "body": 14456,
+        "currentNumber": 14456,
+        "selectedAwakening": 142,
+        "catalogBase141": 0,
+        "catalogSelected141": 0,
+        "assist": 13955,
+        "catalogAssist141": 0
+      },
+      {
+        "slot": 6,
+        "body": 14460,
+        "currentNumber": 14460,
+        "selectedAwakening": 142,
+        "catalogBase141": 0,
+        "catalogSelected141": 0,
+        "assist": 13785,
+        "catalogAssist141": 0
+      }
+    ],
+    "unchangedSHA256": {
+      "ios/templates/mami-gamewith-565705/formation-share.txt": "128b650a3159ef57d90c7dc4a1e28af7148a9f762f3ba8e09b4d77f182132ea2",
+      "ios/templates/mami-gamewith-565705/formation.json": "d84d1edfb06aec70e902726e7d4fa9aa25fe5cb722436415ca77b03493658e27",
+      "ios/templates/mami-gamewith-565705/post-opening.json": "0f27830090257485f83ed5e7873981674878b48a1beba226597af0ab94d897d1",
+      "ios/templates/mami-gamewith-565705/strategy.reference.json": "d7ba808c2f91ce1e7d38503bb406bffd8e6e28bc270cec30669c10ea9a7d393e",
+      "ios/templates/mami-gamewith-565705/team-plan.json": "048638051e296fc25fcf16e206bd81fa68a686fa0c2c05896657bf7b283b9eaa",
+      "ios/templates/mami-gamewith-565705/validation.json": "54aeeb8b0408897c627ec7025e2af92135329698a533eba4b6da35dfe15ed72f"
+    },
+    "countsAreCatalogEvidenceNotRuntimeReceipts": true
+  },
+  "policy": {
+    "scope": "general team-aware solver; current execution-mode permissions unchanged",
+    "colors": "minimum per phase from actual attacking roster; existing-orb cascades; no random refill",
+    "timing": "native limit; route moves, every fishing wait, settling and release reserve; pre-touch solve excluded",
+    "cache": "layout values only; qualified outside cache for each path",
+    "attack": "first-wave member baseline multiplied for effective holders only; not final damage",
+    "followUp": "separate basis points; tie-break after attack baseline; no kill proof",
+    "release": "re-evaluate board using max(native elapsed, monotonic elapsed) plus release reserve",
+    "timeout": "remove optional benefit; retain ordinary hard-goal and hazard release policy",
+    "alternatives": "up to two timed 4/5-color directions within existing maximum four directions and original deadline"
+  },
+  "testsAuthored": [
+    "orb_master_rainbow_tests.inc",
+    "orb_master_native_tests.inc",
+    "orb_master_session_tests.inc"
+  ],
+  "verification": {
+    "staticChecks": "passed-source-static-only",
+    "suitesExecuted": false,
+    "solverExecuted": false,
+    "compiled": false,
+    "objcSDKChecked": false,
+    "ciDispatched": false,
+    "packaged": false,
+    "deviceVerified": false
+  },
+  "limitations": [
+    "No runtime, search-performance or live activation/damage claim.",
+    "First-wave ATK baseline remains partial; five-color percent never added to ATK.",
+    "Unknown/random new drops can change later removal; no speculative refill.",
+    "Existing multi-fishing first-legal-route stopping strategy retained."
+  ]
+}

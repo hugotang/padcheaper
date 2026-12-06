@@ -65,6 +65,7 @@ bool CollectAttackRoster(const PHOrbSnapshot &state, uint32_t key1, uint32_t key
                 ObservationTPAWeight,nullptr,nullptr,nullptr,nullptr,counts)) return false;
         auto equivalent=[&](unsigned normal,unsigned plus) { return unsigned(counts[normal])+2u*counts[plus]; };
         auto power=[](double base,unsigned n) { return std::pow(base,n); };
+        m.masterRainbow=counts[141];
         m.four=power(four ? 1.7 : 2.2,equivalent(27,96)); m.ell=power(2.2,equivalent(60,108));
         m.tee=power(8,counts[126]); m.cross=power(3,equivalent(78,110)); m.square=power(3.5,equivalent(48,109));
         const unsigned combo=equivalent(43,107);

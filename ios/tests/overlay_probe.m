@@ -1229,6 +1229,12 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
                 [((UILabel *)PHProbeFind(orbWindow, @"padcheaper.orbsGoalDescription")).text containsString:@"未達成"],
                 @"Unmet goals show per-condition progress and cannot dispatch execution or close the preview");
             PHProbeRender(self.window, orbWindow, @"orbs-goals");
+            goalFailure[@"allowCascadeShapes"]=@YES; goalFailure[@"cascadeShapesEffective"]=@YES;
+            goalFailure[@"cascadeRefillPossible"]=@YES; [orbController refresh];
+            PHProbeCheck([((UILabel *)PHProbeFind(orbWindow,@"padcheaper.orbsGoalDescription")).text containsString:@"新天降"] &&
+                ![(UIButton *)PHProbeFind(orbWindow,@"padcheaper.orbsExecute") isEnabled],
+                @"Refill-enabled cascade predictions disclose new-drop uncertainty without enabling an unmet route");
+            PHProbeRender(self.window,orbWindow,@"orbs-cascade-refill-prediction");
             ruleFailure = [baseOrbFixture[@"orbState"] mutableCopy];
             ruleFailure[@"ruleMessage"] = @"規則未能儲存，仍保留原設定";
             ruleFailure[@"playerStatus"] = @"HP 100／1000（10.0%） · 有暫時覺醒無效";

@@ -4,6 +4,8 @@ struct AttackAlternative {
     PHOrbGoalSet goals{};
     unsigned focus=PHOrbMaxGoals;
     double priority=0; // Exploration heuristic, not predicted damage.
+    unsigned stepLimit=PHOrbMaxSteps;
+    bool masterRainbow=false;
 };
 
 bool AttackAlternativesEligible(const Context &context, const PHOrbSolveOptions &options) {
@@ -13,7 +15,7 @@ bool AttackAlternativesEligible(const Context &context, const PHOrbSolveOptions 
         !context.activity.comboPriority;
 }
 
-bool AttackAlternativeGoals(const Context &context, PHOrbGoal target, AttackAlternative &out) {
+bool AttackAlternativeGoals(const Context &context, PHOrbGoal target, AttackAlternative &out, bool masterRainbow=false) {
     out.goals=context.goals; out.focus=out.goals.count;
     const unsigned needed=Needed(target,context.width,context.height);
     // A stronger clause may replace only one condition it logically implies.
@@ -22,9 +24,9 @@ bool AttackAlternativeGoals(const Context &context, PHOrbGoal target, AttackAlte
         const auto &g=context.goals.items[i];
         if (g.kind==target.kind && g.colors==target.colors && g.length==target.length) {
             const bool firstWaveRefinement=(g.kind==PHOrbGoalCombo && !context.goals.comboFirstWave) ||
-                ((g.kind==PHOrbGoalColors || g.kind==PHOrbGoalMatch) && !context.goals.bonusFirstWave);
+                ((g.kind==PHOrbGoalColors || g.kind==PHOrbGoalMatch) && !context.goals.bonusFirstWave && !masterRainbow);
             if (g.count>=target.count) {
-                if (!firstWaveRefinement) return false;
+                if (!firstWaveRefinement && !masterRainbow) return false;
                 target.count=g.count;
             }
             out.focus=i; break;
@@ -41,10 +43,10 @@ bool AttackAlternativeGoals(const Context &context, PHOrbGoal target, AttackAlte
         ++out.goals.count;
     }
     out.goals.items[out.focus]=target;
-    // Attack factors only credit the first removal. Temporary Combo/color/link
-    // guidance must not consider a cascade-only trigger already accomplished.
+    // Ordinary factors credit the first removal. Awakening 141 alone permits
+    // accumulated existing-orb colors, without relaxing any original clause.
     if (target.kind==PHOrbGoalCombo) out.goals.comboFirstWave=true;
-    if (target.kind==PHOrbGoalColors || target.kind==PHOrbGoalMatch) out.goals.bonusFirstWave=true;
+    if (!masterRainbow && (target.kind==PHOrbGoalColors || target.kind==PHOrbGoalMatch)) out.goals.bonusFirstWave=true;
     return PHOrbGoalsValid(&out.goals);
 }
 
@@ -53,7 +55,7 @@ std::vector<AttackAlternative> AttackAlternatives(const PHOrbBoard &board, const
     std::vector<AttackAlternative> choices;
     const auto &roster=context.attack.roster;
     const auto interrupted=[&] { return cancel.load(std::memory_order_relaxed) || Clock::now()>=deadline; };
-    const auto add=[&](PHOrbGoal goal, double benefit) {
+    const auto add=[&](PHOrbGoal goal, double benefit, bool masterRainbow=false) {
         if (benefit<=0 || interrupted()) return;
         // A subset goal can still use its other colours. Removing forbidden
         // or unmatchable colours never reduces the required colour count.
@@ -61,7 +63,15 @@ std::vector<AttackAlternative> AttackAlternatives(const PHOrbBoard &board, const
         if (goal.kind!=PHOrbGoalCombo && (!goal.colors ||
             (goal.kind==PHOrbGoalColors && Count(goal.colors)<goal.count))) return;
         AttackAlternative candidate;
-        if (!AttackAlternativeGoals(context,goal,candidate)) return;
+        if (!AttackAlternativeGoals(context,goal,candidate,masterRainbow)) return;
+        candidate.masterRainbow=masterRainbow;
+        if (masterRainbow) {
+            const auto &t=context.attack.masterTiming;
+            if (!t.known || !t.framesPerMove || !t.releaseFrames || t.limitFrames<=t.elapsedFrames+t.releaseFrames) return;
+            candidate.stepLimit=std::min(unsigned(PHOrbMaxSteps),
+                (unsigned(t.limitFrames)-t.elapsedFrames-t.releaseFrames)/t.framesPerMove);
+            if (!candidate.stepLimit) return;
+        }
         // No guidance graph needed for screening. All shared spinner phases
         // must have enough inventory; this still does not prove a layout exists.
         const auto probe=MakeContext(board,candidate.goals,false,context.allowPoisonWithHeartFour,
@@ -70,7 +80,7 @@ std::vector<AttackAlternative> AttackAlternatives(const PHOrbBoard &board, const
         if (InspectInventory(retained.cells,probe).issue.kind!=PHOrbInventoryKind::None) return;
         if (interrupted()) return;
         if (evaluationCalls) ++*evaluationCalls;
-        if (Evaluate(retained.cells,probe).result.goalsMet) return;
+        if (Evaluate(retained.cells,probe).result.goalsMet && (!masterRainbow || unsigned(retained.length-1)<=candidate.stepLimit)) return;
         if (interrupted()) return;
         double proximity=0;
         const auto &patterns=probe.patterns[candidate.focus];
@@ -89,7 +99,7 @@ std::vector<AttackAlternative> AttackAlternatives(const PHOrbBoard &board, const
         candidate.priority=benefit*(1+proximity)/std::max(1u,Needed(goal,context.width,context.height));
         for (auto &existing:choices) {
             const auto &a=existing.goals, &b=candidate.goals;
-            if (existing.focus!=candidate.focus || a.count!=b.count || a.comboFirstWave!=b.comboFirstWave ||
+            if (existing.masterRainbow!=candidate.masterRainbow || existing.focus!=candidate.focus || a.count!=b.count || a.comboFirstWave!=b.comboFirstWave ||
                 a.bonusFirstWave!=b.bonusFirstWave || a.firstWaveHearts!=b.firstWaveHearts) continue;
             bool same=true;
             for (unsigned i=0;i<a.count;++i)
@@ -144,7 +154,18 @@ std::vector<AttackAlternative> AttackAlternatives(const PHOrbBoard &board, const
         if ((roster.colors&mask)==mask) add({PHOrbGoalColors,mask,2,0},paired/2);
         add({PHOrbGoalColors,roster.colors,uint8_t(i+3),0},rainbow/(i+3));
     }
+    double masterBenefit=0;
+    for (const auto &m:roster.members) if (m.masterRainbow) {
+        double factor=1;
+        for (unsigned n=0;n<m.masterRainbow;++n) factor=PHOrbAttackProduct(factor,50);
+        masterBenefit=std::min(1e60,masterBenefit+PHOrbAttackProduct(totalATK(m),factor-1));
+    }
+    add({PHOrbGoalColors,roster.colors,4,0},masterBenefit/4,true);
+    add({PHOrbGoalColors,roster.colors,5,0},masterBenefit/5,true);
     std::stable_sort(choices.begin(),choices.end(),[](const AttackAlternative &a,const AttackAlternative &b) {
+        // Reserve both timed color directions when feasible. Their resulting
+        // routes still compete on canonical output; neither becomes required.
+        if (a.masterRainbow!=b.masterRainbow) return a.masterRainbow;
         return a.priority>b.priority;
     });
     if (choices.size()>4) choices.resize(4);

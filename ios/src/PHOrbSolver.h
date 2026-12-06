@@ -1,5 +1,6 @@
 #pragma once
 #include "PHOrbModel.h"
+#include "PHOrbMasterRainbow.h"
 #include <atomic>
 #include <tuple>
 
@@ -41,13 +42,18 @@ struct PHOrbAttackObjective {
     bool minimal = false; // Recovery turn: shorten after healing and effective attack shapes tie.
     PHOrbAttackRoster roster{};
     int comboAdjustment=0; // Only bonuses proved by mandatory first-wave goals, minus native debits.
+    PHOrbMasterTiming masterTiming{};
 };
 
 // Compare only fully replayed routes that satisfy the same turn's requirements.
 // Recovery L allocations may express those requirements with different goal lists.
-inline auto PHOrbTeamTurnQuality(const PHOrbEvaluation &value, uint32_t thornDamage) {
+inline auto PHOrbTeamTurnQuality(const PHOrbEvaluation &value, uint32_t thornDamage,
+    double baseline, unsigned followUpBasisPoints) {
     return std::make_tuple(-int64_t(thornDamage), -int(value.poisonErased), -int(value.mortalPoisonErased),
-        value.healingProgress, value.attackBaseline, value.attackShapeValue);
+        value.healingProgress, baseline, followUpBasisPoints, value.attackShapeValue);
+}
+inline auto PHOrbTeamTurnQuality(const PHOrbEvaluation &value, uint32_t thornDamage) {
+    return PHOrbTeamTurnQuality(value,thornDamage,value.attackBaseline,value.masterFollowUpBasisPoints);
 }
 
 struct PHOrbSolveOptions {
@@ -76,14 +82,17 @@ struct PHOrbSolveOptions {
     unsigned retryFocusGoal = PHOrbMaxGoals;
     PHOrbHealingObjective healing{}; // Optional supported solo baseline; hard goals/hazards always win.
     PHOrbAttackObjective attack{};
-    // Session-only effective opt-in, after fresh native no-skyfall proof.
-    // Saved preference alone must never set this. First-wave-only contracts,
-    // fixed plans and spinner/fishing searches retain their existing scope.
+    // Session-only effective opt-in: simulate existing orbs, never new drops.
+    // A normal board's later shapes are predictions, not a guarantee against
+    // new skyfall joining them. Fixed/first-wave/fishing contracts stay strict.
     bool allowCascadeShapes = false;
+    // Diagnostic/execution contract: a prediction made with unknown refill
+    // does not acquire a native no-skyfall lease. The solver uses known orbs.
+    bool cascadeRefillPossible = false;
 };
 
-// Structural gate only; native no-skyfall/solo/recovery evidence belongs to
-// the session. A non-eligible request must not relax any shape goals.
+// Structural gate only; solo/recovery eligibility and optional native
+// no-skyfall evidence belong to the session. Ineligible shapes stay strict.
 const char *PHOrbCascadeShapesEligibilityReason(const PHOrbBoard &board, const PHOrbSolveOptions &options) noexcept;
 
 enum class PHOrbSearchQuality { Fast, Balanced, Thorough };

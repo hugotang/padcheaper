@@ -47,6 +47,7 @@ NSDictionary *PageSnapshot(const PHFourState &s) {
 }
 bool SameDraft(const PHFourState &a,const PHFourState &b) {
     return PHFourSameFrame(a.frame,b.frame) && a.data==b.data && a.seat==b.seat && a.variant==b.variant &&
+        a.menu==b.menu && PHFourDraftRole(a) && PHFourDraftRole(b) &&
         a.input==b.input && a.impl==b.impl && a.dungeon==b.dungeon && a.floor==b.floor && a.leader==b.leader &&
         a.draftSourceKnown && b.draftSourceKnown && a.roundIndex==b.roundIndex &&
         a.matchSeed==b.matchSeed && a.matchDungeon==b.matchDungeon && a.floorList==b.floorList &&
@@ -221,7 +222,7 @@ bool SameDraft(const PHFourState &a,const PHFourState &b) {
         _message=s.wait==PHFourWaitPlayers ? @"4P：等待原生配對／載入完成" : @"4P：等待隨機隊長／關卡動畫完成";
         return;
     }
-    if (s.menu==261 && s.phase==18 && s.stable && s.page==PHFourMatching) {
+    if (PHFourDraftMenu(s.menu) && s.phase==18 && s.stable && s.page==PHFourMatching) {
         [self stop:@"4P 入場過場來源未能確認，已停止"]; return;
     }
     if (_introBound && !_draftBound &&

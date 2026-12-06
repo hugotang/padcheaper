@@ -288,6 +288,14 @@ NSDictionary *EvaluationTrace(const PHOrbEvaluation &value, const PHOrbGoalSet &
         @"healingIsSurvivalBound":@NO,
         @"attackShapeHeuristic":@(value.attackShapeValue), @"memberAttackBaseline":@(value.attackBaseline),
         @"memberAttackBaselineActive":@(value.attackBaselineKnown),
+        @"masterRainbow":@{@"awakening":@141,@"effectiveCount":@(value.masterAwakenings),
+            @"status":!value.masterAwakenings ? @"no-effective-awakening" : !value.masterTimingKnown ? @"clock-unavailable" :
+                value.masterColors<4 ? @"missing-attack-colors" : !value.masterActive ? @"over-time" : @"predicted-active",
+            @"minimumAttackColors":@(value.masterColors),@"timingKnown":@(value.masterTimingKnown),
+            @"requiredFrames":@(value.masterRequiredFrames),@"limitFrames":@(value.masterLimitFrames),
+            @"predictedActive":@(value.masterActive),@"followUpBasisPoints":@(value.masterFollowUpBasisPoints),
+            @"untimedAttackBaseline":@(value.attackUntimedBaseline),@"nativeActivationVerified":@NO,
+            @"colorScope":@"existing-orbs-per-phase-no-random-refill",@"damageVerified":@NO},
         @"minimalRecoveryRoute":@(value.minimalRoute),
         @"unmatchedBombs":@(value.unmatchedBombs), @"heartFours":@(value.heartFours), @"heartMatches":@(value.heartMatches)};
 }

@@ -539,7 +539,7 @@ void SelectAssistFishingBeam(std::vector<AssistFishingNode> &next, std::vector<A
     unsigned limit, unsigned fish, const PHOrbSolveOptions &options, const Context &context, bool shapeDiversity) {
     const size_t keep = std::min(size_t(limit),next.size());
     std::stable_sort(next.begin(),next.end(),[&](const auto &a, const auto &b) {
-        return Better(a.drag,b.drag,options.thornComboPriority,options.allowPoisonWithHeartFour,{},false,options.fixedBoard);
+        return Better(a.drag,b.drag,options.thornComboPriority,options.allowPoisonWithHeartFour,{},false,options.fixedBoard,options.attack.masterTiming);
     });
     if (keep < 4 || keep == next.size()) { next.resize(keep); beam.swap(next); return; }
     beam.clear(); const size_t elite = keep / 2;
@@ -663,6 +663,7 @@ bool PHOrbEvaluateMultiFishing(const PHOrbBoard &board, const PHOrbMultiFishingR
     uint32_t damage = 0; uint8_t contacts = 0;
     result.hazardsSafe &= PHOrbRemainingThornBudget(&board,&path,0,&options.thorns,&damage,&contacts);
     if (contacts) result.hazardsSafe &= PHOrbThornRecoverySatisfied(result,options);
+    PHOrbApplyMasterRoute(result,options.attack.masterTiming,route.count-1,route.exchangeCount,true);
     return true;
 }
 
@@ -820,11 +821,12 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
             VisitedSet visited(size_t(std::max(options.beam,size)) * (options.diagonal ? 8 : 4) * PHOrbBasicTypes);
             const auto scoreCandidate = [&](AssistFishingNode &child, bool complete) {
                 child.drag.score = scoring.score(child.drag.cells); ++out.evaluated;
+                child.drag.masterTakes=child.entries; child.drag.masterMulti=true;
                 child.drag.score.result.goalsMet &= complete;
                 const bool heartPending = child.drag.thornContacts && !PHOrbThornRecoverySatisfied(child.drag.score.result,options);
                 if (heartPending) child.drag.score.result.hazardsSafe = false;
                 if (complete && (!found || Better(child.drag,best.drag,options.thornComboPriority,
-                        options.allowPoisonWithHeartFour,{},true,options.fixedBoard))) {
+                        options.allowPoisonWithHeartFour,{},true,options.fixedBoard,options.attack.masterTiming))) {
                     best = child; bestPlan = plan; found = true;
                     solved = child.drag.score.result.goalsMet && child.drag.score.result.hazardsSafe;
                 }

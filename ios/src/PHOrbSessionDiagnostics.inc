@@ -49,11 +49,14 @@
     trace[@"goalsKnown"] = @(goalsKnown); trace[@"goals"] = PHOrbGoalsJSON(&goals);
     trace[@"goalCount"] = @(goals.count);
     trace[@"cascadeShapes"] = @{@"requested":@(_allowCascadeShapes), @"effective":@(_solveOptions.allowCascadeShapes),
+        @"refillPossible":@(_solveOptions.cascadeRefillPossible),
+        @"scope":!_solveOptions.allowCascadeShapes ? @"first-wave-only" :
+            _solveOptions.cascadeRefillPossible ? @"existing-orbs-prediction" : @"native-no-skyfall",
         @"reason":_cascadeShapeReason ?: @"awaiting-board", @"noSkyfallKnown":@(_preview.noSkyfall.known),
         @"stageFlag":@(_preview.noSkyfall.stageFlag), @"skillTurns":@(_preview.noSkyfall.skillTurns),
         @"randomDropsPredicted":@NO};
     trace[@"turnObjectives"]=[_goalPlan dictionaryWithValuesForKeys:@[@"goalPriorityOrder",@"teamTurnActive",@"teamTurnRecovery",
-        @"teamTurnOriginalGoals",@"teamTurnLeaderGoals",@"teamTurnLeaderRequired",@"teamTurnLeaderReduced",@"teamTurnLeaderPartial",
+        @"teamTurnOriginalGoals",@"teamTurnPreserveRequiredGoals",@"teamTurnLeaderGoals",@"teamTurnLeaderRequired",@"teamTurnLeaderReduced",@"teamTurnLeaderPartial",
         @"teamTurnLeaderMinimumCombo",@"teamTurnLeaderSkillUsesRequired",@"teamTurnObservedSkillUses",
         @"teamTurnReason",@"teamTurnLeaderShieldGoals",@"teamTurnTier",@"teamTurnThreat",@"teamTurnNeedsFirstHearts",
         @"teamTurnAttackStatus",@"teamTurnAttackGoals",@"skillCooldownWait",@"skillCooldownWaitTrace",@"healingPreferenceActive",@"healingEstimateReason",
@@ -69,6 +72,7 @@
             @"four":@(m.four),@"l":@(m.ell),@"t":@(m.tee),@"cross":@(m.cross),@"square":@(m.square),
             @"combo7":@(m.combo7),@"combo10":@(m.combo10),@"combo14":@(m.combo14),@"combo15":@(m.combo15),
             @"link12":@(m.link12),@"rainbow":@[@(m.rainbow[0]),@(m.rainbow[1]),@(m.rainbow[2])],
+            @"masterRainbow":@(m.masterRainbow),
             @"paired":@[@(m.paired[0]),@(m.paired[1]),@(m.paired[2])],
             @"columns":@[@(m.column[0]),@(m.column[1]),@(m.column[2]),@(m.column[3]),@(m.column[4])]}];
     }
@@ -82,6 +86,15 @@
         @"teamRowBonus":@[@(roster.rowBonus[0]),@(roster.rowBonus[1]),@(roster.rowBonus[2]),@(roster.rowBonus[3]),@(roster.rowBonus[4])],
         @"baselineSignature":@(_solveOptions.attack.roster.signature),@"comboAdjustment":@(_solveOptions.attack.comboAdjustment),
         @"baselineScope":@"first-wave-member-atk-awakenings-supported-leader-scaling-no-final-damage",
+        @"masterRainbowPolicy":@"native-effective-holders-route-time-existing-orb-colors-follow-up-tiebreak",
+        @"masterTiming":@{@"known":@(_solveOptions.attack.masterTiming.known),
+            @"limitFrames":@(_solveOptions.attack.masterTiming.limitFrames),
+            @"elapsedFrames":@(_solveOptions.attack.masterTiming.elapsedFrames),
+            @"framesPerMove":@(_solveOptions.attack.masterTiming.framesPerMove),
+            @"releaseFrames":@(_solveOptions.attack.masterTiming.releaseFrames),
+            @"singleWaitFrames":@(_solveOptions.attack.masterTiming.singleWaitFrames),
+            @"multiWaitFrames":@(_solveOptions.attack.masterTiming.multiWaitFrames),
+            @"settleFrames":@(_solveOptions.attack.masterTiming.settleFrames)},
         @"nativeFourPlayerScoreKnown":@NO,@"damageEstimated":@NO};
     const bool fishingOnce = _oneShot && _oneShotBound && PHOrbSameTurn(&_oneShotOrigin,&_preview);
     trace[@"fishingEligibilityReason"] = _solveOptions.fixedBoard.unmatchableRecoveryColors ? @"unmatchable-recovery-ordinary-only" :
@@ -95,9 +108,10 @@
     trace[@"colorRecoveryEligibilityReason"] = @(PHOrbColorRecoveryEligibilityReason(_preview.board,colorOptions));
     trace[@"colorRecoveryConfiguredPasses"] = @(colorOptions.recoveryPasses);
     trace[@"baseGoals"] = _goalPlan[@"enemyCounterBaseGoals"] ?: _goalPlan[@"assistRecoveryBaseGoals"] ?: trace[@"goals"];
-    trace[@"totalCombo"] = @{ @"target":_goalPlan[@"totalComboTarget"] ?: @(_fixedOnceActive || _fourPuzzle ||
-        [_goalPlan[@"teamTurnTier"] isEqual:@"shield"] || [_goalPlan[@"teamTurnTier"] isEqual:@"leader-attack"] ||
-        [_goalPlan[@"teamTurnTier"] isEqual:@"unshielded-attack"] ? 0 : _minimumTotalCombo),
+    const bool relaxedTotal = ![_goalPlan[@"teamTurnPreserveRequiredGoals"] boolValue] &&
+        ([_goalPlan[@"teamTurnTier"] isEqual:@"shield"] || [_goalPlan[@"teamTurnTier"] isEqual:@"leader-attack"] ||
+         [_goalPlan[@"teamTurnTier"] isEqual:@"unshielded-attack"]);
+    trace[@"totalCombo"] = @{ @"target":_goalPlan[@"totalComboTarget"] ?: @(_fixedOnceActive || _fourPuzzle || relaxedTotal ? 0 : _minimumTotalCombo),
         @"minimumActual":_goalPlan[@"totalComboRequired"] ?: @0, @"debit":_goalPlan[@"totalComboDebit"] ?: @0,
         @"bonusSources":_goalPlan[@"totalComboBonusSources"] ?: @[], @"bonusEvidence":_goalPlan[@"totalComboBonusEvidence"] ?: @{},
         @"message":_goalPlan[@"totalComboMessage"] ?: @"", @"blocker":_goalPlan[@"totalComboBlocker"] ?: @""};
@@ -141,6 +155,9 @@
         record[@"observedPhase"] = @(state->phase);
         record[@"observedMultiplayer"] = MultiplayerTrace(*state);
         const bool sameTurn = PHOrbSameTurn(&_preview, state);
+        if (sameTurn) record[@"masterClock"]=@{@"known":@(state->masterClock.known),
+            @"elapsedFrames":@(state->masterClock.elapsedFrames),@"limitFrames":@(state->masterClock.limitFrames),
+            @"finalized":@(state->masterClock.finalized),@"nativeActivationVerified":@NO};
         if (sameTurn && record[@"fixedPlanBeforeMove"] && [status isEqual:@"release-check"])
             record[@"fixedPlanBeforeRelease"]=FixedEffectTrace(*state,record[@"fixedPlanBeforeMove"][@"stage"],@"before-release");
         const bool boardRead = HasBoardObservation(*state) && sameTurn;
@@ -464,6 +481,7 @@
         @"allowPoisonWithHeartFour":@(_allowPoisonWithHeartFour),
         @"diagonal":@(_diagonal), @"routeDiagonal":@(_route.diagonal), @"allowCascadeShapes":@(_allowCascadeShapes),
         @"cascadeShapesEffective":@(_solveOptions.allowCascadeShapes), @"cascadeShapesReason":_cascadeShapeReason ?: @"awaiting-board",
+        @"cascadeRefillPossible":@(_solveOptions.cascadeRefillPossible),
         @"assistRecoveryL":@(_assistRecoveryL), @"assistRecoveryTrace":_assistTrace, @"unmatchableRecoveryTrace":_unmatchableTrace,
         @"ignoreComboAbsorb":@(_ignoreComboAbsorb),
         @"waitRequiredSkill":@(_waitRequiredSkill),

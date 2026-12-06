@@ -464,7 +464,7 @@ NSString *PHOrbPlanDescription(NSDictionary *plan) {
     [lines addObject:[profile[@"settings"][@"diagonal"] boolValue] ?
         @"斜向轉珠：開啟；可走相鄰八方向，消除仍按橫直規則" : @"斜向轉珠：關閉；只走上下左右"];
     [lines addObject:[profile[@"settings"][@"allowCascadeShapes"] boolValue] ?
-        @"盤內掉落形狀：開啟；僅確認無天降的單人普通盤，首消回復／加算及固定計畫維持原規則" :
+        @"盤內掉落形狀：開啟；單人普通盤依既有珠預測，不預測新天降；首消回復／加算及固定計畫維持原規則" :
         @"盤內掉落形狀：關閉；形狀目標只算首消"];
     [lines addObject:[profile[@"settings"][@"thornComboPriority"] boolValue] ?
         @"荊棘盤優先 Combo：開啟；仍需符合回復條件及整條路徑的 HP 預算" : @"荊棘盤優先 Combo：關閉；優先較少傷害"];

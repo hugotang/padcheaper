@@ -85,7 +85,7 @@ bool Draft(PHFourState &s) {
         !PHReadMemory(shared+85064+16u*s.seat,s.selected,sizeof(s.selected))) return false;
     s.timerActive=active;
     s.hostKnown=WindowSource(s.window,s.impl,h+0x13ba748);
-    if (!s.hostKnown || !DraftEventSource(save,shared,s)) return false;
+    if (!s.hostKnown || !PHFourDraftRole(s) || !DraftEventSource(save,shared,s)) return false;
     s.modalOwned=s.modal && WindowSource(s.modal,s.impl,h+0x13ba748);
     s.blocked|=s.modal || s.modalKind || (s.hostFlags&0x100u) || s.draftPhase>9;
     s.page=s.draftPhase==7 ? PHFourDraft : s.draftPhase==8 || s.draftPhase==9 ? PHFourWaiting : PHFourMatching;
@@ -170,7 +170,7 @@ bool Capture(PHFourState &s,PHBattleFrame frame,NSString **reason) {
         if (s.phase==50 || s.phase==61) s.blocked=true;
         return true;
     }
-    const uintptr_t expected=s.menu==260 ? h+0x2acc5a0 : s.menu==267 ? h+0x2acc650 : s.menu==261 ? h+0x2acc5d0 : 0;
+    const uintptr_t expected=s.menu==260 ? h+0x2acc5a0 : s.menu==267 ? h+0x2acc650 : PHFourDraftMenu(s.menu) ? h+0x2acc5d0 : 0;
     if (!expected) return true;
     uintptr_t node=0,vt=0;
     // Verify the native dispatch table as well as the current host. Adjacent
@@ -200,7 +200,7 @@ bool Capture(PHFourState &s,PHBattleFrame frame,NSString **reason) {
     }
     s.interactive &= !s.nativeInputBlocked && !s.blocked && Window(s.window,s.impl,callback);
     if (!Read(s.window+338,s.serial)) return false;
-    if (s.menu==261 && !Draft(s)) return false;
+    if (PHFourDraftMenu(s.menu) && !Draft(s)) return false;
     uint8_t scenes[2]{}; uint32_t menu=0,variant=0,requested=0; uint16_t phase=0,category=0,dungeon=0,floor=0;
     if (!PHReadMemory(save,scenes,2) || scenes[0]!=s.scene || scenes[1]!=s.requestedScene ||
         !Read(save+PHPlayerIDOffset,player) || player!=frame.player || !Read(save+0x88c0,variant) || variant!=s.variant ||

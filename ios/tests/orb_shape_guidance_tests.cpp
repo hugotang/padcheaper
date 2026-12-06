@@ -31,6 +31,10 @@ static bool SameEvaluation(const PHOrbEvaluation &a, const PHOrbEvaluation &b) {
         a.goalsMet == b.goalsMet && a.hazardsSafe == b.hazardsSafe && a.mortalPoisonErased == b.mortalPoisonErased &&
         a.healingEstimate==b.healingEstimate && a.healingProgress==b.healingProgress && a.healingTarget==b.healingTarget &&
         a.attackShapeValue==b.attackShapeValue && a.attackBaseline==b.attackBaseline && a.attackBaselineKnown==b.attackBaselineKnown &&
+        a.attackUntimedBaseline==b.attackUntimedBaseline && a.masterAttackBaseline==b.masterAttackBaseline &&
+        a.masterColors==b.masterColors && a.masterAwakenings==b.masterAwakenings && a.masterActive==b.masterActive &&
+        a.masterTimingKnown==b.masterTimingKnown && a.masterRequiredFrames==b.masterRequiredFrames &&
+        a.masterLimitFrames==b.masterLimitFrames && a.masterFollowUpBasisPoints==b.masterFollowUpBasisPoints &&
         a.attackPreference==b.attackPreference && a.minimalRoute==b.minimalRoute;
 }
 

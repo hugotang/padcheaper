@@ -611,6 +611,7 @@ static void UntilDragging(PHOrbSession *session, FakeOrbEngine *engine) {
 #include "orb_fixed_state_session_tests.inc"
 #include "orb_unmatchable_session_tests.inc"
 #include "orb_team_turn_session_tests.inc"
+#include "orb_master_session_tests.inc"
 #include "orb_required_cooldown_session_tests.inc"
 #include "orb_smart_once_session_tests.inc"
 #include "orb_attack_quality_session_tests.inc"
@@ -636,6 +637,8 @@ int main() {
         CommonTeamTurnSessionTests();
         TeamAttackAndShieldSessionTests();
         EnemyTurnDecisionSessionTests();
+        SmartManualGoalFallbackTests();
+        MasterRainbowSessionTests();
         RequiredCooldownSessionTests();
         SmartOnceSessionTests();
         OtherTemplateShieldSessionTests();

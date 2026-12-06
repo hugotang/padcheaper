@@ -59,8 +59,14 @@ typedef struct {
     uint32_t healingEstimate, healingProgress, healingTarget; // First wave preference; never safety/goal evidence.
     uint32_t attackShapeValue; // Effective-awakening heuristic, never native damage.
     double attackBaseline; // Per-member first-wave baseline; excludes final-damage modifiers.
+    double attackUntimedBaseline, masterAttackBaseline; // Layout-only cache values, before route timing.
+    uint16_t masterAwakenings, masterFollowUpBasisPoints;
+    uint8_t masterColors; // MINIMUM attacking color count across phases, including existing-orb cascades.
+    uint32_t masterRequiredFrames;
+    uint16_t masterLimitFrames;
+    bool masterTimingKnown, masterActive; // Predictions, never native activation/damage receipts.
     bool minimalRoute, attackPreference, attackBaselineKnown;
-    // Explicit no-skyfall shape policy only. These are predicted existing-orb
+    // Explicit cascade shape policy only. These are predicted existing-orb
     // matches, never new drops or first-removal recovery/healing evidence.
     uint8_t cascadeGoalHits[PHOrbMaxGoals], cascadeWaves;
     bool cascadeShapes;
@@ -403,6 +409,7 @@ typedef struct {
     uintptr_t inputManager, dragged;
     uint32_t phase, wave, moves;
     uint16_t remainingFrames;
+    PHOrbMasterClock masterClock; // Optional read-only awakening 141 operation clock.
     uint16_t leaderNumbers[2]; // Current visible leader/helper, encyclopedia IDs.
     PHOrbLeaderContext leaderContext;
     PHOrbLeaderReadDiagnostics leaderRead;

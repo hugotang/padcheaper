@@ -102,6 +102,23 @@ PHOrbTimedFishingTiming MultiFishingTiming(const PHOrbSnapshot &state) {
     timing.minimumTakeCountdown = FishMinCountdown;
     return timing;
 }
+PHOrbMasterTiming MasterTimingForState(const PHOrbSnapshot &state) {
+    PHOrbMasterTiming result{};
+    const auto &clock=state.masterClock;
+    if (!clock.known || clock.finalized || state.fps<15 || state.fps>120) return result;
+    result.known=true; result.limitFrames=clock.limitFrames; result.elapsedFrames=clock.elapsedFrames;
+    result.framesPerMove=uint16_t(std::ceil(StepSeconds*state.fps));
+    result.releaseFrames=uint16_t(std::ceil(TimeMargin*state.fps));
+    result.settleFrames=uint16_t(std::max(2.0,std::ceil(.20*state.fps)));
+    if (state.spinnerCountdownKnown && state.spinnerPeriodFrames>=FishMinPeriod &&
+        state.spinnerCountdown<=state.spinnerPeriodFrames) {
+        const unsigned single=PHOrbSpinnerVariants(&state.board)*unsigned(state.spinnerPeriodFrames);
+        const unsigned multi=PHOrbFishingWaitUpperFrames(state.board.spinnerColors,MultiFishingTiming(state));
+        if (single<=UINT16_MAX) result.singleWaitFrames=uint16_t(single);
+        if (multi<=UINT16_MAX) result.multiWaitFrames=uint16_t(multi);
+    }
+    return result;
+}
 NSString *FishingEligibilityReason(const PHOrbSnapshot &state, bool boundManualOnce, bool automatic) {
     if (state.multiplayerDisabled || !state.present || !state.valid) return @"state-unavailable";
     if (!PHBattleIsSinglePlayer(state.identity.entryMode,state.identity.multiplayer)) {
@@ -298,6 +315,7 @@ NSMutableDictionary *SearchAttemptTrace(const PHOrbSolveOptions &options, PHOrbS
         @"evaluationCalls":@(route.evaluationCalls), @"evaluationCacheHits":@(route.evaluationCacheHits),
         @"fishingRequested":@(options.fishCell >= 0), @"fishing":@(route.fishing),
         @"diagonal":@(options.diagonal), @"allowCascadeShapes":@(options.allowCascadeShapes),
+        @"cascadeRefillPossible":@(options.cascadeRefillPossible),
         @"searchPasses":@(route.searchPasses), @"backtracks":@(route.backtracks),
         @"squareRecoveryPasses":@(route.squareRecoveryPasses),
         @"cascadeRecoveryPasses":@(route.cascadeRecoveryPasses),
@@ -853,7 +871,7 @@ struct EightPreparationState {
         [self queueStop:@"盤面或回合已改變，請重新讀盤"];
         return;
     }
-    if (_solveOptions.allowCascadeShapes && !PHOrbSameNoSkyfall(&_preview,&_live)) {
+    if (_solveOptions.allowCascadeShapes && !_solveOptions.cascadeRefillPossible && !PHOrbSameNoSkyfall(&_preview,&_live)) {
         [self queueStop:@"無天降來源已改變，請重新讀盤確認盤內掉落形狀"]; return;
     }
     if (!HasRouteTime(_live, _route, ArmDelay)) {
@@ -987,6 +1005,11 @@ struct EightPreparationState {
         [_goalMode isEqual:@"leaders"] ? PHOrbPlanForLeaders(&_preview) :
         @{@"available":@YES, @"goals":[_goalMode isEqual:@"manual"] ? _manualGoals : @[],
           @"message":PHOrbGoalsDescription([_goalMode isEqual:@"manual"] ? _manualGoals : @[]), @"warning":@"", @"leaders":@[]};
+    if (_smartOnceActive && [_goalMode isEqual:@"manual"]) {
+        NSMutableDictionary *plan=[_goalPlan mutableCopy];
+        plan[@"teamTurnPreserveRequiredGoals"]=@YES;
+        _goalPlan=[plan copy];
+    }
     // Capture before temporary base-goal selection so HP recovery and enemy
     // Combo proofs are computed from the actual recovery-turn goals.
     if ((_auto.active() || _fixedOnceActive) && !_auto.eight() && assistForBoard) {
@@ -1101,9 +1124,9 @@ struct EightPreparationState {
     if (!_auto.eight()) _preview.enemyCombo = {}; // Only this planning pass may provide fresh Combo evidence.
     const bool leaderMinimum = [_goalPlan[@"teamTurnTier"] isEqual:@"shield"] || [_goalPlan[@"teamTurnTier"] isEqual:@"leader-attack"] ||
         [_goalPlan[@"teamTurnTier"] isEqual:@"unshielded-attack"];
-    // A saved total-Combo target belongs to the offensive recipe. A shield
-    // with a Combo trigger and the current enemy counter keep their own minima.
-    const NSUInteger totalCombo = MAX((leaderMinimum || _fourPuzzle) ? NSUInteger(0) : _minimumTotalCombo,
+    // Auto can relax its offensive total on a fallback. Manual smart once
+    // retains the configured minimum alongside native leader/enemy minima.
+    const NSUInteger totalCombo = MAX(((leaderMinimum && ![_goalPlan[@"teamTurnPreserveRequiredGoals"] boolValue]) || _fourPuzzle) ? NSUInteger(0) : _minimumTotalCombo,
         [_goalPlan[@"teamTurnLeaderMinimumCombo"] unsignedIntegerValue]);
     if ((_auto.active() || _fixedOnceActive) && !_auto.eight() && (!fixedBoard || [self fixedAttackBoard])) {
         const bool ignore = _ignoreComboAbsorb && !fixedBoard &&
@@ -1234,6 +1257,7 @@ struct EightPreparationState {
             options.attack.comboAdjustment=int(proven)+(active && c.adjustment>0 ? c.adjustment : 0)-int(debit);
         }
     }
+    options.attack.masterTiming=MasterTimingForState(_preview);
     // Only the exact built-in Stage light recipe opts into this search. Fresh
     // enemy planning above retains all absorption/bonus/debit requirements.
     bool lightOnly = options.goals.count >= 1 && options.goals.count <= 2;
@@ -1265,9 +1289,9 @@ struct EightPreparationState {
         fixedBoard || _stageAvoidColors || _requiredWaitRules ? @"fixed-or-enemy-contract" :
         _preview.assistRecovery.turns || _preview.unmatchableRecovery.valid ||
             [_goalPlan[@"teamTurnRecovery"] boolValue] || [_goalPlan[@"recoveryActive"] boolValue] ? @"first-wave-recovery" :
-        !PHOrbNoSkyfallConfirmed(&_preview) ? @"no-skyfall-unconfirmed" :
         @(PHOrbCascadeShapesEligibilityReason(_preview.board,options));
     options.allowCascadeShapes = [_cascadeShapeReason isEqual:@"eligible"];
+    options.cascadeRefillPossible = options.allowCascadeShapes && !PHOrbNoSkyfallConfirmed(&_preview);
     double remaining = available;
     if (multiplayer) {
         if (!PHOrbCanPreview(&_live) || available <= TimeMargin + StepDuration(_live)) {
@@ -1980,6 +2004,20 @@ struct EightPreparationState {
                 options.allowThornsWithHeartMatch ? route.heartMatches : route.heartFours];
             if (options.allowPoisonWithHeartFour && route.poisonErased && route.heartFours)
                 summary = [summary stringByAppendingFormat:@"\n首消心四連已達成；按隊伍設定允許消毒／猛毒，合計最多 %u 顆。", route.poisonErased];
+            if (checkedOptions.allowCascadeShapes && checkedOptions.cascadeRefillPossible)
+                summary = [summary stringByAppendingString:@"\n盤內堆疊依既有珠預測；未預測新天降，新珠可能接上或改變形狀。"];
+            if (evaluation.masterAwakenings) {
+                if (evaluation.masterActive) summary=[summary stringByAppendingFormat:
+                    @"\n達人多色：預測 %u 攻擊色，%u 個有效覺醒；含等待與放手預留 %.2f／%.2f 秒%@。",
+                    evaluation.masterColors,evaluation.masterAwakenings,
+                    double(evaluation.masterRequiredFrames)/session->_preview.fps,
+                    double(evaluation.masterLimitFrames)/session->_preview.fps,
+                    evaluation.masterFollowUpBasisPoints ? [NSString stringWithFormat:@"，五色追加比例 %u%%（非傷害保證）",
+                        evaluation.masterFollowUpBasisPoints/100] : @""];
+                else summary=[summary stringByAppendingString:evaluation.masterTimingKnown ?
+                    @"\n達人多色：本路徑未符合攻擊色或時間條件，未計入加成。" :
+                    @"\n達人多色：操作時間證據不足，未計入加成。"];
+            }
             summary = [summary stringByAppendingFormat:@"\n求路耗時 %u ms（全部候選）\n選中候選 %u ms／預算 %u ms · %@ · 步數上限 %u",
                 unsigned(searchElapsed), route.elapsedMS, [selectedAttempt[@"budgetMS"] unsignedIntValue],
                 route.deadlineReached ? @"候選已到時間上限" : @"候選未到時間上限",
@@ -2007,7 +2045,9 @@ struct EightPreparationState {
                 route.thornContacts && !PHOrbThornRecoverySatisfied(evaluation,options) ?
                     (options.allowThornsWithHeartMatch ? @"、荊棘路徑缺少首消有效心珠組" : @"、荊棘路徑未消出心四連") : @"", summary] : !route.goalsMet ? [NSString stringWithFormat:@"%@\n%@",
                 GoalsUnmetHeadline(evaluation,checkedOptions.goals,checkedOptions.fixedBoard.forbiddenMatchColors), summary] : route.goalCount ?
-                [NSString stringWithFormat:@"盤面目標已達成 %u／%u 項\n%@", route.matchedGoals, route.goalCount, summary] : summary;
+                [NSString stringWithFormat:@"%@ %u／%u 項\n%@",
+                    checkedOptions.allowCascadeShapes && checkedOptions.cascadeRefillPossible ? @"既有珠模擬預計達成" : @"盤面目標已達成",
+                    route.matchedGoals, route.goalCount, summary] : summary;
             if (!route.hazardsSafe)
                 session->_message = [PoisonFailureContext(evaluation, options) stringByAppendingString:session->_message];
             if (!route.goalsMet || !route.hazardsSafe) {
@@ -2079,7 +2119,7 @@ struct EightPreparationState {
         return;
     }
     _live = current; _hasLive = true;
-    if (_solveOptions.allowCascadeShapes && (_phase != PHOrbSessionPhase::Releasing || _releaseComplete) &&
+    if (_solveOptions.allowCascadeShapes && !_solveOptions.cascadeRefillPossible && (_phase != PHOrbSessionPhase::Releasing || _releaseComplete) &&
         !PHOrbSameNoSkyfall(&_preview,&current)) {
         [self queueStop:@"盤內掉落形狀所需的無天降來源已改變，已停止並放開"];
         if (_phase != PHOrbSessionPhase::Releasing) return;
@@ -2175,6 +2215,8 @@ struct EightPreparationState {
                 const bool valid = _route.fishingExchangeCount ?
                     PHOrbEvaluateMultiFishingBoard(current.board,_route.fishCell,_solveOptions,evaluation) :
                     PHOrbEvaluateWithOptions(current.board,_solveOptions,evaluation);
+                if (valid) PHOrbApplyMasterRelease(evaluation,current.masterClock,current.fps,
+                    _executionElapsed,unsigned(std::ceil(TimeMargin*current.fps)));
                 [self recordExecution:@"release-check" state:&current evaluation:valid ?
                     FishingEvaluationTrace(evaluation,_solveOptions.goals,_route.fishingExchangeCount != 0) : @{@"valid":@NO}];
                 const bool survives=!_preview.enemyTurn.known || PHOrbCanTakeEnemyTurn(&current,evaluation.heartMatches>0);
@@ -2259,9 +2301,24 @@ struct EightPreparationState {
                 !SameFishingPosition(current,_expected,_route))
                 [self queueStop:@"放手前隊伍規劃的盤面已改變，取消本次路徑"];
         }
+        if (_releaseComplete && _solveOptions.attack.roster.known &&
+            std::any_of(std::begin(_solveOptions.attack.roster.members),std::end(_solveOptions.attack.roster.members),
+                [](const PHOrbAttackMember &member) { return member.masterRainbow!=0; })) {
+            PHOrbEvaluation value{};
+            const bool valid=_route.fishingExchangeCount ?
+                PHOrbEvaluateMultiFishingBoard(current.board,_route.fishCell,_solveOptions,value) :
+                PHOrbEvaluateWithOptions(current.board,_solveOptions,value);
+            if (valid) {
+                _executionElapsed=std::max(0.0,time-_startedAt);
+                PHOrbApplyMasterRelease(value,current.masterClock,current.fps,_executionElapsed,
+                    unsigned(std::ceil(TimeMargin*current.fps)));
+                [self recordExecution:@"release-check" state:&current evaluation:
+                    FishingEvaluationTrace(value,_solveOptions.goals,_route.fishingExchangeCount!=0)];
+            }
+        }
         current.verifyFixedRelease = _releaseComplete && _fixedOnceActive;
         current.verifyTeamRelease = _releaseComplete && (_preview.assistRecovery.valid || _preview.unmatchableRecovery.valid);
-        current.verifyCascadeShapes = _releaseComplete && _solveOptions.allowCascadeShapes;
+        current.verifyCascadeShapes = _releaseComplete && _solveOptions.allowCascadeShapes && !_solveOptions.cascadeRefillPossible;
         const bool guardedRelease = _releaseComplete && (_stageAvoidColors || current.verifyFixedRelease || current.verifyTeamRelease || current.verifyCascadeShapes);
         if (!guardedRelease) current.enemyCombo.avoidAttributeColors = 0;
         _expected = current;
@@ -2288,7 +2345,7 @@ struct EightPreparationState {
         _fishStepOrigin = current;
     }
     if (_fixedOnceActive && _awaitingStart && !_startSent) { _fixedOnceStep = nil; _fixedConsumed = true; }
-    current.verifyCascadeShapes = _solveOptions.allowCascadeShapes;
+    current.verifyCascadeShapes = _solveOptions.allowCascadeShapes && !_solveOptions.cascadeRefillPossible;
     _staged = [_engine stageCell:_route.cells[_target] down:YES beginning:(_awaitingStart && !_startSent)
         expected:&current frame:frame reason:&reason];
     if (!_staged) [self queueStop:[self stageAbsorbFailure:reason ?: @"輸入前校驗失敗，已停止"]];
@@ -2524,7 +2581,7 @@ struct EightPreparationState {
             ((_phase == PHOrbSessionPhase::Preview) && time - _previewAt > PreviewLifetime)) {
             [self queueStop:(!read || !PHOrbCanPreview(&current)) ? (reason ?: @"盤面已無法讀取，請重新讀盤") :
                 @"盤面、回合或預覽有效期已改變，請重新讀盤"];
-        } else if (_solveOptions.allowCascadeShapes && !PHOrbSameNoSkyfall(&_preview,&current)) {
+        } else if (_solveOptions.allowCascadeShapes && !_solveOptions.cascadeRefillPossible && !PHOrbSameNoSkyfall(&_preview,&current)) {
             [self queueStop:@"無天降來源已改變，請重新讀盤確認盤內掉落形狀"];
         } else if (_smartOnceActive && (_now < _assistCheckedAt || _now - _assistCheckedAt >= 0.25) &&
             ![self validateAssistRecovery:&current]) {

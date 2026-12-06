@@ -41,6 +41,7 @@ NSDictionary *PHOrbPlanForTeamTurn(NSDictionary *plan, const PHOrbSnapshot *stat
     const BOOL hpKnown = state->automation.hpKnown;
     if (hpKnown && (!state->automation.hp || state->automation.hp > state->automation.maximumHP)) return unavailable();
     const BOOL keepGoals = [plan[@"assistRecoveryKeepGoals"] boolValue];
+    const BOOL preserveRequiredGoals = [plan[@"teamTurnPreserveRequiredGoals"] boolValue];
     const BOOL requireLeaders = !keepGoals && AssistHasLeaderConditions(e);
     const BOOL reduced = requireLeaders && e->leaderGoalsKnown && hpKnown && e->heartFourKnown && e->attackAwakeningsKnown;
     const BOOL unshielded = state->multiplayer.kind==PHOrbMultiplayerNone &&
@@ -76,10 +77,10 @@ NSDictionary *PHOrbPlanForTeamTurn(NSDictionary *plan, const PHOrbSnapshot *stat
     }
     if (!requireLeaders && !addHealing && !rankAttack) return plan;
     PHOrbGoalSet goals={0};
-    // The saved recipe describes the attack turn. On the fallback pass start
-    // from the actual shields. Latent, low-HP and enemy requirements are added
-    // again downstream with fresh evidence for the same turn.
-    for (unsigned i=0;useRecipe && i<base.count;++i) {
+    // Auto recipes may fall back to actual shields. A manual smart one-shot
+    // keeps its mandatory shapes through all tiers, including square counts.
+    // Low-HP and enemy requirements are added downstream from fresh evidence.
+    for (unsigned i=0;(useRecipe || preserveRequiredGoals) && i<base.count;++i) {
         const PHOrbGoal g=base.items[i];
         // Only simple output recipes become optional quality. Exact, square,
         // cross, multigroup, Combo and color requirements remain mandatory.
@@ -140,7 +141,8 @@ NSDictionary *PHOrbPlanForTeamTurn(NSDictionary *plan, const PHOrbSnapshot *stat
     if (unshielded)
         result[@"teamTurnReason"]=@"攻守無法兼得，本回合按已核對的敵傷上限及放手 HP 下限求進攻";
     else if (shieldOnly)
-        result[@"teamTurnReason"]=@"進攻配方未能達成，這一盤改以隊長減傷條款求路";
+        result[@"teamTurnReason"]=preserveRequiredGoals ? @"保留手動必要形狀與組數，加入隊長減傷條款求路" :
+            @"進攻配方未能達成，這一盤改以隊長減傷條款求路";
     else if (leaderAttackOnly)
         result[@"teamTurnReason"]=@"依當回合雙隊長的攻擊與減傷條件求路";
     else if (requireLeaders && e->leaderMinimumSkillUses > state->automation.skillUses)

@@ -655,7 +655,7 @@ static bool SameAttackRoster(const PHOrbAttackRoster *a, const PHOrbAttackRoster
         if (x->number != y->number || x->four != y->four || x->ell != y->ell || x->tee != y->tee ||
             x->cross != y->cross || x->square != y->square || x->combo7 != y->combo7 ||
             x->combo10 != y->combo10 || x->combo14 != y->combo14 || x->combo15 != y->combo15 ||
-            x->link12 != y->link12) return false;
+            x->link12 != y->link12 || x->masterRainbow != y->masterRainbow) return false;
         for (unsigned c = 0; c < 5; ++c)
             if (x->attribute[c] != y->attribute[c] || x->column[c] != y->column[c]) return false;
         for (unsigned c = 0; c < 3; ++c)

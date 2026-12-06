@@ -278,7 +278,7 @@ bool SearchSixFourGuide(const PHOrbBoard &board, const PHOrbSolveOptions &option
                             candidate.score.result.hazardsSafe=false;
                         if (candidate.score.result.goalsMet && candidate.score.result.hazardsSafe) {
                             if (!found || Better(candidate,best,options.thornComboPriority,context.allowPoisonWithHeartFour,
-                                context.activity,true,context.fixedBoard)) { best=candidate; found=true; }
+                                context.activity,true,context.fixedBoard,context.attack.masterTiming)) { best=candidate; found=true; }
                             if (!context.healing.target && !candidate.score.result.attackPreference &&
                                 !context.attack.minimal) return true;
                         }
@@ -301,7 +301,7 @@ bool SearchSixFourGuide(const PHOrbBoard &board, const PHOrbSolveOptions &option
             candidate.score=Evaluate(candidate.cells,context); ++cache.calls;
             if (candidate.thornContacts && !PHOrbThornRecoverySatisfied(candidate.score.result,options))
                 candidate.score.result.hazardsSafe=false;
-            if (!found || Better(candidate,best,options.thornComboPriority,context.allowPoisonWithHeartFour,context.activity,true,context.fixedBoard)) {
+            if (!found || Better(candidate,best,options.thornComboPriority,context.allowPoisonWithHeartFour,context.activity,true,context.fixedBoard,context.attack.masterTiming)) {
                 best=candidate; found=true;
             }
         }

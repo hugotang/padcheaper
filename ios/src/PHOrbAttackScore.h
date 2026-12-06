@@ -46,7 +46,10 @@ inline bool PHOrbAttackRosterValid(const PHOrbAttackRoster &roster) {
 
 // Only actual first-removal groups participate. Do not credit hoped-for
 // skyfall, a saved Combo target, or a leader bonus without its own proof.
-inline double PHOrbAttackBaseline(const PHOrbAttackRoster &roster, const PHOrbAttackMatches &matches, int comboAdjustment=0) {
+// masterRainbow is the caller's separate accumulated-color qualification;
+// this hypothetical value still needs route timing before use in ranking.
+inline double PHOrbAttackBaseline(const PHOrbAttackRoster &roster, const PHOrbAttackMatches &matches, int comboAdjustment=0,
+    bool masterRainbow=false) {
     if (!roster.known || !matches.combos) return 0;
     const unsigned colors=matches.colors&roster.colors;
     const unsigned combos=unsigned(std::max(0,std::min(100,int(matches.combos)+comboAdjustment)));
@@ -59,6 +62,7 @@ inline double PHOrbAttackBaseline(const PHOrbAttackRoster &roster, const PHOrbAt
         for (double value:m.attribute) active|=value>0;
         if (!active) continue;
         double factor=1;
+        if (masterRainbow) for (unsigned n=0;n<m.masterRainbow;++n) factor=PHOrbAttackProduct(factor,50);
         if (combos>=7) factor=PHOrbAttackProduct(factor,combos>=14 ? m.combo14 : m.combo7);
         if (combos>=10) factor=PHOrbAttackProduct(factor,m.combo10);
         if (combos>=15) factor=PHOrbAttackProduct(factor,m.combo15);

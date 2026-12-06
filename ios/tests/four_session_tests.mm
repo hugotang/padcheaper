@@ -75,11 +75,11 @@ static void Queue(PHFourSession *s,FourEngine *e) {
     e->live.page=PHFourQueueConfirm; Tick(s,e,4); Tick(s,e,4.01);
     e->live.page=PHFourMatching; e->live.phase=59; e->live.interactive=false; Tick(s,e,5);
 }
-static void DraftPage(PHFourState &s) {
+static void DraftPage(PHFourState &s,uint32_t menu=261) {
     s.page=PHFourDraft; s.data=90; s.seat=1; s.leader=9014198;
-    s.menu=s.requestedMenu=261; s.phase=18; s.interactive=s.stable=true;
+    s.menu=s.requestedMenu=menu; s.phase=18; s.interactive=s.stable=true;
     s.floor=3; s.matchDungeon=777; s.matchSeed=123; s.floorList=80;
-    s.draftSourceKnown=s.eventSourceKnown=s.hostKnown=true; s.hostFlags=3;
+    s.draftSourceKnown=s.eventSourceKnown=s.hostKnown=true; s.hostFlags=menu==261 ? 3 : 1;
     s.modal=0; s.modalKind=0; s.modalOwned=s.blocked=false; s.wait=PHFourWaitNone;
     s.draftPhase=7; s.timerActive=true; s.durationLowerBound=20;
     s.leaderCard.colors=1; s.leaderCard.known=true;
@@ -87,16 +87,16 @@ static void DraftPage(PHFourState &s) {
         auto &c=s.candidates[i]; c.id=9000100+i; c.colors=1u<<i; c.selectable=c.known=true;
     }
 }
-static void IntroPage(PHFourState &s,uint16_t phase=0,uint32_t modal=25) {
-    DraftPage(s); s.page=PHFourMatching; s.draftPhase=phase;
+static void IntroPage(PHFourState &s,uint16_t phase=0,uint32_t modal=25,uint32_t menu=261) {
+    DraftPage(s,menu); s.page=PHFourMatching; s.draftPhase=phase; s.hostFlags&=~1u;
     s.floor=1; s.leader=0; s.leaderCard={};
     s.interactive=s.draftSourceKnown=s.timerActive=false;
     for (auto &c:s.candidates) c={};
     s.modalKind=modal; s.modal=modal ? 50 : 0; s.modalOwned=s.blocked=modal!=0;
     s.wait=PHFourPassiveWait(s);
 }
-static void Draft(PHFourSession *s,FourEngine *e) {
-    Queue(s,e); DraftPage(e->live);
+static void Draft(PHFourSession *s,FourEngine *e,uint32_t menu=261) {
+    Queue(s,e); DraftPage(e->live,menu);
     Tick(s,e,6);
 }
 static void Picks(PHFourSession *s,FourEngine *e,bool retireOnLast=false) {
@@ -112,17 +112,20 @@ static void Picks(PHFourSession *s,FourEngine *e,bool retireOnLast=false) {
     }
 }
 int main() { @autoreleasepool {
-    {
+    for (uint32_t menu:{261u,262u}) {
         auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu();
         auto s=[[PHFourSession alloc] initWithEngine:e battle:b]; Queue(s,e);
-        IntroPage(e->live); e->live.matchSeed=122; e->live.floorList=79; Tick(s,e,6);
+        e->live.page=PHFourTransition; e->live.phase=17; e->live.requestedMenu=menu; e->live.stable=false;
+        Tick(s,e,5.5);
+        Check(s.active && e->sends==3,"recorded menu267 to menu262 transition does not touch or stop");
+        IntroPage(e->live,0,25,menu); e->live.matchSeed=122; e->live.floorList=79; Tick(s,e,6);
         Check(s.active && e->sends==3 && !b->starts,"known blocked wait modal preserves confirmed queue without input");
         Tick(s,e,40);
-        IntroPage(e->live,3,0); e->live.floor=3; Tick(s,e,50);
+        IntroPage(e->live,3,0,menu); e->live.floor=3; Tick(s,e,50);
         Check(s.active && e->sends==3 && [s.snapshot[@"message"] containsString:@"動畫"],
             "native start can replace the provisional seed/list and choose the floor before leader binding");
-        IntroPage(e->live,6,0); Tick(s,e,55);
-        DraftPage(e->live); Tick(s,e,60);
+        IntroPage(e->live,6,0,menu); Tick(s,e,55);
+        DraftPage(e->live,menu); Tick(s,e,60);
         Check(s.active && e->sends==4 && e->action==PHFourPick,"settled verified draft resumes selection exactly once");
         NSArray<NSDictionary *> *history=s.snapshot[@"nativeHistory"];
         NSDictionary *first=history.lastObject[@"page"];
@@ -142,10 +145,10 @@ int main() { @autoreleasepool {
         Tick(s,e,124);
         Check(!s.active && e->sends==2,"phase updates never renew confirmation-to-draft timeout or repeat confirmation");
     }
-    for (unsigned failure=0;failure<12;++failure) {
+    for (uint32_t menu:{261u,262u}) for (unsigned failure=0;failure<14;++failure) {
         auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu();
         auto s=[[PHFourSession alloc] initWithEngine:e battle:b]; Queue(s,e);
-        IntroPage(e->live,3,0); Tick(s,e,6);
+        IntroPage(e->live,3,0,menu); Tick(s,e,6);
         if (failure==0) { e->live.modalKind=19; e->live.modal=50; e->live.blocked=true; }
         if (failure==1) e->live.inputQuiet=false;
         if (failure==2) ++e->live.input;
@@ -153,11 +156,14 @@ int main() { @autoreleasepool {
         if (failure==4) ++e->live.matchSeed;
         if (failure==5) ++e->live.data;
         if (failure==6) ++e->live.serial;
-        if (failure==7) { DraftPage(e->live); ++e->live.floorList; }
+        if (failure==7) { DraftPage(e->live,menu); ++e->live.floorList; }
         if (failure==8) e->live.selected[0]=9000101;
         if (failure==9) e->failRead=true;
         if (failure==10) e->live.draftPhase=0;
         if (failure==11) [s stop:@"manual stop"];
+        if (failure==12) e->live.hostFlags^=2u;
+        if (failure==13) { e->live.menu=e->live.requestedMenu=menu==261 ? 262 : 261; e->live.hostFlags^=2u; }
+        e->live.wait=PHFourPassiveWait(e->live);
         Tick(s,e,7);
         Check(!s.active && e->sends==3 && !b->starts,
             "modal, takeover, input, seat, match, window, selection, read failure, regression or stop revokes waiting");
@@ -230,9 +236,9 @@ int main() { @autoreleasepool {
         e->live.page=PHFourTransition; e->live.stable=false; e->live.menu=e->live.requestedMenu=130; e->live.phase=26;
         Tick(s,e,15); Check(!s.active && e->sends==1,"foreign page cannot borrow the longer network wait");
     }
-    {
+    for (uint32_t menu:{261u,262u}) {
         auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu(); b->roster=true;
-        auto s=[[PHFourSession alloc] initWithEngine:e battle:b]; Draft(s,e); Picks(s,e);
+        auto s=[[PHFourSession alloc] initWithEngine:e battle:b]; Draft(s,e,menu); Picks(s,e);
         Check(s.active && e->sends==7 && [s.snapshot[@"selected"] count]==4,"one queue and four acknowledged picks");
         e->live.page=PHFourWaiting; Tick(s,e,11); Check(e->sends==7,"waiting never presses reroll or ready");
         e->live.page=PHFourBattle; b->live=Board();
@@ -282,6 +288,7 @@ int main() { @autoreleasepool {
     }
     {
         PHFourState a=Menu(),b=a; a.seat=b.seat=1; a.data=b.data=90; a.leader=b.leader=7;
+        a.menu=a.requestedMenu=b.menu=b.requestedMenu=261; a.hostFlags=b.hostFlags=3;
         a.draftSourceKnown=b.draftSourceKnown=true;
         a.page=b.page=PHFourDraft;
         b.selected[0]=10; Check(PHFourPickReceipt(a,b,10),"exact single pick accepted");
@@ -302,9 +309,10 @@ int main() { @autoreleasepool {
         y.dragged=123; Check(!PHFourReleased(x,y),"floor advance with a held token is never release acknowledgement");
         y.dragged=0; ++y.multiplayer.clockStart; Check(!PHFourReleased(x,y),"new match cannot acknowledge the old release");
     }
-    for (unsigned failure=0;failure<9;++failure) {
+    for (uint32_t menu:{261u,262u}) for (unsigned failure=0;failure<11;++failure) {
         PHFourState queue=Menu(); Overview(queue);
-        PHFourState draft=queue; draft.page=PHFourDraft; draft.menu=draft.requestedMenu=261; draft.floor=3;
+        PHFourState draft=queue; draft.page=PHFourDraft; draft.menu=draft.requestedMenu=menu; draft.floor=3;
+        draft.hostFlags=menu==261 ? 3 : 1;
         draft.draftSourceKnown=true; draft.matchDungeon=777; draft.floorList=80;
         Check(PHFourDraftFromQueue(queue,draft),"native event floor selection may differ from queued floor 1");
         if (failure==0) draft.draftSourceKnown=false;
@@ -316,6 +324,8 @@ int main() { @autoreleasepool {
         if (failure==6) queue.variant=16;
         if (failure==7) queue.menu=queue.requestedMenu=266;
         if (failure==8) draft.variant=16;
+        if (failure==9) draft.hostFlags^=2u;
+        if (failure==10) draft.requestedMenu=menu==261 ? 262 : 261;
         Check(!PHFourDraftFromQueue(queue,draft),"unbound floor, other event/round/input/owner/variant cannot inherit the queue");
     }
     for (unsigned failure=0;failure<4;++failure) {

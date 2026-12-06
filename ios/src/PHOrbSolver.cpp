@@ -164,6 +164,8 @@ struct Node {
     uint8_t thornContacts = 0;
     uint8_t length = 1;
     bool fished = false;
+    uint8_t masterTakes = 0; // Multi-take nodes supply their actual exchange count.
+    bool masterMulti = false;
     Score score;
 };
 
@@ -1107,6 +1109,13 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
     attackMatches.combos=result.firstWaveCombos;
     attackMatches.colors|=firstColors&32u;
     result.attackBaseline=PHOrbAttackBaseline(context.attack.roster,attackMatches,context.attack.comboAdjustment);
+    result.attackUntimedBaseline=result.masterAttackBaseline=result.attackBaseline;
+    if (context.attack.roster.known) {
+        for (const auto &member:context.attack.roster.members) result.masterAwakenings+=member.masterRainbow;
+        result.masterColors=uint8_t(Count(result.resolvedAttackColors&context.attack.roster.colors));
+        if (result.masterAwakenings && result.masterColors>=4)
+            result.masterAttackBaseline=PHOrbAttackBaseline(context.attack.roster,attackMatches,context.attack.comboAdjustment,true);
+    }
     result.attackBaselineKnown=context.attack.roster.known;
     result.attackPreference=context.attack.roster.known;
     for (unsigned c=0;c<5;++c) result.attackPreference |= context.attack.four[c] || context.attack.column[c];
@@ -1292,6 +1301,9 @@ Score Evaluate(Cells cells, const Context &context) {
         a.healingProgress=std::min(a.healingProgress,b.healingProgress);
         a.attackShapeValue=std::min(a.attackShapeValue,b.attackShapeValue);
         a.attackBaseline=std::min(a.attackBaseline,b.attackBaseline);
+        a.attackUntimedBaseline=std::min(a.attackUntimedBaseline,b.attackUntimedBaseline);
+        a.masterAttackBaseline=std::min(a.masterAttackBaseline,b.masterAttackBaseline);
+        a.masterColors=std::min(a.masterColors,b.masterColors);
         a.hazardsSafe &= b.hazardsSafe;
         for (unsigned g = 0; g < context.goals.count; ++g) {
             a.goalHits[g] = std::min(a.goalHits[g], b.goalHits[g]);
@@ -1346,6 +1358,8 @@ bool SameCycleEvaluation(const PHOrbEvaluation &a, const PHOrbEvaluation &b) {
         a.goalsMet == b.goalsMet && a.hazardsSafe == b.hazardsSafe && a.mortalPoisonErased == b.mortalPoisonErased &&
         a.healingEstimate == b.healingEstimate && a.healingProgress == b.healingProgress && a.healingTarget == b.healingTarget &&
         a.attackShapeValue==b.attackShapeValue && a.attackBaseline==b.attackBaseline && a.attackBaselineKnown==b.attackBaselineKnown &&
+        a.attackUntimedBaseline==b.attackUntimedBaseline && a.masterAttackBaseline==b.masterAttackBaseline &&
+        a.masterAwakenings==b.masterAwakenings && a.masterColors==b.masterColors &&
         a.minimalRoute==b.minimalRoute && a.attackPreference==b.attackPreference;
 }
 
@@ -1457,7 +1471,8 @@ public:
 // Keep this policy explicit even though candidates in a beam layer normally
 // have equal lengths. Recovery may also retain candidates from earlier layers.
 bool Better(const Node &a, const Node &b, bool thornComboPriority, bool allowPoisonWithHeartFour,
-            const PHOrbActivityObjective &activity, bool routeOrder = false, PHOrbFixedBoardPolicy fixedBoard = {}) {
+            const PHOrbActivityObjective &activity, bool routeOrder = false, PHOrbFixedBoardPolicy fixedBoard = {},
+            const PHOrbMasterTiming &masterTiming = {}) {
     const auto &ar = a.score.result, &br = b.score.result;
     if (ar.hazardsSafe != br.hazardsSafe) return ar.hazardsSafe;
     if (ar.unmatchedBombs != br.unmatchedBombs) return ar.unmatchedBombs < br.unmatchedBombs;
@@ -1473,8 +1488,15 @@ bool Better(const Node &a, const Node &b, bool thornComboPriority, bool allowPoi
     // authorize more poison or thorn damage under Combo-priority policies.
     if (ar.goalsMet && br.goalsMet && ((ar.healingTarget && ar.healingTarget == br.healingTarget) ||
         ar.minimalRoute || br.minimalRoute || ar.attackPreference || br.attackPreference)) {
-        const auto left = PHOrbTeamTurnQuality(ar, a.thornDamage);
-        const auto right = PHOrbTeamTurnQuality(br, b.thornDamage);
+        const auto quality=[&](const Node &node) {
+            const auto &value=node.score.result;
+            if (!value.masterAwakenings) return PHOrbTeamTurnQuality(value,node.thornDamage);
+            const auto output=PHOrbMasterOutputForRoute(value,masterTiming,node.length-1,
+                node.masterMulti ? node.masterTakes : unsigned(node.fished),node.masterMulti);
+            return PHOrbTeamTurnQuality(value,node.thornDamage,output.baseline,output.followUpBasisPoints);
+        };
+        const auto left = quality(a);
+        const auto right = quality(b);
         if (left != right) return left > right;
     }
     if (ar.goalsMet && br.goalsMet && ar.minimalRoute && br.minimalRoute && a.length != b.length)
@@ -1601,7 +1623,7 @@ bool BetterForSearch(const Node &a, const Node &b, unsigned focus, bool thornCom
         const unsigned bv = b.score.progress + 3 * b.score.goalProgress[focus];
         if (av != bv) return av > bv;
     }
-    return Better(a, b, thornComboPriority, allowPoisonWithHeartFour, context.activity, false, context.fixedBoard);
+    return Better(a, b, thornComboPriority, allowPoisonWithHeartFour, context.activity, false, context.fixedBoard,context.attack.masterTiming);
 }
 
 #include "PHOrbBeamSelection.inc"
@@ -1722,6 +1744,8 @@ bool PHOrbEvaluateRoute(const PHOrbBoard &board, const PHOrbRoute &route, const 
     if (route.allowThornFishing && !options.allowThornFishing) return false;
     result.hazardsSafe &= PHOrbRemainingThornBudget(&board,&route,0,&options.thorns,&thornDamage,&thornContacts);
     if (thornContacts) result.hazardsSafe &= PHOrbThornRecoverySatisfied(result,options);
+    PHOrbApplyMasterRoute(result,options.attack.masterTiming,route.count-1,
+        route.fishingExchangeCount ? route.fishingExchangeCount : unsigned(route.fishing),route.fishingExchangeCount!=0);
     return true;
 }
 
@@ -1905,7 +1929,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         };
         auto search = [&](const Context &scoring, unsigned firstDepth, unsigned focus,
                           Clock::time_point passDeadline, bool saveFrontiers, bool noContacts = false,
-                          bool activityRows = false, bool qualityGoal = false) {
+                          bool activityRows = false, bool qualityGoal = false, unsigned stepLimit = PHOrbMaxSteps) {
             ++passes;
             // Recovery changes hint policy/repair weights, so it must not
             // inherit another pass's scores. Exact validation is unchanged.
@@ -1918,7 +1942,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             // Optional passes pay for both guided and original evaluations;
             // do not reuse a cheap main pass's batched deadline interval.
             const unsigned passClockMask=qualityGoal || scoring.shapeGoals || scoring.colorRecovery || scoring.cascadeGuidance ? 0u : deadlineMask;
-            for (unsigned depth = firstDepth; depth < options.steps && !passEnded && !timedOut; ++depth) {
+            for (unsigned depth = firstDepth; depth < std::min(options.steps,stepLimit) && !passEnded && !timedOut; ++depth) {
                 if (cannotImprove(depth)) break;
                 next.clear(); visited.clear();
                 for (const Node &parent : beam) {
@@ -2016,7 +2040,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                                 best = child; found = true; return;
                             }
                         }
-                        if (!found || Better(child, best, options.thornComboPriority, options.allowPoisonWithHeartFour, options.activity, true, options.fixedBoard)) {
+                        if (!found || Better(child, best, options.thornComboPriority, options.allowPoisonWithHeartFour, options.activity, true, options.fixedBoard,options.attack.masterTiming)) {
                             if (scoring.alternateShapeHints && !canonicalScore) {
                                 child.score = Evaluate(child.cells,context); ++evaluationCache.calls;
                                 if (heartPending) child.score.result.hazardsSafe = false;
@@ -2031,7 +2055,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                     }
                     if (passEnded || timedOut) break;
                 }
-                if (next.empty() || passEnded || timedOut || depth + 1 == options.steps) break;
+                if (next.empty() || passEnded || timedOut || depth + 1 == std::min(options.steps,stepLimit)) break;
                 // Keep at most two small frontiers from early and middle
                 // depths. These are genuinely discarded nodes, not copies
                 // of the beam that the first pass already expanded.
@@ -2274,15 +2298,15 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                 // direction's share too; an expired share starts no beam.
                 if (cancel.load(std::memory_order_relaxed) || Clock::now()>=until) continue;
                 ++evaluationCache.calls;
-                if (Evaluate(best.cells,guided).result.goalsMet) continue;
+                if (Evaluate(best.cells,guided).result.goalsMet && unsigned(best.length-1)<=target.stepLimit) continue;
                 if (cancel.load(std::memory_order_relaxed) || Clock::now()>=until) continue;
                 const unsigned before=evaluated;
                 const Node retained=best;
                 beam=starts; ++attackAlternativePasses;
-                search(guided,startDepth,target.focus,until,false,false,false,true);
+                search(guided,startDepth,target.focus,until,false,false,false,true,target.stepLimit);
                 attackAlternativeCandidates+=evaluated-before;
                 attackAlternativeImprovements+=Better(best,retained,options.thornComboPriority,
-                    options.allowPoisonWithHeartFour,options.activity,true,options.fixedBoard);
+                    options.allowPoisonWithHeartFour,options.activity,true,options.fixedBoard,options.attack.masterTiming);
             }
         }
         // A feasible link/Combo route can crowd out incomplete, stronger row

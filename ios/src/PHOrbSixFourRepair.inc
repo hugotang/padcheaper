@@ -36,7 +36,7 @@ public:
             node.thornDamage || !node.score.result.hazardsSafe) return;
         const Bits bit = Bits(1) << mask;
         if (!(_present & bit) || Better(node,_nodes[mask],false,context.allowPoisonWithHeartFour,
-                                       context.activity,true,context.fixedBoard)) {
+                                       context.activity,true,context.fixedBoard,context.attack.masterTiming)) {
             _nodes[mask] = node; _present |= bit;
         }
     }
@@ -45,7 +45,7 @@ public:
         for (unsigned mask = 1; mask < _nodes.size(); ++mask)
             if (_present & (Bits(1) << mask)) result.push_back(_nodes[mask]);
         std::sort(result.begin(),result.end(),[&](const Node &a, const Node &b) {
-            return Better(a,b,false,context.allowPoisonWithHeartFour,context.activity,true,context.fixedBoard);
+            return Better(a,b,false,context.allowPoisonWithHeartFour,context.activity,true,context.fixedBoard,context.attack.masterTiming);
         });
         if (result.size() > limit) result.resize(limit);
         return result;
@@ -147,7 +147,7 @@ void RepairSixFours(const PHOrbSolveOptions &options, const Context &context, Si
                 candidate.score = cache.score(candidate.cells,context);
                 ++evaluated; ++repairCandidates;
                 exploredDepth = std::max(exploredDepth,unsigned(candidate.length - 1));
-                if (Better(candidate,best,false,context.allowPoisonWithHeartFour,context.activity,true,context.fixedBoard))
+                if (Better(candidate,best,false,context.allowPoisonWithHeartFour,context.activity,true,context.fixedBoard,context.attack.masterTiming))
                     best = candidate;
                 seeds.offer(candidate,context);
                 return !best.score.result.goalsMet;
