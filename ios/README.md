@@ -1,6 +1,8 @@
 # 編譯及載入 PADCheaper
 
-目前交付 **0.5.85-orbs**：實際有效達人多色、一般盤內堆疊、智慧單次保留必要目標及 4P 選人過場修正。完整非 UI／solver／sanitizer／iPhoneOS／簽章、瀏覽器與四輪 UI 通過；真機仍待驗。[CI #261](https://github.com/hugotang/padcheaper/actions/runs/47617511815) · [版本說明](docs/release-0.5.85.md) · [驗證收據](research/verification-0.5.85.json)
+目前交付 **0.5.86-orbs**：4P 三批選員／HOLD、隊長與技能覺醒評分、host 開始、首盤逾時與首消 Combo 摘要修正。Windows 與完整 macOS 非 UI／solver／sanitizer／iPhoneOS／簽章通過；UI 套件刻意省略，真機仍待驗。[CI #262](https://github.com/hugotang/padcheaper/actions/runs/47630798082) · [版本說明](docs/release-0.5.86.md) · [驗證收據](research/verification-0.5.86.json)
+
+前次交付 **0.5.85-orbs**：實際有效達人多色、一般盤內堆疊、智慧單次保留必要目標及 4P 選人過場修正。完整非 UI／solver／sanitizer／iPhoneOS／簽章、瀏覽器與四輪 UI 通過；真機仍待驗。[CI #261](https://github.com/hugotang/padcheaper/actions/runs/47617511815) · [版本說明](docs/release-0.5.85.md) · [驗證收據](research/verification-0.5.85.json)
 
 來源版本與功能描述以 [release.json](release.json) 為準；各版變更、驗證與交付紀錄見 [CHANGELOG](CHANGELOG.md)，待驗證的改動見 [開發紀錄](docs/development.md)。
 

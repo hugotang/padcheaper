@@ -1,6 +1,6 @@
 # 4P オートマッチ：配對打一場
 
-**2026-12-06 新修正已完成來源，尚未編譯測試。** 0.5.85 真機回報確認只用了首批候選，且進場等待誤用末次選人時間。下述三批 HOLD／換批、host 開始、依隊長與技能／覺醒評分及首盤獨立期限均屬本次待驗來源；舊版 CI 不涵蓋它們。[本次研究收據](../research/four-player-draft-20261206.json) · [待驗清單](development.md)
+**三批選人、host 開始與首盤等待修正已隨 0.5.86 編譯測試通過。** [CI #262](https://github.com/hugotang/padcheaper/actions/runs/47630798082) 第 1 次執行；真機仍待驗。 0.5.85 真機回報確認只用了首批候選，且進場等待誤用末次選人時間。下述三批 HOLD／換批、host 開始、依隊長與技能／覺醒評分及首盤獨立期限均由本次 4P native／Session 案例執行驗證；舊版 CI 不涵蓋它們。[本次研究收據](../research/four-player-draft-20261206.json) · [待驗清單](development.md)
 
 
 **262 選人頁修正已隨 0.5.85 編譯測試通過。** [CI #261](https://github.com/hugotang/padcheaper/actions/runs/47617511815) 第 1 次執行，真機仍待驗。 0.5.84 真機 log 停在 `menu267→262`／phase 17；先前只處理 261。新來源接受原生共用選人 handler 的兩個入口，分別核對 261 有／262 無 host flag 2，綁定後不得跨角色，等待及操作限制維持。[本次回報與來源收據](../research/device-regressions-20261206.json)

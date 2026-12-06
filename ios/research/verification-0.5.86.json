@@ -1,25 +1,1134 @@
 {
-  "schema": 1,
   "version": "0.5.86-orbs",
-  "date": "2026-12-06",
-  "status": "build-test-authorized-pending",
-  "buildVerified": false,
-  "testSuitesExecuted": false,
+  "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+  "checkedOn": "2026-12-06",
+  "buildVerified": true,
+  "testSuitesExecuted": true,
   "deviceVerified": false,
-  "uiScope": "none",
-  "scope": [
-    "three native offers with HOLD and up to two refreshes",
-    "leader-compatible awakening and manual skill scoring",
-    "ready host native Start once",
-    "first battle entry timeout",
-    "first-wave Combo preview"
+  "ci": {
+    "number": 262,
+    "id": "47630798082",
+    "attempt": 1,
+    "url": "https://github.com/hugotang/padcheaper/actions/runs/47630798082",
+    "runner": "macos-26",
+    "conclusion": "success",
+    "steps": {
+      "Set up job": "success",
+      "Checkout": "success",
+      "Show iOS SDK toolchain": "success",
+      "Validate target and run protocol tests": "success",
+      "Compile arm64 iPhoneOS dylib": "success",
+      "Record selected UI coverage": "success",
+      "Preserve Coral search acceptance results": "success",
+      "Verify editor save and mobile interactions": "skipped",
+      "Upload editor browser diagnostics": "skipped",
+      "Inspect Mach-O and signature": "success",
+      "Upload dylib and installation notes": "success",
+      "Verify floating GUI in iOS Simulator": "skipped",
+      "Upload GUI probe diagnostics": "skipped",
+      "Build summary": "success",
+      "Post Checkout": "success",
+      "Complete job": "success"
+    },
+    "ui": "none",
+    "skipped": [
+      "Upload GUI probe diagnostics",
+      "Upload editor browser diagnostics",
+      "Verify editor save and mobile interactions",
+      "Verify floating GUI in iOS Simulator"
+    ],
+    "logSHA256": "aa39e785ebd1649458aaec574807798204bebfd4bbcdce99eb4b506591f06e5d"
+  },
+  "binary": {
+    "sha256": "75afa7729caf51bc37cd9cbd56c2d76c27d89ec2ae261073c8d78ee6c8b744fd",
+    "size": 13184240,
+    "architecture": "arm64",
+    "platform": "iPhoneOS",
+    "minimumIOS": "15.0",
+    "signatureVerified": true
+  },
+  "artifacts": [
+    {
+      "name": "PADCheaper-iOS-arm64-262",
+      "id": 15981140670,
+      "createdAt": "2026-12-06T09:28:23Z",
+      "sha256": "593660bb544ab6de6bcd5f7f6753135ff2e8ad5101814e1cbed288fcc619853b"
+    },
+    {
+      "name": "PADCheaper-Coral-acceptance-262",
+      "id": 15980687153,
+      "createdAt": "2026-12-06T09:28:18Z",
+      "sha256": "6eb67dff7b4a843ee98234353c0564fd22c81cf4b952a322e2bfb90cc277c443"
+    }
   ],
-  "pending": [
-    "local and macOS full non-UI tests",
-    "4P native and Session cases",
-    "ASan/UBSan and iPhoneOS arm64 signature",
-    "exact source and artifact verification",
-    "new immutable delivery",
-    "device match synchronization and native controls"
-  ]
+  "nativeLogMarkers": [
+    "four session failures: 0",
+    "four native failures: 0",
+    "Orb profiles tests: passed",
+    "Orb planning tests: passed",
+    "stage native: 0 failures",
+    "stage session: 0 failures",
+    "Orb solver/model tests: passed",
+    "Private shape guidance tests: passed",
+    "Sanitized solve tests: 0 failures",
+    "Orb native tests: passed",
+    "Orb session tests: passed",
+    "Common team-turn and low-HP Session integration: passed",
+    "Team attack and shield fallback Session tests: passed",
+    "Native battle provider tests: passed",
+    "Battle session tests: passed",
+    "Bundle identity and configuration tests: passed",
+    "Verified enemy-turn attack/shield Session tests: passed",
+    "Native enemy-turn bound and input guards: passed",
+    "Magnard B5 independent replay:",
+    "Required skill cooldown wait Session tests: passed (31 scenarios)"
+  ],
+  "coralMacOS": {
+    "B4": {
+      "floor": 4,
+      "routes": 24,
+      "phases": 144,
+      "passed": true,
+      "scope": "legal paths and exact first-removal groups; no damage or native timing"
+    },
+    "B5": {
+      "floor": 5,
+      "routes": 24,
+      "phases": 144,
+      "passed": true,
+      "scope": "legal paths and exact first-removal groups; no damage or native timing"
+    }
+  },
+  "magnardB5MacOS": [
+    {
+      "missingHP": 115533,
+      "budgetMS": 800,
+      "elapsedMS": 384,
+      "replayed": true,
+      "healing": 48242,
+      "waterFour": true,
+      "firstWaveCombos": 6,
+      "path": [
+        22,
+        17,
+        11,
+        10,
+        9,
+        14,
+        13,
+        8,
+        1,
+        2,
+        7,
+        8,
+        1,
+        2,
+        7,
+        13,
+        19,
+        24,
+        25,
+        19,
+        13,
+        7,
+        2,
+        9,
+        10,
+        11,
+        16,
+        22,
+        21,
+        20,
+        27,
+        21,
+        22,
+        17,
+        11,
+        10,
+        9,
+        2,
+        1,
+        8,
+        9
+      ],
+      "phases": [
+        {
+          "spinner": 1,
+          "combos": 6,
+          "healing": 48242,
+          "waterFour": true
+        },
+        {
+          "spinner": 4,
+          "combos": 6,
+          "healing": 48242,
+          "waterFour": true
+        },
+        {
+          "spinner": 5,
+          "combos": 6,
+          "healing": 48242,
+          "waterFour": true
+        }
+      ]
+    },
+    {
+      "missingHP": 33885,
+      "budgetMS": 800,
+      "elapsedMS": 210,
+      "replayed": true,
+      "healing": 33885,
+      "waterFour": true,
+      "firstWaveCombos": 6,
+      "path": [
+        2,
+        7,
+        8,
+        9,
+        14,
+        13,
+        7,
+        1,
+        8,
+        9,
+        16,
+        21,
+        14,
+        9,
+        10,
+        17
+      ],
+      "phases": [
+        {
+          "spinner": 1,
+          "combos": 6,
+          "healing": 33885,
+          "waterFour": true
+        },
+        {
+          "spinner": 4,
+          "combos": 6,
+          "healing": 33885,
+          "waterFour": true
+        },
+        {
+          "spinner": 5,
+          "combos": 6,
+          "healing": 33885,
+          "waterFour": true
+        }
+      ]
+    }
+  ],
+  "assistRecoveryMacOS": {
+    "passed": true,
+    "routes": 2,
+    "phases": 6,
+    "scope": "captured ordinary paths, first-removal fire/water/recovery L, injured heart four and hazards; device unverified"
+  },
+  "coralB15MacOS": {
+    "solved": true,
+    "goals": 6,
+    "steps": 44,
+    "elapsedMS": 2000
+  },
+  "local": {
+    "version": "0.5.86-orbs",
+    "executedSource": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+    "passed": true,
+    "models": {
+      "version": "0.5.86-orbs",
+      "checks": [
+        {
+          "argv": [
+            "python",
+            "-X",
+            "utf8",
+            "ios/tests/release_metadata_tests.py"
+          ],
+          "exitCode": 0,
+          "seconds": 0.25,
+          "log": "local-1.log",
+          "sha256": "f47c90c5d7841d75dc4d84fde002d90b7e37c481f66d04492a3ef25390fce80b"
+        },
+        {
+          "argv": [
+            "python",
+            "-X",
+            "utf8",
+            "ios/tests/package_coverage_tests.py"
+          ],
+          "exitCode": 0,
+          "seconds": 0.12,
+          "log": "local-2.log",
+          "sha256": "383a12fba9b5b327054a24ce7e5739569c4f0b6621facd981f2d6a4271063b3c"
+        },
+        {
+          "argv": [
+            "python",
+            "-X",
+            "utf8",
+            "ios/tests/leader_catalog_tests.py"
+          ],
+          "exitCode": 0,
+          "seconds": 0.33,
+          "log": "local-3.log",
+          "sha256": "a3ea9d831654b19623cd565a07b48a90fbbf1afd1cb1db3619d6c8596c8c0965"
+        },
+        {
+          "argv": [
+            "python",
+            "-X",
+            "utf8",
+            "ios/tests/editor_supplement_tests.py"
+          ],
+          "exitCode": 0,
+          "seconds": 0.2,
+          "log": "local-4.log",
+          "sha256": "c9fba4e40658dccfa95003e739bb71286dda1214fa65bf42ff2b42a5246856a8"
+        },
+        {
+          "argv": [
+            "node",
+            "ios/tests/formation_tests.js"
+          ],
+          "exitCode": 0,
+          "seconds": 0.12,
+          "log": "local-5.log",
+          "sha256": "c18539b55e20438bac91c155749854447e030e22d7d107afeb30a6f12133c339"
+        },
+        {
+          "argv": [
+            "node",
+            "ios/tests/catalog_update_tests.js"
+          ],
+          "exitCode": 0,
+          "seconds": 0.73,
+          "log": "local-6.log",
+          "sha256": "f0c343377be1a6d4fcb8dea7554bc2ba526be54c964aeb2455be494b87ffd7df"
+        },
+        {
+          "argv": [
+            "node",
+            "ios/tests/team_model_tests.js"
+          ],
+          "exitCode": 0,
+          "seconds": 0.16,
+          "log": "local-7.log",
+          "sha256": "4f138f42b23944d17e83de6b6e3db1f54cdf2e5d8e89243ae706cdc4e975a4b3"
+        },
+        {
+          "argv": [
+            "node",
+            "ios/tests/team_dungeon_tests.js"
+          ],
+          "exitCode": 0,
+          "seconds": 0.19,
+          "log": "local-8.log",
+          "sha256": "3e815868ed9d96efa4890a776bae420a3a8b76e69180879d84b331a24edc2d82"
+        },
+        {
+          "argv": [
+            "node",
+            "ios/tests/solver_replay_tests.js"
+          ],
+          "exitCode": 0,
+          "seconds": 0.06,
+          "log": "local-9.log",
+          "sha256": "98f2ae11859053c92bcf424f975258620fa51b5971b4e570418bce7baacdf5d9"
+        }
+      ],
+      "passed": true
+    },
+    "portableExitCode": 0,
+    "portableLogSHA256": "515a022d45545dbdccf9e061493ad95995b82ae8f818c6a604c01def57a430f5",
+    "portableSourceFiles": [
+      "ios/src/PHBadgeModel.c",
+      "ios/src/PHBadgeModel.h",
+      "ios/src/PHBadges.h",
+      "ios/src/PHBattleEntry.inc",
+      "ios/src/PHBattleMemberReader.h",
+      "ios/src/PHBattleMemberState.h",
+      "ios/src/PHBattleModel.c",
+      "ios/src/PHBattleModel.h",
+      "ios/src/PHBattlePolicy.h",
+      "ios/src/PHBattlePreset.c",
+      "ios/src/PHBattlePreset.h",
+      "ios/src/PHBattleProvider.inc",
+      "ios/src/PHBattleSession.h",
+      "ios/src/PHBattleTeams.inc",
+      "ios/src/PHClearRecord.h",
+      "ios/src/PHCodec.h",
+      "ios/src/PHConfiguration.h",
+      "ios/src/PHDataTarget.h",
+      "ios/src/PHDeckPersistence.h",
+      "ios/src/PHEnemyActions.h",
+      "ios/src/PHEnemyDamage.h",
+      "ios/src/PHEnemyDispatch.h",
+      "ios/src/PHEnemySelector.h",
+      "ios/src/PHEnemyThreat.h",
+      "ios/src/PHFormationController.h",
+      "ios/src/PHFormationModel.h",
+      "ios/src/PHFourDraftNative.inc",
+      "ios/src/PHFourPolicy.h",
+      "ios/src/PHFourSession.h",
+      "ios/src/PHIdentity.h",
+      "ios/src/PHInput.h",
+      "ios/src/PHInputModel.c",
+      "ios/src/PHInputModel.h",
+      "ios/src/PHMemory.h",
+      "ios/src/PHMusic.h",
+      "ios/src/PHOrbAssistFishing.h",
+      "ios/src/PHOrbAssistFishing.inc",
+      "ios/src/PHOrbAssistLeader.inc",
+      "ios/src/PHOrbAssistPlanning.inc",
+      "ios/src/PHOrbAssistRecovery.inc",
+      "ios/src/PHOrbAssistSession.inc",
+      "ios/src/PHOrbAttack.h",
+      "ios/src/PHOrbAttackAlternatives.inc",
+      "ios/src/PHOrbAttackGuards.h",
+      "ios/src/PHOrbAttackNative.inc",
+      "ios/src/PHOrbAttackQuality.h",
+      "ios/src/PHOrbAttackScore.h",
+      "ios/src/PHOrbAutoLifecycle.inc",
+      "ios/src/PHOrbAutomationSession.inc",
+      "ios/src/PHOrbBeamSelection.inc",
+      "ios/src/PHOrbComboBonus.inc",
+      "ios/src/PHOrbComboBonusModel.inc",
+      "ios/src/PHOrbController.h",
+      "ios/src/PHOrbDiagnosticPresentation.inc",
+      "ios/src/PHOrbDungeonDump.inc",
+      "ios/src/PHOrbDungeonReport.h",
+      "ios/src/PHOrbDungeonSession.inc",
+      "ios/src/PHOrbEditorUI.h",
+      "ios/src/PHOrbEight.h",
+      "ios/src/PHOrbEightModel.h",
+      "ios/src/PHOrbEightNative.inc",
+      "ios/src/PHOrbEightSession.inc",
+      "ios/src/PHOrbEnemyActions.inc",
+      "ios/src/PHOrbEnemyCombo.inc",
+      "ios/src/PHOrbEnemyComboPlanning.inc",
+      "ios/src/PHOrbEnemyComboSession.inc",
+      "ios/src/PHOrbEnemyDamage.inc",
+      "ios/src/PHOrbEnemyDispatch.inc",
+      "ios/src/PHOrbEnemyParts.inc",
+      "ios/src/PHOrbEnemySelector.inc",
+      "ios/src/PHOrbEnemyThreat.inc",
+      "ios/src/PHOrbEnemyTurn.inc",
+      "ios/src/PHOrbEnemyTurnGuards.h",
+      "ios/src/PHOrbFailurePresentation.inc",
+      "ios/src/PHOrbFishingSeparators.inc",
+      "ios/src/PHOrbFishingTiming.h",
+      "ios/src/PHOrbFixedNative.inc",
+      "ios/src/PHOrbFixedNativeGuards.h",
+      "ios/src/PHOrbFixedNativeMethods.inc",
+      "ios/src/PHOrbFixedPlan.h",
+      "ios/src/PHOrbFixedPlan.inc",
+      "ios/src/PHOrbFixedSession.inc",
+      "ios/src/PHOrbFourTakeGuide.inc",
+      "ios/src/PHOrbHealing.h",
+      "ios/src/PHOrbHealingGuards.h",
+      "ios/src/PHOrbHealingNative.inc",
+      "ios/src/PHOrbHealingPlanning.inc",
+      "ios/src/PHOrbLeaders.inc",
+      "ios/src/PHOrbMasterGuards.h",
+      "ios/src/PHOrbMasterNative.inc",
+      "ios/src/PHOrbMasterRainbow.h",
+      "ios/src/PHOrbModel.c",
+      "ios/src/PHOrbModel.h",
+      "ios/src/PHOrbMonochromeTemplate.h",
+      "ios/src/PHOrbMonochromeTemplate.inc",
+      "ios/src/PHOrbMultiFishing.h",
+      "ios/src/PHOrbMultiplayer.inc",
+      "ios/src/PHOrbObservation.inc",
+      "ios/src/PHOrbObservationPresentation.inc",
+      "ios/src/PHOrbOpeningSkill.inc",
+      "ios/src/PHOrbPlanning.h",
+      "ios/src/PHOrbProfileEditor.h",
+      "ios/src/PHOrbProfiles.h",
+      "ios/src/PHOrbRecovery.inc",
+      "ios/src/PHOrbRecoveryEditor.h",
+      "ios/src/PHOrbRequiredCooldownSession.inc",
+      "ios/src/PHOrbRuleEditor.h",
+      "ios/src/PHOrbRules.h",
+      "ios/src/PHOrbSearchAttempt.h",
+      "ios/src/PHOrbSession.h",
+      "ios/src/PHOrbSessionDiagnostics.inc",
+      "ios/src/PHOrbSessionState.h",
+      "ios/src/PHOrbSixFourGuide.inc",
+      "ios/src/PHOrbSixFourRepair.inc",
+      "ios/src/PHOrbSixFourTransport.inc",
+      "ios/src/PHOrbSkillChoice.inc",
+      "ios/src/PHOrbSkillDiagnostics.inc",
+      "ios/src/PHOrbSkillEvidence.inc",
+      "ios/src/PHOrbSkillWindow.h",
+      "ios/src/PHOrbSkills.inc",
+      "ios/src/PHOrbSolver.cpp",
+      "ios/src/PHOrbSolver.h",
+      "ios/src/PHOrbSurvival.inc",
+      "ios/src/PHOrbTimedFishing.h",
+      "ios/src/PHOrbTimedFishing.inc",
+      "ios/src/PHOrbTurnPlanning.inc",
+      "ios/src/PHOrbUnmatchableSession.inc",
+      "ios/src/PHOverlay.h",
+      "ios/src/PHSaveState.h",
+      "ios/src/PHStageController.h",
+      "ios/src/PHStagePolicy.h",
+      "ios/src/PHStageResultNative.inc",
+      "ios/src/PHStageSaleNative.inc",
+      "ios/src/PHStageSession.h",
+      "ios/src/PHStageTeams.h",
+      "ios/src/PHTarget.h",
+      "ios/src/PHTimer.h",
+      "ios/src/PHTimerModel.c",
+      "ios/src/PHTimerModel.h",
+      "ios/src/PHUnlockRestoration.h",
+      "ios/tests/badge_model_tests.c",
+      "ios/tests/battle_assist_disabled_tests.inc",
+      "ios/tests/battle_entry_receipt_tests.inc",
+      "ios/tests/battle_member_model_tests.inc",
+      "ios/tests/battle_member_reader_tests.inc",
+      "ios/tests/battle_model_tests.c",
+      "ios/tests/battle_multiplayer_session_tests.inc",
+      "ios/tests/battle_multiplayer_tests.inc",
+      "ios/tests/battle_preset_tests.c",
+      "ios/tests/battle_restore_native_tests.inc",
+      "ios/tests/battle_restore_session_tests.inc",
+      "ios/tests/battle_script_model_tests.inc",
+      "ios/tests/battle_script_native_tests.inc",
+      "ios/tests/battle_special_level_tests.inc",
+      "ios/tests/enemy_action_model_tests.inc",
+      "ios/tests/enemy_damage_model_tests.inc",
+      "ios/tests/enemy_dispatch_model_tests.inc",
+      "ios/tests/enemy_selector_model_tests.inc",
+      "ios/tests/enemy_threat_model_tests.inc",
+      "ios/tests/formation_profile_configuration_tests.inc",
+      "ios/tests/input_model_tests.c",
+      "ios/tests/orb_alternate_shape_solver_tests.inc",
+      "ios/tests/orb_assist_charge_native_tests.inc",
+      "ios/tests/orb_assist_fallback_session_tests.inc",
+      "ios/tests/orb_assist_fishing_tests.inc",
+      "ios/tests/orb_assist_native_tests.inc",
+      "ios/tests/orb_assist_planning_tests.inc",
+      "ios/tests/orb_assist_profiles_tests.inc",
+      "ios/tests/orb_assist_recovery_turn_native_tests.inc",
+      "ios/tests/orb_assist_recovery_turn_planning_tests.inc",
+      "ios/tests/orb_assist_recovery_turn_session_tests.inc",
+      "ios/tests/orb_assist_recovery_turn_solver_tests.inc",
+      "ios/tests/orb_assist_session_tests.inc",
+      "ios/tests/orb_assist_solver_tests.inc",
+      "ios/tests/orb_attack_alternatives_tests.inc",
+      "ios/tests/orb_attack_native_tests.inc",
+      "ios/tests/orb_attack_policy_tests.inc",
+      "ios/tests/orb_attack_quality_session_tests.inc",
+      "ios/tests/orb_auto_lifecycle_session_tests.inc",
+      "ios/tests/orb_automation_session_tests.inc",
+      "ios/tests/orb_beam_bucket_tests.inc",
+      "ios/tests/orb_cascade_native_tests.inc",
+      "ios/tests/orb_cascade_session_tests.inc",
+      "ios/tests/orb_cascade_shape_tests.inc",
+      "ios/tests/orb_color_condition_session_tests.inc",
+      "ios/tests/orb_color_phase_session_tests.inc",
+      "ios/tests/orb_color_solver_tests.inc",
+      "ios/tests/orb_color_spinner_guidance_tests.inc",
+      "ios/tests/orb_color_spinner_solver_tests.inc",
+      "ios/tests/orb_coral_b15_solver_tests.inc",
+      "ios/tests/orb_coral_b5_solver_tests.inc",
+      "ios/tests/orb_coral_preflight_fixture.inc",
+      "ios/tests/orb_diagnostics_session_tests.inc",
+      "ios/tests/orb_diagonal_native_tests.inc",
+      "ios/tests/orb_diagonal_session_tests.inc",
+      "ios/tests/orb_diagonal_solver_tests.inc",
+      "ios/tests/orb_dungeon_native_tests.inc",
+      "ios/tests/orb_dungeon_session_tests.inc",
+      "ios/tests/orb_effect_native_tests.inc",
+      "ios/tests/orb_effect_rules_tests.inc",
+      "ios/tests/orb_effect_session_tests.inc",
+      "ios/tests/orb_effect_solver_tests.inc",
+      "ios/tests/orb_eight_model_tests.c",
+      "ios/tests/orb_eight_native_tests.inc",
+      "ios/tests/orb_eight_profiles_tests.inc",
+      "ios/tests/orb_eight_session_tests.inc",
+      "ios/tests/orb_eight_solver_tests.inc",
+      "ios/tests/orb_enemy_action_native_tests.inc",
+      "ios/tests/orb_enemy_action_session_tests.inc",
+      "ios/tests/orb_enemy_combo_native_tests.inc",
+      "ios/tests/orb_enemy_combo_planning_tests.inc",
+      "ios/tests/orb_enemy_combo_session_tests.inc",
+      "ios/tests/orb_enemy_combo_solver_tests.inc",
+      "ios/tests/orb_enemy_damage_native_tests.inc",
+      "ios/tests/orb_enemy_damage_session_tests.inc",
+      "ios/tests/orb_enemy_dispatch_native_tests.inc",
+      "ios/tests/orb_enemy_dispatch_session_tests.inc",
+      "ios/tests/orb_enemy_parts_native_tests.inc",
+      "ios/tests/orb_enemy_selector_native_tests.inc",
+      "ios/tests/orb_enemy_selector_session_tests.inc",
+      "ios/tests/orb_enemy_threat_native_tests.inc",
+      "ios/tests/orb_enemy_turn_native_tests.inc",
+      "ios/tests/orb_exact_solver_tests.inc",
+      "ios/tests/orb_failure_session_tests.inc",
+      "ios/tests/orb_first_solution_tests.inc",
+      "ios/tests/orb_fishing_budget_tests.inc",
+      "ios/tests/orb_fishing_geometry_tests.inc",
+      "ios/tests/orb_fishing_model_tests.inc",
+      "ios/tests/orb_fishing_time_bound_tests.inc",
+      "ios/tests/orb_fixed_board_solver_tests.inc",
+      "ios/tests/orb_fixed_diagnostics_session_tests.inc",
+      "ios/tests/orb_fixed_leader_probe.inc",
+      "ios/tests/orb_fixed_limit_session_tests.inc",
+      "ios/tests/orb_fixed_native_tests.inc",
+      "ios/tests/orb_fixed_plan_probe.inc",
+      "ios/tests/orb_fixed_profiles_tests.inc",
+      "ios/tests/orb_fixed_session_tests.inc",
+      "ios/tests/orb_fixed_state_session_tests.inc",
+      "ios/tests/orb_four_combo_solver_tests.inc",
+      "ios/tests/orb_four_take_session_tests.inc",
+      "ios/tests/orb_healing_native_tests.inc",
+      "ios/tests/orb_healing_policy_tests.inc",
+      "ios/tests/orb_himmel_plan_tests.inc",
+      "ios/tests/orb_himmel_session_tests.inc",
+      "ios/tests/orb_inventory_solver_tests.inc",
+      "ios/tests/orb_lifecycle_session_tests.inc",
+      "ios/tests/orb_magnard_profile_tests.inc",
+      "ios/tests/orb_magnard_session_tests.inc",
+      "ios/tests/orb_maomao_profile_tests.inc",
+      "ios/tests/orb_maomao_session_tests.inc",
+      "ios/tests/orb_master_native_tests.inc",
+      "ios/tests/orb_master_rainbow_tests.inc",
+      "ios/tests/orb_master_session_tests.inc",
+      "ios/tests/orb_member_state_native_tests.inc",
+      "ios/tests/orb_monochrome_session_tests.inc",
+      "ios/tests/orb_monochrome_template_tests.inc",
+      "ios/tests/orb_multi_fishing_session_tests.inc",
+      "ios/tests/orb_multi_fishing_tests.inc",
+      "ios/tests/orb_multiplayer_entry_native_tests.inc",
+      "ios/tests/orb_multiplayer_entry_session_tests.inc",
+      "ios/tests/orb_multiplayer_leader_native_tests.inc",
+      "ios/tests/orb_multiplayer_model_tests.inc",
+      "ios/tests/orb_multiplayer_native_tests.inc",
+      "ios/tests/orb_multiplayer_peer_native_tests.inc",
+      "ios/tests/orb_multiplayer_peer_session_tests.inc",
+      "ios/tests/orb_multiplayer_session_tests.inc",
+      "ios/tests/orb_multiplayer_solo_native_tests.inc",
+      "ios/tests/orb_multiplayer_solo_session_tests.inc",
+      "ios/tests/orb_native_rule_matrix_tests.inc",
+      "ios/tests/orb_observation_native_tests.inc",
+      "ios/tests/orb_observation_session_tests.inc",
+      "ios/tests/orb_opening_binding_native_tests.inc",
+      "ios/tests/orb_plan_session_tests.inc",
+      "ios/tests/orb_plan_storage_probe.inc",
+      "ios/tests/orb_plan_tests.inc",
+      "ios/tests/orb_poison_session_tests.inc",
+      "ios/tests/orb_poison_solver_tests.inc",
+      "ios/tests/orb_pure_column_tests.inc",
+      "ios/tests/orb_readiness_probe.inc",
+      "ios/tests/orb_readiness_stop_session_tests.inc",
+      "ios/tests/orb_recorded_separator_tests.inc",
+      "ios/tests/orb_recorded_spinner_solver_tests.inc",
+      "ios/tests/orb_recorded_thorn_solver_tests.inc",
+      "ios/tests/orb_recovery_planning_tests.inc",
+      "ios/tests/orb_recovery_session_tests.inc",
+      "ios/tests/orb_region_rules_tests.inc",
+      "ios/tests/orb_reported_color_spinner_tests.inc",
+      "ios/tests/orb_required_cooldown_session_tests.inc",
+      "ios/tests/orb_route_simplification_tests.inc",
+      "ios/tests/orb_score_policy_tests.inc",
+      "ios/tests/orb_search_attempt_session_tests.inc",
+      "ios/tests/orb_search_recovery_tests.inc",
+      "ios/tests/orb_session_state_model_tests.inc",
+      "ios/tests/orb_shape_guidance_tests.cpp",
+      "ios/tests/orb_shape_solver_tests.inc",
+      "ios/tests/orb_shape_space_tests.inc",
+      "ios/tests/orb_shortcut_session_tests.inc",
+      "ios/tests/orb_six_four_repair_tests.inc",
+      "ios/tests/orb_six_four_selection_tests.inc",
+      "ios/tests/orb_six_four_transport_tests.inc",
+      "ios/tests/orb_skill_choice_tests.inc",
+      "ios/tests/orb_skill_evidence_session_tests.inc",
+      "ios/tests/orb_skill_native_tests.inc",
+      "ios/tests/orb_skill_window_native_tests.inc",
+      "ios/tests/orb_skill_window_session_tests.inc",
+      "ios/tests/orb_small_pair_fishing_tests.inc",
+      "ios/tests/orb_smart_multiplayer_native_tests.inc",
+      "ios/tests/orb_smart_once_session_tests.inc",
+      "ios/tests/orb_solve_sanitized_tests.cpp",
+      "ios/tests/orb_solver_tests.cpp",
+      "ios/tests/orb_square_recovery_tests.inc",
+      "ios/tests/orb_stage_light_session_tests.inc",
+      "ios/tests/orb_stage_resume_session_tests.inc",
+      "ios/tests/orb_stage_spinner_tests.inc",
+      "ios/tests/orb_stage_start_tests.inc",
+      "ios/tests/orb_strategy_session_tests.inc",
+      "ios/tests/orb_survival_session_tests.inc",
+      "ios/tests/orb_t_boundary_solver_tests.inc",
+      "ios/tests/orb_team_turn_planning_tests.inc",
+      "ios/tests/orb_team_turn_session_tests.inc",
+      "ios/tests/orb_thorn_color_guidance_tests.inc",
+      "ios/tests/orb_thorn_fishing_session_tests.inc",
+      "ios/tests/orb_thorn_fishing_tests.inc",
+      "ios/tests/orb_thorn_native_tests.inc",
+      "ios/tests/orb_thorn_session_tests.inc",
+      "ios/tests/orb_thorn_solver_tests.inc",
+      "ios/tests/orb_three_fishing_native_tests.inc",
+      "ios/tests/orb_three_fishing_session_tests.inc",
+      "ios/tests/orb_timed_fishing_tests.inc",
+      "ios/tests/orb_timing_rules_tests.inc",
+      "ios/tests/orb_timing_session_tests.inc",
+      "ios/tests/orb_total_combo_planning_tests.inc",
+      "ios/tests/orb_total_combo_session_tests.inc",
+      "ios/tests/orb_unmatchable_native_tests.inc",
+      "ios/tests/orb_unmatchable_session_tests.inc",
+      "ios/tests/orb_unmatchable_solver_tests.inc",
+      "ios/tests/orb_uryu_startup_session_tests.inc",
+      "ios/tests/stage_clear_tips_native_fixtures.inc",
+      "ios/tests/stage_clear_tips_session_tests.inc",
+      "ios/tests/stage_egg_hold_native_fixtures.inc",
+      "ios/tests/stage_egg_hold_session_tests.inc",
+      "ios/tests/stage_entry_native_fixtures.inc",
+      "ios/tests/stage_panel_probe.inc",
+      "ios/tests/stage_parent_native_fixtures.inc",
+      "ios/tests/stage_preview_tests.inc",
+      "ios/tests/stage_progression_followup_tests.inc",
+      "ios/tests/stage_result_animation_native_fixtures.inc",
+      "ios/tests/stage_result_animation_session_tests.inc",
+      "ios/tests/stage_resume_session_tests.inc",
+      "ios/tests/stage_reward_hold_native_fixtures.inc",
+      "ios/tests/stage_reward_hold_session_tests.inc",
+      "ios/tests/stage_sale_native_fixtures.inc",
+      "ios/tests/stage_sale_session_tests.inc",
+      "ios/tests/stage_special_repeat_native_fixtures.inc",
+      "ios/tests/stage_special_repeat_tests.inc",
+      "ios/tests/stage_special_selection_native_fixtures.inc",
+      "ios/tests/stage_special_selection_tests.inc",
+      "ios/tests/stage_special_session_tests.inc",
+      "ios/tests/stage_team_native_fixtures.inc",
+      "ios/tests/stage_team_session_tests.inc",
+      "ios/tests/timer_model_tests.c",
+      "ios/tools/test-coral-b4.sh",
+      "ios/tools/test-coral-b5.sh",
+      "ios/tools/windows-tests.sh"
+    ],
+    "assistRecovery": {
+      "passed": true,
+      "routes": 2,
+      "phases": 6,
+      "scope": "captured ordinary paths, first-removal fire/water/recovery L, injured heart four and hazards; device unverified"
+    },
+    "magnardB5": [
+      {
+        "missingHP": 115533,
+        "budgetMS": 800,
+        "elapsedMS": 409,
+        "replayed": true,
+        "healing": 48242,
+        "waterFour": true,
+        "firstWaveCombos": 6,
+        "path": [
+          22,
+          17,
+          11,
+          10,
+          9,
+          14,
+          13,
+          8,
+          1,
+          2,
+          7,
+          8,
+          1,
+          2,
+          7,
+          13,
+          19,
+          24,
+          25,
+          19,
+          13,
+          7,
+          2,
+          9,
+          10,
+          11,
+          16,
+          22,
+          21,
+          20,
+          27,
+          21,
+          22,
+          17,
+          11,
+          10,
+          9,
+          2,
+          1,
+          8,
+          9
+        ],
+        "phases": [
+          {
+            "spinner": 1,
+            "combos": 6,
+            "healing": 48242,
+            "waterFour": true
+          },
+          {
+            "spinner": 4,
+            "combos": 6,
+            "healing": 48242,
+            "waterFour": true
+          },
+          {
+            "spinner": 5,
+            "combos": 6,
+            "healing": 48242,
+            "waterFour": true
+          }
+        ]
+      },
+      {
+        "missingHP": 33885,
+        "budgetMS": 800,
+        "elapsedMS": 238,
+        "replayed": true,
+        "healing": 33885,
+        "waterFour": true,
+        "firstWaveCombos": 6,
+        "path": [
+          2,
+          7,
+          8,
+          9,
+          14,
+          13,
+          7,
+          1,
+          8,
+          9,
+          16,
+          21,
+          14,
+          9,
+          10,
+          17
+        ],
+        "phases": [
+          {
+            "spinner": 1,
+            "combos": 6,
+            "healing": 33885,
+            "waterFour": true
+          },
+          {
+            "spinner": 4,
+            "combos": 6,
+            "healing": 33885,
+            "waterFour": true
+          },
+          {
+            "spinner": 5,
+            "combos": 6,
+            "healing": 33885,
+            "waterFour": true
+          }
+        ]
+      }
+    ],
+    "coral": {
+      "B4": {
+        "floor": 4,
+        "routes": 24,
+        "phases": 144,
+        "passed": true,
+        "scope": "legal paths and exact first-removal groups; no damage or native timing"
+      },
+      "B5": {
+        "floor": 5,
+        "routes": 24,
+        "phases": 144,
+        "passed": true,
+        "scope": "legal paths and exact first-removal groups; no damage or native timing"
+      }
+    },
+    "sanitizerNote": "Windows smoke only; ASan/UBSan require macOS CI",
+    "deviceVerified": false
+  },
+  "fourPlayer": {
+    "nativeTestsPassed": true,
+    "sessionTestsPassed": true,
+    "threeOffers": true,
+    "hostStart": true,
+    "firstBattleWait": true,
+    "deviceVerified": false
+  },
+  "earlierRuns": [],
+  "verificationLimits": [
+    "Browser and simulator UI suites intentionally skipped; no panel layout/control change.",
+    "No device native geometry, HOLD refresh, host/client synchronization or complete-match acceptance.",
+    "Candidate scores do not establish optimal damage; no automatic 4P active skills."
+  ],
+  "delivered": true,
+  "delivery": {
+    "directory": "E:\\ipa\\PADCheaper-0.5.86-orbs",
+    "zip": "E:\\ipa\\PADCheaper-0.5.86-orbs.zip",
+    "zipSHA256": "19dd99baf84dc8a7559db3d435034f05c316c786e39f1f8f0442562c7e813d80",
+    "packageFileHashesVerified": 463,
+    "zipEntriesVerified": 464,
+    "localLinksVerified": 1277,
+    "supplementalSourceFiles": {
+      "research/verification-0.5.77.json": {
+        "source": "ios/research/verification-0.5.77.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "5c45b308de61f01eb79f7ef130045a68078dda223a50ffd00a365a5c40517cec",
+        "deliveredSHA256": "5c45b308de61f01eb79f7ef130045a68078dda223a50ffd00a365a5c40517cec"
+      },
+      "research/verification-0.5.38.json": {
+        "source": "ios/research/verification-0.5.38.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "05e53c2672a4c137263d60ebf6265e968c02da28f9b2ddba59251139615eb79c",
+        "deliveredSHA256": "05e53c2672a4c137263d60ebf6265e968c02da28f9b2ddba59251139615eb79c"
+      },
+      "research/verification-0.5.63.json": {
+        "source": "ios/research/verification-0.5.63.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "f31563f205f84118e0ace2b1e660af16d8b42699ee78ceea2cb545cf31c2d955",
+        "deliveredSHA256": "f31563f205f84118e0ace2b1e660af16d8b42699ee78ceea2cb545cf31c2d955"
+      },
+      "research/verification-0.5.86.json": {
+        "source": "ios/research/verification-0.5.86.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "e379a4f4a9c7b5c75a6aa892d918fdc7a7e4f20ac123e5f33e7eac692521e983",
+        "deliveredSHA256": "e379a4f4a9c7b5c75a6aa892d918fdc7a7e4f20ac123e5f33e7eac692521e983"
+      },
+      "research/verification-0.5.85.json": {
+        "source": "ios/research/verification-0.5.85.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "44e57cd16bf74599f862c2f729de051a98777c57e5eeec09d2a3f6c13f774b4f",
+        "deliveredSHA256": "44e57cd16bf74599f862c2f729de051a98777c57e5eeec09d2a3f6c13f774b4f"
+      },
+      "research/verification-0.5.84.json": {
+        "source": "ios/research/verification-0.5.84.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "b80bcfa87b6dafdb06ba9d36e974d3073588152052c174d02fd51b21edeb859d",
+        "deliveredSHA256": "b80bcfa87b6dafdb06ba9d36e974d3073588152052c174d02fd51b21edeb859d"
+      },
+      "research/verification-0.5.83.json": {
+        "source": "ios/research/verification-0.5.83.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "6b50ae583c7203371932c78abecb5cc9cc17dcd7aa5a1c0012a86ad68c824784",
+        "deliveredSHA256": "6b50ae583c7203371932c78abecb5cc9cc17dcd7aa5a1c0012a86ad68c824784"
+      },
+      "research/verification-0.5.82.json": {
+        "source": "ios/research/verification-0.5.82.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "4938bcb95c47b1a2c70d63e70b2b5403235f215a57cb7d1f1745470fc6d77911",
+        "deliveredSHA256": "4938bcb95c47b1a2c70d63e70b2b5403235f215a57cb7d1f1745470fc6d77911"
+      },
+      "research/verification-0.5.81.json": {
+        "source": "ios/research/verification-0.5.81.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "68427b623f5819093d9e659fa0f780e3ddb7036cf5d483e93156fafec5ba72ea",
+        "deliveredSHA256": "68427b623f5819093d9e659fa0f780e3ddb7036cf5d483e93156fafec5ba72ea"
+      },
+      "research/verification-0.5.80.json": {
+        "source": "ios/research/verification-0.5.80.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "98971a75194437b7b06279186153f14abd8eb986de5ef75e1000fcf1895ac99a",
+        "deliveredSHA256": "98971a75194437b7b06279186153f14abd8eb986de5ef75e1000fcf1895ac99a"
+      },
+      "research/verification-0.5.79.json": {
+        "source": "ios/research/verification-0.5.79.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "ffe0693de1ad385533d37ac585d34c8c769d755ba9176273715ba3b064b63251",
+        "deliveredSHA256": "ffe0693de1ad385533d37ac585d34c8c769d755ba9176273715ba3b064b63251"
+      },
+      "research/verification-0.5.59.json": {
+        "source": "ios/research/verification-0.5.59.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "8359882114a860430d2633fe74efab05a81215ceb954bc133b581dae9c8c0573",
+        "deliveredSHA256": "8359882114a860430d2633fe74efab05a81215ceb954bc133b581dae9c8c0573"
+      },
+      "research/verification-0.5.78.json": {
+        "source": "ios/research/verification-0.5.78.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "2d47584f0e104d013cd86f1a8d21653f42b698a4e80570bff32ed8dffae30605",
+        "deliveredSHA256": "2d47584f0e104d013cd86f1a8d21653f42b698a4e80570bff32ed8dffae30605"
+      },
+      "research/verification-0.5.76.json": {
+        "source": "ios/research/verification-0.5.76.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "e45121ff37d8fa60a81741e9aa9e36b24fbb22bfd924c9de4a0f3a64ba3e61bf",
+        "deliveredSHA256": "e45121ff37d8fa60a81741e9aa9e36b24fbb22bfd924c9de4a0f3a64ba3e61bf"
+      },
+      "research/verification-0.5.73.json": {
+        "source": "ios/research/verification-0.5.73.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "6d85bc40a80f17e1ec5d6bca94d0c5e1e1e0d4f61efbc6e782baee2f92e71afd",
+        "deliveredSHA256": "6d85bc40a80f17e1ec5d6bca94d0c5e1e1e0d4f61efbc6e782baee2f92e71afd"
+      },
+      "research/verification-0.5.72.json": {
+        "source": "ios/research/verification-0.5.72.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "14b690f0ac22b00a72feca6f9c0428082795e7a485b380e55c674bbc1289bcdc",
+        "deliveredSHA256": "14b690f0ac22b00a72feca6f9c0428082795e7a485b380e55c674bbc1289bcdc"
+      },
+      "research/verification-0.5.71.json": {
+        "source": "ios/research/verification-0.5.71.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "3aac8ff8f38b7a1a50cfdb63ad1e0f3ffec4a65397bae8e81e91c5d7ebf20dbc",
+        "deliveredSHA256": "3aac8ff8f38b7a1a50cfdb63ad1e0f3ffec4a65397bae8e81e91c5d7ebf20dbc"
+      },
+      "research/verification-0.5.70.json": {
+        "source": "ios/research/verification-0.5.70.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "19c566a90378e9b27a6602bec9b29403b7b120deb54d54b1f3edd80238f3c6a5",
+        "deliveredSHA256": "19c566a90378e9b27a6602bec9b29403b7b120deb54d54b1f3edd80238f3c6a5"
+      },
+      "research/verification-0.5.69.json": {
+        "source": "ios/research/verification-0.5.69.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "77588ae1ab78615242bed15b8d908168de746d4095287f93223528b224f7767a",
+        "deliveredSHA256": "77588ae1ab78615242bed15b8d908168de746d4095287f93223528b224f7767a"
+      },
+      "research/verification-0.5.68.json": {
+        "source": "ios/research/verification-0.5.68.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "e889decb15aa5d2f1fd741d8ca639baf4b74e546f68ab7c902be696c7eed1e4f",
+        "deliveredSHA256": "e889decb15aa5d2f1fd741d8ca639baf4b74e546f68ab7c902be696c7eed1e4f"
+      },
+      "research/verification-0.5.67.json": {
+        "source": "ios/research/verification-0.5.67.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "e0594b469897391bcfefd7473b33d3b58a2cc875cc8bd6d24fe94bf72bfcf3dc",
+        "deliveredSHA256": "e0594b469897391bcfefd7473b33d3b58a2cc875cc8bd6d24fe94bf72bfcf3dc"
+      },
+      "research/verification-0.5.66.json": {
+        "source": "ios/research/verification-0.5.66.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "451d112a6832fe620f6f204dc2f632ea8c7228af3128b0764e9e2b2e8b736d18",
+        "deliveredSHA256": "451d112a6832fe620f6f204dc2f632ea8c7228af3128b0764e9e2b2e8b736d18"
+      },
+      "research/verification-0.5.65.json": {
+        "source": "ios/research/verification-0.5.65.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "18d8e95f5dec0e0b787e656f13e1a24d76da8f400761ff4f5df016ed15b762d3",
+        "deliveredSHA256": "18d8e95f5dec0e0b787e656f13e1a24d76da8f400761ff4f5df016ed15b762d3"
+      },
+      "research/verification-0.5.64.json": {
+        "source": "ios/research/verification-0.5.64.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "3674fee1b2d7b2c1b8f05c8bf102fd1454889ea0379323daf80bf50b62ef87a6",
+        "deliveredSHA256": "3674fee1b2d7b2c1b8f05c8bf102fd1454889ea0379323daf80bf50b62ef87a6"
+      },
+      "research/verification-0.5.62.json": {
+        "source": "ios/research/verification-0.5.62.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "c8c4f20f6ac4b1f81b7cf47246b133a87e0fc92ca1d6730ad091193da323fa7d",
+        "deliveredSHA256": "c8c4f20f6ac4b1f81b7cf47246b133a87e0fc92ca1d6730ad091193da323fa7d"
+      },
+      "research/verification-0.5.61.json": {
+        "source": "ios/research/verification-0.5.61.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "32e73451ed779716d575bfb4df770faebdfb80233ff20b28c2e9b4ab96049c4e",
+        "deliveredSHA256": "32e73451ed779716d575bfb4df770faebdfb80233ff20b28c2e9b4ab96049c4e"
+      },
+      "research/verification-0.5.60.json": {
+        "source": "ios/research/verification-0.5.60.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "44d8020ba43efcb975374c2ce6e17dde2a8fde673e9efad196e51cea88c24b3e",
+        "deliveredSHA256": "44d8020ba43efcb975374c2ce6e17dde2a8fde673e9efad196e51cea88c24b3e"
+      },
+      "research/verification-0.5.58.json": {
+        "source": "ios/research/verification-0.5.58.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "d3fd5efaf6f514031955e9d3a349e24c22308ffeeb8d007989d471925a3f02da",
+        "deliveredSHA256": "d3fd5efaf6f514031955e9d3a349e24c22308ffeeb8d007989d471925a3f02da"
+      },
+      "research/verification-0.5.57.json": {
+        "source": "ios/research/verification-0.5.57.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "e5eb2d4727d50849b71011988344eedd70052faa5a7b31e82e9d7ff5ff4ecb27",
+        "deliveredSHA256": "e5eb2d4727d50849b71011988344eedd70052faa5a7b31e82e9d7ff5ff4ecb27"
+      },
+      "research/verification-0.5.56.json": {
+        "source": "ios/research/verification-0.5.56.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "6eb917127c01d6a34ed95ccfb673822cf2b693dad3e5cb72b43877cceb1abd69",
+        "deliveredSHA256": "6eb917127c01d6a34ed95ccfb673822cf2b693dad3e5cb72b43877cceb1abd69"
+      },
+      "research/verification-0.5.51.json": {
+        "source": "ios/research/verification-0.5.51.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "93e832c664d20edcff254e63309d27c4a594f941f2bf8f8a9351cd290ac4ab25",
+        "deliveredSHA256": "93e832c664d20edcff254e63309d27c4a594f941f2bf8f8a9351cd290ac4ab25"
+      },
+      "research/verification-0.5.50.json": {
+        "source": "ios/research/verification-0.5.50.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "7b65b48034adbadb9be69b3433fbc9be0809253e83ee30e694fd486e89b1bd78",
+        "deliveredSHA256": "7b65b48034adbadb9be69b3433fbc9be0809253e83ee30e694fd486e89b1bd78"
+      },
+      "research/verification-0.5.49.json": {
+        "source": "ios/research/verification-0.5.49.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "ecb3d32139919a6d5d3a6e16eecc6380b98d6d977e821b40ed181cee457ae30a",
+        "deliveredSHA256": "ecb3d32139919a6d5d3a6e16eecc6380b98d6d977e821b40ed181cee457ae30a"
+      },
+      "research/verification-0.5.48.json": {
+        "source": "ios/research/verification-0.5.48.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "726346a0c70d19f963cdc70019953679079d1f66cfead49b8b40c90d65e86571",
+        "deliveredSHA256": "726346a0c70d19f963cdc70019953679079d1f66cfead49b8b40c90d65e86571"
+      },
+      "research/verification-0.5.47.json": {
+        "source": "ios/research/verification-0.5.47.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "6aedb933a0effdac2c3d3c218b3a4253d71784c611ec2bcaf69542f5c4abd38a",
+        "deliveredSHA256": "6aedb933a0effdac2c3d3c218b3a4253d71784c611ec2bcaf69542f5c4abd38a"
+      },
+      "research/verification-0.5.46.json": {
+        "source": "ios/research/verification-0.5.46.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "76dafdb8c44aa97d11db49ab4b00e330a2a4b8d1202d51df3271f67bf0bf0fdc",
+        "deliveredSHA256": "76dafdb8c44aa97d11db49ab4b00e330a2a4b8d1202d51df3271f67bf0bf0fdc"
+      },
+      "research/verification-0.5.41.json": {
+        "source": "ios/research/verification-0.5.41.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "12736c62faa640a06d85965b2c5aafa70f4d7929d2904931f5e00587bd64fff3",
+        "deliveredSHA256": "12736c62faa640a06d85965b2c5aafa70f4d7929d2904931f5e00587bd64fff3"
+      },
+      "research/verification-0.5.40.json": {
+        "source": "ios/research/verification-0.5.40.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "e7fcb79f686be4526e476f132b4bd851236ecb54c6d417a9d6637bc5655f0592",
+        "deliveredSHA256": "e7fcb79f686be4526e476f132b4bd851236ecb54c6d417a9d6637bc5655f0592"
+      },
+      "research/verification-0.5.39.json": {
+        "source": "ios/research/verification-0.5.39.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "bb8bf18a73ae526a7e11727e191de2734ef5347b0baf9da11331c3a514b371f1",
+        "deliveredSHA256": "bb8bf18a73ae526a7e11727e191de2734ef5347b0baf9da11331c3a514b371f1"
+      },
+      "research/verification-0.5.37.json": {
+        "source": "ios/research/verification-0.5.37.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "a9696855c60cb012aebd903e2d62aef2f66e4a33c52de3b096e20c56e3929a79",
+        "deliveredSHA256": "a9696855c60cb012aebd903e2d62aef2f66e4a33c52de3b096e20c56e3929a79"
+      },
+      "research/verification-0.5.36.json": {
+        "source": "ios/research/verification-0.5.36.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "2bff139b7d28fe5f8068460ddb86feb938c3ab91006be8aefe92dd9c904b3d1b",
+        "deliveredSHA256": "2bff139b7d28fe5f8068460ddb86feb938c3ab91006be8aefe92dd9c904b3d1b"
+      },
+      "research/orb-shape-results-0528.json": {
+        "source": "ios/research/orb-shape-results-0528.json",
+        "commit": "abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a",
+        "sourceSHA256": "33c54c61d9162843a834d72ff7543c4cac64200dc56d278d805b250adba9d212",
+        "deliveredSHA256": "33c54c61d9162843a834d72ff7543c4cac64200dc56d278d805b250adba9d212"
+      }
+    }
+  }
 }

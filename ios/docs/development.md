@@ -1,10 +1,13 @@
 # 分批開發與待驗證清單
 
-## 2026-12-06　0.5.86 已授權編譯測試（進行中）
+## 2026-12-06　0.5.86 編譯測試完成並交付
 
-- 使用者明確要求「編譯測試」，本批包含三次選員機會／HOLD／兩次換批、依隊長與技能覺醒選人、host 原生開始、首盤等候起點及首消 Combo 摘要修正。[版本範圍](release-0.5.86.md)
-- 計畫執行本機可攜與模型檢查、macOS 4P native／Session 及完整非 UI、ASan／UBSan、iPhoneOS arm64 編譯與簽章。CI 手動 dispatch，`solver_only=false`、`ui_tests=none`；沒有面板佈局／控制項變更，瀏覽器與模擬器 UI 刻意省略，原生遊戲控制項和完整一場仍待真機。
-- 下方「來源完成」為本次建置前快照；尚未宣稱新測試通過。0.5.85 的交付保持不可覆寫，新產物使用 `E:\ipa\PADCheaper-0.5.86-orbs`。[驗證收據](../research/verification-0.5.86.json)
+- 本批三次選員機會／HOLD／兩次換批、依隊長與技能覺醒選人、host 原生開始、首盤等候起點及首消 Combo 摘要，已由 [CI #262](https://github.com/hugotang/padcheaper/actions/runs/47630798082) 第 1 次以 `abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a` 通過完整非 UI／4P native／Session／solver、ASan／UBSan、iPhoneOS arm64 編譯及嚴格簽章。[版本範圍](release-0.5.86.md)
+- Windows 9 組資料／模型及可攜回歸通過；Windows／macOS Coral B4／B5 各 24 路線、144 相位與 Magnard B5 記錄路徑獨立回放通過。這些結果不代替真機選人或同步驗收。
+- `ui_tests=none`：沒有面板佈局或控制項變更，瀏覽器與模擬器 UI 明確省略；沒有記為通過。
+- 新交付 `E:\ipa\PADCheaper-0.5.86-orbs` 與 ZIP 已核對來源、attempt、GitHub digest、Mach-O、版本、簽章、463 份檔案雜湊及 464 個 ZIP 項目。全部 1277 個交付文件本機連結確認存在；歷史 Android 文件連結轉為相同建置提交的原始碼連結，二進位不變。
+- 0.5.85 交付保持不可覆寫，CI 維持手動。下方及包內來源完成段落保留建置時快照，交付根目錄 START-HERE／verification.json 記錄最終狀態。[驗證收據](../research/verification-0.5.86.json)
+- `deviceVerified=false`；真機兩次換批 HOLD、動畫／觸控幾何、host 開始、首盤到結算的完整一場同步仍待驗。
 
 ## 2026-12-06　4P 三批選人、host 開始與首盤等待（來源完成，未編譯測試）
 
