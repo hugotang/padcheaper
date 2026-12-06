@@ -1,10 +1,14 @@
 # 分批開發與待驗證清單
 
-## 2026-12-06　0.5.85 編譯測試進行中
+## 2026-12-06　0.5.85 編譯測試完成並交付
 
-- 使用者已明確要求「編譯測試」，涵蓋下列達人多色與 0.5.84 真機回報修正。建立 0.5.85 新版本，保留所有既有交付與巴マミ × なぎさ模板資料。
-- 執行 Windows portable 與原盤獨立回放，再以確切來源提交派送手動 CI：`solver_only=false`、`ui_tests=full`。完整非 UI／sanitizer／iPhoneOS／簽章／UI 結果與交付收據完成前不宣稱通過。[版本說明](release-0.5.85.md)
-- CI #260 的 4P native／Session、solver／ASan／UBSan、原生讀取通過，完整 Session 失敗。修正測試 fixture 清空目標後仍使用 manual mode 的無效設定，並修正 Combo 模式只設定最低總 Combo 時，智慧單次 fallback 也須保留此最低要求。保留失敗 log，以新來源重跑完整 CI。
+- 本批授權涵蓋有效達人多色、一般盤內堆疊、智慧單次必要目標與 4P 隨機隊長後 262 選人頁修正。[CI #261](https://github.com/hugotang/padcheaper/actions/runs/47617511815) 第 1 次以 `6f6117a6a286ecb0a73742ee77abaf26afbcb4fb` 通過完整非 UI／原生／Session／Profiles／規劃／solver、ASan／UBSan、iPhoneOS arm64 及嚴格簽章。
+- `ui_tests=full`：瀏覽器與 scene／legacy 首次啟動／重開四輪通過。盤內掉落提示、儲存／回退／忙碌狀態及點擊可達性有覆蓋，兩種視窗畫面已檢視。巴マミ × なぎさ的六份模板資料保持原樣。
+- CI #260 因測試 fixture 清空目標後仍保留 manual mode，以及智慧單次的最低總 Combo 被 fallback 放寬而失敗；兩項皆已修正並由 #261 重驗通過，原失敗 log 與產物雜湊仍保留。
+- Windows／macOS Coral B4／B5 各 24 路線／144 相位及 Magnard B5 回復路徑獨立回放通過；合成疊珠方塊及十顆合併排除通過。原三方塊盤 macOS：800ms：水 1／火 1 方塊、43 步、實際 800ms；2000ms：水 1／火 1 方塊、46 步、實際 1445ms。仍未達三方塊；回歸通過不代表該盤已解出。
+- 新交付 `E:\ipa\PADCheaper-0.5.85-orbs` 與 ZIP 已核對來源、attempt、GitHub digest、Mach-O、版本、dylib 及 606 份檔案雜湊／607 個 ZIP 項目；0.5.84 交付不變，CI 保持手動。[版本說明](release-0.5.85.md) · [完整收據](../research/verification-0.5.85.json)
+- 離線連結檢查發現 CI 原始產物漏帶巴マミ × なぎさ模板；最終交付由同一建置提交補齊七份檔案並逐檔記錄來源／交付雜湊，六份 JSON／TXT 未變。完成紀錄另補 `build.sh` 的模板複製清單，已做 shell 語法與實際複製核對；這項打包修正晚於二進位來源，不冒充已重跑 CI。
+- `deviceVerified=false`；真機達人多色發動／追加傷害、堆疊形狀與 4P 四次選人／完整一場同步仍待驗。下方來源完成段落與交付內文件保留建置時快照；交付根目錄 START-HERE／verification.json 記錄最終狀態。
 
 ## 2026-12-06　達人多色求路（來源完成，未編譯測試）
 

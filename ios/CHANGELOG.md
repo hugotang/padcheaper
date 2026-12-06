@@ -1,9 +1,9 @@
 # PADCheaper iOS 版本紀錄
 
-## 0.5.85-orbs（2026-12-06 編譯測試中）
+## 0.5.85-orbs（2026-12-06 交付）
 
-- 支援實際有效達人多色及原生限時、一般盤內既有珠堆疊，保留智慧手動單次必要目標，修正 4P 隨機隊長後的 262 選人頁。[版本說明](docs/release-0.5.85.md)
-- 本版完整測試、建置及交付尚在進行，真機驗證未完成。
+- 支援實際有效達人多色與原生操作限時、一般盤內既有珠堆疊，保留智慧單次必要目標，修正 4P 262 選人頁。巴マミ × なぎさ編隊不變。
+- [CI #261](https://github.com/hugotang/padcheaper/actions/runs/47617511815) 來源 `6f6117a6a286ecb0a73742ee77abaf26afbcb4fb` 通過完整非 UI／solver／sanitizer／iPhoneOS／簽章、瀏覽器與四輪 UI。原三方塊盤結果另列；真機發動、傷害及完整一場待驗。[版本說明](docs/release-0.5.85.md) · [驗證收據](research/verification-0.5.85.json)
 
 ## 0.5.84-orbs（2026-12-06 交付）
 

@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "date": "2026-12-06",
-  "status": "source-complete-unbuilt",
+  "status": "built-tested-delivered-device-pending",
   "baseline": "0.5.84-orbs",
   "baselineHead": "587eb7e8377be38ffef202a9b72d4302c5696450",
   "target": "jp.gungho.pad-ios-23.6.1-107553",
@@ -1897,18 +1897,24 @@
       "59 native entry-prefix guards match the target binary; generator required set matches the manifest",
       "Workflow remains manual; future packaging includes this regression receipt"
     ],
-    "staticLimitations": "No Objective-C SDK compilation, product/solver/test execution or device acceptance. Authored regressions remain unexecuted.",
+    "staticLimitations": "The earlier static review itself did not execute tests. The separate CI and delivery evidence recorded here now covers compilation and suites; device acceptance remains pending.",
     "staticReport": "build/review-0.5.84-device-20261206/static-review.json",
-    "suitesExecuted": false,
-    "solverExecuted": false,
-    "compiled": false,
-    "ciDispatched": false,
-    "packaged": false,
-    "deviceVerified": false
+    "suitesExecuted": true,
+    "solverExecuted": true,
+    "compiled": true,
+    "ciDispatched": true,
+    "packaged": true,
+    "deviceVerified": false,
+    "objcSDKChecked": true,
+    "buildCommit": "6f6117a6a286ecb0a73742ee77abaf26afbcb4fb",
+    "runId": "47617511815",
+    "runNumber": 261,
+    "attempt": 1,
+    "uiScope": "full",
+    "receipt": "verification-0.5.85.json"
   },
   "pending": [
-    "Run authored regressions, full non-UI/sanitizers/iPhoneOS and full UI after explicit build/test request.",
-    "Replay exact28-water14-fire board at original48-step800/2000ms budgets; no successful triple-square witness claimed.",
+    "Recorded 28-water/14-fire board remains unresolved at the original 48-step 800/2000ms budgets; results are retained in verification-0.5.85.json.",
     "Device262 intro, four selections, one match synchronization and results stop; actual cascade waves versus new-drop changes."
   ]
 }

@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "date": "2026-12-06",
-  "status": "source-complete-unbuilt",
+  "status": "built-tested-delivered-device-pending",
   "target": "jp.gungho.pad-ios-23.6.1-107553",
   "executableSHA256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
   "userChoice": "Keep the formation and selected awakenings; support actual effective awakening 141.",
@@ -346,13 +346,19 @@
   ],
   "verification": {
     "staticChecks": "passed-source-static-only",
-    "suitesExecuted": false,
-    "solverExecuted": false,
-    "compiled": false,
-    "objcSDKChecked": false,
-    "ciDispatched": false,
-    "packaged": false,
-    "deviceVerified": false
+    "suitesExecuted": true,
+    "solverExecuted": true,
+    "compiled": true,
+    "objcSDKChecked": true,
+    "ciDispatched": true,
+    "packaged": true,
+    "deviceVerified": false,
+    "buildCommit": "6f6117a6a286ecb0a73742ee77abaf26afbcb4fb",
+    "runId": "47617511815",
+    "runNumber": 261,
+    "attempt": 1,
+    "uiScope": "full",
+    "receipt": "verification-0.5.85.json"
   },
   "limitations": [
     "No runtime, search-performance or live activation/damage claim.",
