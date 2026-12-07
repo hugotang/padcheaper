@@ -50,6 +50,39 @@ static void SmartMultiplayerBoard(SmartOnceTestEngine *e, unsigned players, bool
 }
 
 static void SmartMultiplayerSessionTests() {
+    {
+        auto e=[SmartOnceTestEngine new]; SmartMultiplayerBoard(e,4);
+        auto session=[[PHOrbSession alloc] initWithEngine:e];
+        auto &current=e->live;
+        // Independent IDs from the retained 0.5.86 report. The member IDs
+        // below are synthetic; this checks the actual Session roster bridge.
+        current.leaderNumbers[0]=10744;
+        current.leaderContext.catalogIDs[0]=current.leaderContext.parameterIDs[0]=9010744;
+        current.leaderContext.sourceCatalogIDs[0]=10744; current.leaderContext.skillIDs[0]=46290;
+        current.leaderContext.extraSelection=current.leaderContext.extraRecord=10000051;
+        current.leaderContext.extraSkill=48674;
+        PHFourState draft{}; draft.seat=current.multiplayer.localSeat; draft.leader=9010744;
+        for (unsigned i=0;i<4;++i) {
+            draft.selected[i]=10000101+i;
+            current.automation.members[i+1].nativeCatalogIDs[0]=draft.selected[i];
+        }
+        Check(PHOrbCanPreview(&current) && PHOrbLeaderContextReady(&current) &&
+            [session fourRosterMatches:&draft battle:&current],
+            "real 4P roster bridge binds the fixed leader and four HOLD members independently of the extra helper");
+        for (unsigned fault=0;fault<6;++fault) {
+            auto changed=current; auto expected=draft;
+            if (fault==0) expected.leader=current.leaderContext.extraSelection;
+            if (fault==1) changed.leaderContext.catalogIDs[0]+=1000000; // Same public card number, different variant.
+            if (fault==2) changed.automation.members[1].nativeCatalogIDs[0]=101;
+            if (fault==3) std::swap(changed.automation.members[1],changed.automation.members[2]);
+            if (fault==4) changed.automation.members[4].active=false;
+            if (fault==5) ++expected.seat;
+            Check(![session fourRosterMatches:&expected battle:&changed],
+                "extra-helper substitution, same-number variant, changed HOLD slot, inactive member or wrong seat cannot inherit the draft");
+        }
+        Check(!e->multiplayerArms && !e->stages && !e->skillAttempts,
+            "roster validation alone grants no puzzle or skill authority");
+    }
     for (bool replaced:{false,true}) {
         auto e=[FourReleaseAdvanceEngine new]; SmartMultiplayerBoard(e,4);
         e->replaceMatchOnRelease=replaced;

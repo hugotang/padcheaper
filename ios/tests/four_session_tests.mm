@@ -45,10 +45,12 @@ static PHFourState Menu() {
     PHFourState s{}; s.frame=Frame(); s.valid=s.stable=s.interactive=s.inputQuiet=true;
     s.page=PHFourLobby; s.menu=s.requestedMenu=260; s.phase=18;
     s.globalOverlay=s.request=-1;
-    s.category=11; s.variant=16; s.dungeon=777; s.floor=1; s.input=20; return s;
+    // The recorded lobby retains category5 until native action9627 sets 11.
+    s.category=5; s.variant=16; s.dungeon=777; s.floor=1; s.input=20; return s;
 }
 static void Overview(PHFourState &s) {
     s.page=PHFourOverview; s.menu=s.requestedMenu=267; s.variant=23; s.phase=18;
+    s.category=11;
     s.stable=s.interactive=true;
 }
 static PHOrbSnapshot Board() {
@@ -143,7 +145,7 @@ int main() { @autoreleasepool {
         Check(s.active && e->sends==4 && e->action==PHFourPick,"settled verified draft resumes selection exactly once");
         NSArray<NSDictionary *> *history=s.snapshot[@"nativeHistory"];
         NSDictionary *first=history.lastObject[@"page"];
-        Check([s.snapshot[@"schema"] intValue]==4 && first[@"draftPhase"]!=nil && first[@"globalOverlay"]!=nil,
+        Check([s.snapshot[@"schema"] intValue]==5 && first[@"draftPhase"]!=nil && first[@"globalOverlay"]!=nil,
             "bounded transition history includes modal and phase diagnostics");
     }
     {
@@ -193,7 +195,7 @@ int main() { @autoreleasepool {
         auto s=[[PHFourSession alloc] initWithEngine:e battle:b];
         [s start:Frame() time:1]; Tick(s,e,2); Tick(s,e,2.01);
         e->live.page=PHFourTransition; e->live.stable=false; e->live.requestedMenu=267;
-        e->live.variant=23; e->live.phase=17;
+        e->live.variant=23; e->live.category=11; e->live.phase=17;
         Tick(s,e,2.5); Check(s.active && e->sends==1,"native lobby16 to Auto Match23 transition is allowed without another touch");
         Overview(e->live); Tick(s,e,3);
         Check(s.active && e->sends==2 && e->action==PHFourFind,"Auto Match overview receives find after opening receipt");
@@ -201,6 +203,15 @@ int main() { @autoreleasepool {
         Check([receipt[@"fromMenu"] intValue]==260 && [receipt[@"toMenu"] intValue]==267 &&
             [receipt[@"fromVariant"] intValue]==16 && [receipt[@"toVariant"] intValue]==23,
             "receipt exposes the verified native menu and variant transition");
+    }
+    for (uint32_t menu:{267u,261u,262u}) {
+        auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu();
+        auto s=[[PHFourSession alloc] initWithEngine:e battle:b]; Queue(s,e);
+        if (menu!=267) DraftPage(e->live,menu);
+        e->live.category=5;
+        Tick(s,e,6);
+        Check(!s.active && e->sends==3 && !b->starts,
+            "the lobby's inherited category never authorizes an overview, queue or draft with category5");
     }
     {
         auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu(); Overview(e->live);
@@ -230,8 +241,43 @@ int main() { @autoreleasepool {
             "stopped diagnostics preserve attempted button and observed wrong destination");
         e->live=Menu(); e->live.menu=e->live.requestedMenu=266; e->live.page=PHFourOverview;
         [s start:Frame() time:4];
-        Check(!s.active && e->sends==1 && [s.snapshot[@"lastAttempt"] count]==0,
-            "starting on Room Match refuses even a mislabeled overview and resets stale diagnostics");
+        Check(!s.active && e->sends==1 && [s.snapshot[@"lastAttempt"] count]==0 &&
+            [s.snapshot[@"lastRun"][@"lastAttempt"][@"button"] intValue]==9627,
+            "Room Match refusal has its own diagnostics and preserves the last accepted run's attempted button");
+    }
+    for (uint32_t menu:{261u,262u}) {
+        auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu();
+        auto s=[[PHFourSession alloc] initWithEngine:e battle:b]; Draft(s,e,menu); Picks(s,e);
+        e->live.readStage="draft-candidate"; e->live.readIndex=2; e->failRead=true;
+        Tick(s,e,12);
+        NSDictionary *last=s.snapshot[@"lastRun"];
+        Check(!s.active && [last[@"runID"] intValue]==1 && [last[@"stoppedFrom"] isEqual:@"draft"] &&
+            [last[@"selected"] count]==4 && [last[@"receipts"] count]==9 && [last[@"draftDecisions"] count]==6 &&
+            [last[@"nativePage"][@"readStage"] isEqual:@"draft-candidate"] &&
+            [last[@"nativePage"][@"readIndex"] intValue]==2 && !last[@"lastRun"],
+            "stopped run archives the actual draft, both refreshes and native failure checkpoint without nesting");
+        const NSUInteger sends=e->sends,stops=b->stops;
+        e->failRead=false; e->live=Menu(); e->live.menu=e->live.requestedMenu=266;
+        for (unsigned retry=0;retry<4;++retry) {
+            [s start:Frame() time:13+retry]; Tick(s,e,13.1+retry);
+            Check(!s.active && [s.snapshot[@"runID"] intValue]==0 && [s.snapshot[@"lastAttempt"] count]==0 &&
+                [s.snapshot[@"nativePage"][@"menu"] intValue]==266 &&
+                [s.snapshot[@"lastRun"] isEqualToDictionary:last] && e->sends==sends && b->stops==stops,
+                "repeated rejected starts preserve the earlier stopped run and never resume gameplay");
+        }
+        [s stop:@"later manual stop"];
+        Check([s.snapshot[@"lastRun"] isEqualToDictionary:last],"inactive stop cannot replace the archived failure");
+        e->live=Menu(); [s start:Frame() time:20];
+        Check(s.active && [s.snapshot[@"runID"] intValue]==2 && ![s.snapshot[@"selected"] count] &&
+            ![s.snapshot[@"receipts"] count] && [s.snapshot[@"lastRun"] isEqualToDictionary:last] && e->sends==sends,
+            "new explicit start gets fresh authority while retaining the previous result for diagnosis");
+        Tick(s,e,21); [s stop:@"new run stopped while awaiting release"];
+        NSDictionary *next=s.snapshot[@"lastRun"];
+        Check([next[@"runID"] intValue]==2 && [next[@"stoppedFrom"] isEqual:@"lobby"] &&
+            [next[@"stoppedAwaitingReceipt"] boolValue] && [next[@"stoppedInputPending"] boolValue] &&
+            !next[@"lastRun"] && [last[@"selected"] count]==4,
+            "next accepted run replaces one bounded archive and preserves stop context before canceling input");
+        Check([NSJSONSerialization isValidJSONObject:s.snapshot],"current and archived diagnostics remain JSON serializable");
     }
     {
         auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu();
@@ -242,6 +288,20 @@ int main() { @autoreleasepool {
         Check(!s.active && ![s.snapshot[@"nativeReadOK"] boolValue] &&
             [s.snapshot[@"nativePage"][@"menu"] intValue]==267,
             "partial native read failure is visible with its observed destination");
+    }
+    {
+        auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu();
+        auto s=[[PHFourSession alloc] initWithEngine:e battle:b]; Queue(s,e);
+        IntroPage(e->live,6,0); Tick(s,e,92);
+        DraftPage(e->live); e->live.draftStep=3; e->live.leader=9010744; e->live.leaderCard={};
+        e->live.interactive=false; e->live.readStage="draft-leader"; e->live.readIndex=-1; e->failRead=true;
+        Tick(s,e,92.81);
+        NSDictionary *last=s.snapshot[@"lastRun"],*page=last[@"nativePage"];
+        Check(!s.active && e->sends==3 && !b->starts && ![last[@"draftDecisions"] count] &&
+            ![last[@"leader"] unsignedIntValue] && [page[@"leader"] unsignedIntValue]==9010744 &&
+            [page[@"draftSourceKnown"] boolValue] && ![page[@"leaderKnown"] boolValue] &&
+            [page[@"readStage"] isEqual:@"draft-leader"] && [page[@"draftStep"] intValue]==3,
+            "first draft failure records partial native leader separately from the never-bound draft");
     }
     {
         auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu();
@@ -265,7 +325,13 @@ int main() { @autoreleasepool {
         Check(b->starts==2,"observed resolve and fresh local idle permit the next board");
         b->live.phase=67; b->live.multiplayer.clockKnown=false; Tick(s,e,16);
         Check(!s.active && [s.snapshot[@"phase"] isEqual:@"complete"] && e->sends==9,"results stop even after native clock retires");
-        e->live=Menu(); Tick(s,e,17); Check(e->sends==9,"results never rematch");
+        NSDictionary *completed=s.snapshot[@"lastRun"];
+        e->live=Menu(); e->live.menu=e->live.requestedMenu=266;
+        [s start:Frame() time:20];
+        Check(!s.active && [completed[@"phase"] isEqual:@"complete"] &&
+            [s.snapshot[@"lastRun"] isEqualToDictionary:completed] && e->sends==9,
+            "rejected start preserves a completed run without queuing or rematching");
+        e->live=Menu(); Tick(s,e,21); Check(e->sends==9,"results never rematch");
     }
     for (unsigned failure=0;failure<6;++failure) {
         auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu(); b->roster=true;

@@ -183,7 +183,8 @@
       },
       {
         "address": "0x1003506ac",
-        "meaning": "Displayed fixed leader at save+0x5cc200; compare with floor4vslc before scoring its catalog+92 leader skill."
+        "meaning": "Corrected 2026-12-07: save+0x5cc200 selects the separate private extra-skill helper, not floor4vslc. Its row+92 is an active skill because card parameters begin at row+8.",
+        "postDeliveryCorrection": "The original interpretation introduced an invalid equality check in 0.5.86. Source-only removal and independent-ID regressions are tracked in four-player-stop-20261207.json; CI262 does not validate that correction."
       }
     ],
     "decompilationSHA256": {

@@ -52,8 +52,11 @@ static inline bool PHFourSameIntro(const PHFourState &a,const PHFourState &b) {
 // JP 23.6.1: lobby 260/16 --9627--> overview 267/23 --> draft 261 or262 /23.
 // 9625 enters Room Match (266/16). A lobby variant is not match authority.
 static inline bool PHFourRoute(const PHFourState &s) {
+    // The lobby constructor sets variant16 but leaves the previous category.
+    // Action9627 assigns category11 together with variant23/menu267.
+    // Capture still verifies the lobby dispatch, owner, callback and controls.
     if (s.variant==16)
-        return !s.scene && !s.requestedScene && s.category==11 && s.menu==260 && s.requestedMenu==260;
+        return !s.scene && !s.requestedScene && s.menu==260 && s.requestedMenu==260;
     if (s.variant!=23 || s.scene>1 || s.requestedScene>1) return false;
     if (s.scene || s.requestedScene) return true; // Bound draft/battle checked by the session.
     if (s.category!=11) return false;

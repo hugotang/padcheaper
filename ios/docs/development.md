@@ -1,5 +1,24 @@
 # 分批開發與待驗證清單
 
+## 2026-12-07　0.5.87 已授權編譯測試
+
+- 使用者明確要求「編譯測試」，本批升為 0.5.87，涵蓋選員隊長來源、大廳 category、schema5 停止記錄與實際戰鬥名單交接回歸。[版本範圍](release-0.5.87.md)
+- 正在執行 Windows 可攜／資料模型、macOS 完整非 UI／4P native／Session／solver、ASan／UBSan、iPhoneOS arm64 建置與嚴格簽章；未完成前不宣稱通過。沒有面板控制項或佈局改動，`ui_tests=none`，UI 省略不計為通過。
+- CI 維持手動 `workflow_dispatch`；完成後建立新的 `E:\ipa\PADCheaper-0.5.87-orbs` 與 ZIP，0.5.86 既有交付保持不變。真機首次選員、換批 HOLD、host 開始及完整一場仍待驗。
+- 下方「來源完成」段落保留當時狀態；本節及後續驗證收據記錄本次授權與實際結果。
+
+
+## 2026-12-07　4P 選員誤停、大廳誤拒與停止記錄保留（來源完成，未編譯測試）
+
+- 0.5.86 回報在選員時停止；使用者確認複製 log 前有再次按「4P 配對打一場」。附件最後只留下 `menu260/variant16/category5` 的啟動拒絕，選員決策、回報及歷程全空。舊 `start` 在驗證新啟動前清空紀錄，因此本份 log **無法還原前一次選員中斷原因**。手動單次轉珠紀錄不當作本次 4P Auto 成功。[去識別研究收據](../research/four-player-stop-20261207.json)
+- 後續附件 `c849a76c` 保留開頁／尋找／確認三個回報及 24 筆原生歷程。第 92.772 秒仍在 phase6／step5 且讀取成功；第 92.810 秒首次進入 phase7／step3 就讀取失敗，尚未選員、換批或轉珠。schema4 的頂層 `leader=0`／`draftSourceKnown=false` 來自尚未綁定的 Session，不能指認失敗的讀取子項；後續手動單次紀錄讀到固定隊長 `9010744`／skill46290，額外技能選擇則是 `10000051`／skill48674。
+- IDA 核對 `0x10052FE6C`、`0x1005A1588`、`0x1004C8054`，確認 `save+0x5cc200` 是獨立額外技能角色選擇，並非關卡的固定隊長。0.5.86 在 `abcb04cc` 新增要求它等於 `4vslc` 的錯誤比對，會拒絕這種合法組合；原測試 fixture 把兩者設為相同，掩蓋了回歸。已刪除這個比對，仍按原生 shuffled floor／`4vslc`／完整 catalog ID 取得隊長及技能，保留輸入重讀與進戰鬥名單核對。這是確認的來源錯誤；舊 schema4 未記讀取檢查點，仍不能排除同次讀取有更早失敗項，真機修復尚待確認。
+- 原生 `0x100342D80` 大廳建構只設定 variant16，沒有把 category 設為 11；`0x100343370` 的 Auto Match 9627 才同時設定 requested menu267、variant23、category11。修正大廳過早要求 category11 的誤拒；仍須核對原生 dispatch、handler、視窗擁有者／callback、按鈕及成對輸入來源。概覽、配對和兩個選員入口仍要求 category11，Room Match 不接受。
+- 診斷升為 schema 5：`lastRun` 保留最近一次已接受流程的停止／完成快照，不被後續拒絕啟動或停止覆蓋；新明確啟動採新 runID 及全新執行狀態，直到停止／完成才替換這一份快照，沒有巢狀歷史或意圖恢復。記錄停止前 phase、等待回報／放開狀態、HOLD 四格、候選 ID、可讀／可選遮罩、時鐘及原生讀取階段／列索引；`nativePage` 另記本次實際讀到的隊長、隊長資料是否完整及關卡來源，避免和未綁定的 Session 混淆。短按拒絕也區分重讀、時間、位置／tracking 和輸入發布。
+- 已補寫不同／未選額外技能時的 host/client phase6→7 首次選員、正確隊長偏好、無效關卡隊長拒絕、關卡隊長變更撤銷輸入；另有 category5 大廳／轉換、非大廳 category5 拒絕、讀取檢查點、連續拒絕重啟、再次明確啟動隔離、結果保留及 JSON 可序列化案例。**案例未執行，未跑 solver／套件、未編譯 Objective-C／iOS、未派 CI 或打包；0.5.86 的成功 CI 不涵蓋本批。** 目前只做抽取 C++ syntax-only、shell 語法／差異、JSON、C++／Objective-C 文字括號、文件連結及兩份附件去識別欄位核對；IDA 重驗原始檔雜湊與既有 69 個入口校驗皆相符。最新結果見 `build/review-four-stop-20261207/static-review.json`；文字檢查不代替 Objective-C SDK 型別檢查或執行驗證。
+- 「下一步」來源複審追查選員、HOLD／換批、host 開始與實際 `PHOrbSession.fourRosterMatches` 交接，未發現另一處把額外技能選擇當固定隊長的比對。補寫實際戰鬥名單核對案例，使用記錄中的獨立隊長／額外技能 ID 及合成四格隊員，覆蓋 helper 冒用隊長、同顯示編號但不同完整 ID、HOLD 位置交換、失效隊員及席位改變；核對本身不能發出手勢或技能。這些新增案例仍未執行。
+- 下一次明確「編譯測試」須包含 4P native／Session、完整非 UI、ASan／UBSan、iPhoneOS arm64／簽章；沒有新增面板控制項，可選 `ui_tests=none`。真機需驗首次選員讀取、三批 HOLD／換批、host 開始、戰鬥及結算；若仍停止，檢查 schema5 的讀取檢查點。版本維持 0.5.86；未 commit／push，CI 保持手動，既有 `E:\ipa` 交付不變。
+
 ## 2026-12-06　0.5.86 編譯測試完成並交付
 
 - 本批三次選員機會／HOLD／兩次換批、依隊長與技能覺醒選人、host 原生開始、首盤等候起點及首消 Combo 摘要，已由 [CI #262](https://github.com/hugotang/padcheaper/actions/runs/47630798082) 第 1 次以 `abcb04cc457fcad1dd4aa6c20f6c0871ff43a01a` 通過完整非 UI／4P native／Session／solver、ASan／UBSan、iPhoneOS arm64 編譯及嚴格簽章。[版本範圍](release-0.5.86.md)

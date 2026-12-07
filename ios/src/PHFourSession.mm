@@ -35,6 +35,14 @@ NSString *WaitName(PHFourWait wait) {
     return wait==PHFourWaitPlayers ? @"players" : wait==PHFourWaitIntro ? @"intro" : @"none";
 }
 NSDictionary *PageSnapshot(const PHFourState &s) {
+    NSMutableArray *selected=[NSMutableArray new],*candidates=[NSMutableArray new];
+    for (uint32_t id:s.selected) [selected addObject:@(id)];
+    unsigned known=0,selectable=0;
+    for (unsigned i=0;i<5;++i) {
+        [candidates addObject:@(s.candidates[i].id)];
+        if (s.candidates[i].known) known|=1u<<i;
+        if (s.candidates[i].selectable) selectable|=1u<<i;
+    }
     return @{@"page":PageName(s.page),@"scene":@(s.scene),@"requestedScene":@(s.requestedScene),
         @"menu":@(s.menu),@"requestedMenu":@(s.requestedMenu),@"variant":@(s.variant),
         @"nativePhase":@(s.phase),@"category":@(s.category),@"dungeon":@(s.dungeon),@"floor":@(s.floor),
@@ -44,9 +52,13 @@ NSDictionary *PageSnapshot(const PHFourState &s) {
         @"globalModalPresent":@(s.globalModal!=0),@"globalOverlay":@(s.globalOverlay),
         @"nativeInputBlocked":@(s.nativeInputBlocked),@"implFlags":@(s.implFlags),@"nativeRequest":@(s.request),
         @"hostKnown":@(s.hostKnown),@"eventSourceKnown":@(s.eventSourceKnown),@"passiveWait":WaitName(s.wait),
+        @"draftSourceKnown":@(s.draftSourceKnown),@"leader":@(s.leader),@"leaderKnown":@(s.leaderCard.known),
         @"offer":@(s.offerIndex+1),@"refreshRemaining":@(s.offerIndex<2 ? 2-s.offerIndex : 0),
         @"canRefresh":@(s.canRefresh),@"canStart":@(s.canStart),@"readyToStart":@(s.readyToStart),
-        @"seat":@(s.seat),@"round":@(s.roundIndex),@"selectedCount":@(PHFourSelected(s)),@"timerActive":@(s.timerActive)};
+        @"seat":@(s.seat),@"round":@(s.roundIndex),@"selectedCount":@(PHFourSelected(s)),@"timerActive":@(s.timerActive),
+        @"readStage":s.readStage ? [NSString stringWithUTF8String:s.readStage] : @"",@"readIndex":@(s.readStage ? s.readIndex : -1),
+        @"inputQuiet":@(s.inputQuiet),@"clock":@(s.clock),@"selectedSlots":selected,@"candidateIDs":candidates,
+        @"knownCandidateMask":@(known),@"selectableCandidateMask":@(selectable)};
 }
 bool SameDraft(const PHFourState &a,const PHFourState &b) {
     return PHFourDraftIdentity(a,b) &&
@@ -67,6 +79,9 @@ NSArray *CandidateSnapshot(const PHFourState &s) {
     return rows;
 }
 }
+@interface PHFourSession ()
+- (NSDictionary *)runSnapshot;
+@end
 @implementation PHFourSession {
     id<PHFourEngine> _engine;
     id<PHFourBattleDriver> _battle;
@@ -75,13 +90,15 @@ NSArray *CandidateSnapshot(const PHFourState &s) {
     PHFourState _page,_entry,_queue,_sent,_draft,_intro;
     PHOrbSnapshot _match,_submitted;
     PHFourAction _action;
-    NSString *_message,*_selection;
+    NSString *_message,*_selection,*_readReason,*_stoppedFrom;
+    NSDictionary *_lastRun;
     NSMutableArray<NSDictionary *> *_receipts,*_nativeHistory,*_decisions;
     NSTimeInterval _started,_changed,_sentAt,_lastTime,_queueStarted,_battleEntered;
-    NSUInteger _completedBefore,_boards;
+    NSUInteger _completedBefore,_boards,_runSequence,_runID;
     uint32_t _pick;
     bool _active,_awaiting,_draftBound,_battleBound,_submittedBoard,_sawResolve,_confirmedRelease;
     bool _readOK,_attempted,_accepted,_introBound,_startAttempted,_battleSeen;
+    bool _stoppedAwaiting,_stoppedPending;
 }
 - (instancetype)initWithEngine:(id<PHFourEngine>)engine battle:(id<PHFourBattleDriver>)battle {
     if ((self=[super init])) { _engine=engine; _battle=battle; _message=@"到 4 人對戰大廳，按配對打一場"; _receipts=[NSMutableArray new]; }
@@ -91,20 +108,31 @@ NSArray *CandidateSnapshot(const PHFourState &s) {
 - (BOOL)inputStaged { return [_engine inputStaged]; }
 - (void)stop:(NSString *)reason {
     const BOOL owned=_active;
+    if (_phase!=FourRun::Stopped) {
+        _stoppedFrom=RunName(_phase); _stoppedAwaiting=_awaiting; _stoppedPending=[_engine inputPending];
+    }
     _active=false; _awaiting=false; _phase=FourRun::Stopped;
     _message=[reason copy] ?: @"4P 已停止";
     [_engine cancelInput];
-    if (owned) [_battle queueStop:_message];
+    if (owned) {
+        [_battle queueStop:_message];
+        _lastRun=[self runSnapshot];
+    }
 }
 - (void)start:(PHBattleFrame)frame time:(NSTimeInterval)time {
     if (_active || self.inputStaged || [_battle stageBusy] || [_battle stageInputFault]) return;
     PHFourState s{}; NSString *reason=nil;
+    // A new attempt may fail before opening any page. Its diagnostics are
+    // separate from the last accepted run, including repeated rejected starts.
+    _runID=0; _phase=FourRun::Idle; _stoppedFrom=nil; _origin={}; _entry={};
+    _stoppedAwaiting=_stoppedPending=false;
     _attempted=_accepted=_introBound=false; _queue=_sent=_draft=_intro={}; _match=_submitted={};
     _draftBound=_battleBound=_submittedBoard=_sawResolve=_confirmedRelease=_awaiting=false;
     _startAttempted=_battleSeen=false; _battleEntered=0;
     _boards=0; _pick=0; _receipts=[NSMutableArray new]; _nativeHistory=[NSMutableArray new]; _decisions=[NSMutableArray new]; _selection=@"";
     _readOK=std::isfinite(time) && frame.ready && frame.enabled && [_engine read:&s frame:frame reason:&reason];
-    _page=s;
+    _page=s; _readReason=[reason copy] ?: @"";
+    [_nativeHistory addObject:@{@"seconds":@0,@"readOK":@(_readOK),@"reason":_readReason,@"page":PageSnapshot(s)}];
     if (!_readOK || !PHFourRoute(s) ||
         !s.valid || !s.stable || !s.interactive || s.blocked || !s.inputQuiet ||
         (s.page!=PHFourLobby && s.page!=PHFourOverview)) {
@@ -112,6 +140,7 @@ NSArray *CandidateSnapshot(const PHFourState &s) {
     }
     _origin=frame; _entry=_page=s; _started=_changed=_lastTime=time;
     _phase=s.page==PHFourLobby ? FourRun::Open : FourRun::Find;
+    _runID=++_runSequence;
     _active=true;
     _message=@"4P：準備配對、選四名隊員並打一場";
 }
@@ -163,6 +192,7 @@ NSArray *CandidateSnapshot(const PHFourState &s) {
         }
         [_battle queueStop:@"4P 本場已結束"]; [_engine cancelInput];
         _active=false; _phase=FourRun::Complete; _message=@"4P 本場已結束，已停止；不會再配對";
+        _lastRun=[self runSnapshot];
         return;
     }
     if (_battleBound && !PHFourSameMatch(_match,s)) { [self stop:@"4P 本機席位、輸入或本場時鐘已改變，已停止"]; return; }
@@ -212,12 +242,13 @@ NSArray *CandidateSnapshot(const PHFourState &s) {
         return;
     }
     PHFourState s{};
-    _readOK=[_engine read:&s frame:frame reason:&reason]; _page=s;
+    _readOK=[_engine read:&s frame:frame reason:&reason]; _page=s; _readReason=[reason copy] ?: @"";
     NSDictionary *observed=PageSnapshot(s);
     NSDictionary *previous=_nativeHistory.lastObject;
-    if (![previous[@"page"] isEqualToDictionary:observed] || [previous[@"readOK"] boolValue]!=_readOK) {
+    if (![previous[@"page"] isEqualToDictionary:observed] || [previous[@"readOK"] boolValue]!=_readOK ||
+        ![previous[@"reason"] isEqual:_readReason]) {
         if (_nativeHistory.count>=24) [_nativeHistory removeObjectAtIndex:0];
-        [_nativeHistory addObject:@{@"seconds":@(time-_started),@"readOK":@(_readOK),@"page":observed}];
+        [_nativeHistory addObject:@{@"seconds":@(time-_started),@"readOK":@(_readOK),@"reason":_readReason,@"page":observed}];
     }
     const bool passive=_readOK && !_draftBound && !_battleBound &&
         (_phase==FourRun::Queue || (_awaiting && _action==PHFourConfirm)) &&
@@ -326,12 +357,14 @@ NSArray *CandidateSnapshot(const PHFourState &s) {
     NSString *reason=nil;
     if (![_engine finishInput:&reason]) [self stop:reason ?: @"4P 輸入未能還原，已停止"];
 }
-- (NSDictionary *)snapshot {
+- (NSDictionary *)runSnapshot {
     NSMutableArray *selected=[NSMutableArray new];
     for (uint32_t id:_draft.selected) if (id) [selected addObject:@(id)];
     NSDictionary *attempt=_attempted ? @{@"action":ActionName(_action),@"button":@(PHFourButtonID(_action,_sent)),
         @"card":@(_pick),@"accepted":@(_accepted),@"source":PageSnapshot(_sent)} : @{};
-    return @{@"schema":@4,@"active":@(_active),@"phase":RunName(_phase),@"message":_message ?: @"",
+    return @{@"schema":@5,@"runID":@(_runID),@"active":@(_active),@"phase":RunName(_phase),@"message":_message ?: @"",
+        @"stoppedFrom":_stoppedFrom ?: @"",
+        @"stoppedAwaitingReceipt":@(_stoppedAwaiting),@"stoppedInputPending":@(_stoppedPending),
         @"selectionReason":_selection ?: @"",@"selected":selected,@"leader":@(_draft.leader),
         @"dungeon":@(_draft.dungeon),@"floor":@(_draft.floor),@"draftSourceKnown":@(_draft.draftSourceKnown),
         @"boards":@(_boards),@"releaseConfirmed":@(_confirmedRelease),
@@ -339,6 +372,15 @@ NSArray *CandidateSnapshot(const PHFourState &s) {
         @"battleEntrySeen":@(_battleSeen),@"battleEntrySeconds":@(_battleSeen ? _battleEntered-_started : 0),
         @"sawResolve":@(_sawResolve),@"inputStaged":@(self.inputStaged),@"awaitingReceipt":@(_awaiting),
         @"receipts":[_receipts copy] ?: @[],@"nativeHistory":[_nativeHistory copy] ?: @[],@"rematch":@NO,
-        @"nativeReadOK":@(_readOK),@"nativePage":PageSnapshot(_page),@"lastAttempt":attempt};
+        @"nativeReadOK":@(_readOK),@"nativeReadReason":_readReason ?: @"",@"nativePage":PageSnapshot(_page),@"lastAttempt":attempt,
+        @"nativeTiming":@{@"elapsed":std::isfinite(_page.elapsed) ? @(_page.elapsed) : NSNull.null,
+            @"durationLowerBound":std::isfinite(_page.durationLowerBound) ? @(_page.durationLowerBound) : NSNull.null}};
+}
+- (NSDictionary *)snapshot {
+    NSMutableDictionary *result=[[self runSnapshot] mutableCopy];
+    // One immutable, non-recursive receipt. A new explicit run may replace it
+    // only when that run stops/completes; no saved intent is ever restored.
+    result[@"lastRun"]=_lastRun ?: @{};
+    return result;
 }
 @end

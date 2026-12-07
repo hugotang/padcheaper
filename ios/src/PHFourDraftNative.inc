@@ -197,8 +197,10 @@ bool Leader(uintptr_t save,PHFourState &s) {
         s.leader=uint32_t(id);
     }
     s.leaderCard.id=s.leader;
-    uint32_t displayed=0;
-    return Read(save+0x5cc200,displayed) && displayed==s.leader && Card(save,s.leaderCard);
+    // 4vslc belongs to the verified shuffled floor. save+0x5cc200 selects
+    // the separate extra-skill helper (native 0x10052FE6C / 0x1005A1588),
+    // not this fixed leader; comparing those IDs rejects valid drafts.
+    return Card(save,s.leaderCard);
 }
 bool Preference(uintptr_t save,uint32_t skill,PHFourPreference &p,unsigned &budget) {
     if (!budget) return false;

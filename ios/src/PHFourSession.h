@@ -33,6 +33,9 @@ typedef struct {
     PHBattleFrame frame;
     PHFourPage page;
     PHFourWait wait;
+    // Diagnostic checkpoints only; never grant input or match authority.
+    const char *readStage;
+    int8_t readIndex;
     bool valid, stable, interactive, inputQuiet, blocked, timerActive, draftSourceKnown;
     bool eventSourceKnown, hostKnown, modalOwned, canRefresh, canStart, readyToStart;
     uint8_t scene, requestedScene, seat, roundIndex;

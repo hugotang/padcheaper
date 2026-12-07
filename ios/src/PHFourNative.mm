@@ -73,6 +73,7 @@ uintptr_t Button(uintptr_t header,uintptr_t w,uint16_t id) {
 #include "PHFourDraftNative.inc"
 
 bool Draft(PHFourState &s) {
+    s.readStage="draft-header";
     uintptr_t h=s.frame.header,save=h+PHSaveRVA,shared=h+0x1b38890;
     float fade=0,offset=0,target=0,offerPosition=0,offerTarget=0; int32_t velocity=0;
     uint8_t active=0;
@@ -84,6 +85,7 @@ bool Draft(PHFourState &s) {
         !Read(h+0x13ba910,fade) || !Read(s.data+80760,s.clock) || !Read(s.data+80768,active) || active>1 ||
         !PHReadMemory(shared+85064+16u*s.seat,s.selected,sizeof(s.selected))) return false;
     s.timerActive=active;
+    s.readStage="draft-event";
     s.hostKnown=WindowSource(s.window,s.impl,h+0x13ba748);
     if (!s.hostKnown || !PHFourDraftRole(s) || !DraftEventSource(save,shared,s)) return false;
     s.modalOwned=s.modal && WindowSource(s.modal,s.impl,h+0x13ba748);
@@ -95,18 +97,27 @@ bool Draft(PHFourState &s) {
         std::isfinite(offset) && offset==target && velocity==0;
     s.interactive=false;
     if (s.draftPhase!=7 && s.draftPhase!=8 && s.draftPhase!=9) return true;
-    if (!DraftSource(save,shared,s) || !Leader(save,s) || !Read(shared+0x14d88,s.offerIndex) || s.offerIndex>2) return false;
+    s.readStage="draft-source";
+    if (!DraftSource(save,shared,s)) return false;
+    s.readStage="draft-leader";
+    if (!Leader(save,s)) return false;
+    s.readStage="draft-offer";
+    if (!Read(shared+0x14d88,s.offerIndex) || s.offerIndex>2) return false;
     uint32_t skill=0; unsigned budget=32;
     if (Read(Catalog(save,s.leader)+92,skill)) s.preference.known=Preference(save,skill,s.preference,budget);
     // Keep independently decoded clauses even if another child is unsupported.
     // They guide the draft only; battle activation still needs complete evidence.
     for (unsigned i=0;i<4;++i) if (s.selected[i]) {
+        s.readStage="draft-held"; s.readIndex=int8_t(i);
         s.held[i].id=s.selected[i];
         if (!Card(save,s.held[i])) return false;
         for (unsigned j=0;j<i;++j) if (s.selected[j]==s.selected[i]) return false;
     }
+    s.readIndex=-1;
     if (s.draftPhase==8) return true;
+    s.readStage="draft-duration";
     if (!DurationLower(save,s.durationLowerBound,s.draftPhase==9)) return false;
+    s.readStage="draft-clock";
     if (active && s.clock) {
         uint32_t numerator=0,denominator=0; const uint64_t now=mach_absolute_time();
         if (!Read(h+PHOrbMultiClockNumeratorRVA,numerator) || !numerator ||
@@ -117,10 +128,12 @@ bool Draft(PHFourState &s) {
         if (!std::isfinite(s.elapsed)) return false;
     }
     const bool timeReady=active && s.clock && s.durationLowerBound-s.elapsed>1;
+    s.readStage="draft-layout";
     uint16_t size[2]{}; uint32_t layout=0,display=0; uint8_t tall=0;
     if (!Viewport(h,size) || !Read(h+PHStageLayoutRVA,layout) || !Read(h+PHStageTallLayoutRVA,tall) || tall>1 ||
         !Read(h+0x1b4efb8,display)) return false;
     if (s.draftPhase==9) {
+        s.readStage="draft-ready";
         // 0x100353BA0: at least two present players, every present player's
         // four native HOLD slots populated. The host's ready bit is separate.
         unsigned present=0; bool ready=true; float targetStart=0,currentStart=0;
@@ -150,6 +163,7 @@ bool Draft(PHFourState &s) {
         return true;
     }
     s.interactive=controls && (s.draftStep==0 || s.draftStep==3) && fade==1 && timeReady;
+    s.readStage="draft-animation";
     if (!Read(h+0x13ba924,offerPosition) || !Read(h+0x13ba928,offerTarget) ||
         !std::isfinite(offerPosition) || !std::isfinite(offerTarget)) return false;
     s.refreshX=float(size[0]>>1); s.refreshY=layout==2 ? 850 : display==3 ? 1052 : 1023;
@@ -157,6 +171,7 @@ bool Draft(PHFourState &s) {
         (layout==2 && size[1]>960 ? int(size[1])-552 : 408);
     const int bottom=tall || (layout==2 && size[1]>960) ? int(size[1])-96 : 864;
     for (unsigned i=0;i<5;++i) {
+        s.readStage="draft-candidate"; s.readIndex=int8_t(i);
         const uintptr_t row=shared+85720+140u*i; auto &c=s.candidates[i]; int32_t animation=0;
         if (!Read(row,c.x) || !Read(row+4,c.y) || !Read(row+8,c.id) || !Read(row+16,animation) ||
             !std::isfinite(c.x) || !std::isfinite(c.y) || !c.id || !Card(save,c)) return false;
@@ -174,15 +189,18 @@ bool Draft(PHFourState &s) {
         if (!selected && !c.selectable) s.interactive=false;
         if (selected) c.selectable=false;
     }
+    s.readIndex=-1;
     s.canRefresh=s.interactive && s.offerIndex<2 && PHFourSelected(s)<4 && !(s.implFlags&0x800u) &&
         s.refreshX>=138 && s.refreshX+138<=size[0] && s.refreshY>=40 && s.refreshY+40<=size[1];
     return true;
 }
 bool Capture(PHFourState &s,PHBattleFrame frame,NSString **reason) {
     s={}; s.frame=frame; s.seat=UINT8_MAX; s.page=PHFourOther; s.globalOverlay=s.request=-1;
+    s.readStage="frame"; s.readIndex=-1;
     if (reason) *reason=@"4P 原生頁面或操作來源未確認";
     if (!NSThread.isMainThread || !frame.ready || !frame.enabled || !frame.header || frame.header>UINTPTR_MAX-0x3000000) return false;
     const uintptr_t h=frame.header,save=h+PHSaveRVA; uint32_t player=0;
+    s.readStage="scene-input";
     PHInputState input{};
     if (!Read(save+PHPlayerIDOffset,player) || player!=frame.player || !player ||
         !Read(save,s.scene) || !Read(save+1,s.requestedScene) || s.scene>3 || s.requestedScene>3 ||
@@ -191,6 +209,7 @@ bool Capture(PHFourState &s,PHBattleFrame frame,NSString **reason) {
     if (!s.stable) { s.page=PHFourTransition; return true; }
     if (s.scene==1) { s.page=PHFourBattle; return true; }
     if (s.scene!=0) return true;
+    s.readStage="menu-source";
     uintptr_t object=h+PHStageMenuObjectRVA,check=0,back=0;
     if (!Read(h+PHSceneTableRVA+8,check) || check!=object || !Read(object+88,s.impl) || !Range(s.impl,3169336) ||
         !Read(h+PHStageMenuImplRVA,check) || check!=s.impl || !Read(s.impl,back) || back!=object ||
@@ -204,6 +223,7 @@ bool Capture(PHFourState &s,PHBattleFrame frame,NSString **reason) {
     }
     // 0x100343370 action9627 sets menu267/variant23. Room Match is 266/16.
     // Permit the 260/16 -> 267/23 transition, never an arbitrary variant change.
+    s.readStage="route";
     if (!PHFourRoute(s)) {
         if (reason && (s.menu==266 || s.requestedMenu==266)) *reason=@"目前是ルームマッチ，請返回大廳或開啟オートマッチ";
         return true;
@@ -217,6 +237,7 @@ bool Capture(PHFourState &s,PHBattleFrame frame,NSString **reason) {
     const uintptr_t expected=s.menu==260 ? h+0x2acc5a0 : s.menu==267 ? h+0x2acc650 : PHFourDraftMenu(s.menu) ? h+0x2acc5d0 : 0;
     if (!expected) return true;
     uintptr_t node=0,vt=0;
+    s.readStage="dispatch-owner";
     // Verify the native dispatch table as well as the current host. Adjacent
     // menu266 uses 0x2acc638, not the Auto Match handler at 0x2acc650.
     if (!Read(h+0x12af788+8u*s.menu,check) || check!=expected ||
@@ -224,6 +245,7 @@ bool Capture(PHFourState &s,PHBattleFrame frame,NSString **reason) {
         s.handler!=expected || !Read(s.handler,vt) ||
         vt!=h+(s.menu==260 ? 0x113e230 : s.menu==267 ? 0x113e9a8 : 0x113e4b0)) return false;
     uintptr_t callback=0;
+    s.readStage="window-source";
     if (s.menu==260) {
         uintptr_t window=0; uint8_t enabled=0; uint32_t onboarding=0;
         if (!Read(s.handler+32,window) || window!=s.window || !Read(s.handler+24,s.modalKind) ||
@@ -245,6 +267,7 @@ bool Capture(PHFourState &s,PHBattleFrame frame,NSString **reason) {
     s.interactive &= !s.nativeInputBlocked && !s.blocked && Window(s.window,s.impl,callback);
     if (!Read(s.window+338,s.serial)) return false;
     if (PHFourDraftMenu(s.menu) && !Draft(s)) return false;
+    s.readStage="consistent-read"; s.readIndex=-1;
     uint8_t scenes[2]{}; uint32_t menu=0,variant=0,requested=0; uint16_t phase=0,category=0,dungeon=0,floor=0;
     if (!PHReadMemory(save,scenes,2) || scenes[0]!=s.scene || scenes[1]!=s.requestedScene ||
         !Read(save+PHPlayerIDOffset,player) || player!=frame.player || !Read(save+0x88c0,variant) || variant!=s.variant ||
@@ -252,6 +275,7 @@ bool Capture(PHFourState &s,PHBattleFrame frame,NSString **reason) {
         !Read(s.impl+7648,requested) || requested!=s.requestedMenu || !Read(s.impl+7756,category) || category!=s.category ||
         !Read(s.impl+7760,dungeon) || dungeon!=s.dungeon || !Read(s.impl+7762,floor) || floor!=s.floor ||
         !Read(h+PHBattleInputRVA,check) || check!=s.input) return false;
+    s.readStage="ready";
     if (reason) *reason=s.blocked && s.wait==PHFourWaitNone ? @"4P 出現其他原生視窗或連線異常，流程已停止" : nil;
     return true;
 }
@@ -287,16 +311,30 @@ bool RawPoint(uintptr_t header,float x,float y,float *raw) {
 - (BOOL)inputStaged { return _staged; }
 - (BOOL)inputPending { return _pending; }
 - (BOOL)read:(PHFourState *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
-    return state && !_staged && frame.ready && frame.header && NSThread.isMainThread && Code(frame.header,reason) && Capture(*state,frame,reason);
+    if (!state) return NO;
+    *state={}; state->frame=frame; state->readStage="code"; state->readIndex=-1;
+    if (_staged || !frame.ready || !frame.header || !NSThread.isMainThread || !Code(frame.header,reason)) return NO;
+    const bool ok=Capture(*state,frame,reason);
+    if (!ok && reason) *reason=[NSString stringWithFormat:@"4P 原生讀取未完成（%s，位置 %d）",state->readStage,state->readIndex];
+    return ok;
 }
 - (BOOL)stage:(BOOL)begin frame:(PHBattleFrame)frame reason:(NSString **)reason {
     PHFourState live{},final{}; float raw[2]{}; uintptr_t real=0;
     if (reason) *reason=@"4P 原生點擊來源已改變，未重送操作";
-    if (_staged || ![self read:&live frame:frame reason:reason] || !PHFourSamePage(_page,live) ||
-        !PHFourActionReady(_action,live) || (!begin && NSProcessInfo.processInfo.systemUptime-_downAt>=.2) ||
+    if (_staged || ![self read:&live frame:frame reason:reason]) return NO;
+    if (reason) *reason=@"4P 點擊前頁面、HOLD、批次或可操作狀態已改變";
+    if (!PHFourSamePage(_page,live) || !PHFourActionReady(_action,live)) return NO;
+    if (reason) *reason=@"4P 短按時間、輸入來源或座標轉換未能確認";
+    if ((!begin && NSProcessInfo.processInfo.systemUptime-_downAt>=.2) ||
         !Read(frame.header+PHBattleInputRVA,real) || real!=live.input || !Range(real,PHOrbInputBytes) ||
-        (!begin && real!=_real) || !RawPoint(frame.header,_x,_y,raw) || !Capture(final,frame,reason) ||
-        !PHFourSamePage(live,final) || !PHFourActionReady(_action,final)) return NO;
+        (!begin && real!=_real) || !RawPoint(frame.header,_x,_y,raw)) return NO;
+    if (!Capture(final,frame,reason)) {
+        if (reason) *reason=[NSString stringWithFormat:@"4P 點擊前重讀未完成（%s，位置 %d）",final.readStage,final.readIndex];
+        return NO;
+    }
+    if (reason) *reason=@"4P 點擊前重讀的頁面或可操作狀態已改變";
+    if (!PHFourSamePage(live,final) || !PHFourActionReady(_action,final)) return NO;
+    if (reason) *reason=@"4P 原生按下位置或按鈕追蹤未確認，未重送操作";
     if (_action==PHFourPick) {
         const auto &a=_page.candidates[_candidate],&b=final.candidates[_candidate]; int32_t drag=-1;
         if (!b.selectable || a.id!=b.id || a.x!=b.x || a.y!=b.y ||
@@ -313,6 +351,7 @@ bool RawPoint(uintptr_t header,float x,float y,float *raw) {
             _x<rect[0]+8 || _x>rect[0]+rect[2]-8 || _y<rect[1]+8 || _y>rect[1]+rect[3]-8 ||
             !Read(final.window,tracking) || (begin ? tracking>=0 : tracking!=_button)) return NO;
     }
+    if (reason) *reason=@"4P 點擊前輸入管理器不再閒置或已改變";
     PHInputState input{}; uintptr_t current=0;
     if (!Read(frame.header+PHBattleInputRVA,current) || current!=real || !PHReadGameInput(frame.header,&input) || !PHInputIsQuiet(&input)) return NO;
     if (begin) {
@@ -329,6 +368,7 @@ bool RawPoint(uintptr_t header,float x,float y,float *raw) {
     Store<float>(_manager.data()+4,raw[0]); Store<float>(_manager.data()+8,raw[1]);
     _manager[213]=begin; _manager[214]=begin; _manager[215]=!begin; _manager[216]=0; _manager[2640]=begin;
     _header=frame.header; _real=real; const uintptr_t manager=reinterpret_cast<uintptr_t>(_manager.data());
+    if (reason) *reason=@"4P 私有觸控輸入未能發布";
     if (!PHWriteData(_header+PHBattleInputRVA,&manager,sizeof(manager))) return NO;
     _staged=true; _pending=begin; if (reason) *reason=nil; return YES;
 }
