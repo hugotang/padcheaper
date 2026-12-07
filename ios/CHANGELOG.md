@@ -1,9 +1,9 @@
 # PADCheaper iOS 版本紀錄
 
-## 0.5.89-orbs（已授權編譯測試）
+## 0.5.89-orbs（2026-12-07 交付）
 
-- 4P 首次觸控前等待原生動畫，恢復後重新讀盤求路；修正隊長主攻色、技能實際可用性與 HOLD 綜合選員，加入 schema7 盤面交接診斷。[版本說明](docs/release-0.5.89.md)
-- 完整測試與 UI 驗證進行中；真機首盤自動出手與完整一場待驗。
+- 4P 首次觸控前等待原生動畫，恢復後重新讀盤求路；改進固定隊長主攻色、有效覺醒、技能可用性與 HOLD 綜合評分，加入 schema7 盤面進度及停止記錄。
+- [CI #267](https://github.com/hugotang/padcheaper/actions/runs/47790729643) 第 1 次以 `6b6cc2eaedbe7e91f0453606cbf7d3ff68775e70` 通過完整非 UI／4P native／Session／solver、ASan／UBSan、iPhoneOS／簽章、瀏覽器及四輪完整 UI；Windows 可攜、九組模型與記錄選員案例通過。真機首盤出手與完整一場仍待驗。[版本說明](docs/release-0.5.89.md) · [驗證收據](research/verification-0.5.89.json)
 
 ## 0.5.88-orbs（2026-12-07 交付）
 

@@ -1,6 +1,6 @@
 # 4P オートマッチ：配對打一場
 
-**0.5.88 真機回報後的首盤動畫等待與選員修正：0.5.89 已授權編譯測試，完整回歸進行中。** `76e0c0bc` 已確認 OK／確認可推進到 battle；Auto 接受首盤任務後，約 5.684 秒在敵方動畫 phase8 停止，完成盤數仍為零。後續手動轉珠不作為 Auto 成功證據。本批讓尚未出手的本盤等待可確認的動畫、恢復後重新讀盤求路，並修正隊長主攻色、技能可用性與 HOLD 綜合評分。舊 CI #265 不驗證這批來源。[本批收據](../research/four-player-handoff-20261207.json) · [待驗清單](development.md)
+**0.5.88 真機回報後的首盤動畫等待與選員修正：已隨 0.5.89 編譯測試通過並交付；真機首盤出手與完整一場仍待驗。** `76e0c0bc` 已確認 OK／確認可推進到 battle；Auto 接受首盤任務後，約 5.684 秒在敵方動畫 phase8 停止，完成盤數仍為零。後續手動轉珠不作為 Auto 成功證據。本批讓尚未出手的本盤等待可確認的動畫、恢復後重新讀盤求路，並修正隊長主攻色、技能可用性與 HOLD 綜合評分。[CI #267](https://github.com/hugotang/padcheaper/actions/runs/47790729643) 第 1 次已執行本批三批選員、等待／恢復及真實控制器交接案例，完整非 UI 與 UI 通過。[本批收據](../research/four-player-handoff-20261207.json) · [待驗清單](development.md)
 
 **選員 OK／確認、轉色補救與高 Combo 備案已隨 0.5.88 編譯測試通過並交付。** [CI #265](https://github.com/hugotang/padcheaper/actions/runs/47770168903) 第 1 次，完整非 UI 與 UI 通過；真機原生技能、同步及完整一場仍待驗。 0.5.87 真機附件已完成三批與 host Start，但 Auto 尚未轉珠；之後的路徑均由使用者手動按「轉一次」。下述新增行為由 0.5.88 測試涵蓋，0.5.87 的手動路徑仍不作為 Auto 成功證據。[研究收據](../research/four-player-recovery-20261207.json) · [待驗清單](development.md)
 

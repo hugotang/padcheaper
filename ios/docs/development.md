@@ -1,13 +1,14 @@
 # 分批開發與待驗證清單
 
-## 2026-12-07　0.5.89 已授權編譯測試
+## 2026-12-07　0.5.89 編譯測試完成並交付
 
-- 使用者明確要求「編譯測試」，本批升為 0.5.89，包含首次觸控前的動畫等待、重新讀盤交接、記錄選員相容度與 schema7 診斷。[版本範圍](release-0.5.89.md)
-- 執行 Windows 九組資料／模型、可攜 solver 與記錄選員案例；macOS 完整 native／Session／solver、ASan／UBSan、iPhoneOS arm64／簽章及 `ui_tests=full`。結果完成前不記為通過。
-- CI 維持手動；新交付使用 `E:\ipa\PADCheaper-0.5.89-orbs`，既有 0.5.88 保持不變。真機首盤出手、動畫恢復、停止、選員及本場結算仍待驗。
-- CI #266 已通過 4P native／Session、solver、ASan／UBSan 與 Orb native，新增 Orb Session 測試在編譯時因 `auto` 推導 `mutableCopy` 為 `id` 觸發 `-Werror`。已改成明確 `NSMutableDictionary *`；原失敗 log 與產物雜湊保留，修正後完整 CI 尚待完成。
-- 下方來源階段保留歷史狀態，本節與後續收據記錄本次授權及結果。
-
+- 本批首次觸控前的動畫等待、重新讀盤交接、隊長相容選員與 schema7 診斷，由 [CI #267](https://github.com/hugotang/padcheaper/actions/runs/47790729643) 第 1 次以 `6b6cc2eaedbe7e91f0453606cbf7d3ff68775e70` 通過完整非 UI／4P native／Session／solver、ASan／UBSan、iPhoneOS arm64 編譯與嚴格簽章。[版本範圍](release-0.5.89.md)
+- 新增三批真機記錄卡 ID 的選員案例、Reading／Solving／Arming 等待邊界、恢復後重新讀盤及單次放手、期限不續期、停止／換場／輸入／席位／來源撤銷與首觸控後禁止重播均已執行。真實 `PHFourSession`＋`PHOrbSession` 串接測試覆蓋外層與盤面控制器交接；原生快照測試核對讀取途中輸入／阻擋變化。
+- Windows 九組資料／模型、可攜 solver 與抽取當前來源的記錄選員 policy 通過；Windows／macOS Coral B4／B5 各 24 路線／144 相位，武裝回復與 Magnard B5 獨立回放通過。Windows API smoke 未使用 sanitizer，ASan／UBSan 由 macOS 執行。
+- `ui_tests=full`：瀏覽器、scene／legacy 首次啟動／重開四輪通過，兩種視窗的 4P 畫面已檢視。巴マミ × なぎさ六份模板逐檔核對保持原樣。
+- CI #266 因新增等待測試以 `auto` 接 `mutableCopy`，觸發 Apple clang 的 `-Wauto-var-id`／`-Werror` 而失敗。改用明確 `NSMutableDictionary *` 型別後，由 #267 完整重驗通過；產品守衛與測試斷言維持原樣，失敗 log 及產物雜湊保留於收據與交付驗證目錄。
+- 新交付 `E:\ipa\PADCheaper-0.5.89-orbs` 與 ZIP 已核對 source／attempt／GitHub digest、Mach-O arm64／iPhoneOS 15.0、版本、簽章、623 份檔案雜湊、624 個 ZIP 項目及 1312 個本機文件連結。0.5.88 交付保持不變，CI 維持手動。[驗證收據](../research/verification-0.5.89.json)
+- `deviceVerified=false`：真機首盤自動出手、動畫恢復、選員效果、原生轉色／回報、停止／背景取消與完整一場仍待驗；0.5.88 後續手動轉珠不作為 Auto 成功。包內來源文件保留建置時快照，由根目錄 START-HERE／verification.json 記錄最終結果；下方來源階段保留歷史狀態。
 
 ## 2026-12-07　0.5.88 真機回報：首盤動畫等待與選員修正（來源完成，未編譯測試）
 

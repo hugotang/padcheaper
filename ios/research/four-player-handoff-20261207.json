@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "date": "2026-12-07",
-  "status": "build-test-authorized-in-progress",
+  "status": "built-tested-delivered-device-pending",
   "baselineCommit": "3860273b4b29b13b3f6e1cf41519ad4b6b894b98",
   "reportedVersion": "0.5.88-orbs",
   "reportedBinarySource": "2185f47123692dbce6fd7703c5772bc7b140c60a",
@@ -68,16 +68,23 @@
   ],
   "verification": {
     "staticReceipt": "build/review-four-0588-20261207/source-static.json",
-    "syntaxOnly": true,
-    "objcSDKChecked": false,
-    "suitesExecuted": false,
-    "solverExecuted": false,
-    "iosCompiled": false,
-    "ciDispatched": false,
-    "packaged": false,
+    "syntaxOnly": false,
+    "objcSDKChecked": true,
+    "suitesExecuted": true,
+    "solverExecuted": true,
+    "iosCompiled": true,
+    "ciDispatched": true,
+    "packaged": true,
     "deviceVerified": false,
     "versionBumped": true,
     "buildVersion": "0.5.89-orbs",
-    "uiScope": "full"
+    "uiScope": "full",
+    "uiExecuted": true,
+    "buildCommit": "6b6cc2eaedbe7e91f0453606cbf7d3ff68775e70",
+    "runId": "47790729643",
+    "runNumber": 267,
+    "attempt": 1,
+    "receipt": "verification-0.5.89.json",
+    "remaining": "Device: first automatic gesture, enemy-animation resume, draft quality, native skill receipts, stop/background cancellation and one complete match."
   }
 }
