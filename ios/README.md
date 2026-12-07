@@ -1,6 +1,8 @@
 # 編譯及載入 PADCheaper
 
-目前交付 **0.5.88-orbs**：4P 選員 OK／確認、轉色補救與攻擊／高 Combo 備案。Windows 與完整 macOS 非 UI／4P／solver／sanitizer／iPhoneOS／簽章、瀏覽器及四輪 UI 均通過；真機轉色回報、同步與完整一場仍待驗。[CI #265](https://github.com/hugotang/padcheaper/actions/runs/47770168903) · [版本說明](docs/release-0.5.88.md) · [驗證收據](research/verification-0.5.88.json)
+目前來源 **0.5.89-orbs** 已授權編譯測試：4P 首盤動畫等待、重新讀盤交接與隊長相容選員，完整非 UI 與 UI 驗證進行中。[版本說明](docs/release-0.5.89.md)
+
+前次交付 **0.5.88-orbs**：4P 選員 OK／確認、轉色補救與攻擊／高 Combo 備案。Windows 與完整 macOS 非 UI／4P／solver／sanitizer／iPhoneOS／簽章、瀏覽器及四輪 UI 均通過；真機轉色回報、同步與完整一場仍待驗。[CI #265](https://github.com/hugotang/padcheaper/actions/runs/47770168903) · [版本說明](docs/release-0.5.88.md) · [驗證收據](research/verification-0.5.88.json)
 
 前次交付 **0.5.87-orbs**：修正 4P 固定隊長與額外技能來源混淆、大廳誤拒，新增停止記錄保留及詳細讀取階段。Windows 與完整 macOS 非 UI／4P／solver／sanitizer／iPhoneOS／簽章通過；UI 刻意省略，真機首次選員與完整一場仍待驗。[CI #263](https://github.com/hugotang/padcheaper/actions/runs/47750537626) · [版本說明](docs/release-0.5.87.md) · [驗證收據](research/verification-0.5.87.json)
 

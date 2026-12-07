@@ -44,6 +44,21 @@ static void FourRecoveryNativeFixture() {
     Put<uint16_t>(Impl+PHOrbEightReceiptSlotOffset,UINT16_MAX); Put<uint8_t>(Impl+PHOrbSkillSelectedSourceOffset,0);
 }
 static void FourRecoveryNativeTests() {
+    for (unsigned blocker=0;blocker<3;++blocker) {
+        FourRecoveryNativeFixture(); auto engine=[FourNativeSkillEngine new]; PHOrbSnapshot state{};
+        Protected(Impl+PHBattlePhaseOffset,8,0x766cfc6d);
+        if (blocker==1) Put<uintptr_t>(Impl+PHOrbDialogOffset,Impl+64);
+        if (blocker==2) Put<uint8_t>(Impl+PHOrbMoveBlockedOffset,1);
+        Check([engine read:&state frame:Frame() reason:nil] && state.valid &&
+            state.fourWaitReady==(blocker==0) && !PHOrbCanPreview(&state),
+            "phase8 raw blocker evidence permits only passive waiting and never preview/input");
+    }
+    for (unsigned mutation:{1u,2u}) {
+        FourRecoveryNativeFixture(); auto engine=[FourNativeSkillEngine new]; PHOrbSnapshot state{};
+        Protected(Impl+PHBattlePhaseOffset,8,0x766cfc6d); changeFourWaitDuringRead=mutation;
+        Check(![engine read:&state frame:Frame() reason:nil],
+            "a blocker or move appearing during phase8 metadata capture cannot authorize passive waiting");
+    }
     for (unsigned fault=0;fault<8;++fault) {
         FourRecoveryNativeFixture(); auto engine=[FourNativeSkillEngine new]; PHOrbSnapshot state{};
         NSString *reason=nil;

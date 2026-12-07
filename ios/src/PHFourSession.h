@@ -12,11 +12,11 @@ typedef struct {
     uint64_t signature;
     uint8_t boardColors, generatedColors, consumedColors, combos, attackColors;
     uint16_t timeTenths, cooldown, attackPercent;
-    bool known, partial;
+    bool known, partial, converts, recoveryCompatible;
 } PHFourSkill;
 typedef struct {
     uint32_t id;
-    uint8_t colors;
+    uint8_t colors, primaryColor;
     uint16_t awakenings[10];
     PHFourSkill skill;
     bool known, selectable;
@@ -55,6 +55,7 @@ typedef struct {
     PHFourCandidate held[4];
     PHFourCandidate leaderCard;
     PHFourPreference preference;
+    bool autoConversionPreference; // Session setting for scoring only, never native authority.
 } PHFourState;
 typedef NS_ENUM(uint8_t, PHFourAction) { PHFourOpen, PHFourFind, PHFourConfirm, PHFourPick, PHFourRefresh, PHFourStart,
     PHFourFinishDraft, PHFourAcceptDraft };
@@ -81,6 +82,8 @@ typedef NS_ENUM(uint8_t, PHFourAction) { PHFourOpen, PHFourFind, PHFourConfirm, 
 // A failed start may wait only if it emitted no action and the same local
 // match merely lost its ready window during the paired read.
 - (BOOL)fourStartCanWait;
+- (void)limitFourBoardWaitUntil:(NSTimeInterval)deadline;
+- (BOOL)fourSkillRecoveryEnabled;
 // Called before submitting a puzzle. 0: ready, 1: observing one owned skill,
 // -1: stop. This method may only be reached by the explicit one-match flow.
 - (NSInteger)prepareFourBoard:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason;

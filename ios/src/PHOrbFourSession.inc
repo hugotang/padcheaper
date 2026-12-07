@@ -1,4 +1,64 @@
+- (void)recordFourBoard:(NSString *)event state:(const PHOrbSnapshot *)state reason:(NSString *)reason {
+    if (!_fourBoardEvents) _fourBoardEvents=[NSMutableArray new];
+    NSDictionary *row=@{@"event":event,@"seconds":@(std::max(0.0,_now-_fourBoardAt)),
+        @"nativePhase":@(state ? state->phase : 0),@"sessionPhase":SessionPhaseText(_phase),
+        @"inputSent":@(_fourInputSent),@"heldOrb":@(state && state->dragged),
+        @"moves":@(state ? state->moves : 0),@"reason":reason ?: @""};
+    // First input ends waiting, so later wait cycles cannot evict its receipt.
+    if (_fourBoardEvents.count>=24) [_fourBoardEvents removeObjectAtIndex:1];
+    [_fourBoardEvents addObject:row];
+}
+- (NSDictionary *)fourBoardProgress {
+    return @{@"waiting":@(_fourWaiting),@"inputSent":@(_fourInputSent),
+        @"waitBudgetSeconds":@(std::max(0.0,_fourBoardDeadline-_fourBoardAt)),
+        @"events":[_fourBoardEvents copy] ?: @[]};
+}
+- (void)limitFourBoardWaitUntil:(NSTimeInterval)deadline {
+    if (_fourPuzzle && std::isfinite(deadline)) _fourBoardDeadline=std::min(_fourBoardDeadline,deadline);
+}
+// This is a suspension of an unstarted board, not a retry of a stopped run.
+// The original match, turn, deadline and roster survive; the route does not.
+- (BOOL)handleFourWait:(const PHOrbSnapshot *)state read:(BOOL)read {
+    if (!_fourPuzzle || _fourInputSent || _startSent || _ownedOrb || _staged || _releaseStaged || _inputFault) return NO;
+    if (!_fourWaiting && (!read || !PHFourPassivePhase(state->phase))) return NO;
+    _hasLive=read; _live=*state;
+    if (!read || !_frame.ready || !_frame.enabled || !_oneShot || !_oneShotBound || !_smartOnceActive ||
+        _frame.header!=_fourBoardOrigin.identity.header || _frame.player!=_fourBoardOrigin.identity.player ||
+        _frame.epoch!=_fourBoardOrigin.identity.epoch || !std::isfinite(_now) || _now<_fourBoardAt ||
+        _now>=_fourBoardDeadline || !PHFourWaitContext(_fourBoardOrigin,*state) ||
+        (!PHFourPassivePhase(state->phase) && state->phase!=2)) {
+        [self queueStop:_now>=_fourBoardDeadline ? @"4P 等待本盤動畫結束逾時，已停止" :
+            @"4P 等待期間本機來源、輸入或操作窗口已改變，已停止"];
+        return YES;
+    }
+    _hasLive=true; _live=*state;
+    if (!_fourWaiting) {
+        [self recordFourBoard:@"waiting-before-input" state:state reason:nil];
+        [self cancelWorker]; [self clearRoute]; [_engine armMultiplayerOnce:NO];
+        _readQueued=_hasStable=_recordingExecution=false;
+        _fourWaiting=true; _phase=PHOrbSessionPhase::Reading;
+    }
+    if (state->phase!=2 || !PHOrbCanPreview(state) || !state->automation.valid || state->automation.busy) {
+        _message=@"4P：等待本盤敵方動作完成，再重新讀盤"; return YES;
+    }
+    if (!PHFourWaitRoster(_fourBoardOrigin,*state)) {
+        [self queueStop:@"4P 等待後隊長、隊員或技能使用來源已改變，未重開手勢"]; return YES;
+    }
+    // No saved route, skill action or stale evidence crosses this edge.
+    _fourWaiting=false; _oneShotOrigin=*state; _fourSolveDeadline=0;
+    _preview={}; _goalPlan=@{}; _assistTrace=@{}; _unmatchableTrace=@{};
+    _assistCheckedAt=_enemyComboCheckedAt=_unmatchableCheckedAt=0;
+    _readQueued=_monitoring=true; _hasStable=false; _requestedAt=_now;
+    _phase=PHOrbSessionPhase::Reading;
+    [_engine armMultiplayerOnce:YES];
+    [self recordFourBoard:@"resumed-fresh-board" state:state reason:nil];
+    _message=@"4P：動畫結束，重新核對隊長與盤面求路";
+    return YES;
+}
 - (BOOL)fourPreparingBoard { return _fourRecoveryPending; }
+- (BOOL)fourSkillRecoveryEnabled {
+    return !_profileLibrary[@"fourSkillRecovery"] || [_profileLibrary[@"fourSkillRecovery"] boolValue];
+}
 - (NSInteger)prepareFourBoard:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
     const double now=NSProcessInfo.processInfo.systemUptime;
     _frame=frame; _now=now;
@@ -42,7 +102,7 @@
     }
     _fourPreparationDone=true; _fourPrepared=*state;
     _fourRecoveryTrace=@{@"status":@"not-needed"};
-    if (_profileLibrary[@"fourSkillRecovery"] && ![_profileLibrary[@"fourSkillRecovery"] boolValue]) {
+    if (![self fourSkillRecoveryEnabled]) {
         _fourRecoveryTrace=@{@"status":@"disabled"}; return 0;
     }
     if (![_engine respondsToSelector:@selector(readFourRecovery:frame:reason:)] ||

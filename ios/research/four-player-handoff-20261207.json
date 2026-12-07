@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "date": "2026-12-07",
+  "status": "build-test-authorized-in-progress",
+  "baselineCommit": "3860273b4b29b13b3f6e1cf41519ad4b6b894b98",
+  "reportedVersion": "0.5.88-orbs",
+  "reportedBinarySource": "2185f47123692dbce6fd7703c5772bc7b140c60a",
+  "authorization": "On 2026-12-07 the user requested 編譯測試 for this completed source batch: 0.5.89-orbs, full local/macOS tests, manual CI with ui_tests=full, and a new immutable delivery.",
+  "report": {
+    "attachment": "76e0c0bc-4790-4867-a3f2-9d7c509b5203",
+    "sha256": "d115f63e3d433fc0f60bdc43282ff7b852f65e4dd6dd2463e11447aa67dc5e6d",
+    "leader": 9010744,
+    "leaderSkill": 46290,
+    "leaderAttackColor": "dark",
+    "leaderRequirements": "6 Combo; three effective 7-Combo awakenings",
+    "selected": [
+      10003509,
+      10003510,
+      10000814,
+      10002594
+    ],
+    "offers": 3,
+    "refreshes": 2,
+    "holdsBeforeThirdOffer": 0,
+    "nativeDraftOK": 9720,
+    "nativeDraftConfirmation": 9721,
+    "menu": 262,
+    "localSeatZeroBased": 3,
+    "hostStartExpected": false,
+    "battleEntrySeconds": 76.44092174991965,
+    "stopSeconds": 82.12527441652492,
+    "submittedBoard": true,
+    "boardsCompleted": 0,
+    "releaseConfirmed": false,
+    "sawResolve": false,
+    "nativePhaseAtStop": 8,
+    "movesAtStop": 0,
+    "teamValidAtStop": false,
+    "windowAtStop": false,
+    "limits": [
+      "Submission is accepted intent, not proof that a touch was staged or accepted.",
+      "The old log does not retain the first-touch boundary or every native subframe.",
+      "Later one-shot execution history is manual and is not Auto success evidence."
+    ]
+  },
+  "nativeEvidence": {
+    "version": "JP23.6.1 / 107553",
+    "binarySHA256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
+    "source": "Read-only IDA pseudocode captured in build/review-four-0588-20261207/native/proof.json",
+    "entry": "0x10060D578 calls 0x100562870 and can change phase2 to phase8 for enemy effects.",
+    "dispatch": "0x1005B5180 dispatches phase8 to 0x10056ADB8.",
+    "exit": "0x10056ADB8 waits for effects and animation, then returns through phase0 or phase10; dispatch handles 10/11/0 back to phase2.",
+    "limit": "Phase semantics do not identify the exact enemy effect in the device run. Passive waiting grants no native input authority."
+  },
+  "changes": {
+    "passiveWait": "Only before the first staged touch in the explicitly owned 4P board; same match/turn/seat/input/clock, no hold/moves/resolve/blockers; cancel old worker and route; read fresh team and board before resuming.",
+    "deadline": "First board shares battle-entry + 45 seconds; later boards have at most 45 seconds from submission. Repeated waits do not renew it.",
+    "draft": "Fixed leader attack colour and effective awakenings, destructive-board penalties, discounted manual skills, eligibility-aware Auto conversion value, diminishing duplicate utility and combined HOLD thresholds.",
+    "comboOnlyLeader": "No Auto conversion credit where the existing recovery path has no orb-condition shortage trigger; no new skill authorization.",
+    "diagnostics": "Schema7 distinguishes submission, wait, fresh-board resume, first staged input, native hold acknowledgement, release and stop; bounded board history is frozen at stop and cannot leak into a new lobby/draft attempt."
+  },
+  "regressionSources": [
+    "../tests/four_recorded_draft_tests.inc",
+    "../tests/orb_four_wait_session_tests.inc",
+    "../tests/orb_four_handoff_tests.inc",
+    "../tests/four_native_tests.mm",
+    "../tests/orb_four_recovery_native_tests.inc"
+  ],
+  "verification": {
+    "staticReceipt": "build/review-four-0588-20261207/source-static.json",
+    "syntaxOnly": true,
+    "objcSDKChecked": false,
+    "suitesExecuted": false,
+    "solverExecuted": false,
+    "iosCompiled": false,
+    "ciDispatched": false,
+    "packaged": false,
+    "deviceVerified": false,
+    "versionBumped": true,
+    "buildVersion": "0.5.89-orbs",
+    "uiScope": "full"
+  }
+}

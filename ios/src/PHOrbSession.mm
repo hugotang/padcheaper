@@ -580,6 +580,10 @@ struct EightPreparationState {
     unsigned _fourRecoverySlot;
     double _fourRecoveryAt,_fourSolveDeadline;
     NSDictionary *_fourRecoveryTrace;
+    bool _fourWaiting,_fourInputSent;
+    double _fourBoardAt,_fourBoardDeadline;
+    PHOrbSnapshot _fourBoardOrigin;
+    NSMutableArray<NSDictionary *> *_fourBoardEvents;
     PHOrbAutoRunState _auto;
     PHOrbSnapshot _skillBefore;
     PHOrbSnapshot _unmatchableSkillRefusal;
@@ -2138,6 +2142,7 @@ struct EightPreparationState {
         (_auto.active() || _fixedOnceActive || _minimumTotalCombo || _openingInFlight || _openingPuzzlePending ||
         (_historyBound && AcceptedSkillTiming(_historyRules))) ?
         [_engine readAutomation:&current frame:frame reason:&reason] : [_engine read:&current frame:frame reason:&reason];
+    if ([self handleFourWait:&current read:read]) return;
     if (read && PHOrbBattleEnded(&current)) {
         _hasLive = true; _live = current;
         [self queueStop:BattleEndMessage(current)];
@@ -2392,7 +2397,13 @@ struct EightPreparationState {
     _staged = [_engine stageCell:_route.cells[_target] down:YES beginning:(_awaitingStart && !_startSent)
         expected:&current frame:frame reason:&reason];
     if (!_staged) [self queueStop:[self stageAbsorbFailure:reason ?: @"輸入前校驗失敗，已停止"]];
-    else { if (_awaitingStart && !_startSent) _fixedOnceStep = nil; _startSent = true; ++_sentFrames; }
+    else {
+        if (_awaitingStart && !_startSent) _fixedOnceStep = nil;
+        if (_fourPuzzle && !_fourInputSent) {
+            _fourInputSent=true; [self recordFourBoard:@"first-input" state:&current reason:nil];
+        }
+        _startSent = true; ++_sentFrames;
+    }
 }
 - (void)afterFrame:(PHBattleFrame)frame time:(NSTimeInterval)time {
     _frame = frame; _now = time;
@@ -2437,6 +2448,7 @@ struct EightPreparationState {
     }
     _hasLive = read; _live = current;
     _liveReadReason = [reason copy] ?: @""; _lastReadUptime = NSProcessInfo.processInfo.systemUptime;
+    if ([self handleFourWait:&current read:read]) return;
     if (!readinessOnly) [self refreshBattleObservation:read active:active time:time];
     if (_fixedOnceStep && !_auto.active() && !active && read && (!current.present || current.phase != 2 || current.dragged ||
         !SamePosition(current,_fixedOnceOrigin) || (current.automation.valid &&
@@ -2489,6 +2501,7 @@ struct EightPreparationState {
         }
         if (_releaseStaged) {
             if (current.dragged == 0) {
+                if (_fourPuzzle) [self recordFourBoard:_releaseComplete ? @"released" : @"cancelled-release" state:&current reason:nil];
                 [self recordExecution:_releaseComplete ? @"released" : @"cancelled-released" state:&current evaluation:nil];
                 if (_recordingExecution) {
                     NSMutableDictionary *record = [_executionHistory.lastObject mutableCopy]; record[@"releaseConfirmed"] = @YES;
@@ -2564,6 +2577,7 @@ struct EightPreparationState {
             if (current.dragged == _preview.board.tokens[_route.cells[0]] && SamePosition(current, _preview) &&
                 (!multiplayer || PHInputIsQuiet(&current.input))) {
                 _ownedOrb = current.dragged; _awaitingStart = false; _expected = current; _stepAt = _frameAt;
+                if (_fourPuzzle) [self recordFourBoard:@"first-input-acknowledged" state:&current reason:nil];
                 [self beginExecutionRecord:&current];
                 _message = @"正在執行；點浮動「停止」即可中斷";
             } else if (current.dragged || time - _startedAt > 0.20) {

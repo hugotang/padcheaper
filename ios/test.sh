@@ -175,7 +175,7 @@ done
 "$build_dir/orb-native-tests"
 "$clang_path" -isysroot "$sdk_path" -std=c++17 -fobjc-arc -fblocks -fexceptions \
     -Wall -Wextra -Werror -Wno-unused-parameter -Iios/src -Iios/generated \
-    ios/src/PHOrbSession.mm ios/tests/orb_session_tests.mm "$build_dir/PHOrbDungeonReport.o" "$build_dir/PHOrbPlanning.o" "$build_dir/PHOrbRules.o" "$build_dir/PHOrbProfiles.o" "$build_dir/PHOrbEight.o" "$build_dir/PHFormationModel.o" "$build_dir/PHBattlePreset.o" "$build_dir/PHOrbSolver.o" "$build_dir/PHOrbModel.o" \
+    ios/src/PHOrbSession.mm ios/src/PHFourSession.mm ios/tests/orb_session_tests.mm "$build_dir/PHOrbDungeonReport.o" "$build_dir/PHOrbPlanning.o" "$build_dir/PHOrbRules.o" "$build_dir/PHOrbProfiles.o" "$build_dir/PHOrbEight.o" "$build_dir/PHFormationModel.o" "$build_dir/PHBattlePreset.o" "$build_dir/PHOrbSolver.o" "$build_dir/PHOrbModel.o" \
     "$build_dir/PHBattleModel.o" "$build_dir/PHInputModel.o" -lc++ -framework Foundation -framework CoreFoundation -o "$build_dir/orb-session-tests"
 "$build_dir/orb-session-tests"
 "$clang_path" -isysroot "$sdk_path" -std=c++17 -fobjc-arc -fblocks -fexceptions \

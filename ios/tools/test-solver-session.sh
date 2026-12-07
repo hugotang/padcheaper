@@ -15,6 +15,6 @@ for model in PHOrbDungeonReport PHOrbPlanning PHOrbRules PHOrbProfiles PHOrbEigh
     objects+=("$test_dir/$model.o")
 done
 xcrun clang++ "${flags[@]}" -std=c++17 -fobjc-arc -fblocks -fexceptions -Wno-unused-parameter \
-    ios/src/PHOrbSession.mm ios/tests/orb_session_tests.mm "${objects[@]}" \
+    ios/src/PHOrbSession.mm ios/src/PHFourSession.mm ios/tests/orb_session_tests.mm "${objects[@]}" \
     -framework Foundation -framework CoreFoundation -o "$test_dir/orb-session-tests"
 "$test_dir/orb-session-tests"

@@ -446,6 +446,9 @@ typedef struct {
     // remains readable while the orb geometry is unavailable for planning.
     float resizeProgress, resizeTarget;
     bool boardTransition;
+    // Raw scene/input blockers are clear. This permits only passive 4P
+    // waiting; ordinary preview and native input still require phase 2.
+    bool fourWaitReady;
     bool present, valid, settled, ordinary, multiplayerDisabled, leadersValid, unmatchableKnown;
     PHOrbAutomationState automation;
     PHOrbThornState thorns;

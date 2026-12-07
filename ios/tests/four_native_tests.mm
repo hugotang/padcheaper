@@ -519,8 +519,19 @@ int main() { @autoreleasepool {
         PHFourSkill k{}; budget=32;
         Check(SkillPreference(save,4,k,budget) && k.combos==4 && k.boardColors==63 && k.cooldown==8 && k.signature,
             "native composite reads manual combo and six-color board compatibility");
+        Check(k.converts && !k.recoveryCompatible,"draft Combo bonus is understood but not an Auto conversion effect");
         const auto signature=k.signature; r.p[5]=-1; r.p[6]=0; Put(table+312,r); k={}; budget=32;
         Check(SkillPreference(save,4,k,budget) && k.signature!=signature,"skill parameter changes alter the selection lease signature");
+        r={}; r.type=146; r.p[0]=r.p[1]=1; Put(table+260,r); k={}; budget=32;
+        Check(SkillPreference(save,4,k,budget) && k.converts && k.recoveryCompatible,
+            "native board plus haste uses the same effect allowlist as actual Auto conversion recovery");
+        r={}; r.type=116; r.p[0]=5; r.p[2]=6; Put(table+208,r); k={}; budget=32;
+        Check(SkillPreference(save,4,k,budget) && !k.recoveryCompatible,
+            "a gapped composite can retain manual metadata but cannot claim Auto recovery eligibility");
+        r={}; r.type=116; r.p[0]=6; r.p[1]=5; Put(table+208,r);
+        r={}; r.type=128; r.p[0]=1; r.p[1]=16; Put(table+260,r); k={}; budget=32;
+        Check(SkillPreference(save,4,k,budget) && !k.recoveryCompatible,
+            "random board followed by position-dependent rows cannot claim supported Auto projection");
         r={}; r.type=116; r.p[0]=4; Put(table+208,r); k={}; budget=32;
         Check(!SkillPreference(save,4,k,budget),"recursive skill tree terminates without a native invocation");
         r={}; r.type=117; r.p[3]=100; Put(table+260,r); k={}; budget=32;
@@ -528,6 +539,9 @@ int main() { @autoreleasepool {
         r={}; r.type=141; r.p[0]=3; r.p[1]=31; r.p[2]=32; Put(table+260,r); k={}; budget=32;
         Check(SkillPreference(save,5,k,budget) && k.generatedColors==31,
             "generation metadata preserves the native excluded-colour mask");
+        r.p[0]=12; r.p[1]=44; r.p[2]=0; Put(table+260,r); k={}; budget=32;
+        Check(SkillPreference(save,5,k,budget) && k.consumedColors==19,
+            "12+12+6 generation records the dark colour it consumes");
         for (unsigned type:{127u,128u}) {
             r={}; r.type=type;
             for (unsigned pair=0;pair<4;++pair) { r.p[pair*2]=1u<<pair; r.p[pair*2+1]=1u<<(pair+1); }

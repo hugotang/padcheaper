@@ -240,6 +240,8 @@ bool Read(PHOrbSnapshot &state, PHBattleFrame frame, NSString **reason,
     // 0x1005AB350 finalizes dimensions/centers on the frame after progress
     // reaches one, then resets this interpolator to zero. Phase may still be 2.
     state.boardTransition = resize[0] != resize[1] || resize[0] >= 1;
+    state.fourWaitReady = state.multiplayer.kind == PHOrbMultiplayerFour &&
+        source == 0 && !audit && !dialog && !specialDrag && !moveBlocked && !intro && !state.boardTransition;
     state.minErase = shape[4]; state.freeMovement = shape[5];
     state.board.width = shape[0]; state.board.height = shape[1];
     ReadMasterClock(state); // Optional output evidence; failure never blocks ordinary input.
@@ -279,6 +281,24 @@ bool Read(PHOrbSnapshot &state, PHBattleFrame frame, NSString **reason,
             !PHReadU32(header + PHBattleKey2RVA, &lastKey2) || lastKey2 != key2 ||
             !Decode(impl + PHBattlePhaseOffset,key1,key2,0x766cfc6du,lastPhase) || lastPhase != state.phase ||
             !Decode(impl + PHBattleWaveOffset,key1,key2,0x766cfc6du,lastWave) || lastWave != state.wave) return false;
+        if (state.fourWaitReady) {
+            uint32_t lastAudit=0,lastMoves=0; uintptr_t lastDialog=0,lastDrag=0;
+            uint16_t lastSpecialDrag=0; uint8_t lastBlocked=0,lastIntro=0; float lastResize[2]{};
+            PHInputState lastGameInput{};
+            if (!PHReadU32(save+PHBattleAuditOffset,&lastAudit) || lastAudit ||
+                !PHReadPointer(impl+PHOrbDialogOffset,&lastDialog) || lastDialog ||
+                !PHReadU16(impl+PHOrbSpecialDragOffset,&lastSpecialDrag) || lastSpecialDrag ||
+                !PHReadU8(impl+PHOrbMoveBlockedOffset,&lastBlocked) || lastBlocked ||
+                !PHReadU8(impl+PHBattleIntroOffset,&lastIntro) || lastIntro ||
+                !PHReadMemory(impl+PHOrbResizeProgressOffset,lastResize,sizeof(lastResize)) ||
+                std::memcmp(resize,lastResize,sizeof(resize)) ||
+                !PHReadU32(impl+PHOrbMoveSerialOffset,&lastMoves) || lastMoves!=state.moves ||
+                !PHReadPointer(impl+PHBattleDragPointerOffset,&lastDrag) || lastDrag!=state.dragged ||
+                !PHReadGameInput(header,&lastGameInput)) return false;
+            // A passive wait must not hide input arriving during this read.
+            state.fourWaitReady=PHInputIsQuiet(&state.input) && PHInputIsQuiet(&lastGameInput);
+            state.input=lastGameInput;
+        }
         state.valid = true;
         if (state.boardTransition) {
             state.automation.window = false; state.automation.busy = true;

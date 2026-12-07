@@ -75,9 +75,13 @@ NSArray *CandidateSnapshot(const PHFourState &s) {
         const auto &c=s.candidates[i]; if (!c.id) continue;
         bool held=false; for (uint32_t id:s.selected) held|=id && id==c.id;
         const auto fit=held ? base : PHFourComposition(s,1u<<i);
-        [rows addObject:@{@"card":@(c.id),@"colors":@(c.colors),@"selectable":@(c.selectable),
+        [rows addObject:@{@"card":@(c.id),@"colors":@(c.colors),@"primaryColor":@(c.primaryColor),@"selectable":@(c.selectable),
             @"providerGain":@(fit.providers-base.providers),@"awakeningFit":@(fit.awakenings-base.awakenings),
             @"coverageGain":@(fit.coverage-base.coverage),@"skillFit":@(fit.skill-base.skill),
+            @"attackFit":@(fit.attack-base.attack),@"totalGain":@(fit.total()-base.total()),
+            @"manualSkillFit":@(fit.manualSkill-base.manualSkill),@"autoConversionFit":@(fit.autoSkill-base.autoSkill),
+            @"recoveryCompatible":@(c.skill.recoveryCompatible),@"leaderAttackColors":@(PHFourLeaderAttackColors(s)),
+            @"autoConversionPreference":@(s.autoConversionPreference),
             @"activeSkill":@(c.skill.id),@"skillKnown":@(c.skill.known),@"skillPartial":@(c.skill.partial)}];
     }
     return rows;
@@ -95,8 +99,8 @@ NSArray *CandidateSnapshot(const PHFourState &s) {
     PHOrbSnapshot _match,_submitted,_battleObserved;
     PHFourAction _action;
     NSString *_message,*_selection,*_readReason,*_stoppedFrom,*_battleReadReason;
-    NSDictionary *_lastRun;
-    NSMutableArray<NSDictionary *> *_receipts,*_nativeHistory,*_decisions;
+    NSDictionary *_lastRun,*_battleProgress,*_battleDriverStatus,*_battleSkillRecovery;
+    NSMutableArray<NSDictionary *> *_receipts,*_nativeHistory,*_decisions,*_boardHistory;
     NSTimeInterval _started,_changed,_sentAt,_lastTime,_queueStarted,_battleEntered;
     NSUInteger _completedBefore,_boards,_runSequence,_runID;
     uint32_t _pick;
@@ -110,6 +114,12 @@ NSArray *CandidateSnapshot(const PHFourState &s) {
 }
 - (BOOL)active { return _active; }
 - (BOOL)inputStaged { return [_engine inputStaged]; }
+- (void)captureBoardStatus:(NSDictionary *)status {
+    if (!_submittedBoard) return;
+    _battleProgress=status[@"fourBoardProgress"] ?: @{};
+    _battleDriverStatus=@{@"phase":status[@"phase"] ?: @"",@"message":status[@"message"] ?: @"",
+        @"completed":status[@"completed"] ?: @0};
+}
 - (void)stop:(NSString *)reason {
     const BOOL owned=_active;
     if (_phase!=FourRun::Stopped) {
@@ -119,7 +129,9 @@ NSArray *CandidateSnapshot(const PHFourState &s) {
     _message=[reason copy] ?: @"4P 已停止";
     [_engine cancelInput];
     if (owned) {
+        [self captureBoardStatus:[_battle snapshot]];
         [_battle queueStop:_message];
+        if (_submittedBoard) _battleProgress=[_battle snapshot][@"fourBoardProgress"] ?: @{};
         _lastRun=[self runSnapshot];
     }
 }
@@ -134,6 +146,7 @@ NSArray *CandidateSnapshot(const PHFourState &s) {
     _draftBound=_battleBound=_submittedBoard=_sawResolve=_confirmedRelease=_awaiting=false;
     _startAttempted=_battleSeen=_finishAttempted=_acceptAttempted=false; _battleEntered=0; _battleObserved={};
     _battleReadReason=@"";
+    _battleProgress=_battleDriverStatus=_battleSkillRecovery=@{}; _boardHistory=[NSMutableArray new];
     _boards=0; _pick=0; _receipts=[NSMutableArray new]; _nativeHistory=[NSMutableArray new]; _decisions=[NSMutableArray new]; _selection=@"";
     _readOK=std::isfinite(time) && frame.ready && frame.enabled && [_engine read:&s frame:frame reason:&reason];
     _page=s; _readReason=[reason copy] ?: @"";
@@ -193,6 +206,7 @@ NSArray *CandidateSnapshot(const PHFourState &s) {
         [self stop:@"4P 進場來源與本次配對／選人不同，已停止"]; return;
     }
     NSDictionary *status=[_battle snapshot];
+    [self captureBoardStatus:status];
     const NSUInteger completed=[status[@"completed"] unsignedIntegerValue];
     if (_submittedBoard && completed==_completedBefore+1 && !_confirmedRelease) {
         _confirmedRelease=true; ++_boards;
@@ -203,6 +217,7 @@ NSArray *CandidateSnapshot(const PHFourState &s) {
             [self stop:@"4P 未能確認本場結算來源，已停止"]; return;
         }
         [_battle queueStop:@"4P 本場已結束"]; [_engine cancelInput];
+        if (_submittedBoard) _battleProgress=[_battle snapshot][@"fourBoardProgress"] ?: @{};
         _active=false; _phase=FourRun::Complete; _message=@"4P 本場已結束，已停止；不會再配對";
         _lastRun=[self runSnapshot];
         return;
@@ -211,6 +226,7 @@ NSArray *CandidateSnapshot(const PHFourState &s) {
     const bool preparing=[_battle respondsToSelector:@selector(fourPreparingBoard)] && [_battle fourPreparingBoard];
     if (preparing) {
         const NSInteger preparation=[_battle prepareFourBoard:&s frame:frame reason:&reason];
+        _battleSkillRecovery=[_battle snapshot][@"fourSkillRecovery"] ?: @{};
         _battleObserved=s;
         if (preparation<0) [self stop:reason ?: @"4P 轉色技能回報未確認，已停止"];
         if (preparation!=0) return;
@@ -228,6 +244,9 @@ NSArray *CandidateSnapshot(const PHFourState &s) {
             if (time-_changed>45) [self stop:@"4P 等待下一盤逾時，已停止"];
             return;
         }
+        if (_boardHistory.count>=8) [_boardHistory removeObjectAtIndex:0];
+        [_boardHistory addObject:@{@"board":@(_boards),@"progress":_battleProgress ?: @{},
+            @"driverStatus":_battleDriverStatus ?: @{},@"skillRecovery":_battleSkillRecovery ?: @{}}];
         _submittedBoard=false; _confirmedRelease=false;
     }
     if (!_submittedBoard && (s.moves || s.dragged || s.multiplayer.resolvePending)) {
@@ -248,6 +267,7 @@ NSArray *CandidateSnapshot(const PHFourState &s) {
     if (!_battleBound) { _match=s; _battleBound=true; }
     if (!preparing && [_battle respondsToSelector:@selector(prepareFourBoard:frame:reason:)]) {
         const NSInteger preparation=[_battle prepareFourBoard:&s frame:frame reason:&reason];
+        _battleSkillRecovery=[_battle snapshot][@"fourSkillRecovery"] ?: @{};
         _battleObserved=s;
         if (preparation<0) [self stop:reason ?: @"4P 轉色技能條件未確認，已停止"];
         if (preparation!=0) return;
@@ -261,6 +281,9 @@ NSArray *CandidateSnapshot(const PHFourState &s) {
         [self stop:reason ?: @"4P 本盤隊長、隊員或操作時間未能確認，未轉珠"]; return;
     }
     _submitted=s; _submittedBoard=true; _sawResolve=_confirmedRelease=false;
+    if ([_battle respondsToSelector:@selector(limitFourBoardWaitUntil:)])
+        [_battle limitFourBoardWaitUntil:(_boards ? time : _battleEntered)+45];
+    [self captureBoardStatus:[_battle snapshot]];
     _changed=time; _phase=FourRun::Battle;
     _message=@"4P 本場：依固定隊長與所選隊員逐盤求路";
 }
@@ -276,7 +299,9 @@ NSArray *CandidateSnapshot(const PHFourState &s) {
         return;
     }
     PHFourState s{};
-    _readOK=[_engine read:&s frame:frame reason:&reason]; _page=s; _readReason=[reason copy] ?: @"";
+    _readOK=[_engine read:&s frame:frame reason:&reason]; _readReason=[reason copy] ?: @"";
+    s.autoConversionPreference=[_battle respondsToSelector:@selector(fourSkillRecoveryEnabled)] && [_battle fourSkillRecoveryEnabled];
+    _page=s;
     NSDictionary *observed=PageSnapshot(s);
     NSDictionary *previous=_nativeHistory.lastObject;
     if (![previous[@"page"] isEqualToDictionary:observed] || [previous[@"readOK"] boolValue]!=_readOK ||
@@ -387,7 +412,7 @@ NSArray *CandidateSnapshot(const PHFourState &s) {
                 [self send:PHFourRefresh index:0 state:&s time:time]; return;
             }
             if (pick<0) { [self stop:@"4P 剩餘候選或原生換批按鈕無法確認，已停止"]; return; }
-            _selection=[NSString stringWithFormat:@"第 %u／3 批：隊長 Combo ≥ %u、屬性覆蓋、可用覺醒與轉色相容優先%@",
+            _selection=[NSString stringWithFormat:@"第 %u／3 批：隊長 Combo ≥ %u、主攻屬性、覺醒與可用轉色綜合評分%@",
                 s.offerIndex+1,s.preference.combo,s.preference.known ? @"" : @"（部分隊長條件未解析）"];
             if (_decisions.count<16) [_decisions addObject:@{@"offer":@(s.offerIndex+1),@"action":@"pick",@"card":@(s.candidates[pick].id),
                 @"leaderKnown":@(s.preference.known),@"combo":@(s.preference.combo),@"candidates":CandidateSnapshot(s)}];
@@ -406,8 +431,9 @@ NSArray *CandidateSnapshot(const PHFourState &s) {
     for (uint32_t id:_draft.selected) if (id) [selected addObject:@(id)];
     NSDictionary *attempt=_attempted ? @{@"action":ActionName(_action),@"button":@(PHFourButtonID(_action,_sent)),
         @"card":@(_pick),@"accepted":@(_accepted),@"source":PageSnapshot(_sent)} : @{};
-    return @{@"schema":@6,@"runID":@(_runID),@"active":@(_active),@"phase":RunName(_phase),@"message":_message ?: @"",
-        @"skillRecovery":[_battle snapshot][@"fourSkillRecovery"] ?: @{},
+    return @{@"schema":@7,@"runID":@(_runID),@"active":@(_active),@"phase":RunName(_phase),@"message":_message ?: @"",
+        @"boardProgress":_battleProgress ?: @{},@"boardDriverStatus":_battleDriverStatus ?: @{},
+        @"boardHistory":[_boardHistory copy] ?: @[],@"skillRecovery":_battleSkillRecovery ?: @{},
         @"stoppedFrom":_stoppedFrom ?: @"",
         @"stoppedAwaitingReceipt":@(_stoppedAwaiting),@"stoppedInputPending":@(_stoppedPending),
         @"selectionReason":_selection ?: @"",@"selected":selected,@"leader":@(_draft.leader),
@@ -419,6 +445,7 @@ NSArray *CandidateSnapshot(const PHFourState &s) {
             @"settled":@(_battleObserved.settled),@"teamValid":@(_battleObserved.automation.valid),
             @"teamBusy":@(_battleObserved.automation.busy),@"window":@(PHOrbMultiplayerWindow(&_battleObserved)),
             @"moves":@(_battleObserved.moves),@"turnSerial":@(_battleObserved.multiplayer.turnSerial),
+            @"heldOrb":@(_battleObserved.dragged!=0),@"passiveWaitReady":@(_battleObserved.fourWaitReady),
             @"boardTransition":@(_battleObserved.boardTransition),@"inputQuiet":@(PHInputIsQuiet(&_battleObserved.input)),
             @"localStatus":@(_battleObserved.multiplayer.localStatus),@"networkFlags":@(_battleObserved.multiplayer.networkFlags),
             @"syncState":@(_battleObserved.multiplayer.syncState),@"syncStep":@(_battleObserved.multiplayer.syncStep),

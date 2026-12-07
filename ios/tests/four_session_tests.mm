@@ -5,6 +5,7 @@
 static unsigned failures;
 static void Check(bool ok,const char *why) { if (!ok) { ++failures; std::fprintf(stderr,"FAIL: %s\n",why); } }
 #include "orb_four_recovery_policy_tests.inc"
+#include "four_recorded_draft_tests.inc"
 @interface FourEngine : NSObject <PHFourEngine> {
 @public
     PHFourState live;
@@ -137,6 +138,7 @@ static void Picks(PHFourSession *s,FourEngine *e,bool retireOnLast=false) {
     }
 }
 int main() { @autoreleasepool {
+    FourRecordedDraftTests();
     FourRecoveryPolicyTests();
     for (uint32_t modal:{39u,40u}) for (unsigned fault=0;fault<5;++fault) {
         auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu(); b->roster=true;
@@ -193,7 +195,7 @@ int main() { @autoreleasepool {
         Check(s.active && e->sends==4 && e->action==PHFourPick,"settled verified draft resumes selection exactly once");
         NSArray<NSDictionary *> *history=s.snapshot[@"nativeHistory"];
         NSDictionary *first=history.lastObject[@"page"];
-        Check([s.snapshot[@"schema"] intValue]==6 && first[@"draftPhase"]!=nil && first[@"globalOverlay"]!=nil,
+        Check([s.snapshot[@"schema"] intValue]==7 && first[@"draftPhase"]!=nil && first[@"globalOverlay"]!=nil,
             "bounded transition history includes modal and phase diagnostics");
     }
     {

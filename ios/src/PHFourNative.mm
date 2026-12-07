@@ -4,6 +4,7 @@
 #import <CoreFoundation/CoreFoundation.h>
 #include <mach/mach_time.h>
 #include "PHFourPolicy.h"
+#include "PHOrbFourRecovery.h"
 #include "PHFourGenerated.h"
 #include "PHStageGenerated.h"
 #include "PHOrbGenerated.h"

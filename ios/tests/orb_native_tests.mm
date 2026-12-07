@@ -35,6 +35,7 @@ static bool rejectEnemyDamageRead;
 static bool changeAssistDuringCoordinateRead;
 static bool changeAttackDuringCoordinateRead;
 static bool changeSmartClockDuringTeamRead;
+static unsigned changeFourWaitDuringRead;
 static bool changeComboDuringCoordinateRead, changeComboDuringRead, rejectComboRead;
 static bool clearNoSkyfallDuringCoordinateRead;
 static unsigned changeComboBonusDuringRead;
@@ -64,6 +65,11 @@ BOOL PHMemoryHasProtection(uintptr_t address, size_t length, vm_prot_t required,
 }
 static void Protected(uintptr_t address, uint32_t value, uint32_t salt);
 BOOL PHReadMemory(uintptr_t address, void *output, size_t length) {
+    if (changeFourWaitDuringRead && address==Impl+PHOrbMultiResolveOffset) {
+        const auto mutation=changeFourWaitDuringRead; changeFourWaitDuringRead=0;
+        if (mutation==1) Store<uint8_t>(reinterpret_cast<uint8_t *>(Impl+PHOrbMoveBlockedOffset),1);
+        if (mutation==2) Store<uint32_t>(reinterpret_cast<uint8_t *>(Impl+PHOrbMoveSerialOffset),1);
+    }
     if (changeSmartClockDuringTeamRead && address == Impl + PHOrbSkillUsesOffset) {
         changeSmartClockDuringTeamRead=false;
         Store<uint16_t>(reinterpret_cast<uint8_t *>(Impl+PHOrbRemainingOffset),60);
@@ -319,7 +325,7 @@ static void Reset(unsigned width = 6, unsigned height = 5) {
     enemyDamageMutation = 0; rejectEnemyDamageRead = false;
     changeAssistDuringCoordinateRead = false;
     changeAttackDuringCoordinateRead = false;
-    changeSmartClockDuringTeamRead = false;
+    changeSmartClockDuringTeamRead = false; changeFourWaitDuringRead = 0;
     changeComboDuringCoordinateRead = changeComboDuringRead = rejectComboRead = false;
     clearNoSkyfallDuringCoordinateRead = false;
     changeDungeonDuringRead = rejectDungeonRead = false;

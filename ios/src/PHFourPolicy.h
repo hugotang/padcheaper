@@ -89,8 +89,9 @@ static inline bool PHFourNetworkWait(PHFourAction action,const PHFourState &sent
     return false;
 }
 static inline bool PHFourSameCard(const PHFourCandidate &x,const PHFourCandidate &y) {
-    return x.id==y.id && x.colors==y.colors && x.known==y.known && x.skill.id==y.skill.id &&
+    return x.id==y.id && x.colors==y.colors && x.primaryColor==y.primaryColor && x.known==y.known && x.skill.id==y.skill.id &&
         x.skill.signature==y.skill.signature && x.skill.known==y.skill.known && x.skill.partial==y.skill.partial &&
+        x.skill.converts==y.skill.converts && x.skill.recoveryCompatible==y.skill.recoveryCompatible &&
         !std::memcmp(x.awakenings,y.awakenings,sizeof(x.awakenings));
 }
 static inline bool PHFourDraftDialog(const PHFourState &s) {
@@ -192,6 +193,33 @@ static inline bool PHFourReleased(const PHOrbSnapshot &held,const PHOrbSnapshot 
     return !current.dragged && PHFourSameMatch(held,current) &&
         current.wave>=held.wave && current.multiplayer.turnSerial>=held.multiplayer.turnSerial;
 }
+// JP23.6.1: phase 2 can start enemy effects in 8; their completion returns
+// through 0 or 10/11 to 2. These states grant no input or new-board receipt.
+static inline bool PHFourPassivePhase(uint32_t phase) {
+    return phase==0 || phase==8 || phase==10 || phase==11;
+}
+static inline bool PHFourWaitContext(const PHOrbSnapshot &origin,const PHOrbSnapshot &current) {
+    const auto &m=current.multiplayer;
+    return PHFourSameMatch(origin,current) && PHOrbSameTurn(&origin,&current) && current.fourWaitReady &&
+        !current.moves && !current.dragged && PHInputIsQuiet(&current.input) &&
+        PHOrbMultiplayerLocalReady(&m) && !m.resolvePending && !m.finished && m.countdownReady==1 &&
+        (m.clockFlags&0x36u)==4u && std::isfinite(m.remainingSeconds) && m.remainingSeconds>1 && m.remainingSeconds<=86400;
+}
+static inline bool PHFourWaitRoster(const PHOrbSnapshot &origin,const PHOrbSnapshot &current) {
+    if (!current.automation.valid || !current.automation.statusKnown || current.automation.busy ||
+        !PHOrbSameLeaders(&origin,&current) || origin.automation.skillUses!=current.automation.skillUses) return false;
+    for (unsigned i=0;i<6;++i) {
+        const auto &a=origin.automation.members[i],&b=current.automation.members[i];
+        if (a.active!=b.active || std::memcmp(a.nativeCatalogIDs,b.nativeCatalogIDs,sizeof(a.nativeCatalogIDs)) ||
+            std::memcmp(a.sourceCatalogIDs,b.sourceCatalogIDs,sizeof(a.sourceCatalogIDs)) ||
+            a.assistCatalogID!=b.assistCatalogID || a.temporaryID!=b.temporaryID || a.temporaryTurns!=b.temporaryTurns ||
+            a.temporaryKnown!=b.temporaryKnown ||
+            std::memcmp(a.skillStage,b.skillStage,sizeof(a.skillStage)) ||
+            std::memcmp(a.skillLevel,b.skillLevel,sizeof(a.skillLevel)) ||
+            std::memcmp(a.skillUses,b.skillUses,sizeof(a.skillUses))) return false;
+    }
+    return true;
+}
 static inline unsigned PHFourAwakening(const PHFourCandidate &c,unsigned id) {
     unsigned n=0;
     const unsigned normal[]={27,60,78,48,43,61,79,80,81},plus[]={96,108,110,109,107,111,112,113,114};
@@ -203,7 +231,19 @@ static inline unsigned PHFourAwakening(const PHFourCandidate &c,unsigned id) {
 }
 // Preference scores describe known activation compatibility, not predicted
 // damage. Skill value describes compatibility; it grants no activation intent.
-struct PHFourFit { double providers=0, awakenings=0, skill=0, coverage=0; double total() const { return providers+awakenings+skill+coverage; } };
+struct PHFourFit {
+    double providers=0, awakenings=0, skill=0, coverage=0, attack=0, manualSkill=0, autoSkill=0;
+    double total() const { return providers+awakenings+skill+coverage+attack; }
+};
+static inline unsigned PHFourLeaderAttackColors(const PHFourState &s) {
+    return s.leaderCard.primaryColor ? s.leaderCard.primaryColor : s.leaderCard.colors;
+}
+static inline double PHFourLeaderAttackWeight(const PHFourState &s) {
+    // A compatibility weight from the fixed variant's effective awakenings,
+    // not ordinary encyclopedia data or a claim about final damage/4P score.
+    const auto &c=s.leaderCard;
+    return std::min(3.0,1+.5*PHFourAwakening(c,43)+.25*PHFourAwakening(c,61));
+}
 static inline const PHFourCandidate *PHFourHeld(const PHFourState &s,unsigned slot) {
     if (!s.selected[slot]) return nullptr;
     if (s.held[slot].id==s.selected[slot] && s.held[slot].known) return &s.held[slot];
@@ -217,6 +257,9 @@ static inline PHFourFit PHFourMemberFit(const PHFourState &s,const PHFourCandida
     // 19 is move time, 53 its plus version; 21/56 are skill boosts.
     f.awakenings=.5*(PHFourAwakening(c,19)+2*PHFourAwakening(c,53));
     const bool rainbow=p.colorCount>=3;
+    const unsigned attackColors=PHFourLeaderAttackColors(s);
+    const double attackWeight=PHFourLeaderAttackWeight(s);
+    if (c.colors&attackColors) f.attack=.3*attackWeight;
     const bool compact=!p.length || p.length<=6;
     f.awakenings+=(p.combo>=7 ? 3 : compact ? 2 : .5)*PHFourAwakening(c,43);
     f.awakenings+=(p.combo>=10 ? 5 : compact ? 1 : .25)*PHFourAwakening(c,61);
@@ -230,6 +273,8 @@ static inline PHFourFit PHFourMemberFit(const PHFourState &s,const PHFourCandida
     if (p.length>=6) for (unsigned col=0;col<5;++col) if (length&(1u<<col)) f.awakenings+=2*PHFourAwakening(c,22+col);
     if (p.colorCount>=3 && p.colorCount<=5) for (unsigned n=3;n<=p.colorCount;++n)
         f.awakenings+=4*PHFourAwakening(c,76+n);
+    if (!rainbow) for (unsigned n=3;n<=5;++n) if (unsigned(__builtin_popcount(colors&31))>=n)
+        f.awakenings+=.75*PHFourAwakening(c,76+n);
     // Optional geometry has a cost on a 30-orb rainbow board. Credit it
     // modestly, instead of zeroing every awakening not named by the leader.
     if (!(p.exact==4 && exact)) f.awakenings+=(rainbow ? .6 : 1)*PHFourAwakening(c,27);
@@ -247,13 +292,26 @@ static inline PHFourFit PHFourMemberFit(const PHFourState &s,const PHFourCandida
             (p.crossColors && !(k.boardColors&p.crossColors)))) ||
             (k.consumedColors&needed&~k.generatedColors);
         if (!destroys) {
-            double value=std::min(2.0,k.timeTenths/10.0);
-            if (p.combo) value+=std::min(3.0,double(k.combos));
-            if (needed&k.generatedColors) value+=1;
-            if (k.boardColors && (!p.colorCount || unsigned(__builtin_popcount(k.boardColors&p.colors))>=p.colorCount) &&
-                (needed&k.boardColors)) value+=2;
-            if (k.attackPercent>100 && (colors&k.attackColors)) value+=std::min(2.0,(k.attackPercent-100)/100.0);
-            f.skill=value/(1+k.cooldown/8.0)*(k.known ? 1 : .5);
+            double manual=std::min(2.0,k.timeTenths/10.0),conversion=0;
+            if (p.combo) manual+=std::min(3.0,double(k.combos));
+            if ((needed|attackColors)&k.generatedColors) conversion+=1;
+            // A Combo-only leader still benefits from an attacking board.
+            // More colours do not imply that a particular route exists.
+            if (k.boardColors && ((needed|attackColors)&k.boardColors)) conversion+=2;
+            if (k.attackPercent>100 && (colors&k.attackColors)) manual+=std::min(2.0,(k.attackPercent-100)/100.0);
+            const double discount=(k.known ? 1 : .5)/(1+k.cooldown/8.0);
+            // Current Auto recovery is triggered by missing orb conditions;
+            // a Combo-only leader never auto-casts merely for more damage.
+            const bool recoveryGoal=p.known && (p.colorCount || p.length || p.exact || p.ellColors || p.crossColors);
+            if (recoveryGoal && k.recoveryCompatible && k.converts && k.known) f.autoSkill=conversion*discount;
+            else manual+=conversion;
+            f.manualSkill=manual*discount;
+            f.skill=f.autoSkill+.25*f.manualSkill;
+            // Meeting six Combo while removing the dark leader's attack is
+            // not equivalent to a board that can activate its 7-Combo damage.
+            const unsigned lost=k.boardColors ? attackColors&~k.boardColors :
+                attackColors&k.consumedColors&~k.generatedColors;
+            if (lost) f.skill-=attackWeight/(1+k.cooldown/8.0);
         } else f.skill=-2;
     }
     return f;
@@ -273,10 +331,23 @@ static inline PHFourFit PHFourComposition(const PHFourState &s,unsigned mask) {
     // Any four of five needs a fifth provider as insurance against a missing
     // colour. Earlier offers must retain that gain as well.
     f.coverage=(s.preference.colorCount>=3 ? 8 : .2)*__builtin_popcount(colors&31);
-    auto add=[&](const PHFourCandidate &c) { auto m=PHFourMemberFit(s,c,colors); f.awakenings+=m.awakenings; f.skill+=m.skill; };
+    double bestConversion=0;
+    auto add=[&](const PHFourCandidate &c) {
+        auto m=PHFourMemberFit(s,c,colors); f.awakenings+=m.awakenings; f.skill+=m.skill; f.attack+=m.attack;
+        f.manualSkill+=m.manualSkill;
+        // Only selected members can use conversion recovery. The leader's
+        // skill remains manual utility, even if its effects are understood.
+        if (&c==&s.leaderCard || !s.autoConversionPreference) {
+            f.skill-=.75*m.autoSkill; f.manualSkill+=m.autoSkill;
+        } else { f.autoSkill+=m.autoSkill; bestConversion=std::max(bestConversion,m.autoSkill); }
+    };
     add(s.leaderCard);
     for (unsigned i=0;i<4;++i) if (auto c=PHFourHeld(s,i)) add(*c);
     for (unsigned i=0;i<5;++i) if (mask&(1u<<i)) add(s.candidates[i]);
+    // One recovery attempt per board: additional converters have diminishing
+    // utility, instead of filling every slot with the same kind of remedy.
+    const double redundant=.75*(f.autoSkill-bestConversion);
+    f.skill-=redundant; f.autoSkill-=redundant;
     return f;
 }
 // -2: deliberately retain space and request the next native offer; -1: invalid.
@@ -304,7 +375,7 @@ static inline int PHFourChoose(const PHFourState &s) {
         const auto fit=PHFourComposition(s,mask);
         if (s.offerIndex<2 && fit.providers<=base.providers &&
             (s.preference.colorCount<3 || fit.coverage-base.coverage<4) &&
-            fit.awakenings-base.awakenings<3 && fit.skill-base.skill<2) continue;
+            fit.total()-base.total()<(s.offerIndex==0 ? 1.75 : 1.25)) continue;
         const double score=fit.total();
         if (score>bestScore || (score==bestScore && strongest>bestMember)) {
             bestScore=score; bestMember=strongest; best=first;

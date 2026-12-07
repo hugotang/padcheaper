@@ -43,6 +43,7 @@ static void SmartMultiplayerBoard(SmartOnceTestEngine *e, unsigned players, bool
     e->live.assistRecovery.attackRoster=AttackRosterFixture();
     e->live.enemyCombo.bonus.valid=true;
     if (players==4) {
+        e->live.fourWaitReady=true;
         SetExtraLeaderFixture(&e->live); e->live.automation.members[5]={};
         e->live.automation.hpKnown=false; // Competitive scoring has no solo HP recipe.
         e->live.assistRecovery.healing={};
@@ -50,7 +51,11 @@ static void SmartMultiplayerBoard(SmartOnceTestEngine *e, unsigned players, bool
 }
 
 #include "orb_four_recovery_session_tests.inc"
+#include "orb_four_wait_session_tests.inc"
+#include "orb_four_handoff_tests.inc"
 static void SmartMultiplayerSessionTests() {
+    FourWaitSessionTests();
+    FourHandoffSessionTests();
     FourConversionSessionTests();
     {
         auto e=[SmartOnceTestEngine new]; SmartMultiplayerBoard(e,4);

@@ -74,19 +74,33 @@ bool SkillRecord(uintptr_t save,uint32_t id,FourSkillRecord &r,uint64_t &signatu
     for (int v:r.p) mix(uint32_t(v));
     return true;
 }
-bool SkillPreference(uintptr_t save,uint32_t id,PHFourSkill &out,unsigned &budget,unsigned depth=0) {
+struct FourSkillRecoveryParse { unsigned effects=0; bool randomized=false; };
+bool SkillPreference(uintptr_t save,uint32_t id,PHFourSkill &out,unsigned &budget,unsigned depth=0,FourSkillRecoveryParse *recovery=nullptr) {
     FourSkillRecord r{};
     if (!budget || depth>6) return false;
     --budget;
     if (!SkillRecord(save,id,r,out.signature)) return false;
-    if (!depth) out.cooldown=r.cooldown;
+    if (!depth) { out.cooldown=r.cooldown; out.recoveryCompatible=true; }
+    FourSkillRecoveryParse localRecovery{}; if (!recovery) recovery=&localRecovery;
     const auto &p=r.p;
     auto tail=[&](unsigned n) { for (;n<8;++n) if (p[n]) return false; return true; };
     if (r.type==116) {
-        bool known=true; unsigned children=0;
-        for (int child:p) if (child) { ++children; known=child>0 && SkillPreference(save,unsigned(child),out,budget,depth+1) && known; }
+        bool known=true,ended=false; unsigned children=0;
+        for (int child:p) {
+            if (!child) { ended=true; continue; }
+            ++children; if (ended) out.recoveryCompatible=false;
+            known=child>0 && SkillPreference(save,unsigned(child),out,budget,depth+1,recovery) && known;
+        }
         return children && known;
     }
+    PHOrbFourEffect effect{}; effect.type=r.type; std::memcpy(effect.params,r.p,sizeof(effect.params));
+    ++recovery->effects;
+    const bool random=r.type==71 || r.type==141;
+    const bool needsPositions=random || r.type==127 || r.type==128;
+    out.recoveryCompatible=out.recoveryCompatible && recovery->effects<=16 && PHOrbFourEffectKnown(effect) &&
+        !(recovery->randomized && needsPositions);
+    recovery->randomized|=random;
+    out.converts|=r.type==9 || r.type==20 || r.type==154 || r.type==71 || r.type==127 || r.type==128 || r.type==141;
     if (r.type==71) {
         unsigned colors=0; bool ended=false;
         for (int c:p) {
@@ -106,9 +120,16 @@ bool SkillPreference(uintptr_t save,uint32_t id,PHFourSkill &out,unsigned &budge
     switch (r.type) {
         case 9: return tail(2) && convert(p[0],p[1]);
         case 20: return tail(4) && convert(p[0],p[1]) && convert(p[2],p[3]);
+        case 154:
+            if (!tail(2) || !p[0] || p[0]>63 || !p[1] || p[1]>32 || (p[1]&(p[1]-1))) return false;
+            out.generatedColors|=p[1]; out.consumedColors|=p[0]&~p[1]; return true;
         case 141:
             if (!tail(3) || p[0]<1 || p[0]>30 || !p[1] || p[1]>63 || p[2]>63) return false;
-            out.generatedColors|=p[1]; return true;
+            out.generatedColors|=p[1];
+            // Filling at least 30 slots consumes every eligible colour, even
+            // when native truncates the last requested colour (12+12+6).
+            if (p[0]*__builtin_popcount(unsigned(p[1]))>=30) out.consumedColors|=63&~p[2]&~p[1];
+            return true;
         case 128: case 127: { // Native accepts up to four row/column pairs.
             unsigned colors=0;
             for (unsigned i=0;i<8;i+=2) {
@@ -140,10 +161,11 @@ bool SkillPreference(uintptr_t save,uint32_t id,PHFourSkill &out,unsigned &budge
 }
 bool Card(uintptr_t save,PHFourCandidate &card) {
     const uintptr_t row=Catalog(save,card.id); if (!row) return false;
-    card.colors=0;
+    card.colors=card.primaryColor=0;
     for (unsigned offset:{12u,204u,216u}) {
         int8_t color=-1; if (!Read(row+offset,color) || color<-1 || color>4) return false;
         if (color>=0) card.colors|=1u<<color;
+        if (offset==12 && color>=0) card.primaryColor=1u<<color;
     }
     if (!PHReadMemory(row+748,card.awakenings,sizeof(card.awakenings))) return false;
     for (unsigned value:card.awakenings) if (value>255) return false;
@@ -151,6 +173,7 @@ bool Card(uintptr_t save,PHFourCandidate &card) {
     if (!Read(row+84,card.skill.id)) return false;
     unsigned budget=32;
     card.skill.known=!card.skill.id || SkillPreference(save,card.skill.id,card.skill,budget);
+    card.skill.recoveryCompatible=card.skill.known && card.skill.converts && card.skill.recoveryCompatible;
     card.skill.partial=!card.skill.known && card.skill.signature && (card.skill.boardColors || card.skill.generatedColors ||
         card.skill.consumedColors || card.skill.combos || card.skill.timeTenths || card.skill.attackColors);
     card.known=true; return true;

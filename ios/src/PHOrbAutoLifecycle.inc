@@ -41,6 +41,9 @@
     [self queueRead];
     _requiredWaitRules=0; _stageAvoidColors=0; _stageSkillsOnly=_stageLightQuick=false;
     _oneShot=_oneShotBound=_smartOnceActive=_fourPuzzle=true; _fixedOnceActive=false; _oneShotOrigin=live;
+    _fourWaiting=_fourInputSent=false; _fourBoardOrigin=live;
+    _fourBoardAt=_now; _fourBoardDeadline=_now+45; _fourBoardEvents=[NSMutableArray new];
+    [self recordFourBoard:@"submitted" state:&live reason:nil];
     _fourSolveDeadline=0; _fourPreparationDone=false;
     [_engine armMultiplayerOnce:YES];
     _message=@"4P 本場：本機固定隊長與所選隊員求路";
@@ -182,6 +185,8 @@
     [self queueStop:@"已手動停止自動轉珠"];
 }
 - (void)queueStop:(NSString *)reason {
+    if (_fourPuzzle) [self recordFourBoard:@"stopped" state:&_live reason:reason];
+    _fourWaiting=false;
     if (_requiredWaitRules && _auto.active()) {
         for (NSUInteger i=0;i<_skillRules.count;++i) if (_requiredWaitRules & (1u<<i)) {
             _ruleDecisions[i]=[_ruleDecisions[i] stringByAppendingFormat:@"；%@",reason ?: @"已停止等候"];
