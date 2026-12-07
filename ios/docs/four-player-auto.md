@@ -1,6 +1,6 @@
 # 4P オートマッチ：配對打一場
 
-**0.5.86 後續回報：選員誤停、大廳誤拒及停止記錄保存已修源碼，尚未編譯測試。** 第一份 log 因停止後重按入口而清空；後續 `c849a76c` 保留了第 92.81 秒首次進入選員 phase7／step3 的原生讀取失敗，當時尚未選人或換批。已確認 0.5.86 錯把額外技能角色選擇和關卡固定隊長作相等比對，這兩種 ID 本來獨立；已移除此比對，保留原生關卡／完整卡片來源及輸入重讀。舊 schema4 沒有子項檢查點，真機仍須確認修復。[本批收據](../research/four-player-stop-20261207.json) · [待驗清單](development.md)
+**選員隊長來源、大廳誤拒及停止記錄保存修正已隨 0.5.87 編譯測試通過。** [CI #263](https://github.com/hugotang/padcheaper/actions/runs/47750537626) 第 1 次；真機首次選員與完整一場仍待驗。 第一份 log 因停止後重按入口而清空；後續 `c849a76c` 保留了第 92.81 秒首次進入選員 phase7／step3 的原生讀取失敗，當時尚未選人或換批。已確認 0.5.86 錯把額外技能角色選擇和關卡固定隊長作相等比對，這兩種 ID 本來獨立；已移除此比對，保留原生關卡／完整卡片來源及輸入重讀。舊 schema4 沒有子項檢查點，真機仍須確認修復。[本批收據](../research/four-player-stop-20261207.json) · [待驗清單](development.md)
 
 大廳不再預先要求由 Auto Match 按鈕才設定的 category11；後續頁面仍嚴格核對。schema 5 的 `lastRun` 保存上一個已接受流程的結果，連續拒絕啟動也不清空，且不會恢復舊操作。`nativePage` 分開記錄本次原生讀到的隊長／關卡來源，與頂層已綁定的選員資料區別。
 
@@ -32,7 +32,7 @@
 - 每次點選後必須觀察到 HOLD 恰好增加該卡一次。換批則要求批號加一、HOLD 原樣保留、候選改變、新計時起點與動畫完成；換批後 row state 1 可以是已停穩狀態，另核對原生 slide 與 step。未知已選卡、未授權候選變更、逾時自動填滿、手動接管及缺失回報均停止，不重送。
 - host 開始只接受 menu261、phase9、原生 host flag、至少兩人在場且每位在場玩家的四格已滿、本機未離場／未開始、按鈕可用及倒數餘裕。自繪 `9708` 與換批 `9720` 取原生 viewport／layout／sprite 資料與 tracking；按下和放開皆重驗。client 不按開始，host 無合格條件時仍由原生倒數處理。
 - schema 4 的 `draftDecisions` 記錄每批候選、選擇與 provider／awakening／manualSkill 評分；`nativePage` 新增 offer／refreshRemaining／canStart，receipts 記錄換批與開始，首盤 scene 起點另記。沒有實際評分來源時不聲稱最佳隊伍。
-- 未建置的 schema 5 另記 `runID`、`stoppedFrom`、停止時是否尚待回報／放開、讀取階段／列索引、原始 HOLD 格與候選 ID，以及 `nativePage` 的 `leader`／`leaderKnown`／`draftSourceKnown`。`lastRun` 只保存一份已停止／完成的流程，與當前嘗試分開；再次明確啟動不繼承其操作權，遊戲重啟後也不保留意圖。
+- 0.5.87 的 schema 5 另記 `runID`、`stoppedFrom`、停止時是否尚待回報／放開、讀取階段／列索引、原始 HOLD 格與候選 ID，以及 `nativePage` 的 `leader`／`leaderKnown`／`draftSourceKnown`。`lastRun` 只保存一份已停止／完成的流程，與當前嘗試分開；再次明確啟動不繼承其操作權，遊戲重啟後也不保留意圖。
 - Auto Match 開頁是直接頁面切換，回報上限 8 秒；新來源的配對網路過渡及入場動畫共用自確認點擊起 120 秒上限，畫面變化不續期。選滿四人後等待開戰 90 秒，換批回報 8 秒；整次流程上限 15 分鐘。選人與開始輸入分別使用 `v4mp`（預設 20 秒）／`v4as`（預設 10 秒）的基本配置／事件覆寫保守最短時間，剩餘不超過 1 秒不再點選。
 
 ## 戰鬥交接

@@ -1,12 +1,13 @@
 # 分批開發與待驗證清單
 
-## 2026-12-07　0.5.87 已授權編譯測試
+## 2026-12-07　0.5.87 編譯測試完成並交付
 
-- 使用者明確要求「編譯測試」，本批升為 0.5.87，涵蓋選員隊長來源、大廳 category、schema5 停止記錄與實際戰鬥名單交接回歸。[版本範圍](release-0.5.87.md)
-- 正在執行 Windows 可攜／資料模型、macOS 完整非 UI／4P native／Session／solver、ASan／UBSan、iPhoneOS arm64 建置與嚴格簽章；未完成前不宣稱通過。沒有面板控制項或佈局改動，`ui_tests=none`，UI 省略不計為通過。
-- CI 維持手動 `workflow_dispatch`；完成後建立新的 `E:\ipa\PADCheaper-0.5.87-orbs` 與 ZIP，0.5.86 既有交付保持不變。真機首次選員、換批 HOLD、host 開始及完整一場仍待驗。
-- 下方「來源完成」段落保留當時狀態；本節及後續驗證收據記錄本次授權與實際結果。
-
+- 本批固定隊長與額外技能角色來源修正、大廳 category 及 schema5 停止記錄，已由 [CI #263](https://github.com/hugotang/padcheaper/actions/runs/47750537626) 第 1 次以 `b46532b78736b13b40bded5a62154bc35f3e11cf` 通過完整非 UI／4P native／Session／solver、ASan／UBSan、iPhoneOS arm64 編譯與嚴格簽章。[版本範圍](release-0.5.87.md)
+- 4P host/client 首次選員、獨立／未選額外技能角色、錯誤隊長來源拒絕、輸入撤銷、拒絕重啟保留記錄及實際 `PHOrbSession.fourRosterMatches` 回歸均由本次來源執行。舊 schema4 無法還原精確失敗子項，這些結果仍需真機確認原問題解除。
+- Windows 九組資料／模型與可攜 solver 通過；Windows／macOS Coral B4／B5 各 24 路線／144 相位、Magnard B5 與武裝回復獨立回放通過。Windows API smoke 未使用 sanitizer，ASan／UBSan 由 macOS 執行。
+- `ui_tests=none`：沒有面板控制項或佈局改動，四個 UI 步驟按計畫省略，沒有記為通過。
+- 新交付 `E:\ipa\PADCheaper-0.5.87-orbs` 及 ZIP 已核對 exact source／attempt／GitHub digest、Mach-O arm64／iPhoneOS 15.0、版本、簽章、465 份檔案雜湊、466 個 ZIP 項目及 1286 個本機文件連結。0.5.86 交付保持不變，CI 維持手動。[驗證收據](../research/verification-0.5.87.json)
+- `deviceVerified=false`：真機首次選員、三批 HOLD／兩次換批、host 開始、戰鬥同步及完整一場結算停止仍待驗。包內來源文件保留建置時快照，由根目錄 START-HERE／verification.json 記錄最終交付；下方來源階段文字保留歷史狀態。
 
 ## 2026-12-07　4P 選員誤停、大廳誤拒與停止記錄保留（來源完成，未編譯測試）
 

@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "date": "2026-12-07",
-  "status": "build-test-authorized-in-progress",
+  "status": "built-tested-delivered-device-pending",
   "baselineVersion": "0.5.86-orbs",
   "baselineCommit": "c2ca8973e5049a7f4f147d6e7cf3e41ad7e7d89a",
   "target": "jp.gungho.pad-ios-23.6.1-107553",
@@ -83,27 +83,32 @@
     "scope": "Draft metadata, HOLD/refresh identity, host Start, PHFourSession-to-PHOrbSession battle roster handoff and retained diagnostic ownership.",
     "finding": "No other fixed-leader/extra-skill equality found in the reviewed path. The real battle roster bridge uses leaderContext.catalogIDs[0] and each native HOLD member's full catalog ID. Existing native input, role, source, timer and result-stop checks remain in force.",
     "testGap": "FourSession fixtures mock battle roster acceptance. Added a separate case invoking the real PHOrbSession roster method without solving or issuing input.",
-    "testsExecuted": false,
+    "testsExecuted": true,
     "deviceVerified": false
   },
   "verification": {
     "staticReceipt": "build/review-four-stop-20261207/static-review.json",
-    "suitesExecuted": false,
-    "solverExecuted": false,
-    "compiled": false,
-    "objcSDKChecked": false,
-    "ciDispatched": false,
-    "packaged": false,
+    "suitesExecuted": true,
+    "solverExecuted": true,
+    "compiled": true,
+    "objcSDKChecked": true,
+    "ciDispatched": true,
+    "packaged": true,
     "deviceVerified": false,
     "authorization": {
       "date": "2026-12-07",
       "request": "編譯測試",
       "version": "0.5.87-orbs",
       "uiScope": "none"
-    }
+    },
+    "buildCommit": "b46532b78736b13b40bded5a62154bc35f3e11cf",
+    "runId": "47750537626",
+    "runNumber": 263,
+    "attempt": 1,
+    "uiScope": "none",
+    "receipt": "verification-0.5.87.json"
   },
   "remaining": [
-    "Run authored 4P native/Session and required regression suites only after a new explicit build/test request.",
     "Observe all three member offers, HOLD preservation, host start, first battle and results on device.",
     "Verify the corrected first draft read and independent leader/extra IDs on device; use schema5 checkpoints to diagnose any remaining read failure."
   ],

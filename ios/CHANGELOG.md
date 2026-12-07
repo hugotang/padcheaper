@@ -1,9 +1,9 @@
 # PADCheaper iOS 版本紀錄
 
-## 0.5.87-orbs（已授權編譯測試）
+## 0.5.87-orbs（2026-12-07 交付）
 
-- 修正固定隊長與額外技能來源混淆造成首次選員誤停、大廳 category 誤拒，並保留停止記錄與詳細原生讀取階段。[版本說明](docs/release-0.5.87.md)
-- 本批驗證進行中；UI 套件刻意省略，真機完整一場待驗。
+- 修正固定隊長與額外技能來源混淆造成首次選員誤停、大廳 category 誤拒，並保留停止記錄與詳細原生讀取階段。
+- [CI #263](https://github.com/hugotang/padcheaper/actions/runs/47750537626) 第 1 次以 `b46532b78736b13b40bded5a62154bc35f3e11cf` 通過完整非 UI／4P native／Session／solver、ASan／UBSan、iPhoneOS／簽章；Windows 可攜與九組模型回歸通過。UI 刻意省略，真機首次選員與完整一場待驗。[版本說明](docs/release-0.5.87.md) · [驗證收據](research/verification-0.5.87.json)
 
 ## 0.5.86-orbs（2026-12-06 交付）
 

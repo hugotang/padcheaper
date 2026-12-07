@@ -1,6 +1,8 @@
 # 編譯及載入 PADCheaper
 
-目前交付 **0.5.86-orbs**：4P 三批選員／HOLD、隊長與技能覺醒評分、host 開始、首盤逾時與首消 Combo 摘要修正。Windows 與完整 macOS 非 UI／solver／sanitizer／iPhoneOS／簽章通過；UI 套件刻意省略，真機仍待驗。[CI #262](https://github.com/hugotang/padcheaper/actions/runs/47630798082) · [版本說明](docs/release-0.5.86.md) · [驗證收據](research/verification-0.5.86.json)
+目前交付 **0.5.87-orbs**：修正 4P 固定隊長與額外技能來源混淆、大廳誤拒，新增停止記錄保留及詳細讀取階段。Windows 與完整 macOS 非 UI／4P／solver／sanitizer／iPhoneOS／簽章通過；UI 刻意省略，真機首次選員與完整一場仍待驗。[CI #263](https://github.com/hugotang/padcheaper/actions/runs/47750537626) · [版本說明](docs/release-0.5.87.md) · [驗證收據](research/verification-0.5.87.json)
+
+前次交付 **0.5.86-orbs**：4P 三批選員／HOLD、隊長與技能覺醒評分、host 開始、首盤逾時與首消 Combo 摘要修正。Windows 與完整 macOS 非 UI／solver／sanitizer／iPhoneOS／簽章通過；UI 套件刻意省略，真機仍待驗。[CI #262](https://github.com/hugotang/padcheaper/actions/runs/47630798082) · [版本說明](docs/release-0.5.86.md) · [驗證收據](research/verification-0.5.86.json)
 
 前次交付 **0.5.85-orbs**：實際有效達人多色、一般盤內堆疊、智慧單次保留必要目標及 4P 選人過場修正。完整非 UI／solver／sanitizer／iPhoneOS／簽章、瀏覽器與四輪 UI 通過；真機仍待驗。[CI #261](https://github.com/hugotang/padcheaper/actions/runs/47617511815) · [版本說明](docs/release-0.5.85.md) · [驗證收據](research/verification-0.5.85.json)
 
