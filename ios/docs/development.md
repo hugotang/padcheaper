@@ -1,13 +1,15 @@
 # 分批開發與待驗證清單
 
-## 2026-12-07　0.5.88 已授權編譯測試
+## 2026-12-07　0.5.88 編譯測試完成並交付
 
-- 使用者明確要求「編譯測試」，本批升為 0.5.88，包含選員 OK／確認、相容度評分、戰鬥交接、隊員轉色補救及攻擊／高 Combo 備案。[版本範圍](release-0.5.88.md)
-- 執行 Windows 可攜／資料模型、macOS 完整非 UI／原生／Session／solver、ASan／UBSan、iPhoneOS arm64 建置／簽章；新增兩個開關須 `ui_tests=full`。驗證未完成前不記為通過。
-- CI 維持手動，完成後建立新的 `E:\ipa\PADCheaper-0.5.88-orbs` 與 ZIP；既有 0.5.87 交付不變。真機原生技能、同步、停止及整場結算待驗。
-- 下方來源階段保留歷史狀態，本節及後續收據記錄本次授權與結果。
-- CI #264 在新 4P 轉色原生 fixture 失敗：逐格 `SetNativeLeader` 把圖鑑總記錄數重設為普通 14600，令新加的固定版本列超出宣告範圍。修正為五格建立後再發布 14610 範圍，並拆開捕捉／綁定／技能讀取／收益斷言，保留原本來源與回報限制。Windows 既有結果及 solver 回放不受這項 Apple 測試 fixture 修正影響；修正提交仍須重新完整 CI，#264 保留為失敗證據。
-
+- 本批選員 OK／確認、選員相容度、戰鬥交接、隊員轉色補救及攻擊／高 Combo 備案，已由 [CI #265](https://github.com/hugotang/padcheaper/actions/runs/47770168903) 第 1 次以 `2185f47123692dbce6fd7703c5772bc7b140c60a` 通過完整非 UI／4P native／Session／solver、ASan／UBSan、iPhoneOS arm64 編譯與嚴格簽章。[版本範圍](release-0.5.88.md)
+- 新轉色 policy／native／Session 案例涵蓋完全解析效果、未知／破壞色拒絕、鎖珠、來源／CD 改變、精確回報、逾時、額外使用、停止及換場；手動單次不開技、硬目標／嚴格設定保留、下一盤恢復完整條件及共用搜尋期限亦已執行。這些是程式及模擬測試，不是原生技能效果驗收。
+- Windows 九組資料／模型與可攜 solver 通過；Windows／macOS Coral B4／B5 各 24 路線／144 相位、Magnard B5 與武裝回復獨立回放通過。Windows API smoke 未使用 sanitizer，ASan／UBSan 由 macOS 執行。
+- 附件 13 火／17 闇盤在原 800ms／48 步／斜轉設定下，完整四色與攻擊三色均正確判為缺珠；Combo 備案找到首消 9 Combo、16 步、實測 91ms。獨立合法路徑／首消群組檢查通過，9 Combo 同時達該盤珠數上界。回放未帶隊員輸出基準，僅證明獨立 solver 結果，不是 Session 或真機 Auto 成功。
+- `ui_tests=full`：瀏覽器及 scene／legacy 首次啟動／重開四輪通過，兩項預設開啟、獨立儲存、失敗回退、進行中禁用與點擊可達性有覆蓋；兩種視窗的 4P 畫面已檢視。巴マミ × なぎさ六份模板資料逐檔核對保持原樣。
+- CI #264 在新增 4P 原生 fixture 失敗：共用 helper 重設圖鑑範圍，令剛加入的固定版本列超出範圍。修正建立順序並拆開診斷斷言後，由 #265 完整重驗通過；原失敗 log 與產物雜湊保留於收據及交付驗證目錄。
+- 新交付 `E:\ipa\PADCheaper-0.5.88-orbs` 及 ZIP 已核對 source／attempt／GitHub digest、Mach-O arm64／iPhoneOS 15.0、版本、簽章、622 份檔案雜湊、623 個 ZIP 項目及 1301 個本機文件連結。0.5.87 交付保持不變，CI 維持手動。[驗證收據](../research/verification-0.5.88.json)
+- `deviceVerified=false`：真機選員／OK、host／client 交接、原生轉色／回報、停止／背景取消與完整一場結算仍待驗。包內來源文件保留建置時快照，由根目錄 START-HERE／verification.json 記錄最終交付；下方來源階段文字保留歷史狀態。
 
 ## 2026-12-07　4P 選員確認、轉色補救與 Combo 備案（來源完成，未編譯測試）
 

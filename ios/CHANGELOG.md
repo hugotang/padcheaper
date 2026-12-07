@@ -1,9 +1,9 @@
 # PADCheaper iOS 版本紀錄
 
-## 0.5.88-orbs（已授權編譯測試）
+## 0.5.88-orbs（2026-12-07 交付）
 
-- 加入 4P 原生選員 OK／確認、改善多色／Combo 選員與入場交接、隊員轉色補救及攻擊／高 Combo 備案；新增兩個獨立預設開啟的選項。[版本說明](docs/release-0.5.88.md)
-- 完整測試與 UI 驗證進行中；真機技能回報與完整一場待驗。
+- 加入 4P 原生選員 OK／確認，改善多色／Combo 選員及入場交接；新增獨立預設開啟的「缺色先用合適轉色技」與「條件不足時改求攻擊／高 Combo」。一場 Auto 每盤最多一次就緒隊員本體轉色，精確回報後重讀盤面；手動單次不開技。
+- [CI #265](https://github.com/hugotang/padcheaper/actions/runs/47770168903) 第 1 次以 `2185f47123692dbce6fd7703c5772bc7b140c60a` 通過完整非 UI／4P native／Session／solver、ASan／UBSan、iPhoneOS／簽章、瀏覽器及四輪完整 UI；Windows 可攜與九組模型回歸通過。原火闇盤獨立回放首消 9 Combo，真機技能回報及完整一場仍待驗。[版本說明](docs/release-0.5.88.md) · [驗證收據](research/verification-0.5.88.json)
 
 ## 0.5.87-orbs（2026-12-07 交付）
 
