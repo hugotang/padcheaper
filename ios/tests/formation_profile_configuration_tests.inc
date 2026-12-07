@@ -160,6 +160,20 @@ static void TestFormationProfilePersistence(void) {
         Check(!PHOrbProfilesValid(bad), "local formation links require a nonempty valid identifier");
     }
     NSMutableDictionary *global = [PHOrbDefaultProfiles() mutableCopy]; global[@"eightAutoStart"] = @YES;
+    for (NSString *key in @[@"fourComboFallback",@"fourSkillRecovery"]) {
+        Check(!global[key] && PHOrbProfilesValid(global),"old libraries omit 4P options and retain default-on behavior");
+        for (NSNumber *value in @[@NO,@YES]) {
+            global[key]=value;
+            Check(PHOrbProfilesValid(global) && [PHOrbProfilesImportingPlan(global,plan,NULL)[key] isEqual:value],
+                "4P option survives full-plan import independently of a selected team");
+            NSDictionary *saved=PHConfigurationSavingOrbProfiles(edited,global,settings,nil,NULL);
+            Check(saved && [PHConfigurationOrbProfiles(saved)[key] isEqual:value],"4P option persists through configuration saving");
+        }
+        for (id bad in @[@1,@"true",NSNull.null]) {
+            global[key]=bad; Check(!PHOrbProfilesValid(global),"4P options accept only JSON booleans");
+        }
+        [global removeObjectForKey:key];
+    }
     Check([PHOrbProfilesImportingPlan(global, plan, NULL)[@"eightAutoStart"] isEqual:@YES],
         "full-plan import preserves the independent eight-player countdown preference");
     NSData *eightData = [NSData dataWithContentsOfFile:@"ios/templates/eight-player-thanks-2026/activity-profile.json"];

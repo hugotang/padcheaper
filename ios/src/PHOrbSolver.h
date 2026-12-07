@@ -7,6 +7,7 @@
 struct PHOrbActivityObjective {
     bool firstWaveOnly = false;
     bool comboPriority = false; // Maximize actual first-removal Combo before style/step cost.
+    bool comboBeforeAttack = false; // 4P shortage only; safety and required goals still lead.
     uint8_t colors = 0, linkLength = 12;
     uint16_t comboWeight = 0, rowWeight = 0, linkWeight = 0, stepCost = 0;
     uint8_t linkRewardLimit = 0; // Zero retains the legacy per-group heuristic.

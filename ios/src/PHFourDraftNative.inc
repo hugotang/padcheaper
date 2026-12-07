@@ -107,11 +107,18 @@ bool SkillPreference(uintptr_t save,uint32_t id,PHFourSkill &out,unsigned &budge
         case 9: return tail(2) && convert(p[0],p[1]);
         case 20: return tail(4) && convert(p[0],p[1]) && convert(p[2],p[3]);
         case 141:
-            if (!tail(3) || p[0]<1 || p[0]>30 || !p[1] || p[1]>63 || p[2]!=p[1]) return false;
+            if (!tail(3) || p[0]<1 || p[0]>30 || !p[1] || p[1]>63 || p[2]>63) return false;
             out.generatedColors|=p[1]; return true;
-        case 128: case 127: // fixed row / column masks and their generated colors
-            if (!tail(2) || !p[0] || p[0]>(r.type==128 ? 31 : 63) || !p[1] || p[1]>63) return false;
-            out.generatedColors|=p[1]; return true;
+        case 128: case 127: { // Native accepts up to four row/column pairs.
+            unsigned colors=0;
+            for (unsigned i=0;i<8;i+=2) {
+                if (!p[i] && !p[i+1]) continue;
+                if (!p[i] || p[i]>(r.type==128 ? 31 : 63) || !p[i+1] || p[i+1]>63) return false;
+                colors|=p[i+1];
+            }
+            if (!colors) return false;
+            out.generatedColors|=colors; return true;
+        }
         case 160:
             if (!tail(2) || !p[0] || p[0]>99 || !p[1] || p[1]>20) return false;
             out.combos=std::max(out.combos,uint8_t(p[1])); return true;
@@ -127,6 +134,7 @@ bool SkillPreference(uintptr_t save,uint32_t id,PHFourSkill &out,unsigned &budge
         case 146: return tail(2) && p[0]<=p[1] && p[1]<=99; // haste, no standalone compatibility credit
         case 173: return tail(4) && p[0]>0 && p[0]<=99 && p[1]<=1 && p[2]<=1 && p[3]<=1;
         case 172: return tail(0);
+        case 117: return tail(4) && !p[0] && !p[1] && !p[2] && p[3]<=100;
         default: return false;
     }
 }
@@ -143,6 +151,8 @@ bool Card(uintptr_t save,PHFourCandidate &card) {
     if (!Read(row+84,card.skill.id)) return false;
     unsigned budget=32;
     card.skill.known=!card.skill.id || SkillPreference(save,card.skill.id,card.skill,budget);
+    card.skill.partial=!card.skill.known && card.skill.signature && (card.skill.boardColors || card.skill.generatedColors ||
+        card.skill.consumedColors || card.skill.combos || card.skill.timeTenths || card.skill.attackColors);
     card.known=true; return true;
 }
 uintptr_t Parent(uintptr_t save,uint16_t dungeon) {

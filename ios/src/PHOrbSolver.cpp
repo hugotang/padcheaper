@@ -23,6 +23,7 @@ using Bits = uint64_t;
 using Clock = std::chrono::steady_clock;
 constexpr uint8_t Empty = 255;
 bool ActivityValid(const PHOrbBoard &board, const PHOrbActivityObjective &a) {
+    if (a.comboBeforeAttack && (!a.firstWaveOnly || !a.comboPriority || a.preparation)) return false;
     if (a.colors > 63 || a.linkLength < 3 || a.linkLength > PHOrbMaxCells || a.linkRewardLimit > 14 ||
         !a.attackLinkMultiplier || a.attackLinkMultiplier > 100 || a.attackLinkComboBonus > 20) return false;
     for (unsigned c = 0; c < 6; ++c) if (a.attackWeights[c] > 1000 || a.attackRowPercent[c] > 10000) return false;
@@ -235,7 +236,7 @@ Context MakeContext(const PHOrbBoard &board, const PHOrbGoalSet &goals, bool gui
     // A first-removal baseline cannot rank a latent recovery cascade or an
     // activity's own scoring policy. Retain the existing policy in those cases.
     if (!PHOrbAttackRosterValid(attack.roster) || fixedBoard.unmatchableRecoveryColors ||
-        activity.firstWaveOnly || (board.minErase && board.minErase!=3) || board.minMatch>3 ||
+        (activity.firstWaveOnly && !activity.comboBeforeAttack) || (board.minErase && board.minErase!=3) || board.minMatch>3 ||
         attack.comboAdjustment < -100 || attack.comboAdjustment>100) context.attack.roster={};
     for (unsigned i=0;i<w*h && context.attack.roster.known;++i) {
         float value=0; std::memcpy(&value,&board.enhancement[i],4);
@@ -1483,6 +1484,8 @@ bool Better(const Node &a, const Node &b, bool thornComboPriority, bool allowPoi
     if (!ar.goalsMet && a.score.progress != b.score.progress) return a.score.progress > b.score.progress;
     if (fixedBoard.forbiddenMatchColors && ar.fixedBoardSatisfied != br.fixedBoardSatisfied) return ar.fixedBoardSatisfied;
     if (!thornComboPriority && a.thornDamage != b.thornDamage) return a.thornDamage < b.thornDamage;
+    if (activity.comboBeforeAttack && ar.firstWaveCombos!=br.firstWaveCombos)
+        return ar.firstWaveCombos>br.firstWaveCombos;
     // Healing is a capped preference between complete legal candidates.
     // It cannot compensate for a missing mechanic/leader/user clause, nor
     // authorize more poison or thorn damage under Combo-priority policies.

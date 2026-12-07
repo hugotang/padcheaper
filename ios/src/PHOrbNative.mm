@@ -386,6 +386,9 @@ void ReadNoSkyfall(PHOrbSnapshot &state) {
 #include "PHOrbEnemyTurnGuards.h"
 #include "PHOrbEnemyTurn.inc"
 #include "PHOrbEightNative.inc"
+#include "PHFourPolicy.h"
+#include "PHOrbFourRecovery.h"
+#include "PHOrbFourNative.inc"
 #include "PHOrbFixedNative.inc"
 
 void ReadThornBudget(PHOrbSnapshot &state) {
@@ -431,6 +434,7 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
 @interface PHNativeOrbEngine : NSObject <PHOrbEngine>
 - (BOOL)nativeCanUseGame:(uintptr_t)game member:(uintptr_t)member selector:(int)selector header:(uintptr_t)header;
 - (BOOL)nativeCanChooseSkill:(uintptr_t)member header:(uintptr_t)header;
+- (BOOL)nativeSkillReadiness:(NativeSkillReadiness *)out member:(uintptr_t)member header:(uintptr_t)header;
 - (void)nativeStartGame:(uintptr_t)game member:(uintptr_t)member header:(uintptr_t)header;
 @end
 @implementation PHNativeOrbEngine {
@@ -447,6 +451,8 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     PHOrbSnapshot _multiplayerGesture, _multiplayerArmCandidate;
     bool _eightAuto;
     PHOrbSnapshot _eightMatch;
+    bool _fourRecoveryArmed,_fourRecoverySpent;
+    PHOrbSnapshot _fourRecoveryMatch;
 }
 - (void)forgetMultiplayerGesture {
     _multiplayerOnce = _multiplayerBegan = _multiplayerReleaseSent = false;
@@ -516,6 +522,7 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         _multiplayerKind = PHOrbMultiplayerNone;
         [self forgetMultiplayerGesture];
         _eightAuto = false; _eightMatch = {};
+        _fourRecoveryArmed=false; _fourRecoveryMatch={};
     }
     if (exited) { _multiplayerEntryKnown = false; _multiplayerEntry = {}; }
     else if (read && entryConfirmed) { _multiplayerEntryKnown = true; _multiplayerEntry = state->identity; }
@@ -643,6 +650,7 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     state->automation.window=false;
     return YES;
 }
+#include "PHOrbFourNativeMethods.inc"
 #include "PHOrbFixedNativeMethods.inc"
 - (BOOL)readEightProgress:(PHOrbSnapshot *)state expected:(const PHOrbSnapshot *)expected
     frame:(PHBattleFrame)frame reason:(NSString **)reason {
@@ -687,7 +695,7 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     if (!NSThread.isMainThread || _staged || _multiplayerDisabled || !frame.ready || !frame.enabled ||
         !state->identity.header || frame.header != state->identity.header || _verifiedHeader != state->identity.header ||
         !CheckAssistRecoveryCode(state->identity.header) ||
-        !ReadAssistRecoveryFields(*state,false,_multiplayerOnce && PHOrbSmartPlanningMode(state))) {
+        !ReadAssistRecoveryFields(*state,false,(_multiplayerOnce || (_fourRecoveryArmed && PHFourSameMatch(_fourRecoveryMatch,*state))) && PHOrbSmartPlanningMode(state))) {
         if (reason) *reason = @"武裝回復 L：原生資料或前後一致性未確認，已停止";
         return NO;
     }

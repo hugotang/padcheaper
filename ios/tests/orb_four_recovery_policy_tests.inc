@@ -1,0 +1,49 @@
+#include "PHOrbFourRecovery.h"
+static void FourRecoveryPolicyTests() {
+    PHOrbSnapshot s{}; s.board.width=6; s.board.height=5; s.board.minErase=s.board.minMatch=3;
+    for (unsigned i=0;i<30;++i) s.board.types[i]=i<13 ? 0 : 4; // Retained two-colour 0.5.87 inventory.
+    auto &e=s.assistRecovery; e.valid=e.leaderGoalsKnown=e.leaderAttackGoalsKnown=true; e.leaderSignature=46291;
+    e.leaderGoals.count=e.leaderAttackGoals.count=1;
+    e.leaderGoals.items[0]={PHOrbGoalColors,31,4,0}; e.leaderAttackGoals.items[0]={PHOrbGoalColors,31,3,0};
+    s.automation.valid=s.fourSkills.valid=true;
+    auto &a=s.automation.members[1]; a.active=true; a.charge=6; a.nativeCatalogIDs[0]=10000101;
+    auto &m=s.fourSkills.members[1]; m.known=true; m.sourceSlot=1; m.catalogID=a.nativeCatalogIDs[0];
+    m.rootSkill=m.activeSkill=1001; m.signature=1;
+    m.cooldown=6; m.effectCount=1; m.effects[0]={71,{0,1,2,3,4,5,-1,-1}};
+    Check(PHOrbFourConversionBenefit(s,1)==2,"six-colour board can repair full Ideal leader inventory");
+    e.leaderMinimumTotalCombo=e.leaderAttackMinimumCombo=8;
+    Check(PHOrbFourConversionBenefit(s,1)==2,"orb repair does not invent or reject the separate native Combo bonus calculation");
+    e.leaderMinimumTotalCombo=e.leaderAttackMinimumCombo=0;
+    m.effects[0]={127,{1,2}};
+    Check(PHOrbFourConversionBenefit(s,1)==1,"one water column can recover three attacking colours but not four");
+    m.effects[0]={9,{0,4}};
+    Check(!PHOrbFourConversionBenefit(s,1),"conversion removing a necessary colour has no recovery benefit");
+    m.effects[0]={71,{0,1,2,3,4,5,-1,-1}};
+    for (unsigned fault=0;fault<8;++fault) {
+        auto bad=s;
+        if (fault==0) bad.automation.members[1].charge=5;
+        if (fault==1) bad.automation.members[1].bound=true;
+        if (fault==2) bad.fourSkills.members[1].known=false;
+        if (fault==3) bad.fourSkills.members[1].sourceSlot=2;
+        if (fault==4) bad.automation.members[1].assistCatalogID=123;
+        if (fault==5) bad.board.flags[0]=PHOrbFlagLocked;
+        if (fault==6) bad.board.spinnerMask=1;
+        if (fault==7) { bad.fourSkills.members[1].effectCount=2; bad.fourSkills.members[1].effects[1]={999,{}}; }
+        Check(!PHOrbFourConversionBenefit(bad,1),"unready, unknown, wrong-source or unpredictable conversion cannot authorize a skill");
+    }
+    Check(!PHOrbFourConversionBenefit(s,0) && !PHOrbFourConversionBenefit(s,5),"only the four selected members are eligible");
+    unsigned counts[6]{};
+    m.effects[0]={141,{12,44,0}};
+    Check(PHOrbFourProjectedCounts(s.board,m,counts) && counts[2]==12 && counts[3]==12 && counts[5]==6,
+        "native generation truncates in colour order at thirty positions, not twelve of every colour");
+    m.effects[0]={71,{0,1,2,3,4,5,-1,-1}}; m.effectCount=2; m.effects[1]={154,{3,2}};
+    Check(PHOrbFourProjectedCounts(s.board,m,counts) && counts[1]==6 && !counts[0],
+        "post-board mask conversion keeps its own target colour instead of deleting that lower bound");
+    m.effects[1]={127,{1,2}};
+    Check(!PHOrbFourProjectedCounts(s.board,m,counts),"row positions after a random board cannot be invented");
+    m.effectCount=2; m.effects[0]={172,{}}; m.effects[1]={71,{0,1,2,3,4,5,-1,-1}};
+    s.board.flags[0]=PHOrbFlagLocked;
+    Check(PHOrbFourConversionBenefit(s,1)==2,"known unlock before board replacement restores conservative eligibility");
+    std::swap(m.effects[0],m.effects[1]);
+    Check(!PHOrbFourConversionBenefit(s,1),"unlock after a locked random board cannot retroactively justify that board");
+}

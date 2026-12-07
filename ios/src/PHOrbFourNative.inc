@@ -1,0 +1,77 @@
+// Read-only evidence for the dedicated 4P conversion capability.
+#include "PHOrbFourGuards.h"
+bool CheckFourConversionCode(uintptr_t header) {
+    for (const auto &guard:FourConversionGuards) {
+        uint8_t bytes[64];
+        if (!PHAddressIsGuestCode(header+guard.rva,reinterpret_cast<const mach_header_64 *>(header)) ||
+            !PHReadMemory(header+guard.rva,bytes,sizeof(bytes)) || std::memcmp(bytes,guard.bytes,sizeof(bytes))) return false;
+    }
+    return true;
+}
+bool FourEffects(const ObservationTables &tables,uint32_t id,PHOrbFourMember &out,unsigned &budget,unsigned depth=0) {
+    if (!id || !budget || depth>6) return false;
+    --budget; SkillDiagnosticRecord r{};
+    if (!ObservationSkillRecord(tables,id,r)) return false;
+    if (!out.signature) out.signature=UINT64_C(14695981039346656037);
+    auto mix=[&](uint32_t v) { for (unsigned i=0;i<4;++i) { out.signature^=uint8_t(v>>(8*i)); out.signature*=UINT64_C(1099511628211); } };
+    mix(id); mix(r.type); mix(r.maxLevel); mix(r.cooldown); mix(uint16_t(r.levelCooldownDelta));
+    for (int v:r.params) mix(uint32_t(v));
+    if (r.type==116) {
+        bool ended=false; unsigned children=0;
+        for (int child:r.params) {
+            if (!child) { ended=true; continue; }
+            if (ended || child<0 || !FourEffects(tables,unsigned(child),out,budget,depth+1)) return false;
+            ++children;
+        }
+        return children>0;
+    }
+    if (out.effectCount>=16) return false;
+    PHOrbFourEffect e{}; e.type=r.type; std::memcpy(e.params,r.params,sizeof(e.params));
+    if (!PHOrbFourEffectKnown(e)) return false;
+    out.effects[out.effectCount++]=e; return true;
+}
+bool CollectFourSkills(const PHOrbSnapshot &state,PHOrbFourSkills &out) {
+    out={}; ObservationTables tables{}; uint32_t key1=0,key2=0;
+    const uintptr_t h=state.identity.header,save=h+PHSaveRVA;
+    if (!state.automation.valid || state.multiplayer.kind!=PHOrbMultiplayerFour ||
+        !ReadObservationTables(h,tables) || !PHReadU32(h+PHBattleKey1RVA,&key1) || !PHReadU32(h+PHBattleKey2RVA,&key2) ||
+        !PHReadU32(save+PHOrbLeaderCatalogRecordsOffset,&out.catalogRecords) || out.catalogRecords<tables.catalogCount ||
+        out.catalogRecords>0x20000 || tables.catalog>UINTPTR_MAX-size_t(out.catalogRecords)*PHBattleCatalogStride) return false;
+    out.catalog=tables.catalog; out.skills=tables.skills; out.catalogCount=tables.catalogCount; out.skillCount=tables.skillCount;
+    const bool effectsVerified=CheckFourConversionCode(h);
+    for (unsigned slot=0;slot<5;++slot) {
+        const auto &a=state.automation.members[slot]; auto &m=out.members[slot];
+        const uintptr_t address=state.identity.impl+PHBattleMemberOffset+slot*PHBattleMemberStride;
+        uint32_t source=0,shadow=0; PHOrbLeaderReadDiagnostics d{};
+        if (!a.active || a.temporaryTurns || a.assistCatalogID || a.sourceCatalogIDs[1] ||
+            !SmallProtected(address+PHBattleSourceSlotOffset,key1,key2,5,source) || source!=slot ||
+            !PHReadU32(address+PHBattleChargeShadowOffset,&shadow) || (shadow^0x68fb65ceu)!=a.charge ||
+            !PHReadPointer(address+PHBattleCardParamOffset,&m.parameter) ||
+            !LeaderParameterMatches(tables.catalog,tables.catalogCount,out.catalogRecords,a.nativeCatalogIDs[0],m.parameter,d)) return false;
+        m.catalogID=a.nativeCatalogIDs[0]; m.sourceSlot=uint8_t(source);
+        bool cooldownKnown=false;
+        if (!PHReadU32(m.parameter+84,&m.rootSkill)) return false;
+        if (!m.rootSkill) continue; // A fixed leader without an active does not hide usable members.
+        if (!ObservationSkill(tables,m.parameter,a.skillStage[0],a.skillLevel[0],m.rootSkill,m.activeSkill,m.cooldown,cooldownKnown)) return false;
+        unsigned budget=32;
+        m.known=effectsVerified && cooldownKnown && m.rootSkill==m.activeSkill && !a.skillStage[0] &&
+            FourEffects(tables,m.activeSkill,m,budget);
+    }
+    // The sixth slot is the separate event helper, never a selected member.
+    if (state.automation.members[5].active) return false;
+    ObservationTables last{}; uint32_t last1=0,last2=0,records=0;
+    if (!ReadObservationTables(h,last) || last.catalog!=out.catalog || last.skills!=out.skills ||
+        last.catalogCount!=out.catalogCount || last.skillCount!=out.skillCount ||
+        !PHReadU32(save+PHOrbLeaderCatalogRecordsOffset,&records) || records!=out.catalogRecords ||
+        !PHReadU32(h+PHBattleKey1RVA,&last1) || last1!=key1 || !PHReadU32(h+PHBattleKey2RVA,&last2) || last2!=key2) return false;
+    out.valid=true; return true;
+}
+bool ReadFourReceipt(PHOrbSnapshot &state) {
+    auto &r=state.fourReceipt; r={}; const uintptr_t impl=state.identity.impl;
+    if (!PHReadU32(impl+PHOrbEightReceiptSkillOffset,&r.skill) ||
+        !PHReadU32(impl+PHOrbEightReceiptCatalogOffset,&r.catalogID) ||
+        !PHReadU16(impl+PHOrbEightReceiptSlotOffset,&r.slot) ||
+        !PHReadU8(impl+PHOrbSkillSelectedSourceOffset,&r.source)) return false;
+    r.valid=r.skill && r.skill<state.fourSkills.skillCount && r.catalogID && r.catalogID<=INT32_MAX && r.slot<5 && r.source==0;
+    return true;
+}

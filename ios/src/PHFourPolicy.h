@@ -69,6 +69,8 @@ static inline uint16_t PHFourButtonID(PHFourAction action,const PHFourState &s) 
     if (action==PHFourOpen && s.page==PHFourLobby && s.menu==260 && s.variant==16) return 9627;
     if (PHFourDraftRole(s) && s.variant==23) {
         if (action==PHFourRefresh && s.canRefresh) return 9720;
+        if (action==PHFourFinishDraft && s.canFinishDraft) return 9720;
+        if (action==PHFourAcceptDraft && s.canAcceptDraft) return s.modalKind==39 ? 9721 : 9722;
         if (action==PHFourStart && s.canStart) return 9708;
     }
     if (s.menu!=267 || s.variant!=23) return 0;
@@ -88,8 +90,12 @@ static inline bool PHFourNetworkWait(PHFourAction action,const PHFourState &sent
 }
 static inline bool PHFourSameCard(const PHFourCandidate &x,const PHFourCandidate &y) {
     return x.id==y.id && x.colors==y.colors && x.known==y.known && x.skill.id==y.skill.id &&
-        x.skill.signature==y.skill.signature && x.skill.known==y.skill.known &&
+        x.skill.signature==y.skill.signature && x.skill.known==y.skill.known && x.skill.partial==y.skill.partial &&
         !std::memcmp(x.awakenings,y.awakenings,sizeof(x.awakenings));
+}
+static inline bool PHFourDraftDialog(const PHFourState &s) {
+    return s.page==PHFourDraft && s.draftPhase==7 && s.draftStep==0 && PHFourSelected(s)==4 &&
+        (s.implFlags&0x800u) && s.modal && s.modalOwned && (s.modalKind==39 || s.modalKind==40);
 }
 static inline bool PHFourSameCandidates(const PHFourState &a,const PHFourState &b) {
     for (unsigned i=0;i<5;++i) {
@@ -119,7 +125,8 @@ static inline bool PHFourRefreshReceipt(const PHFourState &a,const PHFourState &
         !PHFourSameCandidates(a,b);
 }
 static inline bool PHFourActionReady(PHFourAction action,const PHFourState &s) {
-    return !s.blocked && s.inputQuiet && (action==PHFourRefresh ? s.canRefresh : action==PHFourStart ? s.canStart : s.interactive);
+    return !s.blocked && s.inputQuiet && (action==PHFourRefresh ? s.canRefresh : action==PHFourStart ? s.canStart :
+        action==PHFourFinishDraft ? s.canFinishDraft : action==PHFourAcceptDraft ? s.canAcceptDraft : s.interactive);
 }
 static inline bool PHFourSamePage(const PHFourState &a,const PHFourState &b) {
     if (!PHFourSameCard(a.leaderCard,b.leaderCard)) return false;
@@ -134,6 +141,7 @@ static inline bool PHFourSamePage(const PHFourState &a,const PHFourState &b) {
         a.timerActive==b.timerActive && a.hostFlags==b.hostFlags && a.leader==b.leader &&
         a.implFlags==b.implFlags && a.offerIndex==b.offerIndex && a.preference.signature==b.preference.signature &&
         a.canRefresh==b.canRefresh && a.canStart==b.canStart && a.readyToStart==b.readyToStart &&
+        a.canFinishDraft==b.canFinishDraft && a.canAcceptDraft==b.canAcceptDraft &&
         a.localFlags==b.localFlags && a.refreshX==b.refreshX && a.refreshY==b.refreshY &&
         a.startX==b.startX && a.startY==b.startY &&
         !std::memcmp(a.participants,b.participants,sizeof(a.participants)) &&
@@ -194,7 +202,7 @@ static inline unsigned PHFourAwakening(const PHFourCandidate &c,unsigned id) {
     return n;
 }
 // Preference scores describe known activation compatibility, not predicted
-// damage. Active-skill value is manual-use potential; 4P Auto never casts it.
+// damage. Skill value describes compatibility; it grants no activation intent.
 struct PHFourFit { double providers=0, awakenings=0, skill=0, coverage=0; double total() const { return providers+awakenings+skill+coverage; } };
 static inline const PHFourCandidate *PHFourHeld(const PHFourState &s,unsigned slot) {
     if (!s.selected[slot]) return nullptr;
@@ -208,8 +216,10 @@ static inline PHFourFit PHFourMemberFit(const PHFourState &s,const PHFourCandida
     const unsigned length=p.lengthColors&c.colors, exact=p.exactColors&c.colors;
     // 19 is move time, 53 its plus version; 21/56 are skill boosts.
     f.awakenings=.5*(PHFourAwakening(c,19)+2*PHFourAwakening(c,53));
-    if (p.combo>=7) f.awakenings+=3*PHFourAwakening(c,43);
-    if (p.combo>=10) f.awakenings+=5*PHFourAwakening(c,61);
+    const bool rainbow=p.colorCount>=3;
+    const bool compact=!p.length || p.length<=6;
+    f.awakenings+=(p.combo>=7 ? 3 : compact ? 2 : .5)*PHFourAwakening(c,43);
+    f.awakenings+=(p.combo>=10 ? 5 : compact ? 1 : .25)*PHFourAwakening(c,61);
     if (p.combo>=15) f.awakenings+=8*PHFourAwakening(c,144);
     if (p.exact==4 && exact) f.awakenings+=4*PHFourAwakening(c,27);
     if ((p.ellColors&c.colors) || (p.exact==5 && exact)) f.awakenings+=4*PHFourAwakening(c,60);
@@ -220,8 +230,15 @@ static inline PHFourFit PHFourMemberFit(const PHFourState &s,const PHFourCandida
     if (p.length>=6) for (unsigned col=0;col<5;++col) if (length&(1u<<col)) f.awakenings+=2*PHFourAwakening(c,22+col);
     if (p.colorCount>=3 && p.colorCount<=5) for (unsigned n=3;n<=p.colorCount;++n)
         f.awakenings+=4*PHFourAwakening(c,76+n);
+    // Optional geometry has a cost on a 30-orb rainbow board. Credit it
+    // modestly, instead of zeroing every awakening not named by the leader.
+    if (!(p.exact==4 && exact)) f.awakenings+=(rainbow ? .6 : 1)*PHFourAwakening(c,27);
+    if (!(p.ellColors&c.colors)) f.awakenings+=(rainbow ? .3 : .8)*PHFourAwakening(c,60);
+    if (!(p.exact==5 && exact)) f.awakenings+=(rainbow ? .5 : 1)*PHFourAwakening(c,126);
+    if (!(p.exact==9 && exact) && !(p.length>=6 && p.length<=9 && length))
+        f.awakenings+=(rainbow ? .15 : .7)*PHFourAwakening(c,48);
     const auto &k=c.skill;
-    if (k.known) {
+    if (k.known || k.partial) {
         const unsigned needed=p.colors|p.lengthColors|p.exactColors|p.ellColors|p.crossColors;
         const bool destroys=(k.boardColors && ((p.colorCount && unsigned(__builtin_popcount(k.boardColors&p.colors))<p.colorCount) ||
             (p.lengthColors && !(k.boardColors&p.lengthColors)) ||
@@ -236,7 +253,7 @@ static inline PHFourFit PHFourMemberFit(const PHFourState &s,const PHFourCandida
             if (k.boardColors && (!p.colorCount || unsigned(__builtin_popcount(k.boardColors&p.colors))>=p.colorCount) &&
                 (needed&k.boardColors)) value+=2;
             if (k.attackPercent>100 && (colors&k.attackColors)) value+=std::min(2.0,(k.attackPercent-100)/100.0);
-            f.skill=value/(1+k.cooldown/8.0); // secondary to matching awakenings
+            f.skill=value/(1+k.cooldown/8.0)*(k.known ? 1 : .5);
         } else f.skill=-2;
     }
     return f;
@@ -253,7 +270,9 @@ static inline PHFourFit PHFourComposition(const PHFourState &s,unsigned mask) {
     for (unsigned i=0;i<5;++i) if (mask&(1u<<i)) collect(s.candidates[i]);
     f.providers=10000*std::min(unsigned(__builtin_popcount(colors&s.preference.colors)),unsigned(s.preference.colorCount));
     for (unsigned j=0;j<s.preference.awakeningCount;++j) if (providers[j]) f.providers+=10000;
-    f.coverage=.2*__builtin_popcount(colors);
+    // Any four of five needs a fifth provider as insurance against a missing
+    // colour. Earlier offers must retain that gain as well.
+    f.coverage=(s.preference.colorCount>=3 ? 8 : .2)*__builtin_popcount(colors&31);
     auto add=[&](const PHFourCandidate &c) { auto m=PHFourMemberFit(s,c,colors); f.awakenings+=m.awakenings; f.skill+=m.skill; };
     add(s.leaderCard);
     for (unsigned i=0;i<4;++i) if (auto c=PHFourHeld(s,i)) add(*c);
@@ -283,7 +302,9 @@ static inline int PHFourChoose(const PHFourState &s) {
         }
         if (!valid) continue;
         const auto fit=PHFourComposition(s,mask);
-        if (s.offerIndex<2 && fit.providers<=base.providers && fit.awakenings-base.awakenings<3 && fit.skill-base.skill<2) continue;
+        if (s.offerIndex<2 && fit.providers<=base.providers &&
+            (s.preference.colorCount<3 || fit.coverage-base.coverage<4) &&
+            fit.awakenings-base.awakenings<3 && fit.skill-base.skill<2) continue;
         const double score=fit.total();
         if (score>bestScore || (score==bestScore && strongest>bestMember)) {
             bestScore=score; bestMember=strongest; best=first;

@@ -990,8 +990,7 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
                 UILabel *fourStatus=(UILabel *)PHProbeFind(orbWindow,@"padcheaper.orbsFourStatus");
                 UIScrollView *fourScroll=PHProbeScrollParent(fourStart);
                 [orbWindow layoutIfNeeded];
-                CGRect fourRows=CGRectUnion([fourStart convertRect:fourStart.bounds toView:fourScroll],
-                    [fourStatus convertRect:fourStatus.bounds toView:fourScroll]);
+                CGRect fourRows=[fourStart convertRect:fourStart.bounds toView:fourScroll];
                 [fourScroll scrollRectToVisible:CGRectInset(fourRows,0,-8) animated:NO];
                 [orbWindow layoutIfNeeded];
                 CGRect fourButtonBounds=[fourStart convertRect:fourStart.bounds toView:orbWindow];
@@ -1002,9 +1001,24 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
                     CGRectGetHeight(fourButtonBounds)>=44-1e-6 && CGRectContainsRect(fourViewport,fourButtonBounds) &&
                     (fourHit==fourStart || [fourHit isDescendantOfView:fourStart]),
                     @"4P entry row scrolls fully into view with a native tappable target");
-                PHProbeCheck(fourStatus && CGRectContainsRect(fourViewport,[fourStatus convertRect:fourStatus.bounds toView:orbWindow]),
-                    @"4P entry instructions remain visible beside the action");
                 PHProbeRender(self.window,orbWindow,@"orbs-four-entry");
+                for (NSString *suffix in @[@"SkillRecovery",@"ComboFallback"]) {
+                    UISwitch *toggle=(UISwitch *)PHProbeFind(orbWindow,[@"padcheaper.orbsFour" stringByAppendingString:suffix]);
+                    [fourScroll scrollRectToVisible:CGRectInset([toggle convertRect:toggle.bounds toView:fourScroll],0,-8) animated:NO];
+                    [orbWindow layoutIfNeeded];
+                    CGRect bounds=[toggle convertRect:toggle.bounds toView:orbWindow];
+                    UIView *hit=[orbWindow hitTest:CGPointMake(CGRectGetMidX(bounds),CGRectGetMidY(bounds)) withEvent:nil];
+                    PHProbeCheck(toggle.on && toggle.enabled && CGRectContainsRect(fourViewport,bounds) &&
+                        (hit==toggle || [hit isDescendantOfView:toggle]),@"4P defaults are enabled and both switches scroll into tappable view");
+                    toggle.on=NO; [toggle sendActionsForControlEvents:UIControlEventValueChanged];
+                    PHProbeCheck([orbAction isEqual:[@"orbsFour" stringByAppendingString:suffix]] && [orbValue isEqual:@NO],
+                        @"4P switch emits its independent preference action");
+                    [orbController refresh]; PHProbeCheck(toggle.on,@"failed save restores the authoritative 4P option");
+                }
+                [fourScroll scrollRectToVisible:[fourStatus convertRect:fourStatus.bounds toView:fourScroll] animated:NO];
+                [orbWindow layoutIfNeeded];
+                PHProbeCheck(fourStatus && CGRectContainsRect(fourViewport,[fourStatus convertRect:fourStatus.bounds toView:orbWindow]),
+                    @"4P instructions and status remain independently reachable by scrolling");
                 id savedClose=[orbController valueForKey:@"close"];
                 __block NSUInteger closes=0;
                 [orbController setValue:[^{ ++closes; } copy] forKey:@"close"];
@@ -1019,6 +1033,8 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
                 [orbController refresh];
                 PHProbeCheck(!fourStart.enabled && [fourStatus.text containsString:@"HOLD"] &&
                     [fourStatus.text containsString:@"覺醒"],@"4P running state prevents duplicate entry and shows selection evidence");
+                PHProbeCheck(![(UISwitch *)PHProbeFind(orbWindow,@"padcheaper.orbsFourSkillRecovery") isEnabled] &&
+                    ![(UISwitch *)PHProbeFind(orbWindow,@"padcheaper.orbsFourComboFallback") isEnabled],@"4P running match freezes both preferences");
                 [orbWindow layoutIfNeeded];
                 [fourScroll scrollRectToVisible:[fourStatus convertRect:fourStatus.bounds toView:fourScroll] animated:NO];
                 PHProbeRender(self.window,orbWindow,@"orbs-four-running");

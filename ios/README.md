@@ -1,6 +1,8 @@
 # 編譯及載入 PADCheaper
 
-目前交付 **0.5.87-orbs**：修正 4P 固定隊長與額外技能來源混淆、大廳誤拒，新增停止記錄保留及詳細讀取階段。Windows 與完整 macOS 非 UI／4P／solver／sanitizer／iPhoneOS／簽章通過；UI 刻意省略，真機首次選員與完整一場仍待驗。[CI #263](https://github.com/hugotang/padcheaper/actions/runs/47750537626) · [版本說明](docs/release-0.5.87.md) · [驗證收據](research/verification-0.5.87.json)
+目前來源 **0.5.88-orbs** 已授權編譯測試：4P 選員 OK／確認、轉色補救與攻擊／高 Combo 備案，完整非 UI 與 UI 驗證進行中。[版本說明](docs/release-0.5.88.md)
+
+前次交付 **0.5.87-orbs**：修正 4P 固定隊長與額外技能來源混淆、大廳誤拒，新增停止記錄保留及詳細讀取階段。Windows 與完整 macOS 非 UI／4P／solver／sanitizer／iPhoneOS／簽章通過；UI 刻意省略，真機首次選員與完整一場仍待驗。[CI #263](https://github.com/hugotang/padcheaper/actions/runs/47750537626) · [版本說明](docs/release-0.5.87.md) · [驗證收據](research/verification-0.5.87.json)
 
 前次交付 **0.5.86-orbs**：4P 三批選員／HOLD、隊長與技能覺醒評分、host 開始、首盤逾時與首消 Combo 摘要修正。Windows 與完整 macOS 非 UI／solver／sanitizer／iPhoneOS／簽章通過；UI 套件刻意省略，真機仍待驗。[CI #262](https://github.com/hugotang/padcheaper/actions/runs/47630798082) · [版本說明](docs/release-0.5.86.md) · [驗證收據](research/verification-0.5.86.json)
 

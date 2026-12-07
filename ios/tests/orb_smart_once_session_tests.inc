@@ -49,7 +49,9 @@ static void SmartMultiplayerBoard(SmartOnceTestEngine *e, unsigned players, bool
     }
 }
 
+#include "orb_four_recovery_session_tests.inc"
 static void SmartMultiplayerSessionTests() {
+    FourConversionSessionTests();
     {
         auto e=[SmartOnceTestEngine new]; SmartMultiplayerBoard(e,4);
         auto session=[[PHOrbSession alloc] initWithEngine:e];

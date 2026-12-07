@@ -22,18 +22,26 @@ NSDictionary *PHOrbPlanForTeamTurn(NSDictionary *plan, const PHOrbSnapshot *stat
             return AssistBlocked([plan mutableCopy],@"four-player-leader-unsupported",@"4 人單次：隊長條件尚未完整解析，可改用嚴格設定並確認隊長目標");
         if (recovery || asksAttack || asksShield)
             return AssistBlocked([plan mutableCopy],@"four-player-tier-unavailable",@"4 人單次不套用單人解除或耐久層級");
-        for (unsigned i=0;i<e->leaderGoals.count;++i)
-            if (!AssistMergeLeaderGoal(&base,e->leaderGoals.items[i]))
+        const BOOL attack=[plan[@"teamTurnTier"] isEqual:@"four-attack"];
+        const BOOL combo=[plan[@"teamTurnTier"] isEqual:@"four-combo"];
+        if (!attack && !combo && (e->leaderShieldUnavailable || e->leaderAttackUnavailable))
+            return AssistBlocked([plan mutableCopy],@"four-player-activation-unavailable",@"4P 完整隊長條件缺少有效發動來源");
+        if (attack && (!e->leaderAttackGoalsKnown || e->leaderAttackUnavailable))
+            return AssistBlocked([plan mutableCopy],@"four-player-attack-unavailable",@"4P 攻擊條件未完整確認");
+        const PHOrbGoalSet goals=combo ? (PHOrbGoalSet){0} : attack ? e->leaderAttackGoals : e->leaderGoals;
+        for (unsigned i=0;i<goals.count;++i)
+            if (!AssistMergeLeaderGoal(&base,goals.items[i]))
                 return AssistBlocked([plan mutableCopy],@"goal-limit",@"4 人隊長與指定目標超過六項");
         NSMutableDictionary *result=[plan mutableCopy];
         result[@"available"]=@YES; result[@"goals"]=PHOrbGoalsJSON(&base);
         result[@"message"]=PHOrbGoalsDescription(result[@"goals"]);
-        result[@"teamTurnActive"]=@YES; result[@"teamTurnTier"]=@"four-player";
+        result[@"teamTurnActive"]=@YES; result[@"teamTurnTier"]=combo ? @"four-combo" : attack ? @"four-attack" : @"four-player";
         result[@"teamTurnOriginalGoals"]=plan[@"goals"];
-        result[@"teamTurnLeaderRequired"]=@YES; result[@"teamTurnLeaderGoals"]=PHOrbGoalsJSON(&e->leaderGoals);
-        result[@"teamTurnLeaderMinimumCombo"]=@(e->leaderMinimumTotalCombo);
+        result[@"teamTurnLeaderRequired"]=@(!combo); result[@"teamTurnLeaderGoals"]=PHOrbGoalsJSON(&goals);
+        result[@"teamTurnLeaderMinimumCombo"]=@(combo ? 0 : attack ? e->leaderAttackMinimumCombo : e->leaderMinimumTotalCombo);
         result[@"teamTurnHPDependent"]=@NO;
-        result[@"teamTurnReason"]=e->attackRoster.known ?
+        result[@"teamTurnReason"]=combo ? @"隊長條件不足：以首批 Combo 為先，再比較輸出與步數" : attack ?
+            @"完整隊長條件不足：保留可達的攻擊條件" : e->attackRoster.known ?
             @"依本機單邊隊長與五位實際隊員比較首批輸出；關卡特殊消珠分數尚未估算" :
             @"依本機單邊隊長求路；隊員輸出估值不可用，保留既有消法偏好";
         return result;

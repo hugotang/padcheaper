@@ -1,0 +1,88 @@
+@interface FourNativeSkillEngine : FixtureSkillEngine {
+@public
+    bool changeLeaderDuringCanUse;
+}
+@end
+@implementation FourNativeSkillEngine
+- (BOOL)nativeCanUseGame:(uintptr_t)game member:(uintptr_t)member selector:(int)selector header:(uintptr_t)header {
+    const BOOL result=[super nativeCanUseGame:game member:member selector:selector header:header];
+    if (changeLeaderDuringCanUse) SetSkillRecord(902,170,{31,5,100,25});
+    return result;
+}
+@end
+static void FourRecoveryNativeFixture() {
+    SmartMultiplayerNativeFixture(4);
+    for (const auto &guard:FourConversionGuards) std::memcpy(reinterpret_cast<void *>(Header+guard.rva),guard.bytes,64);
+    const uintptr_t catalog=reinterpret_cast<uintptr_t>(catalogBytes.data());
+    Put<uint32_t>(Header+PHSaveRVA+PHOrbLeaderCatalogRecordsOffset,14610);
+    for (unsigned slot=0;slot<5;++slot) {
+        const uintptr_t address=Impl+PHBattleMemberOffset+slot*PHBattleMemberStride;
+        SetNativeLeader(slot,uint16_t(100+slot),900,slot);
+        const uintptr_t ordinary=Load<uintptr_t>(reinterpret_cast<uint8_t *>(address+PHBattleCardParamOffset));
+        const uintptr_t parameter=catalog+(14600+slot)*PHBattleCatalogStride;
+        std::memcpy(reinterpret_cast<void *>(parameter),reinterpret_cast<void *>(ordinary),PHBattleCatalogStride);
+        Put<uint32_t>(ordinary+PHOrbLeaderCatalogNextOffset,14600+slot);
+        Put<uint32_t>(parameter,10000100+slot); Put<uintptr_t>(address+PHBattleCardParamOffset,parameter);
+        Put<uint32_t>(address+PHBattleCatalogIDOffset,10000100+slot);
+        Put<uint32_t>(parameter+PHOrbLeaderCatalogNextOffset,0);
+        Put<uint16_t>(address+PHBattleAssistIDOffset,0); Put<uint16_t>(address+PHBattleEffectiveAssistOffset,0);
+        Protected(address+PHBattleAssistStateOffset,0,0x6a875a8b);
+        Put<uint32_t>(parameter+84,slot ? 1001 : 0); Put<uint16_t>(address+1298,1);
+        Put<uint8_t>(parameter+12,slot); Put<int8_t>(parameter+204,-1); Put<int8_t>(parameter+216,-1);
+        ObservationSetCharge(slot,10);
+    }
+    SetSkillRecord(900,138,{901,902}); SetSkillRecord(901,194,{31,3,2000,1}); SetSkillRecord(902,170,{31,4,100,25});
+    SetSkillRecord(1001,71,{0,1,2,3,4,5,-1,-1}); ObservationSetCooldown(1001,1,4,0);
+    for (unsigned row=0;row<5;++row) for (unsigned col=0;col<6;++col) {
+        const uintptr_t token=Load<uintptr_t>(reinterpret_cast<uint8_t *>(Impl+PHOrbTableOffset+(row*16+col)*8));
+        Put<uint8_t>(token,(row*6+col)<13 ? 0 : 4);
+    }
+    readinessFixture={1001,0,4,4};
+    Put<uint32_t>(Impl+PHOrbEightReceiptSkillOffset,0); Put<uint32_t>(Impl+PHOrbEightReceiptCatalogOffset,0);
+    Put<uint16_t>(Impl+PHOrbEightReceiptSlotOffset,UINT16_MAX); Put<uint8_t>(Impl+PHOrbSkillSelectedSourceOffset,0);
+}
+static void FourRecoveryNativeTests() {
+    for (unsigned fault=0;fault<8;++fault) {
+        FourRecoveryNativeFixture(); auto engine=[FourNativeSkillEngine new]; PHOrbSnapshot state{};
+        Check([engine readSmartOnce:&state frame:Frame() reason:nil] && PHOrbCanPreview(&state) &&
+            [engine armFourRecovery:&state] && ![engine armFourRecovery:&state] &&
+            [engine readFourRecovery:&state frame:Frame() reason:nil] &&
+            [engine readAssistRecovery:&state frame:Frame() reason:nil] && PHOrbFourConversionBenefit(state,1)==2,
+            "dedicated 4P capability verifies five fixed variants and an independent extra helper");
+        if (fault==1) engine->changeLeaderDuringCanUse=true;
+        if (fault==2) changeChargeInCanUse=true;
+        if (fault==3) changeSelectionInCanUse=true;
+        if (fault==4) skillAvailable=false;
+        if (fault==5) SetSkillRecord(1001,999,{});
+        if (fault==6) [engine armFourRecovery:nullptr];
+        if (fault==7) Put<uint8_t>(Header+FourConversionGuards[0].rva,0);
+        const auto result=[engine useFourConversion:1 expected:&state frame:Frame() reason:nil];
+        if (!fault) {
+            Check(result==PHOrbSkillStarted && skillStartCalls==1 && canUseCalls==1 && !writes,
+                "ready 4P body conversion uses the normal native dispatcher without override or packet writes");
+            Check([engine useFourConversion:1 expected:&state frame:Frame() reason:nil]==PHOrbSkillRejected && skillStartCalls==1,
+                "an acknowledged or ambiguous native start is never resent");
+            PHOrbSnapshot pending{};
+            Check([engine readFourRecovery:&pending frame:Frame() reason:nil] && pending.phase==22 && !pending.automation.window,
+                "skill animation stays observable without granting a puzzle window");
+            Protected(Impl+PHOrbSkillUsesOffset,1,0x6a875a8b);
+            Put<uint32_t>(Impl+PHOrbEightReceiptSkillOffset,1001);
+            Put<uint32_t>(Impl+PHOrbEightReceiptCatalogOffset,state.fourSkills.members[1].catalogID);
+            Put<uint16_t>(Impl+PHOrbEightReceiptSlotOffset,1);
+            Check([engine readFourRecovery:&pending frame:Frame() reason:nil] && pending.fourReceipt.valid &&
+                pending.automation.skillUses==1 && pending.fourReceipt.slot==1,"native receipt binds exact member, root and use counter");
+            // A local disconnect during animation revokes the read capability.
+            Put<uint32_t>(Impl+PHOrbMultiNetworkFlagsOffset,0);
+            Check(![engine readFourRecovery:&pending frame:Frame() reason:nil],"conversion waiting cannot outlive the local network window");
+        } else Check(result==((fault==4 || fault==7) ? PHOrbSkillUnavailable : PHOrbSkillRejected) && !skillStartCalls && !writes,
+            "changed leader semantics, charge, selection, skill or revoked intent cannot start a conversion");
+        [engine armFourRecovery:nullptr];
+    }
+    FourRecoveryNativeFixture(); auto engine=[FourNativeSkillEngine new]; PHOrbSnapshot state{};
+    Put<uint8_t>(Header+FourConversionGuards[0].rva,0);
+    Check([engine readSmartOnce:&state frame:Frame() reason:nil] && [engine armFourRecovery:&state] &&
+        [engine readFourRecovery:&state frame:Frame() reason:nil] && !state.fourSkills.members[1].known &&
+        !PHOrbFourConversionBenefit(state,1) && !skillStartCalls && !writes,
+        "unsupported effect code declines conversion without disabling safe board observation");
+    [engine armFourRecovery:nullptr];
+}

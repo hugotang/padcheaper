@@ -1,6 +1,6 @@
 // Run start/stop and countdown policy. Native release cleanup stays in the session.
 - (BOOL)stageBusy {
-    return _auto.active() || _oneShot || [self executing] || _inputFault || _openingInFlight ||
+    return _auto.active() || _oneShot || _fourRecoveryPending || [self executing] || _inputFault || _openingInFlight ||
         _readQueued || _phase == PHOrbSessionPhase::Solving;
 }
 - (BOOL)stageAutomatic { return _auto.active() && !_auto.eight(); }
@@ -17,23 +17,36 @@
     return YES;
 }
 - (BOOL)startFourBoard:(const PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
+    _fourStartWait=false;
     if (!state || [self stageBusy] || !frame.ready || !frame.enabled) return NO;
     PHOrbSnapshot live{};
-    if (![self readSmartOnceState:&live frame:frame reason:reason] || live.multiplayer.kind!=PHOrbMultiplayerFour ||
-        !PHOrbCanPreview(&live) || !PHOrbSameTurn(state,&live) || !PHOrbSameAutomation(state,&live) ||
+    if (![self readSmartOnceState:&live frame:frame reason:reason]) return NO;
+    if (PHFourSameMatch(*state,live) && state->wave==live.wave &&
+        state->multiplayer.turnSerial==live.multiplayer.turnSerial && !live.moves && !live.dragged &&
+        PHInputIsQuiet(&live.input) && !live.multiplayer.finished && !live.multiplayer.resolvePending &&
+        (!PHOrbCanPreview(&live) || !live.automation.valid || live.automation.busy)) {
+        _fourStartWait=true; return NO; // No input, native skill or intent has been emitted.
+    }
+    if (live.multiplayer.kind!=PHOrbMultiplayerFour || !PHOrbCanPreview(&live) ||
+        !PHOrbSameTurn(state,&live) || !PHOrbSameAutomation(state,&live) ||
         !PHOrbSamePlanBoard(&state->board,&live.board) || !PHOrbSameLeaders(state,&live) ||
         live.identity.header!=frame.header || live.identity.player!=frame.player || live.identity.epoch!=frame.epoch ||
         !live.automation.valid || !live.automation.statusKnown || live.automation.busy || live.moves || live.dragged ||
-        TimeAvailable(live)<=ArmDelay+TimeMargin+StepDuration(live)) return NO;
+        TimeAvailable(live)<=ArmDelay+TimeMargin+StepDuration(live)) {
+        if (reason) *reason=@"4P 成對讀取的盤面、隊員、隊長或剩餘操作時間不一致，未開始手勢";
+        return NO;
+    }
     _frame=frame; _now=NSProcessInfo.processInfo.systemUptime;
     _hasLive=true; _live=live; _liveReadReason=@""; _lastReadUptime=_now;
     [self queueRead];
     _requiredWaitRules=0; _stageAvoidColors=0; _stageSkillsOnly=_stageLightQuick=false;
     _oneShot=_oneShotBound=_smartOnceActive=_fourPuzzle=true; _fixedOnceActive=false; _oneShotOrigin=live;
+    _fourSolveDeadline=0; _fourPreparationDone=false;
     [_engine armMultiplayerOnce:YES];
     _message=@"4P 本場：本機固定隊長與所選隊員求路";
     return YES;
 }
+- (BOOL)fourStartCanWait { return _fourStartWait; }
 - (NSString *)stageStopReasonForEntry:(const PHBattleIdentity *)entry {
     return _stageStopReason && entry && PHBattleSameIdentity(&_stageStopIdentity,entry) ? _stageStopReason : nil;
 }
@@ -181,12 +194,14 @@
     const bool wasAutomatic = _auto.active();
     const bool wasEightAutomatic = _auto.eight();
     const bool pendingStart = [self executing] && _awaitingStart && _startSent;
-    const bool skillRunning = (_phase == PHOrbSessionPhase::SkillWaiting) || (_phase == PHOrbSessionPhase::FixedSkillWaiting) || _openingInFlight ||
+    const bool skillRunning = _fourRecoveryPending || (_phase == PHOrbSessionPhase::SkillWaiting) || (_phase == PHOrbSessionPhase::FixedSkillWaiting) || _openingInFlight ||
         (_eightSkillPending && _eightSkillStarted && _hasLive && _live.phase == 22);
     const bool cancelledIntent = _auto.active() || PHOrbSessionPendingIntent(_phase, _readQueued, _releaseComplete);
     [self cancelWorker];
     [_engine armMultiplayerOnce:NO];
     [_engine armEightPlayerAuto:nullptr];
+    if ([_engine respondsToSelector:@selector(armFourRecovery:)]) [_engine armFourRecovery:nullptr];
+    _fourRecoveryPending=_fourPreparationDone=false; _fourSolveDeadline=0;
     [self openSpinnerCell:-1]; // A release is not a down step, so it still works.
     _auto.stop(); _oneShot = _oneShotBound = _fixedOnceActive = _smartOnceActive = _fourPuzzle = false;
     _skillWindowWaitAt = 0;
@@ -243,7 +258,7 @@
 }
 
 - (void)queueAutomatic {
-    if (_auto.active() || _oneShot || [self executing] || _inputFault || !_frame.ready || !_frame.enabled) return;
+    if (_auto.active() || _oneShot || _fourRecoveryPending || [self executing] || _inputFault || !_frame.ready || !_frame.enabled) return;
     _monitoring = true;
     PHOrbSnapshot current{}; NSString *reason = nil;
     const BOOL read = [_engine read:&current frame:_frame reason:&reason];

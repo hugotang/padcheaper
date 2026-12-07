@@ -15,6 +15,8 @@ NSDictionary *PHOrbPlanWithHealingPreference(NSDictionary *plan, const PHOrbSnap
             @[@"release-hazards",@"all-required-goals",@"avoid-extra-damage",@"optional-attack-quality",@"combo-and-route"] :
             @[@"release-hazards",@"all-required-goals",@"avoid-extra-damage",@"combo-and-route"];
         result[@"healingEstimateReason"]=@"four-player-no-solo-healing";
+        if ([plan[@"teamTurnTier"] isEqual:@"four-combo"])
+            result[@"goalPriorityOrder"]=@[@"release-hazards",@"all-required-goals",@"avoid-extra-damage",@"first-wave-combo",@"optional-attack-quality",@"route"];
         return result;
     }
     if (!enabled || ![plan[@"available"] boolValue] || !state || !state->automation.valid ||

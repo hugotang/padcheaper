@@ -48,6 +48,11 @@
     trace[@"reason"] = reason ?: @""; trace[@"planAvailable"] = _goalPlan[@"available"] ?: @NO;
     trace[@"goalsKnown"] = @(goalsKnown); trace[@"goals"] = PHOrbGoalsJSON(&goals);
     trace[@"goalCount"] = @(goals.count);
+    if (_preview.multiplayer.kind==PHOrbMultiplayerFour) {
+        trace[@"fourSkillRecovery"]=_fourPuzzle ? (_fourRecoveryTrace ?: @{}) : @{@"status":@"manual-no-skills"};
+        trace[@"fourComboBeforeAttack"]=@(_solveOptions.activity.comboBeforeAttack);
+        trace[@"fourSharedDeadline"]=@(_fourSolveDeadline);
+    }
     trace[@"cascadeShapes"] = @{@"requested":@(_allowCascadeShapes), @"effective":@(_solveOptions.allowCascadeShapes),
         @"refillPossible":@(_solveOptions.cascadeRefillPossible),
         @"scope":!_solveOptions.allowCascadeShapes ? @"first-wave-only" :
@@ -305,7 +310,7 @@
     const bool previewReady = PHOrbCanPreview(&_live);
     const bool timeReady = TimeAvailable(_live) > ArmDelay + TimeMargin + StepDuration(_live);
     const bool multiplayerOnceReady = liveReadable && previewReady && leaderReady && timeReady;
-    const bool busy = _auto.active() || _oneShot || [self executing];
+    const bool busy = _auto.active() || _oneShot || _fourRecoveryPending || [self executing];
     const bool battleEnded = PHOrbBattleEnded(&_live);
     // Idle reads stay lightweight. Only a fresh queueOnce read grants the
     // team evidence; a known unsupported mode can already disable the button.
@@ -350,6 +355,7 @@
         @"busy":@(busy), @"inputFault":@(_inputFault), @"openingInFlight":@(_openingInFlight),
         @"sessionPhase":SessionPhaseText(_phase), @"nativePhase":@(_live.phase), @"generation":@(_generation),
         @"completed":@(_completed), @"readReason":_liveReadReason, @"fourPlayerBoard":@(_fourPuzzle),
+        @"fourSkillRecovery":_fourRecoveryTrace ?: @{},@"fourSkillPending":@(_fourRecoveryPending),
         @"uptimeMS":@(uint64_t(uptime * 1000)),
         @"readAgeMS":@(_lastReadUptime > 0 ? std::max(0.0, uptime - _lastReadUptime) * 1000 : -1),
         @"multiplayer":MultiplayerTrace(_live)};
@@ -414,10 +420,10 @@
     BOOL canExecute = !multiplayer && preview && _route.goalsMet && _route.hazardsSafe && _frame.enabled && !_inputFault && _hasLive && PHOrbCanPreview(&_live) &&
         SamePosition(_live, _preview) && HasRouteTime(_live, _route) && [self hasThornBudget:&_live];
     return @{@"phase":SessionPhaseText(_phase), @"message":_message, @"generation":@(_generation),
-        @"canRead":@(_frame.ready && !_auto.active() && !_oneShot && ![self executing] && !_inputFault && !_openingInFlight), @"canExecute":@(canExecute && !_auto.active() && !_oneShot),
+        @"canRead":@(_frame.ready && !_auto.active() && !_oneShot && !_fourRecoveryPending && ![self executing] && !_inputFault && !_openingInFlight), @"canExecute":@(canExecute && !_auto.active() && !_oneShot && !_fourRecoveryPending),
         @"canStart":@(_frame.ready && _frame.enabled && !battleEnded && (!multiplayer ||
             (PHOrbEightMatchReady(&_live) && PHOrbCanPreview(&_live) && !_live.moves && timeReady)) &&
-            !_auto.active() && !_oneShot && ![self executing] && !_inputFault),
+            !_auto.active() && !_oneShot && !_fourRecoveryPending && ![self executing] && !_inputFault),
         @"canOnce":@(canOnce),
         @"onceReadiness":onceReadiness, @"onceReadinessHistory":[_onceReadinessHistory copy],
         @"multiplayer":MultiplayerTrace(_live), @"multiplayerActive":@(multiplayer), @"multiplayerMessage":multiplayerMessage,
@@ -428,6 +434,7 @@
         @"eightAutoAvailable":@(PHOrbEightMatchReady(&_live)),
         @"battleEnded":@(battleEnded),
         @"eightAutomatic":@(_auto.eight()), @"eightSkillPending":@(_eightSkillPending),
+        @"fourSkillRecovery":_fourRecoveryTrace ?: @{},@"fourSkillPending":@(_fourRecoveryPending),
         @"watchPlayerState":@(_watchPlayerState),
         @"eightTeam":EightTeamTrace(_live.eight.valid ? _live : _eightLastObserved),
         @"eightProgress":[self eightProgressTrace],

@@ -77,7 +77,9 @@ NSDictionary *PHOrbProfileNamed(NSDictionary *library, NSString *identifier) {
 
 BOOL PHOrbProfilesValid(id library) {
     if (![library isKindOfClass:NSDictionary.class] ||
-        !KeysWithOptional(library, @[@"schema", @"selected", @"autoSelect", @"profiles"], @[@"eightAutoStart", @"onceFollowsTemplate", @"onceSmartPlanning"]) ||
+        !KeysWithOptional(library, @[@"schema", @"selected", @"autoSelect", @"profiles"], @[@"eightAutoStart", @"onceFollowsTemplate", @"onceSmartPlanning", @"fourComboFallback", @"fourSkillRecovery"]) ||
+        (library[@"fourComboFallback"] && !PHOrbProfileIsBoolean(library[@"fourComboFallback"])) ||
+        (library[@"fourSkillRecovery"] && !PHOrbProfileIsBoolean(library[@"fourSkillRecovery"])) ||
         (library[@"onceFollowsTemplate"] && !PHOrbProfileIsBoolean(library[@"onceFollowsTemplate"])) ||
         (library[@"onceSmartPlanning"] && !PHOrbProfileIsBoolean(library[@"onceSmartPlanning"])) ||
         ([library[@"onceFollowsTemplate"] boolValue] && [library[@"onceSmartPlanning"] boolValue]) ||

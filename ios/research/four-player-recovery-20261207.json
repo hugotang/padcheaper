@@ -1,0 +1,149 @@
+{
+  "schema": 1,
+  "date": "2026-12-07",
+  "status": "build-test-authorized-in-progress",
+  "baselineVersion": "0.5.87-orbs",
+  "baselineCommit": "1e592e9a70904f6584b7202ac3cb1913eca6dd5b",
+  "target": "jp.gungho.pad-ios-23.6.1-107553",
+  "executableSHA256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6",
+  "report": {
+    "attachment": "d811124d-7ec4-4c65-aa18-5ac6c622ab4a",
+    "sha256": "ab92aae95611618bc00311adbd30654138ffc6cce71c2ce531f64885fbfacba9",
+    "userConfirmed": "Puzzles after entering battle were manually requested with the one-shot button.",
+    "dungeon": 8030,
+    "floor": 5,
+    "leader": 9005892,
+    "leaderSkill": 46291,
+    "members": [
+      10003522,
+      10012779,
+      10012780,
+      10001346
+    ],
+    "offerCount": 3,
+    "refreshCount": 2,
+    "fullRosterSeconds": 39.051,
+    "draftStep1Seconds": 58.854,
+    "draftPhase8Seconds": 59.421,
+    "hostStartSeconds": 59.787,
+    "battleObservedSeconds": 61.721,
+    "automaticBoards": 0,
+    "stoppedFrom": "battle",
+    "limit": "Schema5 lacks the failing battle guard and exact stop frame. The generic multiplayer-window reason does not prove a first-frame root cause. Manual puzzles are not Auto success evidence.",
+    "manualFailedBoard": {
+      "generation": 37,
+      "counts": {
+        "fire": 13,
+        "dark": 17
+      },
+      "spinner": false,
+      "status": "insufficient-orbs"
+    }
+  },
+  "nativeEvidence": {
+    "tool": "IDA MCP read-only pseudocode and byte inspection",
+    "localEvidence": "build/review-four-feedback-20261207/native",
+    "draft": {
+      "0x1003507D8": "Draws custom button9720.",
+      "0x100352A5C": "Full-selected flag0x800 selects OK instead of refresh.",
+      "0x10034A100": "Owned dialogs39/40 use9721/9722; confirmation clears dialog and sets draftStep1; later animation advances phase.",
+      "0x100353BA0": "Host9708 remains a separate all-present-players-ready action."
+    },
+    "leader": {
+      "46292": "type194 [31,3,2000,1]: three attacking colours, 20x and one bonus Combo.",
+      "46293": "type170 [31,4,100,25]: four attacking colours for 25% shield."
+    },
+    "skills": {
+      "0x1005C60A4": "Composite effect dispatch and parameter routing.",
+      "0x1005C06B8": "Board conversion including71 and sequential9/20.",
+      "0x1005C037C": "Mask conversion154.",
+      "0x1005BF69C": "Fixed column masks127.",
+      "0x1005BF898": "Fixed row masks128.",
+      "0x10055D7F0": "Generation141: ascending target colours, truncate at eligible cells; 12+12+6 on30cells.",
+      "0x1005BFA3C": "Native board replacement: minimum three of each listed colour before random fill.",
+      "0x1005BFDB4": "Per-orb conversion and source filtering.",
+      "0x1005C4324": "Native can-use.",
+      "0x1005CC628": "Normal native start, including competitive local handling.",
+      "0x1005CB9C8": "Exact native skill receipt and global use counter; older5CB714 is not this version's receipt.",
+      "0x1004DC370": "Competitive dispatcher; no direct packet construction or edits."
+    },
+    "effectGuards": {
+      "file": "../src/PHOrbFourGuards.h",
+      "count": 8,
+      "bytesEach": 64,
+      "scope": "Separate optional capability. Unknown code marks effects unavailable without disabling ordinary puzzles. Start rechecks; changed started evidence stops without resend."
+    }
+  },
+  "behavior": {
+    "options": {
+      "fourSkillRecovery": {
+        "default": true,
+        "scope": "Explicit one-match 4P Auto only; four selected body skills, one attempt per board."
+      },
+      "fourComboFallback": {
+        "default": true,
+        "scope": "One-match 4P Auto and manual smart once; strict once retains its specified goals."
+      }
+    },
+    "sequence": [
+      "If current leader orb inventory is short, inspect ready local selected-member conversions.",
+      "Choose only a fully understood sequence that improves conservative orb inventory to full or attack conditions; prefer full then lower cooldown.",
+      "Use the native can-use/start path after paired identity, skill, leader, source, charge, code and local-window checks with at least8seconds.",
+      "Wait at most8seconds for exact skill/catalog/slot/body receipt plus global uses+1; re-read the actual settled board.",
+      "Plan full leader, achievable attack-only, then first-wave Combo with output as tie-breaker. Every new board restores full assessment."
+    ],
+    "effects": {
+      "conversion": [
+        9,
+        20,
+        71,
+        127,
+        128,
+        141,
+        154,
+        172
+      ],
+      "understoodSideEffects": [
+        117,
+        146,
+        173
+      ],
+      "composite": 116,
+      "limits": "6x5 only, no spinner/unmatchable/thorn/nail/Combo-orbs. Preserve locks; random effects need unlock. Single-colour row/column targets only. No invented random positions, second random or positional-after-random projection, evolving skills, leader/helper/assist casts or generic rule use."
+    },
+    "budgets": "Fallback layers share the original at-most1second search deadline bounded by native remaining time. Raw total-Combo minima never substitute for native bonus/debit planning.",
+    "preserved": "Hard manual goals and hazards; single-player battle mutation restriction; no3P Auto, fishing, team replacement, rematching, timer or packet edits.",
+    "draft": "Native OK/owned confirmation receipt, five-colour provider coverage for rainbow teams, generic Combo awakenings, modest optional geometry, retained negative partial-skill metadata.",
+    "diagnostics": "Schema6 battle observation/elapsed/binding/submission state and separate conversion status; retained stopped runs."
+  },
+  "authoredRegressions": [
+    "Native261/262 full-roster OK and owned39/40 confirmation, foreign owner and missing receipt.",
+    "Rainbow Combo awakening compatibility, fifth provider retention and partial conversion scoring.",
+    "Transient battle team/window waits and pending skill handoff.",
+    "Recorded13fire17dark inventory, full and attack-only conversion, destructive/unknown/locked/wrong-source declines.",
+    "Native code mismatch, charge/source/leader changes, no override writes, no resend and phase22 disconnect.",
+    "Exact/missing/wrong receipt, extra use, changed match, timeout, disabled setting and Stop.",
+    "Manual smart fallback without skills, strict/manual-goal retention, next-board full reassessment and shared deadline.",
+    "Combo before optional attack with required goals and hazards retained.",
+    "Boolean configuration persistence and two UI switches including failed-save rollback and busy locks."
+  ],
+  "validation": {
+    "sourceReview": true,
+    "syntaxOnly": "C11 model; C++17 solver and solver test translation units; extracted pure draft/policy/conversion and native collector harnesses with stubs. Not Objective-C SDK compilation.",
+    "testsExecuted": false,
+    "solverExecuted": false,
+    "iosCompiled": false,
+    "ciDispatched": false,
+    "uiExecuted": false,
+    "deviceVerified": false,
+    "packaged": false,
+    "versionBumped": false,
+    "nextBuild": "Requires explicit 編譯測試: complete non-UI,4P native/Session,conversion/planning/solver,sanitizers,iPhoneOS/signature,ui_tests=full. Device: OK/selection/host/client, conversion receipt, fallback, stop/background and one complete match.",
+    "authorization": {
+      "date": "2026-12-07",
+      "request": "編譯測試",
+      "version": "0.5.88-orbs",
+      "uiScope": "full"
+    }
+  }
+}

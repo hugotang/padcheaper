@@ -219,6 +219,25 @@ typedef struct {
     bool valid;
 } PHOrbEightSkillReceipt;
 
+// 4P conversion recovery is an independent, one-board capability. The exact
+// native effect sequence is retained; partial decoding cannot authorize use.
+typedef struct { uint16_t type; int32_t params[8]; } PHOrbFourEffect;
+typedef struct {
+    uintptr_t parameter;
+    uint32_t catalogID, rootSkill, activeSkill;
+    uint64_t signature;
+    uint16_t cooldown;
+    uint8_t sourceSlot, effectCount;
+    bool known;
+    PHOrbFourEffect effects[16];
+} PHOrbFourMember;
+typedef struct {
+    PHOrbFourMember members[5];
+    uintptr_t catalog, skills;
+    uint32_t catalogCount, catalogRecords, skillCount;
+    bool valid;
+} PHOrbFourSkills;
+
 // Optional, timestamped observations for diagnostics only. Neither these
 // fields nor their absence participate in skill or gesture authorization.
 typedef enum {
@@ -441,6 +460,8 @@ typedef struct {
     PHOrbFixedPlanState fixedPlan;
     PHOrbEightState eight;
     PHOrbEightSkillReceipt eightReceipt;
+    PHOrbFourSkills fourSkills;
+    PHOrbEightSkillReceipt fourReceipt; // Same native receipt layout, separate authority.
     // Captured from the existing token-pool read. Motion is observation only;
     // it is not swapped board metadata or a replacement for token identity.
     uint8_t orbMotion[PHOrbMaxCells];

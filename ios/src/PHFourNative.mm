@@ -89,10 +89,14 @@ bool Draft(PHFourState &s) {
     s.hostKnown=WindowSource(s.window,s.impl,h+0x13ba748);
     if (!s.hostKnown || !PHFourDraftRole(s) || !DraftEventSource(save,shared,s)) return false;
     s.modalOwned=s.modal && WindowSource(s.modal,s.impl,h+0x13ba748);
-    s.blocked|=s.modal || s.modalKind || (s.hostFlags&0x100u) || s.draftPhase>9;
+    const bool draftDialog=s.draftPhase==7 && s.draftStep==0 && PHFourSelected(s)==4 &&
+        (s.implFlags&0x800u) && s.modalOwned && (s.modalKind==39 || s.modalKind==40);
+    s.blocked|=((s.modal || s.modalKind) && !draftDialog) || (s.hostFlags&0x100u) || s.draftPhase>9;
     s.page=s.draftPhase==7 ? PHFourDraft : s.draftPhase==8 || s.draftPhase==9 ? PHFourWaiting : PHFourMatching;
     s.wait=PHFourPassiveWait(s);
-    const bool controls=s.interactive && !s.blocked && (s.hostFlags&1u) && s.request==-1 &&
+    // Native modal39/40 deliberately clears hostFlags bit1 while its own
+    // window receives input (0x10034A100). Keep every other control gate.
+    const bool controls=s.interactive && !s.blocked && ((s.hostFlags&1u) || draftDialog) && s.request==-1 &&
         !(s.hostFlags&(0x20u|0x40u|0x100u|0x200u|0x400u)) && !(s.implFlags&0x340u) &&
         std::isfinite(offset) && offset==target && velocity==0;
     s.interactive=false;
@@ -162,7 +166,11 @@ bool Draft(PHFourState &s) {
         s.canStart=s.startX>=104 && s.startX+104<=size[0] && s.startY>=46 && s.startY+46<=size[1];
         return true;
     }
-    s.interactive=controls && (s.draftStep==0 || s.draftStep==3) && fade==1 && timeReady;
+    if (draftDialog) {
+        s.canAcceptDraft=controls && timeReady && Window(s.modal,s.impl,h+0x13ba748);
+        return true;
+    }
+    s.interactive=controls && !s.modal && !s.modalKind && (s.draftStep==0 || s.draftStep==3) && fade==1 && timeReady;
     s.readStage="draft-animation";
     if (!Read(h+0x13ba924,offerPosition) || !Read(h+0x13ba928,offerTarget) ||
         !std::isfinite(offerPosition) || !std::isfinite(offerTarget)) return false;
@@ -191,6 +199,8 @@ bool Draft(PHFourState &s) {
     }
     s.readIndex=-1;
     s.canRefresh=s.interactive && s.offerIndex<2 && PHFourSelected(s)<4 && !(s.implFlags&0x800u) &&
+        s.refreshX>=138 && s.refreshX+138<=size[0] && s.refreshY>=40 && s.refreshY+40<=size[1];
+    s.canFinishDraft=s.interactive && s.draftStep==0 && PHFourSelected(s)==4 && (s.implFlags&0x800u) &&
         s.refreshX>=138 && s.refreshX+138<=size[0] && s.refreshY>=40 && s.refreshY+40<=size[1];
     return true;
 }
@@ -339,17 +349,18 @@ bool RawPoint(uintptr_t header,float x,float y,float *raw) {
         const auto &a=_page.candidates[_candidate],&b=final.candidates[_candidate]; int32_t drag=-1;
         if (!b.selectable || a.id!=b.id || a.x!=b.x || a.y!=b.y ||
             !Read(final.data+81388,drag) || (begin ? drag!=-1 : drag!=int(_y))) return NO;
-    } else if (_action==PHFourRefresh || _action==PHFourStart) {
+    } else if (_action==PHFourRefresh || _action==PHFourFinishDraft || _action==PHFourStart) {
         int32_t tracking=-1;
-        const float x=_action==PHFourRefresh ? final.refreshX : final.startX;
-        const float y=_action==PHFourRefresh ? final.refreshY : final.startY;
+        const float x=_action==PHFourStart ? final.startX : final.refreshX;
+        const float y=_action==PHFourStart ? final.startY : final.refreshY;
         if (PHFourButtonID(_action,final)!=_button || _x!=x || _y!=y ||
             !Read(final.window,tracking) || (begin ? tracking>=0 : tracking!=_button)) return NO;
     } else {
         int16_t rect[4]{}; int32_t tracking=-1;
-        if (Button(frame.header,final.window,_button)!=_part || !Rectangle(frame.header,final.window,_part,rect) ||
+        const uintptr_t window=_action==PHFourAcceptDraft ? final.modal : final.window;
+        if (Button(frame.header,window,_button)!=_part || !Rectangle(frame.header,window,_part,rect) ||
             _x<rect[0]+8 || _x>rect[0]+rect[2]-8 || _y<rect[1]+8 || _y>rect[1]+rect[3]-8 ||
-            !Read(final.window,tracking) || (begin ? tracking>=0 : tracking!=_button)) return NO;
+            !Read(window,tracking) || (begin ? tracking>=0 : tracking!=_button)) return NO;
     }
     if (reason) *reason=@"4P 點擊前輸入管理器不再閒置或已改變";
     PHInputState input{}; uintptr_t current=0;
@@ -378,16 +389,17 @@ bool RawPoint(uintptr_t header,float x,float y,float *raw) {
     if (action==PHFourPick) {
         if (state->page!=PHFourDraft || index>=5 || !state->candidates[index].selectable) return NO;
         _candidate=unsigned(index); _x=state->candidates[index].x; _y=state->candidates[index].y;
-    } else if (action==PHFourRefresh || action==PHFourStart) {
+    } else if (action==PHFourRefresh || action==PHFourFinishDraft || action==PHFourStart) {
         _button=PHFourButtonID(action,*state);
         if (!_button) return NO;
-        _x=action==PHFourRefresh ? state->refreshX : state->startX;
-        _y=action==PHFourRefresh ? state->refreshY : state->startY;
+        _x=action==PHFourStart ? state->startX : state->refreshX;
+        _y=action==PHFourStart ? state->startY : state->refreshY;
     } else {
         _button=PHFourButtonID(action,*state);
+        const uintptr_t window=action==PHFourAcceptDraft ? state->modal : state->window;
         uint16_t size[2]{}; int16_t rect[4]{};
         if (!_button || !Code(state->frame.header,reason) || !Viewport(state->frame.header,size) ||
-            !(_part=Button(state->frame.header,state->window,_button)) || !Rectangle(state->frame.header,state->window,_part,rect) ||
+            !(_part=Button(state->frame.header,window,_button)) || !Rectangle(state->frame.header,window,_part,rect) ||
             rect[2]<24 || rect[3]<24 || rect[0]<0 || rect[1]<0 || rect[0]+rect[2]>size[0] || rect[1]+rect[3]>size[1]) return NO;
         _x=rect[0]+rect[2]*.5f; _y=rect[1]+rect[3]*.5f;
     }

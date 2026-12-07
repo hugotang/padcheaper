@@ -107,6 +107,21 @@ static void AttackPolicyTests() {
     a.score.result.hazardsSafe=b.score.result.hazardsSafe=true;
     a.score.result.attackBaseline=10000; b.score.result.attackBaseline=100;
     Check(Better(a,b,false,false,{},true),"complete equal-safety routes prefer member output");
+    {
+        PHOrbActivityObjective combo{}; combo.firstWaveOnly=combo.comboPriority=combo.comboBeforeAttack=true;
+        auto highCombo=b,highAttack=a; highCombo.score.result.firstWaveCombos=8; highAttack.score.result.firstWaveCombos=7;
+        Check(Better(highCombo,highAttack,false,false,combo,true) && !Better(highAttack,highCombo,false,false,combo,true),
+            "4P fallback prefers eight first-wave combos over seven even with stronger optional attack");
+        highAttack.score.result.firstWaveCombos=8;
+        Check(Better(highAttack,highCombo,false,false,combo,true),"equal first-wave Combo retains member-output tie breaking");
+        highCombo.score.result.goalsMet=false;
+        Check(Better(highAttack,highCombo,false,false,combo,true),"4P fallback cannot replace a required manual goal");
+        highCombo.score.result.goalsMet=true; highCombo.score.result.firstWaveCombos=9; highCombo.score.result.hazardsSafe=false;
+        Check(Better(highAttack,highCombo,false,false,combo,true),"more Combo cannot replace release safety");
+        const auto c=MakeContext(board,goals,false,false,false,combo,-1,0,{}, {},attack);
+        Check(c.attack.roster.known && Evaluate(BoardCells(board),c).result.attackBaselineKnown,
+            "4P Combo priority keeps the optional first-wave member baseline available");
+    }
     a.score.result.goalsMet=false;
     Check(Better(b,a,false,false,{},true),"output cannot replace a required leader or user goal");
     a.score.result.goalsMet=true; a.thornDamage=1;

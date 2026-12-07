@@ -4,6 +4,7 @@
 
 static unsigned failures;
 static void Check(bool ok,const char *why) { if (!ok) { ++failures; std::fprintf(stderr,"FAIL: %s\n",why); } }
+#include "orb_four_recovery_policy_tests.inc"
 @interface FourEngine : NSObject <PHFourEngine> {
 @public
     PHFourState live;
@@ -27,7 +28,9 @@ static void Check(bool ok,const char *why) { if (!ok) { ++failures; std::fprintf
 @public
     PHOrbSnapshot live;
     NSUInteger starts,stops,completed;
-    bool busy,fault,roster,failRead;
+    bool busy,fault,roster,failRead,startWait,preparing;
+    NSInteger preparation;
+    NSUInteger prepares;
     NSString *phase;
 }
 @end
@@ -36,7 +39,12 @@ static void Check(bool ok,const char *why) { if (!ok) { ++failures; std::fprintf
 - (BOOL)stageInputFault { return fault; }
 - (BOOL)readFourBattle:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason { *state=live; return !failRead; }
 - (BOOL)fourRosterMatches:(const PHFourState *)draft battle:(const PHOrbSnapshot *)state { return roster; }
-- (BOOL)startFourBoard:(const PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason { ++starts; busy=true; phase=@"solving"; return YES; }
+- (BOOL)startFourBoard:(const PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason { if (startWait) return NO; ++starts; busy=true; phase=@"solving"; return YES; }
+- (BOOL)fourStartCanWait { return startWait; }
+- (BOOL)fourPreparingBoard { return preparing; }
+- (NSInteger)prepareFourBoard:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
+    ++prepares; preparing=preparation==1; if (!preparation) *state=live; return preparation;
+}
 - (NSDictionary *)snapshot { return @{@"phase":phase ?: @"idle",@"completed":@(completed),@"message":@"fixture stop"}; }
 - (void)queueStop:(NSString *)reason { ++stops; busy=false; phase=@"stopped"; }
 @end
@@ -65,6 +73,7 @@ static PHOrbSnapshot Board() {
     s.multiplayer.localStatus=3; s.multiplayer.networkFlags=1; s.multiplayer.connectionState=2; s.multiplayer.remainingSeconds=90;
     s.input.valid=true;
     s.leadersValid=true;
+    s.automation.valid=s.automation.statusKnown=true;
     return s;
 }
 static void Tick(PHFourSession *s,FourEngine *e,double time) {
@@ -128,6 +137,45 @@ static void Picks(PHFourSession *s,FourEngine *e,bool retireOnLast=false) {
     }
 }
 int main() { @autoreleasepool {
+    FourRecoveryPolicyTests();
+    for (uint32_t modal:{39u,40u}) for (unsigned fault=0;fault<5;++fault) {
+        auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu(); b->roster=true;
+        auto s=[[PHFourSession alloc] initWithEngine:e battle:b]; Draft(s,e); Picks(s,e);
+        e->live.implFlags|=0x800; e->live.canRefresh=false; e->live.canFinishDraft=true;
+        Tick(s,e,11); Tick(s,e,11.01);
+        Check(e->sends==10 && e->action==PHFourFinishDraft,"full roster sends native OK exactly once");
+        if (fault==3) {
+            Tick(s,e,20); Check(!s.active && e->sends==10,"missing OK receipt stops without resending"); continue;
+        }
+        e->live.canFinishDraft=false; e->live.canAcceptDraft=true;
+        e->live.modal=50; e->live.modalOwned=true; e->live.modalKind=modal; e->live.hostFlags&=~1u;
+        if (fault==1) { e->live.modalKind=19; e->live.blocked=true; }
+        if (fault==2) ++e->live.selected[0];
+        if (fault==4) e->live.inputQuiet=false;
+        Tick(s,e,12);
+        if (fault) { Check(!s.active && e->sends==10,"foreign dialog, roster change or manual input revokes OK"); continue; }
+        Check(e->sends==11 && e->action==PHFourAcceptDraft && PHFourButtonID(e->action,e->live)==(modal==39 ? 9721 : 9722),
+            "owned confirmation uses the correct native button with host input flag cleared");
+        Tick(s,e,12.01); e->live.modal=e->live.modalKind=0; e->live.modalOwned=false;
+        e->live.canAcceptDraft=false; e->live.draftStep=1;
+        Tick(s,e,13); Check(s.active && e->sends==11,"confirmation waits through native step1 without another tap");
+        e->live.page=PHFourWaiting; e->live.draftPhase=8; Tick(s,e,13.1);
+        e->live.draftPhase=9; e->live.canStart=true; e->live.hostFlags|=1u; Tick(s,e,14);
+        Check(s.active && e->sends==12 && e->action==PHFourStart,"host starts only after confirmed draft completion");
+    }
+    for (unsigned wait=0;wait<3;++wait) {
+        auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu(); b->roster=true;
+        auto s=[[PHFourSession alloc] initWithEngine:e battle:b]; Draft(s,e); Picks(s,e,true);
+        e->live.page=PHFourBattle; b->live=Board();
+        if (wait==0) b->live.automation.valid=false;
+        if (wait==1) b->startWait=true;
+        if (wait==2) b->preparation=1;
+        Tick(s,e,54); Tick(s,e,55);
+        Check(s.active && !b->starts,"unstable team, paired window or pending conversion emits no puzzle");
+        b->live.automation.valid=true; b->startWait=false; b->preparation=0; Tick(s,e,56);
+        Check(s.active && b->starts==1,"stable preparation hands exactly one actual board to the puzzle driver");
+        Check(s.snapshot[@"battleObservation"]!=nil,"run retains its independent battle handoff observation");
+    }
     for (uint32_t menu:{261u,262u}) {
         auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu();
         auto s=[[PHFourSession alloc] initWithEngine:e battle:b]; Queue(s,e);
@@ -145,7 +193,7 @@ int main() { @autoreleasepool {
         Check(s.active && e->sends==4 && e->action==PHFourPick,"settled verified draft resumes selection exactly once");
         NSArray<NSDictionary *> *history=s.snapshot[@"nativeHistory"];
         NSDictionary *first=history.lastObject[@"page"];
-        Check([s.snapshot[@"schema"] intValue]==5 && first[@"draftPhase"]!=nil && first[@"globalOverlay"]!=nil,
+        Check([s.snapshot[@"schema"] intValue]==6 && first[@"draftPhase"]!=nil && first[@"globalOverlay"]!=nil,
             "bounded transition history includes modal and phase diagnostics");
     }
     {
@@ -446,6 +494,18 @@ int main() { @autoreleasepool {
         a.preference={}; a.preference.colors=31; a.preference.colorCount=5;
         c.skill.known=true; c.skill.boardColors=7;
         Check(PHFourMemberFit(a,c,31).skill<0,"three-color board change conflicts with five-color leader");
+        c.skill.known=false; c.skill.partial=true;
+        Check(PHFourMemberFit(a,c,31).skill<0,"partially decoded conversion retains its known destructive cost");
+        c.skill.boardColors=63;
+        const double partial=PHFourMemberFit(a,c,31).skill; c.skill.known=true;
+        Check(partial>0 && partial<PHFourMemberFit(a,c,31).skill,"partial positive skill metadata receives less confidence");
+        c.skill={}; c.awakenings[0]=107;
+        const double comboFit=PHFourMemberFit(a,c,31).awakenings; c.awakenings[0]=48;
+        Check(comboFit>PHFourMemberFit(a,c,31).awakenings,
+            "rainbow leader credits compatible Combo awakenings ahead of costly optional square geometry");
+        a={}; a.preference.colors=31; a.preference.colorCount=4; a.leaderCard.known=true; a.leaderCard.colors=15;
+        a.candidates[0].id=1; a.candidates[0].known=a.candidates[0].selectable=true; a.candidates[0].colors=16;
+        Check(PHFourChoose(a)==0,"first offer retains a fifth attacking colour even after the four-colour minimum is covered");
     }
     for (bool host:{false,true}) {
         auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu(); b->roster=true;

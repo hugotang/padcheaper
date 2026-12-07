@@ -154,6 +154,32 @@ static void ReadySeed(uint32_t page=261,uint32_t layout=2,uint32_t display=0) {
     Put<uint64_t>(data+80760,mach_absolute_time());
 }
 int main() { @autoreleasepool {
+    for (uint32_t page:{261u,262u}) for (uint32_t modal:{39u,40u}) {
+        DraftSeed(page); const uintptr_t data=Menu+60000,shared=Header+0x1b38890;
+        Put<uint32_t>(Header+PHStageLayoutRVA,2); Put<uint16_t>(Header+PHStageViewportRVA+2,1200);
+        Put<uint32_t>(Menu+46036,0x800);
+        for (unsigned i=0;i<4;++i) Put<uint32_t>(shared+85064+16+4*i,9000101+i);
+        auto engine=PHCreateFourEngine(); PHFourState s{};
+        Check([engine read:&s frame:Frame() reason:nil] && s.canFinishDraft && !s.canRefresh &&
+            [engine perform:PHFourFinishDraft candidate:0 expected:&s reason:nil] && [engine finishInput:nil],
+            "native full roster exposes OK on the custom 9720 hitbox");
+        Put<int32_t>(Objects+256,9720);
+        Check([engine continueInput:Frame() reason:nil] && [engine finishInput:nil],"OK releases through the native tracked button");
+        Put<int32_t>(Objects+256,-1);
+        Put<uint32_t>(data+81428,modal); Put<uintptr_t>(data+81432,Objects+4096);
+        Put<uint16_t>(data+81456,page==261 ? 2 : 0);
+        WindowSeed(Objects+4096,Header+0x13ba748,modal==39 ? 9721 : 9722,Objects+5000);
+        Check([engine read:&s frame:Frame() reason:nil] && !s.blocked && s.canAcceptDraft &&
+            !s.canFinishDraft && !s.canRefresh && [engine perform:PHFourAcceptDraft candidate:0 expected:&s reason:nil] &&
+            [engine finishInput:nil],"owned native dialog remains usable after main host input flag is cleared");
+        Put<int32_t>(Objects+4096,modal==39 ? 9721 : 9722);
+        Check([engine continueInput:Frame() reason:nil] && [engine finishInput:nil],"confirmation releases using its own window tracking");
+        Put<uintptr_t>(Objects+4096+192,Menu+8);
+        const unsigned before=writes;
+        Check([engine read:&s frame:Frame() reason:nil] && s.blocked && !s.canAcceptDraft &&
+            ![engine perform:PHFourAcceptDraft candidate:0 expected:&s reason:nil] && writes==before,
+            "foreign confirmation owner cannot receive a draft tap");
+    }
     for (uint16_t category:{0u,5u,11u}) {
         Seed(); Put<uint16_t>(Menu+7756,category); auto engine=PHCreateFourEngine(); PHFourState s{};
         Check([engine read:&s frame:Frame() reason:nil] && s.page==PHFourLobby && s.interactive &&
@@ -497,6 +523,18 @@ int main() { @autoreleasepool {
         Check(SkillPreference(save,4,k,budget) && k.signature!=signature,"skill parameter changes alter the selection lease signature");
         r={}; r.type=116; r.p[0]=4; Put(table+208,r); k={}; budget=32;
         Check(!SkillPreference(save,4,k,budget),"recursive skill tree terminates without a native invocation");
+        r={}; r.type=117; r.p[3]=100; Put(table+260,r); k={}; budget=32;
+        Check(SkillPreference(save,5,k,budget),"HP heal side effect remains understood when valuing a conversion composite");
+        r={}; r.type=141; r.p[0]=3; r.p[1]=31; r.p[2]=32; Put(table+260,r); k={}; budget=32;
+        Check(SkillPreference(save,5,k,budget) && k.generatedColors==31,
+            "generation metadata preserves the native excluded-colour mask");
+        for (unsigned type:{127u,128u}) {
+            r={}; r.type=type;
+            for (unsigned pair=0;pair<4;++pair) { r.p[pair*2]=1u<<pair; r.p[pair*2+1]=1u<<(pair+1); }
+            Put(table+260,r); k={}; budget=32;
+            Check(SkillPreference(save,5,k,budget) && k.generatedColors==30,
+                "all four native row or column pairs contribute to candidate skill metadata");
+        }
     }
     std::printf("four native failures: %u\n",failures); return failures ? 1 : 0;
 } }

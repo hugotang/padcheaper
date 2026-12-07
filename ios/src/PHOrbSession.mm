@@ -1,5 +1,6 @@
 #import "PHOrbSession.h"
 #include "PHFourPolicy.h"
+#include "PHOrbFourRecovery.h"
 #import "PHOrbPlanning.h"
 #import "PHOrbRules.h"
 #import "PHOrbProfiles.h"
@@ -574,6 +575,11 @@ struct EightPreparationState {
     bool _hasLive, _hasStable, _readQueued, _staged, _releaseStaged, _releaseComplete;
     bool _inputFault, _awaitingStart, _startSent, _monitoring, _readinessMonitoring, _oneShot, _oneShotBound, _smartOnceActive, _fourPuzzle;
     PHOrbSnapshot _oneShotOrigin;
+    bool _fourStartWait,_fourRecoveryPending,_fourRecoveryAcknowledged,_fourPreparationDone;
+    PHOrbSnapshot _fourRecoveryBefore,_fourPrepared;
+    unsigned _fourRecoverySlot;
+    double _fourRecoveryAt,_fourSolveDeadline;
+    NSDictionary *_fourRecoveryTrace;
     PHOrbAutoRunState _auto;
     PHOrbSnapshot _skillBefore;
     PHOrbSnapshot _unmatchableSkillRefusal;
@@ -695,6 +701,7 @@ struct EightPreparationState {
 #include "PHOrbAssistSession.inc"
 #include "PHOrbEnemyComboSession.inc"
 #include "PHOrbEightSession.inc"
+#include "PHOrbFourSession.inc"
 #include "PHOrbAutoLifecycle.inc"
 #include "PHOrbAutomationSession.inc"
 - (BOOL)configureQuality:(NSString *)quality {
@@ -708,7 +715,7 @@ struct EightPreparationState {
 }
 - (BOOL)configureSettings:(NSDictionary *)settings {
     NSDictionary *canonical = PHOrbCanonicalSettings(settings);
-    if (!canonical || _auto.active() || _oneShot || [self executing] || _inputFault) return NO;
+    if (!canonical || _auto.active() || _oneShot || _fourRecoveryPending || [self executing] || _inputFault) return NO;
     if ([_quality isEqual:canonical[@"quality"]] && [_goalMode isEqual:canonical[@"mode"]] &&
         [_manualGoals isEqual:canonical[@"goals"]] && [_skillRules isEqual:canonical[@"rules"]] &&
         [_recovery isEqual:canonical[@"recovery"]] && _thornComboPriority == [canonical[@"thornComboPriority"] boolValue] &&
@@ -763,7 +770,7 @@ struct EightPreparationState {
             (rule[@"status"] && ![rule[@"status"] isEqual:@"none"]);
 }
 - (BOOL)configureProfiles:(NSDictionary *)library {
-    if (!PHOrbProfilesValid(library) || _auto.active() || _oneShot || [self executing] || _inputFault) return NO;
+    if (!PHOrbProfilesValid(library) || _auto.active() || _oneShot || _fourRecoveryPending || [self executing] || _inputFault) return NO;
     if ([_profileLibrary isEqual:library]) return YES;
     NSData *data = [NSJSONSerialization dataWithJSONObject:library options:0 error:NULL];
     NSDictionary *saved = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL] : nil;
@@ -783,14 +790,14 @@ struct EightPreparationState {
     _readinessMonitoring = true;
 }
 - (void)queueRead {
-    if (_auto.active() || _oneShot || [self executing] || _inputFault || _openingInFlight) return;
+    if (_auto.active() || _oneShot || _fourRecoveryPending || [self executing] || _inputFault || _openingInFlight) return;
     [self cancelWorker];
     [_engine armMultiplayerOnce:NO];
     _monitoring = _readQueued = true; _hasStable = false; _requestedAt = _now;
     [self clearRoute]; _goalPlan = @{}; _phase = PHOrbSessionPhase::Reading; _message = @"等待盤面穩定…";
 }
 - (void)queueOnce {
-    if (_auto.active() || _oneShot || [self executing] || _inputFault || _openingInFlight || !_frame.ready || !_frame.enabled) return;
+    if (_auto.active() || _oneShot || _fourRecoveryPending || [self executing] || _inputFault || _openingInFlight || !_frame.ready || !_frame.enabled) return;
     _monitoring = true;
     // Bind at the tap, using a fresh read even when the UI status is old.
     // An ineligible multiplayer tap must never wait for another player's turn.
@@ -836,6 +843,7 @@ struct EightPreparationState {
     }
     [self queueRead];
     _oneShot = _oneShotBound = true; _oneShotOrigin = current; _fixedOnceActive = follows; _smartOnceActive = smart; _fourPuzzle=false;
+    _fourSolveDeadline=0;
     [_engine armMultiplayerOnce:multiplayer];
     _message = multiplayer ? [NSString stringWithFormat:@"%@：只執行本機這一盤，求路完成後轉一次", MultiplayerModeName(current.multiplayer.kind)] :
         follows ? [NSString stringWithFormat:@"跟隨模板：B%lu · %@，只轉這一盤",(unsigned long)_fixedWave+1,_fixedStage[@"id"]] :
@@ -917,6 +925,7 @@ struct EightPreparationState {
     [self beginSolveWithTeamFallback:nil];
 }
 - (BOOL)tryNextTeamTurnPlan:(NSString *)status goals:(NSArray *)goals {
+    if ([self tryNextFourPlan:status goals:goals]) return YES;
     NSString *tier = _goalPlan[@"teamTurnTier"];
     const auto &leader = _preview.assistRecovery;
     if ((!_auto.active() && !_smartOnceActive) || _auto.eight() || _fixedOnceActive || _requiredWaitRules ||
@@ -1001,7 +1010,14 @@ struct EightPreparationState {
         @"allowPoisonWithHeartFour":@(options.allowPoisonWithHeartFour), @"diagonal":@(options.diagonal),
         @"ignoreComboAbsorb":@(_ignoreComboAbsorb)};
     _skillWindowWaitAt = 0;
-    _goalPlan = _fourPuzzle ? @{@"available":@YES,@"goals":@[],@"message":@"4P 本機固定隊長",@"warning":@"",@"leaders":@[]} :
+    const bool smartFour=_smartOnceActive && _preview.multiplayer.kind==PHOrbMultiplayerFour;
+    if (smartFour && [self fourFallbackEnabled] && !_fourSolveDeadline) {
+        const double room=_preview.multiplayer.remainingSeconds-ArmDelay-TimeMargin-StepDuration(_preview);
+        const double seconds=std::max(0.0,std::min({1.0,double(options.milliseconds)/1000,room}));
+        _fourSolveDeadline=NSProcessInfo.processInfo.systemUptime+seconds;
+    }
+    _goalPlan = (smartFour && (_fourPuzzle || ![_goalMode isEqual:@"manual"])) ?
+        @{@"available":@YES,@"goals":@[],@"message":@"4P 本機固定隊長",@"warning":@"",@"leaders":@[]} :
         [_goalMode isEqual:@"leaders"] ? PHOrbPlanForLeaders(&_preview) :
         @{@"available":@YES, @"goals":[_goalMode isEqual:@"manual"] ? _manualGoals : @[],
           @"message":PHOrbGoalsDescription([_goalMode isEqual:@"manual"] ? _manualGoals : @[]), @"warning":@"", @"leaders":@[]};
@@ -1041,6 +1057,21 @@ struct EightPreparationState {
         _goalPlan = [self planEightBoard:&_preview options:&options];
     }
     if (healingForBoard && !fixedBoard) {
+        if (smartFour && !failedAttack && [self fourFallbackEnabled]) {
+            const auto &e=_preview.assistRecovery;
+            const auto issue=PHOrbInspectInventory(_preview.board,e.leaderGoals).kind;
+            const bool shortage=issue==PHOrbInventoryKind::ShapeOrbs || issue==PHOrbInventoryKind::GoalCapacity ||
+                issue==PHOrbInventoryKind::MatchRule || issue==PHOrbInventoryKind::ShapeMatchRule;
+            // Native total-Combo bonuses/debits are applied by the separate
+            // planner below; raw counts alone cannot refute those bonuses.
+            if (e.leaderGoalsKnown && (e.leaderAttackUnavailable || e.leaderShieldUnavailable || shortage)) {
+                const bool attack=e.leaderAttackGoalsKnown && !e.leaderAttackUnavailable &&
+                    PHOrbInspectInventory(_preview.board,e.leaderAttackGoals).kind==PHOrbInventoryKind::None;
+                failedAttack=@{@"tier":attack ? @"four-attack" : @"four-combo",@"status":
+                    (e.leaderAttackUnavailable || e.leaderShieldUnavailable) ? @"activation-unavailable" : @"inventory-shortage",
+                    @"goals":PHOrbGoalsJSON(&e.leaderGoals),@"signature":@(e.leaderSignature)};
+            }
+        }
         if (_requiredWaitRules && ![self validateRequiredCooldown:&_preview]) return;
         if (failedAttack) {
             if (!_preview.assistRecovery.valid || !_preview.assistRecovery.leaderSignature ||
@@ -1121,6 +1152,8 @@ struct EightPreparationState {
         NSMutableDictionary *plan = [_goalPlan mutableCopy]; plan[@"enemyComboFirstWave"] = @YES;
         _goalPlan = [plan copy];
     }
+    if ([_goalPlan[@"teamTurnTier"] isEqual:@"four-combo"])
+        options.activity.firstWaveOnly=options.activity.comboPriority=options.activity.comboBeforeAttack=true;
     if (!_auto.eight()) _preview.enemyCombo = {}; // Only this planning pass may provide fresh Combo evidence.
     const bool leaderMinimum = [_goalPlan[@"teamTurnTier"] isEqual:@"shield"] || [_goalPlan[@"teamTurnTier"] isEqual:@"leader-attack"] ||
         [_goalPlan[@"teamTurnTier"] isEqual:@"unshielded-attack"];
@@ -1223,6 +1256,7 @@ struct EightPreparationState {
     if ((![_goalPlan[@"available"] boolValue] && !assistFishingOnly) ||
         !PHOrbReadGoals(assistFishingOnly ? _goalPlan[@"assistRecoveryBaseGoals"] : _goalPlan[@"goals"], &options.goals)) {
         NSString *assist = _goalPlan[@"assistRecoveryBlocker"], *combo = _goalPlan[@"totalComboBlocker"], *enemy = _goalPlan[@"enemyCounterBlocker"];
+        if ([combo isEqual:@"total-combo-limit"] && [self tryNextFourPlan:combo goals:_goalPlan[@"goals"]]) return;
         const BOOL shapeBlocked = [_goalPlan[@"teamTurnGoalLimit"] boolValue] || [_goalPlan[@"recoveryActive"] boolValue] ||
             [assist isEqual:@"leader-shield-unavailable"] ||
             [assist isEqual:@"insufficient-inventory"] || [assist isEqual:@"goal-limit"] ||
@@ -1326,6 +1360,15 @@ struct EightPreparationState {
             _eightPrep.searchMS = std::min(150u,options.milliseconds / 3);
             options.milliseconds -= _eightPrep.searchMS;
         }
+    }
+    if (smartFour && [self fourFallbackEnabled]) {
+        const double now=NSProcessInfo.processInfo.systemUptime;
+        const double left=_fourSolveDeadline-now;
+        if (left<.03) { [self queueStop:@"4P 本盤求路時間已用完，未追加重試"]; return; }
+        unsigned budgetMS=std::min(options.milliseconds,unsigned(left*1000));
+        // Reserve part of this SAME deadline for the weaker achievable tier.
+        if (![_goalPlan[@"teamTurnTier"] isEqual:@"four-combo"]) budgetMS=std::max(1u,budgetMS/2);
+        options.milliseconds=budgetMS;
     }
     _solveOptions = options;
     const PHOrbBoard board = _preview.board;
@@ -2353,6 +2396,7 @@ struct EightPreparationState {
 }
 - (void)afterFrame:(PHBattleFrame)frame time:(NSTimeInterval)time {
     _frame = frame; _now = time;
+    if (_fourRecoveryPending) return; // PHFourSession owns skill receipts and settling.
     if (_dungeonBound && frame.player &&
         (frame.player != _dungeonIdentity.player || frame.epoch != _dungeonIdentity.epoch)) {
         _dungeonBound = false; _dungeonFloors = nil; _dungeonPages = nil; _dungeonSamples = nil;

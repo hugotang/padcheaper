@@ -12,7 +12,7 @@ typedef struct {
     uint64_t signature;
     uint8_t boardColors, generatedColors, consumedColors, combos, attackColors;
     uint16_t timeTenths, cooldown, attackPercent;
-    bool known;
+    bool known, partial;
 } PHFourSkill;
 typedef struct {
     uint32_t id;
@@ -38,6 +38,7 @@ typedef struct {
     int8_t readIndex;
     bool valid, stable, interactive, inputQuiet, blocked, timerActive, draftSourceKnown;
     bool eventSourceKnown, hostKnown, modalOwned, canRefresh, canStart, readyToStart;
+    bool canFinishDraft, canAcceptDraft;
     uint8_t scene, requestedScene, seat, roundIndex;
     uint8_t nativeInputBlocked;
     uint16_t phase, category, dungeon, floor, draftPhase, draftStep, hostFlags, serial;
@@ -55,7 +56,8 @@ typedef struct {
     PHFourCandidate leaderCard;
     PHFourPreference preference;
 } PHFourState;
-typedef NS_ENUM(uint8_t, PHFourAction) { PHFourOpen, PHFourFind, PHFourConfirm, PHFourPick, PHFourRefresh, PHFourStart };
+typedef NS_ENUM(uint8_t, PHFourAction) { PHFourOpen, PHFourFind, PHFourConfirm, PHFourPick, PHFourRefresh, PHFourStart,
+    PHFourFinishDraft, PHFourAcceptDraft };
 
 @protocol PHFourEngine <NSObject>
 - (BOOL)read:(PHFourState *)state frame:(PHBattleFrame)frame reason:(NSString **)reason;
@@ -75,6 +77,14 @@ typedef NS_ENUM(uint8_t, PHFourAction) { PHFourOpen, PHFourFind, PHFourConfirm, 
 - (BOOL)startFourBoard:(const PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason;
 - (NSDictionary *)snapshot;
 - (void)queueStop:(NSString *)reason;
+@optional
+// A failed start may wait only if it emitted no action and the same local
+// match merely lost its ready window during the paired read.
+- (BOOL)fourStartCanWait;
+// Called before submitting a puzzle. 0: ready, 1: observing one owned skill,
+// -1: stop. This method may only be reached by the explicit one-match flow.
+- (NSInteger)prepareFourBoard:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason;
+- (BOOL)fourPreparingBoard;
 @end
 
 // An explicit foreground intent, kept only in memory. Never persisted/rearmed.
