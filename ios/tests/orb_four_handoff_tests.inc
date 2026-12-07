@@ -143,13 +143,20 @@ static void FourHandoffSessionTests() {
             e->live.phase=33; e->live.ordinary=e->live.settled=false; e->live.automation={};
             e->live.multiplayer.clockFlags=21; e->live.multiplayer.remainingSeconds=47.84;
             FourHandoffTick(owner,puzzle,e);
+            const auto paused=e->live;
             Check(owner.active && [owner.snapshot[@"revivalWaiting"] boolValue] && ![puzzle stageBusy],
                 "real owner suspends an unstarted puzzle or an acknowledged release before native revival");
             if (fault==4) [owner stop:@"manual stop during revival"];
             e->live.phase=27; e->live.fourRevivalSerial=5; FourHandoffTick(owner,puzzle,e);
+            // The recorded 47.84 -> 17.5 clock includes .34 seconds beyond
+            // the native thirty-second penalty: two .02 ticks plus .30 here.
+            now+=.30;
             e->live=ready; e->live.phase=0; e->live.multiplayer.clockStart+=100;
             e->live.multiplayer.clockFlags=5; e->live.multiplayer.remainingSeconds=fault==5 ? 47.5 : 17.5;
-            e->live.fourRevivalSerial=5; FourHandoffTick(owner,puzzle,e);
+            e->live.fourRevivalSerial=5;
+            if (fault==3) Check(!PHFourRevivalClock(paused,e->live,.04) && PHFourRevivalClock(paused,e->live,.34),
+                "recorded revival clock rejects an impossible elapsed interval and accepts consistent time");
+            FourHandoffTick(owner,puzzle,e);
             e->live.phase=2;
             if (fault==7) ++e->live.automation.members[1].nativeCatalogIDs[0];
             FourHandoffTick(owner,puzzle,e); FourHandoffTick(owner,puzzle,e);
@@ -157,7 +164,10 @@ static void FourHandoffSessionTests() {
                 const unsigned expected=fault==6 ? 2 : 1;
                 for (unsigned i=0;i<2000 && owner.active && [owner.snapshot[@"boards"] unsignedIntegerValue]<expected;++i)
                     FourHandoffTick(owner,puzzle,e);
-                Check(owner.active && e->releases==expected && [owner.snapshot[@"boards"] unsignedIntegerValue]==expected,
+                const bool resumed=owner.active && e->releases==expected && [owner.snapshot[@"boards"] unsignedIntegerValue]==expected;
+                if (!resumed) std::fprintf(stderr,"Revival handoff fault=%u releases=%lu owner=%s puzzle=%s\n",
+                    fault,(unsigned long)e->releases,owner.snapshot.description.UTF8String,puzzle.snapshot.description.UTF8String);
+                Check(resumed,
                     "verified revival discards old route and drives one new real puzzle under the same outer intent");
                 e->live.phase=28; FourHandoffTick(owner,puzzle,e);
                 Check(!owner.active && [owner.snapshot[@"phase"] isEqual:@"complete"],"revived real bridge still terminates at results");
