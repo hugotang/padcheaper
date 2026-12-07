@@ -1,6 +1,8 @@
 # 編譯及載入 PADCheaper
 
-目前交付 **0.5.89-orbs**：4P 首盤動畫等待、重新讀盤交接、隊長相容選員與 schema7 診斷。Windows 與完整 macOS 非 UI／4P／solver／sanitizer／iPhoneOS／簽章、瀏覽器及四輪 UI 均通過；真機首盤自動出手、同步與完整一場仍待驗。[CI #267](https://github.com/hugotang/padcheaper/actions/runs/47790729643) · [版本說明](docs/release-0.5.89.md) · [驗證收據](research/verification-0.5.89.json)
+目前來源 **0.5.90-orbs** 已授權編譯測試：4P Combo 技能補救、原生復活接續與 schema8 診斷；完整非 UI 與 UI 驗證進行中。[版本說明](docs/release-0.5.90.md)
+
+前次交付 **0.5.89-orbs**：4P 首盤動畫等待、重新讀盤交接、隊長相容選員與 schema7 診斷。Windows 與完整 macOS 非 UI／4P／solver／sanitizer／iPhoneOS／簽章、瀏覽器及四輪 UI 均通過；真機首盤自動出手、同步與完整一場仍待驗。[CI #267](https://github.com/hugotang/padcheaper/actions/runs/47790729643) · [版本說明](docs/release-0.5.89.md) · [驗證收據](research/verification-0.5.89.json)
 
 前次交付 **0.5.88-orbs**：4P 選員 OK／確認、轉色補救與攻擊／高 Combo 備案。Windows 與完整 macOS 非 UI／4P／solver／sanitizer／iPhoneOS／簽章、瀏覽器及四輪 UI 均通過；真機轉色回報、同步與完整一場仍待驗。[CI #265](https://github.com/hugotang/padcheaper/actions/runs/47770168903) · [版本說明](docs/release-0.5.88.md) · [驗證收據](research/verification-0.5.88.json)
 

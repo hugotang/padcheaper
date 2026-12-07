@@ -27,47 +27,144 @@ static void FourHandoffTick(PHFourSession *owner,PHOrbSession *puzzle,SmartOnceT
     [puzzle afterFrame:Frame() time:now];
     [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.001]];
 }
+static void FourHandoffDraft(PHFourSession *owner,PHOrbSession *puzzle,FourHandoffMenuEngine *menu,SmartOnceTestEngine *e) {
+    const auto board=e->live; auto &s=menu->live;
+    s.valid=s.stable=s.interactive=s.inputQuiet=true; s.page=PHFourOverview;
+    s.menu=s.requestedMenu=267; s.variant=23; s.phase=18; s.category=11;
+    s.globalOverlay=s.request=-1; s.dungeon=board.identity.dungeon; s.floor=1; s.input=board.inputManager;
+    now=NSProcessInfo.processInfo.systemUptime; [owner start:Frame() time:now];
+    FourHandoffTick(owner,puzzle,e); FourHandoffTick(owner,puzzle,e);
+    s.page=PHFourQueueConfirm; FourHandoffTick(owner,puzzle,e); FourHandoffTick(owner,puzzle,e);
+    s.page=PHFourMatching; s.phase=59; s.interactive=false; FourHandoffTick(owner,puzzle,e);
+    s.page=PHFourDraft; s.menu=s.requestedMenu=262; s.phase=18;
+    s.hostFlags=1; s.hostKnown=s.eventSourceKnown=s.draftSourceKnown=true;
+    s.floor=board.identity.floor; s.matchDungeon=s.dungeon; s.matchSeed=123; s.floorList=80;
+    s.seat=board.multiplayer.localSeat; s.data=90; s.leader=board.leaderContext.catalogIDs[0];
+    s.leaderCard.id=s.leader; s.leaderCard.known=true; s.leaderCard.colors=1;
+    s.preference.known=true; s.preference.combo=6; s.draftPhase=7; s.interactive=true;
+    s.timerActive=true; s.durationLowerBound=20; s.clock=100; s.canRefresh=true;
+    for (unsigned i=0;i<5;++i) { auto &c=s.candidates[i]; c.id=10000100+i; c.known=c.selectable=true; c.colors=1; c.awakenings[0]=43; }
+    FourHandoffTick(owner,puzzle,e);
+    for (unsigned action=0;action<6 && owner.active;++action) {
+        FourHandoffTick(owner,puzzle,e); FourHandoffTick(owner,puzzle,e);
+        if (menu->action==PHFourRefresh) {
+            ++s.offerIndex; ++s.clock; s.canRefresh=s.offerIndex<2;
+            for (auto &c:s.candidates) { c.id+=10; c.selectable=true; }
+        } else if (menu->action==PHFourPick) {
+            const unsigned slot=PHFourSelected(s);
+            if (slot>=4) break;
+            s.selected[slot]=s.candidates[menu->pick].id; s.held[slot]=s.candidates[menu->pick];
+            s.candidates[menu->pick].selectable=false;
+        } else { Check(false,"handoff setup requires an actual pick or refresh action"); break; }
+        FourHandoffTick(owner,puzzle,e);
+    }
+    Check(owner.active && PHFourSelected(s)==4,"real bridge finishes four acknowledged member picks across offers");
+    for (unsigned i=0;i<4;++i) e->live.automation.members[i+1].nativeCatalogIDs[0]=s.selected[i];
+}
+static void FourRecoveryHandoffTests() {
+    for (unsigned fault=0;fault<7;++fault) {
+        auto e=[FourConversionEngine new]; FourShortageBoard(e,2); auto &b=e->live;
+        b.assistRecovery.leaderGoals={}; b.assistRecovery.leaderAttackGoals={};
+        b.assistRecovery.leaderMinimumTotalCombo=b.assistRecovery.leaderAttackMinimumCombo=8;
+        std::fill_n(b.board.types,30,uint8_t(1)); // Sufficient inventory; impossible first-wave geometry.
+        b.enemyCombo={}; b.enemyCombo.valid=b.enemyCombo.bonus.valid=true;
+        auto puzzle=[[PHOrbSession alloc] initWithEngine:e]; [puzzle configureSettings:CommonTurnSettings()];
+        if (fault==4) {
+            NSMutableDictionary *profiles=[PHOrbDefaultProfiles() mutableCopy]; profiles[@"fourComboFallback"]=@NO;
+            Check([puzzle configureProfiles:profiles],"strict Combo bridge disables only the weaker fallback");
+        }
+        auto menu=[FourHandoffMenuEngine new];
+        auto owner=[[PHFourSession alloc] initWithEngine:menu battle:puzzle];
+        FourHandoffDraft(owner,puzzle,menu,e);
+        b.fourSkills.valid=true; auto &m=b.fourSkills.members[1];
+        m.known=true; m.sourceSlot=1; m.catalogID=b.automation.members[1].nativeCatalogIDs[0];
+        m.activeSkill=m.rootSkill=43561; m.signature=1; m.cooldown=6; m.effectCount=2;
+        m.effects[0]={71,{1,5,-1}}; m.effects[1]={160,{1,3}};
+        b.automation.members[1].charge=(fault==1 || fault==4) ? 5 : 6; b.automation.members[1].assistCatalogID=0;
+        e->conversionResult=fault==2 ? PHOrbSkillUnavailable : PHOrbSkillStarted;
+        menu->live.page=PHFourBattle; FourHandoffTick(owner,puzzle,e);
+        for (unsigned i=0;i<2000 && owner.active && ![puzzle fourBoardRecoveryRequested] && !e->stages;++i)
+            FourHandoffTick(owner,puzzle,e);
+        Check(owner.active && [puzzle fourBoardRecoveryRequested] && !e->stages && !e->conversionCalls,
+            "real outer owner first permits the full search and receives a pre-input recovery request");
+        if (fault==3) [owner stop:@"manual stop before deferred skill"];
+        if (fault==5) ++b.multiplayer.clockStart;
+        if (fault==6) {
+            now+=46; [owner beforeFrame:Frame() time:now];
+        } else FourHandoffTick(owner,puzzle,e);
+        if (fault==3 || fault>=5) {
+            Check(!owner.active && ![puzzle fourBoardRecoveryRequested] && !e->conversionCalls && !e->stages,
+                "Stop, replaced match and original wait expiry revoke deferred recovery in both owners");
+            continue;
+        }
+        if (!fault) {
+            Check([puzzle fourPreparingBoard] && e->conversionCalls==1 && !e->stages,
+                "outer owner dispatches the selected compound once and waits for its native receipt");
+            b.phase=2; b.automation.busy=false; b.automation.members[1].state=0; ++b.automation.skillUses;
+            b.fourReceipt={}; b.fourReceipt.valid=true; b.fourReceipt.slot=1;
+            b.fourReceipt.skill=43561; b.fourReceipt.catalogID=m.catalogID;
+            b.enemyCombo.adjustmentTurns=0x401; b.enemyCombo.adjustment=3;
+            for (unsigned i=0;i<30;++i) b.board.types[i]=((i/6+i%6/3)%2) ? 1 : 5;
+        }
+        for (unsigned i=0;i<2000 && owner.active && ![owner.snapshot[@"boards"] unsignedIntegerValue];++i)
+            FourHandoffTick(owner,puzzle,e);
+        if (fault==4) Check(!owner.active && !e->conversionCalls && !e->releases,
+            "strict full conditions remain required when no ready compound exists");
+        else {
+            Check(owner.active && e->releases==1 && [owner.snapshot[@"boards"] unsignedIntegerValue]==1 &&
+                e->conversionCalls==(fault==1 ? 0u : 1u) && ![puzzle fourBoardRecoveryRequested] &&
+                [puzzle.snapshot[@"goalPlan"][@"teamTurnTier"] isEqual:!fault ? @"four-player" : @"four-combo"],
+                "real owner completes one new skill-assisted or deferred fallback route without reopening recovery");
+            b.phase=28; FourHandoffTick(owner,puzzle,e);
+            Check(!owner.active && [owner.snapshot[@"phase"] isEqual:@"complete"],"recovered route still stops at native results");
+        }
+        [owner stop:@"recovery bridge fixture complete"];
+    }
+}
 static void FourHandoffSessionTests() {
-    for (unsigned fault=0;fault<3;++fault) {
+    FourRecoveryHandoffTests();
+    for (unsigned fault=0;fault<8;++fault) {
         auto e=[SmartOnceTestEngine new]; SmartMultiplayerBoard(e,4);
+        e->live.fourRevivalKnown=true; e->live.fourRevivalSerial=4;
         const auto board=e->live;
         auto puzzle=[[PHOrbSession alloc] initWithEngine:e]; [puzzle configureSettings:CommonTurnSettings()];
         auto menu=[FourHandoffMenuEngine new]; auto &s=menu->live;
-        s.valid=s.stable=s.interactive=s.inputQuiet=true; s.page=PHFourOverview;
-        s.menu=s.requestedMenu=267; s.variant=23; s.phase=18; s.category=11;
-        s.globalOverlay=s.request=-1; s.dungeon=board.identity.dungeon; s.floor=1; s.input=board.inputManager;
         auto owner=[[PHFourSession alloc] initWithEngine:menu battle:puzzle];
-        now=NSProcessInfo.processInfo.systemUptime; [owner start:Frame() time:now];
-        FourHandoffTick(owner,puzzle,e); FourHandoffTick(owner,puzzle,e);
-        s.page=PHFourQueueConfirm; FourHandoffTick(owner,puzzle,e); FourHandoffTick(owner,puzzle,e);
-        s.page=PHFourMatching; s.phase=59; s.interactive=false; FourHandoffTick(owner,puzzle,e);
-        s.page=PHFourDraft; s.menu=s.requestedMenu=262; s.phase=18;
-        s.hostFlags=1; s.hostKnown=s.eventSourceKnown=s.draftSourceKnown=true;
-        s.floor=board.identity.floor; s.matchDungeon=s.dungeon; s.matchSeed=123; s.floorList=80;
-        s.seat=board.multiplayer.localSeat; s.data=90; s.leader=board.leaderContext.catalogIDs[0];
-        s.leaderCard.id=s.leader; s.leaderCard.known=true; s.leaderCard.colors=1;
-        s.preference.known=true; s.preference.combo=6; s.draftPhase=7; s.interactive=true;
-        s.timerActive=true; s.durationLowerBound=20; s.clock=100; s.canRefresh=true;
-        for (unsigned i=0;i<5;++i) { auto &c=s.candidates[i]; c.id=10000100+i; c.known=c.selectable=true; c.colors=1; c.awakenings[0]=43; }
-        FourHandoffTick(owner,puzzle,e);
-        for (unsigned action=0;action<6 && owner.active;++action) {
-            FourHandoffTick(owner,puzzle,e); FourHandoffTick(owner,puzzle,e);
-            if (menu->action==PHFourRefresh) {
-                ++s.offerIndex; ++s.clock; s.canRefresh=s.offerIndex<2;
-                for (auto &c:s.candidates) { c.id+=10; c.selectable=true; }
-            } else if (menu->action==PHFourPick) {
-                const unsigned slot=PHFourSelected(s);
-                if (slot>=4) break;
-                s.selected[slot]=s.candidates[menu->pick].id; s.held[slot]=s.candidates[menu->pick];
-                s.candidates[menu->pick].selectable=false;
-            } else { Check(false,"handoff setup requires an actual pick or refresh action"); break; }
-            FourHandoffTick(owner,puzzle,e);
-        }
-        Check(owner.active && PHFourSelected(s)==4,"real bridge finishes four acknowledged member picks across offers");
-        for (unsigned i=0;i<4;++i) e->live.automation.members[i+1].nativeCatalogIDs[0]=s.selected[i];
+        FourHandoffDraft(owner,puzzle,menu,e);
         const auto ready=e->live;
         s.page=PHFourBattle; FourHandoffTick(owner,puzzle,e);
         Check([owner.snapshot[@"submittedBoard"] boolValue] && !e->stages,"outer owner accepts a board without claiming a gesture");
+        if (fault>=3) {
+            if (fault>=6) {
+                for (unsigned i=0;i<2000 && owner.active && ![owner.snapshot[@"boards"] unsignedIntegerValue];++i)
+                    FourHandoffTick(owner,puzzle,e);
+                Check(e->releases==1 && owner.active,"revival bridge first records a real native release");
+            }
+            e->live.phase=33; e->live.ordinary=e->live.settled=false; e->live.automation={};
+            e->live.multiplayer.clockFlags=21; e->live.multiplayer.remainingSeconds=47.84;
+            FourHandoffTick(owner,puzzle,e);
+            Check(owner.active && [owner.snapshot[@"revivalWaiting"] boolValue] && ![puzzle stageBusy],
+                "real owner suspends an unstarted puzzle or an acknowledged release before native revival");
+            if (fault==4) [owner stop:@"manual stop during revival"];
+            e->live.phase=27; e->live.fourRevivalSerial=5; FourHandoffTick(owner,puzzle,e);
+            e->live=ready; e->live.phase=0; e->live.multiplayer.clockStart+=100;
+            e->live.multiplayer.clockFlags=5; e->live.multiplayer.remainingSeconds=fault==5 ? 47.5 : 17.5;
+            e->live.fourRevivalSerial=5; FourHandoffTick(owner,puzzle,e);
+            e->live.phase=2;
+            if (fault==7) ++e->live.automation.members[1].nativeCatalogIDs[0];
+            FourHandoffTick(owner,puzzle,e); FourHandoffTick(owner,puzzle,e);
+            if (fault==3 || fault==6) {
+                const unsigned expected=fault==6 ? 2 : 1;
+                for (unsigned i=0;i<2000 && owner.active && [owner.snapshot[@"boards"] unsignedIntegerValue]<expected;++i)
+                    FourHandoffTick(owner,puzzle,e);
+                Check(owner.active && e->releases==expected && [owner.snapshot[@"boards"] unsignedIntegerValue]==expected,
+                    "verified revival discards old route and drives one new real puzzle under the same outer intent");
+                e->live.phase=28; FourHandoffTick(owner,puzzle,e);
+                Check(!owner.active && [owner.snapshot[@"phase"] isEqual:@"complete"],"revived real bridge still terminates at results");
+            } else Check(!owner.active && e->releases==(fault==7 ? 1u : 0u),
+                "manual Stop, wrong time penalty or changed real roster cannot revive automation");
+            [owner stop:@"revival fixture complete"]; continue;
+        }
         e->live.phase=8; e->live.settled=e->live.ordinary=false; e->live.automation={};
         FourHandoffTick(owner,puzzle,e); FourHandoffTick(owner,puzzle,e);
         Check(owner.active && [owner.snapshot[@"boardProgress"][@"waiting"] boolValue] && !e->stages,

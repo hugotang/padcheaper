@@ -88,6 +88,10 @@ typedef NS_ENUM(uint8_t, PHFourAction) { PHFourOpen, PHFourFind, PHFourConfirm, 
 // -1: stop. This method may only be reached by the explicit one-match flow.
 - (NSInteger)prepareFourBoard:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason;
 - (BOOL)fourPreparingBoard;
+// Cancels only an unstarted puzzle (or retires an acknowledged release).
+// The outer one-match owner alone may wait for native revival and rebind.
+- (BOOL)suspendFourForRevival:(const PHOrbSnapshot *)state;
+- (BOOL)fourBoardRecoveryRequested;
 @end
 
 // An explicit foreground intent, kept only in memory. Never persisted/rearmed.

@@ -1,5 +1,18 @@
 // Read-only evidence for the dedicated 4P conversion capability.
 #include "PHOrbFourGuards.h"
+#include "PHOrbFourRevivalGuards.h"
+void ReadFourRevivalFields(PHOrbSnapshot &state) {
+    state.fourRevivalKnown=false; state.fourRevivalSerial=0;
+    if (state.multiplayer.kind!=PHOrbMultiplayerFour || !state.valid || !state.present ||
+        state.identity.entryMode!=11 || !CheckEnemyPolicyCode(state.identity.header,FourRevivalGuards)) return;
+    uint32_t before=0,after=0; PHInputState input{};
+    if (!PHReadU32(state.identity.header+FourRevivalSerialRVA,&before) ||
+        !ConfirmMultiplayerIdentity(state) ||
+        !PHInputIsQuiet(&state.input) || !PHReadGameInput(state.identity.header,&input) || !PHInputIsQuiet(&input) ||
+        !PHReadU32(state.identity.header+FourRevivalSerialRVA,&after) || before!=after) return;
+    state.fourRevivalSerial=before^FourRevivalSerialKey;
+    state.fourRevivalKnown=state.fourRevivalSerial<INT32_MAX;
+}
 bool CheckFourConversionCode(uintptr_t header) {
     for (const auto &guard:FourConversionGuards) {
         uint8_t bytes[64];
@@ -27,7 +40,7 @@ bool FourEffects(const ObservationTables &tables,uint32_t id,PHOrbFourMember &ou
     }
     if (out.effectCount>=16) return false;
     PHOrbFourEffect e{}; e.type=r.type; std::memcpy(e.params,r.params,sizeof(e.params));
-    if (!PHOrbFourEffectKnown(e)) return false;
+    if (!PHOrbFourEffectKnown(e)) { out.unsupportedEffect=e.type; return false; }
     out.effects[out.effectCount++]=e; return true;
 }
 bool CollectFourSkills(const PHOrbSnapshot &state,PHOrbFourSkills &out) {

@@ -451,12 +451,12 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     self.fourStatus = [self label:13 weight:UIFontWeightRegular];
     self.fourStatus.accessibilityIdentifier=@"padcheaper.orbsFourStatus";
     UILabel *fourHelp=[self label:13 weight:UIFontWeightRegular];
-    fourHelp.text=@"先開啟 4 人對戰大廳。比較三批候選、保留合適的 HOLD 並確認四名隊員；host 等全員就緒後按開始，結算即停止。缺色先檢查可用的隊員轉色技，重讀盤面後保留可達攻擊條件，仍不足則首批 Combo 優先。手動「轉一次」不開技；嚴格設定保留指定目標。可隨時停止。";
+    fourHelp.text=@"先開啟 4 人對戰大廳。比較三批候選、保留合適的 HOLD 並確認四名隊員；host 等全員就緒後按開始，結算即停止。缺色或 Combo 不足時，先檢查隊員轉色／轉色加 Combo 複合技，開技後重讀實盤；仍不足則保留可達攻擊條件或首批 Combo 優先。同場原生復活確認後重新規劃。手動「轉一次」不開技；嚴格設定保留指定目標。可隨時停止。";
     self.fourComboFallback=[UISwitch new]; self.fourSkillRecovery=[UISwitch new];
     self.fourComboFallback.accessibilityIdentifier=@"padcheaper.orbsFourComboFallback";
     self.fourSkillRecovery.accessibilityIdentifier=@"padcheaper.orbsFourSkillRecovery";
     UILabel *fourComboTitle=[self label:14 weight:UIFontWeightMedium]; fourComboTitle.text=@"4P 條件不足時改求攻擊／高 Combo";
-    UILabel *fourSkillTitle=[self label:14 weight:UIFontWeightMedium]; fourSkillTitle.text=@"4P 本場 Auto 缺色先用合適轉色技";
+    UILabel *fourSkillTitle=[self label:14 weight:UIFontWeightMedium]; fourSkillTitle.text=@"4P 本場 Auto 條件不足先用轉色技";
     self.fourComboFallback.accessibilityLabel=fourComboTitle.text; self.fourSkillRecovery.accessibilityLabel=fourSkillTitle.text;
     [self.fourComboFallback addTarget:self action:@selector(changeFourComboFallback) forControlEvents:UIControlEventValueChanged];
     [self.fourSkillRecovery addTarget:self action:@selector(changeFourSkillRecovery) forControlEvents:UIControlEventValueChanged];

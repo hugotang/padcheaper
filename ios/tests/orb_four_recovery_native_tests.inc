@@ -1,18 +1,25 @@
 @interface FourNativeSkillEngine : FixtureSkillEngine {
 @public
     bool changeLeaderDuringCanUse;
+    bool changeComboDuringCanUse;
 }
 @end
 @implementation FourNativeSkillEngine
 - (BOOL)nativeCanUseGame:(uintptr_t)game member:(uintptr_t)member selector:(int)selector header:(uintptr_t)header {
     const BOOL result=[super nativeCanUseGame:game member:member selector:selector header:header];
     if (changeLeaderDuringCanUse) SetSkillRecord(902,170,{31,5,100,25});
+    if (changeComboDuringCanUse) {
+        Put<uint16_t>(Impl+PHOrbEnemyComboAdjustmentOffset+16,0x401);
+        Protected(Impl+PHOrbEnemyComboAdjustmentOffset,4,0x6a875a8b);
+    }
     return result;
 }
 @end
 static void FourRecoveryNativeFixture() {
     SmartMultiplayerNativeFixture(4);
     for (const auto &guard:FourConversionGuards) std::memcpy(reinterpret_cast<void *>(Header+guard.rva),guard.bytes,64);
+    for (const auto &guard:FourRevivalGuards) std::memcpy(reinterpret_cast<void *>(Header+guard.rva),guard.bytes,64);
+    Put<uint32_t>(Header+FourRevivalSerialRVA,4^FourRevivalSerialKey);
     const uintptr_t catalog=reinterpret_cast<uintptr_t>(catalogBytes.data());
     for (unsigned slot=0;slot<5;++slot) {
         const uintptr_t address=Impl+PHBattleMemberOffset+slot*PHBattleMemberStride;
@@ -44,6 +51,36 @@ static void FourRecoveryNativeFixture() {
     Put<uint16_t>(Impl+PHOrbEightReceiptSlotOffset,UINT16_MAX); Put<uint8_t>(Impl+PHOrbSkillSelectedSourceOffset,0);
 }
 static void FourRecoveryNativeTests() {
+    for (unsigned fault=0;fault<4;++fault) {
+        FourRecoveryNativeFixture(); auto engine=[FourNativeSkillEngine new]; PHOrbSnapshot state{};
+        Protected(Impl+PHBattlePhaseOffset,33,0x766cfc6d);
+        if (fault==1) Put<uint8_t>(Header+FourRevivalGuards[0].rva,0);
+        if (fault==2) changeFourRevivalDuringRead=true;
+        if (fault==3) Put<uint32_t>(Header+FourRevivalSerialRVA,UINT32_MAX^FourRevivalSerialKey);
+        Check([engine read:&state frame:Frame() reason:nil] && state.valid && state.fourRevivalKnown==(fault==0) &&
+            (fault || state.fourRevivalSerial==4) && !writes,
+            "revival serial requires matching code, a stable paired protected value and the current metadata identity");
+    }
+    for (bool changed:{false,true}) {
+        FourRecoveryNativeFixture(); auto engine=[FourNativeSkillEngine new]; PHOrbSnapshot state{};
+        SetSkillRecord(900,169,{8,2000,25});
+        SetSkillRecord(1001,116,{1002,1003}); SetSkillRecord(1002,71,{1,5,-1}); SetSkillRecord(1003,160,{1,3});
+        ObservationSetCooldown(1001,1,4,0);
+        const unsigned counts[6]={6,8,8,1,2,5}; unsigned cell=0;
+        for (unsigned c=0;c<6;++c) for (unsigned i=0;i<counts[c];++i,++cell) {
+            const uintptr_t token=Load<uintptr_t>(reinterpret_cast<uint8_t *>(Impl+PHOrbTableOffset+(cell/6*16+cell%6)*8));
+            Put<uint8_t>(token,uint8_t(c));
+        }
+        const bool ready=[engine readSmartOnce:&state frame:Frame() reason:nil] && [engine armFourRecovery:&state] &&
+            [engine readFourRecovery:&state frame:Frame() reason:nil] && [engine readAssistRecovery:&state frame:Frame() reason:nil] &&
+            [engine readEnemyCombo:&state frame:Frame() reason:nil];
+        Check(ready && state.fourSkills.members[1].known && PHOrbFourConversionBenefit(state,1)==2,
+            "native fixed-source compound plus-three conversion is readable under only the dedicated capability");
+        engine->changeComboDuringCanUse=changed;
+        Check([engine useFourConversion:1 expected:&state frame:Frame() reason:nil]==(changed ? PHOrbSkillRejected : PHOrbSkillStarted) &&
+            skillStartCalls==(changed ? 0u : 1u) && !writes,"native Combo evidence must survive can-use before one skill dispatch");
+        [engine armFourRecovery:nullptr];
+    }
     for (unsigned blocker=0;blocker<3;++blocker) {
         FourRecoveryNativeFixture(); auto engine=[FourNativeSkillEngine new]; PHOrbSnapshot state{};
         Protected(Impl+PHBattlePhaseOffset,8,0x766cfc6d);

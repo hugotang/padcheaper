@@ -1,0 +1,243 @@
+{
+  "schema": 1,
+  "date": "2026-12-07",
+  "status": "build-test-authorized-in-progress",
+  "baseVersion": "0.5.89-orbs",
+  "target": {
+    "game": "JP PAD",
+    "version": "23.6.1",
+    "build": "107553",
+    "binarySHA256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6"
+  },
+  "authorization": "On 2026-12-07 the user requested 編譯測試: 0.5.90-orbs, full local/macOS tests, manual CI with ui_tests=full, and new immutable delivery.",
+  "logs": [
+    {
+      "attachment": "52e11be4-a09c-47a4-b7b4-8a8c9cde345f",
+      "sha256": "0971d3907ce9edef0bf12a81b0f4c3eb6003337af09a6b5263ad0125ad197d9b",
+      "autoBoards": 9,
+      "manualAfterRevival": true,
+      "leaderCatalog": 9012829,
+      "leaderSkill": 46303,
+      "leaderType": 169,
+      "params": [
+        8,
+        2000,
+        25
+      ],
+      "generation32Counts": [
+        6,
+        8,
+        8,
+        1,
+        2,
+        5
+      ],
+      "generation32InventoryCapacity": 7,
+      "skillsRecorded": 0
+    },
+    {
+      "attachment": "54663472-eb14-4f0c-ada7-20bc1d065bc7",
+      "sha256": "3310ab3925c92b329a73a65f0f5fa4d991453f6677facfd09f05377b17bd08ef",
+      "autoBoards": 15,
+      "cumulativeDriverCompleted": 35,
+      "phase": "complete",
+      "nativeEndPhase": 28,
+      "leaderCatalog": 9010744,
+      "selected": [
+        10002393,
+        10002396,
+        10002237,
+        10002239
+      ],
+      "offers": 3,
+      "refreshes": 2,
+      "draftOKConfirmed": true,
+      "hostStartAttempted": false,
+      "retainedPhase8WaitBoards": [
+        8,
+        10,
+        12
+      ],
+      "skillsRecorded": 0,
+      "scope": "Existing 0.5.89 device success reference; not validation of the new source."
+    }
+  ],
+  "native": {
+    "combo": {
+      "dispatcher": "0x1005c60a4",
+      "case160": "0x1005c8e04",
+      "adjustmentOffset": 739036,
+      "durationOffset": 739052,
+      "semantics": "signed low int8 active adjustment replaced by type160; final compound child wins; no stacking"
+    },
+    "revival": {
+      "defeat": "0x10057f9b8",
+      "defeatState": 32,
+      "waiting": "0x10058142c",
+      "waitingState": 33,
+      "restore": "0x10058456c",
+      "restoreState": 26,
+      "resume": "0x100584b74",
+      "resumeState": 27,
+      "serialRVA": "0x211c118",
+      "serialXOR": "0x32dcb2f3",
+      "incrementGuard": "0x1005848f8",
+      "pauseElapsed": "0x1005a8174",
+      "pause": "0x1005a8118",
+      "resumeClock": "0x1005a81a0",
+      "addPausedTicks": "0x100639368",
+      "deductTime": "0x1005a824c",
+      "subtractTicks": "0x10063932c",
+      "modeCheck": "0x100542d94",
+      "mode11PenaltySeconds": 30,
+      "writesPerformed": false
+    },
+    "guards": [
+      {
+        "file": "PHOrbFourRevivalGuards.h",
+        "rva": "0x57f9b8",
+        "hex": "e923b96dfc6f01a9fa6702a9f85f03a9f65704a9f44f05a9fd7b06a9fd830191f30300aa143840f9883585522801a0729f6a2838d6ad00b0d642229188438a52"
+      },
+      {
+        "file": "PHOrbFourRevivalGuards.h",
+        "rva": "0x58456c",
+        "hex": "ff0302d1e923016dfc6f02a9fa6703a9f85f04a9f65705a9f44f06a9fd7b07a9fdc30191f30300aa76ae00d0d6420091c8225791084d1d911f81003900e4004f"
+      },
+      {
+        "file": "PHOrbFourRevivalGuards.h",
+        "rva": "0x584b74",
+        "hex": "e923bc6df65701a9f44f02a9fd7b03a9fdc30091f30300aa143840f9889586522801a072886a68381f050071200200544808003595d08e527501a0728002158b"
+      },
+      {
+        "file": "PHOrbFourRevivalGuards.h",
+        "rva": "0x5a81a0",
+        "hex": "e923bd6df44f01a9fd7b02a9fd83009108604039480420370840201ef30300aa001440bd0820201ead030054f40301aae00313aa40440294611640bd0038211e"
+      },
+      {
+        "file": "PHOrbFourRevivalGuards.h",
+        "rva": "0x5a824c",
+        "hex": "e923bd6df44f01a9fd7b02a9fd8300910840201ef30300aa3244029468624039c8012036682240b934749e525478a6720801144a0001231e0859a8520101271e"
+      },
+      {
+        "file": "PHOrbFourRevivalGuards.h",
+        "rva": "0x63932c",
+        "hex": "a83101d008d139910205402d21d8217e42d8217e2118221e2008201e0847009001f143bd0008211e0800399e090040f9280108cb080000f9c0035fd6a83101d0"
+      },
+      {
+        "file": "PHOrbFourRevivalGuards.h",
+        "rva": "0x639368",
+        "hex": "a83101d008d139910205402d21d8217e42d8217e2118221e2008201e0847009001f143bd0008211e0800399e090040f92801088b080000f9c0035fd6486300b0"
+      },
+      {
+        "file": "PHOrbFourRevivalGuards.h",
+        "rva": "0x542d94",
+        "hex": "f44fbea9fd7b01a9fd430091f30300aa88b00090084100910821579100c11991d026fc971f2c007168020052e813881a1f28007100159f1afd7b41a9f44fc2a8"
+      },
+      {
+        "file": "PHOrbFourRevivalGuards.h",
+        "rva": "0x5848f8",
+        "hex": "c86a7cb8180700111f03176b41f7ff54745e9652945ba67208219452880ba07275ae00d0b5420091a96a68b82901144a290500112901144aa96a28b8683a40f9"
+      },
+      {
+        "file": "PHOrbFourRevivalGuards.h",
+        "rva": "0x584c44",
+        "hex": "08bd429100613b91e003271e21008052538d0094200080524ef8fe9700d0271e4001003468ae00d00841009109f09152215000d0211c20910001098bc2038052"
+      },
+      {
+        "file": "PHOrbFourRevivalGuards.h",
+        "rva": "0x57fa20",
+        "hex": "00008052dc0cff97a0000034683a40f908bd429100613b91cfa10094603a40f9b6a10094683a40f9091791522901a0721f6929f809ab87526901a072006969f8"
+      },
+      {
+        "file": "PHOrbFourRevivalGuards.h",
+        "rva": "0x584c8c",
+        "hex": "683a40f908bd429100613b916d8d0094683a40f9893585522901a07214692938fd7b43a9f44f42a9f65741a9e923c46cc0035fd6a8ad00900841229189438a52"
+      },
+      {
+        "file": "PHOrbFourGuards.h",
+        "rva": "0x5c60a4",
+        "hex": "ffc303d1eb2b076de923086dfc6f09a9fa670aa9f85f0ba9f6570ca9f44f0da9fd7b0ea9fd830391f70304aafc0303aae21b00f9f80301aaf30300aa685a0090"
+      },
+      {
+        "file": "PHOrbFourGuards.h",
+        "rva": "0x5c06b8",
+        "hex": "ffc301d1fc6f01a9fa6702a9f85f03a9f65704a9f44f05a9fd7b06a9fd830191f80304aaf30303aaf40302aaf60301aaf50300aaff0f00b98100f8377401f837"
+      },
+      {
+        "file": "PHOrbFourGuards.h",
+        "rva": "0x5c037c",
+        "hex": "ffc300d1fd7b02a9fd830091e80302aae40301aa09008052020080528a5a00d04ab142f94a0140f9aa831ff8ea3b00910b25c91a6b00003649c9223842040011"
+      },
+      {
+        "file": "PHOrbFourGuards.h",
+        "rva": "0x5bf69c",
+        "hex": "81040034ffc301d1fc6f01a9fa6702a9f85f03a9f65704a9f44f05a9fd7b06a9fd830191f40304aaf30303aaf50302aaf60300aaa84800b006c9c13d430c044e"
+      },
+      {
+        "file": "PHOrbFourGuards.h",
+        "rva": "0x5bf898",
+        "hex": "81040034ffc301d1fc6f01a9fa6702a9f85f03a9f65704a9f44f05a9fd7b06a9fd830191f40304aaf30303aaf50302aaf60300aaa84800b006c9c13d430c044e"
+      },
+      {
+        "file": "PHOrbFourGuards.h",
+        "rva": "0x55d7f0",
+        "hex": "ff8303d1fc6f08a9fa6709a9f85f0aa9f6570ba9f44f0ca9fd7b0da9fd430391f50306aafb0305aae48b0329f90303aae12700b9f30300aa080080d2a95d00b0"
+      },
+      {
+        "file": "PHOrbFourGuards.h",
+        "rva": "0x5bfa3c",
+        "hex": "fc6fbaa9fa6701a9f85f02a9f65703a9f44f04a9fd7b05a9fd430191ff0311d1f30300aa090080d235500091a87a69b86801f837290500913f1d00f181ffff54"
+      },
+      {
+        "file": "PHOrbFourGuards.h",
+        "rva": "0x5bfdb4",
+        "hex": "ffc303d1fc6f09a9fa670aa9f85f0ba9f6570ca9f44f0da9fd7b0ea9fd830391f70303aafb0302aaf60301aaf40300aa885a00f008b142f9080140f9a8831af8"
+      },
+      {
+        "file": "PHOrbFourGuards.h",
+        "rva": "0x5c8e04",
+        "hex": "ea1b40f948294079a9565279291115120925003328011632a85612794161c039880240f908d1429100711b91b0a0fe97a856527908011532a8561279200f8052"
+      }
+    ],
+    "guardFilesSHA256": {
+      "ios/src/PHOrbFourRevivalGuards.h": "936ff8c6ad4ddbc62ed6d12f612c58b312d60e6a048b584bfad9fa14f9085463",
+      "ios/src/PHOrbFourGuards.h": "ac00b40b3a633d001e8c78e455c55e60268f209a769d0ffaca18336527f32bee"
+    }
+  },
+  "sourceBehavior": [
+    "Full and attack Combo minima consider guaranteed leader/badge bonuses, active signed adjustment and independent subtraction.",
+    "Conservative 30-cell distribution capacity is inventory evidence only; no predicted random positions or skyfall.",
+    "Only fixed selected slots1..4, supported conversion compounds, fresh native can-use and exact source/use receipts; type160 actual bonus verified on the real post-skill board.",
+    "Inventory sufficient: attempt route first. One pre-input Combo recovery handoff after failed full/attack search; unchanged board fallback starts only its remaining search budget at fresh planning and retains the original wait deadline. Confirmed conversion gets a new real-board plan.",
+    "Native revival must begin at32/33, include paused clock and27 with serial+1, then running clock with30s penalty within20s. Verify roster, skill counters, local identity and quiet fresh phase2 before rebind.",
+    "Strict clock equality remains at every gesture boundary. No revival inputs, rematch, persisted intent, pure Combo skills, fixed leader/helper skills, fishing, team replacement or timer/packet writes.",
+    "Schema8 records inventory capacity, full/attack actual Combo requirements, separate candidate projected/benefit tiers, skips, deferred recovery, revival steps, clocks and source mismatch details."
+  ],
+  "testsWritten": [
+    "orb_four_recovery_policy_tests.inc",
+    "orb_four_recovery_native_tests.inc",
+    "orb_four_recovery_session_tests.inc",
+    "four_native_tests.mm",
+    "four_recorded_draft_tests.inc",
+    "four_revival_session_tests.inc",
+    "orb_four_handoff_tests.inc"
+  ],
+  "validation": {
+    "suitesExecuted": false,
+    "solverExecuted": false,
+    "iosCompiled": false,
+    "ciDispatched": false,
+    "versionBumped": true,
+    "packaged": false,
+    "newSourceDeviceVerified": false,
+    "sourceStaticReceipt": "build/four-combo-revival-20261207/source-static.json",
+    "buildVersion": "0.5.90-orbs",
+    "uiScope": "full"
+  },
+  "pending": [
+    "Full native/session/solver/sanitizer suites after explicit build request",
+    "iPhoneOS SDK compilation and UI checks",
+    "Device confirmation of conversion plus Combo dispatch, actual receipt, continued post-revival puzzles and no resume after Stop",
+    "Retain normal fifteen-board end-at-results behavior"
+  ]
+}

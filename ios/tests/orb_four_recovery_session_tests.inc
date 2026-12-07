@@ -20,6 +20,10 @@
     const BOOL previous=multiplayerArmed; if (fourArmed) multiplayerArmed=YES;
     const BOOL result=[super readAssistRecovery:state frame:frame reason:reason]; multiplayerArmed=previous; return result;
 }
+- (BOOL)readEnemyCombo:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
+    const BOOL previous=multiplayerArmed; if (fourArmed) multiplayerArmed=YES;
+    const BOOL result=[super readEnemyCombo:state frame:frame reason:reason]; multiplayerArmed=previous; return result;
+}
 - (BOOL)readFourRecovery:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
     if (!fourArmed || ![super readSmartOnce:state frame:frame reason:reason]) return NO;
     state->automation.window=live.phase==2; return YES;
@@ -41,6 +45,93 @@ static void FourShortageBoard(SmartOnceTestEngine *engine,unsigned colors) {
     e.leaderAttackGoalsKnown=true; e.leaderMinimumTotalCombo=e.leaderAttackMinimumCombo=0;
 }
 static void FourConversionSessionTests() {
+    for (unsigned fault=0;fault<6;++fault) {
+        auto e=[FourConversionEngine new]; FourShortageBoard(e,2); auto &s=e->live;
+        s.assistRecovery.leaderGoals={}; s.assistRecovery.leaderAttackGoals={};
+        s.assistRecovery.leaderMinimumTotalCombo=s.assistRecovery.leaderAttackMinimumCombo=8;
+        std::fill_n(s.board.types,30,uint8_t(1)); // Ten inventory groups, only one spatial group.
+        s.enemyCombo={}; s.enemyCombo.valid=s.enemyCombo.bonus.valid=true; s.fourSkills.valid=true;
+        auto &m=s.fourSkills.members[1]; m.known=true; m.sourceSlot=1;
+        m.catalogID=s.automation.members[1].nativeCatalogIDs[0]; m.activeSkill=m.rootSkill=43561;
+        m.signature=1; m.cooldown=6; m.effectCount=2; m.effects[0]={71,{1,5,-1}}; m.effects[1]={160,{1,3}};
+        s.automation.members[1].charge=fault==4 ? 5 : 6; s.automation.members[1].assistCatalogID=0;
+        e->conversionResult=fault==5 ? PHOrbSkillUnavailable : PHOrbSkillStarted;
+        auto session=[[PHOrbSession alloc] initWithEngine:e]; [session configureSettings:CommonTurnSettings()];
+        Tick(session,e,Frame()); PHOrbSnapshot state{}; [session readFourBattle:&state frame:Frame() reason:nil];
+        Check([session prepareFourBoard:&state frame:Frame() reason:nil]==0 && !e->conversionCalls,
+            "inventory-sufficient board first tries a route without spending a skill");
+        Check([session startFourBoard:&state frame:Frame() reason:nil],"failed-route fixture starts the owned board");
+        now=NSProcessInfo.processInfo.systemUptime;
+        for (unsigned i=0;i<2000 && ![session fourBoardRecoveryRequested] && !e->stages;++i) Tick(session,e,Frame());
+        Check([session fourBoardRecoveryRequested] && !e->stages && !e->conversionCalls,
+            "failed spatial Combo search requests outer-owner recovery before a weaker route");
+        if (fault==1) {
+            [session queueStop:@"manual stop"];
+            Check(![session fourBoardRecoveryRequested] && ![session stageBusy] && !e->conversionCalls,
+                "Stop revokes the queued skill recovery before any dispatch"); continue;
+        }
+        if (fault==2) ++s.multiplayer.clockStart;
+        if (fault==3) s.automation.members[1].charge=0;
+        [session readFourBattle:&state frame:Frame() reason:nil];
+        const NSInteger prepared=[session prepareFourBoard:&state frame:Frame() reason:nil];
+        if (fault==2 || fault==3) {
+            Check(prepared<0 && !e->conversionCalls,"changed match or member evidence cancels deferred recovery");
+            [session queueStop:@"fixture changed"]; continue;
+        }
+        if (fault>=4) {
+            const double saved=[[session valueForKey:@"fourRetryBudgetLeft"] doubleValue];
+            Check(prepared==0 && ![session fourPreparingBoard] && !e->stages && saved>0 && saved<=1,
+                "unavailable recovery retains only the original remaining search budget");
+            Check([session startFourBoard:&state frame:Frame() reason:nil] && UntilPhase(session,e,@"complete") &&
+                [session.snapshot[@"goalPlan"][@"teamTurnTier"] isEqual:@"four-combo"] && e->releases==1 &&
+                e->conversionCalls==(fault==5 ? 1u : 0u) && ![session fourBoardRecoveryRequested],
+                "uncharged or native-unavailable recovery falls back once without repeating the failed full search or skill");
+            [session queueStop:@"fixture fallback complete"]; continue;
+        }
+        Check(prepared==1 && e->conversionCalls==1 && !e->stages,"same-board Combo compound starts exactly once after failed search");
+        s.phase=2; s.automation.busy=false; s.automation.members[1].state=0; ++s.automation.skillUses;
+        s.fourReceipt={}; s.fourReceipt.valid=true; s.fourReceipt.slot=1; s.fourReceipt.skill=43561; s.fourReceipt.catalogID=m.catalogID;
+        s.enemyCombo.adjustmentTurns=0x401; s.enemyCombo.adjustment=3;
+        for (unsigned i=0;i<30;++i) s.board.types[i]=((i/6+i%6/3)%2) ? 1 : 5;
+        Check([session prepareFourBoard:&state frame:Frame() reason:nil]==0 &&
+            [session startFourBoard:&state frame:Frame() reason:nil] && UntilPhase(session,e,@"complete") &&
+            e->conversionCalls==1 && e->releases==1,
+            "confirmed compound rereads the real split board and completes one newly planned gesture");
+        [session queueStop:@"fixture complete"];
+    }
+    for (unsigned fault=0;fault<6;++fault) {
+        auto e=[FourConversionEngine new]; FourShortageBoard(e,2); auto &s=e->live;
+        s.assistRecovery.leaderGoals={}; s.assistRecovery.leaderAttackGoals={};
+        s.assistRecovery.leaderMinimumTotalCombo=s.assistRecovery.leaderAttackMinimumCombo=8;
+        const unsigned counts[6]={6,8,8,1,2,5}; unsigned cell=0;
+        for (unsigned c=0;c<6;++c) for (unsigned i=0;i<counts[c];++i) s.board.types[cell++]=uint8_t(c);
+        s.enemyCombo={}; s.enemyCombo.valid=s.enemyCombo.bonus.valid=true;
+        s.fourSkills.valid=true; auto &m=s.fourSkills.members[1];
+        m.known=true; m.sourceSlot=1; m.catalogID=s.automation.members[1].nativeCatalogIDs[0];
+        m.activeSkill=m.rootSkill=43561; m.signature=1; m.cooldown=6; m.effectCount=2;
+        m.effects[0]={71,{1,5,-1}}; m.effects[1]={160,{1,3}};
+        s.automation.members[1].charge=6; s.automation.members[1].assistCatalogID=0;
+        e->conversionResult=PHOrbSkillStarted;
+        if (fault==4) e->failEnemyCombo=YES;
+        if (fault==5) s.automation.members[1].charge=5;
+        auto session=[[PHOrbSession alloc] initWithEngine:e]; Tick(session,e,Frame());
+        PHOrbSnapshot before{}; Check([session readFourBattle:&before frame:Frame() reason:nil],"Combo recovery reads smart fixed-team board");
+        const NSInteger result=[session prepareFourBoard:&before frame:Frame() reason:nil];
+        if (fault>=4) {
+            Check(!result && !e->conversionCalls && !e->fourArmed,"unknown Combo evidence or uncharged member cannot cast");
+            [session queueStop:@"fixture end"]; continue;
+        }
+        Check(result==1 && e->conversionCalls==1,"empty orb goals no longer hide the actual eight-Combo shortage");
+        ++s.automation.skillUses; s.phase=2; s.automation.busy=false; s.automation.members[1].state=0;
+        s.fourReceipt={}; s.fourReceipt.valid=true; s.fourReceipt.slot=1; s.fourReceipt.skill=43561; s.fourReceipt.catalogID=m.catalogID;
+        s.enemyCombo.adjustmentTurns=fault==2 ? 0 : 0x401; s.enemyCombo.adjustment=fault==1 ? 2 : 3;
+        if (fault==3) e->failEnemyCombo=YES;
+        for (unsigned i=0;i<30;++i) s.board.types[i]=i<12 ? 1 : 5;
+        PHOrbSnapshot after{}; const NSInteger finished=[session prepareFourBoard:&after frame:Frame() reason:nil];
+        Check((fault ? finished<0 : finished==0 && after.enemyCombo.adjustment==3) && e->conversionCalls==1 && !e->stages,
+            "compound completion requires exact source receipt, actual board and active native plus-three bonus");
+        [session queueStop:@"fixture end"];
+    }
     for (unsigned fault=0;fault<11;++fault) {
         auto e=[FourConversionEngine new]; FourShortageBoard(e,2);
         auto &s=e->live; s.fourSkills.valid=true;

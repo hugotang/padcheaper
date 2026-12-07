@@ -26,13 +26,13 @@ static void FourRecordedDraftTests() {
     s.offerIndex=1;
     s.candidates[0]=RecordedFourCard(10003747,5,1,56,104,78,36055,45,0,0,4,false);
     s.candidates[1]=RecordedFourCard(10002711,10,2,27,80,56,43641,31,0,0,6,true);
-    s.candidates[2]=RecordedFourCard(10003511,20,4,56,60,45,43564,36,0,3,6,false);
+    s.candidates[2]=RecordedFourCard(10003511,20,4,56,60,45,43564,36,0,3,6,true);
     s.candidates[3]=RecordedFourCard(10002943,24,8,27,80,56,43644,63,0,0,3,true);
     s.candidates[4]=RecordedFourCard(10012783,16,16,56,126,45,52027,0,16,0,6,true);
     Check(PHFourChoose(s)>=0,"combined utility can retain a useful second-offer member below the old individual thresholds");
     s.selected[0]=0; s.held[0]={}; s.offerIndex=2;
-    s.candidates[0]=RecordedFourCard(10003509,3,1,56,60,45,43558,33,0,3,6,false);
-    s.candidates[1]=RecordedFourCard(10003510,6,2,56,60,45,43561,34,0,3,6,false);
+    s.candidates[0]=RecordedFourCard(10003509,3,1,56,60,45,43558,33,0,3,6,true);
+    s.candidates[1]=RecordedFourCard(10003510,6,2,56,60,45,43561,34,0,3,6,true);
     s.candidates[2]=RecordedFourCard(10002594,20,4,27,80,56,36057,63,0,0,5,true);
     s.candidates[3]=RecordedFourCard(10003522,12,8,124,123,45,46323,0,44,0,4,true);
     s.candidates[3].skill.consumedColors=19; // 12 wood + 12 light + 6 hearts consume the eligible board.
@@ -40,8 +40,8 @@ static void FourRecordedDraftTests() {
     s.candidates[4].skill.known=false; s.candidates[4].skill.partial=true;
     s.candidates[4].skill.attackColors=16; s.candidates[4].skill.attackPercent=200;
     const auto yamato=PHFourMemberFit(s,s.candidates[0],31),rag=PHFourMemberFit(s,s.candidates[2],31);
-    Check(yamato.manualSkill>0 && yamato.autoSkill==0 && yamato.skill<0 && rag.skill>0 && rag.autoSkill==0,
-        "Combo-only Nelle receives no Auto recovery promise; Ragnarok retains dark while +3 Combo boards lose it");
+    Check(yamato.autoSkill>0 && rag.skill>yamato.skill && rag.autoSkill>0,
+        "known conversion plus Combo receives recovery utility while removal of Nelle's dark attack remains penalized");
     Check(PHFourMemberFit(s,s.candidates[3],31).skill<0,
         "a full-board generation that removes dark also loses compatibility credit");
     Check(PHFourChoose(s)==2,"third offer starts with dark-preserving Ragnarok instead of a two-colour skill that removes the leader attack");
@@ -52,4 +52,11 @@ static void FourRecordedDraftTests() {
     Check(firstAuto>0 && secondAuto>0 && secondAuto<firstAuto,"duplicate conversion recovery has diminishing value for an orb-condition leader");
     s.autoConversionPreference=false;
     Check(PHFourComposition(s,4).autoSkill==0,"disabled Auto recovery cannot receive automatic-use credit");
+    s={}; s.preference.known=true; s.preference.combo=8; s.autoConversionPreference=true;
+    s.leaderCard=RecordedFourCard(9012829,6,2,56,56,60,0,0,0,0,0,false);
+    auto andromeda=RecordedFourCard(10003510,6,2,56,60,45,43561,34,0,3,6,true);
+    const auto understood=PHFourMemberFit(s,andromeda,6);
+    andromeda.skill.recoveryCompatible=false;
+    Check(understood.autoSkill>0 && understood.skill>PHFourMemberFit(s,andromeda,6).skill,
+        "recorded eight-Combo leader gains usable Andromeda compound utility rather than manual-only credit");
 }

@@ -37,6 +37,7 @@ static inline bool PHOrbFourEffectKnown(const PHOrbFourEffect &e) {
         case 117: return tail(4) && !p[0] && !p[1] && !p[2] && p[3]<=100; // HP heal only
         case 146: return tail(2) && p[0]<=p[1] && p[1]<=99; // Haste on other local members
         case 173: return tail(4) && p[0]>0 && p[0]<=99 && p[1]<=1 && p[2]<=1 && p[3]<=1;
+        case 160: return tail(2) && p[0]>0 && p[0]<=99 && p[1]>0 && p[1]<=20;
         default: return false;
     }
 }
@@ -50,18 +51,43 @@ static inline bool PHOrbFourCounts(const PHOrbBoard &b,unsigned (&counts)[6]) {
     }
     return true;
 }
-static inline bool PHOrbFourProjectedCounts(const PHOrbBoard &board,const PHOrbFourMember &skill,unsigned (&counts)[6]) {
+// Minimum inventory capacity across every distribution consistent with these
+// lower counts and the remaining colours. This is not a spatial route proof.
+static inline unsigned PHOrbFourComboCapacity(const unsigned (&counts)[6],unsigned colors) {
+    unsigned dp[31]; std::fill_n(dp,31,100u); dp[0]=0;
+    for (unsigned c=0;c<6;++c) {
+        unsigned next[31]; std::fill_n(next,31,100u);
+        for (unsigned used=0;used<=30;++used) if (dp[used]<100)
+            for (unsigned n=counts[c];n<=((colors&(1u<<c)) ? 30-used : counts[c]);++n) {
+                if (used+n>30) break;
+                next[used+n]=std::min(next[used+n],dp[used]+n/3);
+            }
+        std::copy_n(next,31,dp);
+    }
+    return dp[30]<100 ? dp[30] : 0;
+}
+static inline unsigned PHOrbFourSkillCombo(const PHOrbFourMember &skill) {
+    unsigned combo=0;
+    for (unsigned i=0;i<skill.effectCount && i<16;++i)
+        if (skill.effects[i].type==160) combo=unsigned(skill.effects[i].params[1]);
+    return combo; // Native type160 replaces the active adjustment; it does not stack.
+}
+static inline bool PHOrbFourProjectedCounts(const PHOrbBoard &board,const PHOrbFourMember &skill,unsigned (&counts)[6],
+    unsigned *comboCapacity=nullptr) {
     if (!skill.known || !skill.effectCount || skill.effectCount>16 || !PHOrbFourCounts(board,counts)) return false;
     uint8_t cells[30]; bool locked[30];
     for (unsigned i=0;i<30;++i) { cells[i]=board.types[i]; locked[i]=board.flags[i]&PHOrbFlagLocked; }
-    bool exact=true,changed=false;
+    bool exact=true,changed=false; unsigned possibleColors=0;
     auto recount=[&] { std::fill_n(counts,6,0); for (uint8_t c:cells) ++counts[c]; };
     auto convert=[&](unsigned from,unsigned to) {
         if (from==to) return;
         if (exact) {
             for (unsigned i=0;i<30;++i) if (!locked[i] && cells[i]==from) { cells[i]=uint8_t(to); changed=true; }
             recount();
-        } else { changed|=counts[from]!=0; counts[to]+=counts[from]; counts[from]=0; }
+        } else {
+            changed|=counts[from]!=0; counts[to]+=counts[from]; counts[from]=0;
+            if (possibleColors&(1u<<from)) { possibleColors&=~(1u<<from); possibleColors|=1u<<to; }
+        }
     };
     for (unsigned n=0;n<skill.effectCount;++n) {
         const auto &e=skill.effects[n]; const auto &p=e.params;
@@ -89,6 +115,7 @@ static inline bool PHOrbFourProjectedCounts(const PHOrbBoard &board,const PHOrbF
                 unsigned mask=0; for (int c:p) { if (c<0) break; mask|=1u<<c; }
                 std::fill_n(counts,6,0);
                 for (unsigned c=0;c<6;++c) if (mask&(1u<<c)) counts[c]=(mask&(mask-1)) ? 3 : 30;
+                possibleColors=mask;
             } else {
                 unsigned available=0,generated[6]{},total=0;
                 for (unsigned c=0;c<6;++c) if (!(p[2]&(1u<<c))) available+=counts[c];
@@ -98,17 +125,26 @@ static inline bool PHOrbFourProjectedCounts(const PHOrbBoard &board,const PHOrbF
                     generated[c]=std::min(unsigned(p[0]),available-total); total+=generated[c];
                 }
                 if (!total) return false;
+                possibleColors=0;
+                for (unsigned c=0;c<6;++c) if (counts[c] || generated[c]) possibleColors|=1u<<c;
+                if (total==available) possibleColors&=unsigned(p[2]|p[1]);
                 for (unsigned c=0;c<6;++c)
                     counts[c]=((p[2]&(1u<<c)) ? counts[c] : counts[c]>total ? counts[c]-total : 0)+generated[c];
             }
             exact=false; changed=true;
         }
     }
+    if (comboCapacity) {
+        *comboCapacity=0;
+        if (exact) for (unsigned c:counts) *comboCapacity+=c/3;
+        else *comboCapacity=PHOrbFourComboCapacity(counts,possibleColors);
+    }
     return changed;
 }
-static inline bool PHOrbFourInventoryFits(const unsigned (&counts)[6],const PHOrbGoalSet &goals,unsigned combo) {
+static inline bool PHOrbFourInventoryFits(const unsigned (&counts)[6],const PHOrbGoalSet &goals,unsigned combo,
+    unsigned capacity=UINT32_MAX) {
     if (goals.count>PHOrbMaxGoals) return false;
-    unsigned combos=0; for (unsigned c:counts) combos+=c/3;
+    unsigned combos=capacity; if (capacity==UINT32_MAX) { combos=0; for (unsigned c:counts) combos+=c/3; }
     if (combos<combo) return false;
     for (unsigned i=0;i<goals.count;++i) {
         const auto &g=goals.items[i]; unsigned hits=0,need=0;
@@ -128,26 +164,49 @@ static inline bool PHOrbFourInventoryFits(const unsigned (&counts)[6],const PHOr
     }
     return true;
 }
-static inline unsigned PHOrbFourInventoryTier(const PHOrbAssistRecoveryState &e,const unsigned (&counts)[6]) {
+static inline unsigned PHOrbFourRequiredCombo(const PHOrbSnapshot &s,const PHOrbGoalSet &goals,unsigned target,
+    unsigned replacement=0) {
+    if (!target) return 0;
+    const auto &c=s.enemyCombo;
+    if (!c.valid || !c.bonus.valid) return UINT32_MAX;
+    const bool active=int16_t(uint16_t(c.adjustmentTurns<<6))>0;
+    const unsigned bonus=PHOrbGuaranteedComboBonuses(&c.bonus,&goals,s.board.width,s.board.height,nullptr)+
+        (replacement ? replacement : active && c.adjustment>0 ? unsigned(c.adjustment) : 0);
+    const unsigned debit=(!replacement && active && c.adjustment<0 ? unsigned(-int(c.adjustment)) : 0)+
+        (int16_t(uint16_t(c.subtractTurns<<6))>0 ? c.subtract : 0);
+    return target+debit>bonus ? target+debit-bonus : 1;
+}
+static inline unsigned PHOrbFourInventoryTier(const PHOrbSnapshot &s,const unsigned (&counts)[6],
+    unsigned capacity=UINT32_MAX,unsigned replacement=0) {
+    const auto &e=s.assistRecovery;
     if (!e.valid || !e.leaderGoalsKnown || !e.leaderSignature) return 0;
-    // This is orb inventory only. Native Combo bonuses/debits and actual
-    // routes are evaluated after the skill on the freshly read board.
+    const unsigned full=PHOrbFourRequiredCombo(s,e.leaderGoals,e.leaderMinimumTotalCombo,replacement);
+    const unsigned attack=PHOrbFourRequiredCombo(s,e.leaderAttackGoals,e.leaderAttackMinimumCombo,replacement);
+    const bool attacking=!e.leaderAttackGoalsKnown || PHOrbFourInventoryFits(counts,e.leaderAttackGoals,0,capacity);
     if (!e.leaderShieldUnavailable && !e.leaderAttackUnavailable &&
-        PHOrbFourInventoryFits(counts,e.leaderGoals,0)) return 2;
+        attacking && PHOrbFourInventoryFits(counts,e.leaderGoals,full,capacity)) return 2;
     if (e.leaderAttackGoalsKnown && !e.leaderAttackUnavailable &&
-        PHOrbFourInventoryFits(counts,e.leaderAttackGoals,0)) return 1;
+        PHOrbFourInventoryFits(counts,e.leaderAttackGoals,attack,capacity)) return 1;
     return 0;
 }
 static inline unsigned PHOrbFourConversionBenefit(const PHOrbSnapshot &s,unsigned slot) {
     if (slot<1 || slot>4 || !s.fourSkills.valid || !s.automation.valid) return 0;
     const auto &m=s.fourSkills.members[slot]; const auto &a=s.automation.members[slot];
-    unsigned before[6]{},after[6]{};
+    unsigned before[6]{},after[6]{},capacity=0;
     if (!m.rootSkill || m.activeSkill!=m.rootSkill || !m.signature ||
         !a.active || a.bound || a.state || a.assistCatalogID || a.temporaryTurns || a.charge<m.cooldown ||
         m.sourceSlot!=slot || m.catalogID!=a.nativeCatalogIDs[0] ||
-        !PHOrbFourCounts(s.board,before) || !PHOrbFourProjectedCounts(s.board,m,after)) return 0;
-    const unsigned oldTier=PHOrbFourInventoryTier(s.assistRecovery,before),newTier=PHOrbFourInventoryTier(s.assistRecovery,after);
-    return newTier>oldTier ? newTier : 0;
+        !PHOrbFourCounts(s.board,before) || !PHOrbFourProjectedCounts(s.board,m,after,&capacity)) return 0;
+    const unsigned oldTier=PHOrbFourInventoryTier(s,before),newTier=PHOrbFourInventoryTier(s,after,capacity,PHOrbFourSkillCombo(m));
+    if (newTier>oldTier) return newTier;
+    // A failed spatial search may need a lower actual-Combo requirement even
+    // when inventory was sufficient. Never reroll an unchanged requirement.
+    const unsigned bonus=PHOrbFourSkillCombo(m);
+    const auto &e=s.assistRecovery;
+    const auto &goals=newTier==2 ? e.leaderGoals : e.leaderAttackGoals;
+    const unsigned target=newTier==2 ? e.leaderMinimumTotalCombo : e.leaderAttackMinimumCombo;
+    return bonus && newTier && newTier>=oldTier &&
+        PHOrbFourRequiredCombo(s,goals,target,bonus)<PHOrbFourRequiredCombo(s,goals,target) ? newTier : 0;
 }
 static inline bool PHOrbSameFourSkills(const PHOrbFourSkills &a,const PHOrbFourSkills &b) {
     return a.valid && b.valid && !std::memcmp(&a,&b,sizeof(a));

@@ -29,7 +29,7 @@ static void Check(bool ok,const char *why) { if (!ok) { ++failures; std::fprintf
 @public
     PHOrbSnapshot live;
     NSUInteger starts,stops,completed;
-    bool busy,fault,roster,failRead,startWait,preparing;
+    bool busy,fault,roster,failRead,startWait,preparing,unsafeRevival;
     NSInteger preparation;
     NSUInteger prepares;
     NSString *phase;
@@ -43,6 +43,10 @@ static void Check(bool ok,const char *why) { if (!ok) { ++failures; std::fprintf
 - (BOOL)startFourBoard:(const PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason { if (startWait) return NO; ++starts; busy=true; phase=@"solving"; return YES; }
 - (BOOL)fourStartCanWait { return startWait; }
 - (BOOL)fourPreparingBoard { return preparing; }
+- (BOOL)suspendFourForRevival:(const PHOrbSnapshot *)state {
+    if (unsafeRevival || preparing || fault) return NO;
+    [self queueStop:@"fixture native revival"]; return YES;
+}
 - (NSInteger)prepareFourBoard:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
     ++prepares; preparing=preparation==1; if (!preparation) *state=live; return preparation;
 }
@@ -73,7 +77,8 @@ static PHOrbSnapshot Board() {
     s.multiplayer.countdownReady=1; s.multiplayer.clockStart=700; s.multiplayer.clockFlags=4;
     s.multiplayer.localStatus=3; s.multiplayer.networkFlags=1; s.multiplayer.connectionState=2; s.multiplayer.remainingSeconds=90;
     s.input.valid=true;
-    s.leadersValid=true;
+    s.leadersValid=false; // Roster capability is supplied by this fake driver.
+    s.fourWaitReady=s.fourRevivalKnown=true; s.fourRevivalSerial=4;
     s.automation.valid=s.automation.statusKnown=true;
     return s;
 }
@@ -137,7 +142,9 @@ static void Picks(PHFourSession *s,FourEngine *e,bool retireOnLast=false) {
         Tick(s,e,time); time+=.1;
     }
 }
+#include "four_revival_session_tests.inc"
 int main() { @autoreleasepool {
+    FourRevivalSessionTests();
     FourRecordedDraftTests();
     FourRecoveryPolicyTests();
     for (uint32_t modal:{39u,40u}) for (unsigned fault=0;fault<5;++fault) {
@@ -195,7 +202,7 @@ int main() { @autoreleasepool {
         Check(s.active && e->sends==4 && e->action==PHFourPick,"settled verified draft resumes selection exactly once");
         NSArray<NSDictionary *> *history=s.snapshot[@"nativeHistory"];
         NSDictionary *first=history.lastObject[@"page"];
-        Check([s.snapshot[@"schema"] intValue]==7 && first[@"draftPhase"]!=nil && first[@"globalOverlay"]!=nil,
+        Check([s.snapshot[@"schema"] intValue]==8 && first[@"draftPhase"]!=nil && first[@"globalOverlay"]!=nil,
             "bounded transition history includes modal and phase diagnostics");
     }
     {

@@ -173,14 +173,39 @@ static inline bool PHFourDraftFromQueue(const PHFourState &queue,const PHFourSta
         queue.dungeon==draft.dungeon && draft.matchDungeon==draft.dungeon &&
         draft.draftSourceKnown && draft.floorList && draft.roundIndex==0;
 }
-static inline bool PHFourSameMatch(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
+static inline bool PHFourSameEntry(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
     const auto &x=a.multiplayer,&y=b.multiplayer;
     return a.valid && b.valid && a.present && b.present && !b.multiplayerDisabled &&
         PHBattleSameIdentity(&a.identity,&b.identity) && a.inputManager==b.inputManager &&
         x.known && y.known && x.kind==PHOrbMultiplayerFour && y.kind==PHOrbMultiplayerFour &&
         x.teamCount==4 && y.teamCount==4 && x.localSeat<4 && x.localSeat==y.localSeat &&
-        x.viewTeam==x.localSeat && y.viewTeam==y.localSeat &&
-        x.clockKnown && y.clockKnown && x.clockStart && x.clockStart==y.clockStart;
+        x.viewTeam==x.localSeat && y.viewTeam==y.localSeat;
+}
+static inline bool PHFourSameMatch(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
+    return PHFourSameEntry(a,b) && a.multiplayer.clockKnown && b.multiplayer.clockKnown &&
+        a.multiplayer.clockStart && a.multiplayer.clockStart==b.multiplayer.clockStart;
+}
+static inline unsigned PHFourRevivalPhase(uint32_t phase) {
+    return phase==32 ? 1 : phase==33 ? 2 : phase==26 ? 3 : phase==27 ? 4 : 0;
+}
+static inline bool PHFourRevivalContext(const PHOrbSnapshot &origin,const PHOrbSnapshot &current) {
+    const auto &m=current.multiplayer;
+    return PHFourSameEntry(origin,current) && origin.fourRevivalKnown && current.fourRevivalKnown &&
+        current.wave==origin.wave && current.multiplayer.turnSerial==origin.multiplayer.turnSerial &&
+        !current.dragged && PHInputIsQuiet(&current.input) &&
+        !current.boardTransition && PHOrbMultiplayerLocalReady(&m) && !m.resolvePending && !m.finished &&
+        m.countdownReady==1 && m.clockKnown && m.clockStart && (m.clockFlags&0x26u)==4u &&
+        std::isfinite(m.remainingSeconds) && m.remainingSeconds>1 && m.remainingSeconds<=86400;
+}
+static inline bool PHFourRevivalClock(const PHOrbSnapshot &paused,const PHOrbSnapshot &current,double elapsed) {
+    // Only the guarded mode11 revival path: paused elapsed excludes the
+    // animation, then native deducts thirty seconds. This never writes a clock.
+    const auto &a=paused.multiplayer,&b=current.multiplayer;
+    return PHFourRevivalContext(paused,current) && elapsed>=0 && elapsed<=20 &&
+        (a.clockFlags&0x36u)==0x14u && (b.clockFlags&0x36u)==4u &&
+        current.fourRevivalSerial==paused.fourRevivalSerial+1 &&
+        a.remainingSeconds>31 && b.remainingSeconds<=a.remainingSeconds-30+.15 &&
+        b.remainingSeconds>=a.remainingSeconds-30-elapsed-.15;
 }
 static inline bool PHFourNewBoard(const PHOrbSnapshot &submitted,const PHOrbSnapshot &current,bool resolved) {
     if (!resolved || !PHFourSameMatch(submitted,current) || !PHOrbCanPreview(&current) || current.moves ||
@@ -293,18 +318,16 @@ static inline PHFourFit PHFourMemberFit(const PHFourState &s,const PHFourCandida
             (k.consumedColors&needed&~k.generatedColors);
         if (!destroys) {
             double manual=std::min(2.0,k.timeTenths/10.0),conversion=0;
-            if (p.combo) manual+=std::min(3.0,double(k.combos));
+            const double comboValue=p.combo ? std::min(3.0,double(k.combos)) : 0;
             if ((needed|attackColors)&k.generatedColors) conversion+=1;
             // A Combo-only leader still benefits from an attacking board.
             // More colours do not imply that a particular route exists.
             if (k.boardColors && ((needed|attackColors)&k.boardColors)) conversion+=2;
             if (k.attackPercent>100 && (colors&k.attackColors)) manual+=std::min(2.0,(k.attackPercent-100)/100.0);
             const double discount=(k.known ? 1 : .5)/(1+k.cooldown/8.0);
-            // Current Auto recovery is triggered by missing orb conditions;
-            // a Combo-only leader never auto-casts merely for more damage.
-            const bool recoveryGoal=p.known && (p.colorCount || p.length || p.exact || p.ellColors || p.crossColors);
-            if (recoveryGoal && k.recoveryCompatible && k.converts && k.known) f.autoSkill=conversion*discount;
-            else manual+=conversion;
+            const bool recoveryGoal=p.known && (p.combo || p.colorCount || p.length || p.exact || p.ellColors || p.crossColors);
+            if (recoveryGoal && k.recoveryCompatible && k.converts && k.known) f.autoSkill=(conversion+comboValue)*discount;
+            else manual+=conversion+comboValue;
             f.manualSkill=manual*discount;
             f.skill=f.autoSkill+.25*f.manualSkill;
             // Meeting six Combo while removing the dark leader's attack is

@@ -357,6 +357,7 @@
         @"completed":@(_completed), @"readReason":_liveReadReason, @"fourPlayerBoard":@(_fourPuzzle),
         @"fourBoardProgress":[self fourBoardProgress],
         @"fourSkillRecovery":_fourRecoveryTrace ?: @{},@"fourSkillPending":@(_fourRecoveryPending),
+        @"fourRecoveryRequested":@(_fourRecoveryRequested),
         @"uptimeMS":@(uint64_t(uptime * 1000)),
         @"readAgeMS":@(_lastReadUptime > 0 ? std::max(0.0, uptime - _lastReadUptime) * 1000 : -1),
         @"multiplayer":MultiplayerTrace(_live)};
@@ -437,6 +438,7 @@
         @"eightAutomatic":@(_auto.eight()), @"eightSkillPending":@(_eightSkillPending),
         @"fourBoardProgress":[self fourBoardProgress],
         @"fourSkillRecovery":_fourRecoveryTrace ?: @{},@"fourSkillPending":@(_fourRecoveryPending),
+        @"fourRecoveryRequested":@(_fourRecoveryRequested),
         @"watchPlayerState":@(_watchPlayerState),
         @"eightTeam":EightTeamTrace(_live.eight.valid ? _live : _eightLastObserved),
         @"eightProgress":[self eightProgressTrace],

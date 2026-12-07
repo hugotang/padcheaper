@@ -605,6 +605,7 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         if (reason) *reason = @"本場已通關或進入結算";
     }
     if (_multiplayerDisabled && reason) *reason = @"本場多人模式或連線狀態已改變；離開關卡後才可重新操作";
+    if (read && entryConfirmed && !_multiplayerDisabled) ReadFourRevivalFields(*state);
     return YES;
 }
 - (BOOL)readAutomation:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
@@ -748,7 +749,8 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         !state->identity.header || frame.header != state->identity.header || _verifiedHeader != state->identity.header ||
         !CheckEnemyComboCode(frame.header) ||
         (colors && !CheckEnemyPolicyCode(frame.header,PHOrbStageAbsorbTextGuards)) ||
-        !ReadEnemyComboFields(*state,colors,_multiplayerOnce && PHOrbSmartPlanningMode(state))) {
+        !ReadEnemyComboFields(*state,colors,(_multiplayerOnce ||
+            (_fourRecoveryArmed && PHFourSameMatch(_fourRecoveryMatch,*state))) && PHOrbSmartPlanningMode(state))) {
         if (reason) *reason = colors ? @"無法確認無天降、普通盤面及當前吸收顏色，不能以光 L 代替解吸收" : @"敵人對策：Combo 吸收資料或前後一致性未確認，已停止";
         return NO;
     }

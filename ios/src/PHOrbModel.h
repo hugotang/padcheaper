@@ -226,7 +226,7 @@ typedef struct {
     uintptr_t parameter;
     uint32_t catalogID, rootSkill, activeSkill;
     uint64_t signature;
-    uint16_t cooldown;
+    uint16_t cooldown, unsupportedEffect;
     uint8_t sourceSlot, effectCount;
     bool known;
     PHOrbFourEffect effects[16];
@@ -449,6 +449,8 @@ typedef struct {
     // Raw scene/input blockers are clear. This permits only passive 4P
     // waiting; ordinary preview and native input still require phase 2.
     bool fourWaitReady;
+    bool fourRevivalKnown;
+    uint32_t fourRevivalSerial;
     bool present, valid, settled, ordinary, multiplayerDisabled, leadersValid, unmatchableKnown;
     PHOrbAutomationState automation;
     PHOrbThornState thorns;

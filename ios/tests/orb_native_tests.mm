@@ -36,6 +36,7 @@ static bool changeAssistDuringCoordinateRead;
 static bool changeAttackDuringCoordinateRead;
 static bool changeSmartClockDuringTeamRead;
 static unsigned changeFourWaitDuringRead;
+static bool changeFourRevivalDuringRead;
 static bool changeComboDuringCoordinateRead, changeComboDuringRead, rejectComboRead;
 static bool clearNoSkyfallDuringCoordinateRead;
 static unsigned changeComboBonusDuringRead;
@@ -89,6 +90,10 @@ BOOL PHReadMemory(uintptr_t address, void *output, size_t length) {
     if (rejectEnemyDamageRead && address == Impl + PHOrbEnemyDamageImmediateOffset) return NO;
     if (!PHMemoryHasProtection(address, length, VM_PROT_READ, 0)) return NO;
     std::memcpy(output, reinterpret_cast<void *>(address), length);
+    if (changeFourRevivalDuringRead && address==Header+FourRevivalSerialRVA && length==sizeof(uint32_t)) {
+        changeFourRevivalDuringRead=false;
+        *reinterpret_cast<uint32_t *>(address)^=1u;
+    }
     if (changeOpeningRootOnRead && address == changeOpeningRootOnRead && length == sizeof(uint32_t)) {
         changeOpeningRootOnRead = 0;
         ++*reinterpret_cast<uint32_t *>(address);
@@ -325,7 +330,7 @@ static void Reset(unsigned width = 6, unsigned height = 5) {
     enemyDamageMutation = 0; rejectEnemyDamageRead = false;
     changeAssistDuringCoordinateRead = false;
     changeAttackDuringCoordinateRead = false;
-    changeSmartClockDuringTeamRead = false; changeFourWaitDuringRead = 0;
+    changeSmartClockDuringTeamRead = false; changeFourWaitDuringRead = 0; changeFourRevivalDuringRead=false;
     changeComboDuringCoordinateRead = changeComboDuringRead = rejectComboRead = false;
     clearNoSkyfallDuringCoordinateRead = false;
     changeDungeonDuringRead = rejectDungeonRead = false;

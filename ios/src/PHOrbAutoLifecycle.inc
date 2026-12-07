@@ -1,6 +1,6 @@
 // Run start/stop and countdown policy. Native release cleanup stays in the session.
 - (BOOL)stageBusy {
-    return _auto.active() || _oneShot || _fourRecoveryPending || [self executing] || _inputFault || _openingInFlight ||
+    return _auto.active() || _oneShot || _fourRecoveryPending || _fourRecoveryRequested || [self executing] || _inputFault || _openingInFlight ||
         _readQueued || _phase == PHOrbSessionPhase::Solving;
 }
 - (BOOL)stageAutomatic { return _auto.active() && !_auto.eight(); }
@@ -44,12 +44,25 @@
     _fourWaiting=_fourInputSent=false; _fourBoardOrigin=live;
     _fourBoardAt=_now; _fourBoardDeadline=_now+45; _fourBoardEvents=[NSMutableArray new];
     [self recordFourBoard:@"submitted" state:&live reason:nil];
-    _fourSolveDeadline=0; _fourPreparationDone=false;
+    _fourSolveDeadline=0; // A retained fallback starts its remaining budget when fresh planning begins.
+    _fourRouteRecoveryAllowed=!_fourRouteRecovery && [_fourRecoveryTrace[@"status"] isEqual:@"inventory-sufficient"];
+    _fourRouteRecovery=false; _fourPreparationDone=false;
     [_engine armMultiplayerOnce:YES];
     _message=@"4P 本場：本機固定隊長與所選隊員求路";
     return YES;
 }
 - (BOOL)fourStartCanWait { return _fourStartWait; }
+- (BOOL)suspendFourForRevival:(const PHOrbSnapshot *)state {
+    if (!state || _fourRecoveryPending || _fourRecoveryRequested || _inputFault || _ownedOrb || _staged || _releaseStaged ||
+        state->dragged || !PHInputIsQuiet(&state->input) || !PHFourSameMatch(_fourBoardOrigin,*state)) return NO;
+    const bool unstarted=_fourPuzzle && _oneShot && !_fourInputSent && !_startSent && !state->moves &&
+        (_phase==PHOrbSessionPhase::Reading || _phase==PHOrbSessionPhase::Solving || _phase==PHOrbSessionPhase::Arming);
+    const bool released=!_oneShot && _phase==PHOrbSessionPhase::Complete && _releaseComplete && _fourInputSent;
+    if (!unstarted && !released) return NO;
+    [self queueStop:@"4P：等待本場原生復活，已廢棄舊路徑"];
+    [self clearRoute];
+    return YES;
+}
 - (NSString *)stageStopReasonForEntry:(const PHBattleIdentity *)entry {
     return _stageStopReason && entry && PHBattleSameIdentity(&_stageStopIdentity,entry) ? _stageStopReason : nil;
 }
@@ -206,7 +219,8 @@
     [_engine armMultiplayerOnce:NO];
     [_engine armEightPlayerAuto:nullptr];
     if ([_engine respondsToSelector:@selector(armFourRecovery:)]) [_engine armFourRecovery:nullptr];
-    _fourRecoveryPending=_fourPreparationDone=false; _fourSolveDeadline=0;
+    _fourRecoveryPending=_fourPreparationDone=_fourRecoveryRequested=_fourRouteRecovery=false;
+    _fourRouteRecoveryAllowed=false; _fourRetryFallback=nil; _fourRecoveryFailure=nil; _fourSolveDeadline=0;
     [self openSpinnerCell:-1]; // A release is not a down step, so it still works.
     _auto.stop(); _oneShot = _oneShotBound = _fixedOnceActive = _smartOnceActive = _fourPuzzle = false;
     _skillWindowWaitAt = 0;
@@ -263,7 +277,7 @@
 }
 
 - (void)queueAutomatic {
-    if (_auto.active() || _oneShot || _fourRecoveryPending || [self executing] || _inputFault || !_frame.ready || !_frame.enabled) return;
+    if (_auto.active() || _oneShot || _fourRecoveryPending || _fourRecoveryRequested || [self executing] || _inputFault || !_frame.ready || !_frame.enabled) return;
     _monitoring = true;
     PHOrbSnapshot current{}; NSString *reason = nil;
     const BOOL read = [_engine read:&current frame:_frame reason:&reason];

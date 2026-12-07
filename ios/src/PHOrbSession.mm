@@ -576,6 +576,10 @@ struct EightPreparationState {
     bool _inputFault, _awaitingStart, _startSent, _monitoring, _readinessMonitoring, _oneShot, _oneShotBound, _smartOnceActive, _fourPuzzle;
     PHOrbSnapshot _oneShotOrigin;
     bool _fourStartWait,_fourRecoveryPending,_fourRecoveryAcknowledged,_fourPreparationDone;
+    bool _fourRecoveryRequested,_fourRouteRecovery,_fourRouteRecoveryAllowed;
+    PHOrbSnapshot _fourFailedBoard;
+    NSDictionary *_fourRecoveryFailure,*_fourRetryFallback;
+    double _fourRetryBudgetLeft;
     PHOrbSnapshot _fourRecoveryBefore,_fourPrepared;
     unsigned _fourRecoverySlot;
     double _fourRecoveryAt,_fourSolveDeadline;
@@ -719,7 +723,7 @@ struct EightPreparationState {
 }
 - (BOOL)configureSettings:(NSDictionary *)settings {
     NSDictionary *canonical = PHOrbCanonicalSettings(settings);
-    if (!canonical || _auto.active() || _oneShot || _fourRecoveryPending || [self executing] || _inputFault) return NO;
+    if (!canonical || _auto.active() || _oneShot || _fourRecoveryPending || _fourRecoveryRequested || [self executing] || _inputFault) return NO;
     if ([_quality isEqual:canonical[@"quality"]] && [_goalMode isEqual:canonical[@"mode"]] &&
         [_manualGoals isEqual:canonical[@"goals"]] && [_skillRules isEqual:canonical[@"rules"]] &&
         [_recovery isEqual:canonical[@"recovery"]] && _thornComboPriority == [canonical[@"thornComboPriority"] boolValue] &&
@@ -774,7 +778,7 @@ struct EightPreparationState {
             (rule[@"status"] && ![rule[@"status"] isEqual:@"none"]);
 }
 - (BOOL)configureProfiles:(NSDictionary *)library {
-    if (!PHOrbProfilesValid(library) || _auto.active() || _oneShot || _fourRecoveryPending || [self executing] || _inputFault) return NO;
+    if (!PHOrbProfilesValid(library) || _auto.active() || _oneShot || _fourRecoveryPending || _fourRecoveryRequested || [self executing] || _inputFault) return NO;
     if ([_profileLibrary isEqual:library]) return YES;
     NSData *data = [NSJSONSerialization dataWithJSONObject:library options:0 error:NULL];
     NSDictionary *saved = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL] : nil;
@@ -794,14 +798,14 @@ struct EightPreparationState {
     _readinessMonitoring = true;
 }
 - (void)queueRead {
-    if (_auto.active() || _oneShot || _fourRecoveryPending || [self executing] || _inputFault || _openingInFlight) return;
+    if (_auto.active() || _oneShot || _fourRecoveryPending || _fourRecoveryRequested || [self executing] || _inputFault || _openingInFlight) return;
     [self cancelWorker];
     [_engine armMultiplayerOnce:NO];
     _monitoring = _readQueued = true; _hasStable = false; _requestedAt = _now;
     [self clearRoute]; _goalPlan = @{}; _phase = PHOrbSessionPhase::Reading; _message = @"等待盤面穩定…";
 }
 - (void)queueOnce {
-    if (_auto.active() || _oneShot || _fourRecoveryPending || [self executing] || _inputFault || _openingInFlight || !_frame.ready || !_frame.enabled) return;
+    if (_auto.active() || _oneShot || _fourRecoveryPending || _fourRecoveryRequested || [self executing] || _inputFault || _openingInFlight || !_frame.ready || !_frame.enabled) return;
     _monitoring = true;
     // Bind at the tap, using a fresh read even when the UI status is old.
     // An ineligible multiplayer tap must never wait for another player's turn.
@@ -958,6 +962,10 @@ struct EightPreparationState {
     return YES;
 }
 - (void)beginSolveWithTeamFallback:(NSDictionary *)failedAttack {
+    const bool deferredFourFallback=!failedAttack && _fourPuzzle && _fourRetryFallback;
+    if (deferredFourFallback) {
+        failedAttack=_fourRetryFallback; _fourRetryFallback=nil;
+    }
     if (_auto.active() || _smartOnceActive) [self cancelWorker]; // Each retry has its own UI/worker generation.
     // Progress belongs to the candidate below, not the previously executed
     // route. Clear it even when planning or the new search fails.
@@ -1015,9 +1023,10 @@ struct EightPreparationState {
         @"ignoreComboAbsorb":@(_ignoreComboAbsorb)};
     _skillWindowWaitAt = 0;
     const bool smartFour=_smartOnceActive && _preview.multiplayer.kind==PHOrbMultiplayerFour;
-    if (smartFour && [self fourFallbackEnabled] && !_fourSolveDeadline) {
+    if (smartFour && (_fourPuzzle || [self fourFallbackEnabled]) && !_fourSolveDeadline) {
         const double room=_preview.multiplayer.remainingSeconds-ArmDelay-TimeMargin-StepDuration(_preview);
-        const double seconds=std::max(0.0,std::min({1.0,double(options.milliseconds)/1000,room}));
+        const double saved=deferredFourFallback ? _fourRetryBudgetLeft : 1.0;
+        const double seconds=std::max(0.0,std::min({1.0,saved,double(options.milliseconds)/1000,room}));
         _fourSolveDeadline=NSProcessInfo.processInfo.systemUptime+seconds;
     }
     _goalPlan = (smartFour && (_fourPuzzle || ![_goalMode isEqual:@"manual"])) ?
@@ -1365,7 +1374,7 @@ struct EightPreparationState {
             options.milliseconds -= _eightPrep.searchMS;
         }
     }
-    if (smartFour && [self fourFallbackEnabled]) {
+    if (smartFour && (_fourPuzzle || [self fourFallbackEnabled])) {
         const double now=NSProcessInfo.processInfo.systemUptime;
         const double left=_fourSolveDeadline-now;
         if (left<.03) { [self queueStop:@"4P 本盤求路時間已用完，未追加重試"]; return; }
@@ -2407,7 +2416,7 @@ struct EightPreparationState {
 }
 - (void)afterFrame:(PHBattleFrame)frame time:(NSTimeInterval)time {
     _frame = frame; _now = time;
-    if (_fourRecoveryPending) return; // PHFourSession owns skill receipts and settling.
+    if (_fourRecoveryPending || _fourRecoveryRequested) return; // PHFourSession owns skill receipts and settling.
     if (_dungeonBound && frame.player &&
         (frame.player != _dungeonIdentity.player || frame.epoch != _dungeonIdentity.epoch)) {
         _dungeonBound = false; _dungeonFloors = nil; _dungeonPages = nil; _dungeonSamples = nil;

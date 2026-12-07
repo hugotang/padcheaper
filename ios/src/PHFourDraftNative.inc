@@ -142,7 +142,7 @@ bool SkillPreference(uintptr_t save,uint32_t id,PHFourSkill &out,unsigned &budge
         }
         case 160:
             if (!tail(2) || !p[0] || p[0]>99 || !p[1] || p[1]>20) return false;
-            out.combos=std::max(out.combos,uint8_t(p[1])); return true;
+            out.combos=uint8_t(p[1]); return true; // Native replacement; last compound child wins.
         case 132:
             if (!tail(3) || !p[0] || p[0]>99 || p[1]>600 || p[2]) return false;
             out.timeTenths=std::max(out.timeTenths,uint16_t(p[1])); return true;

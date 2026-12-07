@@ -518,13 +518,18 @@ int main() { @autoreleasepool {
         r={}; r.type=71; r.p[0]=0; r.p[1]=1; r.p[2]=2; r.p[3]=3; r.p[4]=4; r.p[5]=5; r.p[6]=-1; Put(table+312,r);
         PHFourSkill k{}; budget=32;
         Check(SkillPreference(save,4,k,budget) && k.combos==4 && k.boardColors==63 && k.cooldown==8 && k.signature,
-            "native composite reads manual combo and six-color board compatibility");
-        Check(k.converts && !k.recoveryCompatible,"draft Combo bonus is understood but not an Auto conversion effect");
+            "native composite reads combo and six-color board compatibility");
+        Check(k.converts && k.recoveryCompatible,"draft conversion plus Combo shares the Auto recovery effect allowlist");
         const auto signature=k.signature; r.p[5]=-1; r.p[6]=0; Put(table+312,r); k={}; budget=32;
         Check(SkillPreference(save,4,k,budget) && k.signature!=signature,"skill parameter changes alter the selection lease signature");
         r={}; r.type=146; r.p[0]=r.p[1]=1; Put(table+260,r); k={}; budget=32;
         Check(SkillPreference(save,4,k,budget) && k.converts && k.recoveryCompatible,
             "native board plus haste uses the same effect allowlist as actual Auto conversion recovery");
+        r={}; r.type=116; r.p[0]=5; r.p[1]=6; r.p[2]=7; Put(table+208,r);
+        r={}; r.type=160; r.p[0]=1; r.p[1]=4; Put(table+260,r);
+        r.p[1]=2; Put(table+364,r); k={}; budget=32;
+        Check(SkillPreference(save,4,k,budget) && k.converts && k.recoveryCompatible && k.combos==2,
+            "draft compound Combo metadata uses the final replacement instead of its maximum or sum");
         r={}; r.type=116; r.p[0]=5; r.p[2]=6; Put(table+208,r); k={}; budget=32;
         Check(SkillPreference(save,4,k,budget) && !k.recoveryCompatible,
             "a gapped composite can retain manual metadata but cannot claim Auto recovery eligibility");

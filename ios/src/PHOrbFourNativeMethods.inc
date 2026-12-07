@@ -53,6 +53,10 @@
         !PHOrbSameAutomation(expected,&live) || !PHOrbSameFourSkills(expected->fourSkills,live.fourSkills)) return PHOrbSkillRejected;
     if (![self readAssistRecovery:&live frame:frame reason:reason] ||
         !PHOrbSameAssistRecovery(&expected->assistRecovery,&live.assistRecovery)) return PHOrbSkillRejected;
+    if ((live.assistRecovery.leaderMinimumTotalCombo || live.assistRecovery.leaderAttackMinimumCombo ||
+        PHOrbFourSkillCombo(live.fourSkills.members[slot])) &&
+        (![self readEnemyCombo:&live frame:frame reason:reason] ||
+        !PHOrbSameEnemyCombo(&expected->enemyCombo,&live.enemyCombo))) return PHOrbSkillRejected;
     if (!PHOrbFourConversionBenefit(live,unsigned(slot))) return PHOrbSkillUnavailable;
     if (!live.automation.window || live.automation.busy || live.automation.skillUses>=255 ||
         live.multiplayer.remainingSeconds<8) return PHOrbSkillUnavailable;
@@ -71,6 +75,8 @@
         !PHReadU8(live.identity.impl+PHOrbSkillSelectedSourceOffset,&source) || source ||
         ![self readAssistRecovery:&checked frame:frame reason:reason] ||
         !PHOrbSameAssistRecovery(&live.assistRecovery,&checked.assistRecovery)) return PHOrbSkillRejected;
+    if (live.enemyCombo.valid && (![self readEnemyCombo:&checked frame:frame reason:reason] ||
+        !PHOrbSameEnemyCombo(&live.enemyCombo,&checked.enemyCombo))) return PHOrbSkillRejected;
     if (!available) { if (reason) *reason=@"4P 原生判定此轉色技能不可用"; return PHOrbSkillUnavailable; }
     if (!checked.automation.window || checked.automation.busy || checked.multiplayer.remainingSeconds<8) return PHOrbSkillUnavailable;
     _fourRecoverySpent=true; // Any ambiguous start must never be resent.

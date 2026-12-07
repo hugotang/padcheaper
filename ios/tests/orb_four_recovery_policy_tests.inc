@@ -12,7 +12,12 @@ static void FourRecoveryPolicyTests() {
     m.cooldown=6; m.effectCount=1; m.effects[0]={71,{0,1,2,3,4,5,-1,-1}};
     Check(PHOrbFourConversionBenefit(s,1)==2,"six-colour board can repair full Ideal leader inventory");
     e.leaderMinimumTotalCombo=e.leaderAttackMinimumCombo=8;
-    Check(PHOrbFourConversionBenefit(s,1)==2,"orb repair does not invent or reject the separate native Combo bonus calculation");
+    Check(!PHOrbFourConversionBenefit(s,1),"unknown active Combo evidence cannot justify the eight-Combo requirement");
+    s.enemyCombo.valid=s.enemyCombo.bonus.valid=true;
+    Check(!PHOrbFourConversionBenefit(s,1),"a random six-colour board can guarantee only six inventory groups without a bonus");
+    s.enemyCombo.adjustmentTurns=0x401; s.enemyCombo.adjustment=2;
+    Check(PHOrbFourConversionBenefit(s,1)==2,"existing active Combo bonus can make the six-colour lower bound sufficient");
+    s.enemyCombo={};
     e.leaderMinimumTotalCombo=e.leaderAttackMinimumCombo=0;
     m.effects[0]={127,{1,2}};
     Check(PHOrbFourConversionBenefit(s,1)==1,"one water column can recover three attacking colours but not four");
@@ -46,4 +51,30 @@ static void FourRecoveryPolicyTests() {
     Check(PHOrbFourConversionBenefit(s,1)==2,"known unlock before board replacement restores conservative eligibility");
     std::swap(m.effects[0],m.effects[1]);
     Check(!PHOrbFourConversionBenefit(s,1),"unlock after a locked random board cannot retroactively justify that board");
+
+    s.board.flags[0]=0; e.leaderGoals={}; e.leaderAttackGoals={};
+    e.leaderMinimumTotalCombo=e.leaderAttackMinimumCombo=8;
+    s.enemyCombo.valid=s.enemyCombo.bonus.valid=true;
+    const unsigned recorded[6]={6,8,8,1,2,5}; unsigned cell=0;
+    for (unsigned c=0;c<6;++c) for (unsigned j=0;j<recorded[c];++j) s.board.types[cell++]=uint8_t(c);
+    Check(PHOrbFourInventoryTier(s,recorded)==0,"recorded generation32 has seven actual groups for an eight-Combo leader");
+    m.effectCount=2; m.effects[0]={71,{1,5,-1}}; m.effects[1]={160,{1,3}};
+    unsigned capacity=0;
+    Check(PHOrbFourProjectedCounts(s.board,m,counts,&capacity) && capacity==9 &&
+        PHOrbFourConversionBenefit(s,1)==2,"Andromeda two-colour plus three Combo repairs the recorded shortage without predicting positions");
+    m.effectCount=3; m.effects[2]={160,{1,2}};
+    Check(PHOrbFourSkillCombo(m)==2 && PHOrbFourRequiredCombo(s,e.leaderGoals,8,PHOrbFourSkillCombo(m))==6,
+        "recovery uses the final compound Combo replacement rather than adding or taking the maximum");
+    m.effectCount=2;
+    s.enemyCombo.adjustmentTurns=0x401; s.enemyCombo.adjustment=4;
+    Check(PHOrbFourRequiredCombo(s,e.leaderGoals,8,3)==5 && !PHOrbFourConversionBenefit(s,1),
+        "native replacement three does not stack with or improve the existing four-Combo buff");
+    s.enemyCombo.adjustment=-2; s.enemyCombo.subtractTurns=0x401; s.enemyCombo.subtract=2;
+    Check(PHOrbFourRequiredCombo(s,e.leaderGoals,8)==12 && PHOrbFourRequiredCombo(s,e.leaderGoals,8,3)==7,
+        "replacement removes the signed active adjustment but preserves independent Combo subtraction");
+    s.enemyCombo.adjustmentTurns=0; s.enemyCombo.subtractTurns=0;
+    for (unsigned i=0;i<30;++i) s.board.types[i]=uint8_t(i/15);
+    Check(PHOrbFourConversionBenefit(s,1)==2,"compound bonus can ease a failed spatial search despite sufficient inventory");
+    m.effectCount=1; m.effects[0]={160,{1,3}};
+    Check(!PHOrbFourConversionBenefit(s,1),"pure Combo skills remain outside the conversion capability");
 }
