@@ -84,7 +84,7 @@ static void FourWaitSessionTests() {
     // A manual multiplayer intent still cancels when its initial window ends.
     auto e=[SmartOnceTestEngine new]; SmartMultiplayerBoard(e,4);
     auto session=[[PHOrbSession alloc] initWithEngine:e];
-    auto library=[PHOrbDefaultProfiles() mutableCopy]; library[@"onceSmartPlanning"]=@YES;
+    NSMutableDictionary *library=[PHOrbDefaultProfiles() mutableCopy]; library[@"onceSmartPlanning"]=@YES;
     [session configureProfiles:library]; Tick(session,e,Frame()); [session queueOnce];
     e->live.phase=8; Tick(session,e,Frame());
     Check([session.snapshot[@"phase"] isEqual:@"stopped"] && !e->stages,

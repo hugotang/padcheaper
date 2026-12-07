@@ -5,6 +5,7 @@
 - 使用者明確要求「編譯測試」，本批升為 0.5.89，包含首次觸控前的動畫等待、重新讀盤交接、記錄選員相容度與 schema7 診斷。[版本範圍](release-0.5.89.md)
 - 執行 Windows 九組資料／模型、可攜 solver 與記錄選員案例；macOS 完整 native／Session／solver、ASan／UBSan、iPhoneOS arm64／簽章及 `ui_tests=full`。結果完成前不記為通過。
 - CI 維持手動；新交付使用 `E:\ipa\PADCheaper-0.5.89-orbs`，既有 0.5.88 保持不變。真機首盤出手、動畫恢復、停止、選員及本場結算仍待驗。
+- CI #266 已通過 4P native／Session、solver、ASan／UBSan 與 Orb native，新增 Orb Session 測試在編譯時因 `auto` 推導 `mutableCopy` 為 `id` 觸發 `-Werror`。已改成明確 `NSMutableDictionary *`；原失敗 log 與產物雜湊保留，修正後完整 CI 尚待完成。
 - 下方來源階段保留歷史狀態，本節與後續收據記錄本次授權及結果。
 
 
