@@ -14,7 +14,6 @@ static void FourRecoveryNativeFixture() {
     SmartMultiplayerNativeFixture(4);
     for (const auto &guard:FourConversionGuards) std::memcpy(reinterpret_cast<void *>(Header+guard.rva),guard.bytes,64);
     const uintptr_t catalog=reinterpret_cast<uintptr_t>(catalogBytes.data());
-    Put<uint32_t>(Header+PHSaveRVA+PHOrbLeaderCatalogRecordsOffset,14610);
     for (unsigned slot=0;slot<5;++slot) {
         const uintptr_t address=Impl+PHBattleMemberOffset+slot*PHBattleMemberStride;
         SetNativeLeader(slot,uint16_t(100+slot),900,slot);
@@ -31,6 +30,9 @@ static void FourRecoveryNativeFixture() {
         Put<uint8_t>(parameter+12,slot); Put<int8_t>(parameter+204,-1); Put<int8_t>(parameter+216,-1);
         ObservationSetCharge(slot,10);
     }
+    // SetNativeLeader resets the ordinary catalog bounds for every member.
+    // Publish the appended fixed-variant range only after all five are built.
+    Put<uint32_t>(Header+PHSaveRVA+PHOrbLeaderCatalogRecordsOffset,14610);
     SetSkillRecord(900,138,{901,902}); SetSkillRecord(901,194,{31,3,2000,1}); SetSkillRecord(902,170,{31,4,100,25});
     SetSkillRecord(1001,71,{0,1,2,3,4,5,-1,-1}); ObservationSetCooldown(1001,1,4,0);
     for (unsigned row=0;row<5;++row) for (unsigned col=0;col<6;++col) {
@@ -44,11 +46,17 @@ static void FourRecoveryNativeFixture() {
 static void FourRecoveryNativeTests() {
     for (unsigned fault=0;fault<8;++fault) {
         FourRecoveryNativeFixture(); auto engine=[FourNativeSkillEngine new]; PHOrbSnapshot state{};
-        Check([engine readSmartOnce:&state frame:Frame() reason:nil] && PHOrbCanPreview(&state) &&
-            [engine armFourRecovery:&state] && ![engine armFourRecovery:&state] &&
-            [engine readFourRecovery:&state frame:Frame() reason:nil] &&
-            [engine readAssistRecovery:&state frame:Frame() reason:nil] && PHOrbFourConversionBenefit(state,1)==2,
-            "dedicated 4P capability verifies five fixed variants and an independent extra helper");
+        NSString *reason=nil;
+        const bool captured=[engine readSmartOnce:&state frame:Frame() reason:&reason] && PHOrbCanPreview(&state) && state.automation.valid;
+        Check(captured,"4P conversion fixture captures all five fixed variants with valid catalog bounds");
+        const bool armed=captured && [engine armFourRecovery:&state];
+        Check(armed && ![engine armFourRecovery:&state],"4P conversion capability binds once to the captured local board");
+        const bool observed=armed && [engine readFourRecovery:&state frame:Frame() reason:&reason];
+        Check(observed,"dedicated 4P capability reads exact fixed skills and independent extra helper");
+        const bool benefit=observed && [engine readAssistRecovery:&state frame:Frame() reason:&reason] && PHOrbFourConversionBenefit(state,1)==2;
+        Check(benefit,"ready member conversion repairs the fixed leader's missing colour inventory");
+        if (!benefit) std::fprintf(stderr,"4P conversion fixture fault=%u captured=%u armed=%u observed=%u reason=%s\n",
+            fault,unsigned(captured),unsigned(armed),unsigned(observed),reason.UTF8String ?: "none");
         if (fault==1) engine->changeLeaderDuringCanUse=true;
         if (fault==2) changeChargeInCanUse=true;
         if (fault==3) changeSelectionInCanUse=true;
