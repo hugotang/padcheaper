@@ -1,13 +1,15 @@
 # 分批開發與待驗證清單
 
-## 2026-12-08　0.5.91 已授權編譯測試
+## 2026-12-08　0.5.91 編譯測試完成並交付
 
-- 使用者明確要求「編譯測試」，本批升為 0.5.91，包含首次技能選擇、兩盤間原生復活、求路失敗後普通轉色補救與 schema9 診斷。[版本範圍](release-0.5.91.md)
-- 執行 Windows 九組資料／模型、可攜 solver 與 4P policy；macOS 完整 native／Session／真實交接／solver、ASan／UBSan、iPhoneOS arm64／簽章及 `ui_tests=full`。結果完成前不記為通過。
-- 首輪 [CI #270](https://github.com/hugotang/padcheaper/actions/runs/47981218014) 通過 4P native／policy 與 solver 後，因新增 Session fixture 漏引入 `PHOrbFourRecovery.h` 而編譯失敗；已補齊測試標頭，保留原斷言與產品守衛，等待修正來源的完整 CI。
-- [CI #271](https://github.com/hugotang/padcheaper/actions/runs/47982706420) 的真實交接測試抓到產品漏項：放手後原生回合序號前進，復活名單比較卻仍使用上一盤序號。已改用歸檔後、敗北前觀察並固定的回合來源，保留原名單及獨立扣時核對；新增復活期間回合再次改變必須停止的案例。完整 Session／建置／UI 仍待下一輪 CI。
-- 交付使用新目錄 `E:\ipa\PADCheaper-0.5.91-orbs`，0.5.90 保持不變，CI 維持手動；手機技能、復活及同步另待驗。下方保留來源階段歷史狀態。
-
+- 本批首次技能選擇、兩盤間原生復活、求路失敗後普通轉色補救與 schema9 診斷，由 [CI #272](https://github.com/hugotang/padcheaper/actions/runs/47985709225) 第 1 次以 `48c0caa754f31e63e996332910d0258243f5d92f` 通過完整 native／Session／真實交接／solver、ASan／UBSan、iPhoneOS arm64 編譯與嚴格簽章。[版本範圍](release-0.5.91.md)
+- 已執行初始選擇 `0/-1`／拒絕覆寫、來源與原生呼叫邊界、原因保留、不重送、同盤求路失敗後容量正負例與實盤回報；兩盤間歸檔／等隊員／敗北／原生復活／新手勢及停止／輸入／名單變更案例通過。含實際 `PHFourSession`＋`PHOrbSession` 串接與不重複歸檔。
+- 補上放手後原生回合已前進的名單核對：只使用敗北前已觀察的新回合，保留原隊員／隊長來源與扣時守衛；復活期間回合再次前進必須停止。本機 10 項比較與負例通過，完整控制器交接由上述 CI 驗證。
+- Windows 九組資料／模型、可攜 solver 與當前選員／補救 policy 通過；Windows／macOS Coral B4／B5 各 24 路線／144 相位、武裝回復及 Magnard B5 獨立回放通過。Windows API smoke 未用 sanitizer，ASan／UBSan 由 macOS 執行。
+- `ui_tests=full`：瀏覽器及 scene／legacy 首次啟動／重開四輪通過，兩種視窗的 4P 畫面已檢視；巴マミ × なぎさ六份模板逐檔核對保持原樣。
+- 先前失敗紀錄保留於收據與交付驗證目錄：CI #270：Session 測試漏引入補救判定標頭，已補齊；CI #271：復活名單比較仍使用上一盤回合序號，已改綁敗北前已確認的新回合；最終來源已由成功 CI 完整重驗。
+- 新交付 `E:\ipa\PADCheaper-0.5.91-orbs` 與 ZIP 已核對 source／attempt／GitHub digest、Mach-O arm64／iPhoneOS 15.0、版本及簽章、636 份檔案雜湊、637 個 ZIP 項目及 1339 個本機文件連結。0.5.90 交付保持不變，CI 維持手動。[驗證收據](../research/verification-0.5.91.json)
+- `deviceVerified=false`：0.5.90 三場沒有開技；本版初次技能原生回報、實盤求路、兩盤間復活及手機同步仍待驗。包內保留建置時文件快照，START-HERE／verification.json 記錄最終結果；下方保留來源階段歷史狀態。
 
 ## 2026-12-08　0.5.90 三場回報：首次開技與兩盤間復活修正（來源完成，未編譯測試）
 

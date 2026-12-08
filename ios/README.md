@@ -1,6 +1,6 @@
 # 編譯及載入 PADCheaper
 
-目前來源 **0.5.91-orbs** 已授權編譯測試：4P 首次開技、兩盤間復活、普通轉色補救與 schema9 診斷；完整非 UI／UI 驗證進行中。[版本說明](docs/release-0.5.91.md)
+目前交付 **0.5.91-orbs**：4P 首次開技、兩盤間復活、普通轉色補救與 schema9 診斷。Windows 與完整 macOS native／Session／solver／sanitizer／iPhoneOS／簽章、瀏覽器及四輪 UI 通過；手機技能與復活仍待驗。[CI #272](https://github.com/hugotang/padcheaper/actions/runs/47985709225) · [版本說明](docs/release-0.5.91.md) · [驗證收據](research/verification-0.5.91.json)
 
 前次交付 **0.5.90-orbs**：4P Combo 複合技補救、原生復活接續與 schema8 診斷。Windows 與完整 macOS 非 UI／4P／solver／sanitizer／iPhoneOS／簽章、瀏覽器及四輪 UI 通過；手機技能及復活效果待驗。[CI #269](https://github.com/hugotang/padcheaper/actions/runs/47814928184) · [版本說明](docs/release-0.5.90.md) · [驗證收據](research/verification-0.5.90.json)
 

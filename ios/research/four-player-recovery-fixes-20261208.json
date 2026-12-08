@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "date": "2026-12-08",
-  "status": "build-test-authorized-in-progress",
+  "status": "built-tested-delivered-device-pending",
   "baseVersion": "0.5.90-orbs",
   "baseCommit": "2774c375d546d69578454297725c900709c61ac7",
   "authorization": "On 2026-12-08 the user requested 編譯測試: 0.5.91-orbs, full local/macOS suites, manual CI with ui_tests=full, and a new immutable delivery.",
@@ -158,19 +158,24 @@
   ],
   "verification": {
     "staticReceipt": "build/four-recovery-fixes-20261208/source-static.json",
-    "regressionsExecuted": false,
-    "iosCompiled": false,
-    "objcSDKChecked": false,
-    "solverExecuted": false,
-    "ciDispatched": false,
+    "regressionsExecuted": true,
+    "iosCompiled": true,
+    "objcSDKChecked": true,
+    "solverExecuted": true,
+    "ciDispatched": true,
     "versionBumped": true,
-    "packaged": false,
+    "packaged": true,
     "deviceVerified": false,
     "pending": [
-      "Next explicit build/test: full native, policy, Session and real handoff suites, solver and sanitizers, iPhoneOS compile/signature and full UI.",
-      "Device: first-use charged member skill with source-zero native receipt, actual new-board replan, between-board revival with sufficient time, Stop, no repeated skills and normal results."
+      "Device: first-use charged member native skill receipt and real-board replan, sufficient-time between-board revival, Stop, no repeated skills and normal results/synchronization."
     ],
     "buildVersion": "0.5.91-orbs",
-    "uiScope": "full"
+    "uiScope": "full",
+    "uiExecuted": true,
+    "buildCommit": "48c0caa754f31e63e996332910d0258243f5d92f",
+    "runId": "47985709225",
+    "runNumber": 272,
+    "attempt": 1,
+    "receipt": "verification-0.5.91.json"
   }
 }

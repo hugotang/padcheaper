@@ -1,9 +1,9 @@
 # PADCheaper iOS 版本紀錄
 
-## 0.5.91-orbs（已授權編譯測試）
+## 0.5.91-orbs（2026-12-08 交付）
 
-- 修正 4P 初始技能選擇 `0`、上一盤歸檔後的復活空檔，以及同盤 Combo 求路失敗後的一次普通轉色補救；schema9 保留具體原生呼叫／拒絕原因與完成數。[版本說明](docs/release-0.5.91.md)
-- 完整非 UI／UI 驗證進行中；手機初次開技、實盤求路與兩盤間復活仍待驗。
+- 修正 4P 初始技能選擇 `0`、上一盤歸檔後的復活空檔，以及同盤 Combo 求路失敗後的一次普通轉色補救；schema9 保存具體原生呼叫／拒絕原因與完成數。
+- [CI #272](https://github.com/hugotang/padcheaper/actions/runs/47985709225) 第 1 次以 `48c0caa754f31e63e996332910d0258243f5d92f` 通過完整 native／Session／真實交接／solver、ASan／UBSan、iPhoneOS／簽章、瀏覽器及四輪 UI；Windows 九組資料模型、可攜 solver 與 4P policy 通過。手機初次開技與兩盤間復活待驗。[版本說明](docs/release-0.5.91.md) · [驗證收據](research/verification-0.5.91.json)
 
 ## 0.5.90-orbs（2026-12-08 交付）
 

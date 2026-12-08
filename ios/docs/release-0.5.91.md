@@ -1,6 +1,6 @@
 # PADCheaper 0.5.91-orbs
 
-2026-12-08 已授權編譯測試，驗證進行中。
+2026-12-08 編譯測試通過並交付。[CI #272](https://github.com/hugotang/padcheaper/actions/runs/47985709225) 第 1 次，二進位來源 `48c0caa754f31e63e996332910d0258243f5d92f`。[驗證收據](../research/verification-0.5.91.json)
 
 - 修正 4P 無武裝固定隊員初始技能選擇 `0` 被誤拒；`0/-1` 仍須通過本體技／CD、原生可用性與來源零重讀，不改寫選擇值。
 - schema9 保存具體開技拒絕原因、selection／state／charge／CD、原生可用性是否呼叫及結果、選定來源與是否送出 start，並保留於盤面歷程。舊 log 缺少這些欄位，不能斷言每次未開技都是選擇值造成。
@@ -10,4 +10,4 @@
 
 [4P 使用與限制](four-player-auto.md) · [本批研究](../research/four-player-recovery-fixes-20261208.json)
 
-預定驗證 Windows 九組資料／模型、可攜 solver 及 4P policy；macOS 完整 native／Session／真實交接／solver、ASan／UBSan、iPhoneOS arm64 編譯與嚴格簽章，以及完整瀏覽器和 scene／legacy 首次啟動／重開 UI。`deviceVerified=false`：初次技能原生回報、實盤重新求路、兩盤間復活、停止後不接續與手機同步仍待驗。
+Windows 九組資料／模型、可攜 solver 及 4P policy 通過；macOS 完整 native／Session／真實交接／solver、ASan／UBSan、iPhoneOS arm64 編譯與嚴格簽章通過，完整瀏覽器和 scene／legacy 首次啟動／重開四輪 UI 通過。初始選擇、拒絕原因保留、同盤容量正負例、實盤回報與兩盤間復活／停止／輸入／名單變更案例已執行。`deviceVerified=false`：初次技能原生回報、實盤重新求路、兩盤間復活、停止後不接續與手機同步仍待驗。
