@@ -50,13 +50,14 @@ static void FourRecordedHeartSolverTests() {
         Check(hearts==(record.generation==88 ? 3u : 4u) && !o.activity.preferLongMatchAttack && o.steps==48 && o.beam==512,
             "recorded low-HP search uses the actual heart supply, roster, budget and gesture limits");
 
-        PHOrbEvaluation v{}; uint32_t damage=0; uint8_t contacts=0;
+        uint32_t damage=0; uint8_t contacts=0;
         if (record.generation==88) {
             // Replay evidence only. Neither the 24-step device path nor the
             // extra twelve swaps below is provided to the independent solve.
             const uint8_t cells[]{8,15,21,22,28,21,20,19,14,7,8,13,12,7,0,1,2,8,13,6,1,2,9,16,11,
                 5,10,17,22,21,26,20,15,16,21,15,10};
             PHOrbRoute witness{}; witness.diagonal=true; std::copy_n(cells,std::size(cells),witness.cells);
+            PHOrbEvaluation v{};
             for (unsigned steps:{24u,36u}) {
                 witness.count=uint8_t(steps+1);
                 Check(PHOrbEvaluateRoute(b,witness,o,v,damage,contacts) && v.goalsMet && v.hazardsSafe &&
@@ -65,6 +66,7 @@ static void FourRecordedHeartSolverTests() {
             }
         }
         std::atomic_bool cancel{false}; PHOrbRoute route{}; PHOrbBoard replay{};
+        PHOrbEvaluation v{};
         const auto status=PHOrbSolve(b,o,cancel,route);
         const bool valid=status==PHOrbSolveStatus::Solved && route.count>=2 && route.count<=o.steps+1 &&
             PHOrbReplay(&b,&route,route.count-1,&replay) && PHOrbEvaluateRoute(b,route,o,v,damage,contacts);
@@ -72,9 +74,11 @@ static void FourRecordedHeartSolverTests() {
         const bool accepted=valid && v.goalsMet && v.hazardsSafe && !damage && v.largestGroups[record.longColor]>=8 &&
             v.heartMatches && (hearts==3 || (v.firstWaveFourColors&32)) && v.firstWaveCombos>=requiredCombo &&
             Oracle(replay,true).first==v.firstWaveCombos;
-        if (!accepted) std::fprintf(stderr,"4P generation %u status=%u, first Combo=%u, hearts=%u, steps=%u, guide passes=%u\n",
+        std::fprintf(accepted ? stdout : stderr,
+            "4P generation %u status=%u firstCombo=%u heartGroups=%u heartFour=%u link=%u steps=%u elapsedMS=%u\n",
             record.generation,unsigned(status),unsigned(v.firstWaveCombos),unsigned(v.heartMatches),
-            route.count ? unsigned(route.count-1) : 0u,unsigned(route.heartThreeGuidePasses));
+            unsigned((v.firstWaveFourColors & 32) != 0),unsigned(v.largestGroups[record.longColor]),
+            route.count ? unsigned(route.count-1) : 0u,unsigned(route.elapsedMS));
         Check(accepted,"recorded 4P solve finds the low-HP first-wave heart group with its eight-link and Combo target");
     }
 }
