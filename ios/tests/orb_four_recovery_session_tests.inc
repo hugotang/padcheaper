@@ -147,9 +147,16 @@ static void FourSpatialConversionSessionTests() {
     }
 }
 static void FourLongMatchSessionTests() {
-    for (unsigned scenario=0;scenario<5;++scenario) {
+    for (unsigned scenario=0;scenario<8;++scenario) {
         auto e=[FourConversionEngine new]; FourShortageBoard(e,2); auto &s=e->live;
         s.board=FourLongMatchLayout(true); s.board.fixedStart=11;
+        const bool threeHearts=scenario>=5;
+        const bool manual=scenario==3 || scenario==4 || scenario==6;
+        if (threeHearts) {
+            // The two movable cells contain hearts. A third, taped heart
+            // stays isolated. The original eight-plus route is executable.
+            s.automation.hpKnown=true; s.automation.hp=2711; s.automation.maximumHP=10000;
+        }
         s.board.tapeMask=((UINT64_C(1)<<30)-1)&~((UINT64_C(1)<<10)|(UINT64_C(1)<<11));
         for (unsigned i=0;i<30;++i) if (s.board.tapeMask&(UINT64_C(1)<<i)) s.board.flags[i]|=PHOrbFlagTape;
         auto &leader=s.assistRecovery; leader.leaderGoals=FourLongMatchGoals(); leader.leaderGoals.count=1;
@@ -164,13 +171,21 @@ static void FourLongMatchSessionTests() {
         // fire-four/water-column requirements cannot fit this taped square.
         // Isolate the successful manual policy case, then retain those goals
         // in a separate negative case to prove they are never discarded.
-        if (scenario==3) { settings[@"mode"]=@"combo"; settings[@"goals"]=@[]; }
+        if (manual && scenario!=4) { settings[@"mode"]=@"combo"; settings[@"goals"]=@[]; }
         [session configureSettings:settings];
         NSMutableDictionary *profiles=[PHOrbDefaultProfiles() mutableCopy]; profiles[@"onceSmartPlanning"]=@YES;
         [session configureProfiles:profiles]; Tick(session,e,Frame());
         PHOrbSnapshot current{}; [session readFourBattle:&current frame:Frame() reason:nil];
-        if (scenario>=3) [session queueOnce];
+        if (manual) [session queueOnce];
         else Check([session startFourBoard:&current frame:Frame() reason:nil],"explicit 4P board accepts long-match fixture");
+        if (scenario==7) {
+            Check(UntilPhase(session,e,@"arming"),"three-heart route reaches the real pre-touch boundary");
+            s.automation.hp=s.automation.maximumHP;
+            Check(UntilPhase(session,e,@"stopped") && !e->stages && !e->releases && !e->healingCalls && !e->conversionCalls,
+                "changing HP before touch retires the low-HP route without sending input");
+            [session queueStop:@"heart preference HP changed"];
+            continue;
+        }
         const bool blocked=scenario==4;
         const bool reached=UntilPhase(session,e,blocked ? @"stopped" : @"complete");
         if (!reached) std::fprintf(stderr,"Long-match Session scenario=%u phase=%s message=%s plan=%s\n",scenario,
@@ -181,9 +196,19 @@ static void FourLongMatchSessionTests() {
         NSDictionary *plan=session.snapshot[@"goalPlan"];
         NSArray *history=session.snapshot[@"executionHistory"];
         NSDictionary *search=history.lastObject[@"search"];
-        Check([plan[@"fourLongMatchAttackPreference"] boolValue]==(scenario==0) &&
-            [search[@"fourPreferLongMatchAttack"] boolValue]==(scenario==0),
+        const bool longAttack=scenario==0 || scenario==5;
+        Check([plan[@"fourLongMatchAttackPreference"] boolValue]==longAttack &&
+            [search[@"fourPreferLongMatchAttack"] boolValue]==longAttack,
             "only the current explicit 4P long leader with effective roster enables and records shape/output preference");
+        const bool preferThree=threeHearts && !manual;
+        Check([plan[@"fourHeartThreePreference"] boolValue]==preferThree &&
+            [search[@"fourPreferHeartThree"] boolValue]==preferThree &&
+            [plan[@"goalPriorityOrder"] containsObject:@"first-wave-heart-three"]==preferThree,
+            "unreachable three hearts are an optional low-HP 4P Auto preference; manual once keeps its own policy");
+        if (preferThree) Check([plan[@"teamTurnHPDependent"] boolValue] &&
+            [search[@"heartThreeGuidePasses"] unsignedIntValue]>0 &&
+            ![history.lastObject[@"releaseEvaluation"][@"heartMatches"] unsignedIntValue],
+            "a bounded heart guide returns the legal original route when the board forbids joining the hearts");
         Check(e->healingCalls==0 && e->conversionCalls==0 && e->releases==unsigned(!blocked),
             "long-match output never spends a skill or submits a second board");
         if (blocked) Check(!e->stages && [plan[@"teamTurnPreserveRequiredGoals"] boolValue] &&

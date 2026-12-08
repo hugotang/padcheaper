@@ -130,6 +130,21 @@ static void AttackPolicyTests() {
         Check(Better(highCombo,highAttack,false,false,policy,true),"a heart triple or cascade four is not a first-wave heart four");
     }
     {
+        PHOrbActivityObjective hearts{}; hearts.preferHeartThree=hearts.preferFirstWaveCombos=true;
+        auto plain=a,healed=b;
+        plain.score.result.firstWaveCombos=6; plain.score.result.heartMatches=0;
+        healed.score.result.firstWaveCombos=5; healed.score.result.heartMatches=1;
+        Check(Better(healed,plain,false,false,hearts,true),"a first-wave triple precedes optional Combo at low HP");
+        hearts.preferLongMatchAttack=true;
+        Check(Better(healed,plain,false,false,hearts,true),"a first-wave triple precedes optional long-match output");
+        healed.score.result.heartMatches=0;
+        Check(Better(plain,healed,false,false,hearts,true),"a cascade-only heart group earns no first-wave preference");
+        healed.score.result.heartMatches=1; healed.score.result.goalsMet=false;
+        Check(Better(plain,healed,false,false,hearts,true),"three hearts cannot replace a required condition");
+        healed.score.result.goalsMet=true; healed.score.result.hazardsSafe=false;
+        Check(Better(plain,healed,false,false,hearts,true),"three hearts cannot make an unsafe route executable");
+    }
+    {
         PHOrbActivityObjective combo{}; combo.firstWaveOnly=combo.comboPriority=combo.comboBeforeAttack=true;
         auto highCombo=b,highAttack=a; highCombo.score.result.firstWaveCombos=8; highAttack.score.result.firstWaveCombos=7;
         Check(Better(highCombo,highAttack,false,false,combo,true) && !Better(highAttack,highCombo,false,false,combo,true),

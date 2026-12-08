@@ -148,12 +148,15 @@ static inline bool PHOrbFourLowHP(const PHOrbSnapshot &s,unsigned percent=50) {
     return a.valid && a.hpKnown && a.hp && a.maximumHP && a.hp<=a.maximumHP &&
         uint64_t(a.hp)*100<=uint64_t(a.maximumHP)*percent;
 }
-// A shape preference, not a numerical heal estimate or permission to survive
-// an enemy turn. Only effective native holders count; four hearts must exist.
-static inline bool PHOrbFourHeartPreference(const PHOrbSnapshot &s) {
+// First-removal preferences on the current board. Three ordinary hearts do
+// not need an awakening. Only an effective holder justifies an exact four.
+static inline unsigned PHOrbFourPreferredHeartCount(const PHOrbSnapshot &s) {
     unsigned counts[6]{};
-    return PHOrbFourLowHP(s) && s.assistRecovery.valid && s.assistRecovery.heartFourKnown &&
-        (s.assistRecovery.heartFourProviders&31) && PHOrbFourCounts(s.board,counts) && counts[5]>=4;
+    if (!PHOrbFourLowHP(s) || !PHOrbFourCounts(s.board,counts)) return 0;
+    if (counts[5]==3) return 3;
+    if (counts[5]>=4 && s.assistRecovery.valid && s.assistRecovery.heartFourKnown &&
+        (s.assistRecovery.heartFourProviders&31)) return 4;
+    return 0;
 }
 static inline bool PHOrbFourReadyMember(const PHOrbSnapshot &s,unsigned slot) {
     if (slot<1 || slot>4 || !s.fourSkills.valid || !s.automation.valid) return false;

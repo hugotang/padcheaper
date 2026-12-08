@@ -53,6 +53,7 @@
         trace[@"fourComboBeforeAttack"]=@(_solveOptions.activity.comboBeforeAttack);
         trace[@"fourPreferFirstWaveCombos"]=@(_solveOptions.activity.preferFirstWaveCombos);
         trace[@"fourPreferHeartFour"]=@(_solveOptions.activity.preferHeartFour);
+        trace[@"fourPreferHeartThree"]=@(_solveOptions.activity.preferHeartThree);
         trace[@"fourPreferLongMatchAttack"]=@(_solveOptions.activity.preferLongMatchAttack);
         trace[@"fourSharedDeadline"]=@(_fourSolveDeadline);
     }
@@ -219,6 +220,7 @@
             @"attackPreference":_searchTrace[@"attackPreference"] ?: @{},
             @"fourPreferFirstWaveCombos":@(_solveOptions.activity.preferFirstWaveCombos),
             @"fourPreferHeartFour":@(_solveOptions.activity.preferHeartFour),
+            @"fourPreferHeartThree":@(_solveOptions.activity.preferHeartThree),
             @"fourPreferLongMatchAttack":@(_solveOptions.activity.preferLongMatchAttack),
             @"fourComboBeforeAttack":@(_solveOptions.activity.comboBeforeAttack),
             @"beamSelection":_searchTrace[@"beamSelection"] ?: @{},
@@ -236,6 +238,7 @@
             @"searchPasses":@(_route.searchPasses), @"backtracks":@(_route.backtracks), @"exploredDepth":@(_route.exploredDepth),
             @"squareRecoveryPasses":@(_route.squareRecoveryPasses),
             @"cascadeRecoveryPasses":@(_route.cascadeRecoveryPasses),
+            @"heartThreeGuidePasses":@(_route.heartThreeGuidePasses),
             @"attackAlternativePasses":@(_route.attackAlternativePasses),
             @"attackAlternativeCandidates":@(_route.attackAlternativeCandidates),
             @"attackAlternativeImprovements":@(_route.attackAlternativeImprovements),
@@ -542,6 +545,7 @@
         @"searchPasses":@(_route.searchPasses), @"backtracks":@(_route.backtracks), @"exploredDepth":@(_route.exploredDepth),
         @"squareRecoveryPasses":@(_route.squareRecoveryPasses),
         @"cascadeRecoveryPasses":@(_route.cascadeRecoveryPasses),
+        @"heartThreeGuidePasses":@(_route.heartThreeGuidePasses),
         @"attackAlternativePasses":@(_route.attackAlternativePasses),
         @"attackAlternativeCandidates":@(_route.attackAlternativeCandidates),
         @"attackAlternativeImprovements":@(_route.attackAlternativeImprovements),

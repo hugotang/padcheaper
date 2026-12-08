@@ -10,6 +10,7 @@ struct PHOrbActivityObjective {
     bool comboBeforeAttack = false; // 4P shortage only; safety and required goals still lead.
     bool preferFirstWaveCombos = false; // Rank full-goal routes without changing cascade accounting.
     bool preferHeartFour = false; // Low HP with effective heal awakenings; optional, never a survival bound.
+    bool preferHeartThree = false; // Low HP with exactly three available hearts on the current 4P board.
     bool preferLongMatchAttack = false; // 4P eight-plus goals: effective member output before optional Combo.
     uint8_t colors = 0, linkLength = 12;
     uint16_t comboWeight = 0, rowWeight = 0, linkWeight = 0, stepCost = 0;

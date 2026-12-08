@@ -166,7 +166,7 @@
     NSMutableArray *inventory=[NSMutableArray new]; unsigned inventoryCapacity=0;
     for (unsigned c:counts) { [inventory addObject:@(c)]; inventoryCapacity+=c/3; }
     const bool critical=PHOrbFourLowHP(evidence,25);
-    const bool preferHearts=healingEnabled && PHOrbFourHeartPreference(evidence) && !critical;
+    const bool preferHearts=healingEnabled && !critical && PHOrbFourPreferredHeartCount(evidence)==4;
     const bool needsHealing=healingEnabled && PHOrbFourLowHP(evidence) && !preferHearts &&
         [_engine respondsToSelector:@selector(useFourHealing:expected:frame:diagnostics:reason:)];
     NSMutableDictionary *trace=[@{@"status":@"inventory-sufficient",@"counts":inventory,

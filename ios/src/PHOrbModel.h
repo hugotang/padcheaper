@@ -523,6 +523,7 @@ typedef struct {
     PHOrbFishingExchange fishingExchanges[PHOrbRouteMaxFishingExchanges];
     uint8_t squareRecoveryPasses; // Subset of searchPasses, at most two; same deadline.
     uint8_t cascadeRecoveryPasses; // Subset of searchPasses; actual gravity-board hints.
+    uint8_t heartThreeGuidePasses; // 4P low HP, retained drag and optional fresh starts on the same deadline.
     uint8_t attackAlternativePasses, attackAlternativeImprovements; // At most four optional directions, same deadline.
     uint32_t attackAlternativeCandidates; // Canonically scored against the original goals.
     uint8_t sixFourRepairPasses; // Subset of searchPasses; full-gesture segment repair, at most two.

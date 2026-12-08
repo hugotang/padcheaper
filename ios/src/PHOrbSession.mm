@@ -24,6 +24,25 @@
 #include <chrono>
 
 namespace {
+void SetFourPuzzlePriorities(NSMutableDictionary *plan,const PHOrbActivityObjective &activity) {
+    NSMutableArray *order=[@[@"release-hazards",@"all-required-goals",@"avoid-extra-damage"] mutableCopy];
+    NSMutableString *reason=[@"保留本層必要條件" mutableCopy];
+    if (activity.preferHeartFour || activity.preferHeartThree) {
+        [order addObject:activity.preferHeartFour ? @"first-wave-heart-four" : @"first-wave-heart-three"];
+        [reason appendString:activity.preferHeartFour ? @"，低血量優先首消四心" : @"，低血量優先首消盤上三心"];
+    }
+    if (activity.preferLongMatchAttack) {
+        [order addObjectsFromArray:@[@"long-match-attack-quality",@"first-wave-combo"]];
+        [reason appendString:@"，再比較長連珠隊員輸出與額外首消 Combo"];
+    } else {
+        [order addObjectsFromArray:@[@"first-wave-combo",@"optional-attack-quality"]];
+        [reason appendString:@"，再比較首消 Combo 與隊員輸出"];
+    }
+    [order addObject:@"route"];
+    [reason appendString:@"。關卡特殊得分尚未估算。"];
+    plan[@"goalPriorityOrder"]=[order copy];
+    plan[@"teamTurnReason"]=[reason copy];
+}
 constexpr double StepSeconds = 0.065, PreviewLifetime = 45, ExecutionLimit = 4, TimeMargin = 0.40;
 constexpr double ArmDelay = 0.35;
 constexpr double AutomationSettle = 0.20, SkillTimeout = 30, TurnTimeout = 90;
@@ -320,6 +339,7 @@ NSMutableDictionary *SearchAttemptTrace(const PHOrbSolveOptions &options, PHOrbS
         @"searchPasses":@(route.searchPasses), @"backtracks":@(route.backtracks),
         @"squareRecoveryPasses":@(route.squareRecoveryPasses),
         @"cascadeRecoveryPasses":@(route.cascadeRecoveryPasses),
+        @"heartThreeGuidePasses":@(route.heartThreeGuidePasses),
         @"attackAlternativePasses":@(route.attackAlternativePasses),
         @"attackAlternativeCandidates":@(route.attackAlternativeCandidates),
         @"attackAlternativeImprovements":@(route.attackAlternativeImprovements),
@@ -1255,17 +1275,15 @@ struct EightPreparationState {
         ![_goalPlan[@"teamTurnLeaderRequired"] boolValue]) _preview.assistRecovery={};
     if (_fourPuzzle && [_goalPlan[@"teamTurnActive"] boolValue]) {
         options.activity.preferFirstWaveCombos=true;
-        options.activity.preferHeartFour=PHOrbFourHeartPreference(_preview);
+        const unsigned hearts=PHOrbFourPreferredHeartCount(_preview);
+        options.activity.preferHeartFour=hearts==4;
+        options.activity.preferHeartThree=hearts==3;
         NSMutableDictionary *plan=[_goalPlan mutableCopy];
         plan[@"fourHeartFourPreference"]=@(options.activity.preferHeartFour);
+        plan[@"fourHeartThreePreference"]=@(options.activity.preferHeartThree);
         plan[@"fourHeartFourProviders"]=@(_preview.assistRecovery.heartFourProviders&31);
-        plan[@"teamTurnHPDependent"]=@(options.activity.preferHeartFour);
-        plan[@"teamTurnReason"]=options.activity.preferHeartFour ?
-            @"低血量：保留本層必要條件，優先首消四心，再比較首消 Combo 與隊員輸出" :
-            @"保留本層必要條件，優先首消 Combo，再比較隊員輸出；關卡特殊得分尚未估算";
-        plan[@"goalPriorityOrder"]=options.activity.preferHeartFour ?
-            @[@"release-hazards",@"all-required-goals",@"avoid-extra-damage",@"first-wave-heart-four",@"first-wave-combo",@"optional-attack-quality",@"route"] :
-            @[@"release-hazards",@"all-required-goals",@"avoid-extra-damage",@"first-wave-combo",@"optional-attack-quality",@"route"];
+        plan[@"teamTurnHPDependent"]=@(hearts!=0);
+        SetFourPuzzlePriorities(plan,options.activity);
         _goalPlan=[plan copy];
     }
     if (!_fourPuzzle && [_goalMode isEqual:@"manual"] && _preview.automation.valid &&
@@ -1326,14 +1344,7 @@ struct EightPreparationState {
             PHOrbLongMatchAttackPreferred(_preview.board,options.goals,options.attack.roster);
         NSMutableDictionary *plan=[_goalPlan mutableCopy];
         plan[@"fourLongMatchAttackPreference"]=@(options.activity.preferLongMatchAttack);
-        if (options.activity.preferLongMatchAttack) {
-            plan[@"teamTurnReason"]=options.activity.preferHeartFour ?
-                @"低血量：保留必要條件及首消四心，長連珠先比較有效橫排、3×3 等隊員輸出，再比較首消 Combo" :
-                @"保留必要條件，長連珠先比較有效橫排、3×3 等隊員輸出，再比較首消 Combo；關卡特殊得分尚未估算";
-            plan[@"goalPriorityOrder"]=options.activity.preferHeartFour ?
-                @[@"release-hazards",@"all-required-goals",@"avoid-extra-damage",@"first-wave-heart-four",@"long-match-attack-quality",@"first-wave-combo",@"route"] :
-                @[@"release-hazards",@"all-required-goals",@"avoid-extra-damage",@"long-match-attack-quality",@"first-wave-combo",@"route"];
-        }
+        if (options.activity.preferLongMatchAttack) SetFourPuzzlePriorities(plan,options.activity);
         _goalPlan=[plan copy];
     }
     // Only the exact built-in Stage light recipe opts into this search. Fresh
@@ -1974,6 +1985,7 @@ struct EightPreparationState {
             trace[@"beamSelection"] = BeamSelectionTrace(route.beamSelection);
             trace[@"squareRecoveryPasses"] = @(route.squareRecoveryPasses);
             trace[@"cascadeRecoveryPasses"] = @(route.cascadeRecoveryPasses);
+            trace[@"heartThreeGuidePasses"] = @(route.heartThreeGuidePasses);
             trace[@"attackAlternativePasses"] = @(route.attackAlternativePasses);
             trace[@"attackAlternativeCandidates"] = @(route.attackAlternativeCandidates);
             trace[@"attackAlternativeImprovements"] = @(route.attackAlternativeImprovements);

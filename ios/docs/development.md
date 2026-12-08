@@ -1,5 +1,12 @@
 # 分批開發與待驗證清單
 
+## 2026-12-08　4P Auto 低血量首消三心（原始碼完成，待編譯測試）
+
+- 0.5.93 實機第 15 盤（generation 88）出手前 HP 2,711／10,000，盤上九火、三心。原始 24 步路徑為火 8 連、首消 5 Combo、零心消。從同一條路再走 12 步可達火 8 連、三心和首消 6 Combo。第 13、14 盤（generation 83、85）各有首消四心。第 15 盤放珠後，原生敗北時剩 17.8 秒，復活序號從 0 變成 1 後時計歸零，實機已記錄 `revival-clock-exhausted`。
+- 本場 4P Auto 以準備完成後的盤面及 HP 決定偏好。HP 不高於 50%、可消盤面恰有三心時，必要條件與危險珠檢查排在首消三心之前。找到合格路線後，solver 可在同一截止時間內從已保留的路徑延伸，再從合法起點搜尋。候選只有在原本的放珠排序較佳時才會取代已保留路線。技能準備仍獨立檢查本場來源與就緒回報。[盤面條件](../src/PHOrbFourRecovery.h) · [搜尋](../src/PHOrbSolver.cpp)
+- 已寫入三盤原盤、HP、隊員覺醒與搜尋時限的回歸案例。第 15 盤待驗收目標是 solver 自行在 396 ms、48 步、beam 512 內找到火 8 連、首消三心及至少 6 Combo。第 13、14 盤分別以 396／398 ms 驗收水／暗 8 連、首消四心及至少 4 Combo；另涵蓋手動單次隔離與三心無法相連時仍放開合格路線。`fourPreferHeartThree`、`heartThreeGuidePasses`、`releaseEvaluation.heartMatches` 分別記錄本盤偏好、搜尋次數及首消結果。[原盤案例](../tests/orb_four_heart_solver_tests.inc) · [Session 案例](../tests/orb_four_recovery_session_tests.inc)
+- 已完成 C11／C++17 語法檢查，並逐盤核對案例的起盤、強化珠、HP、目標及搜尋時間。另有出手前 HP 改變時撤銷路線的 Session 案例。solver、Session、iOS 編譯及手機驗收待執行，手機需核對新版本的實際選路與 HP 變化。
+
 ## 2026-12-08　0.5.93 編譯測試完成並交付
 
 - 本批長連珠橫排／3×3／12 連偏好、一般形狀診斷與復活耗時停止原因，由 [CI #276](https://github.com/hugotang/padcheaper/actions/runs/48027238625) 第 1 次以 `a27f6b2d9c7b91ba24b807f94541d5df4f19c9f5` 通過完整 native／policy／Session／真實交接／solver、ASan／UBSan、iPhoneOS arm64 編譯與嚴格簽章。[版本範圍](release-0.5.93.md)

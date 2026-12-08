@@ -40,13 +40,24 @@ static void FourHealingPolicyTests() {
     }
     Check(!PHOrbFourHealingBenefit(s,0) && !PHOrbFourHealingBenefit(s,5),"leader and extra helper cannot use the selected-member HP capability");
     e.heartFourKnown=true; e.heartFourProviders=2;
-    Check(PHOrbFourHeartPreference(s),"low HP and effective recovery awakening prefer an available four-heart match");
+    Check(PHOrbFourPreferredHeartCount(s)==4,"low HP and effective recovery awakening prefer an available four-heart match");
     e.heartFourProviders=0;
-    Check(!PHOrbFourHeartPreference(s),"bound or disabled recovery awakenings confer no shape preference");
+    Check(PHOrbFourPreferredHeartCount(s)==0,"bound or disabled recovery awakenings confer no four-heart preference");
     e.heartFourProviders=2; e.heartFourKnown=false;
-    Check(!PHOrbFourHeartPreference(s),"unreadable awakening effects cannot confer a heart-four preference");
+    Check(PHOrbFourPreferredHeartCount(s)==0,"unreadable awakening effects cannot confer a heart-four preference");
     e.heartFourKnown=true; s.automation.hp=501;
-    Check(!PHOrbFourHeartPreference(s),"ordinary healthy boards retain Combo priority");
+    Check(PHOrbFourPreferredHeartCount(s)==0,"ordinary healthy boards retain Combo priority");
+    s.board.types[25]=s.board.types[26]=0; // Three hearts left from the original five.
+    e.heartFourKnown=false; e.heartFourProviders=0;
+    Check(PHOrbFourPreferredHeartCount(s)==0,"three hearts above the low-HP threshold keep ordinary ranking");
+    s.automation.hp=500;
+    Check(PHOrbFourPreferredHeartCount(s)==3,"at exactly half HP an ordinary triple needs no recovery awakening");
+    s.automation.hpKnown=false;
+    Check(PHOrbFourPreferredHeartCount(s)==0,"unknown HP cannot opt into heart-three ranking");
+    s.automation.hpKnown=true; s.board.unmatchableColors=32;
+    Check(PHOrbFourPreferredHeartCount(s)==0,"unmatchable hearts are ineligible");
+    s.board.unmatchableColors=0; s.board.types[27]=0;
+    Check(PHOrbFourPreferredHeartCount(s)==0,"two remaining hearts cannot provide a first-wave triple");
 }
 static void FourRecoveryPolicyTests() {
     FourHealingPolicyTests();

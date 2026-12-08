@@ -1,0 +1,80 @@
+#include "PHOrbFourRecovery.h"
+
+// 0.5.93, run 2, generations 83/85/88. All three releases used this roster.
+static PHOrbAttackObjective FourRecordedHeartAttack() {
+    PHOrbAttackObjective attack{};
+    auto &r=attack.roster; r.known=true; r.signature=17945879483339396134ULL; r.colors=15;
+    const unsigned numbers[]{6657,3747,12680,1346,1947};
+    const unsigned primary[]{2,0,1,2,0};
+    for (unsigned i=0;i<5;++i) {
+        auto &m=r.members[i]; m.number=numbers[i]; m.attribute[primary[i]]=i ? 1000 : 1050;
+        if (i!=2) m.attribute[i==1 ? 2 : 3]=1000.0/3;
+        m.four=m.ell=m.tee=m.cross=m.square=m.link12=1;
+        m.combo7=m.combo10=m.combo14=m.combo15=1;
+        std::fill_n(m.rainbow,3,1); std::fill_n(m.paired,3,1); std::fill_n(m.column,5,1);
+    }
+    r.members[0].square=r.members[3].square=12.25;
+    r.members[0].combo7=r.members[0].combo14=4;
+    r.members[1].cross=3; r.members[2].tee=8;
+    r.members[4].four=1.7; r.members[4].ell=2.2; r.members[4].rainbow[1]=4.5;
+    r.rowBonus[2]=.6; attack.four[0]=attack.four[3]=1;
+    return attack;
+}
+
+static void FourRecordedHeartSolverTests() {
+    struct RecordedBoard {
+        unsigned generation,hp,budgetMS,longColor;
+        uint8_t types[30];
+        std::vector<unsigned> enhanced;
+    };
+    const RecordedBoard boards[]{
+        {83,3089,396,1,{0,4,5,5,2,1, 3,4,5,0,1,5, 1,1,2,1,2,2, 2,0,1,3,1,0, 0,3,5,1,5,0},{2,3,8,26,28}},
+        {85,1491,398,4,{4,2,0,4,4,3, 3,2,5,4,4,2, 4,0,5,5,2,3, 2,2,1,4,4,0, 0,3,5,3,5,0},{8,14,15,26,28}},
+        {88,2711,396,0,{0,4,0,2,5,2, 3,0,5,4,4,0, 0,4,3,1,0,0, 1,2,2,0,3,2, 0,3,5,3,2,3},{4,8,26}}
+    };
+    const auto attack=FourRecordedHeartAttack();
+    for (const auto &record:boards) {
+        PHOrbSnapshot s{}; auto &b=s.board; b.width=6; b.height=5; b.minErase=3;
+        std::copy_n(record.types,30,b.types);
+        for (unsigned i=0;i<30;++i) b.tokens[i]=i+1;
+        for (unsigned i:record.enhanced) b.enhancement[i]=1031127695;
+        s.automation.valid=s.automation.hpKnown=true; s.automation.hp=record.hp; s.automation.maximumHP=10000;
+        s.assistRecovery.valid=s.assistRecovery.heartFourKnown=true; s.assistRecovery.heartFourProviders=10;
+        auto o=PHOrbOptionsForQuality(PHOrbSearchQuality::Thorough);
+        o.milliseconds=record.budgetMS; o.goals=Goals(PHOrbGoalMatch,63,1,8); o.attack=attack;
+        o.goals.items[o.goals.count++]={PHOrbGoalCombo,0,4,0}; o.goals.comboFirstWave=true;
+        o.diagonal=o.thornComboPriority=o.allowPoisonWithHeartFour=o.allowThornsWithHeartMatch=true;
+        const unsigned hearts=PHOrbFourPreferredHeartCount(s);
+        o.activity.preferFirstWaveCombos=true; o.activity.preferHeartThree=hearts==3; o.activity.preferHeartFour=hearts==4;
+        o.activity.preferLongMatchAttack=PHOrbLongMatchAttackPreferred(b,o.goals,o.attack.roster);
+        Check(hearts==(record.generation==88 ? 3u : 4u) && !o.activity.preferLongMatchAttack && o.steps==48 && o.beam==512,
+            "recorded low-HP search uses the actual heart supply, roster, budget and gesture limits");
+
+        PHOrbEvaluation v{}; uint32_t damage=0; uint8_t contacts=0;
+        if (record.generation==88) {
+            // Replay evidence only. Neither the 24-step device path nor the
+            // extra twelve swaps below is provided to the independent solve.
+            const uint8_t cells[]{8,15,21,22,28,21,20,19,14,7,8,13,12,7,0,1,2,8,13,6,1,2,9,16,11,
+                5,10,17,22,21,26,20,15,16,21,15,10};
+            PHOrbRoute witness{}; witness.diagonal=true; std::copy_n(cells,std::size(cells),witness.cells);
+            for (unsigned steps:{24u,36u}) {
+                witness.count=uint8_t(steps+1);
+                Check(PHOrbEvaluateRoute(b,witness,o,v,damage,contacts) && v.goalsMet && v.hazardsSafe &&
+                    v.largestGroups[0]==8 && v.heartMatches==unsigned(steps==36) && v.firstWaveCombos==(steps==36 ? 6 : 5),
+                    "the recorded drag and its legal extension have distinct first-wave heart and Combo results");
+            }
+        }
+        std::atomic_bool cancel{false}; PHOrbRoute route{}; PHOrbBoard replay{};
+        const auto status=PHOrbSolve(b,o,cancel,route);
+        const bool valid=status==PHOrbSolveStatus::Solved && route.count>=2 && route.count<=o.steps+1 &&
+            PHOrbReplay(&b,&route,route.count-1,&replay) && PHOrbEvaluateRoute(b,route,o,v,damage,contacts);
+        const unsigned requiredCombo=hearts==3 ? 6 : 4;
+        const bool accepted=valid && v.goalsMet && v.hazardsSafe && !damage && v.largestGroups[record.longColor]>=8 &&
+            v.heartMatches && (hearts==3 || (v.firstWaveFourColors&32)) && v.firstWaveCombos>=requiredCombo &&
+            Oracle(replay,true).first==v.firstWaveCombos;
+        if (!accepted) std::fprintf(stderr,"4P generation %u status=%u, first Combo=%u, hearts=%u, steps=%u, guide passes=%u\n",
+            record.generation,unsigned(status),unsigned(v.firstWaveCombos),unsigned(v.heartMatches),
+            route.count ? unsigned(route.count-1) : 0u,unsigned(route.heartThreeGuidePasses));
+        Check(accepted,"recorded 4P solve finds the low-HP first-wave heart group with its eight-link and Combo target");
+    }
+}

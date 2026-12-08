@@ -25,7 +25,10 @@ constexpr uint8_t Empty = 255;
 bool ActivityValid(const PHOrbBoard &board, const PHOrbActivityObjective &a) {
     if (a.comboBeforeAttack && (!a.firstWaveOnly || !a.comboPriority || a.preparation)) return false;
     if (a.preferLongMatchAttack && (a.firstWaveOnly || a.comboPriority || a.preparation)) return false;
-    if ((a.preferFirstWaveCombos || a.preferHeartFour) && a.preparation) return false;
+    if ((a.preferFirstWaveCombos || a.preferHeartFour || a.preferHeartThree) && a.preparation) return false;
+    if (a.preferHeartThree && (a.preferHeartFour || board.spinnerMask || (board.unmatchableColors&32) ||
+        (board.minErase && board.minErase!=3) || board.minMatch>3 ||
+        std::count(board.types,board.types+board.width*board.height,5)!=3)) return false;
     if (a.colors > 63 || a.linkLength < 3 || a.linkLength > PHOrbMaxCells || a.linkRewardLimit > 14 ||
         !a.attackLinkMultiplier || a.attackLinkMultiplier > 100 || a.attackLinkComboBonus > 20) return false;
     for (unsigned c = 0; c < 6; ++c) if (a.attackWeights[c] > 1000 || a.attackRowPercent[c] > 10000) return false;
@@ -123,6 +126,7 @@ struct Context {
     bool alternateShapeHints = false;
     bool repairDiversity = false; // Existing ordinary recovery passes only.
     bool squareUniqueSupply = false;
+    bool guideThreeHearts = false;
     bool cascadeShapes = false, cascadeGuidance = false;
     unsigned borderRepairWeight = 2;
     unsigned shapeHoleWeight = 2, shapeDistanceWeight = 1;
@@ -158,6 +162,7 @@ struct Score {
     unsigned colorGuidedProgress = 0;
     uint8_t matchedColors = 0, missingColors = 0, weakestColor = 0;
     uint8_t missing = 0, focus = 0;
+    uint8_t heartDistance = 0;
 };
 struct Node {
     Cells cells{};
@@ -895,6 +900,26 @@ bool ReleaseHazardsSafe(const PHOrbEvaluation &result, bool allowPoisonWithHeart
 
 using FirstWaveGroups = std::array<Bits, PHOrbMaxCells / 3>;
 
+// With three donors, the least total grid distance to a straight triple has
+// a closed form. Assign sorted coordinates to three consecutive cells. Their
+// preferred starting positions have a median that minimizes displacement.
+// This guides exploration only. Every swap still follows the captured board.
+unsigned ThreeHeartLineDistance(Bits hearts,unsigned width,unsigned height) {
+    std::array<int,3> xs{},ys{};
+    for (unsigned i=0;i<3;++i) {
+        const unsigned cell=unsigned(__builtin_ctzll(hearts)); hearts&=hearts-1;
+        xs[i]=int(cell%width); ys[i]=int(cell/width);
+    }
+    std::sort(xs.begin(),xs.end()); // Bit order already sorts the rows.
+    const auto along=[](const std::array<int,3> &p,int span) {
+        std::array<int,3> starts{p[0],p[1]-1,p[2]-2};
+        std::sort(starts.begin(),starts.end());
+        const int start=std::clamp(starts[1],0,span-3);
+        return std::abs(starts[0]-start)+std::abs(starts[1]-start)+std::abs(starts[2]-start);
+    };
+    return unsigned(std::min(along(xs,int(width))+ys[2]-ys[0],along(ys,int(height))+xs[2]-xs[0]));
+}
+
 Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *firstWaveGroups = nullptr) {
     Score score;
     auto &result = score.result;
@@ -920,6 +945,7 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
         if (i % width + 2 < width && cells[i] == cells[i + 2]) ++score.potential;
         if (i + 2 * width < size && cells[i] == cells[i + 2 * width]) ++score.potential;
     }
+    if (context.guideThreeHearts) score.heartDistance=uint8_t(ThreeHeartLineDistance(colors[5],width,height));
     auto waveColors = colors;
     std::array<Bits,PHOrbBasicTypes> afterClearColors{};
     for (unsigned wave = 0; wave < size / 3; ++wave) {
@@ -1499,6 +1525,8 @@ bool Better(const Node &a, const Node &b, bool thornComboPriority, bool allowPoi
     if (activity.preferHeartFour && ar.goalsMet && br.goalsMet &&
         bool(ar.firstWaveFourColors&32)!=bool(br.firstWaveFourColors&32))
         return (ar.firstWaveFourColors&32)!=0; // Any exact four-heart group, including a bent group.
+    if (activity.preferHeartThree && ar.goalsMet && br.goalsMet && bool(ar.heartMatches)!=bool(br.heartMatches))
+        return ar.heartMatches!=0;
     const bool longMatchAttack=activity.preferLongMatchAttack && ar.goalsMet && br.goalsMet &&
         ar.attackBaselineKnown && br.attackBaselineKnown;
     if (!longMatchAttack && (activity.comboBeforeAttack || activity.preferFirstWaveCombos) && ar.firstWaveCombos!=br.firstWaveCombos)
@@ -1628,6 +1656,16 @@ uint64_t LayoutKey(const Node &node, const Context &context) {
 
 bool BetterForSearch(const Node &a, const Node &b, unsigned focus, bool thornComboPriority, bool allowPoisonWithHeartFour,
                      const Context &context) {
+    if (context.guideThreeHearts && a.score.result.hazardsSafe==b.score.result.hazardsSafe) {
+        // A retained legal release allows intermediate swaps to temporarily
+        // break its link. Rank progress toward the original goals (4096 per
+        // clause) alongside actual first-wave Combo and distance to the hearts.
+        const auto merit=[](const Score &s) {
+            return int(s.progress)+512*(int(s.result.firstWaveCombos)-int(s.heartDistance));
+        };
+        const int left=merit(a.score), right=merit(b.score);
+        if (left!=right) return left>right;
+    }
     if (context.colorGuidance && a.score.result.hazardsSafe == b.score.result.hazardsSafe &&
         !a.score.result.goalsMet && !b.score.result.goalsMet &&
         (allowPoisonWithHeartFour || a.score.result.poisonErased == b.score.result.poisonErased) &&
@@ -1854,6 +1892,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         unsigned sixFourRepairPasses = 0, sixFourRepairCandidates = 0;
         unsigned sixFourGuidePasses = 0, sixFourGuideCandidates = 0;
         unsigned attackAlternativePasses=0, attackAlternativeCandidates=0, attackAlternativeImprovements=0;
+        unsigned heartThreeGuidePasses=0;
         const bool sixFourRepair = !attackPrefix && SixFourRepairEligible(board,options);
         const bool sixFourPanel = !attackPrefix && SixFourPanelGuideEligible(board,options);
         SixFourSeeds repairSeeds(sixFourRepair);
@@ -1904,9 +1943,16 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         const auto missingRecoveryFour = [&] { return met() && (targetColors & ~best.score.result.attackFourColors) != 0; };
         const bool firstSolution = options.stopAtFirstSolution && ordinary && options.goals.count && !attackPrefix &&
             !context.healing.target && !attackPreference && !context.activity.preferLongMatchAttack && !context.activity.preferFirstWaveCombos &&
-            !context.activity.preferHeartFour;
+            !context.activity.preferHeartFour && !context.activity.preferHeartThree;
         const unsigned comboUpper = context.variants > 1 && !ordinary ?
             size / std::max(context.minErase,context.minMatch) : inventory.comboUpper;
+        const auto improveHeartRoute=[&] {
+            return context.activity.preferHeartThree && met() && (!best.score.result.heartMatches ||
+                (!context.activity.preferLongMatchAttack && best.score.result.firstWaveCombos<comboUpper));
+        };
+        // An improved full-length route is still eligible for release. Keep a
+        // shorter legal seed for the extension if the winner uses its headroom.
+        std::optional<Node> heartSeed;
         // A lone L can be trapped by phase-specific hints just like two shapes.
         // Keep a stable-layout repair pass for either case; exact evaluation
         // still requires every original goal in every spinner phase.
@@ -1945,7 +1991,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         // gated exactly as before.
         const auto cannotImprove = [&](unsigned depth) {
             if (!found || context.activity.firstWaveOnly || context.activity.preferLongMatchAttack || context.activity.preferFirstWaveCombos ||
-                context.activity.preferHeartFour || best.score.result.attackPreference ||
+                context.activity.preferHeartFour || context.activity.preferHeartThree || best.score.result.attackPreference ||
                 context.fixedBoard.mode == PHOrbFixedBoardMode::FourAttack || depth + 2 <= best.length) return false;
             const auto &r = best.score.result;
             return r.hazardsSafe && r.goalsMet && !r.unmatchedBombs && !r.poisonErased && !best.thornDamage &&
@@ -1965,7 +2011,11 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             bool passEnded = false;
             // Optional passes pay for both guided and original evaluations;
             // do not reuse a cheap main pass's batched deadline interval.
-            const unsigned passClockMask=qualityGoal || scoring.shapeGoals || scoring.colorRecovery || scoring.cascadeGuidance ? 0u : deadlineMask;
+            const unsigned passClockMask=qualityGoal || scoring.shapeGoals || scoring.colorRecovery || scoring.cascadeGuidance ||
+                scoring.guideThreeHearts ? 0u : deadlineMask;
+            // Use a narrower local beam to reach the distant third heart
+            // within this pass's share. The main solve keeps its full width.
+            const unsigned beamWidth=scoring.guideThreeHearts ? std::min(options.beam,128u) : options.beam;
             for (unsigned depth = firstDepth; depth < std::min(options.steps,stepLimit) && !passEnded && !timedOut; ++depth) {
                 if (cannotImprove(depth)) break;
                 next.clear(); visited.clear();
@@ -1985,11 +2035,13 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                             // for a different score or a discarded frontier.
                             // Optional row passes run only after a feasible
                             // route exists, so they must honor their own share.
-                            if (now >= passDeadline && (!met() || activityRows || qualityGoal || scoring.cascadeGuidance)) { passEnded = true; break; }
+                            if (now >= passDeadline && (!met() || activityRows || qualityGoal || scoring.cascadeGuidance || scoring.guideThreeHearts)) { passEnded = true; break; }
                             // A legal recovery is already retained. Give a missing
                             // attack four its share even on slower devices.
                             if (targetColors && !qualityGoal && now >= twoThirds && missingRecoveryFour()) { passEnded = true; break; }
-                            if (attackAlternatives && !qualityGoal && !noContacts && met() && now>=twoThirds) {
+                            if (context.activity.preferHeartThree && !scoring.guideThreeHearts && !qualityGoal && !noContacts && now>=twoThirds &&
+                                improveHeartRoute()) { passEnded=true; break; }
+                            if (attackAlternatives && !scoring.guideThreeHearts && !qualityGoal && !noContacts && met() && now>=twoThirds) {
                                 if (!attackTargetsPrepared) {
                                     attackTargets=AttackAlternatives(board,context,best,cancel,deadline,&evaluationCache.calls);
                                     attackTargetsPrepared=true;
@@ -2070,6 +2122,8 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                                 if (heartPending) child.score.result.hazardsSafe = false;
                             }
                             best = child; found = true;
+                            if (context.activity.preferHeartThree && !scoring.guideThreeHearts &&
+                                best.length-1u<=options.steps*3/4 && met()) heartSeed=best;
                         }
                         if (collectRepairSeeds) repairSeeds.offer(child,context);
                         if (activityRows || qualityGoal || scoring.alternateShapeHints) child.score = guidedScore;
@@ -2087,9 +2141,9 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                     (depth + 1 == startDepth + remainingSteps / 4 || depth + 1 == startDepth + remainingSteps / 2);
                 if (checkpoint) {
                     Frontier frontier{depth + 1, {}};
-                    SelectBeam(next, beam, options.beam, depth, scoring, focus, options.thornComboPriority, selection, &frontier.nodes, passes);
+                    SelectBeam(next, beam, beamWidth, depth, scoring, focus, options.thornComboPriority, selection, &frontier.nodes, passes);
                     if (!frontier.nodes.empty()) saved.push_back(std::move(frontier));
-                } else SelectBeam(next, beam, options.beam, depth, scoring, focus, options.thornComboPriority, selection, nullptr, passes);
+                } else SelectBeam(next, beam, beamWidth, depth, scoring, focus, options.thornComboPriority, selection, nullptr, passes);
             }
         };
         // A spinner board can make an early easy four crowd out the
@@ -2271,6 +2325,24 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                 search(attempt,startDepth,squareGoal,now + (deadline - now) / (2 - pass),false);
             }
         }
+        if (improveHeartRoute() && !timedOut && !cancel.load(std::memory_order_relaxed) && Clock::now()<deadline) {
+            // The guide changes only beam ordering. Each candidate competes
+            // for best with the original goals, hazards and exact release rank.
+            // A new start can still work when the retained drag is at its cap.
+            Context guided=context; guided.guideThreeHearts=true;
+            const auto now=Clock::now();
+            const auto until=attackAlternatives && best.score.result.heartMatches ? now+(deadline-now)/2 : deadline;
+            const Node &seed=heartSeed && best.length-1u>options.steps*3/4 ? *heartSeed : best;
+            if (seed.length<=options.steps) {
+                const unsigned depth=seed.length-1;
+                beam.assign(1,seed); ++heartThreeGuidePasses;
+                search(guided,depth,primaryFocus,now+(until-now)/2,false);
+            }
+            if (improveHeartRoute() && !timedOut && !cancel.load(std::memory_order_relaxed) && Clock::now()<until) {
+                beam=starts; ++heartThreeGuidePasses;
+                search(guided,startDepth,primaryFocus,until,false);
+            }
+        }
         // Preserve the established recovery-four opportunity, while reserving
         // half of its remainder for native member alternatives when available.
         // A heuristic-only recovery keeps its previous full share.
@@ -2421,6 +2493,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         route.attackAlternativePasses=uint8_t(attackAlternativePasses);
         route.attackAlternativeCandidates=attackAlternativeCandidates;
         route.attackAlternativeImprovements=uint8_t(attackAlternativeImprovements);
+        route.heartThreeGuidePasses=uint8_t(heartThreeGuidePasses);
         route.sixFourRepairPasses = uint8_t(sixFourRepairPasses);
         route.sixFourRepairCandidates = sixFourRepairCandidates;
         route.sixFourGuidePasses = uint8_t(sixFourGuidePasses);
