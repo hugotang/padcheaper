@@ -147,7 +147,7 @@ static void FourSpatialConversionSessionTests() {
     }
 }
 static void FourLongMatchSessionTests() {
-    for (unsigned scenario=0;scenario<4;++scenario) {
+    for (unsigned scenario=0;scenario<5;++scenario) {
         auto e=[FourConversionEngine new]; FourShortageBoard(e,2); auto &s=e->live;
         s.board=FourLongMatchLayout(true); s.board.fixedStart=11;
         s.board.tapeMask=((UINT64_C(1)<<30)-1)&~((UINT64_C(1)<<10)|(UINT64_C(1)<<11));
@@ -159,21 +159,36 @@ static void FourLongMatchSessionTests() {
         leader.attackRoster=scenario==1 ? PHOrbAttackRoster{} : FourLongMatchRoster();
         s.enemyCombo={}; s.enemyCombo.valid=s.enemyCombo.bonus.valid=true;
         auto session=[[PHOrbSession alloc] initWithEngine:e];
-        [session configureSettings:CommonTurnSettings()];
+        NSMutableDictionary *settings=[CommonTurnSettings() mutableCopy];
+        // Manual once preserves explicit user goals. The ordinary fixture's
+        // fire-four/water-column requirements cannot fit this taped square.
+        // Isolate the successful manual policy case, then retain those goals
+        // in a separate negative case to prove they are never discarded.
+        if (scenario==3) { settings[@"mode"]=@"combo"; settings[@"goals"]=@[]; }
+        [session configureSettings:settings];
         NSMutableDictionary *profiles=[PHOrbDefaultProfiles() mutableCopy]; profiles[@"onceSmartPlanning"]=@YES;
         [session configureProfiles:profiles]; Tick(session,e,Frame());
         PHOrbSnapshot current{}; [session readFourBattle:&current frame:Frame() reason:nil];
-        if (scenario==3) [session queueOnce];
+        if (scenario>=3) [session queueOnce];
         else Check([session startFourBoard:&current frame:Frame() reason:nil],"explicit 4P board accepts long-match fixture");
-        Check(UntilPhase(session,e,@"complete"),"bounded long-match fixture releases through the real Session");
+        const bool blocked=scenario==4;
+        const bool reached=UntilPhase(session,e,blocked ? @"stopped" : @"complete");
+        if (!reached) std::fprintf(stderr,"Long-match Session scenario=%u phase=%s message=%s plan=%s\n",scenario,
+            [session.snapshot[@"phase"] UTF8String],[session.snapshot[@"message"] UTF8String],
+            [[session.snapshot[@"goalPlan"] description] UTF8String]);
+        Check(reached,blocked ? "manual long-match fixture preserves incompatible explicit goals and stops" :
+            "bounded long-match fixture releases through the real Session");
         NSDictionary *plan=session.snapshot[@"goalPlan"];
         NSArray *history=session.snapshot[@"executionHistory"];
         NSDictionary *search=history.lastObject[@"search"];
         Check([plan[@"fourLongMatchAttackPreference"] boolValue]==(scenario==0) &&
             [search[@"fourPreferLongMatchAttack"] boolValue]==(scenario==0),
             "only the current explicit 4P long leader with effective roster enables and records shape/output preference");
-        Check(e->healingCalls==0 && e->conversionCalls==0 && e->releases==1,
+        Check(e->healingCalls==0 && e->conversionCalls==0 && e->releases==unsigned(!blocked),
             "long-match output never spends a skill or submits a second board");
+        if (blocked) Check(!e->stages && [plan[@"teamTurnPreserveRequiredGoals"] boolValue] &&
+            [plan[@"teamTurnOriginalGoals"] isEqual:settings[@"goals"]],
+            "manual required shapes remain explicit and prevent input when the taped board cannot satisfy them");
         [session queueStop:@"long-match fixture end"];
     }
 }
