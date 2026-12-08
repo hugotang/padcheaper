@@ -34,6 +34,9 @@ static void FourRecoveryNativeFixture() {
         Put<uint16_t>(address+PHBattleAssistIDOffset,0); Put<uint16_t>(address+PHBattleEffectiveAssistOffset,0);
         Protected(address+PHBattleAssistStateOffset,0,0x6a875a8b);
         Put<uint32_t>(parameter+84,slot ? 1001 : 0); Put<uint16_t>(address+1298,1);
+        // Native member construction zeroes this field. Do not inherit the
+        // generic solo fixture's prepared -1 and hide the first-use path.
+        Put<uint32_t>(address+PHOrbSkillOverrideOffset,0);
         Put<uint8_t>(parameter+12,slot); Put<int8_t>(parameter+204,-1); Put<int8_t>(parameter+216,-1);
         ObservationSetCharge(slot,10);
     }
@@ -51,6 +54,56 @@ static void FourRecoveryNativeFixture() {
     Put<uint16_t>(Impl+PHOrbEightReceiptSlotOffset,UINT16_MAX); Put<uint8_t>(Impl+PHOrbSkillSelectedSourceOffset,0);
 }
 static void FourRecoveryNativeTests() {
+    for (uint32_t selection:{0u,UINT32_MAX,123u,UINT32_MAX-1}) {
+        FourRecoveryNativeFixture(); auto engine=[FourNativeSkillEngine new]; PHOrbSnapshot state{};
+        const uintptr_t member=Impl+PHBattleMemberOffset+PHBattleMemberStride;
+        Put<uint32_t>(member+PHOrbSkillOverrideOffset,selection);
+        const bool ready=[engine readSmartOnce:&state frame:Frame() reason:nil] &&
+            [engine armFourRecovery:&state afterSearchFailure:NO] && [engine readFourRecovery:&state frame:Frame() reason:nil] &&
+            [engine readAssistRecovery:&state frame:Frame() reason:nil];
+        Check(ready,"4P first-use selection fixture reads an unmodified body-only member");
+        NSDictionary *attempt=nil; NSString *reason=nil;
+        const auto result=[engine useFourConversion:1 expected:&state frame:Frame() diagnostics:&attempt reason:&reason];
+        const bool allowed=selection==0 || selection==UINT32_MAX;
+        Check(result==(allowed ? PHOrbSkillStarted : PHOrbSkillUnavailable) &&
+            canUseCalls==unsigned(allowed) && skillStartCalls==unsigned(allowed) && !writes &&
+            Load<uint32_t>(reinterpret_cast<uint8_t *>(member+PHOrbSkillOverrideOffset))==selection,
+            "zero and -1 reach native body dispatch without writes; explicit/unknown overrides never do");
+        if (allowed) Check(selectionAtCanUse==selection && selectionAtStart==selection && sourceAtStart==0 &&
+            effectiveStartedSkill==state.fourSkills.members[1].activeSkill && effectsStartedSkill==effectiveStartedSkill,
+            "native resolution and composite effect source agree on the fixed body for either default selection");
+        Check([attempt[@"reasonCode"] isEqual:allowed ? @"started" : @"selection-override"] &&
+            [attempt[@"nativeCanUseCalled"] boolValue]==allowed && [attempt[@"nativeStartCalled"] boolValue]==allowed &&
+            [attempt[@"before"][@"selection"] intValue]==int32_t(selection) &&
+            [NSJSONSerialization isValidJSONObject:attempt] && (allowed ? !reason : reason.length>0),
+            "skill diagnostics distinguish a local gate from an actual native can-use call");
+        [engine armFourRecovery:nullptr afterSearchFailure:NO];
+    }
+    for (unsigned fault=0;fault<3;++fault) {
+        FourRecoveryNativeFixture(); auto engine=[FourNativeSkillEngine new]; PHOrbSnapshot state{};
+        SetSkillRecord(900,169,{6,2000,25});
+        SetSkillRecord(1001,71,{4,5,-1}); ObservationSetCooldown(1001,1,4,0);
+        const unsigned counts[6]={3,2,1,20,2,2}; unsigned cell=0;
+        for (unsigned c=0;c<6;++c) for (unsigned i=0;i<counts[c];++i,++cell) {
+            const uintptr_t token=Load<uintptr_t>(reinterpret_cast<uint8_t *>(Impl+PHOrbTableOffset+(cell/6*16+cell%6)*8));
+            Put<uint8_t>(token,uint8_t(c));
+        }
+        Check([engine readSmartOnce:&state frame:Frame() reason:nil] &&
+            [engine armFourRecovery:&state afterSearchFailure:fault!=1],"spatial recovery arms the exact observed board and trigger");
+        if (fault==2) {
+            const uintptr_t token=Load<uintptr_t>(reinterpret_cast<uint8_t *>(Impl+PHOrbTableOffset));
+            Put<uint8_t>(token,1); // A fresh read must not move failed-search authority to a different board.
+        }
+        Check([engine readFourRecovery:&state frame:Frame() reason:nil] && [engine readAssistRecovery:&state frame:Frame() reason:nil] &&
+            [engine readEnemyCombo:&state frame:Frame() reason:nil],"spatial recovery reads current native leader and Combo evidence");
+        NSDictionary *attempt=nil;
+        const auto result=[engine useFourConversion:1 expected:&state frame:Frame() diagnostics:&attempt reason:nil];
+        Check(result==(!fault ? PHOrbSkillStarted : fault==1 ? PHOrbSkillUnavailable : PHOrbSkillRejected) &&
+            canUseCalls==unsigned(!fault) && skillStartCalls==unsigned(!fault) && !writes &&
+            [attempt[@"reasonCode"] isEqual:!fault ? @"started" : fault==1 ? @"no-benefit" : @"board-or-source-changed"],
+            "ordinary conversion requires failed-search authority and the same actual board through native dispatch");
+        [engine armFourRecovery:nullptr afterSearchFailure:NO];
+    }
     for (unsigned fault=0;fault<4;++fault) {
         FourRecoveryNativeFixture(); auto engine=[FourNativeSkillEngine new]; PHOrbSnapshot state{};
         Protected(Impl+PHBattlePhaseOffset,33,0x766cfc6d);
@@ -71,15 +124,15 @@ static void FourRecoveryNativeTests() {
             const uintptr_t token=Load<uintptr_t>(reinterpret_cast<uint8_t *>(Impl+PHOrbTableOffset+(cell/6*16+cell%6)*8));
             Put<uint8_t>(token,uint8_t(c));
         }
-        const bool ready=[engine readSmartOnce:&state frame:Frame() reason:nil] && [engine armFourRecovery:&state] &&
+        const bool ready=[engine readSmartOnce:&state frame:Frame() reason:nil] && [engine armFourRecovery:&state afterSearchFailure:NO] &&
             [engine readFourRecovery:&state frame:Frame() reason:nil] && [engine readAssistRecovery:&state frame:Frame() reason:nil] &&
             [engine readEnemyCombo:&state frame:Frame() reason:nil];
         Check(ready && state.fourSkills.members[1].known && PHOrbFourConversionBenefit(state,1)==2,
             "native fixed-source compound plus-three conversion is readable under only the dedicated capability");
         engine->changeComboDuringCanUse=changed;
-        Check([engine useFourConversion:1 expected:&state frame:Frame() reason:nil]==(changed ? PHOrbSkillRejected : PHOrbSkillStarted) &&
+        Check([engine useFourConversion:1 expected:&state frame:Frame() diagnostics:nil reason:nil]==(changed ? PHOrbSkillRejected : PHOrbSkillStarted) &&
             skillStartCalls==(changed ? 0u : 1u) && !writes,"native Combo evidence must survive can-use before one skill dispatch");
-        [engine armFourRecovery:nullptr];
+        [engine armFourRecovery:nullptr afterSearchFailure:NO];
     }
     for (unsigned blocker=0;blocker<3;++blocker) {
         FourRecoveryNativeFixture(); auto engine=[FourNativeSkillEngine new]; PHOrbSnapshot state{};
@@ -101,8 +154,8 @@ static void FourRecoveryNativeTests() {
         NSString *reason=nil;
         const bool captured=[engine readSmartOnce:&state frame:Frame() reason:&reason] && PHOrbCanPreview(&state) && state.automation.valid;
         Check(captured,"4P conversion fixture captures all five fixed variants with valid catalog bounds");
-        const bool armed=captured && [engine armFourRecovery:&state];
-        Check(armed && ![engine armFourRecovery:&state],"4P conversion capability binds once to the captured local board");
+        const bool armed=captured && [engine armFourRecovery:&state afterSearchFailure:NO];
+        Check(armed && ![engine armFourRecovery:&state afterSearchFailure:NO],"4P conversion capability binds once to the captured local board");
         const bool observed=armed && [engine readFourRecovery:&state frame:Frame() reason:&reason];
         Check(observed,"dedicated 4P capability reads exact fixed skills and independent extra helper");
         const bool benefit=observed && [engine readAssistRecovery:&state frame:Frame() reason:&reason] && PHOrbFourConversionBenefit(state,1)==2;
@@ -114,13 +167,21 @@ static void FourRecoveryNativeTests() {
         if (fault==3) changeSelectionInCanUse=true;
         if (fault==4) skillAvailable=false;
         if (fault==5) SetSkillRecord(1001,999,{});
-        if (fault==6) [engine armFourRecovery:nullptr];
+        if (fault==6) [engine armFourRecovery:nullptr afterSearchFailure:NO];
         if (fault==7) Put<uint8_t>(Header+FourConversionGuards[0].rva,0);
-        const auto result=[engine useFourConversion:1 expected:&state frame:Frame() reason:nil];
+        NSDictionary *attempt=nil;
+        const auto result=[engine useFourConversion:1 expected:&state frame:Frame() diagnostics:&attempt reason:nil];
+        Check([attempt[@"reasonCode"] length]>0 && [NSJSONSerialization isValidJSONObject:attempt],
+            "every native conversion outcome preserves a serializable reason and call boundary");
+        if (fault==4 || fault==7) Check([attempt[@"reasonCode"] isEqual:fault==4 ? @"native-can-use-false" : @"code-mismatch"] &&
+            [attempt[@"nativeCanUseCalled"] boolValue]==(fault==4) && ![attempt[@"nativeStartCalled"] boolValue],
+            "native refusal and code rejection no longer collapse into an unexplained unavailable outcome");
+        if (fault==4) Check([engine useFourConversion:1 expected:&state frame:Frame() diagnostics:nil reason:nil]==PHOrbSkillRejected &&
+            canUseCalls==1 && !skillStartCalls,"a native refusal also consumes this board's single native attempt");
         if (!fault) {
             Check(result==PHOrbSkillStarted && skillStartCalls==1 && canUseCalls==1 && !writes,
                 "ready 4P body conversion uses the normal native dispatcher without override or packet writes");
-            Check([engine useFourConversion:1 expected:&state frame:Frame() reason:nil]==PHOrbSkillRejected && skillStartCalls==1,
+            Check([engine useFourConversion:1 expected:&state frame:Frame() diagnostics:nil reason:nil]==PHOrbSkillRejected && skillStartCalls==1,
                 "an acknowledged or ambiguous native start is never resent");
             PHOrbSnapshot pending{};
             Check([engine readFourRecovery:&pending frame:Frame() reason:nil] && pending.phase==22 && !pending.automation.window,
@@ -136,13 +197,13 @@ static void FourRecoveryNativeTests() {
             Check(![engine readFourRecovery:&pending frame:Frame() reason:nil],"conversion waiting cannot outlive the local network window");
         } else Check(result==((fault==4 || fault==7) ? PHOrbSkillUnavailable : PHOrbSkillRejected) && !skillStartCalls && !writes,
             "changed leader semantics, charge, selection, skill or revoked intent cannot start a conversion");
-        [engine armFourRecovery:nullptr];
+        [engine armFourRecovery:nullptr afterSearchFailure:NO];
     }
     FourRecoveryNativeFixture(); auto engine=[FourNativeSkillEngine new]; PHOrbSnapshot state{};
     Put<uint8_t>(Header+FourConversionGuards[0].rva,0);
-    Check([engine readSmartOnce:&state frame:Frame() reason:nil] && [engine armFourRecovery:&state] &&
+    Check([engine readSmartOnce:&state frame:Frame() reason:nil] && [engine armFourRecovery:&state afterSearchFailure:NO] &&
         [engine readFourRecovery:&state frame:Frame() reason:nil] && !state.fourSkills.members[1].known &&
         !PHOrbFourConversionBenefit(state,1) && !skillStartCalls && !writes,
         "unsupported effect code declines conversion without disabling safe board observation");
-    [engine armFourRecovery:nullptr];
+    [engine armFourRecovery:nullptr afterSearchFailure:NO];
 }

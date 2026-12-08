@@ -189,7 +189,7 @@ static inline unsigned PHOrbFourInventoryTier(const PHOrbSnapshot &s,const unsig
         PHOrbFourInventoryFits(counts,e.leaderAttackGoals,attack,capacity)) return 1;
     return 0;
 }
-static inline unsigned PHOrbFourConversionBenefit(const PHOrbSnapshot &s,unsigned slot) {
+static inline unsigned PHOrbFourConversionBenefit(const PHOrbSnapshot &s,unsigned slot,bool afterSearchFailure=false) {
     if (slot<1 || slot>4 || !s.fourSkills.valid || !s.automation.valid) return 0;
     const auto &m=s.fourSkills.members[slot]; const auto &a=s.automation.members[slot];
     unsigned before[6]{},after[6]{},capacity=0;
@@ -199,14 +199,19 @@ static inline unsigned PHOrbFourConversionBenefit(const PHOrbSnapshot &s,unsigne
         !PHOrbFourCounts(s.board,before) || !PHOrbFourProjectedCounts(s.board,m,after,&capacity)) return 0;
     const unsigned oldTier=PHOrbFourInventoryTier(s,before),newTier=PHOrbFourInventoryTier(s,after,capacity,PHOrbFourSkillCombo(m));
     if (newTier>oldTier) return newTier;
-    // A failed spatial search may need a lower actual-Combo requirement even
-    // when inventory was sufficient. Never reroll an unchanged requirement.
+    // A compound can lower the actual-Combo requirement. A plain conversion
+    // needs a failed search on this exact board and a strictly better lower
+    // bound on inventory capacity; neither condition proves a spatial route.
     const unsigned bonus=PHOrbFourSkillCombo(m);
     const auto &e=s.assistRecovery;
     const auto &goals=newTier==2 ? e.leaderGoals : e.leaderAttackGoals;
     const unsigned target=newTier==2 ? e.leaderMinimumTotalCombo : e.leaderAttackMinimumCombo;
-    return bonus && newTier && newTier>=oldTier &&
-        PHOrbFourRequiredCombo(s,goals,target,bonus)<PHOrbFourRequiredCombo(s,goals,target) ? newTier : 0;
+    if (!newTier || newTier<oldTier) return 0;
+    const unsigned required=PHOrbFourRequiredCombo(s,goals,target);
+    const unsigned replaced=PHOrbFourRequiredCombo(s,goals,target,bonus);
+    if (bonus && replaced<required) return newTier;
+    unsigned beforeCapacity=0; for (unsigned n:before) beforeCapacity+=n/3;
+    return afterSearchFailure && target && replaced<=required && capacity>beforeCapacity ? newTier : 0;
 }
 static inline bool PHOrbSameFourSkills(const PHOrbFourSkills &a,const PHOrbFourSkills &b) {
     return a.valid && b.valid && !std::memcmp(&a,&b,sizeof(a));

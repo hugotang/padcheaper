@@ -1,4 +1,50 @@
+static void FourBetweenBoardRevivalTests() {
+    for (unsigned fault=0;fault<10;++fault) {
+        auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu(); b->roster=true;
+        auto owner=[[PHFourSession alloc] initWithEngine:e battle:b]; Draft(owner,e); Picks(owner,e);
+        e->live.page=PHFourBattle; b->live=Board(); b->completed=20; Tick(owner,e,12);
+        const auto ready=b->live;
+        b->completed=21; b->busy=false; b->phase=@"complete"; b->live.phase=3; b->live.moves=21;
+        Tick(owner,e,13);
+        b->live.phase=2; b->live.moves=0; b->live.automation.valid=false; Tick(owner,e,14);
+        Check(owner.active && ![owner.snapshot[@"submittedBoard"] boolValue] && [owner.snapshot[@"betweenBoards"] boolValue] &&
+            [owner.snapshot[@"releasedCompleted"] unsignedIntegerValue]==21 && [owner.snapshot[@"boardHistory"] count]==1 && b->starts==1,
+            "new-board observation archives release while retaining its independent completion receipt");
+        // A rejected first-start window must not rewrite the old completion base.
+        if (fault==9) { b->live.automation=ready.automation; b->startWait=true; Tick(owner,e,14.1); }
+        b->live.phase=33; b->live.multiplayer.clockFlags=21; b->live.multiplayer.remainingSeconds=44.9;
+        if (fault==1) ++b->completed;
+        if (fault==2) b->phase=@"stopped";
+        if (fault==3) b->live.input.rawActiveMask=1;
+        if (fault==4) ++b->live.multiplayer.clockStart;
+        if (fault==5) b->live.moves=1;
+        if (fault==6) b->preparing=true;
+        Tick(owner,e,15);
+        if (fault>=1 && fault<=6) {
+            Check(!owner.active && b->starts==1,"between-board receipt cannot hide extra completion, stopped driver, input, new clock or pending skill");
+            continue;
+        }
+        Check(owner.active && [owner.snapshot[@"revivalWaiting"] boolValue] &&
+            [owner.snapshot[@"boardHistory"] count]==1 && b->starts==1,
+            "phase33 between boards admits native revival without duplicating the archived board");
+        if (fault==7) [owner stop:@"manual stop between boards"];
+        b->live.phase=27; b->live.fourRevivalSerial=5; Tick(owner,e,15.1);
+        b->live=ready; b->live.phase=0; b->live.fourRevivalSerial=5;
+        b->live.multiplayer.clockStart+=100; b->live.multiplayer.clockFlags=5; b->live.multiplayer.remainingSeconds=14.7;
+        Tick(owner,e,15.2); b->live.phase=2; b->startWait=false;
+        if (fault==8) b->roster=false;
+        Tick(owner,e,15.25); Tick(owner,e,15.3);
+        if (!fault || fault==9) {
+            Check(owner.active && b->starts==2 && [owner.snapshot[@"boards"] unsignedIntegerValue]==1 &&
+                ![owner.snapshot[@"betweenBoards"] boolValue] && [owner.snapshot[@"boardHistory"] count]==1,
+                "verified revival consumes the between-board receipt and submits exactly one fresh board");
+            b->live.phase=28; Tick(owner,e,16);
+            Check(!owner.active && [owner.snapshot[@"phase"] isEqual:@"complete"],"between-board recovery still stops at results");
+        } else Check(!owner.active && b->starts==1,"manual Stop and a changed revived roster never resume the archived intent");
+    }
+}
 static void FourRevivalSessionTests() {
+    FourBetweenBoardRevivalTests();
     for (unsigned fault=0;fault<16;++fault) {
         auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu(); b->roster=true;
         auto owner=[[PHFourSession alloc] initWithEngine:e battle:b]; Draft(owner,e); Picks(owner,e);

@@ -76,7 +76,7 @@ static void SetSurvivalOptions(const char *options) {
     ++skillStartCalls;
     selectionAtStart = Load<uint32_t>(reinterpret_cast<uint8_t *>(member + PHOrbSkillOverrideOffset));
     sourceAtStart = Load<uint8_t>(reinterpret_cast<uint8_t *>(Impl + PHOrbSkillSelectedSourceOffset));
-    // Native 0x10059F8DC consumes a retained positive ID before the current
+    // JP23.6.1 0x10059FB74 consumes a retained positive ID before the current
     // base/charged-assist choice. This exposes a removed-gate-only regression.
     effectiveStartedSkill = int32_t(selectionAtStart) > 0 ? selectionAtStart :
         sourceAtStart ? readinessFixture.assistSkill : readinessFixture.baseSkill;

@@ -115,14 +115,80 @@ static void FourRecoveryHandoffTests() {
                 e->conversionCalls==(fault==1 ? 0u : 1u) && ![puzzle fourBoardRecoveryRequested] &&
                 [puzzle.snapshot[@"goalPlan"][@"teamTurnTier"] isEqual:!fault ? @"four-player" : @"four-combo"],
                 "real owner completes one new skill-assisted or deferred fallback route without reopening recovery");
+            if (fault==2) {
+                b.phase=3; FourHandoffTick(owner,puzzle,e);
+                b.phase=2; b.moves=0; b.automation.valid=false; FourHandoffTick(owner,puzzle,e);
+                NSDictionary *retained=[owner.snapshot[@"boardHistory"] lastObject][@"skillRecovery"];
+                Check([retained[@"nativeAttempt"][@"reasonCode"] isEqual:@"native-can-use-false"] &&
+                    [retained[@"nativeAttempt"][@"nativeCanUseCalled"] boolValue] &&
+                    ![retained[@"nativeAttempt"][@"nativeStartCalled"] boolValue] &&
+                    [retained[@"reason"] isEqual:@"fixture native unavailable"],
+                    "archived board retains the exact native refusal and call boundary after fallback release");
+            }
             b.phase=28; FourHandoffTick(owner,puzzle,e);
             Check(!owner.active && [owner.snapshot[@"phase"] isEqual:@"complete"],"recovered route still stops at native results");
         }
         [owner stop:@"recovery bridge fixture complete"];
     }
 }
+static void FourBetweenBoardHandoffTests() {
+    for (unsigned fault=0;fault<4;++fault) {
+        auto e=[FourReleaseAdvanceEngine new]; SmartMultiplayerBoard(e,4); auto &b=e->live;
+        b.fourRevivalKnown=true; b.fourRevivalSerial=4;
+        auto puzzle=[[PHOrbSession alloc] initWithEngine:e]; [puzzle configureSettings:CommonTurnSettings()];
+        auto menu=[FourHandoffMenuEngine new]; auto owner=[[PHFourSession alloc] initWithEngine:menu battle:puzzle];
+        FourHandoffDraft(owner,puzzle,menu,e);
+        menu->live.page=PHFourBattle; FourHandoffTick(owner,puzzle,e);
+        for (unsigned i=0;i<2000 && owner.active && ![owner.snapshot[@"boards"] unsignedIntegerValue];++i)
+            FourHandoffTick(owner,puzzle,e);
+        Check(owner.active && e->releases==1 && [puzzle.snapshot[@"phase"] isEqual:@"complete"],
+            "between-board bridge first completes an actual gesture and its native release");
+        b.phase=3; FourHandoffTick(owner,puzzle,e);
+        b.phase=2; b.moves=0; b.dragged=0;
+        const auto ready=b; // Keep the wave/turn already advanced by native release.
+        b.automation={}; FourHandoffTick(owner,puzzle,e);
+        Check(owner.active && [owner.snapshot[@"betweenBoards"] boolValue] &&
+            ![owner.snapshot[@"submittedBoard"] boolValue] && [owner.snapshot[@"boardHistory"] count]==1,
+            "real driver remains complete while the outer owner archives and waits for next-board members");
+        const auto stages=e->stages;
+        b.phase=33; b.ordinary=b.settled=false;
+        b.multiplayer.clockFlags=21; b.multiplayer.remainingSeconds=44.9;
+        if (fault==2) b.input.rawActiveMask=1;
+        FourHandoffTick(owner,puzzle,e);
+        if (fault==2) {
+            Check(!owner.active && e->stages==stages && e->releases==1,
+                "observed user input after archiving blocks revival without sending another gesture"); continue;
+        }
+        Check(owner.active && [owner.snapshot[@"revivalWaiting"] boolValue] && ![puzzle stageBusy] &&
+            [owner.snapshot[@"boardHistory"] count]==1 && e->stages==stages,
+            "archived real completion can suspend for native revival without duplicate history or input");
+        if (fault==1) [owner stop:@"manual stop in between-board revival"];
+        b.phase=27; b.fourRevivalSerial=5; FourHandoffTick(owner,puzzle,e);
+        now+=.16; // Two .02 ticks plus .16 = .20 elapsed; 44.9 - 30 - .2 = 14.7.
+        b=ready; b.phase=0; b.fourRevivalSerial=5;
+        b.multiplayer.clockStart+=100; b.multiplayer.clockFlags=5; b.multiplayer.remainingSeconds=14.7;
+        FourHandoffTick(owner,puzzle,e);
+        b.phase=2;
+        if (fault==3) ++b.automation.members[1].nativeCatalogIDs[0];
+        FourHandoffTick(owner,puzzle,e); FourHandoffTick(owner,puzzle,e);
+        if (fault) Check(!owner.active && e->stages==stages && e->releases==1,
+            "manual Stop or a changed revived roster cannot reactivate the archived real driver");
+        else {
+            for (unsigned i=0;i<2000 && owner.active && [owner.snapshot[@"boards"] unsignedIntegerValue]<2;++i)
+                FourHandoffTick(owner,puzzle,e);
+            Check(owner.active && e->releases==2 && [owner.snapshot[@"boards"] unsignedIntegerValue]==2 &&
+                [owner.snapshot[@"boardHistory"] count]==1 && ![owner.snapshot[@"betweenBoards"] boolValue],
+                "verified between-board revival submits and releases one fresh route with no duplicate archive");
+            b.phase=28; FourHandoffTick(owner,puzzle,e);
+            Check(!owner.active && [owner.snapshot[@"phase"] isEqual:@"complete"],
+                "resumed between-board bridge still ends at this match's results");
+        }
+        [owner stop:@"between-board bridge fixture complete"];
+    }
+}
 static void FourHandoffSessionTests() {
     FourRecoveryHandoffTests();
+    FourBetweenBoardHandoffTests();
     for (unsigned fault=0;fault<8;++fault) {
         auto e=[SmartOnceTestEngine new]; SmartMultiplayerBoard(e,4);
         e->live.fourRevivalKnown=true; e->live.fourRevivalSerial=4;

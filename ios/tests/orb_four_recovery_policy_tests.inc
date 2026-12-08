@@ -77,4 +77,34 @@ static void FourRecoveryPolicyTests() {
     Check(PHOrbFourConversionBenefit(s,1)==2,"compound bonus can ease a failed spatial search despite sufficient inventory");
     m.effectCount=1; m.effects[0]={160,{1,3}};
     Check(!PHOrbFourConversionBenefit(s,1),"pure Combo skills remain outside the conversion capability");
+
+    // 0.5.90 Nere board8: seven inventory groups with twenty light orbs;
+    // full spatial search failed. A two-colour conversion guarantees nine
+    // inventory groups but still requires a new route on the actual board.
+    const unsigned concentrated[6]={3,2,1,20,2,2}; cell=0;
+    for (unsigned c=0;c<6;++c) for (unsigned j=0;j<concentrated[c];++j) s.board.types[cell++]=uint8_t(c);
+    e.leaderMinimumTotalCombo=e.leaderAttackMinimumCombo=6;
+    m.effectCount=1; m.effects[0]={71,{4,5,-1}};
+    Check(PHOrbFourInventoryTier(s,concentrated)==2 && !PHOrbFourConversionBenefit(s,1) &&
+        PHOrbFourConversionBenefit(s,1,true)==2,"ordinary conversion improves capacity only after the unchanged board's failed search");
+    for (unsigned fault=0;fault<9;++fault) {
+        auto bad=s; auto &skill=bad.fourSkills.members[1];
+        if (fault==0) skill.effects[0]={71,{0,1,2,3,4,5,-1}}; // Lower guaranteed capacity.
+        if (fault==1) skill.effects[0]={9,{0,3}}; // Seven groups remain seven.
+        if (fault==2) skill.effects[0]={172,{}}; // Unlock alone is not a conversion.
+        if (fault==3) bad.automation.members[1].charge=5;
+        if (fault==4) bad.board.flags[0]=PHOrbFlagLocked;
+        if (fault==5) { skill.effectCount=2; skill.effects[1]={999,{}}; }
+        if (fault==6) {
+            bad.assistRecovery.leaderGoals.count=bad.assistRecovery.leaderAttackGoals.count=1;
+            bad.assistRecovery.leaderGoals.items[0]=bad.assistRecovery.leaderAttackGoals.items[0]={PHOrbGoalColors,1,1,0};
+        }
+        if (fault==7) {
+            bad.enemyCombo.adjustmentTurns=0x401; bad.enemyCombo.adjustment=4;
+            skill.effectCount=2; skill.effects[1]={160,{1,3}};
+        }
+        if (fault==8) skill.effects[0]={160,{1,3}};
+        Check(!PHOrbFourConversionBenefit(bad,1,true),
+            "failed search cannot justify lower/equal capacity, lost conditions, unready, unknown, locked or pure Combo effects");
+    }
 }

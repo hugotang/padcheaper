@@ -218,7 +218,7 @@
     [self cancelWorker];
     [_engine armMultiplayerOnce:NO];
     [_engine armEightPlayerAuto:nullptr];
-    if ([_engine respondsToSelector:@selector(armFourRecovery:)]) [_engine armFourRecovery:nullptr];
+    if ([_engine respondsToSelector:@selector(armFourRecovery:afterSearchFailure:)]) [_engine armFourRecovery:nullptr afterSearchFailure:NO];
     _fourRecoveryPending=_fourPreparationDone=_fourRecoveryRequested=_fourRouteRecovery=false;
     _fourRouteRecoveryAllowed=false; _fourRetryFallback=nil; _fourRecoveryFailure=nil; _fourSolveDeadline=0;
     [self openSpinnerCell:-1]; // A release is not a down step, so it still works.

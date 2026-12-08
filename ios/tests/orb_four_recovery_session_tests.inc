@@ -1,13 +1,15 @@
 @interface FourConversionEngine : SmartOnceTestEngine {
 @public
-    bool fourArmed;
+    bool fourArmed,afterSearchFailure;
     bool changeTurnOnSettledRead;
     NSUInteger conversionCalls;
     PHOrbSkillResult conversionResult;
 }
 @end
 @implementation FourConversionEngine
-- (BOOL)armFourRecovery:(const PHOrbSnapshot *)state { fourArmed=state!=nullptr; return YES; }
+- (BOOL)armFourRecovery:(const PHOrbSnapshot *)state afterSearchFailure:(BOOL)failed {
+    fourArmed=state!=nullptr; afterSearchFailure=fourArmed && failed; return YES;
+}
 - (BOOL)readSmartOnce:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
     const BOOL result=[super readSmartOnce:state frame:frame reason:reason];
     if (result && changeTurnOnSettledRead) {
@@ -28,9 +30,15 @@
     if (!fourArmed || ![super readSmartOnce:state frame:frame reason:reason]) return NO;
     state->automation.window=live.phase==2; return YES;
 }
-- (PHOrbSkillResult)useFourConversion:(NSUInteger)slot expected:(const PHOrbSnapshot *)expected frame:(PHBattleFrame)frame reason:(NSString **)reason {
+- (PHOrbSkillResult)useFourConversion:(NSUInteger)slot expected:(const PHOrbSnapshot *)expected frame:(PHBattleFrame)frame
+    diagnostics:(NSDictionary **)diagnostics reason:(NSString **)reason {
     ++conversionCalls;
-    if (!fourArmed || slot!=1 || !expected->fourSkills.valid) return PHOrbSkillRejected;
+    if (!fourArmed || slot!=1 || !expected->fourSkills.valid || !PHOrbFourConversionBenefit(*expected,unsigned(slot),afterSearchFailure))
+        return PHOrbSkillRejected;
+    if (reason) *reason=conversionResult==PHOrbSkillUnavailable ? @"fixture native unavailable" : nil;
+    if (diagnostics) *diagnostics=@{@"reasonCode":conversionResult==PHOrbSkillUnavailable ? @"native-can-use-false" : @"started",
+        @"nativeCanUseCalled":@YES,@"nativeCanUseResult":@(conversionResult==PHOrbSkillStarted),
+        @"nativeStartCalled":@(conversionResult==PHOrbSkillStarted),@"afterSearchFailure":@(afterSearchFailure)};
     if (conversionResult==PHOrbSkillStarted) { live.phase=22; live.automation.busy=true; live.automation.members[1].state=2; }
     return conversionResult;
 }
@@ -44,7 +52,89 @@ static void FourShortageBoard(SmartOnceTestEngine *engine,unsigned colors) {
     e.leaderAttackGoals={}; e.leaderAttackGoals.count=1; e.leaderAttackGoals.items[0]={PHOrbGoalColors,31,3,0};
     e.leaderAttackGoalsKnown=true; e.leaderMinimumTotalCombo=e.leaderAttackMinimumCombo=0;
 }
+@interface PHOrbSession (FourRecoveryBoundaryTests)
+- (void)beginSolve;
+- (BOOL)tryNextFourPlan:(NSString *)status goals:(NSArray *)goals;
+@end
+static void FourSpatialConversionSessionTests() {
+    for (unsigned fault=0;fault<7;++fault) {
+        auto e=[FourConversionEngine new]; FourShortageBoard(e,2); auto &s=e->live;
+        // 0.5.90 generation97, row-major. Its recorded search failed; this
+        // fixture injects that failure boundary, not a claim of impossibility.
+        const uint8_t types[30]={3,3,4,1,3,3, 3,3,0,2,3,3, 3,3,5,0,3,3,
+            3,3,1,4,3,3, 3,3,5,0,3,3};
+        std::copy_n(types,30,s.board.types);
+        s.assistRecovery.leaderGoals={}; s.assistRecovery.leaderGoals.count=1;
+        s.assistRecovery.leaderGoals.items[0]={PHOrbGoalMatch,31,1,3};
+        s.assistRecovery.leaderAttackGoals=s.assistRecovery.leaderGoals;
+        s.assistRecovery.leaderMinimumTotalCombo=s.assistRecovery.leaderAttackMinimumCombo=6;
+        s.enemyCombo={}; s.enemyCombo.valid=s.enemyCombo.bonus.valid=true; s.fourSkills.valid=true;
+        auto &m=s.fourSkills.members[1]; m.known=true; m.sourceSlot=1;
+        m.catalogID=s.automation.members[1].nativeCatalogIDs[0]; m.activeSkill=m.rootSkill=46319;
+        m.signature=1; m.cooldown=4; m.effectCount=1; m.effects[0]={71,{4,5,-1}};
+        if (fault==1) m.effects[0]={71,{0,1,2,3,4,5,-1}}; // Lower capacity.
+        if (fault==2) m.effects[0]={9,{0,3}}; // Equal capacity.
+        s.automation.members[1].charge=4; s.automation.members[1].assistCatalogID=0;
+        e->conversionResult=fault==4 ? PHOrbSkillUnavailable : PHOrbSkillStarted;
+        auto session=[[PHOrbSession alloc] initWithEngine:e]; [session configureSettings:CommonTurnSettings()];
+        Tick(session,e,Frame()); PHOrbSnapshot state{};
+        Check([session readFourBattle:&state frame:Frame() reason:nil] &&
+            [session prepareFourBoard:&state frame:Frame() reason:nil]==0 && !e->conversionCalls &&
+            [session startFourBoard:&state frame:Frame() reason:nil],
+            "plain conversion does not spend a skill before searching an inventory-sufficient board");
+        // Set up the real plan synchronously, then deliver the recorded
+        // failure before processing worker callbacks. Cancellation retires it.
+        now=NSProcessInfo.processInfo.systemUptime;
+        [session beginSolve];
+        Check([session tryNextFourPlan:@"goals-unmet" goals:session.snapshot[@"goalPlan"][@"goals"]] &&
+            [session fourBoardRecoveryRequested] && !e->stages && !e->conversionCalls,
+            "a failed same-board leader Combo plan hands control back before any input");
+        if (fault==6) {
+            [session queueStop:@"manual stop before plain conversion"];
+            Check(![session fourBoardRecoveryRequested] && !e->fourArmed && !e->conversionCalls,
+                "Stop revokes ordinary conversion recovery too"); continue;
+        }
+        if (fault==3) s.multiplayer.remainingSeconds=7.5;
+        if (fault==5) s.board.types[0]=0;
+        [session readFourBattle:&state frame:Frame() reason:nil];
+        const NSInteger prepared=[session prepareFourBoard:&state frame:Frame() reason:nil];
+        NSDictionary *trace=session.snapshot[@"fourSkillRecovery"];
+        if (fault>=1 && fault<=3) {
+            Check(prepared==0 && !e->conversionCalls && !e->fourArmed,
+                "lower or equal capacity and insufficient native time do not spend the skill");
+        } else if (fault==5) {
+            Check(prepared<0 && !e->conversionCalls && !e->stages,
+                "changed board cannot reuse the recorded failed-search capability");
+        } else if (fault==4) {
+            Check(prepared==0 && e->conversionCalls==1 &&
+                [trace[@"status"] isEqual:@"unavailable"] &&
+                [trace[@"nativeAttempt"][@"reasonCode"] isEqual:@"native-can-use-false"] &&
+                [trace[@"reason"] isEqual:@"fixture native unavailable"] &&
+                [session prepareFourBoard:&state frame:Frame() reason:nil]==0 && e->conversionCalls==1,
+                "native refusal retains its reason with a nil caller reason and never tries a second skill");
+        } else {
+            Check(prepared==1 && e->conversionCalls==1 && e->afterSearchFailure && !e->stages &&
+                [trace[@"candidates"][0][@"capacityRecovery"] boolValue],
+                "only the failed spatial search enables the ready capacity-improving plain conversion");
+            s.phase=2; s.automation.busy=false; s.automation.members[1].state=0; ++s.automation.skillUses;
+            s.fourReceipt={}; s.fourReceipt.valid=true; s.fourReceipt.slot=1;
+            s.fourReceipt.skill=m.activeSkill; s.fourReceipt.catalogID=m.catalogID;
+            for (unsigned i=0;i<30;++i) s.board.types[i]=((i/6+i%6/3)%2) ? 4 : 5;
+            Check([session prepareFourBoard:&state frame:Frame() reason:nil]==0 &&
+                !std::memcmp(state.board.types,s.board.types,30) &&
+                [session prepareFourBoard:&state frame:Frame() reason:nil]==0 &&
+                [session startFourBoard:&state frame:Frame() reason:nil] && UntilPhase(session,e,@"complete") &&
+                e->conversionCalls==1 && e->releases==1 &&
+                [session.snapshot[@"fourSkillRecovery"][@"nativeAttempt"][@"afterSearchFailure"] boolValue],
+                "ordinary conversion confirms its source, replans the actual board and releases only once");
+        }
+        Check([NSJSONSerialization isValidJSONObject:session.snapshot[@"fourSkillRecovery"]],
+            "retained conversion diagnostics remain serializable");
+        [session queueStop:@"plain conversion fixture complete"];
+    }
+}
 static void FourConversionSessionTests() {
+    FourSpatialConversionSessionTests();
     for (unsigned fault=0;fault<6;++fault) {
         auto e=[FourConversionEngine new]; FourShortageBoard(e,2); auto &s=e->live;
         s.assistRecovery.leaderGoals={}; s.assistRecovery.leaderAttackGoals={};

@@ -1,0 +1,176 @@
+{
+  "schema": 1,
+  "date": "2026-12-08",
+  "status": "build-test-authorized-in-progress",
+  "baseVersion": "0.5.90-orbs",
+  "baseCommit": "2774c375d546d69578454297725c900709c61ac7",
+  "authorization": "On 2026-12-08 the user requested 編譯測試: 0.5.91-orbs, full local/macOS suites, manual CI with ui_tests=full, and a new immutable delivery.",
+  "target": {
+    "game": "JP PAD",
+    "version": "23.6.1",
+    "build": "107553",
+    "binarySHA256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6"
+  },
+  "logs": [
+    {
+      "file": "1c090977-492f-4f32-b49f-2344182062bc.txt",
+      "sha256": "5ef118d86a21839bcc1a34902e17610246463c9d31353e5f0d5857e0c5eaa0ff",
+      "autoBoards": 9,
+      "terminalPhase": 28,
+      "status": "complete",
+      "skillUseHistoryCount": 0,
+      "selectedRecoverySkill": 43644,
+      "retainedUnavailableBoards": [
+        3,
+        7
+      ],
+      "chargeAndCooldown": [
+        3,
+        3
+      ]
+    },
+    {
+      "file": "9ecb47c5-9187-4a6f-957a-c7287d26fd64.txt",
+      "sha256": "285ddd0b50dc92fcdf666aa55213cc26d85ca32a6e933ba6f0d5384f0566ba2a",
+      "autoBoards": 11,
+      "terminalPhase": 33,
+      "status": "stopped-between-boards",
+      "skillUseHistoryCount": 0,
+      "selectedRecoverySkill": 43561,
+      "retainedUnavailableBoards": [
+        4,
+        8,
+        10,
+        11
+      ],
+      "chargeAndCooldown": [
+        6,
+        6
+      ],
+      "defeatRemainingSeconds": 28.91
+    },
+    {
+      "file": "c0e372e9-8558-4684-b738-76643c3961b9.txt",
+      "sha256": "5e8490660f35c79efcb0d38236b6daceb15e12ede114350a721669f061c29279",
+      "autoBoards": 13,
+      "terminalPhase": 33,
+      "status": "stopped-between-boards",
+      "skillUseHistoryCount": 0,
+      "defeatRemainingSeconds": 44.9,
+      "failedBoard": {
+        "board": 8,
+        "generation": 97,
+        "leaderCombo": 6,
+        "counts": [
+          3,
+          2,
+          1,
+          20,
+          2,
+          2
+        ],
+        "inventoryCapacity": 7,
+        "status": "goals-unmet",
+        "types": [
+          3,
+          3,
+          4,
+          1,
+          3,
+          3,
+          3,
+          3,
+          0,
+          2,
+          3,
+          3,
+          3,
+          3,
+          5,
+          0,
+          3,
+          3,
+          3,
+          3,
+          1,
+          4,
+          3,
+          3,
+          3,
+          3,
+          5,
+          0,
+          3,
+          3
+        ],
+        "rejectedConversions": [
+          {
+            "skill": 46319,
+            "projectedCapacity": 9,
+            "reason": "no-leader-improvement"
+          },
+          {
+            "skill": 43646,
+            "projectedCapacity": 8,
+            "reason": "no-leader-improvement"
+          }
+        ]
+      }
+    }
+  ],
+  "evidenceLimits": [
+    "The old logs do not contain member selection or native can-use call/result. They do not prove which unavailable gate blocked each device attempt.",
+    "The selection-zero restriction is a confirmed source/native mismatch, not a confirmed device gate from these logs.",
+    "A failed spatial search is not a proof of mathematical impossibility. Higher inventory capacity does not guarantee a route or a random conversion layout.",
+    "The 28.91-second defeat is below the native 30-second penalty; accepting its revival entry cannot promise another playable board."
+  ],
+  "native": {
+    "database": "build/ios-address-23.6.1/23.6.1/pad.i64",
+    "inspection": "read-only IDA MCP; lease closed",
+    "cacheDirectory": "build/review-four-0590-20261208/native",
+    "resolver": {
+      "address": "0x10059fb74",
+      "selectionOffset": 1220,
+      "rule": "Only signed positive selection overrides the skill ID. With no assist, zero and -1 resolve the body.",
+      "guardFile": "ios/src/PHOrbFourGuards.h",
+      "guardRVA": "0x59fb74",
+      "guardBytes": 64,
+      "guardSHA256": "cae0e9f7a397b11c1bdd537086447b7dd926816cdb7230c57630d6753ff43936",
+      "originalBytesMatched": true
+    },
+    "canUse": "0x1005c4324 updates selectedSource; body-only readiness and selectedSource zero remain required after the call.",
+    "dispatch": "0x1005cd0cc state2 recomputes source only for selection < 0; guarded branch is 0x1005cd58c.",
+    "initialization": "0x1005b672c zeroes members before 0x1005a12d0; no -1 initialization was found in that setup path."
+  },
+  "changes": {
+    "selection": "Accept only 0 or -1 without rewriting the field. Recheck exact body skill, cooldown, member, board and source zero after native can-use. One native attempt per capability.",
+    "diagnostics": "Schema9 retains nativeAttempt reasonCode, selection/state/charge/CD, native can-use called/result, selected source and native start called in skillRecovery and boardHistory.",
+    "betweenBoards": "Preserve the last confirmed release's completion count and observed new-board identity while members settle. Admit defeat only with the complete idle driver, unchanged count, quiet input, no pending skill, same match and original wait deadline. Keep native serial, 30-second clock penalty and roster/new-board verification.",
+    "ordinaryConversion": "After a failed unchanged leader Combo board, permit one decoded conversion when guaranteed inventory capacity strictly increases, leader tier is preserved and required actual Combo is not increased. Confirm the native source/use receipt, reread the actual board and replan. Otherwise retain the bounded fallback."
+  },
+  "regressionsWritten": [
+    "Native selection 0/-1 dispatch versus positive/-2 rejection; source and field unchanged; detailed refusal/code mismatch and no resend.",
+    "Native failed-search capability bound to the exact board; missing trigger or changed board rejects.",
+    "Recorded twenty-light inventory; increased, equal and lower capacities; lost leader color, lower active Combo replacement, locked, uncharged, unknown and pure Combo cases.",
+    "Session injected recorded search-failure boundary, actual conversion receipt and board replan, no ordinary-board cast, low native time, Stop and exact refusal retention.",
+    "Archived real PHFourSession plus PHOrbSession release -> resolve -> new board awaiting members -> phase33 -> native revival -> fresh gesture; Stop/input/roster rejection and no duplicate archive.",
+    "Cumulative completion counts, extra completion, stopped driver, clock change, moves, pending skills and failed start-wait across the between-board gap."
+  ],
+  "verification": {
+    "staticReceipt": "build/four-recovery-fixes-20261208/source-static.json",
+    "regressionsExecuted": false,
+    "iosCompiled": false,
+    "objcSDKChecked": false,
+    "solverExecuted": false,
+    "ciDispatched": false,
+    "versionBumped": true,
+    "packaged": false,
+    "deviceVerified": false,
+    "pending": [
+      "Next explicit build/test: full native, policy, Session and real handoff suites, solver and sanitizers, iPhoneOS compile/signature and full UI.",
+      "Device: first-use charged member skill with source-zero native receipt, actual new-board replan, between-board revival with sufficient time, Stop, no repeated skills and normal results."
+    ],
+    "buildVersion": "0.5.91-orbs",
+    "uiScope": "full"
+  }
+}

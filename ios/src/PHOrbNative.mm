@@ -471,7 +471,7 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     PHOrbSnapshot _multiplayerGesture, _multiplayerArmCandidate;
     bool _eightAuto;
     PHOrbSnapshot _eightMatch;
-    bool _fourRecoveryArmed,_fourRecoverySpent;
+    bool _fourRecoveryArmed,_fourRecoverySpent,_fourRecoveryAfterSearch;
     PHOrbSnapshot _fourRecoveryMatch;
 }
 - (void)forgetMultiplayerGesture {
@@ -542,7 +542,7 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         _multiplayerKind = PHOrbMultiplayerNone;
         [self forgetMultiplayerGesture];
         _eightAuto = false; _eightMatch = {};
-        _fourRecoveryArmed=false; _fourRecoveryMatch={};
+        _fourRecoveryArmed=_fourRecoveryAfterSearch=false; _fourRecoveryMatch={};
     }
     if (exited) { _multiplayerEntryKnown = false; _multiplayerEntry = {}; }
     else if (read && entryConfirmed) { _multiplayerEntryKnown = true; _multiplayerEntry = state->identity; }
