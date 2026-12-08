@@ -1002,14 +1002,14 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
                     (fourHit==fourStart || [fourHit isDescendantOfView:fourStart]),
                     @"4P entry row scrolls fully into view with a native tappable target");
                 PHProbeRender(self.window,orbWindow,@"orbs-four-entry");
-                for (NSString *suffix in @[@"SkillRecovery",@"ComboFallback"]) {
+                for (NSString *suffix in @[@"SkillRecovery",@"HPRecovery",@"ComboFallback"]) {
                     UISwitch *toggle=(UISwitch *)PHProbeFind(orbWindow,[@"padcheaper.orbsFour" stringByAppendingString:suffix]);
                     [fourScroll scrollRectToVisible:CGRectInset([toggle convertRect:toggle.bounds toView:fourScroll],0,-8) animated:NO];
                     [orbWindow layoutIfNeeded];
                     CGRect bounds=[toggle convertRect:toggle.bounds toView:orbWindow];
                     UIView *hit=[orbWindow hitTest:CGPointMake(CGRectGetMidX(bounds),CGRectGetMidY(bounds)) withEvent:nil];
                     PHProbeCheck(toggle.on && toggle.enabled && CGRectContainsRect(fourViewport,bounds) &&
-                        (hit==toggle || [hit isDescendantOfView:toggle]),@"4P defaults are enabled and both switches scroll into tappable view");
+                        (hit==toggle || [hit isDescendantOfView:toggle]),@"4P defaults are enabled and all three switches scroll into tappable view");
                     toggle.on=NO; [toggle sendActionsForControlEvents:UIControlEventValueChanged];
                     PHProbeCheck([orbAction isEqual:[@"orbsFour" stringByAppendingString:suffix]] && [orbValue isEqual:@NO],
                         @"4P switch emits its independent preference action");
@@ -1034,7 +1034,8 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
                 PHProbeCheck(!fourStart.enabled && [fourStatus.text containsString:@"HOLD"] &&
                     [fourStatus.text containsString:@"覺醒"],@"4P running state prevents duplicate entry and shows selection evidence");
                 PHProbeCheck(![(UISwitch *)PHProbeFind(orbWindow,@"padcheaper.orbsFourSkillRecovery") isEnabled] &&
-                    ![(UISwitch *)PHProbeFind(orbWindow,@"padcheaper.orbsFourComboFallback") isEnabled],@"4P running match freezes both preferences");
+                    ![(UISwitch *)PHProbeFind(orbWindow,@"padcheaper.orbsFourHPRecovery") isEnabled] &&
+                    ![(UISwitch *)PHProbeFind(orbWindow,@"padcheaper.orbsFourComboFallback") isEnabled],@"4P running match freezes all three preferences");
                 [orbWindow layoutIfNeeded];
                 [fourScroll scrollRectToVisible:[fourStatus convertRect:fourStatus.bounds toView:fourScroll] animated:NO];
                 PHProbeRender(self.window,orbWindow,@"orbs-four-running");

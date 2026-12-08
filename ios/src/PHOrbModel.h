@@ -219,7 +219,7 @@ typedef struct {
     bool valid;
 } PHOrbEightSkillReceipt;
 
-// 4P conversion recovery is an independent, one-board capability. The exact
+// 4P conversion/HP recovery is an independent, one-board capability. The exact
 // native effect sequence is retained; partial decoding cannot authorize use.
 typedef struct { uint16_t type; int32_t params[8]; } PHOrbFourEffect;
 typedef struct {
@@ -235,6 +235,9 @@ typedef struct {
     PHOrbFourMember members[5];
     uintptr_t catalog, skills;
     uint32_t catalogCount, catalogRecords, skillCount;
+    uint64_t healRateSignature;
+    uint32_t healRate; // Native dungeon regendn, in basis points.
+    bool healRateKnown;
     bool valid;
 } PHOrbFourSkills;
 

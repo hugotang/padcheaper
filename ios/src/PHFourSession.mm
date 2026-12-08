@@ -80,6 +80,7 @@ NSArray *CandidateSnapshot(const PHFourState &s) {
             @"coverageGain":@(fit.coverage-base.coverage),@"skillFit":@(fit.skill-base.skill),
             @"attackFit":@(fit.attack-base.attack),@"totalGain":@(fit.total()-base.total()),
             @"manualSkillFit":@(fit.manualSkill-base.manualSkill),@"autoConversionFit":@(fit.autoSkill-base.autoSkill),
+            @"healingSkillFit":@(fit.healingSkill-base.healingSkill),@"autoHealingPreference":@(s.autoHealingPreference),
             @"recoveryCompatible":@(c.skill.recoveryCompatible),@"leaderAttackColors":@(PHFourLeaderAttackColors(s)),
             @"autoConversionPreference":@(s.autoConversionPreference),
             @"activeSkill":@(c.skill.id),@"skillKnown":@(c.skill.known),@"skillPartial":@(c.skill.partial)}];
@@ -365,7 +366,7 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
         const NSInteger preparation=[_battle prepareFourBoard:&s frame:frame reason:&reason];
         _battleSkillRecovery=[_battle snapshot][@"fourSkillRecovery"] ?: @{};
         _battleObserved=s;
-        if (preparation<0) [self stop:reason ?: @"4P 轉色技能回報未確認，已停止"];
+        if (preparation<0) [self stop:reason ?: @"4P 補救技能回報未確認，已停止"];
         if (preparation!=0) return;
     }
     if (_submittedBoard) {
@@ -405,7 +406,7 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
         const NSInteger preparation=[_battle prepareFourBoard:&s frame:frame reason:&reason];
         _battleSkillRecovery=[_battle snapshot][@"fourSkillRecovery"] ?: @{};
         _battleObserved=s;
-        if (preparation<0) [self stop:reason ?: @"4P 轉色技能條件未確認，已停止"];
+        if (preparation<0) [self stop:reason ?: @"4P 補救技能條件未確認，已停止"];
         if (preparation!=0) return;
     }
     if (![_battle startFourBoard:&s frame:frame reason:&reason]) {
@@ -439,6 +440,7 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
     PHFourState s{};
     _readOK=[_engine read:&s frame:frame reason:&reason]; _readReason=[reason copy] ?: @"";
     s.autoConversionPreference=[_battle respondsToSelector:@selector(fourSkillRecoveryEnabled)] && [_battle fourSkillRecoveryEnabled];
+    s.autoHealingPreference=[_battle respondsToSelector:@selector(fourHPRecoveryEnabled)] && [_battle fourHPRecoveryEnabled];
     _page=s;
     NSDictionary *observed=PageSnapshot(s);
     NSDictionary *previous=_nativeHistory.lastObject;
@@ -550,7 +552,7 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
                 [self send:PHFourRefresh index:0 state:&s time:time]; return;
             }
             if (pick<0) { [self stop:@"4P 剩餘候選或原生換批按鈕無法確認，已停止"]; return; }
-            _selection=[NSString stringWithFormat:@"第 %u／3 批：隊長 Combo ≥ %u、主攻屬性、覺醒與可用轉色綜合評分%@",
+            _selection=[NSString stringWithFormat:@"第 %u／3 批：隊長 Combo ≥ %u、主攻屬性、覺醒與可用轉色／回復技綜合評分%@",
                 s.offerIndex+1,s.preference.combo,s.preference.known ? @"" : @"（部分隊長條件未解析）"];
             if (_decisions.count<16) [_decisions addObject:@{@"offer":@(s.offerIndex+1),@"action":@"pick",@"card":@(s.candidates[pick].id),
                 @"leaderKnown":@(s.preference.known),@"combo":@(s.preference.combo),@"candidates":CandidateSnapshot(s)}];
@@ -569,7 +571,7 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
     for (uint32_t id:_draft.selected) if (id) [selected addObject:@(id)];
     NSDictionary *attempt=_attempted ? @{@"action":ActionName(_action),@"button":@(PHFourButtonID(_action,_sent)),
         @"card":@(_pick),@"accepted":@(_accepted),@"source":PageSnapshot(_sent)} : @{};
-    return @{@"schema":@9,@"runID":@(_runID),@"active":@(_active),@"phase":RunName(_phase),@"message":_message ?: @"",
+    return @{@"schema":@10,@"runID":@(_runID),@"active":@(_active),@"phase":RunName(_phase),@"message":_message ?: @"",
         @"matchMismatch":_matchMismatch ?: @{},@"revivalWaiting":@(_reviving),@"revivalHistory":[_revivalEvents copy] ?: @[],
         @"boardProgress":_battleProgress ?: @{},@"boardDriverStatus":_battleDriverStatus ?: @{},
         @"boardHistory":[_boardHistory copy] ?: @[],@"skillRecovery":_battleSkillRecovery ?: @{},

@@ -155,7 +155,13 @@ bool SkillPreference(uintptr_t save,uint32_t id,PHFourSkill &out,unsigned &budge
         case 146: return tail(2) && p[0]<=p[1] && p[1]<=99; // haste, no standalone compatibility credit
         case 173: return tail(4) && p[0]>0 && p[0]<=99 && p[1]<=1 && p[2]<=1 && p[3]<=1;
         case 172: return tail(0);
-        case 117: return tail(4) && !p[0] && !p[1] && !p[2] && p[3]<=100;
+        case 8:
+            if (!PHOrbFourEffectKnown(effect)) return false;
+            out.healFixed=uint32_t(std::min<uint64_t>(INT32_MAX,uint64_t(out.healFixed)+p[0])); return true;
+        case 117:
+            if (!PHOrbFourEffectKnown(effect)) return false;
+            out.healFixed=uint32_t(std::min<uint64_t>(INT32_MAX,uint64_t(out.healFixed)+p[2]));
+            out.healPercent=uint16_t(std::min(100u,unsigned(out.healPercent)+unsigned(p[3]))); return true;
         default: return false;
     }
 }
@@ -173,7 +179,8 @@ bool Card(uintptr_t save,PHFourCandidate &card) {
     if (!Read(row+84,card.skill.id)) return false;
     unsigned budget=32;
     card.skill.known=!card.skill.id || SkillPreference(save,card.skill.id,card.skill,budget);
-    card.skill.recoveryCompatible=card.skill.known && card.skill.converts && card.skill.recoveryCompatible;
+    card.skill.recoveryCompatible=card.skill.known &&
+        (card.skill.converts || card.skill.healFixed || card.skill.healPercent) && card.skill.recoveryCompatible;
     card.skill.partial=!card.skill.known && card.skill.signature && (card.skill.boardColors || card.skill.generatedColors ||
         card.skill.consumedColors || card.skill.combos || card.skill.timeTenths || card.skill.attackColors);
     card.known=true; return true;

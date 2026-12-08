@@ -160,7 +160,7 @@ static void TestFormationProfilePersistence(void) {
         Check(!PHOrbProfilesValid(bad), "local formation links require a nonempty valid identifier");
     }
     NSMutableDictionary *global = [PHOrbDefaultProfiles() mutableCopy]; global[@"eightAutoStart"] = @YES;
-    for (NSString *key in @[@"fourComboFallback",@"fourSkillRecovery"]) {
+    for (NSString *key in @[@"fourComboFallback",@"fourSkillRecovery",@"fourHPRecovery"]) {
         Check(!global[key] && PHOrbProfilesValid(global),"old libraries omit 4P options and retain default-on behavior");
         for (NSNumber *value in @[@NO,@YES]) {
             global[key]=value;

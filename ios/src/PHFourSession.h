@@ -12,6 +12,8 @@ typedef struct {
     uint64_t signature;
     uint8_t boardColors, generatedColors, consumedColors, combos, attackColors;
     uint16_t timeTenths, cooldown, attackPercent;
+    uint32_t healFixed;
+    uint16_t healPercent;
     bool known, partial, converts, recoveryCompatible;
 } PHFourSkill;
 typedef struct {
@@ -56,6 +58,7 @@ typedef struct {
     PHFourCandidate leaderCard;
     PHFourPreference preference;
     bool autoConversionPreference; // Session setting for scoring only, never native authority.
+    bool autoHealingPreference;
 } PHFourState;
 typedef NS_ENUM(uint8_t, PHFourAction) { PHFourOpen, PHFourFind, PHFourConfirm, PHFourPick, PHFourRefresh, PHFourStart,
     PHFourFinishDraft, PHFourAcceptDraft };
@@ -84,6 +87,7 @@ typedef NS_ENUM(uint8_t, PHFourAction) { PHFourOpen, PHFourFind, PHFourConfirm, 
 - (BOOL)fourStartCanWait;
 - (void)limitFourBoardWaitUntil:(NSTimeInterval)deadline;
 - (BOOL)fourSkillRecoveryEnabled;
+- (BOOL)fourHPRecoveryEnabled;
 // Called before submitting a puzzle. 0: ready, 1: observing one owned skill,
 // -1: stop. This method may only be reached by the explicit one-match flow.
 - (NSInteger)prepareFourBoard:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason;

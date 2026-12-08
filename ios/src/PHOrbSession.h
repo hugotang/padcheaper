@@ -34,11 +34,13 @@ typedef NS_ENUM(NSInteger, PHOrbSkillResult) {
 - (BOOL)finishInput:(NSString **)reason;
 @optional
 // Separate capability for a board in the explicitly started 4P match. A null
-// arm revokes it; only fully decoded local member conversions may be started.
+// arm revokes it; only fully decoded local conversion/HP recovery may start.
 // afterSearchFailure is bound to the unchanged board handed back by its owner.
 - (BOOL)readFourRecovery:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason;
 - (BOOL)armFourRecovery:(const PHOrbSnapshot *)state afterSearchFailure:(BOOL)afterSearchFailure;
 - (PHOrbSkillResult)useFourConversion:(NSUInteger)slot expected:(const PHOrbSnapshot *)expected
+    frame:(PHBattleFrame)frame diagnostics:(NSDictionary **)diagnostics reason:(NSString **)reason;
+- (PHOrbSkillResult)useFourHealing:(NSUInteger)slot expected:(const PHOrbSnapshot *)expected
     frame:(PHBattleFrame)frame diagnostics:(NSDictionary **)diagnostics reason:(NSString **)reason;
 // Explicit smart-one-shot evidence only. It never opens a skill window.
 - (BOOL)readSmartOnce:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason;

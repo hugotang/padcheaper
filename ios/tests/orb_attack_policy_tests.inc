@@ -108,6 +108,25 @@ static void AttackPolicyTests() {
     a.score.result.attackBaseline=10000; b.score.result.attackBaseline=100;
     Check(Better(a,b,false,false,{},true),"complete equal-safety routes prefer member output");
     {
+        PHOrbActivityObjective policy{}; policy.preferFirstWaveCombos=true;
+        auto highCombo=b,highAttack=a;
+        highCombo.score.result.firstWaveCombos=6; highAttack.score.result.firstWaveCombos=3;
+        Check(Better(highCombo,highAttack,false,false,policy,true),
+            "4P satisfied leader routes rank first-wave Combo before optional output without requiring first-wave-only goals");
+        const auto ordinary=Evaluate(BoardCells(board),MakeContext(board,goals,false,false,false,{},-1,0,{}, {},attack)).result;
+        const auto preferred=Evaluate(BoardCells(board),MakeContext(board,goals,false,false,false,policy,-1,0,{}, {},attack)).result;
+        Check(SameEvaluation(ordinary,preferred),"4P Combo preference leaves cascade, goal and hazard evaluation unchanged");
+        policy.preferHeartFour=true; highAttack.score.result.firstWaveFourColors|=32;
+        Check(Better(highAttack,highCombo,false,false,policy,true),"effective low-HP four-heart preference precedes optional Combo");
+        highAttack.score.result.goalsMet=false;
+        Check(Better(highCombo,highAttack,false,false,policy,true),"four hearts cannot replace required leader goals");
+        highAttack.score.result.goalsMet=true; highAttack.score.result.hazardsSafe=false;
+        Check(Better(highCombo,highAttack,false,false,policy,true),"four hearts cannot buy unsafe damage");
+        highAttack.score.result.hazardsSafe=true; highAttack.score.result.firstWaveFourColors=0;
+        highAttack.score.result.heartMatches=1; highAttack.score.result.resolvedFours=1;
+        Check(Better(highCombo,highAttack,false,false,policy,true),"a heart triple or cascade four is not a first-wave heart four");
+    }
+    {
         PHOrbActivityObjective combo{}; combo.firstWaveOnly=combo.comboPriority=combo.comboBeforeAttack=true;
         auto highCombo=b,highAttack=a; highCombo.score.result.firstWaveCombos=8; highAttack.score.result.firstWaveCombos=7;
         Check(Better(highCombo,highAttack,false,false,combo,true) && !Better(highAttack,highCombo,false,false,combo,true),

@@ -92,6 +92,7 @@ static inline bool PHFourSameCard(const PHFourCandidate &x,const PHFourCandidate
     return x.id==y.id && x.colors==y.colors && x.primaryColor==y.primaryColor && x.known==y.known && x.skill.id==y.skill.id &&
         x.skill.signature==y.skill.signature && x.skill.known==y.skill.known && x.skill.partial==y.skill.partial &&
         x.skill.converts==y.skill.converts && x.skill.recoveryCompatible==y.skill.recoveryCompatible &&
+        x.skill.healFixed==y.skill.healFixed && x.skill.healPercent==y.skill.healPercent &&
         !std::memcmp(x.awakenings,y.awakenings,sizeof(x.awakenings));
 }
 static inline bool PHFourDraftDialog(const PHFourState &s) {
@@ -257,7 +258,7 @@ static inline unsigned PHFourAwakening(const PHFourCandidate &c,unsigned id) {
 // Preference scores describe known activation compatibility, not predicted
 // damage. Skill value describes compatibility; it grants no activation intent.
 struct PHFourFit {
-    double providers=0, awakenings=0, skill=0, coverage=0, attack=0, manualSkill=0, autoSkill=0;
+    double providers=0, awakenings=0, skill=0, coverage=0, attack=0, manualSkill=0, autoSkill=0, healingSkill=0;
     double total() const { return providers+awakenings+skill+coverage+attack; }
 };
 static inline unsigned PHFourLeaderAttackColors(const PHFourState &s) {
@@ -329,6 +330,8 @@ static inline PHFourFit PHFourMemberFit(const PHFourState &s,const PHFourCandida
             if (recoveryGoal && k.recoveryCompatible && k.converts && k.known) f.autoSkill=(conversion+comboValue)*discount;
             else manual+=conversion+comboValue;
             f.manualSkill=manual*discount;
+            if (k.known && k.recoveryCompatible && (k.healFixed || k.healPercent))
+                f.healingSkill=(k.healPercent ? 1+std::min(2.0,k.healPercent/50.0) : 1)*discount;
             f.skill=f.autoSkill+.25*f.manualSkill;
             // Meeting six Combo while removing the dark leader's attack is
             // not equivalent to a board that can activate its 7-Combo damage.
@@ -351,12 +354,19 @@ static inline PHFourFit PHFourComposition(const PHFourState &s,unsigned mask) {
     for (unsigned i=0;i<5;++i) if (mask&(1u<<i)) collect(s.candidates[i]);
     f.providers=10000*std::min(unsigned(__builtin_popcount(colors&s.preference.colors)),unsigned(s.preference.colorCount));
     for (unsigned j=0;j<s.preference.awakeningCount;++j) if (providers[j]) f.providers+=10000;
-    // Any four of five needs a fifth provider as insurance against a missing
-    // colour. Earlier offers must retain that gain as well.
-    f.coverage=(s.preference.colorCount>=3 ? 8 : .2)*__builtin_popcount(colors&31);
-    double bestConversion=0;
+    // Required providers already dominate above. Extra colours retain backup
+    // value, with diminishing returns for a three-colour leader.
+    const unsigned covered=__builtin_popcount(colors&s.preference.colors&31);
+    const unsigned required=s.preference.colorCount;
+    f.coverage=.2*__builtin_popcount(colors&31);
+    if (required>=3) for (unsigned n=required;n<covered;++n)
+        f.coverage+=(required==4 ? 2.5 : n==required ? 1.5 : .75);
+    double bestConversion=0,bestHealing=0; unsigned heartHolders=0;
     auto add=[&](const PHFourCandidate &c) {
         auto m=PHFourMemberFit(s,c,colors); f.awakenings+=m.awakenings; f.skill+=m.skill; f.attack+=m.attack;
+        if (PHFourAwakening(c,29) || PHFourAwakening(c,104)) ++heartHolders;
+        const double heal=(&c!=&s.leaderCard && s.autoHealingPreference) ? m.healingSkill : .25*m.healingSkill;
+        f.skill+=heal; f.healingSkill+=heal; bestHealing=std::max(bestHealing,heal);
         f.manualSkill+=m.manualSkill;
         // Only selected members can use conversion recovery. The leader's
         // skill remains manual utility, even if its effects are understood.
@@ -371,6 +381,11 @@ static inline PHFourFit PHFourComposition(const PHFourState &s,unsigned mask) {
     // utility, instead of filling every slot with the same kind of remedy.
     const double redundant=.75*(f.autoSkill-bestConversion);
     f.skill-=redundant; f.autoSkill-=redundant;
+    const double redundantHealing=.75*(f.healingSkill-bestHealing);
+    f.skill-=redundantHealing; f.healingSkill-=redundantHealing;
+    // One effective four-heart holder is useful; repeated holders must not
+    // crowd out the leader's providers or the rest of the team's utility.
+    if (heartHolders) f.awakenings+=2+.25*std::min(3u,heartHolders-1);
     return f;
 }
 // -2: deliberately retain space and request the next native offer; -1: invalid.

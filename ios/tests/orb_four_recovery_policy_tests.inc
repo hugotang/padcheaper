@@ -1,5 +1,55 @@
 #include "PHOrbFourRecovery.h"
+static void FourHealingPolicyTests() {
+    PHOrbSnapshot s{}; s.automation.valid=s.automation.hpKnown=true;
+    s.automation.hp=200; s.automation.maximumHP=1000;
+    s.board.width=6; s.board.height=5; s.board.minErase=s.board.minMatch=3;
+    for (unsigned i=0;i<30;++i) s.board.types[i]=uint8_t(i/5);
+    auto &e=s.assistRecovery; e.valid=e.leaderGoalsKnown=e.leaderAttackGoalsKnown=true; e.leaderSignature=1;
+    e.leaderGoals.count=e.leaderAttackGoals.count=1;
+    e.leaderGoals.items[0]=e.leaderAttackGoals.items[0]={PHOrbGoalColors,31,3,0};
+    s.fourSkills.valid=s.fourSkills.healRateKnown=true; s.fourSkills.healRate=10000; s.fourSkills.healRateSignature=1;
+    auto &a=s.automation.members[1]; a.active=true; a.charge=4; a.nativeCatalogIDs[0]=10000101;
+    auto &m=s.fourSkills.members[1]; m.known=true; m.sourceSlot=1; m.catalogID=a.nativeCatalogIDs[0];
+    m.rootSkill=m.activeSkill=1001; m.signature=1; m.cooldown=4; m.effectCount=1; m.effects[0]={117,{0,0,0,50}};
+    Check(PHOrbFourHealingBenefit(s,1)==500 && !PHOrbFourConversionBenefit(s,1),
+        "pure max-HP healing is useful at low HP even with satisfied leader inventory");
+    s.fourSkills.healRate=5000;
+    Check(PHOrbFourHealingBenefit(s,1)==250,"dungeon regendn scales the estimated useful skill healing");
+    m.effects[0]={8,{300}};
+    Check(PHOrbFourHealingBenefit(s,1)==150,"fixed-HP healing uses the same native dungeon modifier");
+    s.fourSkills.healRate=10000; m.effects[0]={117,{0,0,100,100}};
+    Check(PHOrbFourHealingBenefit(s,1)==800,"compound fixed/percent healing is capped at actual missing HP");
+    for (unsigned fault=0;fault<15;++fault) {
+        auto bad=s;
+        if (fault==0) bad.automation.hp=1000;
+        if (fault==1) bad.automation.hp=0;
+        if (fault==2) bad.automation.hp=501;
+        if (fault==3) bad.automation.hpKnown=false;
+        if (fault==4) bad.fourSkills.healRateKnown=false;
+        if (fault==5) bad.fourSkills.healRate=0;
+        if (fault==6) bad.automation.members[1].charge=3;
+        if (fault==7) bad.automation.members[1].bound=true;
+        if (fault==8) bad.fourSkills.members[1].effects[0]={117,{0,100,0,50}};
+        if (fault==9) bad.fourSkills.members[1].effects[0]={8,{99}};
+        if (fault==10) { auto &x=bad.fourSkills.members[1]; x.effectCount=2; x.effects[1]={71,{0,5,-1}}; }
+        if (fault==11) { auto &x=bad.fourSkills.members[1]; x.effectCount=2; x.effects[1]={999,{}}; }
+        if (fault==12) bad.assistRecovery.leaderGoalsKnown=false;
+        if (fault==13) bad.assistRecovery.leaderSignature=0;
+        if (fault==14) bad.assistRecovery.leaderGoalOverflow=true;
+        Check(!PHOrbFourHealingBenefit(bad,1),"HP evidence, useful amount, charge and preserved leader conditions gate healing");
+    }
+    Check(!PHOrbFourHealingBenefit(s,0) && !PHOrbFourHealingBenefit(s,5),"leader and extra helper cannot use the selected-member HP capability");
+    e.heartFourKnown=true; e.heartFourProviders=2;
+    Check(PHOrbFourHeartPreference(s),"low HP and effective recovery awakening prefer an available four-heart match");
+    e.heartFourProviders=0;
+    Check(!PHOrbFourHeartPreference(s),"bound or disabled recovery awakenings confer no shape preference");
+    e.heartFourProviders=2; e.heartFourKnown=false;
+    Check(!PHOrbFourHeartPreference(s),"unreadable awakening effects cannot confer a heart-four preference");
+    e.heartFourKnown=true; s.automation.hp=501;
+    Check(!PHOrbFourHeartPreference(s),"ordinary healthy boards retain Combo priority");
+}
 static void FourRecoveryPolicyTests() {
+    FourHealingPolicyTests();
     PHOrbSnapshot s{}; s.board.width=6; s.board.height=5; s.board.minErase=s.board.minMatch=3;
     for (unsigned i=0;i<30;++i) s.board.types[i]=i<13 ? 0 : 4; // Retained two-colour 0.5.87 inventory.
     auto &e=s.assistRecovery; e.valid=e.leaderGoalsKnown=e.leaderAttackGoalsKnown=true; e.leaderSignature=46291;

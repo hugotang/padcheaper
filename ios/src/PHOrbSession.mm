@@ -577,6 +577,7 @@ struct EightPreparationState {
     PHOrbSnapshot _oneShotOrigin;
     bool _fourStartWait,_fourRecoveryPending,_fourRecoveryAcknowledged,_fourPreparationDone;
     bool _fourRecoveryRequested,_fourRouteRecovery,_fourRouteRecoveryAllowed;
+    bool _fourRecoveryHealing;
     PHOrbSnapshot _fourFailedBoard;
     NSDictionary *_fourRecoveryFailure,*_fourRetryFallback;
     double _fourRetryBudgetLeft;
@@ -1252,6 +1253,21 @@ struct EightPreparationState {
     // A blocked recipe still needs its leader evidence to try the attack-only route.
     else if (!_smartOnceActive && !assistForBoard && ![_goalPlan[@"teamTurnActive"] boolValue] &&
         ![_goalPlan[@"teamTurnLeaderRequired"] boolValue]) _preview.assistRecovery={};
+    if (_fourPuzzle && [_goalPlan[@"teamTurnActive"] boolValue]) {
+        options.activity.preferFirstWaveCombos=true;
+        options.activity.preferHeartFour=PHOrbFourHeartPreference(_preview);
+        NSMutableDictionary *plan=[_goalPlan mutableCopy];
+        plan[@"fourHeartFourPreference"]=@(options.activity.preferHeartFour);
+        plan[@"fourHeartFourProviders"]=@(_preview.assistRecovery.heartFourProviders&31);
+        plan[@"teamTurnHPDependent"]=@(options.activity.preferHeartFour);
+        plan[@"teamTurnReason"]=options.activity.preferHeartFour ?
+            @"低血量：保留本層必要條件，優先首消四心，再比較首消 Combo 與隊員輸出" :
+            @"保留本層必要條件，優先首消 Combo，再比較隊員輸出；關卡特殊得分尚未估算";
+        plan[@"goalPriorityOrder"]=options.activity.preferHeartFour ?
+            @[@"release-hazards",@"all-required-goals",@"avoid-extra-damage",@"first-wave-heart-four",@"first-wave-combo",@"optional-attack-quality",@"route"] :
+            @[@"release-hazards",@"all-required-goals",@"avoid-extra-damage",@"first-wave-combo",@"optional-attack-quality",@"route"];
+        _goalPlan=[plan copy];
+    }
     if (!_fourPuzzle && [_goalMode isEqual:@"manual"] && _preview.automation.valid &&
         (_preview.automation.members[0].temporaryTurns || _preview.automation.members[5].temporaryTurns)) {
         NSMutableDictionary *plan = [_goalPlan mutableCopy];

@@ -540,7 +540,14 @@ int main() { @autoreleasepool {
         r={}; r.type=116; r.p[0]=4; Put(table+208,r); k={}; budget=32;
         Check(!SkillPreference(save,4,k,budget),"recursive skill tree terminates without a native invocation");
         r={}; r.type=117; r.p[3]=100; Put(table+260,r); k={}; budget=32;
-        Check(SkillPreference(save,5,k,budget),"HP heal side effect remains understood when valuing a conversion composite");
+        Check(SkillPreference(save,5,k,budget) && k.healPercent==100 && k.recoveryCompatible,
+            "max-HP healing is retained as usable recovery metadata before composing a candidate");
+        r={}; r.type=8; r.p[0]=5000; Put(table+260,r); k={}; budget=32;
+        Check(SkillPreference(save,5,k,budget) && k.healFixed==5000 && k.recoveryCompatible,
+            "fixed HP skills retain their own fully decoded healing metadata");
+        r={}; r.type=117; r.p[1]=100; r.p[3]=50; Put(table+260,r); k={}; budget=32;
+        Check(!SkillPreference(save,5,k,budget) && !k.recoveryCompatible,
+            "RCV-scaled or mixed unknown healing cannot claim Auto eligibility");
         r={}; r.type=141; r.p[0]=3; r.p[1]=31; r.p[2]=32; Put(table+260,r); k={}; budget=32;
         Check(SkillPreference(save,5,k,budget) && k.generatedColors==31,
             "generation metadata preserves the native excluded-colour mask");

@@ -2,6 +2,7 @@
 #include "PHOrbModel.h"
 #include <algorithm>
 #include <cstring>
+#include <cmath>
 
 // Eligibility predicts only inventory, never a route or random skyfall.
 static inline bool PHOrbFourEffectKnown(const PHOrbFourEffect &e) {
@@ -20,6 +21,7 @@ static inline bool PHOrbFourEffectKnown(const PHOrbFourEffect &e) {
     for (int v:p) if (v<0) return false;
     auto conversion=[&](unsigned i) { return p[i]<6 && p[i+1]<6 && p[i]!=p[i+1]; };
     switch (e.type) {
+        case 8: return tail(1) && p[0]>0; // Fixed HP, no RCV-dependent estimate.
         case 9: return tail(2) && conversion(0);
         case 20: return tail(4) && conversion(0) && conversion(2);
         case 154: return tail(2) && p[0]>0 && p[0]<=63 && p[1]>0 && p[1]<=32 && !(p[1]&(p[1]-1));
@@ -34,7 +36,7 @@ static inline bool PHOrbFourEffectKnown(const PHOrbFourEffect &e) {
         }
         case 141: return tail(3) && p[0]>0 && p[0]<=30 && p[1]>0 && p[1]<=63 && p[2]<=63;
         case 172: return tail(0);
-        case 117: return tail(4) && !p[0] && !p[1] && !p[2] && p[3]<=100; // HP heal only
+        case 117: return tail(4) && !p[0] && !p[1] && p[3]<=100; // Fixed/max-HP healing only.
         case 146: return tail(2) && p[0]<=p[1] && p[1]<=99; // Haste on other local members
         case 173: return tail(4) && p[0]>0 && p[0]<=99 && p[1]<=1 && p[2]<=1 && p[3]<=1;
         case 160: return tail(2) && p[0]>0 && p[0]<=99 && p[1]>0 && p[1]<=20;
@@ -73,7 +75,7 @@ static inline unsigned PHOrbFourSkillCombo(const PHOrbFourMember &skill) {
     return combo; // Native type160 replaces the active adjustment; it does not stack.
 }
 static inline bool PHOrbFourProjectedCounts(const PHOrbBoard &board,const PHOrbFourMember &skill,unsigned (&counts)[6],
-    unsigned *comboCapacity=nullptr) {
+    unsigned *comboCapacity=nullptr,bool requireChange=true) {
     if (!skill.known || !skill.effectCount || skill.effectCount>16 || !PHOrbFourCounts(board,counts)) return false;
     uint8_t cells[30]; bool locked[30];
     for (unsigned i=0;i<30;++i) { cells[i]=board.types[i]; locked[i]=board.flags[i]&PHOrbFlagLocked; }
@@ -139,7 +141,48 @@ static inline bool PHOrbFourProjectedCounts(const PHOrbBoard &board,const PHOrbF
         if (exact) for (unsigned c:counts) *comboCapacity+=c/3;
         else *comboCapacity=PHOrbFourComboCapacity(counts,possibleColors);
     }
-    return changed;
+    return changed || !requireChange;
+}
+static inline bool PHOrbFourLowHP(const PHOrbSnapshot &s,unsigned percent=50) {
+    const auto &a=s.automation;
+    return a.valid && a.hpKnown && a.hp && a.maximumHP && a.hp<=a.maximumHP &&
+        uint64_t(a.hp)*100<=uint64_t(a.maximumHP)*percent;
+}
+// A shape preference, not a numerical heal estimate or permission to survive
+// an enemy turn. Only effective native holders count; four hearts must exist.
+static inline bool PHOrbFourHeartPreference(const PHOrbSnapshot &s) {
+    unsigned counts[6]{};
+    return PHOrbFourLowHP(s) && s.assistRecovery.valid && s.assistRecovery.heartFourKnown &&
+        (s.assistRecovery.heartFourProviders&31) && PHOrbFourCounts(s.board,counts) && counts[5]>=4;
+}
+static inline bool PHOrbFourReadyMember(const PHOrbSnapshot &s,unsigned slot) {
+    if (slot<1 || slot>4 || !s.fourSkills.valid || !s.automation.valid) return false;
+    const auto &m=s.fourSkills.members[slot]; const auto &a=s.automation.members[slot];
+    return m.known && m.rootSkill && m.activeSkill==m.rootSkill && m.signature &&
+        a.active && !a.bound && !a.state && !a.assistCatalogID && !a.temporaryTurns && a.charge>=m.cooldown &&
+        m.sourceSlot==slot && m.catalogID==a.nativeCatalogIDs[0];
+}
+// Match the native fixed/max-HP sources conservatively, including regendn.
+// RCV-scaled healing, binds, HP cuts and unknown compound effects are excluded.
+static inline uint32_t PHOrbFourHealAmount(const PHOrbSnapshot &s,const PHOrbFourMember &m) {
+    if (!s.automation.hpKnown || !s.automation.hp || s.automation.hp>=s.automation.maximumHP ||
+        !s.fourSkills.healRateKnown || !s.fourSkills.healRateSignature || !s.fourSkills.healRate ||
+        s.fourSkills.healRate>100000 || !m.known || !m.effectCount || m.effectCount>16) return 0;
+    const uint32_t missing=s.automation.maximumHP-s.automation.hp;
+    uint64_t total=0;
+    for (unsigned i=0;i<m.effectCount;++i) {
+        const auto &e=m.effects[i]; if (!PHOrbFourEffectKnown(e)) return 0;
+        double amount=e.type==8 ? e.params[0] : e.type==117 ?
+            double(e.params[2])+double(s.automation.maximumHP)*(float(e.params[3])/100.0f) : 0;
+        if (amount<=0) continue;
+        if (!std::isfinite(amount) || amount>INT32_MAX) return 0;
+        // Native rounds each effect; floor is a lower estimate. Never use it
+        // as a poison/thorn budget, and require actual HP readback afterward.
+        amount=std::floor(amount)*s.fourSkills.healRate/10000.0;
+        if (!std::isfinite(amount) || amount>INT32_MAX) return 0;
+        total+=uint64_t(std::max(1.0,std::floor(amount)));
+    }
+    return uint32_t(std::min<uint64_t>(missing,total));
 }
 static inline bool PHOrbFourInventoryFits(const unsigned (&counts)[6],const PHOrbGoalSet &goals,unsigned combo,
     unsigned capacity=UINT32_MAX) {
@@ -190,7 +233,7 @@ static inline unsigned PHOrbFourInventoryTier(const PHOrbSnapshot &s,const unsig
     return 0;
 }
 static inline unsigned PHOrbFourConversionBenefit(const PHOrbSnapshot &s,unsigned slot,bool afterSearchFailure=false) {
-    if (slot<1 || slot>4 || !s.fourSkills.valid || !s.automation.valid) return 0;
+    if (!PHOrbFourReadyMember(s,slot)) return 0;
     const auto &m=s.fourSkills.members[slot]; const auto &a=s.automation.members[slot];
     unsigned before[6]{},after[6]{},capacity=0;
     if (!m.rootSkill || m.activeSkill!=m.rootSkill || !m.signature ||
@@ -212,6 +255,36 @@ static inline unsigned PHOrbFourConversionBenefit(const PHOrbSnapshot &s,unsigne
     if (bonus && replaced<required) return newTier;
     unsigned beforeCapacity=0; for (unsigned n:before) beforeCapacity+=n/3;
     return afterSearchFailure && target && replaced<=required && capacity>beforeCapacity ? newTier : 0;
+}
+static inline uint32_t PHOrbFourHealingBenefit(const PHOrbSnapshot &s,unsigned slot) {
+    if (!PHOrbFourLowHP(s) || !PHOrbFourReadyMember(s,slot)) return 0;
+    if (!s.assistRecovery.valid || !s.assistRecovery.leaderGoalsKnown || !s.assistRecovery.leaderSignature ||
+        s.assistRecovery.leaderGoalOverflow) return 0;
+    const auto &m=s.fourSkills.members[slot];
+    const uint32_t amount=PHOrbFourHealAmount(s,m);
+    if (!amount || uint64_t(amount)*10<s.automation.maximumHP) return 0;
+    unsigned before[6]{},after[6]{},capacity=0;
+    if (!PHOrbFourCounts(s.board,before) || !PHOrbFourProjectedCounts(s.board,m,after,&capacity,false)) return 0;
+    const unsigned oldTier=PHOrbFourInventoryTier(s,before);
+    const unsigned newTier=PHOrbFourInventoryTier(s,after,capacity,PHOrbFourSkillCombo(m));
+    if (newTier<oldTier) return 0;
+    // Even at tier0, healing cannot discard an already met individual clause.
+    const auto &leader=s.assistRecovery;
+    for (const auto *goals:{&leader.leaderGoals,&leader.leaderAttackGoals}) {
+        if (goals->count>PHOrbMaxGoals) return 0;
+        for (unsigned i=0;i<goals->count;++i) {
+            PHOrbGoalSet one{}; one.count=1; one.items[0]=goals->items[i];
+            if (PHOrbFourInventoryFits(before,one,0) && !PHOrbFourInventoryFits(after,one,0,capacity)) return 0;
+        }
+    }
+    if (PHOrbFourSkillCombo(m)) {
+        for (bool attack:{false,true}) {
+            const auto &goals=attack ? leader.leaderAttackGoals : leader.leaderGoals;
+            const unsigned target=attack ? leader.leaderAttackMinimumCombo : leader.leaderMinimumTotalCombo;
+            if (PHOrbFourRequiredCombo(s,goals,target,PHOrbFourSkillCombo(m))>PHOrbFourRequiredCombo(s,goals,target)) return 0;
+        }
+    }
+    return amount;
 }
 static inline bool PHOrbSameFourSkills(const PHOrbFourSkills &a,const PHOrbFourSkills &b) {
     return a.valid && b.valid && !std::memcmp(&a,&b,sizeof(a));

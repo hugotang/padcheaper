@@ -2,6 +2,7 @@
 @public
     bool changeLeaderDuringCanUse;
     bool changeComboDuringCanUse;
+    bool changeHPDuringCanUse;
 }
 @end
 @implementation FourNativeSkillEngine
@@ -12,6 +13,7 @@
         Put<uint16_t>(Impl+PHOrbEnemyComboAdjustmentOffset+16,0x401);
         Protected(Impl+PHOrbEnemyComboAdjustmentOffset,4,0x6a875a8b);
     }
+    if (changeHPDuringCanUse) SetSurvivalHP(900,1000);
     return result;
 }
 @end
@@ -54,6 +56,28 @@ static void FourRecoveryNativeFixture() {
     Put<uint16_t>(Impl+PHOrbEightReceiptSlotOffset,UINT16_MAX); Put<uint8_t>(Impl+PHOrbSkillSelectedSourceOffset,0);
 }
 static void FourRecoveryNativeTests() {
+    for (unsigned fault=0;fault<7;++fault) {
+        FourRecoveryNativeFixture(); auto engine=[FourNativeSkillEngine new]; PHOrbSnapshot state{};
+        SetSurvivalHP(fault==1 ? 1000 : 200,1000);
+        SetSkillRecord(1001,117,{0,0,0,50}); ObservationSetCooldown(1001,1,4,0);
+        SetSurvivalOptions(fault==2 ? "regendn:0" : fault==3 ? "regendn:bad" : "ReGeNdN:5000|regendn:10000");
+        if (fault==4) engine->changeHPDuringCanUse=true;
+        if (fault==5) skillAvailable=false;
+        if (fault==6) Put<uint8_t>(Header+0x5cb584,0);
+        Check([engine readSmartOnce:&state frame:Frame() reason:nil] &&
+            [engine armFourRecovery:&state afterSearchFailure:NO] && [engine readFourRecovery:&state frame:Frame() reason:nil] &&
+            [engine readAssistRecovery:&state frame:Frame() reason:nil],"native healing reads the fixed roster and protected HP");
+        NSDictionary *trace=nil;
+        const auto result=[engine useFourHealing:1 expected:&state frame:Frame() diagnostics:&trace reason:nil];
+        Check(result==(!fault ? PHOrbSkillStarted : fault==4 ? PHOrbSkillRejected : PHOrbSkillUnavailable) &&
+            skillStartCalls==unsigned(!fault) && !writes,
+            "full HP, suppressed/unknown healing, source mutation, native refusal and code mismatch never start healing");
+        if (!fault) Check(state.fourSkills.healRate==5000 && PHOrbFourHealingBenefit(state,1)==250 &&
+            [trace[@"purpose"] isEqual:@"hp-recovery"],"first native regendn option and HP purpose are retained");
+        if (fault==5) Check([engine useFourHealing:1 expected:&state frame:Frame() diagnostics:nil reason:nil]==PHOrbSkillRejected &&
+            canUseCalls==1,"one native refusal cannot be retried as a second healing attempt");
+        [engine armFourRecovery:nullptr afterSearchFailure:NO];
+    }
     for (uint32_t selection:{0u,UINT32_MAX,123u,UINT32_MAX-1}) {
         FourRecoveryNativeFixture(); auto engine=[FourNativeSkillEngine new]; PHOrbSnapshot state{};
         const uintptr_t member=Impl+PHBattleMemberOffset+PHBattleMemberStride;

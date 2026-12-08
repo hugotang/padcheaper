@@ -20,9 +20,16 @@ static void FourRecordedDraftTests() {
     s.candidates[3].skill.attackColors=10; s.candidates[3].skill.attackPercent=200;
     s.candidates[4]=RecordedFourCard(10004740,24,16,109,119,120,46319,0,24,0,4,true);
     const int first=PHFourChoose(s);
-    Check(first==2 || first==4,"recorded first offer retains a compatible dark-preserving converter instead of discarding all five");
+    Check(first==3,"recorded first offer retains the first effective heart-four provider");
+    s.candidates[3].awakenings[2]=0;
+    const int withoutHearts=PHFourChoose(s);
+    Check(withoutHearts==2 || withoutHearts==4,
+        "without a heart-four provider the recorded first offer retains a compatible dark-preserving converter");
+    s.candidates[3].awakenings[2]=104;
     if (first<0 || first>=5) return;
     s.selected[0]=s.candidates[first].id; s.held[0]=s.candidates[first];
+    const int second=PHFourChoose(s);
+    Check(second==2 || second==4,"the second HOLD complements heart-four recovery with a dark-preserving conversion");
     s.offerIndex=1;
     s.candidates[0]=RecordedFourCard(10003747,5,1,56,104,78,36055,45,0,0,4,false);
     s.candidates[1]=RecordedFourCard(10002711,10,2,27,80,56,43641,31,0,0,6,true);
@@ -59,4 +66,22 @@ static void FourRecordedDraftTests() {
     andromeda.skill.recoveryCompatible=false;
     Check(understood.autoSkill>0 && understood.skill>PHFourMemberFit(s,andromeda,6).skill,
         "recorded eight-Combo leader gains usable Andromeda compound utility rather than manual-only credit");
+    s={}; s.preference.known=true; s.preference.colors=31; s.preference.colorCount=3;
+    s.preference.exact=5; s.preference.exactColors=63; s.autoConversionPreference=s.autoHealingPreference=true;
+    s.leaderCard=RecordedFourCard(9014198,8,8,0,0,0,0,0,0,0,0,false);
+    s.selected[0]=10005991; s.held[0]=RecordedFourCard(10005991,17,1,0,0,0,0,0,0,0,0,false);
+    s.selected[1]=10012780; s.held[1]=RecordedFourCard(10012780,2,2,56,56,126,52018,0,2,0,6,true);
+    s.offerIndex=1;
+    s.candidates[0]=RecordedFourCard(10003511,20,4,56,60,45,43564,36,0,3,6,true);
+    s.candidates[1]=RecordedFourCard(10000814,17,16,56,78,60,36049,0,0,0,4,false);
+    s.candidates[1].skill.known=false; s.candidates[1].skill.partial=true;
+    s.candidates[1].skill.attackColors=16; s.candidates[1].skill.attackPercent=200;
+    Check(PHFourChoose(s)==1,"recorded Dain three-colour coverage no longer lets a fifth colour dominate compatible awakenings");
+    const auto base=PHFourComposition(s,0);
+    auto &healer=s.candidates[2]; healer=RecordedFourCard(10000101,8,8,104,0,0,1001,0,0,0,4,true);
+    healer.skill.healPercent=50;
+    const auto enabled=PHFourComposition(s,4);
+    s.autoHealingPreference=false;
+    Check(enabled.healingSkill>PHFourComposition(s,4).healingSkill && enabled.awakenings>base.awakenings,
+        "usable healing and a first heart-four provider receive distinct draft utility without granting a skill intent");
 }

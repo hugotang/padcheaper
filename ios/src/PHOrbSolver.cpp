@@ -24,6 +24,7 @@ using Clock = std::chrono::steady_clock;
 constexpr uint8_t Empty = 255;
 bool ActivityValid(const PHOrbBoard &board, const PHOrbActivityObjective &a) {
     if (a.comboBeforeAttack && (!a.firstWaveOnly || !a.comboPriority || a.preparation)) return false;
+    if ((a.preferFirstWaveCombos || a.preferHeartFour) && a.preparation) return false;
     if (a.colors > 63 || a.linkLength < 3 || a.linkLength > PHOrbMaxCells || a.linkRewardLimit > 14 ||
         !a.attackLinkMultiplier || a.attackLinkMultiplier > 100 || a.attackLinkComboBonus > 20) return false;
     for (unsigned c = 0; c < 6; ++c) if (a.attackWeights[c] > 1000 || a.attackRowPercent[c] > 10000) return false;
@@ -1484,7 +1485,10 @@ bool Better(const Node &a, const Node &b, bool thornComboPriority, bool allowPoi
     if (!ar.goalsMet && a.score.progress != b.score.progress) return a.score.progress > b.score.progress;
     if (fixedBoard.forbiddenMatchColors && ar.fixedBoardSatisfied != br.fixedBoardSatisfied) return ar.fixedBoardSatisfied;
     if (!thornComboPriority && a.thornDamage != b.thornDamage) return a.thornDamage < b.thornDamage;
-    if (activity.comboBeforeAttack && ar.firstWaveCombos!=br.firstWaveCombos)
+    if (activity.preferHeartFour && ar.goalsMet && br.goalsMet &&
+        bool(ar.firstWaveFourColors&32)!=bool(br.firstWaveFourColors&32))
+        return (ar.firstWaveFourColors&32)!=0; // Any exact four-heart group, including a bent group.
+    if ((activity.comboBeforeAttack || activity.preferFirstWaveCombos) && ar.firstWaveCombos!=br.firstWaveCombos)
         return ar.firstWaveCombos>br.firstWaveCombos;
     // Healing is a capped preference between complete legal candidates.
     // It cannot compensate for a missing mechanic/leader/user clause, nor
@@ -1884,7 +1888,8 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         }
         const auto missingRecoveryFour = [&] { return met() && (targetColors & ~best.score.result.attackFourColors) != 0; };
         const bool firstSolution = options.stopAtFirstSolution && ordinary && options.goals.count && !attackPrefix &&
-            !context.healing.target && !attackPreference;
+            !context.healing.target && !attackPreference && !context.activity.preferFirstWaveCombos &&
+            !context.activity.preferHeartFour;
         const unsigned comboUpper = context.variants > 1 && !ordinary ?
             size / std::max(context.minErase,context.minMatch) : inventory.comboUpper;
         // A lone L can be trapped by phase-specific hints just like two shapes.
@@ -1924,7 +1929,8 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         // contact candidates to have been seen keeps the later contact pass
         // gated exactly as before.
         const auto cannotImprove = [&](unsigned depth) {
-            if (!found || context.activity.firstWaveOnly || best.score.result.attackPreference ||
+            if (!found || context.activity.firstWaveOnly || context.activity.preferFirstWaveCombos ||
+                context.activity.preferHeartFour || best.score.result.attackPreference ||
                 context.fixedBoard.mode == PHOrbFixedBoardMode::FourAttack || depth + 2 <= best.length) return false;
             const auto &r = best.score.result;
             return r.hazardsSafe && r.goalsMet && !r.unmatchedBombs && !r.poisonErased && !best.thornDamage &&

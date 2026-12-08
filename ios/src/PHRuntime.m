@@ -1480,11 +1480,12 @@ static void PHHandleOverlayAction(NSString *action, id value) {
         }
         if (!PHOrbProfilesValid(library)) return;
         next[@"orbProfiles"] = library;
-    } else if ([action isEqual:@"orbsFourComboFallback"] || [action isEqual:@"orbsFourSkillRecovery"]) {
+    } else if ([action isEqual:@"orbsFourComboFallback"] || [action isEqual:@"orbsFourSkillRecovery"] || [action isEqual:@"orbsFourHPRecovery"]) {
         NSDictionary *orbState=[PHOrbTracker snapshot];
         if (PHFourTracker.active || [orbState[@"busy"] boolValue] || [orbState[@"inputFault"] boolValue]) return;
         NSMutableDictionary *library=[PHConfigurationOrbProfiles(next) mutableCopy];
-        library[[action isEqual:@"orbsFourComboFallback"] ? @"fourComboFallback" : @"fourSkillRecovery"]=value ?: NSNull.null;
+        library[[action isEqual:@"orbsFourComboFallback"] ? @"fourComboFallback" :
+            [action isEqual:@"orbsFourHPRecovery"] ? @"fourHPRecovery" : @"fourSkillRecovery"]=value ?: NSNull.null;
         if (!PHOrbProfilesValid(library)) return;
         next[@"orbProfiles"]=library;
     } else if ([action isEqual:@"orbsEightAutoStart"]) {

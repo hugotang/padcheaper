@@ -45,7 +45,8 @@
     _fourBoardAt=_now; _fourBoardDeadline=_now+45; _fourBoardEvents=[NSMutableArray new];
     [self recordFourBoard:@"submitted" state:&live reason:nil];
     _fourSolveDeadline=0; // A retained fallback starts its remaining budget when fresh planning begins.
-    _fourRouteRecoveryAllowed=!_fourRouteRecovery && [_fourRecoveryTrace[@"status"] isEqual:@"inventory-sufficient"];
+    _fourRouteRecoveryAllowed=!_fourRouteRecovery && ![_fourRecoveryTrace[@"nativeAttempt"] count] &&
+        [@[@"inventory-sufficient",@"no-beneficial-ready-skill"] containsObject:_fourRecoveryTrace[@"status"] ?: @""];
     _fourRouteRecovery=false; _fourPreparationDone=false;
     [_engine armMultiplayerOnce:YES];
     _message=@"4P 本場：本機固定隊長與所選隊員求路";
@@ -219,7 +220,7 @@
     [_engine armMultiplayerOnce:NO];
     [_engine armEightPlayerAuto:nullptr];
     if ([_engine respondsToSelector:@selector(armFourRecovery:afterSearchFailure:)]) [_engine armFourRecovery:nullptr afterSearchFailure:NO];
-    _fourRecoveryPending=_fourPreparationDone=_fourRecoveryRequested=_fourRouteRecovery=false;
+    _fourRecoveryPending=_fourPreparationDone=_fourRecoveryRequested=_fourRouteRecovery=_fourRecoveryHealing=false;
     _fourRouteRecoveryAllowed=false; _fourRetryFallback=nil; _fourRecoveryFailure=nil; _fourSolveDeadline=0;
     [self openSpinnerCell:-1]; // A release is not a down step, so it still works.
     _auto.stop(); _oneShot = _oneShotBound = _fixedOnceActive = _smartOnceActive = _fourPuzzle = false;

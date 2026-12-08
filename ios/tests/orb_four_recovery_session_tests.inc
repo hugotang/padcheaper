@@ -5,6 +5,7 @@
     bool fourArmed,afterSearchFailure;
     bool changeTurnOnSettledRead;
     NSUInteger conversionCalls;
+    NSUInteger healingCalls;
     PHOrbSkillResult conversionResult;
 }
 @end
@@ -42,6 +43,15 @@
         @"nativeCanUseCalled":@YES,@"nativeCanUseResult":@(conversionResult==PHOrbSkillStarted),
         @"nativeStartCalled":@(conversionResult==PHOrbSkillStarted),@"afterSearchFailure":@(afterSearchFailure)};
     if (conversionResult==PHOrbSkillStarted) { live.phase=22; live.automation.busy=true; live.automation.members[1].state=2; }
+    return conversionResult;
+}
+- (PHOrbSkillResult)useFourHealing:(NSUInteger)slot expected:(const PHOrbSnapshot *)expected frame:(PHBattleFrame)frame
+    diagnostics:(NSDictionary **)diagnostics reason:(NSString **)reason {
+    ++healingCalls;
+    if (!fourArmed || !PHOrbFourHealingBenefit(*expected,unsigned(slot))) return PHOrbSkillRejected;
+    if (diagnostics) *diagnostics=@{@"purpose":@"hp-recovery",@"nativeCanUseCalled":@YES,
+        @"nativeStartCalled":@(conversionResult==PHOrbSkillStarted)};
+    if (conversionResult==PHOrbSkillStarted) { live.phase=22; live.automation.busy=true; live.automation.members[slot].state=2; }
     return conversionResult;
 }
 @end
@@ -136,6 +146,70 @@ static void FourSpatialConversionSessionTests() {
     }
 }
 static void FourConversionSessionTests() {
+    for (unsigned fault=0;fault<10;++fault) {
+        auto e=[FourConversionEngine new]; FourShortageBoard(e,5); auto &s=e->live;
+        s.automation.hpKnown=fault!=4; s.automation.hp=fault==3 ? 1000 : fault==6 ? 400 : 200; s.automation.maximumHP=1000;
+        s.fourSkills.valid=s.fourSkills.healRateKnown=true; s.fourSkills.healRate=10000; s.fourSkills.healRateSignature=1;
+        auto &a=s.automation.members[1]; a.charge=fault==8 ? 3 : 4; a.assistCatalogID=0;
+        auto &m=s.fourSkills.members[1]; m.known=true; m.sourceSlot=1; m.catalogID=a.nativeCatalogIDs[0];
+        m.activeSkill=m.rootSkill=1001; m.signature=1; m.cooldown=4; m.effectCount=1; m.effects[0]={117,{0,0,0,50}};
+        if (fault==6 || fault==7) {
+            for (unsigned i=26;i<30;++i) s.board.types[i]=5;
+            s.assistRecovery.heartFourKnown=true; s.assistRecovery.heartFourProviders=2;
+        }
+        e->conversionResult=fault==9 ? PHOrbSkillUnavailable : PHOrbSkillStarted;
+        auto session=[[PHOrbSession alloc] initWithEngine:e];
+        NSMutableDictionary *profiles=[PHOrbDefaultProfiles() mutableCopy]; profiles[@"fourSkillRecovery"]=@NO;
+        if (fault==2) profiles[@"fourHPRecovery"]=@NO;
+        [session configureProfiles:profiles]; Tick(session,e,Frame());
+        PHOrbSnapshot state{}; [session readFourBattle:&state frame:Frame() reason:nil];
+        const NSInteger prepared=[session prepareFourBoard:&state frame:Frame() reason:nil];
+        if (fault==2 || fault==3 || fault==4 || fault==6 || fault==8 || fault==9) {
+            Check(prepared==0 && e->healingCalls==unsigned(fault==9) && !e->conversionCalls,
+                "disabled, full/unknown HP, noncritical four-heart route, uncharged or native-unavailable healing remains a puzzle");
+            Check([session prepareFourBoard:&state frame:Frame() reason:nil]==0 && e->healingCalls==unsigned(fault==9),
+                "a declined healing preparation never retries on the same board");
+            if (fault==6) {
+                Check([session startFourBoard:&state frame:Frame() reason:nil] && UntilPhase(session,e,@"complete") &&
+                    [session.snapshot[@"goalPlan"][@"fourHeartFourPreference"] boolValue],
+                    "noncritical low HP uses effective heart-four preference in the real puzzle plan");
+            }
+        } else {
+            Check(prepared==1 && e->healingCalls==1 && !e->conversionCalls,"HP recovery can run independently of conversion recovery");
+            s.phase=2; s.automation.busy=false; a.state=0; ++s.automation.skillUses;
+            s.fourReceipt={}; s.fourReceipt.valid=true; s.fourReceipt.slot=1;
+            s.fourReceipt.skill=fault==5 ? 1002 : 1001; s.fourReceipt.catalogID=m.catalogID;
+            if (fault!=1) s.automation.hp=700;
+            const NSInteger finished=[session prepareFourBoard:&state frame:Frame() reason:nil];
+            Check((fault==1 || fault==5) ? finished<0 : finished==0,
+                "HP recovery requires both the exact native skill receipt and a real HP increase");
+            if (!fault || fault==7) Check([session.snapshot[@"fourSkillRecovery"][@"actualHPGain"] unsignedIntValue]==500 &&
+                [session prepareFourBoard:&state frame:Frame() reason:nil]==0 && e->healingCalls==1,
+                "confirmed healing records measured HP and cannot chain another skill");
+        }
+        [session queueStop:@"healing fixture end"];
+    }
+    for (unsigned scenario=0;scenario<3;++scenario) {
+        auto e=[FourConversionEngine new]; FourShortageBoard(e,2); auto &s=e->live;
+        s.automation.hpKnown=true; s.automation.hp=scenario==1 ? 400 : 200; s.automation.maximumHP=1000;
+        s.fourSkills.valid=s.fourSkills.healRateKnown=true; s.fourSkills.healRate=10000; s.fourSkills.healRateSignature=1;
+        for (unsigned slot:{1u,2u}) {
+            auto &a=s.automation.members[slot]; a.active=true; a.bound=false; a.state=0;
+            a.charge=scenario==2 && slot==2 ? 3 : 4; a.assistCatalogID=0; a.temporaryTurns=0;
+            auto &m=s.fourSkills.members[slot]; m.known=true; m.sourceSlot=slot; m.catalogID=a.nativeCatalogIDs[0];
+            m.activeSkill=m.rootSkill=1000+slot; m.signature=slot; m.cooldown=4; m.effectCount=1;
+            m.effects[0]=slot==1 ? PHOrbFourEffect{71,{0,1,2,3,4,5,-1,-1}} : PHOrbFourEffect{117,{0,0,0,50}};
+        }
+        e->conversionResult=PHOrbSkillStarted;
+        auto session=[[PHOrbSession alloc] initWithEngine:e]; Tick(session,e,Frame());
+        PHOrbSnapshot state{}; [session readFourBattle:&state frame:Frame() reason:nil];
+        Check([session prepareFourBoard:&state frame:Frame() reason:nil]==1 &&
+            e->healingCalls==unsigned(!scenario) && e->conversionCalls==unsigned(scenario!=0),
+            "critical HP prioritizes ready healing; moderate HP or an uncharged healer retains useful leader conversion");
+        Check([session prepareFourBoard:&state frame:Frame() reason:nil]==1 && e->healingCalls+e->conversionCalls==1,
+            "a pending recovery never chains the other skill while awaiting its receipt");
+        [session queueStop:@"healing and conversion priority fixture end"];
+    }
     FourSpatialConversionSessionTests();
     for (unsigned fault=0;fault<6;++fault) {
         auto e=[FourConversionEngine new]; FourShortageBoard(e,2); auto &s=e->live;

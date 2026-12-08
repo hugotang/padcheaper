@@ -341,6 +341,7 @@
 @property(nonatomic, strong) UILabel *fourStatus;
 @property(nonatomic, strong) UISwitch *fourComboFallback;
 @property(nonatomic, strong) UISwitch *fourSkillRecovery;
+@property(nonatomic, strong) UISwitch *fourHPRecovery;
 @property(nonatomic, strong) UIButton *editRules;
 @property(nonatomic, strong) UILabel *ruleDescription;
 @property(nonatomic, strong) UILabel *playerDescription;
@@ -451,7 +452,7 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     self.fourStatus = [self label:13 weight:UIFontWeightRegular];
     self.fourStatus.accessibilityIdentifier=@"padcheaper.orbsFourStatus";
     UILabel *fourHelp=[self label:13 weight:UIFontWeightRegular];
-    fourHelp.text=@"先開啟 4 人對戰大廳。比較三批候選、保留合適的 HOLD 並確認四名隊員；host 等全員就緒後按開始，結算即停止。缺色或 Combo 不足時，先檢查隊員轉色／轉色加 Combo 複合技，開技後重讀實盤；仍不足則保留可達攻擊條件或首批 Combo 優先。同場原生復活確認後重新規劃。手動「轉一次」不開技；嚴格設定保留指定目標。可隨時停止。";
+    fourHelp.text=@"先開啟 4 人對戰大廳。比較三批候選並確認四名隊員；host 等全員就緒後按開始，結算即停止。缺色或 Combo 不足時檢查隊員轉色技。HP 不高於 50% 時，有有效回復強化覺醒及四顆心珠便優先四心消；不高於 25% 或四心不足時，考慮能補回至少最大 HP 10% 的回復技。每盤最多嘗試一技，完成後重讀 HP 與盤面。保留隊長必要條件後，優先四心回復及首消 Combo。同場原生復活確認後重新規劃；手動「轉一次」不開技。可隨時停止。";
     self.fourComboFallback=[UISwitch new]; self.fourSkillRecovery=[UISwitch new];
     self.fourComboFallback.accessibilityIdentifier=@"padcheaper.orbsFourComboFallback";
     self.fourSkillRecovery.accessibilityIdentifier=@"padcheaper.orbsFourSkillRecovery";
@@ -462,6 +463,12 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     [self.fourSkillRecovery addTarget:self action:@selector(changeFourSkillRecovery) forControlEvents:UIControlEventValueChanged];
     UIStackView *fourComboRow=PHOrbSwitchRow(fourComboTitle,self.fourComboFallback);
     UIStackView *fourSkillRow=PHOrbSwitchRow(fourSkillTitle,self.fourSkillRecovery);
+    self.fourHPRecovery=[UISwitch new];
+    self.fourHPRecovery.accessibilityIdentifier=@"padcheaper.orbsFourHPRecovery";
+    UILabel *fourHPTitle=[self label:14 weight:UIFontWeightMedium]; fourHPTitle.text=@"4P 本場 Auto 低血量使用回復技";
+    self.fourHPRecovery.accessibilityLabel=fourHPTitle.text;
+    [self.fourHPRecovery addTarget:self action:@selector(changeFourHPRecovery) forControlEvents:UIControlEventValueChanged];
+    UIStackView *fourHPRow=PHOrbSwitchRow(fourHPTitle,self.fourHPRecovery);
     self.editRules = [self button:@"編輯自動技能規則" selector:@selector(editSkillRules) identifier:@"padcheaper.orbsRuleEdit"];
     self.ruleDescription = [self label:13 weight:UIFontWeightRegular];
     self.ruleDescription.accessibilityIdentifier = @"padcheaper.orbsRuleDescription";
@@ -641,7 +648,7 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
             self.eightDescription, self.decisionDescription]],
         [self section:@"策略選用" views:@[self.editProfiles, self.profileDescription]],
         [self section:@"單人未通關推進" views:@[stageOpen]],
-        [self section:@"4 人オートマッチ · 一場" views:@[self.fourButton,fourSkillRow,fourComboRow,fourHelp,self.fourStatus]],
+        [self section:@"4 人オートマッチ · 一場" views:@[self.fourButton,fourSkillRow,fourHPRow,fourComboRow,fourHelp,self.fourStatus]],
         [self section:@"8 人自動開始 · 全域" views:@[autoStartRow, autoStartHelp, self.autoStartNotice]],
         [self section:@"盤面與求路" views:@[qualityTitle, self.qualityControl,
             self.qualityDescription, diagonalRow, self.diagonalDescription, cascadeRow, self.cascadeShapesDescription, thornRow, self.thornDescription,
@@ -722,9 +729,10 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     self.fourStatus.text=[four[@"selectionReason"] length] ? [NSString stringWithFormat:@"%@\n%@",four[@"message"],four[@"selectionReason"]] : four[@"message"];
     self.editProfiles.enabled = [state[@"canSetProfiles"] boolValue] && ![state[@"busy"] boolValue] && ![state[@"inputFault"] boolValue];
     NSDictionary *profiles = state[@"profiles"] ?: PHOrbDefaultProfiles();
-    self.fourComboFallback.enabled=self.fourSkillRecovery.enabled=self.editProfiles.enabled;
+    self.fourComboFallback.enabled=self.fourSkillRecovery.enabled=self.fourHPRecovery.enabled=self.editProfiles.enabled;
     self.fourComboFallback.on=!profiles[@"fourComboFallback"] || [profiles[@"fourComboFallback"] boolValue];
     self.fourSkillRecovery.on=!profiles[@"fourSkillRecovery"] || [profiles[@"fourSkillRecovery"] boolValue];
+    self.fourHPRecovery.on=!profiles[@"fourHPRecovery"] || [profiles[@"fourHPRecovery"] boolValue];
     self.onceSource.enabled = self.editProfiles.enabled;
     self.onceSource.selectedSegmentIndex = [profiles[@"onceFollowsTemplate"] boolValue] ? 2 : [profiles[@"onceSmartPlanning"] boolValue] ? 1 : 0;
     self.onceSourceNote.text = self.onceSource.selectedSegmentIndex == 2 ?
@@ -1198,6 +1206,10 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
 }
 - (void)changeFourSkillRecovery {
     if (self.fourSkillRecovery.enabled) self.action(@"orbsFourSkillRecovery",@(self.fourSkillRecovery.on));
+    [self refresh];
+}
+- (void)changeFourHPRecovery {
+    if (self.fourHPRecovery.enabled) self.action(@"orbsFourHPRecovery",@(self.fourHPRecovery.on));
     [self refresh];
 }
 - (void)editProfileSettings {

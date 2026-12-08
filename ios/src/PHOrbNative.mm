@@ -456,6 +456,8 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
 - (BOOL)nativeCanChooseSkill:(uintptr_t)member header:(uintptr_t)header;
 - (BOOL)nativeSkillReadiness:(NativeSkillReadiness *)out member:(uintptr_t)member header:(uintptr_t)header;
 - (void)nativeStartGame:(uintptr_t)game member:(uintptr_t)member header:(uintptr_t)header;
+- (PHOrbSkillResult)useFourRecovery:(NSUInteger)slot healing:(BOOL)healing expected:(const PHOrbSnapshot *)expected
+    frame:(PHBattleFrame)frame diagnostics:(NSDictionary **)diagnostics reason:(NSString **)reason;
 @end
 @implementation PHNativeOrbEngine {
     Manager _manager;

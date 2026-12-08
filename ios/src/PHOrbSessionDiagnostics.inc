@@ -51,6 +51,8 @@
     if (_preview.multiplayer.kind==PHOrbMultiplayerFour) {
         trace[@"fourSkillRecovery"]=_fourPuzzle ? (_fourRecoveryTrace ?: @{}) : @{@"status":@"manual-no-skills"};
         trace[@"fourComboBeforeAttack"]=@(_solveOptions.activity.comboBeforeAttack);
+        trace[@"fourPreferFirstWaveCombos"]=@(_solveOptions.activity.preferFirstWaveCombos);
+        trace[@"fourPreferHeartFour"]=@(_solveOptions.activity.preferHeartFour);
         trace[@"fourSharedDeadline"]=@(_fourSolveDeadline);
     }
     trace[@"cascadeShapes"] = @{@"requested":@(_allowCascadeShapes), @"effective":@(_solveOptions.allowCascadeShapes),

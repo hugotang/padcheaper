@@ -1,0 +1,328 @@
+{
+  "schema": 1,
+  "date": "2026-12-08",
+  "status": "build-test-authorized-in-progress",
+  "baseVersion": "0.5.91-orbs",
+  "baseCommit": "bfca21b0ae9f9ec0e962c86e1e49d1c59ba23254",
+  "authorization": "On 2026-12-08 the user requested 編譯測試 for this HP recovery, heart-four, draft and Combo batch: 0.5.92-orbs, full local/macOS suites, manual CI with ui_tests=full, and a new immutable delivery.",
+  "target": {
+    "game": "JP PAD",
+    "version": "23.6.1",
+    "build": "107553",
+    "binarySHA256": "3ac8c5647e67694b5a3e68cf7049d3860f82f029a7e67f96477e9e2a3f490fd6"
+  },
+  "deviceLog": {
+    "file": "C:\\Users\\tangk\\.codex\\attachments\\3f42738d-2899-4405-ba97-8afc78a7f713\\Pasted text.txt",
+    "sha256": "8ccd0ebdc387dd8b4b92b7ec6cbf2c2ae45fb079d9634839fd4c832fa5a1dd5b",
+    "version": "0.5.91-orbs",
+    "autoBoards": 12,
+    "terminalPhase": 68,
+    "remainingSeconds": 0,
+    "draftSelectionsPerOffer": [
+      2,
+      1,
+      1
+    ],
+    "refreshes": 2,
+    "draftConfirmed": true,
+    "hostStart": true,
+    "retainedPreparations": {
+      "boards": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "status": "inventory-sufficient",
+      "nativeSkillAttempts": 0,
+      "earlierBoardsEvicted": [
+        1,
+        2,
+        3
+      ]
+    },
+    "revival": {
+      "afterBoard": 11,
+      "serialBefore": 0,
+      "serialAfter": 1,
+      "remainingBefore": 33.94,
+      "remainingAfter": 3.9085,
+      "board12InputAndReleaseConfirmed": true
+    },
+    "leader": {
+      "catalog": 9014198,
+      "name": "ダイン",
+      "skill": 52001,
+      "children": [
+        52002,
+        52003
+      ],
+      "exactGroup": {
+        "colors": 63,
+        "length": 5,
+        "count": 1
+      },
+      "attackColors": {
+        "colors": 31,
+        "count": 3
+      },
+      "minimumCombo": 0
+    },
+    "selectedCatalogs": [
+      10005991,
+      10012780,
+      10003511,
+      10004413
+    ],
+    "draftTradeoff": {
+      "offer": 2,
+      "oldSelected": 10003511,
+      "oldExtraColorGain": 8,
+      "oldAwakeningFit": 4.3,
+      "oldSkillFit": -2,
+      "alternative": 10000814,
+      "alternativeAwakeningFit": 8.3
+    },
+    "lastThreePredictedFirstWaveCombos": [
+      3,
+      6,
+      5
+    ],
+    "lastThreePredictedTotalCombos": [
+      5,
+      6,
+      5
+    ],
+    "limits": [
+      "Normal timed completion is not a dungeon victory.",
+      "Retained boards did not exercise a native skill attempt; earlier preparations were evicted.",
+      "Route Combo counts are solver predictions, not observed native Combo or score.",
+      "This run confirms native revival continuation only for its observed match; new HP skills and route preference are unverified."
+    ]
+  },
+  "nativeEvidence": {
+    "method": "Read-only IDA MCP decompilation and instruction-byte inspection; target-specific evidence.",
+    "functions": [
+      {
+        "address": "0x1005c60a4",
+        "purpose": "Effect dispatcher: type8 p0 fixed HP; type117 p2 fixed plus p3 percent of max HP. Reject RCV/bind/other unknown branches.",
+        "localEvidence": "build/four-hp-20261208/native/1005c60a4.c",
+        "sha256": "94adf317315805fd979ba06f0c080daaf15dbde6eea06ce31d8435b453a8c11a"
+      },
+      {
+        "address": "0x1005cb584",
+        "purpose": "Apply immediate healing through dungeon option122 and clamp to missing HP; native owns HP update.",
+        "localEvidence": "build/four-hp-20261208/native/1005cb584.c",
+        "sha256": "8ff2fed9bcee821b00b46df976aa0a4f650b1f16d5e83498cc85829f546cb377"
+      },
+      {
+        "address": "0x1000481fc",
+        "purpose": "Native scaled addition rounds; policy uses a conservative floor and rejects overflow.",
+        "localEvidence": "build/four-hp-20261208/native/1000481fc.c",
+        "sha256": "613f950fc7271a445188a3b6cb4a12700716a3af1258f3b50ec5e6051090775c"
+      },
+      {
+        "address": "0x1002404b0",
+        "purpose": "Dungeon healing modifier, default10000; option122 regendn.",
+        "localEvidence": "build/four-hp-20261208/native/1002404b0.c",
+        "sha256": "870af0a0c1617093078ebeaffbce200631fbb65708f7689de516995200a44640"
+      },
+      {
+        "address": "0x1006073a4",
+        "purpose": "Native protected HP update and clamp, observed only; no direct invocation or HP write added.",
+        "localEvidence": "build/four-hp-20261208/native/1006073a4.c",
+        "sha256": "8ba4b4569a7034a04e5965f2644651594e4ee8743fbd95382fe5642fb5f01d3d"
+      },
+      {
+        "address": "0x10023e600",
+        "purpose": "Read first matching dungeon option from the string pool; no mutation.",
+        "localEvidence": "build/four-hp-20261208/native/10023e600.c",
+        "sha256": "3331bc10b3d0d6984877881fb75ce75c2ca56a56a206f6edb3067562d4c8ae9a"
+      },
+      {
+        "address": "0x10023e74c",
+        "purpose": "Case-insensitive option token parser and integer value; local reader rejects malformed/out-of-range values.",
+        "localEvidence": "build/four-hp-20261208/native/10023e74c.c",
+        "sha256": "b009882dacb5faa08ce66f9f87b28e8780baa70bff05471cd74e97fcb7fe2a41"
+      },
+      {
+        "address": "0x1005fba18",
+        "purpose": "Native maximum HP getter agrees with the protected/base/dungeon-modifier observation path.",
+        "localEvidence": "build/four-hp-20261208/native/1005fba18.c",
+        "sha256": "e7610247c8add3477b97740e18635421f9517f4914958339970671c31eb8e4d9"
+      }
+    ],
+    "optionTable": {
+      "entry122": "0x10112f7b8",
+      "string": "0x100f8858c",
+      "token": "regendn:",
+      "default": 10000,
+      "firstMatchWins": true
+    },
+    "new64ByteGuards": {
+      "0x5cb584": "e923bb6df85f01a9f65702a9f44f03a9fd7b04a9fd030191f50302aaf30301aaf40300aa083840f908dd429100213991f895fe97f60300aa883a40f908cd4291",
+      "0x481fc": "0100621e2200621e00c0221e4104401f687400b0001147fd2020601eec000054083cf8d20001679e2020601e2040601e450000540001679e0820601e01106c1e",
+      "0x2404b0": "ff8300d1fd7b01a9fd430091a21300d1410f80524ff8ff97a8c35fb81f00007109e284520011891afd7b41a9ff830091c0035fd6ff8300d1fd7b01a9fd430091",
+      "0x6073a4": "e923bb6df85f01a9f65702a9f44f03a9fd7b04a9fd030191f40302aaf60301aaf30300aa171789520000178b71a6fd97f50300aae00313aa8fd1ff971f00166b"
+    },
+    "localEvidenceTracked": false
+  },
+  "decisions": {
+    "draft": {
+      "requiredProvidersRetained": true,
+      "extraColorsDiminishAfterMinimum": true,
+      "healingUtility": true,
+      "firstHeartFourHolderUtility": true,
+      "duplicateUtilityDiscounted": true,
+      "nativeScoreKnown": false
+    },
+    "ranking": [
+      "hazards",
+      "required goals",
+      "damage constraints",
+      "optional first-wave exact-four hearts",
+      "first-wave Combo",
+      "optional member attack",
+      "route quality"
+    ],
+    "requiredCascadeAccountingChanged": false,
+    "firstSolutionShortcutDisabledForPreferences": true,
+    "healing": {
+      "setting": "fourHPRecovery",
+      "default": true,
+      "scope": "Four selected body skills in the explicitly started current 4P match only.",
+      "lowHPPercent": 50,
+      "criticalHPPercent": 25,
+      "minimumEffectiveGainPercentOfMaxHP": 10,
+      "criticalPrioritizesHealing": true,
+      "moderateHPPrefersReadyLeaderConversion": true,
+      "moderateHPDefersSkillWhenHeartFourAvailable": true,
+      "types": [
+        8,
+        117
+      ],
+      "rcvScaledOrBindHealingSupported": false,
+      "dungeonModifierObserved": true,
+      "unknownEffectsSkipped": true,
+      "preserveInventoryTierAndSatisfiedClauses": true,
+      "nativeTimeReserveSeconds": 8,
+      "receiptTimeoutSeconds": 8,
+      "requireExactReceiptAndUseCountPlusOne": true,
+      "requireFreshBoardAndActualHPIncrease": true,
+      "requireUnchangedMaximumHP": true,
+      "sharedSkillAttemptsPerBoard": 1
+    },
+    "heartFour": {
+      "effectiveAwakenings": [
+        29,
+        104
+      ],
+      "providerSlots": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "hpAtMostPercent": 50,
+      "minimumHeartOrbs": 4,
+      "firstWaveOnly": true,
+      "exactCount": 4,
+      "bentGroupsIncluded": true,
+      "optionalPreference": true,
+      "requiredLeaderGoalsRetained": true,
+      "numericHealingEstimate": false,
+      "postSearchHealingFallback": false,
+      "independentOfSkillToggle": true
+    },
+    "diagnosticsSchema": 10,
+    "excluded": [
+      "Manual one-shot skills",
+      "Leader, helper or assist skills",
+      "Unknown compound effects",
+      "Pure Combo skill activation",
+      "Revival button or consumable actions",
+      "HP or clock writes",
+      "Rematching or farming",
+      "Fishing or team replacement"
+    ]
+  },
+  "testsAuthored": [
+    "ios/tests/formation_profile_configuration_tests.inc",
+    "ios/tests/four_native_tests.mm",
+    "ios/tests/four_recorded_draft_tests.inc",
+    "ios/tests/four_session_tests.mm",
+    "ios/tests/orb_attack_policy_tests.inc",
+    "ios/tests/orb_first_solution_tests.inc",
+    "ios/tests/orb_four_recovery_native_tests.inc",
+    "ios/tests/orb_four_recovery_policy_tests.inc",
+    "ios/tests/orb_four_recovery_session_tests.inc",
+    "ios/tests/overlay_probe.m"
+  ],
+  "sourceHashes": {
+    "ios/src/PHFourDraftNative.inc": "a3b0d5ce029895a8bdd7a5d90a20bccf62708d5c80ce4ac609d6e59afb543768",
+    "ios/src/PHFourPolicy.h": "de5094ae7785ff999fa2e9597541eff35833b716a6153d1f30a3bbd112bff156",
+    "ios/src/PHFourSession.h": "8bbbe041637d4954abff4bc49add94c07bb98d274c9c459b653c29cbcefae892",
+    "ios/src/PHFourSession.mm": "5588d59ca9b246f5b895c854dfbd3b6ba03fa30e80f5a7d1f2e2c41d4a680381",
+    "ios/src/PHOrbAutoLifecycle.inc": "7e9caf832f870d8da293e1f07b77b23ad59f2fe2f97a9f18f0a9a87134874db3",
+    "ios/src/PHOrbController.m": "ff6653cb40db32e82d964b28288bcb9ef966e7e427611104d71bf13f1eded2d7",
+    "ios/src/PHOrbFourGuards.h": "8a8ce961cee72a3a2f56ac6c9f051a6f083d4373cc917d2de469cefd17132d34",
+    "ios/src/PHOrbFourNative.inc": "5681477f4a9b28354205eec3dad8dbcb68a41100a85d679e52194e35052d1755",
+    "ios/src/PHOrbFourNativeMethods.inc": "433e8c29ffbc3dc10d088b7d5429edb0612880d72a7b092704b30934121cd69e",
+    "ios/src/PHOrbFourRecovery.h": "ebf7f340af72a54b8500c227b26378a85a9ad5ff52ca921b69ed9679b9e64fcc",
+    "ios/src/PHOrbFourSession.inc": "4f1ccf226b72c0414604d36aaadc0dc6a23674bfd4a9245b02c9846684a0857b",
+    "ios/src/PHOrbModel.h": "dd187d686cfc71f1aede3cbc285124c46a574062ea4907ec5d81700efa0bdbbf",
+    "ios/src/PHOrbNative.mm": "6f96cbea27b5fc7ba43a8467ff4796fada7f061b30437823de7d27915fa87411",
+    "ios/src/PHOrbProfiles.m": "edf8f65730d3b9b034a34239c45f8d6a2e8de71eb2a9e537e0e5e2b8787643af",
+    "ios/src/PHOrbSession.h": "106b9bb503b2cef1c0af92f17cd131d98b8a2f19cac6a2372e9639d1e813f86e",
+    "ios/src/PHOrbSession.mm": "f96b5caede787c81a76db60395a946b7d4067dfd2aff77e561de994bdef91960",
+    "ios/src/PHOrbSessionDiagnostics.inc": "57e9d1c42d4c57eaf7704bdbaaa4b080894a5032ca5528fcc576be703bf78561",
+    "ios/src/PHOrbSolver.cpp": "c2a60a3f796bffe09f448e66c55f7d1cffc48ecf28c90b9348f3481a8adc8d1f",
+    "ios/src/PHOrbSolver.h": "8fc543196f3ef0b8d2a2b5047d7e6240a1ff193839dffcea967bda2e7be926fc",
+    "ios/src/PHRuntime.m": "2d6b8a024009a46e163cf1dba925decf7a69692e48f358d724a1ac7c61c81da4",
+    "ios/tests/formation_profile_configuration_tests.inc": "bc092971707da9c3ac30b8e4dc329f1bfb6a9213bd732f560de63a0c4ca49041",
+    "ios/tests/four_native_tests.mm": "20c10cf0b0637ec695dd1477a2a83b883b526c4e848519ed862060f027d0d6f0",
+    "ios/tests/four_recorded_draft_tests.inc": "caad1f7782e1d61c0d60e057eced647558359bb681af802f3587db65931dbbe7",
+    "ios/tests/four_session_tests.mm": "3ea61c09604945d87eb072ab0971728954aa199681641286888e752d87aceba4",
+    "ios/tests/orb_attack_policy_tests.inc": "a6b317b6099285ca4d0173f5d7e3fd1467539a9414c135bcc86785d676de4ef3",
+    "ios/tests/orb_first_solution_tests.inc": "bbd9be09c4a9139e78e576d91c46dbc8646c53724b6a2dc2b8f67319ed443ad2",
+    "ios/tests/orb_four_recovery_native_tests.inc": "55d01c0bfcfea307c3be0e83278f3be2fcad55fac67ea7677da76e2917c3002d",
+    "ios/tests/orb_four_recovery_policy_tests.inc": "89f1e3b90f5587e15d90c9276882461549a9edce6fbf0b55b1b9aa7a591f3b4c",
+    "ios/tests/orb_four_recovery_session_tests.inc": "21ce2f08f298950277fbfa2eb265f72eda45b108df1bcc4331c2f57fb05c3c40",
+    "ios/tests/overlay_probe.m": "a34b9d06d11d2649c13cea50134f105e4b2c25a90044f7afcb6df81396756d5a"
+  },
+  "validation": {
+    "sourceReviewed": true,
+    "syntaxChecksOnly": true,
+    "syntaxRecord": "build/four-hp-20261208/source-static.json",
+    "testsExecuted": false,
+    "solverExecuted": false,
+    "iosCompiled": false,
+    "ciDispatched": false,
+    "deviceVerified": false,
+    "packaged": false,
+    "versionBumped": true,
+    "pending": [
+      "Native/policy/Session and actual FourSession-OrbSession integration suites",
+      "Solver and sanitizer suites",
+      "iPhoneOS compilation and signing",
+      "Full browser/scene/legacy UI suites",
+      "Device fixed/percent healing receipts and actual HP readback",
+      "Device effective heart-four preference and critical/moderate HP decisions",
+      "One shared skill attempt and current-match completion"
+    ],
+    "buildVersion": "0.5.92-orbs",
+    "uiScope": "full",
+    "localPreflight": {
+      "dataModelSuites": 9,
+      "draftAndRecoveryPolicyPassed": true,
+      "earlierLocalFailure": "The recorded first-offer assertion assumed conversion was selected first. With the new heart-four utility, the actual first HOLD is the recovery awakening holder; regression now verifies that the second HOLD retains the compatible dark-preserving converter and that removing the recovery awakening restores conversion-first selection.",
+      "evidenceDirectory": "build/verify-0.5.92"
+    }
+  }
+}

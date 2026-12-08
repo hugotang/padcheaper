@@ -42,8 +42,17 @@
 }
 - (PHOrbSkillResult)useFourConversion:(NSUInteger)slot expected:(const PHOrbSnapshot *)expected
     frame:(PHBattleFrame)frame diagnostics:(NSDictionary **)diagnostics reason:(NSString **)reason {
+    return [self useFourRecovery:slot healing:NO expected:expected frame:frame diagnostics:diagnostics reason:reason];
+}
+- (PHOrbSkillResult)useFourHealing:(NSUInteger)slot expected:(const PHOrbSnapshot *)expected
+    frame:(PHBattleFrame)frame diagnostics:(NSDictionary **)diagnostics reason:(NSString **)reason {
+    return [self useFourRecovery:slot healing:YES expected:expected frame:frame diagnostics:diagnostics reason:reason];
+}
+- (PHOrbSkillResult)useFourRecovery:(NSUInteger)slot healing:(BOOL)healing expected:(const PHOrbSnapshot *)expected
+    frame:(PHBattleFrame)frame diagnostics:(NSDictionary **)diagnostics reason:(NSString **)reason {
     if (reason) *reason=nil;
     NSMutableDictionary *trace=[@{@"slot":@(slot+1),@"afterSearchFailure":@(_fourRecoveryAfterSearch),
+        @"purpose":healing ? @"hp-recovery" : @"leader-conversion",
         @"nativeCanUseCalled":@NO,@"nativeCanUseResult":NSNull.null,@"nativeStartCalled":@NO} mutableCopy];
     auto finish=[&](PHOrbSkillResult result,NSString *code,NSString *message) {
         trace[@"reasonCode"]=code; trace[@"reason"]=message ?: @"";
@@ -63,7 +72,7 @@
         return finish(PHOrbSkillRejected,@"capability-invalid",@"4P 本盤技能授權或執行來源已失效");
     capture(*expected,@"expected");
     if (!CheckFourConversionCode(frame.header))
-        return finish(PHOrbSkillUnavailable,@"code-mismatch",@"4P 技能來源或轉色效果校驗不符，略過技能");
+        return finish(PHOrbSkillUnavailable,@"code-mismatch",@"4P 技能來源或效果校驗不符，略過技能");
     PHOrbSnapshot live{};
     if (![self readFourRecovery:&live frame:frame reason:reason] || !PHOrbCanPreview(&live) ||
         !PHOrbSameAutomation(expected,&live) || !PHOrbSameFourSkills(expected->fourSkills,live.fourSkills) ||
@@ -78,9 +87,10 @@
         (![self readEnemyCombo:&live frame:frame reason:reason] ||
         !PHOrbSameEnemyCombo(&expected->enemyCombo,&live.enemyCombo)))
         return finish(PHOrbSkillRejected,@"combo-evidence-changed",@"4P 開技前 Combo 條件已改變");
-    const unsigned benefit=PHOrbFourConversionBenefit(live,unsigned(slot),_fourRecoveryAfterSearch);
-    trace[@"benefitTier"]=@(benefit);
-    if (!benefit) return finish(PHOrbSkillUnavailable,@"no-benefit",@"4P 轉色未能改善本盤隊長條件");
+    const unsigned benefit=healing ? PHOrbFourHealingBenefit(live,unsigned(slot)) :
+        PHOrbFourConversionBenefit(live,unsigned(slot),_fourRecoveryAfterSearch);
+    trace[healing ? @"projectedHPGain" : @"benefitTier"]=@(benefit);
+    if (!benefit) return finish(PHOrbSkillUnavailable,@"no-benefit",healing ? @"4P 回復技未達低血量與有效回復條件" : @"4P 轉色未能改善本盤隊長條件");
     if (!live.automation.window) return finish(PHOrbSkillUnavailable,@"window-closed",@"4P 技能操作窗口尚未開啟");
     if (live.automation.busy) return finish(PHOrbSkillUnavailable,@"members-busy",@"4P 隊員仍在動作中");
     if (live.automation.skillUses>=255) return finish(PHOrbSkillUnavailable,@"skill-use-limit",@"4P 技能使用次數已達可確認上限");
@@ -121,7 +131,9 @@
     if (live.enemyCombo.valid && (![self readEnemyCombo:&checked frame:frame reason:reason] ||
         !PHOrbSameEnemyCombo(&live.enemyCombo,&checked.enemyCombo)))
         return finish(PHOrbSkillRejected,@"combo-changed-after-can-use",@"4P 原生技能判定後 Combo 條件改變");
-    if (!available) return finish(PHOrbSkillUnavailable,@"native-can-use-false",@"4P 原生判定此轉色技能不可用");
+    if (healing && PHOrbFourHealingBenefit(checked,unsigned(slot))!=benefit)
+        return finish(PHOrbSkillRejected,@"healing-changed-after-can-use",@"4P 原生技能判定後 HP 或回復條件改變");
+    if (!available) return finish(PHOrbSkillUnavailable,@"native-can-use-false",@"4P 原生判定此技能不可用");
     if (!checked.automation.window || checked.automation.busy)
         return finish(PHOrbSkillUnavailable,@"window-closed-after-can-use",@"4P 原生判定後技能窗口已關閉");
     if (!std::isfinite(checked.multiplayer.remainingSeconds) || checked.multiplayer.remainingSeconds<8)
@@ -131,7 +143,7 @@
     PHOrbSnapshot accepted{};
     if (![self readFourRecovery:&accepted frame:frame reason:reason] || accepted.phase!=22 ||
         !PHOrbSameFourSkills(live.fourSkills,accepted.fourSkills) || accepted.automation.members[slot].state!=2) {
-        return finish(PHOrbSkillRejected,@"start-unconfirmed",@"4P 遊戲未確認轉色技能啟動，已停止且不重送");
+        return finish(PHOrbSkillRejected,@"start-unconfirmed",@"4P 遊戲未確認技能啟動，已停止且不重送");
     }
     return finish(PHOrbSkillStarted,@"started",nil);
 }

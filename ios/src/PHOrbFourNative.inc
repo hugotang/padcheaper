@@ -1,4 +1,4 @@
-// Read-only evidence for the dedicated 4P conversion capability.
+// Read-only evidence for dedicated 4P conversion and HP recovery.
 #include "PHOrbFourGuards.h"
 #include "PHOrbFourRevivalGuards.h"
 void ReadFourRevivalFields(PHOrbSnapshot &state) {
@@ -43,6 +43,44 @@ bool FourEffects(const ObservationTables &tables,uint32_t id,PHOrbFourMember &ou
     if (!PHOrbFourEffectKnown(e)) { out.unsupportedEffect=e.type; return false; }
     out.effects[out.effectCount++]=e; return true;
 }
+bool ReadFourHealRate(const PHOrbSnapshot &state,PHOrbFourSkills &out) {
+    // Native 0x1002404B0 reads the first regendn: option (index122), default
+    // 10000. This read-only counterpart rejects malformed/unknown values.
+    uintptr_t dungeon=0; uint32_t offset=0;
+    if (!PHReadPointer(state.identity.impl+PHOrbSkillDungeonRulesOffset,&dungeon) || !dungeon ||
+        !PHReadU32(dungeon+PHBattleDungeonRulesOffset,&offset)) return false;
+    uint64_t signature=UINT64_C(14695981039346656037);
+    auto mix=[&](uint64_t value) { for (unsigned i=0;i<8;++i) { signature^=uint8_t(value>>(8*i)); signature*=UINT64_C(1099511628211); } };
+    mix(dungeon); mix(offset); uint32_t rate=10000;
+    if (offset) {
+        uintptr_t object=0,pool=0;
+        if (!PHReadPointer(state.identity.header+PHSaveRVA+PHBattleDungeonRulePoolOffset,&object) || !object ||
+            object>UINTPTR_MAX-24 || !PHReadPointer(object+16,&pool) || !pool ||
+            pool>UINTPTR_MAX-offset || pool+offset>UINTPTR_MAX-8192) return false;
+        std::array<char,8192> text{}; size_t length=0; bool ended=false;
+        while (length<text.size() && !ended) {
+            size_t count=std::min(size_t(64),text.size()-length);
+            if (!PHReadMemory(pool+offset+length,text.data()+length,count)) {
+                count=1; if (!PHReadMemory(pool+offset+length,text.data()+length,count)) return false;
+            }
+            const void *end=std::memchr(text.data()+length,0,count);
+            if (end) { length=static_cast<const char *>(end)-text.data(); ended=true; } else length+=count;
+        }
+        if (!ended) return false;
+        mix(object); mix(pool); for (size_t i=0;i<length;++i) mix(uint8_t(text[i]));
+        NSString *options=[[NSString alloc] initWithBytes:text.data() length:length encoding:NSASCIIStringEncoding];
+        if (!options) return false;
+        for (NSString *option in [options componentsSeparatedByString:@"|"]) {
+            NSRange colon=[option rangeOfString:@":"];
+            if (colon.location==NSNotFound || ![[[option substringToIndex:colon.location] lowercaseString] isEqual:@"regendn"]) continue;
+            NSScanner *scanner=[NSScanner scannerWithString:[option substringFromIndex:colon.location+1]];
+            long long value=0;
+            if (![scanner scanLongLong:&value] || !scanner.isAtEnd || value<0 || value>100000) return false;
+            rate=uint32_t(value); break;
+        }
+    }
+    out.healRateKnown=true; out.healRate=rate; out.healRateSignature=signature; return true;
+}
 bool CollectFourSkills(const PHOrbSnapshot &state,PHOrbFourSkills &out) {
     out={}; ObservationTables tables{}; uint32_t key1=0,key2=0;
     const uintptr_t h=state.identity.header,save=h+PHSaveRVA;
@@ -52,6 +90,7 @@ bool CollectFourSkills(const PHOrbSnapshot &state,PHOrbFourSkills &out) {
         out.catalogRecords>0x20000 || tables.catalog>UINTPTR_MAX-size_t(out.catalogRecords)*PHBattleCatalogStride) return false;
     out.catalog=tables.catalog; out.skills=tables.skills; out.catalogCount=tables.catalogCount; out.skillCount=tables.skillCount;
     const bool effectsVerified=CheckFourConversionCode(h);
+    if (effectsVerified) ReadFourHealRate(state,out); // Unknown rate disables healing, not conversion.
     for (unsigned slot=0;slot<5;++slot) {
         const auto &a=state.automation.members[slot]; auto &m=out.members[slot];
         const uintptr_t address=state.identity.impl+PHBattleMemberOffset+slot*PHBattleMemberStride;
