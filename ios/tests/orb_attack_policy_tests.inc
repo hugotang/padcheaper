@@ -117,6 +117,7 @@ static void AttackPolicyTests() {
         const auto preferred=Evaluate(BoardCells(board),MakeContext(board,goals,false,false,false,policy,-1,0,{}, {},attack)).result;
         Check(SameEvaluation(ordinary,preferred),"4P Combo preference leaves cascade, goal and hazard evaluation unchanged");
         policy.preferHeartFour=true; highAttack.score.result.firstWaveFourColors|=32;
+        highCombo.score.result.firstWaveFourColors&=uint8_t(~32u);
         Check(Better(highAttack,highCombo,false,false,policy,true),"effective low-HP four-heart preference precedes optional Combo");
         highAttack.score.result.goalsMet=false;
         Check(Better(highCombo,highAttack,false,false,policy,true),"four hearts cannot replace required leader goals");
