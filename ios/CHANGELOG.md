@@ -1,9 +1,9 @@
 # PADCheaper iOS 版本紀錄
 
-## 0.5.92-orbs（已授權編譯測試）
+## 0.5.92-orbs（2026-12-08 交付）
 
-- 調整 4P 選員備援色權重、必要條件後的首消 Combo；加入低血量固定／比例回血技與有效四心偏好。schema10 保留用途與實際 HP 回報，每盤共用一次技能機會。[版本說明](docs/release-0.5.92.md)
-- 完整非 UI／UI 驗證進行中，手機回血與四心行為待驗。
+- 調整 4P 選員備援色權重與必要條件後的首消 Combo；加入低血量固定／比例回血技與有效四心偏好。schema10 保留用途與實際 HP 回報，每盤共用一次技能機會。
+- [CI #274](https://github.com/hugotang/padcheaper/actions/runs/47998088049) 第 1 次以 `6b50f739e5347d61c9c9e83657382292b5f63599` 通過完整 native／Session／真實交接／solver、ASan／UBSan、iPhoneOS／簽章、瀏覽器及四輪 UI；Windows 九組資料模型、可攜 solver 與 4P policy 通過。手機回血及四心取捨待驗。[版本說明](docs/release-0.5.92.md) · [驗證收據](research/verification-0.5.92.json)
 
 ## 0.5.91-orbs（2026-12-08 交付）
 

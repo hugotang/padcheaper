@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "date": "2026-12-08",
-  "status": "build-test-authorized-in-progress",
+  "status": "built-tested-delivered-device-pending",
   "baseVersion": "0.5.91-orbs",
   "baseCommit": "bfca21b0ae9f9ec0e962c86e1e49d1c59ba23254",
   "authorization": "On 2026-12-08 the user requested 編譯測試 for this HP recovery, heart-four, draft and Combo batch: 0.5.92-orbs, full local/macOS suites, manual CI with ui_tests=full, and a new immutable delivery.",
@@ -289,7 +289,7 @@
     "ios/tests/four_native_tests.mm": "20c10cf0b0637ec695dd1477a2a83b883b526c4e848519ed862060f027d0d6f0",
     "ios/tests/four_recorded_draft_tests.inc": "caad1f7782e1d61c0d60e057eced647558359bb681af802f3587db65931dbbe7",
     "ios/tests/four_session_tests.mm": "3ea61c09604945d87eb072ab0971728954aa199681641286888e752d87aceba4",
-    "ios/tests/orb_attack_policy_tests.inc": "a6b317b6099285ca4d0173f5d7e3fd1467539a9414c135bcc86785d676de4ef3",
+    "ios/tests/orb_attack_policy_tests.inc": "b682a6bbac3987e199975365494f7b1ee91913e2ec30bdc0e0e9cd2cc38d99f0",
     "ios/tests/orb_first_solution_tests.inc": "bbd9be09c4a9139e78e576d91c46dbc8646c53724b6a2dc2b8f67319ed443ad2",
     "ios/tests/orb_four_recovery_native_tests.inc": "55d01c0bfcfea307c3be0e83278f3be2fcad55fac67ea7677da76e2917c3002d",
     "ios/tests/orb_four_recovery_policy_tests.inc": "89f1e3b90f5587e15d90c9276882461549a9edce6fbf0b55b1b9aa7a591f3b4c",
@@ -298,23 +298,17 @@
   },
   "validation": {
     "sourceReviewed": true,
-    "syntaxChecksOnly": true,
+    "syntaxChecksOnly": false,
     "syntaxRecord": "build/four-hp-20261208/source-static.json",
-    "testsExecuted": false,
-    "solverExecuted": false,
-    "iosCompiled": false,
-    "ciDispatched": false,
+    "testsExecuted": true,
+    "solverExecuted": true,
+    "iosCompiled": true,
+    "ciDispatched": true,
     "deviceVerified": false,
-    "packaged": false,
+    "packaged": true,
     "versionBumped": true,
     "pending": [
-      "Native/policy/Session and actual FourSession-OrbSession integration suites",
-      "Solver and sanitizer suites",
-      "iPhoneOS compilation and signing",
-      "Full browser/scene/legacy UI suites",
-      "Device fixed/percent healing receipts and actual HP readback",
-      "Device effective heart-four preference and critical/moderate HP decisions",
-      "One shared skill attempt and current-match completion"
+      "Device: fixed/percent healing receipt and real HP gain, effective heart-four preference, critical/moderate HP choices, no repeated skill, Stop and match completion."
     ],
     "buildVersion": "0.5.92-orbs",
     "uiScope": "full",
@@ -323,6 +317,13 @@
       "draftAndRecoveryPolicyPassed": true,
       "earlierLocalFailure": "The recorded first-offer assertion assumed conversion was selected first. With the new heart-four utility, the actual first HOLD is the recovery awakening holder; regression now verifies that the second HOLD retains the compatible dark-preserving converter and that removing the recovery awakening restores conversion-first selection.",
       "evidenceDirectory": "build/verify-0.5.92"
-    }
+    },
+    "objcSDKChecked": true,
+    "uiExecuted": true,
+    "buildCommit": "6b50f739e5347d61c9c9e83657382292b5f63599",
+    "runId": "47998088049",
+    "runNumber": 274,
+    "attempt": 1,
+    "receipt": "verification-0.5.92.json"
   }
 }

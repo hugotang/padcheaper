@@ -1,11 +1,15 @@
 # 分批開發與待驗證清單
 
-## 2026-12-08　0.5.92 已授權編譯測試
+## 2026-12-08　0.5.92 編譯測試完成並交付
 
-- 使用者明確要求「編譯測試」，本批升為 0.5.92，包含選員權重、首消 Combo、低血量回血技及有效四心偏好。[版本範圍](release-0.5.92.md)
-- 執行 Windows 資料／模型、可攜 solver 與 4P policy，macOS 完整 native／Session／真實交接／solver、ASan／UBSan、iPhoneOS arm64／簽章與 `ui_tests=full`；結果完成前不記為通過。
-- 交付使用新目錄 `E:\ipa\PADCheaper-0.5.92-orbs`，0.5.91 保持不變，CI 維持手動；手機回血與四心偏好另待驗。下方保留來源階段歷史狀態。
-
+- 本批選員權重、首消 Combo、固定／最大 HP 比例回血與有效四心偏好，由 [CI #274](https://github.com/hugotang/padcheaper/actions/runs/47998088049) 第 1 次以 `6b50f739e5347d61c9c9e83657382292b5f63599` 通過完整 native／policy／Session／真實交接／solver、ASan／UBSan、iPhoneOS arm64 編譯與嚴格簽章。[版本範圍](release-0.5.92.md)
+- 已執行低 HP／滿血／未知 HP、回復倍率、有效回血門檻、未充能、破壞隊長條件／未知效果、原生拒絕／來源變動、精確回報與實際 HP 增加、不重送、危急回血與轉色取捨、四心及 Combo 排序、搜尋不提前結束、第三個開關的持久化／UI 案例。既有同場復活、換盤與停止交接也由完整套件重驗。
+- Windows 九組資料／模型、可攜 solver 與當前選員／補救 policy 通過；Windows／macOS Coral B4／B5 各 24 路線／144 相位、武裝回復及 Magnard B5 獨立回放通過。Windows API smoke 未用 sanitizer，ASan／UBSan 由 macOS 執行。
+- `ui_tests=full`：瀏覽器及 scene／legacy 首次啟動／重開四輪通過，兩種視窗的 4P 畫面已檢視；巴マミ × なぎさ六份模板逐檔保持原樣。
+- 初次本機選員案例仍要求第一個 HOLD 為轉色隊員，與新增四心回復效用不符；現核對先保留有效回復隊員、第二個 HOLD 仍保留相容轉色，並在移除該覺醒時恢復轉色優先。原失敗與修正證據保留。首次 Windows 啟動缺少 MSYS 工具 PATH，補正環境後由完整可攜套件重跑。
+- CI #273 的四心排序案例失敗：比較的兩條候選路線都繼承了四心標記，修正測試基準後由 CI #274 完整重驗通過；同時補入建置包缺少的回血研究收據。原失敗紀錄保留於收據與交付驗證目錄。
+- 新交付 `E:\ipa\PADCheaper-0.5.92-orbs` 與 ZIP 已核對 source／attempt／GitHub digest、Mach-O arm64／iPhoneOS 15.0、版本及簽章、634 份檔案雜湊、635 個 ZIP 項目及 1353 個本機文件連結。0.5.91 交付保持不變，CI 維持手動。[驗證收據](../research/verification-0.5.92.json)
+- `deviceVerified=false`：0.5.91 的 12 盤 log 只確認其原生復活後接續，沒有保留技能嘗試；本版回血原生回報、實際 HP、四心及低 HP 技能取捨另待手機驗收。包內保留建置時文件快照，START-HERE／verification.json 記錄最終結果；下方保留來源階段歷史狀態。
 
 ## 2026-12-08　0.5.91 回報：選員權重、首消 Combo 與低血量回復（來源完成，未編譯測試）
 

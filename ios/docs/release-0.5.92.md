@@ -1,6 +1,6 @@
 # PADCheaper 0.5.92-orbs
 
-2026-12-08 已授權編譯測試，驗證進行中。
+2026-12-08 編譯測試通過並交付。[CI #274](https://github.com/hugotang/padcheaper/actions/runs/47998088049) 第 1 次，二進位來源 `6b50f739e5347d61c9c9e83657382292b5f63599`。[驗證收據](../research/verification-0.5.92.json)
 
 - 選員先補足隊長必要提供者，再以遞減權重評估額外顏色；加入可用回血技及第一位四心回復隊員的效用，重複功能降權。
 - 本場 4P Auto 保留必要條件與安全限制後，優先低血量四心偏好、首消 Combo，再比較隊員輸出；不改變必要目標的盤內掉落判定。
@@ -11,4 +11,4 @@
 
 [4P 使用與限制](four-player-auto.md) · [本批研究](../research/four-player-healing-20261208.json)
 
-預定驗證 Windows 九組資料／模型、可攜 solver 及 4P policy；macOS 完整 native／Session／真實交接／solver、ASan／UBSan、iPhoneOS arm64 編譯與嚴格簽章，以及完整瀏覽器和 scene／legacy 首次啟動／重開 UI。`deviceVerified=false`：回血原生回報、實際 HP、四心偏好與低血量取捨仍待手機驗收。
+Windows 九組資料／模型、可攜 solver 及 4P policy 通過；macOS 完整 native／Session／真實交接／solver、ASan／UBSan、iPhoneOS arm64 編譯與嚴格簽章通過，完整瀏覽器和 scene／legacy 首次啟動／重開四輪 UI 通過。新回血原生來源／回復量／HP 回報、低血量取捨、四心與 Combo 排序、記錄選員及三個設定案例已執行。`deviceVerified=false`：回血原生回報、實際 HP、四心偏好與低血量取捨仍待手機驗收。
