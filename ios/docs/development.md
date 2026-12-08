@@ -4,10 +4,11 @@
 
 - 0.5.93 實機第 15 盤（generation 88）出手前 HP 2,711／10,000，盤上九火、三心。原始 24 步路徑為火 8 連、首消 5 Combo、零心消。從同一條路再走 12 步可達火 8 連、三心和首消 6 Combo。第 13、14 盤（generation 83、85）各有首消四心。第 15 盤放珠後，原生敗北時剩 17.8 秒，復活序號從 0 變成 1 後時計歸零，實機已記錄 `revival-clock-exhausted`。
 - 本場 4P Auto 以準備完成後的盤面及 HP 決定偏好。HP 不高於 50%、可消盤面恰有三心時，必要條件與危險珠檢查排在首消三心之前。找到合格路線後，solver 可在同一截止時間內從已保留的路徑延伸，再從合法起點搜尋。候選只有在原本的放珠排序較佳時才會取代已保留路線。技能準備仍獨立檢查本場來源與就緒回報。[盤面條件](../src/PHOrbFourRecovery.h) · [搜尋](../src/PHOrbSolver.cpp)
-- 已寫入三盤原盤、HP、隊員覺醒與搜尋時限的回歸案例。第 15 盤待驗收目標是 solver 自行在 396 ms、48 步、beam 512 內找到火 8 連、首消三心及至少 6 Combo。第 13、14 盤分別以 396／398 ms 驗收水／暗 8 連、首消四心及至少 4 Combo；另涵蓋手動單次隔離與三心無法相連時仍放開合格路線。`fourPreferHeartThree`、`heartThreeGuidePasses`、`releaseEvaluation.heartMatches` 分別記錄本盤偏好、搜尋次數及首消結果。[原盤案例](../tests/orb_four_heart_solver_tests.inc) · [Session 案例](../tests/orb_four_recovery_session_tests.inc)
+- 三盤回歸使用原盤、HP、隊員覺醒與搜尋時限。第 15 盤要求 solver 自行在 396 ms、48 步、beam 512 內找到火 8 連、首消三心及至少 6 Combo。第 13、14 盤分別以 396／398 ms 驗收水／暗 8 連、首消四心及至少 4 Combo。Session 另涵蓋手動單次、三心無法相連時仍使用合格路線，以及出手前 HP 改變時撤銷路線。`fourPreferHeartThree`、`heartThreeGuidePasses`、`releaseEvaluation.heartMatches` 分別記錄本盤偏好、三心搜尋次數及首消結果。[原盤案例](../tests/orb_four_heart_solver_tests.inc) · [Session 案例](../tests/orb_four_recovery_session_tests.inc)
 - [CI #277](https://github.com/hugotang/padcheaper/actions/runs/48077490476) 在原盤 solver 回歸失敗。第 13 盤雖有水 8 連、4 Combo 及一組心，卻沒有四心。第 15 盤有火 8 連和 5 Combo，但零心消。兩項均在 Windows 重現。
 - 修正後，已有安全合格路線時，可從本盤預算的一半起用剩餘時間改善心消。三心按到直線的距離、四心按直線尚缺的格數引導，並保留容易接成 Combo 的相鄰或隔一格同色珠。除延伸既有路徑，也可從合法心珠起手；固定起點仍受盤面限制。放手依原有目標、危險及首消結果評定。
-- Windows 以原始 396／398／396 ms、48 步、beam 512 將三盤各獨立求解五次，均通過路徑回放與 Combo 核對。三盤分別為水 8 連＋四心＋6 Combo（39 步）、暗 8 連＋四心＋4 Combo（38 步）、火 8 連＋三心＋6 Combo（47 步）。完整 macOS CI 待驗；手機另驗實際選路與 HP 變化。
+- Windows 可攜套件通過，三盤另各獨立求解五次。逐步回放三條路徑並重算首消，結果為水 8 連＋四心＋6 Combo（39 步）、暗 8 連＋四心＋4 Combo（38 步）、火 8 連＋三心＋6 Combo（47 步）。
+- 修正提交 `4cd3aa3` 於 macOS 26 手動重跑完整 CI，第一次即通過。三盤結果與 Windows 相同，實際耗時 396／398／396 ms。Session、ASan／UBSan、iPhoneOS arm64 編譯與簽章、瀏覽器及 iOS 模擬器 UI 均通過。手機實際選路與 HP 變化仍待驗證。[CI #278](https://github.com/hugotang/padcheaper/actions/runs/48080813060)
 
 ## 2026-12-08　0.5.93 編譯測試完成並交付
 
