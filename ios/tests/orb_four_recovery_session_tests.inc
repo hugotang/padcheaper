@@ -1,3 +1,5 @@
+#include "PHOrbFourRecovery.h"
+
 @interface FourConversionEngine : SmartOnceTestEngine {
 @public
     bool fourArmed,afterSearchFailure;
