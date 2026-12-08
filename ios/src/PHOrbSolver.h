@@ -10,6 +10,7 @@ struct PHOrbActivityObjective {
     bool comboBeforeAttack = false; // 4P shortage only; safety and required goals still lead.
     bool preferFirstWaveCombos = false; // Rank full-goal routes without changing cascade accounting.
     bool preferHeartFour = false; // Low HP with effective heal awakenings; optional, never a survival bound.
+    bool preferLongMatchAttack = false; // 4P eight-plus goals: effective member output before optional Combo.
     uint8_t colors = 0, linkLength = 12;
     uint16_t comboWeight = 0, rowWeight = 0, linkWeight = 0, stepCost = 0;
     uint8_t linkRewardLimit = 0; // Zero retains the legacy per-group heuristic.
@@ -47,6 +48,28 @@ struct PHOrbAttackObjective {
     int comboAdjustment=0; // Only bonuses proved by mandatory first-wave goals, minus native debits.
     PHOrbMasterTiming masterTiming{};
 };
+
+// The caller opts in only for the current 4P Auto board. A long leader clause
+// does not itself supply a useful awakening or authorize a new release goal.
+inline bool PHOrbLongMatchAttackPreferred(const PHOrbBoard &board, const PHOrbGoalSet &goals, const PHOrbAttackRoster &roster) {
+    if (!roster.known || !roster.signature || !PHOrbGoalsValid(&goals) || !PHOrbDimensionsSupported(board.width,board.height) ||
+        board.spinnerMask || (board.minErase && board.minErase!=3) || board.minMatch>3) return false;
+    unsigned counts[5]{};
+    for (unsigned i=0;i<unsigned(board.width)*board.height;++i)
+        if (board.types[i]<5 && !(board.unmatchableColors&(1u<<board.types[i]))) ++counts[board.types[i]];
+    for (unsigned g=0;g<goals.count;++g) {
+        const auto &goal=goals.items[g];
+        if ((goal.kind!=PHOrbGoalMatch && goal.kind!=PHOrbGoalExact) || goal.length<8) continue;
+        for (unsigned c=0;c<5;++c) if ((goal.colors&(1u<<c)) && counts[c]>=goal.length) {
+            for (const auto &member:roster.members) if (member.attribute[c]>0) {
+                if ((roster.rowBonus[c]>0 && counts[c]>=board.width && goal.length>=board.width) ||
+                    (member.square>1 && counts[c]>=9 && (goal.kind==PHOrbGoalExact ? goal.length==9 : goal.length<=9)) ||
+                    (member.link12>1 && counts[c]>=12 && (goal.kind==PHOrbGoalMatch || goal.length>=12))) return true;
+            }
+        }
+    }
+    return false;
+}
 
 // Compare only fully replayed routes that satisfy the same turn's requirements.
 // Recovery L allocations may express those requirements with different goal lists.

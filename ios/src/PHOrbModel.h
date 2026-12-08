@@ -48,7 +48,7 @@ typedef struct {
     uint8_t attackFourColors; // Effective attack fours guaranteed across phases, including a proved post-clear cascade.
     bool unmatchableRecovered; // Predicted, never a native receipt.
     bool fixedBoardSatisfied; // All exact phase-specific fixed-stage constraints.
-    uint8_t rowGroups[6], linkGroups[6], largestGroups[6]; // Activity-only first removal; not native score receipts.
+    uint8_t rowGroups[6], squareGroups[6], linkGroups[6], largestGroups[6]; // First removal in every mode; not native score receipts.
     int32_t activityValue; // Configured search heuristic, never a predicted match score.
     uint8_t retainedAfterConversion[6]; // Preparation only; excludes all existing-orb cascades and new drops.
     bool preparationReady;

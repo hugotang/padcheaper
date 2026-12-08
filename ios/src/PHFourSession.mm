@@ -254,6 +254,10 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
     if (!failure) {
         const NSUInteger completed=[status[@"completed"] unsignedIntegerValue];
         if (time-_revivalAt>20) failure=@"revival-timeout";
+        else if (_revivalStep==4 && _revivalHasPause && !_revivalHasClock &&
+            s.moves<=_revivalMoves && completed==_revivalExpectedCompleted &&
+            ![_battle stageBusy] && ![_battle stageInputFault] && [[_battle snapshot][@"phase"] isEqual:@"stopped"] &&
+            PHFourRevivalClockExpired(_revivalPaused,s,time-_revivalPausedAt)) failure=@"revival-clock-exhausted";
         else if (!PHFourRevivalContext(_revivalOrigin,s) || s.moves>_revivalMoves ||
             completed!=_revivalExpectedCompleted ||
             [_battle stageBusy] || ![[_battle snapshot][@"phase"] isEqual:@"stopped"]) failure=@"revival-source-or-input-changed";
@@ -305,6 +309,7 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
         _matchMismatch=MatchComparison(_match,s);
         [self revivalEvent:failure state:&s time:time];
         [self stop:[failure isEqual:@"revival-timeout"] ? @"4P 等待本場復活逾時，已停止" :
+            [failure isEqual:@"revival-clock-exhausted"] ? @"4P 本場原生復活扣時後時間已耗盡，已停止" :
             @"4P 復活後的本場來源、時計或操作狀態未能確認，已停止"];
     } else _message=@"4P：等待本場原生復活與新時計確認";
     return YES;
@@ -571,7 +576,7 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
     for (uint32_t id:_draft.selected) if (id) [selected addObject:@(id)];
     NSDictionary *attempt=_attempted ? @{@"action":ActionName(_action),@"button":@(PHFourButtonID(_action,_sent)),
         @"card":@(_pick),@"accepted":@(_accepted),@"source":PageSnapshot(_sent)} : @{};
-    return @{@"schema":@10,@"runID":@(_runID),@"active":@(_active),@"phase":RunName(_phase),@"message":_message ?: @"",
+    return @{@"schema":@11,@"runID":@(_runID),@"active":@(_active),@"phase":RunName(_phase),@"message":_message ?: @"",
         @"matchMismatch":_matchMismatch ?: @{},@"revivalWaiting":@(_reviving),@"revivalHistory":[_revivalEvents copy] ?: @[],
         @"boardProgress":_battleProgress ?: @{},@"boardDriverStatus":_battleDriverStatus ?: @{},
         @"boardHistory":[_boardHistory copy] ?: @[],@"skillRecovery":_battleSkillRecovery ?: @{},

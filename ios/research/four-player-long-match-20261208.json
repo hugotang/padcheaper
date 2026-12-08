@@ -1,0 +1,1004 @@
+{
+  "schema": 1,
+  "date": "2026-12-08",
+  "status": "build-test-authorized-in-progress",
+  "baseVersion": "0.5.92-orbs",
+  "baseCommit": "99f1be5ba91a10dadbf0a5b23bfe6ae2e7de4540",
+  "authorization": "On 2026-12-08 the user requested 編譯測試 for long-match shape priority, ordinary shape diagnostics and verified revival-clock exhaustion: 0.5.93-orbs, full local/macOS suites, manual CI with ui_tests=full and a new immutable delivery.",
+  "target": "JP PAD iOS 23.6.1/107553",
+  "deviceLogs": [
+    {
+      "file": "reference/8c4e61f0-4aec-4c78-b890-2d847dffeaee.txt",
+      "sha256": "f8161d14789ca4ab50ccff2af0d19597157875566e1edf2dc9055d87af4d29e2",
+      "version": "0.5.92-orbs",
+      "boards": 17,
+      "phase": "complete",
+      "message": "4P 本場已結束，已停止；不會再配對",
+      "leader": 9006657,
+      "retainedPreparations": [
+        {
+          "board": 9,
+          "status": "no-beneficial-ready-conversion",
+          "hpBefore": 10000,
+          "maximumHP": 10000,
+          "heartFourPreferred": false,
+          "needsHealing": false,
+          "candidateReasons": [
+            {
+              "slot": 2,
+              "skill": 36062,
+              "known": false,
+              "unsupportedEffect": 90,
+              "reason": "unsupported-skill"
+            },
+            {
+              "slot": 3,
+              "skill": 36061,
+              "known": false,
+              "unsupportedEffect": 90,
+              "reason": "unsupported-skill"
+            },
+            {
+              "slot": 4,
+              "skill": 43640,
+              "known": true,
+              "unsupportedEffect": 0,
+              "reason": "no-leader-improvement"
+            },
+            {
+              "slot": 5,
+              "skill": 36060,
+              "known": false,
+              "unsupportedEffect": 90,
+              "reason": "unsupported-skill"
+            }
+          ]
+        },
+        {
+          "board": 10,
+          "status": "no-beneficial-ready-conversion",
+          "hpBefore": 7075,
+          "maximumHP": 10000,
+          "heartFourPreferred": false,
+          "needsHealing": false,
+          "candidateReasons": [
+            {
+              "slot": 2,
+              "skill": 36062,
+              "known": false,
+              "unsupportedEffect": 90,
+              "reason": "unsupported-skill"
+            },
+            {
+              "slot": 3,
+              "skill": 36061,
+              "known": false,
+              "unsupportedEffect": 90,
+              "reason": "unsupported-skill"
+            },
+            {
+              "slot": 4,
+              "skill": 43640,
+              "known": true,
+              "unsupportedEffect": 0,
+              "reason": "no-leader-improvement"
+            },
+            {
+              "slot": 5,
+              "skill": 36060,
+              "known": false,
+              "unsupportedEffect": 90,
+              "reason": "unsupported-skill"
+            }
+          ]
+        },
+        {
+          "board": 11,
+          "status": "no-beneficial-ready-conversion",
+          "hpBefore": 5204,
+          "maximumHP": 10000,
+          "heartFourPreferred": false,
+          "needsHealing": false,
+          "candidateReasons": [
+            {
+              "slot": 2,
+              "skill": 36062,
+              "known": false,
+              "unsupportedEffect": 90,
+              "reason": "unsupported-skill"
+            },
+            {
+              "slot": 3,
+              "skill": 36061,
+              "known": false,
+              "unsupportedEffect": 90,
+              "reason": "unsupported-skill"
+            },
+            {
+              "slot": 4,
+              "skill": 43640,
+              "known": true,
+              "unsupportedEffect": 0,
+              "reason": "no-leader-improvement"
+            },
+            {
+              "slot": 5,
+              "skill": 36060,
+              "known": false,
+              "unsupportedEffect": 90,
+              "reason": "unsupported-skill"
+            }
+          ]
+        },
+        {
+          "board": 12,
+          "status": "inventory-sufficient",
+          "hpBefore": 3429,
+          "maximumHP": 10000,
+          "heartFourPreferred": true,
+          "needsHealing": false,
+          "candidateReasons": []
+        },
+        {
+          "board": 13,
+          "status": "no-beneficial-ready-skill",
+          "hpBefore": 2267,
+          "maximumHP": 10000,
+          "heartFourPreferred": false,
+          "needsHealing": true,
+          "candidateReasons": [
+            {
+              "slot": 2,
+              "skill": 36062,
+              "known": false,
+              "unsupportedEffect": 90,
+              "reason": "unsupported-skill"
+            },
+            {
+              "slot": 3,
+              "skill": 36061,
+              "known": false,
+              "unsupportedEffect": 90,
+              "reason": "unsupported-skill"
+            },
+            {
+              "slot": 4,
+              "skill": 43640,
+              "known": true,
+              "unsupportedEffect": 0,
+              "reason": "no-leader-improvement"
+            },
+            {
+              "slot": 5,
+              "skill": 36060,
+              "known": false,
+              "unsupportedEffect": 90,
+              "reason": "unsupported-skill"
+            }
+          ]
+        },
+        {
+          "board": 14,
+          "status": "no-beneficial-ready-skill",
+          "hpBefore": 1766,
+          "maximumHP": 10000,
+          "heartFourPreferred": false,
+          "needsHealing": true,
+          "candidateReasons": [
+            {
+              "slot": 2,
+              "skill": 36062,
+              "known": false,
+              "unsupportedEffect": 90,
+              "reason": "unsupported-skill"
+            },
+            {
+              "slot": 3,
+              "skill": 36061,
+              "known": false,
+              "unsupportedEffect": 90,
+              "reason": "unsupported-skill"
+            },
+            {
+              "slot": 4,
+              "skill": 43640,
+              "known": true,
+              "unsupportedEffect": 0,
+              "reason": "no-leader-improvement"
+            },
+            {
+              "slot": 5,
+              "skill": 36060,
+              "known": false,
+              "unsupportedEffect": 90,
+              "reason": "unsupported-skill"
+            }
+          ]
+        },
+        {
+          "board": 15,
+          "status": "no-beneficial-ready-skill",
+          "hpBefore": 1357,
+          "maximumHP": 10000,
+          "heartFourPreferred": false,
+          "needsHealing": true,
+          "candidateReasons": [
+            {
+              "slot": 2,
+              "skill": 36062,
+              "known": false,
+              "unsupportedEffect": 90,
+              "reason": "unsupported-skill"
+            },
+            {
+              "slot": 3,
+              "skill": 36061,
+              "known": false,
+              "unsupportedEffect": 90,
+              "reason": "unsupported-skill"
+            },
+            {
+              "slot": 4,
+              "skill": 43640,
+              "known": true,
+              "unsupportedEffect": 0,
+              "reason": "no-leader-improvement"
+            },
+            {
+              "slot": 5,
+              "skill": 36060,
+              "known": false,
+              "unsupportedEffect": 90,
+              "reason": "unsupported-skill"
+            }
+          ]
+        },
+        {
+          "board": 16,
+          "status": "no-beneficial-ready-skill",
+          "hpBefore": 1357,
+          "maximumHP": 10000,
+          "heartFourPreferred": false,
+          "needsHealing": true,
+          "candidateReasons": [
+            {
+              "slot": 2,
+              "skill": 36062,
+              "known": false,
+              "unsupportedEffect": 90,
+              "reason": "unsupported-skill"
+            },
+            {
+              "slot": 3,
+              "skill": 36061,
+              "known": false,
+              "unsupportedEffect": 90,
+              "reason": "unsupported-skill"
+            },
+            {
+              "slot": 4,
+              "skill": 43640,
+              "known": true,
+              "unsupportedEffect": 0,
+              "reason": "no-leader-improvement"
+            },
+            {
+              "slot": 5,
+              "skill": 36060,
+              "known": false,
+              "unsupportedEffect": 90,
+              "reason": "unsupported-skill"
+            }
+          ]
+        },
+        {
+          "board": "current",
+          "status": "no-beneficial-ready-skill",
+          "hpBefore": 190,
+          "maximumHP": 10000,
+          "heartFourPreferred": false,
+          "needsHealing": true,
+          "candidateReasons": [
+            {
+              "slot": 2,
+              "skill": 36062,
+              "known": false,
+              "unsupportedEffect": 90,
+              "reason": "unsupported-skill"
+            },
+            {
+              "slot": 3,
+              "skill": 36061,
+              "known": false,
+              "unsupportedEffect": 90,
+              "reason": "unsupported-skill"
+            },
+            {
+              "slot": 4,
+              "skill": 43640,
+              "known": true,
+              "unsupportedEffect": 0,
+              "reason": "no-leader-improvement"
+            },
+            {
+              "slot": 5,
+              "skill": 36060,
+              "known": false,
+              "unsupportedEffect": 90,
+              "reason": "unsupported-skill"
+            }
+          ]
+        }
+      ],
+      "revival": []
+    },
+    {
+      "file": "reference/0ce191a7-7f1c-4522-9c3c-dc427a03ba5d.txt",
+      "sha256": "05b53c3a0a9637e9ee0b8bb0ad27aa524eed4184383678812518a1b540415905",
+      "version": "0.5.92-orbs",
+      "boards": 14,
+      "phase": "stopped",
+      "message": "4P 復活後的本場來源、時計或操作狀態未能確認，已停止",
+      "leader": 9014198,
+      "retainedPreparations": [
+        {
+          "board": 7,
+          "status": "inventory-sufficient",
+          "hpBefore": 8725,
+          "maximumHP": 10000,
+          "heartFourPreferred": false,
+          "needsHealing": false,
+          "candidateReasons": []
+        },
+        {
+          "board": 8,
+          "status": "inventory-sufficient",
+          "hpBefore": 9453,
+          "maximumHP": 10000,
+          "heartFourPreferred": false,
+          "needsHealing": false,
+          "candidateReasons": []
+        },
+        {
+          "board": 9,
+          "status": "inventory-sufficient",
+          "hpBefore": 7025,
+          "maximumHP": 10000,
+          "heartFourPreferred": false,
+          "needsHealing": false,
+          "candidateReasons": []
+        },
+        {
+          "board": 10,
+          "status": "inventory-sufficient",
+          "hpBefore": 7025,
+          "maximumHP": 10000,
+          "heartFourPreferred": false,
+          "needsHealing": false,
+          "candidateReasons": []
+        },
+        {
+          "board": 11,
+          "status": "no-beneficial-ready-skill",
+          "hpBefore": 3082,
+          "maximumHP": 10000,
+          "heartFourPreferred": false,
+          "needsHealing": true,
+          "candidateReasons": [
+            {
+              "slot": 2,
+              "skill": 36055,
+              "known": false,
+              "unsupportedEffect": 50,
+              "reason": "unsupported-skill"
+            },
+            {
+              "slot": 3,
+              "skill": 52027,
+              "known": true,
+              "unsupportedEffect": 0,
+              "reason": "no-leader-improvement"
+            },
+            {
+              "slot": 4,
+              "skill": 43640,
+              "known": true,
+              "unsupportedEffect": 0,
+              "reason": "no-leader-improvement"
+            },
+            {
+              "slot": 5,
+              "skill": 36049,
+              "known": false,
+              "unsupportedEffect": 3,
+              "reason": "unsupported-skill"
+            }
+          ]
+        },
+        {
+          "board": 12,
+          "status": "no-beneficial-ready-skill",
+          "hpBefore": 468,
+          "maximumHP": 10000,
+          "heartFourPreferred": false,
+          "needsHealing": true,
+          "candidateReasons": [
+            {
+              "slot": 2,
+              "skill": 36055,
+              "known": false,
+              "unsupportedEffect": 50,
+              "reason": "unsupported-skill"
+            },
+            {
+              "slot": 3,
+              "skill": 52027,
+              "known": true,
+              "unsupportedEffect": 0,
+              "reason": "no-leader-improvement"
+            },
+            {
+              "slot": 4,
+              "skill": 43640,
+              "known": true,
+              "unsupportedEffect": 0,
+              "reason": "no-leader-improvement"
+            },
+            {
+              "slot": 5,
+              "skill": 36049,
+              "known": false,
+              "unsupportedEffect": 3,
+              "reason": "unsupported-skill"
+            }
+          ]
+        },
+        {
+          "board": 13,
+          "status": "no-beneficial-ready-skill",
+          "hpBefore": 1378,
+          "maximumHP": 10000,
+          "heartFourPreferred": false,
+          "needsHealing": true,
+          "candidateReasons": [
+            {
+              "slot": 2,
+              "skill": 36055,
+              "known": false,
+              "unsupportedEffect": 50,
+              "reason": "unsupported-skill"
+            },
+            {
+              "slot": 3,
+              "skill": 52027,
+              "known": true,
+              "unsupportedEffect": 0,
+              "reason": "no-leader-improvement"
+            },
+            {
+              "slot": 4,
+              "skill": 43640,
+              "known": true,
+              "unsupportedEffect": 0,
+              "reason": "no-leader-improvement"
+            },
+            {
+              "slot": 5,
+              "skill": 36049,
+              "known": false,
+              "unsupportedEffect": 3,
+              "reason": "unsupported-skill"
+            }
+          ]
+        },
+        {
+          "board": 14,
+          "status": "no-beneficial-ready-skill",
+          "hpBefore": 1476,
+          "maximumHP": 10000,
+          "heartFourPreferred": false,
+          "needsHealing": true,
+          "candidateReasons": [
+            {
+              "slot": 2,
+              "skill": 36055,
+              "known": false,
+              "unsupportedEffect": 50,
+              "reason": "unsupported-skill"
+            },
+            {
+              "slot": 3,
+              "skill": 52027,
+              "known": true,
+              "unsupportedEffect": 0,
+              "reason": "no-leader-improvement"
+            },
+            {
+              "slot": 4,
+              "skill": 43640,
+              "known": true,
+              "unsupportedEffect": 0,
+              "reason": "no-leader-improvement"
+            },
+            {
+              "slot": 5,
+              "skill": 36049,
+              "known": false,
+              "unsupportedEffect": 3,
+              "reason": "unsupported-skill"
+            }
+          ]
+        },
+        {
+          "board": "current",
+          "status": "no-beneficial-ready-skill",
+          "hpBefore": 1476,
+          "maximumHP": 10000,
+          "heartFourPreferred": false,
+          "needsHealing": true,
+          "candidateReasons": [
+            {
+              "slot": 2,
+              "skill": 36055,
+              "known": false,
+              "unsupportedEffect": 50,
+              "reason": "unsupported-skill"
+            },
+            {
+              "slot": 3,
+              "skill": 52027,
+              "known": true,
+              "unsupportedEffect": 0,
+              "reason": "no-leader-improvement"
+            },
+            {
+              "slot": 4,
+              "skill": 43640,
+              "known": true,
+              "unsupportedEffect": 0,
+              "reason": "no-leader-improvement"
+            },
+            {
+              "slot": 5,
+              "skill": 36049,
+              "known": false,
+              "unsupportedEffect": 3,
+              "reason": "unsupported-skill"
+            }
+          ]
+        }
+      ],
+      "revival": [
+        {
+          "event": "native-defeat",
+          "phase": 33,
+          "remainingSeconds": 11.339996337890625,
+          "serial": 0,
+          "betweenBoards": true,
+          "completed": 41,
+          "expectedCompleted": 41
+        },
+        {
+          "event": "native-revival-phase",
+          "phase": 33,
+          "remainingSeconds": 11.339996337890625,
+          "serial": 0,
+          "betweenBoards": true,
+          "completed": 41,
+          "expectedCompleted": 41
+        },
+        {
+          "event": "native-revival-phase",
+          "phase": 26,
+          "remainingSeconds": 11.339996337890625,
+          "serial": 0,
+          "betweenBoards": true,
+          "completed": 41,
+          "expectedCompleted": 41
+        },
+        {
+          "event": "native-revival-phase",
+          "phase": 27,
+          "remainingSeconds": 11.339996337890625,
+          "serial": 1,
+          "betweenBoards": true,
+          "completed": 41,
+          "expectedCompleted": 41
+        },
+        {
+          "event": "revival-source-or-input-changed",
+          "phase": 0,
+          "remainingSeconds": 0,
+          "serial": 1,
+          "betweenBoards": true,
+          "completed": 41,
+          "expectedCompleted": 41
+        }
+      ]
+    },
+    {
+      "file": "reference/04cfd9d1-eb3b-4d5e-8683-b616195e234d.txt",
+      "sha256": "f6c6400a9fd132bf883dab4e7ca112ef1381a26e901b997f7805069c70d305f1",
+      "version": "0.5.92-orbs",
+      "boards": 13,
+      "phase": "complete",
+      "message": "4P 本場已結束，已停止；不會再配對",
+      "leader": 9012803,
+      "retainedPreparations": [
+        {
+          "board": 5,
+          "status": "inventory-sufficient",
+          "hpBefore": 8284,
+          "maximumHP": 10000,
+          "heartFourPreferred": false,
+          "needsHealing": false,
+          "candidateReasons": []
+        },
+        {
+          "board": 6,
+          "status": "inventory-sufficient",
+          "hpBefore": 9678,
+          "maximumHP": 10000,
+          "heartFourPreferred": false,
+          "needsHealing": false,
+          "candidateReasons": []
+        },
+        {
+          "board": 7,
+          "status": "inventory-sufficient",
+          "hpBefore": 4574,
+          "maximumHP": 10000,
+          "heartFourPreferred": true,
+          "needsHealing": false,
+          "candidateReasons": []
+        },
+        {
+          "board": 8,
+          "status": "inventory-sufficient",
+          "hpBefore": 3030,
+          "maximumHP": 10000,
+          "heartFourPreferred": true,
+          "needsHealing": false,
+          "candidateReasons": []
+        },
+        {
+          "board": 9,
+          "status": "no-beneficial-ready-skill",
+          "hpBefore": 4473,
+          "maximumHP": 10000,
+          "heartFourPreferred": false,
+          "needsHealing": true,
+          "candidateReasons": [
+            {
+              "slot": 2,
+              "skill": 36061,
+              "known": false,
+              "unsupportedEffect": 90,
+              "reason": "unsupported-skill"
+            },
+            {
+              "slot": 3,
+              "skill": 43645,
+              "known": true,
+              "unsupportedEffect": 0,
+              "reason": "no-leader-improvement"
+            },
+            {
+              "slot": 4,
+              "skill": 46319,
+              "known": true,
+              "unsupportedEffect": 0,
+              "reason": "no-leader-improvement"
+            },
+            {
+              "slot": 5,
+              "skill": 43641,
+              "known": true,
+              "unsupportedEffect": 0,
+              "reason": "no-leader-improvement"
+            }
+          ]
+        },
+        {
+          "board": 10,
+          "status": "no-beneficial-ready-skill",
+          "hpBefore": 1255,
+          "maximumHP": 10000,
+          "heartFourPreferred": false,
+          "needsHealing": true,
+          "candidateReasons": [
+            {
+              "slot": 2,
+              "skill": 36061,
+              "known": false,
+              "unsupportedEffect": 90,
+              "reason": "unsupported-skill"
+            },
+            {
+              "slot": 3,
+              "skill": 43645,
+              "known": true,
+              "unsupportedEffect": 0,
+              "reason": "no-leader-improvement"
+            },
+            {
+              "slot": 4,
+              "skill": 46319,
+              "known": true,
+              "unsupportedEffect": 0,
+              "reason": "no-leader-improvement"
+            },
+            {
+              "slot": 5,
+              "skill": 43641,
+              "known": true,
+              "unsupportedEffect": 0,
+              "reason": "no-leader-improvement"
+            }
+          ]
+        },
+        {
+          "board": 11,
+          "status": "no-beneficial-ready-skill",
+          "hpBefore": 207,
+          "maximumHP": 10000,
+          "heartFourPreferred": false,
+          "needsHealing": true,
+          "candidateReasons": [
+            {
+              "slot": 2,
+              "skill": 36061,
+              "known": false,
+              "unsupportedEffect": 90,
+              "reason": "unsupported-skill"
+            },
+            {
+              "slot": 3,
+              "skill": 43645,
+              "known": true,
+              "unsupportedEffect": 0,
+              "reason": "no-leader-improvement"
+            },
+            {
+              "slot": 4,
+              "skill": 46319,
+              "known": true,
+              "unsupportedEffect": 0,
+              "reason": "no-leader-improvement"
+            },
+            {
+              "slot": 5,
+              "skill": 43641,
+              "known": true,
+              "unsupportedEffect": 0,
+              "reason": "no-leader-improvement"
+            }
+          ]
+        },
+        {
+          "board": 12,
+          "status": "inventory-sufficient",
+          "hpBefore": 10000,
+          "maximumHP": 10000,
+          "heartFourPreferred": false,
+          "needsHealing": false,
+          "candidateReasons": []
+        },
+        {
+          "board": "current",
+          "status": "inventory-sufficient",
+          "hpBefore": 6782,
+          "maximumHP": 10000,
+          "heartFourPreferred": false,
+          "needsHealing": false,
+          "candidateReasons": []
+        }
+      ],
+      "revival": [
+        {
+          "event": "native-defeat",
+          "phase": 33,
+          "remainingSeconds": 43.470001220703125,
+          "serial": 0,
+          "betweenBoards": true,
+          "completed": 25,
+          "expectedCompleted": 25
+        },
+        {
+          "event": "native-revival-phase",
+          "phase": 33,
+          "remainingSeconds": 43.470001220703125,
+          "serial": 0,
+          "betweenBoards": true,
+          "completed": 25,
+          "expectedCompleted": 25
+        },
+        {
+          "event": "native-revival-phase",
+          "phase": 26,
+          "remainingSeconds": 43.470001220703125,
+          "serial": 0,
+          "betweenBoards": true,
+          "completed": 25,
+          "expectedCompleted": 25
+        },
+        {
+          "event": "native-revival-phase",
+          "phase": 27,
+          "remainingSeconds": 43.470001220703125,
+          "serial": 1,
+          "betweenBoards": true,
+          "completed": 25,
+          "expectedCompleted": 25
+        },
+        {
+          "event": "native-clock-resumed",
+          "phase": 0,
+          "remainingSeconds": 13.441131591796875,
+          "serial": 1,
+          "betweenBoards": true,
+          "completed": 25,
+          "expectedCompleted": 25
+        },
+        {
+          "event": "resumed-fresh-board",
+          "phase": 2,
+          "remainingSeconds": 13.404129028320312,
+          "serial": 1,
+          "betweenBoards": false,
+          "completed": 25,
+          "expectedCompleted": 25
+        }
+      ]
+    }
+  ],
+  "confirmedFindings": [
+    "8c4e61f0 generation142: nine dark orbs form an irregular group; generation147: eleven water split into an eight-orb rectangle and a three-orb group. Both satisfy the eight-plus and four-Combo requirements.",
+    "0.5.92 always ranks first-wave Combo before optional member output in explicit 4P Auto, so a stronger square with one fewer optional Combo loses. Existing optional directions compete for four slots.",
+    "Ordinary non-activity rowGroups were not populated; old zero values cannot establish absence of rows. Nine saved paths and first-wave groups were independently inspected.",
+    "0ce191a7: observed defeat/revival serial 0->1 and 11.34->0 seconds with identity/input/local seat preserved; the prior generic source-change diagnosis hides clock exhaustion.",
+    "04cfd9d1: observed 43.47->13.44 seconds and resumed-fresh-board, followed by released puzzles and normal completion. No retained healing skill success in any log."
+  ],
+  "changes": [
+    "Current explicit 4P Auto only: required eight-plus/exact long group plus sufficient current attack-color inventory and effective row/square/link awakening opt into member output before optional first-wave Combo; leader, hazards, damage and low-HP hearts still lead.",
+    "Prioritize useful long-group directions within the existing four-direction limit; first try extending the retained drag using at most half that direction share, then original starts. Original release goals, step limits and deadline remain authoritative.",
+    "Record rows, exact isolated squares, largest groups and links in every mode; take per-color minimum over spinner phases and preserve per-execution preference flags.",
+    "Schema11 adds verified terminal revival-clock-exhausted diagnosis without continuing at zero time or claiming a native result receipt."
+  ],
+  "fixture": "ios/tests/fixtures/four-player-shapes-20261208.json",
+  "limitations": [
+    "No new solver or test suite executed; constructed same-inventory square is a score-contract fixture, not a route from the recorded initial board.",
+    "Member baseline omits native final damage and event score; optional shapes cannot relax required Combo/colors or low-HP first-wave hearts.",
+    "Unknown type90 compound effects remain unsupported; no generic buff or revival actions added.",
+    "Existing E:/ipa/0.5.92 delivery remains unchanged."
+  ],
+  "validation": {
+    "sourceReviewed": true,
+    "syntaxChecksOnly": true,
+    "staticRecord": "build/four-long-match-20261208/source-static.json",
+    "recordedLogPathsInspected": 9,
+    "testsWritten": true,
+    "testsExecuted": false,
+    "solverExecuted": false,
+    "iosCompiled": false,
+    "ciDispatched": false,
+    "deviceVerified": false,
+    "packaged": false,
+    "versionBumped": true,
+    "buildVersion": "0.5.93-orbs",
+    "uiScope": "full",
+    "windowsExecuted": true,
+    "localSuites": "Nine metadata/data/JS groups, portable solver, shape guidance, solve API smoke, recorded draft/healing policy, independent assist/Magnard and Coral B4/B5 passed. Windows smoke is not sanitizer instrumentation. Apple compilation, native/Session, sanitizer and UI remain pending.",
+    "recordedLongMatch": {
+      "passed": true,
+      "budgetMS": 396,
+      "steps": 48,
+      "beam": 512,
+      "diagonal": true,
+      "scope": "Recorded starts and roster; current solver with preference off/on. Not a historical-binary benchmark or phone timing proof.",
+      "fixtureSHA256": "093cdf8e79aa038e26bcceef3f00f7a6f81f25dffb57afeb87c1fa022968a951",
+      "generatedSHA256": "36e7a89f616305f732966555f2ae431792879733734f0d756255a8be0fbd87f6",
+      "summaries": [
+        {
+          "generation": 142,
+          "preference": false,
+          "routes": 3,
+          "squareRoutes": 0,
+          "rowRoutes": 0,
+          "combos": [
+            5,
+            5,
+            5
+          ],
+          "baselines": [
+            33625,
+            33625,
+            33625
+          ]
+        },
+        {
+          "generation": 142,
+          "preference": true,
+          "routes": 3,
+          "squareRoutes": 0,
+          "rowRoutes": 0,
+          "combos": [
+            5,
+            5,
+            5
+          ],
+          "baselines": [
+            33625,
+            33625,
+            33625
+          ]
+        },
+        {
+          "generation": 147,
+          "preference": false,
+          "routes": 3,
+          "squareRoutes": 0,
+          "rowRoutes": 0,
+          "combos": [
+            6,
+            6,
+            6
+          ],
+          "baselines": [
+            32550,
+            32550,
+            32550
+          ]
+        },
+        {
+          "generation": 147,
+          "preference": true,
+          "routes": 3,
+          "squareRoutes": 3,
+          "rowRoutes": 0,
+          "combos": [
+            5,
+            5,
+            5
+          ],
+          "baselines": [
+            101766.666667,
+            101766.666667,
+            101766.666667
+          ]
+        }
+      ],
+      "deviceVerified": false,
+      "limitation": "Generation142 retained a legal five-Combo irregular group in all three on/off trials; no row or square found within396ms. Generation147 preference-on found a replayable five-Combo water square in all3trials, while off retained six-Combo8+3. Member baseline is not final damage or native4Pscore."
+    }
+  },
+  "pending": [
+    "Run native/policy/real Session/handoff and solver suites after explicit build/test request.",
+    "Replay original nine logs under the original board budgets and independently inspect released groups and all leader requirements.",
+    "Run sanitizers, iPhoneOS compile/signature and full browser/simulator UI.",
+    "Verify long-shape routes, low-HP heart priority and zero-time revival termination on device."
+  ],
+  "sourceHashes": {
+    "ios/build.sh": "88d5f5438f34de4487b2ae918cb258334c827705410e3415164251b901275be9",
+    "ios/docs/development.md": "d84ca73bd2bd678e9747fdca99c58f114a6131af1669384bd514f84c8b75c75c",
+    "ios/docs/four-player-auto.md": "fb028bfd44f3ae57a7a90279d3b74146d3b8a24025f7e0360ab333542dc59ada",
+    "ios/src/PHFourPolicy.h": "81a285894a33eac15e716f9875be07ff0a104ed3e094a775cff406518bc0dd88",
+    "ios/src/PHFourSession.mm": "3bbc4d8b01b33503389a80ecaf36d75ad5240f9aa3c5c6f4a434ba385a7528f6",
+    "ios/src/PHOrbAttackAlternatives.inc": "d9e751480dd7e3b53ffa43fac2cf9ee0f1122487eb19122b9ddeba98d5e85fc8",
+    "ios/src/PHOrbDiagnosticPresentation.inc": "3c05cb2926b1519cb6cb4d54843a2d90a61ea10b6d25e921744517e55ddb22b7",
+    "ios/src/PHOrbModel.h": "7159fe7064420c1feb8916175c24828acd99e9a25826470e882b43091b0f64a2",
+    "ios/src/PHOrbSession.mm": "51ee2236549484c6117ff3d2cd6bb742aa1598226b277b26f98538e6ff6651c6",
+    "ios/src/PHOrbSessionDiagnostics.inc": "f0420fc3b6f6b4a3962bb7a84de806d3fb613a24a55b9d36ef66e4038e497138",
+    "ios/src/PHOrbSolver.cpp": "0f18a9dca5d9640b4c7cf8277efb54e70e7ede14273bb584974aa57287ec7fc0",
+    "ios/src/PHOrbSolver.h": "d8a108c7327a617c2c7e1984444e4a5ff0a3e6c7001a215c32d25e2b4fd70b0a",
+    "ios/tests/fixtures/four-player-shapes-20261208.json": "093cdf8e79aa038e26bcceef3f00f7a6f81f25dffb57afeb87c1fa022968a951",
+    "ios/tests/four_revival_session_tests.inc": "dbad720b064a74cf1b2665e89349893416fa8a73d5032e8b57dba875d60314da",
+    "ios/tests/four_session_tests.mm": "f2332af72d68a3b8688a956ae0b4229eb33e7ac04964d4d874b4a1c22bb09016",
+    "ios/tests/orb_attack_policy_tests.inc": "d3e04619a225d7fab5ba7e641f98d20b8f48fcd0fb97d195879586ba4689321e",
+    "ios/tests/orb_first_solution_tests.inc": "8a7d4b67948430330a3fef96f4e9c683d7da70d059db9502a28ad8db819fc851",
+    "ios/tests/orb_four_long_match_fixture.h": "ddd7d40823949709fdc0da2bbb720647f759b6ddf0e747517a77e289623ae721",
+    "ios/tests/orb_four_long_match_tests.inc": "55e9cdaf1e0690cff9b41733a3b47d6b781750a6b55479ba553ff7b3079cdbaf",
+    "ios/tests/orb_four_recovery_session_tests.inc": "52f2c54245b77811d136ef58103912300af0bdc26c63c901d18832fe36b28590",
+    "ios/tests/orb_shape_guidance_tests.cpp": "38d36688b7492b8d9c5da0d5bf59a948c40dc37232e9f7947bb42c5b516efb8b"
+  }
+}

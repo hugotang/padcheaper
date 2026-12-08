@@ -189,14 +189,22 @@ static inline bool PHFourSameMatch(const PHOrbSnapshot &a,const PHOrbSnapshot &b
 static inline unsigned PHFourRevivalPhase(uint32_t phase) {
     return phase==32 ? 1 : phase==33 ? 2 : phase==26 ? 3 : phase==27 ? 4 : 0;
 }
-static inline bool PHFourRevivalContext(const PHOrbSnapshot &origin,const PHOrbSnapshot &current) {
+static inline bool PHFourRevivalContext(const PHOrbSnapshot &origin,const PHOrbSnapshot &current,bool expiredClock=false) {
     const auto &m=current.multiplayer;
     return PHFourSameEntry(origin,current) && origin.fourRevivalKnown && current.fourRevivalKnown &&
         current.wave==origin.wave && current.multiplayer.turnSerial==origin.multiplayer.turnSerial &&
         !current.dragged && PHInputIsQuiet(&current.input) &&
         !current.boardTransition && PHOrbMultiplayerLocalReady(&m) && !m.resolvePending && !m.finished &&
         m.countdownReady==1 && m.clockKnown && m.clockStart && (m.clockFlags&0x26u)==4u &&
-        std::isfinite(m.remainingSeconds) && m.remainingSeconds>1 && m.remainingSeconds<=86400;
+        std::isfinite(m.remainingSeconds) && (expiredClock ? m.remainingSeconds==0 : m.remainingSeconds>1) && m.remainingSeconds<=86400;
+}
+// Terminal diagnosis only. Zero time must never pass the continuation guard.
+static inline bool PHFourRevivalClockExpired(const PHOrbSnapshot &paused,const PHOrbSnapshot &current,double elapsed) {
+    return PHFourRevivalContext(paused,current,true) && elapsed>=0 && elapsed<=20 &&
+        (current.phase==0 || current.phase==2) &&
+        (paused.multiplayer.clockFlags&0x36u)==0x14u && (current.multiplayer.clockFlags&0x36u)==4u &&
+        current.fourRevivalSerial==paused.fourRevivalSerial+1 &&
+        paused.multiplayer.remainingSeconds>1 && paused.multiplayer.remainingSeconds<=30;
 }
 static inline bool PHFourRevivalClock(const PHOrbSnapshot &paused,const PHOrbSnapshot &current,double elapsed) {
     // Only the guarded mode11 revival path: paused elapsed excludes the

@@ -1321,6 +1321,21 @@ struct EightPreparationState {
         }
     }
     options.attack.masterTiming=MasterTimingForState(_preview);
+    if (_fourPuzzle && [_goalPlan[@"teamTurnActive"] boolValue]) {
+        options.activity.preferLongMatchAttack=!options.activity.comboBeforeAttack &&
+            PHOrbLongMatchAttackPreferred(_preview.board,options.goals,options.attack.roster);
+        NSMutableDictionary *plan=[_goalPlan mutableCopy];
+        plan[@"fourLongMatchAttackPreference"]=@(options.activity.preferLongMatchAttack);
+        if (options.activity.preferLongMatchAttack) {
+            plan[@"teamTurnReason"]=options.activity.preferHeartFour ?
+                @"低血量：保留必要條件及首消四心，長連珠先比較有效橫排、3×3 等隊員輸出，再比較首消 Combo" :
+                @"保留必要條件，長連珠先比較有效橫排、3×3 等隊員輸出，再比較首消 Combo；關卡特殊得分尚未估算";
+            plan[@"goalPriorityOrder"]=options.activity.preferHeartFour ?
+                @[@"release-hazards",@"all-required-goals",@"avoid-extra-damage",@"first-wave-heart-four",@"long-match-attack-quality",@"first-wave-combo",@"route"] :
+                @[@"release-hazards",@"all-required-goals",@"avoid-extra-damage",@"long-match-attack-quality",@"first-wave-combo",@"route"];
+        }
+        _goalPlan=[plan copy];
+    }
     // Only the exact built-in Stage light recipe opts into this search. Fresh
     // enemy planning above retains all absorption/bonus/debit requirements.
     bool lightOnly = options.goals.count >= 1 && options.goals.count <= 2;

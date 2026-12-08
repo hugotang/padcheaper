@@ -1,4 +1,5 @@
 #include "PHOrbFourRecovery.h"
+#include "orb_four_long_match_fixture.h"
 
 @interface FourConversionEngine : SmartOnceTestEngine {
 @public
@@ -145,7 +146,39 @@ static void FourSpatialConversionSessionTests() {
         [session queueStop:@"plain conversion fixture complete"];
     }
 }
+static void FourLongMatchSessionTests() {
+    for (unsigned scenario=0;scenario<4;++scenario) {
+        auto e=[FourConversionEngine new]; FourShortageBoard(e,2); auto &s=e->live;
+        s.board=FourLongMatchLayout(true); s.board.fixedStart=11;
+        s.board.tapeMask=((UINT64_C(1)<<30)-1)&~((UINT64_C(1)<<10)|(UINT64_C(1)<<11));
+        for (unsigned i=0;i<30;++i) if (s.board.tapeMask&(UINT64_C(1)<<i)) s.board.flags[i]|=PHOrbFlagTape;
+        auto &leader=s.assistRecovery; leader.leaderGoals=FourLongMatchGoals(); leader.leaderGoals.count=1;
+        if (scenario==2) leader.leaderGoals.items[0]={PHOrbGoalMatch,31,1,3};
+        leader.leaderAttackGoals=leader.leaderGoals;
+        leader.leaderMinimumTotalCombo=leader.leaderAttackMinimumCombo=4;
+        leader.attackRoster=scenario==1 ? PHOrbAttackRoster{} : FourLongMatchRoster();
+        s.enemyCombo={}; s.enemyCombo.valid=s.enemyCombo.bonus.valid=true;
+        auto session=[[PHOrbSession alloc] initWithEngine:e];
+        [session configureSettings:CommonTurnSettings()];
+        NSMutableDictionary *profiles=[PHOrbDefaultProfiles() mutableCopy]; profiles[@"onceSmartPlanning"]=@YES;
+        [session configureProfiles:profiles]; Tick(session,e,Frame());
+        PHOrbSnapshot current{}; [session readFourBattle:&current frame:Frame() reason:nil];
+        if (scenario==3) [session queueOnce];
+        else Check([session startFourBoard:&current frame:Frame() reason:nil],"explicit 4P board accepts long-match fixture");
+        Check(UntilPhase(session,e,@"complete"),"bounded long-match fixture releases through the real Session");
+        NSDictionary *plan=session.snapshot[@"goalPlan"];
+        NSArray *history=session.snapshot[@"executionHistory"];
+        NSDictionary *search=history.lastObject[@"search"];
+        Check([plan[@"fourLongMatchAttackPreference"] boolValue]==(scenario==0) &&
+            [search[@"fourPreferLongMatchAttack"] boolValue]==(scenario==0),
+            "only the current explicit 4P long leader with effective roster enables and records shape/output preference");
+        Check(e->healingCalls==0 && e->conversionCalls==0 && e->releases==1,
+            "long-match output never spends a skill or submits a second board");
+        [session queueStop:@"long-match fixture end"];
+    }
+}
 static void FourConversionSessionTests() {
+    FourLongMatchSessionTests();
     for (unsigned fault=0;fault<10;++fault) {
         auto e=[FourConversionEngine new]; FourShortageBoard(e,5); auto &s=e->live;
         s.automation.hpKnown=fault!=4; s.automation.hp=fault==3 ? 1000 : fault==6 ? 400 : 200; s.automation.maximumHP=1000;

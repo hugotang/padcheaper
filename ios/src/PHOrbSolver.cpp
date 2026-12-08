@@ -24,6 +24,7 @@ using Clock = std::chrono::steady_clock;
 constexpr uint8_t Empty = 255;
 bool ActivityValid(const PHOrbBoard &board, const PHOrbActivityObjective &a) {
     if (a.comboBeforeAttack && (!a.firstWaveOnly || !a.comboPriority || a.preparation)) return false;
+    if (a.preferLongMatchAttack && (a.firstWaveOnly || a.comboPriority || a.preparation)) return false;
     if ((a.preferFirstWaveCombos || a.preferHeartFour) && a.preparation) return false;
     if (a.colors > 63 || a.linkLength < 3 || a.linkLength > PHOrbMaxCells || a.linkRewardLimit > 14 ||
         !a.attackLinkMultiplier || a.attackLinkMultiplier > 100 || a.attackLinkComboBonus > 20) return false;
@@ -957,10 +958,28 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
             while (frontier) { frontier = Neighbours(frontier, context) & pending & waveColors[color] & ~group; group |= frontier; }
             pending &= ~group;
             const unsigned count = Count(group);
+            bool row=false,square=false;
+            if (!wave && color<6) {
+                const Bits rowMask=(Bits(1)<<width)-1;
+                if (count>=width) for (unsigned y=0;y<height && !row;++y)
+                    row=(group&(rowMask<<(y*width)))==(rowMask<<(y*width));
+                if (count==9) {
+                    const unsigned x=start%width,y=start/width;
+                    if (x+3<=width && y+3<=height) {
+                        const Bits mask=(Bits(7)<<(y*width+x))|(Bits(7)<<((y+1)*width+x))|(Bits(7)<<((y+2)*width+x));
+                        square=group==mask;
+                    }
+                }
+                result.rowGroups[color]+=row;
+                result.squareGroups[color]+=square;
+                result.linkGroups[color]+=count>=context.activity.linkLength;
+                result.largestGroups[color]=uint8_t(std::max(unsigned(result.largestGroups[color]),count));
+            }
             if (!wave && color<5 && context.attack.roster.known) {
                 unsigned shape=PHOrbAttackPlain;
                 if (count==4) shape=PHOrbAttackFour;
-                if (count==5 || count==9) {
+                if (square) shape=PHOrbAttackSquare;
+                if (count==5) {
                     unsigned minX=width,minY=height,maxX=0,maxY=0;
                     Bits rest=group;
                     while (rest) {
@@ -972,8 +991,7 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
                         unsigned mask=0;
                         for (unsigned y=0;y<3;++y) for (unsigned x=0;x<3;++x)
                             if (group&(Bits(1)<<((minY+y)*width+minX+x))) mask|=1u<<(y*3+x);
-                        if (mask==0x1ff) shape=PHOrbAttackSquare;
-                        else if (mask==0xba) shape=PHOrbAttackCross;
+                        if (mask==0xba) shape=PHOrbAttackCross;
                         else if (mask==0x1c9 || mask==0x1e4 || mask==0x04f || mask==0x127) shape=PHOrbAttackL;
                         else if (mask==0x097 || mask==0x1d2 || mask==0x079 || mask==0x13c) shape=PHOrbAttackT;
                     }
@@ -981,11 +999,7 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
                 attackMatches.groups[color][shape]+=(count+1)*.25;
                 attackMatches.colors|=1u<<color;
                 attackMatches.largest[color]=std::max(attackMatches.largest[color],count);
-                const Bits rowMask=(Bits(1)<<width)-1;
-                for (unsigned y=0;y<height;++y) {
-                    const Bits row=rowMask<<(y*width);
-                    if ((group&row)==row) { ++attackMatches.rows[color]; break; }
-                }
+                attackMatches.rows[color]+=row;
                 if (count==height) {
                     Bits column=0;
                     for (unsigned y=0;y<height;++y) column|=Bits(1)<<(y*width+start%width);
@@ -1040,12 +1054,6 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
             }
             if (context.activity.firstWaveOnly && !wave && color < 6) {
                 attackContribution[color] += count + 1;
-                result.largestGroups[color] = uint8_t(std::max(unsigned(result.largestGroups[color]),count));
-                bool row = false;
-                const Bits rowMask = (Bits(1) << width) - 1;
-                for (unsigned y = 0; y < height; ++y) row |= (group & (rowMask << (y * width))) == (rowMask << (y * width));
-                result.rowGroups[color] += row;
-                result.linkGroups[color] += count >= context.activity.linkLength;
             }
             if (color == PHOrbPoison || color == PHOrbMortalPoison) result.poisonErased += uint8_t(count);
             if (color == PHOrbMortalPoison) result.mortalPoisonErased += uint8_t(count);
@@ -1289,10 +1297,13 @@ Score Evaluate(Cells cells, const Context &context) {
             a.preparationReady &= b.preparationReady;
             for (unsigned c = 0; c < 6; ++c) {
                 a.retainedAfterConversion[c] = std::min(a.retainedAfterConversion[c],b.retainedAfterConversion[c]);
-                a.rowGroups[c] = std::min(a.rowGroups[c],b.rowGroups[c]);
-                a.linkGroups[c] = std::min(a.linkGroups[c],b.linkGroups[c]);
-                a.largestGroups[c] = std::min(a.largestGroups[c],b.largestGroups[c]);
             }
+        }
+        for (unsigned c=0;c<6;++c) {
+            a.rowGroups[c]=std::min(a.rowGroups[c],b.rowGroups[c]);
+            a.squareGroups[c]=std::min(a.squareGroups[c],b.squareGroups[c]);
+            a.linkGroups[c]=std::min(a.linkGroups[c],b.linkGroups[c]);
+            a.largestGroups[c]=std::min(a.largestGroups[c],b.largestGroups[c]);
         }
         a.poisonErased = std::max(a.poisonErased, b.poisonErased);
         a.mortalPoisonErased = std::max(a.mortalPoisonErased, b.mortalPoisonErased);
@@ -1353,7 +1364,7 @@ bool SameCycleEvaluation(const PHOrbEvaluation &a, const PHOrbEvaluation &b) {
         a.resolvedFours == b.resolvedFours && a.fixedBoardSatisfied == b.fixedBoardSatisfied &&
         a.recoveredColors == b.recoveredColors && a.recoveryHeartFours == b.recoveryHeartFours &&
         a.unmatchableRecovered == b.unmatchableRecovered &&
-        same(a.rowGroups,b.rowGroups) && same(a.linkGroups,b.linkGroups) && same(a.largestGroups,b.largestGroups) &&
+        same(a.rowGroups,b.rowGroups) && same(a.squareGroups,b.squareGroups) && same(a.linkGroups,b.linkGroups) && same(a.largestGroups,b.largestGroups) &&
         a.activityValue == b.activityValue && same(a.retainedAfterConversion,b.retainedAfterConversion) &&
         a.preparationReady == b.preparationReady && a.poisonErased == b.poisonErased &&
         a.unmatchedBombs == b.unmatchedBombs && a.heartFours == b.heartFours && a.heartMatches == b.heartMatches &&
@@ -1488,7 +1499,9 @@ bool Better(const Node &a, const Node &b, bool thornComboPriority, bool allowPoi
     if (activity.preferHeartFour && ar.goalsMet && br.goalsMet &&
         bool(ar.firstWaveFourColors&32)!=bool(br.firstWaveFourColors&32))
         return (ar.firstWaveFourColors&32)!=0; // Any exact four-heart group, including a bent group.
-    if ((activity.comboBeforeAttack || activity.preferFirstWaveCombos) && ar.firstWaveCombos!=br.firstWaveCombos)
+    const bool longMatchAttack=activity.preferLongMatchAttack && ar.goalsMet && br.goalsMet &&
+        ar.attackBaselineKnown && br.attackBaselineKnown;
+    if (!longMatchAttack && (activity.comboBeforeAttack || activity.preferFirstWaveCombos) && ar.firstWaveCombos!=br.firstWaveCombos)
         return ar.firstWaveCombos>br.firstWaveCombos;
     // Healing is a capped preference between complete legal candidates.
     // It cannot compensate for a missing mechanic/leader/user clause, nor
@@ -1506,6 +1519,8 @@ bool Better(const Node &a, const Node &b, bool thornComboPriority, bool allowPoi
         const auto right = quality(b);
         if (left != right) return left > right;
     }
+    if (longMatchAttack && ar.firstWaveCombos!=br.firstWaveCombos)
+        return ar.firstWaveCombos>br.firstWaveCombos;
     if (ar.goalsMet && br.goalsMet && ar.minimalRoute && br.minimalRoute && a.length != b.length)
         return a.length < b.length;
     if (fixedBoard.mode == PHOrbFixedBoardMode::FourAttack && ar.firstWaveFours != br.firstWaveFours)
@@ -1888,7 +1903,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         }
         const auto missingRecoveryFour = [&] { return met() && (targetColors & ~best.score.result.attackFourColors) != 0; };
         const bool firstSolution = options.stopAtFirstSolution && ordinary && options.goals.count && !attackPrefix &&
-            !context.healing.target && !attackPreference && !context.activity.preferFirstWaveCombos &&
+            !context.healing.target && !attackPreference && !context.activity.preferLongMatchAttack && !context.activity.preferFirstWaveCombos &&
             !context.activity.preferHeartFour;
         const unsigned comboUpper = context.variants > 1 && !ordinary ?
             size / std::max(context.minErase,context.minMatch) : inventory.comboUpper;
@@ -1929,7 +1944,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         // contact candidates to have been seen keeps the later contact pass
         // gated exactly as before.
         const auto cannotImprove = [&](unsigned depth) {
-            if (!found || context.activity.firstWaveOnly || context.activity.preferFirstWaveCombos ||
+            if (!found || context.activity.firstWaveOnly || context.activity.preferLongMatchAttack || context.activity.preferFirstWaveCombos ||
                 context.activity.preferHeartFour || best.score.result.attackPreference ||
                 context.fixedBoard.mode == PHOrbFixedBoardMode::FourAttack || depth + 2 <= best.length) return false;
             const auto &r = best.score.result;
@@ -2311,8 +2326,20 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                 if (cancel.load(std::memory_order_relaxed) || Clock::now()>=until) continue;
                 const unsigned before=evaluated;
                 const Node retained=best;
-                beam=starts; ++attackAlternativePasses;
-                search(guided,startDepth,target.focus,until,false,false,false,true,target.stepLimit);
+                ++attackAlternativePasses;
+                // An already connected long group is often closer to a row or
+                // square than a fresh start. Spend at most half this existing
+                // direction's share extending its actual legal drag, then try
+                // the original starts. Neither path gets a new deadline/cap.
+                if (target.longMatchShape && retained.length<=std::min(options.steps,target.stepLimit)) {
+                    const auto seedStart=Clock::now();
+                    beam.assign(1,retained);
+                    search(guided,retained.length-1,target.focus,seedStart+(until-seedStart)/2,false,false,false,true,target.stepLimit);
+                }
+                if (!timedOut && !cancel.load(std::memory_order_relaxed) && Clock::now()<until) {
+                    beam=starts;
+                    search(guided,startDepth,target.focus,until,false,false,false,true,target.stepLimit);
+                }
                 attackAlternativeCandidates+=evaluated-before;
                 attackAlternativeImprovements+=Better(best,retained,options.thornComboPriority,
                     options.allowPoisonWithHeartFour,options.activity,true,options.fixedBoard,options.attack.masterTiming);

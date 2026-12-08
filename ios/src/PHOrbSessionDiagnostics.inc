@@ -53,6 +53,7 @@
         trace[@"fourComboBeforeAttack"]=@(_solveOptions.activity.comboBeforeAttack);
         trace[@"fourPreferFirstWaveCombos"]=@(_solveOptions.activity.preferFirstWaveCombos);
         trace[@"fourPreferHeartFour"]=@(_solveOptions.activity.preferHeartFour);
+        trace[@"fourPreferLongMatchAttack"]=@(_solveOptions.activity.preferLongMatchAttack);
         trace[@"fourSharedDeadline"]=@(_fourSolveDeadline);
     }
     trace[@"cascadeShapes"] = @{@"requested":@(_allowCascadeShapes), @"effective":@(_solveOptions.allowCascadeShapes),
@@ -62,7 +63,7 @@
         @"reason":_cascadeShapeReason ?: @"awaiting-board", @"noSkyfallKnown":@(_preview.noSkyfall.known),
         @"stageFlag":@(_preview.noSkyfall.stageFlag), @"skillTurns":@(_preview.noSkyfall.skillTurns),
         @"randomDropsPredicted":@NO};
-    trace[@"turnObjectives"]=[_goalPlan dictionaryWithValuesForKeys:@[@"goalPriorityOrder",@"teamTurnActive",@"teamTurnRecovery",
+    trace[@"turnObjectives"]=[_goalPlan dictionaryWithValuesForKeys:@[@"goalPriorityOrder",@"fourLongMatchAttackPreference",@"teamTurnActive",@"teamTurnRecovery",
         @"teamTurnOriginalGoals",@"teamTurnPreserveRequiredGoals",@"teamTurnLeaderGoals",@"teamTurnLeaderRequired",@"teamTurnLeaderReduced",@"teamTurnLeaderPartial",
         @"teamTurnLeaderMinimumCombo",@"teamTurnLeaderSkillUsesRequired",@"teamTurnObservedSkillUses",
         @"teamTurnReason",@"teamTurnLeaderShieldGoals",@"teamTurnTier",@"teamTurnThreat",@"teamTurnNeedsFirstHearts",
@@ -216,6 +217,10 @@
             @"totalCombo":_searchTrace[@"totalCombo"] ?: @{},
             @"turnObjectives":_searchTrace[@"turnObjectives"] ?: @{},
             @"attackPreference":_searchTrace[@"attackPreference"] ?: @{},
+            @"fourPreferFirstWaveCombos":@(_solveOptions.activity.preferFirstWaveCombos),
+            @"fourPreferHeartFour":@(_solveOptions.activity.preferHeartFour),
+            @"fourPreferLongMatchAttack":@(_solveOptions.activity.preferLongMatchAttack),
+            @"fourComboBeforeAttack":@(_solveOptions.activity.comboBeforeAttack),
             @"beamSelection":_searchTrace[@"beamSelection"] ?: @{},
             @"ignoreComboAbsorb":_searchTrace[@"ignoreComboAbsorb"] ?: @NO,
             @"enemyCountermeasure":_searchTrace[@"enemyCountermeasure"] ?: @{},

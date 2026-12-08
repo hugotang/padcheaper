@@ -6,6 +6,7 @@ struct AttackAlternative {
     double priority=0; // Exploration heuristic, not predicted damage.
     unsigned stepLimit=PHOrbMaxSteps;
     bool masterRainbow=false;
+    bool longMatchShape=false;
 };
 
 bool AttackAlternativesEligible(const Context &context, const PHOrbSolveOptions &options) {
@@ -65,6 +66,19 @@ std::vector<AttackAlternative> AttackAlternatives(const PHOrbBoard &board, const
         AttackAlternative candidate;
         if (!AttackAlternativeGoals(context,goal,candidate,masterRainbow)) return;
         candidate.masterRainbow=masterRainbow;
+        if (context.activity.preferLongMatchAttack) for (unsigned g=0;g<context.goals.count;++g) {
+            const auto &required=context.goals.items[g];
+            if ((required.kind!=PHOrbGoalMatch && required.kind!=PHOrbGoalExact) || required.length<8 ||
+                !(required.colors&goal.colors)) continue;
+            bool longSupply=false;
+            for (unsigned c=0;c<5;++c) if (required.colors&goal.colors&(1u<<c))
+                longSupply|=unsigned(std::count(board.types,board.types+board.width*board.height,c))>=required.length;
+            if (!longSupply) continue;
+            candidate.longMatchShape |= goal.kind==PHOrbGoalRow ||
+                (goal.kind==PHOrbGoalSquare && (required.kind==PHOrbGoalExact ? required.length==9 : required.length<=9)) ||
+                (goal.kind==PHOrbGoalMatch && goal.length>=12 &&
+                    (required.kind==PHOrbGoalMatch || required.length>=12));
+        }
         if (masterRainbow) {
             const auto &t=context.attack.masterTiming;
             if (!t.known || !t.framesPerMove || !t.releaseFrames || t.limitFrames<=t.elapsedFrames+t.releaseFrames) return;
@@ -105,7 +119,8 @@ std::vector<AttackAlternative> AttackAlternatives(const PHOrbBoard &board, const
             for (unsigned i=0;i<a.count;++i)
                 same &= a.items[i].kind==b.items[i].kind && a.items[i].colors==b.items[i].colors &&
                     a.items[i].count==b.items[i].count && a.items[i].length==b.items[i].length;
-            if (same) { existing.priority=std::max(existing.priority,candidate.priority); return; }
+            if (same) { existing.priority=std::max(existing.priority,candidate.priority);
+                existing.longMatchShape|=candidate.longMatchShape; return; }
         }
         choices.push_back(candidate);
     };
@@ -166,6 +181,10 @@ std::vector<AttackAlternative> AttackAlternatives(const PHOrbBoard &board, const
         // Reserve both timed color directions when feasible. Their resulting
         // routes still compete on canonical output; neither becomes required.
         if (a.masterRainbow!=b.masterRainbow) return a.masterRainbow;
+        // Large leader groups already spend the orbs. Reserve the bounded
+        // directions for their effective rows/squares/links before unrelated
+        // small shapes or another optional Combo threshold.
+        if (a.longMatchShape!=b.longMatchShape) return a.longMatchShape;
         return a.priority>b.priority;
     });
     if (choices.size()>4) choices.resize(4);

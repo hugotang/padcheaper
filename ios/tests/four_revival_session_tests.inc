@@ -43,7 +43,34 @@ static void FourBetweenBoardRevivalTests() {
         } else Check(!owner.active && b->starts==1,"manual Stop and a changed revived roster never resume the archived intent");
     }
 }
+static void FourExpiredRevivalTests() {
+    for (unsigned fault=0;fault<7;++fault) {
+        auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu(); b->roster=true;
+        auto owner=[[PHFourSession alloc] initWithEngine:e battle:b]; Draft(owner,e); Picks(owner,e);
+        e->live.page=PHFourBattle; b->live=Board(); Tick(owner,e,12);
+        b->completed=1; b->busy=false; b->phase=@"complete"; b->live.moves=21;
+        b->live.phase=33; b->live.multiplayer.clockFlags=21;
+        b->live.multiplayer.remainingSeconds=fault==1 ? 43.47 : 11.34; Tick(owner,e,13);
+        b->live.phase=26; Tick(owner,e,14);
+        b->live.phase=27; b->live.fourRevivalSerial=5; Tick(owner,e,14.05);
+        b->live.phase=0; b->live.moves=0; b->live.multiplayer.clockStart=680;
+        b->live.multiplayer.clockFlags=5; b->live.multiplayer.remainingSeconds=0;
+        if (fault==2) b->live.fourRevivalSerial=4;
+        if (fault==3) b->live.input.rawActiveMask=1;
+        if (fault==4) ++b->live.multiplayer.localSeat;
+        if (fault==5) ++b->completed;
+        if (fault==6) b->fault=true;
+        Tick(owner,e,15); Tick(owner,e,15.1);
+        NSArray *history=owner.snapshot[@"revivalHistory"];
+        Check(!owner.active && b->starts==1 &&
+            [history.lastObject[@"event"] isEqual:@"revival-clock-exhausted"]==(!fault),
+            "recorded 11.34-second revival gets an exhausted-clock diagnosis only with its serial, local source and quiet input");
+        Check(![owner.snapshot[@"phase"] isEqual:@"complete"],
+            "zero clock stops the match intent without claiming a native results receipt or submitting another puzzle");
+    }
+}
 static void FourRevivalSessionTests() {
+    FourExpiredRevivalTests();
     FourBetweenBoardRevivalTests();
     for (unsigned fault=0;fault<16;++fault) {
         auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu(); b->roster=true;

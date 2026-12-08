@@ -24,7 +24,7 @@ static bool SameEvaluation(const PHOrbEvaluation &a, const PHOrbEvaluation &b) {
         a.recoveredColors == b.recoveredColors &&
         a.recoveryHeartFours == b.recoveryHeartFours && a.unmatchableRecovered == b.unmatchableRecovered &&
         a.resolvedFours == b.resolvedFours && a.fixedBoardSatisfied == b.fixedBoardSatisfied &&
-        SameArray(a.rowGroups, b.rowGroups) && SameArray(a.linkGroups, b.linkGroups) &&
+        SameArray(a.rowGroups, b.rowGroups) && SameArray(a.squareGroups, b.squareGroups) && SameArray(a.linkGroups, b.linkGroups) &&
         SameArray(a.largestGroups, b.largestGroups) && a.activityValue == b.activityValue &&
         SameArray(a.retainedAfterConversion, b.retainedAfterConversion) && a.preparationReady == b.preparationReady &&
         a.poisonErased == b.poisonErased && a.unmatchedBombs == b.unmatchedBombs && a.heartFours == b.heartFours && a.heartMatches == b.heartMatches &&

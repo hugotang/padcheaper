@@ -16,12 +16,13 @@ static void FirstSolutionTests() {
         PHOrbEvaluateRoute(board,route,options,value,damage,contacts) && value.goalsMet &&
         value.goalHits[0]==1 && Oracle(replay).first==value.combos,
         "first solution is independently replayable with an exact light L and normal cascade accounting");
-    for (bool heart:{false,true}) {
+    for (unsigned preference=0;preference<3;++preference) {
         auto preferred=options; preferred.steps=2; preferred.beam=8;
-        preferred.activity.preferFirstWaveCombos=!heart; preferred.activity.preferHeartFour=heart;
+        preferred.activity.preferFirstWaveCombos=preference==0;
+        preferred.activity.preferHeartFour=preference==1; preferred.activity.preferLongMatchAttack=preference==2;
         Check(PHOrbSolve(board,preferred,cancel,route)==PHOrbSolveStatus::Solved && route.exploredDepth==2 &&
             PHOrbEvaluateRoute(board,route,preferred,value,damage,contacts) && value.goalsMet && value.hazardsSafe,
-            "optional four-heart or first-wave Combo preference keeps searching past the first legal route within its budget");
+            "optional heart-four, Combo or long-match preference keeps searching past the first legal route within its budget");
     }
     // One legal swap is the only executable gesture. Additional Combo is a
     // real conjunctive goal, never discarded by the early-completion option.
