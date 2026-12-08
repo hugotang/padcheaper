@@ -276,9 +276,15 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
                 [self revivalEvent:@"native-clock-resumed" state:&s time:time];
             } else if (!PHFourSameMatch(_revivalRunning,s)) failure=@"revival-clock-changed-again";
             if (!failure && s.phase==2) {
-                // The only relaxed field is the native clock already proven
-                // above. All leader/member/source comparisons remain intact.
+                // Keep the submitted roster, but bind its comparison to the
+                // turn already observed after release and before defeat.
+                // RevivalContext freezes that turn throughout revival; the
+                // clock was independently verified above. No route survives.
                 PHOrbSnapshot rosterOrigin=_submitted;
+                if (_betweenBoards) {
+                    rosterOrigin.wave=_betweenBoardOrigin.wave;
+                    rosterOrigin.multiplayer.turnSerial=_betweenBoardOrigin.multiplayer.turnSerial;
+                }
                 rosterOrigin.multiplayer.clockStart=s.multiplayer.clockStart;
                 if (!s.fourWaitReady || !PHOrbCanPreview(&s) || s.moves || !PHFourWaitRoster(rosterOrigin,s) ||
                     ![_battle fourRosterMatches:&_draft battle:&s]) failure=@"revival-roster-or-board-mismatch";

@@ -5,6 +5,7 @@
 - 使用者明確要求「編譯測試」，本批升為 0.5.91，包含首次技能選擇、兩盤間原生復活、求路失敗後普通轉色補救與 schema9 診斷。[版本範圍](release-0.5.91.md)
 - 執行 Windows 九組資料／模型、可攜 solver 與 4P policy；macOS 完整 native／Session／真實交接／solver、ASan／UBSan、iPhoneOS arm64／簽章及 `ui_tests=full`。結果完成前不記為通過。
 - 首輪 [CI #270](https://github.com/hugotang/padcheaper/actions/runs/47981218014) 通過 4P native／policy 與 solver 後，因新增 Session fixture 漏引入 `PHOrbFourRecovery.h` 而編譯失敗；已補齊測試標頭，保留原斷言與產品守衛，等待修正來源的完整 CI。
+- [CI #271](https://github.com/hugotang/padcheaper/actions/runs/47982706420) 的真實交接測試抓到產品漏項：放手後原生回合序號前進，復活名單比較卻仍使用上一盤序號。已改用歸檔後、敗北前觀察並固定的回合來源，保留原名單及獨立扣時核對；新增復活期間回合再次改變必須停止的案例。完整 Session／建置／UI 仍待下一輪 CI。
 - 交付使用新目錄 `E:\ipa\PADCheaper-0.5.91-orbs`，0.5.90 保持不變，CI 維持手動；手機技能、復活及同步另待驗。下方保留來源階段歷史狀態。
 
 

@@ -132,12 +132,13 @@ static void FourRecoveryHandoffTests() {
     }
 }
 static void FourBetweenBoardHandoffTests() {
-    for (unsigned fault=0;fault<4;++fault) {
+    for (unsigned fault=0;fault<5;++fault) {
         auto e=[FourReleaseAdvanceEngine new]; SmartMultiplayerBoard(e,4); auto &b=e->live;
         b.fourRevivalKnown=true; b.fourRevivalSerial=4;
         auto puzzle=[[PHOrbSession alloc] initWithEngine:e]; [puzzle configureSettings:CommonTurnSettings()];
         auto menu=[FourHandoffMenuEngine new]; auto owner=[[PHFourSession alloc] initWithEngine:menu battle:puzzle];
         FourHandoffDraft(owner,puzzle,menu,e);
+        const auto submitted=b;
         menu->live.page=PHFourBattle; FourHandoffTick(owner,puzzle,e);
         for (unsigned i=0;i<2000 && owner.active && ![owner.snapshot[@"boards"] unsignedIntegerValue];++i)
             FourHandoffTick(owner,puzzle,e);
@@ -167,17 +168,26 @@ static void FourBetweenBoardHandoffTests() {
         now+=.16; // Two .02 ticks plus .16 = .20 elapsed; 44.9 - 30 - .2 = 14.7.
         b=ready; b.phase=0; b.fourRevivalSerial=5;
         b.multiplayer.clockStart+=100; b.multiplayer.clockFlags=5; b.multiplayer.remainingSeconds=14.7;
+        if (fault==4) ++b.multiplayer.turnSerial;
         FourHandoffTick(owner,puzzle,e);
         b.phase=2;
+        if (!fault) {
+            auto oldTurn=submitted; oldTurn.multiplayer.clockStart=b.multiplayer.clockStart;
+            Check(!PHFourWaitRoster(oldTurn,b),
+                "the previous submitted turn cannot describe the observed between-board roster");
+        }
         if (fault==3) ++b.automation.members[1].nativeCatalogIDs[0];
         FourHandoffTick(owner,puzzle,e); FourHandoffTick(owner,puzzle,e);
         if (fault) Check(!owner.active && e->stages==stages && e->releases==1,
-            "manual Stop or a changed revived roster cannot reactivate the archived real driver");
+            "manual Stop, a changed revived roster or an unobserved turn cannot reactivate the archived real driver");
         else {
             for (unsigned i=0;i<2000 && owner.active && [owner.snapshot[@"boards"] unsignedIntegerValue]<2;++i)
                 FourHandoffTick(owner,puzzle,e);
-            Check(owner.active && e->releases==2 && [owner.snapshot[@"boards"] unsignedIntegerValue]==2 &&
-                [owner.snapshot[@"boardHistory"] count]==1 && ![owner.snapshot[@"betweenBoards"] boolValue],
+            const bool resumed=owner.active && e->releases==2 && [owner.snapshot[@"boards"] unsignedIntegerValue]==2 &&
+                [owner.snapshot[@"boardHistory"] count]==1 && ![owner.snapshot[@"betweenBoards"] boolValue];
+            if (!resumed) std::fprintf(stderr,"Between-board revival releases=%lu owner=%s puzzle=%s\n",
+                (unsigned long)e->releases,owner.snapshot.description.UTF8String,puzzle.snapshot.description.UTF8String);
+            Check(resumed,
                 "verified between-board revival submits and releases one fresh route with no duplicate archive");
             b.phase=28; FourHandoffTick(owner,puzzle,e);
             Check(!owner.active && [owner.snapshot[@"phase"] isEqual:@"complete"],

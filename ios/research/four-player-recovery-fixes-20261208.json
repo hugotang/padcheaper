@@ -145,7 +145,7 @@
   "changes": {
     "selection": "Accept only 0 or -1 without rewriting the field. Recheck exact body skill, cooldown, member, board and source zero after native can-use. One native attempt per capability.",
     "diagnostics": "Schema9 retains nativeAttempt reasonCode, selection/state/charge/CD, native can-use called/result, selected source and native start called in skillRecovery and boardHistory.",
-    "betweenBoards": "Preserve the last confirmed release's completion count and observed new-board identity while members settle. Admit defeat only with the complete idle driver, unchanged count, quiet input, no pending skill, same match and original wait deadline. Keep native serial, 30-second clock penalty and roster/new-board verification.",
+    "betweenBoards": "Preserve the last confirmed release's completion count and observed new-board identity while members settle. Admit defeat only with the complete idle driver, unchanged count, quiet input, no pending skill, same match and original wait deadline. Keep native serial, 30-second clock penalty and roster/new-board verification. CI271 exposed the retained roster still using the previous submitted turn: bind its comparison to the observed between-board wave/turn, which revival context must preserve, while keeping the original member/leader sources. A further turn change during revival is rejected.",
     "ordinaryConversion": "After a failed unchanged leader Combo board, permit one decoded conversion when guaranteed inventory capacity strictly increases, leader tier is preserved and required actual Combo is not increased. Confirm the native source/use receipt, reread the actual board and replan. Otherwise retain the bounded fallback."
   },
   "regressionsWritten": [
