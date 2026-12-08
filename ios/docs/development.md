@@ -1,13 +1,14 @@
 # 分批開發與待驗證清單
 
-## 2026-12-07　0.5.90 已授權編譯測試
+## 2026-12-08　0.5.90 編譯測試完成並交付
 
-- 使用者明確要求「編譯測試」，本批升為 0.5.90，包含 Combo 複合技補救、未出手求路失敗交接、同場原生復活接續與 schema8 診斷。[版本範圍](release-0.5.90.md)
-- 執行 Windows 九組資料／模型、可攜 solver 與 4P policy；macOS 完整 native／Session／solver、ASan／UBSan、iPhoneOS arm64／簽章及 `ui_tests=full`。結果完成前不記為通過。
-- 新交付使用 `E:\ipa\PADCheaper-0.5.90-orbs`，既有 0.5.89 保持不變；CI 維持手動。技能回報、復活接續與停止後不恢復仍須真機驗收。
-- CI #268 在復活銜接案例出現四個斷言失敗：測試以 0.04 秒的經過時間模擬扣除 30.34 秒，正確觸發原生時計檢查。已將 fixture 時間對齊 0.34 秒，加入不一致時間的拒絕斷言及失敗狀態輸出；產品守衛保持原樣，待完整 CI 重驗。原失敗 log 與產物雜湊已保留，未交付失敗版本。
-- 下方來源階段保留歷史狀態；本節與後續收據記錄本次授權及結果。
-
+- 本批 Combo 複合技補救、未出手求路失敗交接、同場原生復活接續與 schema8 診斷，由 [CI #269](https://github.com/hugotang/padcheaper/actions/runs/47814928184) 第 1 次以 `e9629f30a5e128d32fb284ce87883c7812d201aa` 通過完整非 UI／4P native／Session／solver、ASan／UBSan、iPhoneOS arm64 編譯與嚴格簽章。[版本範圍](release-0.5.90.md)
+- 已執行原記錄七組／8 Combo、加算覆蓋／減算、精確複合技回報、未蓄滿／原生拒絕後備案、嚴格條件與停止／來源／期限撤銷；復活計數、原生扣 30 秒、重新核對名單及 15 盤結算案例通過。包括真實 `PHFourSession`＋`PHOrbSession` 的技能與復活交接。
+- Windows 九組資料／模型、可攜 solver 與抽取當前來源的選員／補救 policy 通過；Windows／macOS Coral B4／B5 各 24 路線／144 相位，武裝回復與 Magnard B5 獨立回放通過。Windows API smoke 未使用 sanitizer，ASan／UBSan 由 macOS 執行。
+- `ui_tests=full` 的瀏覽器、scene／legacy 首次啟動／重開四輪通過；兩種視窗的 4P 畫面已檢視。巴マミ × なぎさ六份模板逐檔核對保持原樣。
+- 先前失敗紀錄保留於收據與交付驗證目錄：CI #268：復活銜接 fixture 以 0.04 秒模擬扣除 30.34 秒，觸發時計守衛；將經過時間對齊 0.34 秒，補入原錯誤時間的拒絕斷言與失敗狀態輸出，產品守衛保持原樣；最終來源由成功 CI 完整重驗。
+- 新交付 `E:\ipa\PADCheaper-0.5.90-orbs` 與 ZIP 已核對 source／attempt／GitHub digest、Mach-O arm64／iPhoneOS 15.0、版本、簽章、630 份檔案雜湊、631 個 ZIP 項目及 1325 個本機文件連結。0.5.89 交付保持不變，CI 維持手動。[驗證收據](../research/verification-0.5.90.json)
+- `deviceVerified=false`：0.5.89 的 15 盤成功場只證明既有正常流程。本版手機複合技原生回報、復活後新路徑、停止後不恢復及同步仍待驗。包內文件保留建置時快照，START-HERE／verification.json 記錄最終結果；下方來源階段保留歷史狀態。
 
 ## 2026-12-07　0.5.89 回報：Combo 技能補救與原生復活接續（未編譯測試）
 

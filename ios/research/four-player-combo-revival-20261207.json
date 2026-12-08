@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "date": "2026-12-07",
-  "status": "build-test-authorized-in-progress",
+  "status": "built-tested-delivered-device-pending",
   "baseVersion": "0.5.89-orbs",
   "target": {
     "game": "JP PAD",
@@ -223,21 +223,25 @@
     "orb_four_handoff_tests.inc"
   ],
   "validation": {
-    "suitesExecuted": false,
-    "solverExecuted": false,
-    "iosCompiled": false,
-    "ciDispatched": false,
+    "suitesExecuted": true,
+    "solverExecuted": true,
+    "iosCompiled": true,
+    "ciDispatched": true,
     "versionBumped": true,
-    "packaged": false,
+    "packaged": true,
     "newSourceDeviceVerified": false,
     "sourceStaticReceipt": "build/four-combo-revival-20261207/source-static.json",
     "buildVersion": "0.5.90-orbs",
-    "uiScope": "full"
+    "uiScope": "full",
+    "objcSDKChecked": true,
+    "uiExecuted": true,
+    "buildCommit": "e9629f30a5e128d32fb284ce87883c7812d201aa",
+    "runId": "47814928184",
+    "runNumber": 269,
+    "attempt": 1,
+    "receipt": "verification-0.5.90.json"
   },
   "pending": [
-    "Full native/session/solver/sanitizer suites after explicit build request",
-    "iPhoneOS SDK compilation and UI checks",
-    "Device confirmation of conversion plus Combo dispatch, actual receipt, continued post-revival puzzles and no resume after Stop",
-    "Retain normal fifteen-board end-at-results behavior"
+    "Device: selected-member compound dispatch and exact native receipt, resumed fresh-board puzzle after native revival, no resume after manual Stop, normal match completion and synchronization."
   ]
 }

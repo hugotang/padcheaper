@@ -1,9 +1,9 @@
 # PADCheaper iOS 版本紀錄
 
-## 0.5.90-orbs（已授權編譯測試）
+## 0.5.90-orbs（2026-12-08 交付）
 
-- 支援 4P Combo 門檻及轉色＋加 Combo 複合技、求路失敗後的一次技能補救；核對原生復活後同場重新讀盤，新增 schema8 技能與復活診斷。[版本說明](docs/release-0.5.90.md)
-- 完整測試與 UI 驗證進行中；手機複合技、復活接續與同步待驗。
+- 支援 4P Combo 門檻及轉色＋加 Combo 複合技、求路失敗後的一次補救；核對原生復活後同場重新讀盤，新增 schema8 技能與復活診斷。
+- [CI #269](https://github.com/hugotang/padcheaper/actions/runs/47814928184) 第 1 次以 `e9629f30a5e128d32fb284ce87883c7812d201aa` 通過完整非 UI／4P native／Session／solver、ASan／UBSan、iPhoneOS／簽章、瀏覽器及四輪 UI；Windows 可攜、九組模型及選員／補救 policy 通過。手機技能及復活效果待驗。[版本說明](docs/release-0.5.90.md) · [驗證收據](research/verification-0.5.90.json)
 
 ## 0.5.89-orbs（2026-12-07 交付）
 
