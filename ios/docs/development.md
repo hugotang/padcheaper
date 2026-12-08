@@ -1,11 +1,15 @@
 # 分批開發與待驗證清單
 
-## 2026-12-08　0.5.93 已授權編譯測試
+## 2026-12-08　0.5.93 編譯測試完成並交付
 
-- 使用者明確要求「編譯測試」，本批升為 0.5.93，包含長連珠橫排／3×3／12 連偏好、一般形狀診斷與復活耗時停止原因。[版本範圍](release-0.5.93.md)
-- 執行 Windows 資料／模型、可攜 solver 與 4P policy，macOS 完整 native／Session／真實交接／solver、ASan／UBSan、iPhoneOS arm64／簽章與 `ui_tests=full`；結果完成前不記為通過。
-- Windows 九組資料／模型、可攜 solver、形狀政策、4P policy、武裝／Magnard 與 Coral B4／B5 獨立回放通過。兩個原始長連珠盤以 396ms／48 步、beam512 各開關三次；generation147 開啟偏好皆找到合法水方形＋5 Combo，關閉皆為 8＋3、6 Combo；generation142 在同預算內仍為五 Combo 不規則群。輸出估值不是原生傷害或得分，手機形狀仍待驗。
-- 使用新交付目錄 `E:\ipa\PADCheaper-0.5.93-orbs`，0.5.92 保持不變，CI 維持手動；手機形狀與停止行為另待驗。下方保留來源階段歷史狀態。
+- 本批長連珠橫排／3×3／12 連偏好、一般形狀診斷與復活耗時停止原因，由 [CI #276](https://github.com/hugotang/padcheaper/actions/runs/48027238625) 第 1 次以 `a27f6b2d9c7b91ba24b807f94541d5df4f19c9f5` 通過完整 native／policy／Session／真實交接／solver、ASan／UBSan、iPhoneOS arm64 編譯與嚴格簽章。[版本範圍](release-0.5.93.md)
+- 已執行原盤庫存下的方形與額外 Combo 排序、八珠不足九珠、必要目標／危險／四心優先序、缺少有效來源、長連珠候選保留、搜尋不提前結束、一般與跨相位形狀、Session／手動單次隔離與復活扣時歸零正負案例。既有同場復活、換盤及停止交接完整重驗。
+- Windows 九組資料／模型、可攜 solver 與選員／補救 policy 通過；Windows／macOS Coral B4／B5 各 24 路線／144 相位、武裝回復及 Magnard B5 獨立回放通過。Windows API smoke 未用 sanitizer，ASan／UBSan 由 macOS 執行。
+- 兩個原始長連珠盤以記錄的 396ms／48 步、beam512 各開關三次：generation147 開啟偏好皆找到合法水方形＋5 Combo，關閉皆為 8＋3、6 Combo；generation142 同預算仍為五 Combo 不規則群。12 條比較路徑獨立重建首消與幾何；另以原設定回放全部九個保留盤面，必要條件均通過，四個四心偏好案例皆有首消四心，一般隊長沒有啟用長連珠偏好；輸出估值不是最終傷害或原生得分，不宣稱必定找到形狀或手機時間相同。
+- `ui_tests=full`：瀏覽器及 scene／legacy 首次啟動／重開四輪通過，兩種視窗的 4P 畫面已檢視；巴マミ × なぎさ六份模板逐檔保持原樣。
+- CI #275 因新增手動單次案例誤沿用 CommonTurnSettings 的火四消／水直列必要目標而失敗，未交付。已修正測試設定，並新增保留不相容必要目標時必須停止的負例；產品程式未變，完整 Session 已由 CI #276 重驗通過。原失敗紀錄保留於收據與交付驗證目錄。
+- 新交付 `E:\ipa\PADCheaper-0.5.93-orbs` 與 ZIP 已核對 source／attempt／GitHub digest、Mach-O arm64／iPhoneOS 15.0、版本與簽章、646 份檔案雜湊、647 個 ZIP 項目及 1368 個本機文件連結。0.5.92 保持不變，CI 維持手動。[驗證收據](../research/verification-0.5.93.json)
+- `deviceVerified=false`：手機實際形狀、必要 Combo、低 HP 四心取捨與復活耗時停止另待驗。包內保留建置時文件快照，START-HERE／verification.json 記錄最終結果；下方保留來源階段歷史狀態。
 
 ## 2026-12-08　0.5.92 三場回報：長連珠形狀與復活耗時診斷（來源完成，未編譯測試）
 

@@ -1,9 +1,9 @@
 # PADCheaper iOS 版本紀錄
 
-## 0.5.93-orbs（已授權編譯測試）
+## 0.5.93-orbs（2026-12-08 交付）
 
-- 4P 八顆以上條件依有效覺醒優先搜尋橫排／3×3／12 連，保留必要 Combo 與低血量四心，再比較隊員輸出；補上一般形狀診斷及原生復活扣時歸零的停止原因。schema11。[版本說明](docs/release-0.5.93.md)
-- 完整非 UI／UI 驗證進行中，手機形狀與復活停止行為待驗。
+- 4P 八顆以上條件依有效覺醒優先搜尋橫排／3×3／12 連，保留必要 Combo 與低血量四心，再比較隊員輸出；補上一般形狀診斷及原生復活扣時歸零的停止原因。schema11。
+- [CI #276](https://github.com/hugotang/padcheaper/actions/runs/48027238625) 第 1 次以 `a27f6b2d9c7b91ba24b807f94541d5df4f19c9f5` 通過完整 native／Session／真實交接／solver、ASan／UBSan、iPhoneOS／簽章、瀏覽器及四輪 UI；Windows 九組資料模型、可攜 solver、4P policy 與原始長連珠盤回放完成。手機形狀與復活耗時停止待驗。[版本說明](docs/release-0.5.93.md) · [驗證收據](research/verification-0.5.93.json)
 
 ## 0.5.92-orbs（2026-12-08 交付）
 

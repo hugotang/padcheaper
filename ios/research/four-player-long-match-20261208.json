@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "date": "2026-12-08",
-  "status": "build-test-authorized-in-progress",
+  "status": "built-tested-delivered-device-pending",
   "baseVersion": "0.5.92-orbs",
   "baseCommit": "99f1be5ba91a10dadbf0a5b23bfe6ae2e7de4540",
   "authorization": "On 2026-12-08 the user requested 編譯測試 for long-match shape priority, ordinary shape diagnostics and verified revival-clock exhaustion: 0.5.93-orbs, full local/macOS suites, manual CI with ui_tests=full and a new immutable delivery.",
@@ -867,28 +867,28 @@
   ],
   "fixture": "ios/tests/fixtures/four-player-shapes-20261208.json",
   "limitations": [
-    "No new solver or test suite executed; constructed same-inventory square is a score-contract fixture, not a route from the recorded initial board.",
+    "The constructed same-inventory square remains a scoring fixture. Separately, actual solver execution replayed all nine recorded starts and 12 long-match comparison routes; no native input or damage proof.",
     "Member baseline omits native final damage and event score; optional shapes cannot relax required Combo/colors or low-HP first-wave hearts.",
     "Unknown type90 compound effects remain unsupported; no generic buff or revival actions added.",
     "Existing E:/ipa/0.5.92 delivery remains unchanged."
   ],
   "validation": {
     "sourceReviewed": true,
-    "syntaxChecksOnly": true,
+    "syntaxChecksOnly": false,
     "staticRecord": "build/four-long-match-20261208/source-static.json",
     "recordedLogPathsInspected": 9,
     "testsWritten": true,
-    "testsExecuted": false,
-    "solverExecuted": false,
-    "iosCompiled": false,
-    "ciDispatched": false,
+    "testsExecuted": true,
+    "solverExecuted": true,
+    "iosCompiled": true,
+    "ciDispatched": true,
     "deviceVerified": false,
-    "packaged": false,
+    "packaged": true,
     "versionBumped": true,
     "buildVersion": "0.5.93-orbs",
     "uiScope": "full",
     "windowsExecuted": true,
-    "localSuites": "Nine metadata/data/JS groups, portable solver, shape guidance, solve API smoke, recorded draft/healing policy, independent assist/Magnard and Coral B4/B5 passed. Windows smoke is not sanitizer instrumentation. Apple compilation, native/Session, sanitizer and UI remain pending.",
+    "localSuites": "Windows nine metadata/data/JS groups, portable solver, shape guidance, solve API smoke, recorded draft/healing policy and independent assist/Magnard/Coral B4/B5 passed. macOS native/Session/solver, ASan/UBSan, iPhoneOS/signature and full UI passed.",
     "recordedLongMatch": {
       "passed": true,
       "budgetMS": 396,
@@ -970,18 +970,31 @@
       ],
       "deviceVerified": false,
       "limitation": "Generation142 retained a legal five-Combo irregular group in all three on/off trials; no row or square found within396ms. Generation147 preference-on found a replayable five-Combo water square in all3trials, while off retained six-Combo8+3. Member baseline is not final damage or native4Pscore."
-    }
+    },
+    "objcSDKChecked": true,
+    "uiExecuted": true,
+    "buildCommit": "a27f6b2d9c7b91ba24b807f94541d5df4f19c9f5",
+    "runId": "48027238625",
+    "runNumber": 276,
+    "attempt": 1,
+    "receipt": "verification-0.5.93.json",
+    "recordedAllBoards": {
+      "passed": true,
+      "routes": 9,
+      "sourceCommit": "b2a9e07c6743871fd3293bc5d126a75e34ab08ba",
+      "scope": "Nine recorded initial boards/current rosters, recorded per-board search budget and step limit, Thorough beam512/backtrack2 and captured four-heart priority; independent first-wave goal/geometry replay. No native input or damage."
+    },
+    "pending": [
+      "Device: actual row/square/link choice, required Combo and low-HP heart-four tradeoffs; exhausted revival terminal diagnosis and normal positive-clock continuation."
+    ]
   },
   "pending": [
-    "Run native/policy/real Session/handoff and solver suites after explicit build/test request.",
-    "Replay original nine logs under the original board budgets and independently inspect released groups and all leader requirements.",
-    "Run sanitizers, iPhoneOS compile/signature and full browser/simulator UI.",
-    "Verify long-shape routes, low-HP heart priority and zero-time revival termination on device."
+    "Device: actual row/square/link choice, required Combo, low-HP heart-four tradeoffs and revival exhaustion."
   ],
   "sourceHashes": {
     "ios/build.sh": "88d5f5438f34de4487b2ae918cb258334c827705410e3415164251b901275be9",
-    "ios/docs/development.md": "d84ca73bd2bd678e9747fdca99c58f114a6131af1669384bd514f84c8b75c75c",
-    "ios/docs/four-player-auto.md": "fb028bfd44f3ae57a7a90279d3b74146d3b8a24025f7e0360ab333542dc59ada",
+    "ios/docs/development.md": "39c9c83551617e9ce106b40a0693abbaf9966cf8fcc636b3cf8c062bc40a9ee9",
+    "ios/docs/four-player-auto.md": "bdbc1121c48317a32a8c07d413a4adfe613d2abd5f011942aa647f54f1db54e0",
     "ios/src/PHFourPolicy.h": "81a285894a33eac15e716f9875be07ff0a104ed3e094a775cff406518bc0dd88",
     "ios/src/PHFourSession.mm": "3bbc4d8b01b33503389a80ecaf36d75ad5240f9aa3c5c6f4a434ba385a7528f6",
     "ios/src/PHOrbAttackAlternatives.inc": "d9e751480dd7e3b53ffa43fac2cf9ee0f1122487eb19122b9ddeba98d5e85fc8",
@@ -998,7 +1011,7 @@
     "ios/tests/orb_first_solution_tests.inc": "8a7d4b67948430330a3fef96f4e9c683d7da70d059db9502a28ad8db819fc851",
     "ios/tests/orb_four_long_match_fixture.h": "ddd7d40823949709fdc0da2bbb720647f759b6ddf0e747517a77e289623ae721",
     "ios/tests/orb_four_long_match_tests.inc": "55e9cdaf1e0690cff9b41733a3b47d6b781750a6b55479ba553ff7b3079cdbaf",
-    "ios/tests/orb_four_recovery_session_tests.inc": "52f2c54245b77811d136ef58103912300af0bdc26c63c901d18832fe36b28590",
+    "ios/tests/orb_four_recovery_session_tests.inc": "f9621ae7842148feb5670081eb6afb9e6aca2ddc7ec461291c1637480f810a49",
     "ios/tests/orb_shape_guidance_tests.cpp": "38d36688b7492b8d9c5da0d5bf59a948c40dc37232e9f7947bb42c5b516efb8b"
   }
 }
