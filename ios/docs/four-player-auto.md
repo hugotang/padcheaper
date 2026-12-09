@@ -1,6 +1,6 @@
 # 4P オートマッチ：配對打一場
 
-**妖精王缺八連時的轉色補救。** 本場 4P Auto 開啟技能補救後，會檢查已選隊員的本體技能。火心洗版加 3 Combo 的 `43558` 能補足任一色八連的珠數。每盤最多嘗試一次，收到相符回報後讀取實際盤面再轉珠。schema 12 的 `nativeSkillAttempts` 和 `confirmedSkills` 可核對整場的嘗試與確認次數。[0.5.95 版本說明](release-0.5.95.md)
+**妖精王缺八連時的轉色補救。** 本場 4P Auto 開啟技能補救後，會檢查已選隊員的本體技能。火心洗版加 3 Combo 的 `43558` 能補足任一色八連的珠數。每盤最多嘗試一次，收到相符回報後讀取實際盤面再轉珠。schema 12 的 `nativeSkillAttempts` 和 `confirmedSkills` 可核對整場的嘗試與確認次數。0.5.95 已交付，兩張缺色盤通過 Session 開技及讀盤案例，手機施放仍待驗。[CI #285](https://github.com/hugotang/padcheaper/actions/runs/48357483758) · [0.5.95 版本說明](release-0.5.95.md)
 
 **2026-12-09 普通心珠回復偏好（0.5.94 已交付）。** 本場 4P Auto 在已知 HP 不高於 50%、一般 6×5 盤至少四心且沒有已確認有效四心回復覺醒時，保留必要條件後，優先首消心群與 Combo 的相對回復量。這會補上ダイン實錄中五至六心未啟用回血偏好的空缺；「恰好五連＋三攻擊色」仍須滿足。沿用原搜尋時限，無法改善仍可出手合格路線。此排序不估算實際 HP，也不代表已證明能避免敗北；Windows／macOS 三張原盤求解與獨立回放，以及完整 native／Session／solver／sanitizer／iPhoneOS／簽章和四輪 UI 已通過；手機選路及 HP 結果仍待驗。[CI #282](https://github.com/hugotang/padcheaper/actions/runs/48252723491) · [交付收據](../research/verification-0.5.94.json)[本批來源與待驗](../research/four-player-dain-hearts-20261209.json) · [開發清單](development.md)
 

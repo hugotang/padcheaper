@@ -1,10 +1,15 @@
 # 分批開發與待驗證清單
 
-## 2026-12-10　0.5.95 編譯測試進行中
+## 2026-12-10　0.5.95 編譯測試完成並交付
 
-- 本次包括下列兩批來源。Windows 選員／補救 policy 與九組資料、模型及回放套件已通過。首輪可攜 solver 在 run 1 第 13 盤找到水八連、兩組三心和 4 Combo，未達首消四心的驗收條件。原始失敗紀錄保留於 `build/verify-0.5.95/initial-failure`。[版本範圍](release-0.5.95.md)
-- 先延伸已保留的路徑；若仍有兩組以上首消心且欠四心，第二次引導改從所有合法起點一起搜尋隊長條件與四心。選路仍按原目標、危險珠及首消結果評定。第 13 盤在 Windows 獨立求解三次，均用 47 步得到水八連、首消四心及 4 Combo。完整 Windows、macOS 與手機驗證另記。
-- [CI #283](https://github.com/hugotang/padcheaper/actions/runs/48352199585) 的妖精王原盤與 sanitizer 通過，原生測試編譯時因 `<numeric>` 落在匿名命名空間內失敗，已將補技標頭移到檔案頂層。[CI #284](https://github.com/hugotang/padcheaper/actions/runs/48356082088) 的ダイン第 10 盤僅 4 Combo，低於實錄的 5 Combo。恰好珠數隊長已有安全合格路線、首消 Combo 優先且沒有補心引導時，現在從原預算的三分之一開始保留時間，以較窄的 beam 延伸 Combo 搜尋。步數、總時限、必要目標與低 HP 回復排序沿用原設定。
+- Windows 可攜 solver、九組資料／模型與 4P policy 通過。macOS 完整 native／Session／solver、ASan／UBSan、iPhoneOS arm64 嚴格簽章、瀏覽器與四輪模擬器 UI 通過。來源 `cd45f8373cf1f300456c3d846d6e40dfee57c1a1`，第 1 次執行通過。[CI #285](https://github.com/hugotang/padcheaper/actions/runs/48357483758) · [版本說明](release-0.5.95.md)
+- 妖精王第 6、7 盤都使用實錄珠數與隊員。Session 各選擇第 3 格 `43558` 一次，精確回報後讀到生效的 +3 Combo 並讀回實際提供給測試的新盤。另驗選員回血、來源／充能拒絕、心八連佔用四心珠量、跨盤技能次數與復活扣時剩 0.37 秒停止。
+- 首次本機回歸找到水八連與兩組三心。修正後，若仍有兩組以上首消心卻欠四心，第二次引導可從所有合法起點一起搜尋隊長條件與四心。第 13 盤直接用原盤、396 ms／48 步／beam 512 求解。Windows 與 macOS 都用 47 步、396 ms 找到水八連、首消四心及 4 Combo。兩條路徑都用附件中的盤面逐步重建首消。
+- 共用 solver 的八連庫存上限、形狀共用、六色單撈上限、獨立與共享轉轉相位，以及第二波心珠無法滿足首消回血的停止案例均已執行。另以三種尺寸的 12,318 組首消配置核對 Combo 上限，全部容許盤上可見的消除結果。兩個平台各自完成 Coral B4／B5 回放，各層 24 條路徑、144 個相位。
+- CI #283 未交付。原生測試編譯時在匿名命名空間內載入 PHOrbFourRecovery.h，間接將 libc++ <numeric> 宣告置於錯誤的 std 命名空間。已將該標頭移到 PHOrbNative.mm 頂層。
+- CI #284 未交付。ダイン第 10 盤在 396 ms 內只得 4 Combo，低於原紀錄 5 Combo。已將恰好珠數隊長的首消 Combo 搜尋提前，並縮窄這個可選搜尋方向的 beam。
+- 交付目錄及 ZIP 已逐檔核對。共 655 份檔案雜湊、656 個 ZIP 項目與 1392 個包內文件連結。Windows API smoke 使用普通 O2，sanitizer 由 macOS 執行。[交付收據](../research/verification-0.5.95.json)
+- `deviceVerified=false`。手機實際開技、洗版後新盤與放珠、HP 回復及多人同步仍待真機紀錄。下列日期保留兩批來源階段的紀錄。
 
 ## 2026-12-10　共用 solver 的 Combo 上限、首消回血與轉轉相位（來源完成，待編譯測試）
 

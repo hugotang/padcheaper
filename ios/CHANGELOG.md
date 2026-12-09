@@ -1,8 +1,9 @@
 # PADCheaper iOS 版本紀錄
 
-## 0.5.95-orbs（編譯測試中）
+## 0.5.95-orbs（2026-12-10 交付）
 
 - 修正妖精王缺八連的補技判定、回血成員選擇、首消四心求路與復活時計診斷。普通與轉轉求路共用保留必要形狀後的 Combo 上限，單人耐久要求首消回血。[版本說明](docs/release-0.5.95.md)
+- Windows 可攜 solver、九組資料／模型與 4P policy 通過。macOS 完整 native／Session／solver、ASan／UBSan、iPhoneOS arm64 嚴格簽章、瀏覽器與四輪模擬器 UI 通過。[CI #285](https://github.com/hugotang/padcheaper/actions/runs/48357483758) · [驗證收據](research/verification-0.5.95.json)
 
 ## 0.5.94-orbs（2026-12-09 交付）
 

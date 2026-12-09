@@ -1,5 +1,9 @@
 # PADCheaper 0.5.95-orbs
 
+2026-12-10 編譯測試通過並交付。二進位來源 `cd45f8373cf1f300456c3d846d6e40dfee57c1a1`。[CI #285](https://github.com/hugotang/padcheaper/actions/runs/48357483758) · [驗證收據](../research/verification-0.5.95.json)
+
+Windows 可攜 solver、九組資料／模型與 4P policy 通過。macOS 完整 native／Session／solver、ASan／UBSan、iPhoneOS arm64 嚴格簽章、瀏覽器與四輪模擬器 UI 通過。Windows 與 macOS 都用 47 步、396 ms 找到水八連、首消四心及 4 Combo。
+
 ## 妖精王的 4P 補技與低血量轉珠
 
 - 0.5.93 實錄第 6、7 盤各色最多 7 顆。已蓄滿的 `43558` 能把 30 格洗成火心兩色並加 3 Combo。現在會認出這項技能能提供八連所需的珠數。補技限本場已選隊員與每盤一次；收到對應技能回報後重新讀盤、讀取生效的 Combo 並求路。

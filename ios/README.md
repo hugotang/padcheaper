@@ -1,6 +1,8 @@
 # 編譯及載入 PADCheaper
 
-目前交付 **0.5.94-orbs**：4P 低血量三心與普通心群回復、ダイン恰好五連／三攻擊色與 Combo 引導。Windows 及完整 macOS native／Session／solver／sanitizer／iPhoneOS／簽章、瀏覽器與四輪 UI 通過；手機選路及 HP 效果待驗。[CI #282](https://github.com/hugotang/padcheaper/actions/runs/48252723491) · [版本說明](docs/release-0.5.94.md) · [驗證收據](research/verification-0.5.94.json)
+目前交付 **0.5.95-orbs**。修正妖精王缺八連的補技判定、首消四心求路和共用 solver 的珠量／相位判定。完整編譯測試通過，手機開技與回復效果待驗。[CI #285](https://github.com/hugotang/padcheaper/actions/runs/48357483758) · [版本說明](docs/release-0.5.95.md) · [驗證收據](research/verification-0.5.95.json)
+
+前次交付 **0.5.94-orbs**：4P 低血量三心與普通心群回復、ダイン恰好五連／三攻擊色與 Combo 引導。Windows 及完整 macOS native／Session／solver／sanitizer／iPhoneOS／簽章、瀏覽器與四輪 UI 通過；手機選路及 HP 效果待驗。[CI #282](https://github.com/hugotang/padcheaper/actions/runs/48252723491) · [版本說明](docs/release-0.5.94.md) · [驗證收據](research/verification-0.5.94.json)
 
 前次交付 **0.5.93-orbs**：4P 長連珠橫排／方形偏好、形狀診斷與復活耗時停止。Windows 與完整 macOS native／Session／solver／sanitizer／iPhoneOS／簽章、瀏覽器及四輪 UI 通過；手機形狀與停止行為待驗。[CI #276](https://github.com/hugotang/padcheaper/actions/runs/48027238625) · [版本說明](docs/release-0.5.93.md) · [驗證收據](research/verification-0.5.93.json)
 
