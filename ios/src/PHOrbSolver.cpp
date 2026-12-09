@@ -2038,7 +2038,10 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         // Strict six-four attacks first use cached colour-template beams;
         // the general beam and segment repair share the remaining deadline.
         const auto twoThirds = start + (deadline - start) * 2 / 3;
-        const auto heartGuideStart = start + (deadline - start) / 2;
+        // Ordinary recovery has a combined Combo/heart direction to explore
+        // after retaining a legal release. Reserve its time earlier on slow
+        // hosts; three-/four-heart policies retain their established split.
+        const auto heartGuideStart = start + (deadline - start) / (context.activity.preferHeartRecovery ? 4 : 2);
         const auto primaryDeadline = (context.cascadeShapes && options.recoveryPasses) || sixFourRepair || (recover && !context.colorRecovery &&
             context.fixedBoard.mode != PHOrbFixedBoardMode::FourAttack) ? twoThirds : deadline;
         const auto colorFocus = [&](const Context &scoring) {
@@ -2407,7 +2410,8 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             // A new start can still work when the retained drag is at its cap.
             Context guided=context; guided.guideHeartMatch=true;
             const auto now=Clock::now();
-            const auto until=attackAlternatives && !missingHeartGroup() ? now+(deadline-now)/2 : deadline;
+            const auto until=attackAlternatives && !missingHeartGroup() ?
+                now+(deadline-now)/(context.activity.preferHeartRecovery ? 4 : 2) : deadline;
             const Node &seed=heartSeed && best.length-1u>options.steps*3/4 ? *heartSeed : best;
             if (seed.length<=options.steps) {
                 const unsigned depth=seed.length-1;
@@ -2472,7 +2476,11 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                 if (now>=deadline || timedOut || cancel.load(std::memory_order_relaxed)) break;
                 const auto &target=attackTargets[i];
                 const unsigned shares=unsigned(attackTargets.size()-i);
-                const auto until=target.comboRefinement && shares>1 ? now+(deadline-now)*3/4 : now+(deadline-now)/shares;
+                // Ordinary healing precedes output in release ordering. Let
+                // its combined direction use the remaining share; if it
+                // finishes early, later output directions still use the rest.
+                const auto until=target.comboRefinement && context.activity.preferHeartRecovery ? deadline :
+                    target.comboRefinement && shares>1 ? now+(deadline-now)*3/4 : now+(deadline-now)/shares;
                 const auto guided=MakeContext(board,target.goals,true,options.allowPoisonWithHeartFour,
                     options.diagonal,options.activity,-1,0,options.fixedBoard,options.healing,options.attack);
                 // Context setup and the retained-route check consume this

@@ -398,7 +398,7 @@
     "windows": {
       "passed": true,
       "fixtureSHA256": "afe8caf68002447b258dc735235dd6ba1edc989ee147e59a63bb3bdc6edf98c2",
-      "logSHA256": "54495623ea234c36a2264ebffce739b6725a9395a798b3165f6ce52991d4e78e",
+      "logSHA256": "b42426bbea1f0a5ce559e8f4793ccf74a4e5a87a4dd1b52c0867b400d092ee32",
       "routes": [
         {
           "board": 10,
@@ -738,7 +738,7 @@
           "independentReplayPassed": true
         }
       ],
-      "solverObjectSHA256": "f756b849005d67264b719776cd9ebd83c410d4b4557fd642f36a1f0f5fec1e14",
+      "solverObjectSHA256": "d21ace42b1fcfd0361e5f169740b81aa81d3d3a9871702fb375e31ac05822470",
       "deviceVerified": false
     }
   },
@@ -753,7 +753,8 @@
     "sameSearchDeadline": true,
     "legalFallbackRetained": true,
     "optionalRefinement": "One of at most four optional directions may target inventory Combo upper bound with heart groups; at most two total frontier revisits; original release goals and deadline retained.",
-    "optionalReleaseScoring": "A strictly lower ordinary recovery factor cannot beat a retained complete, safe, poison-free, zero-thorn-damage route. Keep the guided node but skip redundant canonical release scoring; ties and possible safety improvements still receive full original-goal evaluation."
+    "optionalReleaseScoring": "A strictly lower ordinary recovery factor cannot beat a retained complete, safe, poison-free, zero-thorn-damage route. Keep the guided node but skip redundant canonical release scoring; ties and possible safety improvements still receive full original-goal evaluation.",
+    "optionalTimeAllocation": "After a legal route, ordinary recovery may switch at one quarter of the original deadline. A separate heart guide uses at most one quarter of remaining time when alternatives exist and hearts already match. Combined heart/Combo guidance can use the remaining share, returning unused time to output directions. Total deadline, four directions and two revisits unchanged."
   },
   "fixtures": [
     "ios/tests/orb_four_dain_fixture.h",
@@ -791,14 +792,14 @@
   },
   "sourceHashes": {
     "ios/build.sh": "e298b18d56d5c8a2b5e3fe1150a66f13b537e4753e4f775bc1508e3c73fcd908",
-    "ios/docs/development.md": "178710d753b56e756c64543fca5baf9aa5f625f86d89425b0644de4dbbcb44cc",
+    "ios/docs/development.md": "bc097580a35a7da26c8f5289f2467664d222515bc96aa91d1acf4b74ec0c6b43",
     "ios/docs/four-player-auto.md": "2e8514c10e7249e5104e6ad77eebc6213511f430dd3c95ca4b25500dbcc9c0d3",
     "ios/src/PHOrbDiagnosticPresentation.inc": "bffd828cbe13cb5bb27c3c31cf25019cb96695476ed44836f003976eade92d76",
     "ios/src/PHOrbFourRecovery.h": "0cfdee6812fde2dc8c4f0ad5305e302216d88c444aa8b2edbdab1125a94cf5b5",
     "ios/src/PHOrbModel.h": "6f0279e010008cf7a2a0fd7d68a05b950b48c6b9fc102006d8e6067361fbaa76",
     "ios/src/PHOrbSession.mm": "8573789b605cdcb1517cb4745f0c31c1826fce20f58b7fde5edd9bbe234461cb",
     "ios/src/PHOrbSessionDiagnostics.inc": "97cdbfb588ed508b0777bb50ae18cfd9a7efb9e3e19e040550bb7c9707821f59",
-    "ios/src/PHOrbSolver.cpp": "34d360732e9e325095a7f41c3d45be2ee06d4d4bef77be2dfe70e02763ae2584",
+    "ios/src/PHOrbSolver.cpp": "18eb7f6513f36c689e87fa5da3647e82cb40631479c13aeed972a825cbd4aee7",
     "ios/src/PHOrbSolver.h": "99b196cc730c51e81179ec57bad0ed49a182add82a8a50a479645b21caf37aaa",
     "ios/src/PHOrbTimedFishing.inc": "9c40a0fa182d7d1220b57d67c49056dc888f4ca248f871fd01ec5faf3abdb8bc",
     "ios/tests/orb_attack_policy_tests.inc": "4973e794bc7d17f7958fc6bd594d98467685d31f95cc06cae57af46b36f8e345",
@@ -830,6 +831,15 @@
       "conclusion": "failure",
       "reason": "macOS original-board 11 search reached six Combo and recovery units 72 at396ms, below required80. Optional candidate release scoring repeated work on provably inferior ordinary recovery. No iPhoneOS binary delivered.",
       "logSHA256": "268306115bcd3fee62b1ebbd67f06e0c1466c72b1714067e96fdb0e7285e1b33"
+    },
+    {
+      "number": 280,
+      "id": "48248860763",
+      "attempt": 1,
+      "commit": "82d84e05323925e644a01c482ddae0984a30908c",
+      "conclusion": "failure",
+      "reason": "macOS original-board11 reached six Combo/recovery72 with only one frontier revisit at396ms. Rebalanced ordinary-heart guidance earlier inside the original deadline; required80 unchanged. No binary delivered.",
+      "logSHA256": "7a28463fe9d789ad8de7b6f470985ffe227aae1551a60d57c9c11719a1e40938"
     }
   ]
 }
