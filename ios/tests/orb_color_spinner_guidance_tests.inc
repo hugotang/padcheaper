@@ -226,4 +226,11 @@ static void ColorSpinnerGuidanceTests() {
             "cascade hearts satisfy ordinary minimum Match but cannot satisfy a first-removal-only colour/Match conjunction");
         CheckColorPhaseAggregation(cascaded,cascadeGoals);
     }
+    cascadeGoals.bonusFirstWave = false; cascadeGoals.firstWaveHearts = true;
+    cascadeGoals.items[0] = {PHOrbGoalColors,63,5,0}; // The same later heart still counts for this ordinary clause.
+    auto mixed = MakeContext(cascaded,cascadeGoals); mixed.colorGuidance = true;
+    const auto strictHeart = Evaluate(BoardCells(cascaded),mixed);
+    Check(strictHeart.result.goalHits[0] == 5 && !strictHeart.result.goalHits[1] && !strictHeart.result.goalsMet &&
+        strictHeart.missingColors == 32 && strictHeart.weakestColor == 5 && strictHeart.colorProgress[5] < 4096,
+        "only the separate healing clause needs a first-wave repair when later hearts already complete five colours");
 }

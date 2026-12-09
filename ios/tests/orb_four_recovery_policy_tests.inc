@@ -81,6 +81,53 @@ static void FourHealingPolicyTests() {
 }
 static void FourRecoveryPolicyTests() {
     FourHealingPolicyTests();
+    {
+        const unsigned lower[6]={3,0,0,0,0,3}; // One 30-cell fire/heart board, with unknown split.
+        PHOrbGoalSet g{}; g.count=1; g.items[0]={PHOrbGoalMatch,63,1,15};
+        Check(PHOrbFourInventoryFits(lower,g,4,9,33),"an unrestricted two-colour split guarantees at least 15 in one colour");
+        g.items[0].length=16;
+        Check(!PHOrbFourInventoryFits(lower,g,4,9,33),"a 15/15 split disproves a guarantee of 16");
+        g.items[0]={PHOrbGoalMatch,1,1,8};
+        Check(!PHOrbFourInventoryFits(lower,g,4,9,33),"the dominant colour need not be the named fire colour");
+        g.items[0]={PHOrbGoalExact,63,1,8};
+        Check(!PHOrbFourInventoryFits(lower,g,4,9,33),"a longest-colour bound must not imply an exact-size clause");
+        g.items[0]={PHOrbGoalMatch,63,2,8};
+        Check(!PHOrbFourInventoryFits(lower,g,4,9,33),"the single-group projection does not grant multiple eight-links");
+        g.items[0]={PHOrbGoalColors,31,2,0};
+        Check(!PHOrbFourInventoryFits(lower,g,4,9,33),"fire and hearts cannot provide two attacking colours");
+        g.items[0]={PHOrbGoalMatch,63,1,8};
+        Check(!PHOrbFourInventoryFits(lower,g,10,9,33),"an eight-link inventory never substitutes for missing Combo capacity");
+        g.count=2; g.items[1]={PHOrbGoalCombo,0,9,0};
+        Check(!PHOrbFourInventoryFits(lower,g,0,9,33),"an eight-link cannot also be counted as three Combos on the two-colour projection");
+        g.items[1]={PHOrbGoalMatch,63,1,5};
+        Check(PHOrbFourInventoryFits(lower,g,7,9,33),"a guaranteed eight-link also supplies the nested five-link on a random board");
+        g.items[0]={PHOrbGoalMatch,1,1,8}; g.items[1]={PHOrbGoalCombo,0,9,0};
+        const unsigned nineFire[6]={9,6,6,3,3,3},lowerWithLink[6]={8,0,0,0,0,3};
+        Check(!PHOrbFourInventoryFits(nineFire,g,0) && !PHOrbFourInventoryFits(lowerWithLink,g,0,9,33),
+            "known fire supply still incurs the eight-link cost on actual and partially known boards");
+        g.items[1].count=8;
+        Check(PHOrbFourInventoryFits(nineFire,g,0),"the known fire board admits its witnessed eight-Combo layout");
+        auto disjoint=g; disjoint.items[0]={PHOrbGoalSquare,1,1,0}; disjoint.items[1]={PHOrbGoalFour,1,1,0};
+        Check(!PHOrbFourInventoryFits(nineFire,disjoint,0),"a single fire square cannot also supply a separate fire four");
+        const unsigned withHearts[6]={9,3,3,3,6,6};
+        Check(!PHOrbFourCanReserveHeartFour(g,withHearts) && PHOrbFourInventoryFits(withHearts,g,0),
+            "reserving four hearts and eight fire leaves only seven Combos although either reservation alone fits eight");
+        g.items[0]={PHOrbGoalMatch,63,1,8};
+        g.count=1;
+        const unsigned board11[6]={4,4,3,5,6,8},board13[6]={5,8,4,4,3,6};
+        Check(!PHOrbFourCanReserveHeartFour(g,board11,4) && PHOrbFourCanReserveHeartFour(g,board13,4),
+            "only board 13 can set aside four hearts while preserving the eight-link inventory");
+        g.items[0]={PHOrbGoalExact,32,1,3};
+        Check(PHOrbFourCanReserveHeartFour(g,board11) && !PHOrbFourCanReserveHeartFour(g,board13),
+            "an exact triple cannot share the same four hearts");
+        g.items[0]={PHOrbGoalMatch,32,1,3};
+        Check(PHOrbFourCanReserveHeartFour(g,board13) && !PHOrbFourCanReserveHeartFour(g,board13,8),
+            "four hearts satisfy a minimum triple but use up one of this board's eight theoretical Combo groups");
+        g.count=2; g.items[0]={PHOrbGoalColors,3,2,0}; g.items[1]={PHOrbGoalColors,35,3,0};
+        Check(PHOrbFourCanReserveHeartFour(g,board13),"reserved hearts leave one shared fire-and-water requirement");
+        std::swap(g.items[0],g.items[1]);
+        Check(PHOrbFourCanReserveHeartFour(g,board13),"equivalent residual colour masks do not depend on clause order");
+    }
     PHOrbSnapshot s{}; s.board.width=6; s.board.height=5; s.board.minErase=s.board.minMatch=3;
     for (unsigned i=0;i<30;++i) s.board.types[i]=i<13 ? 0 : 4; // Retained two-colour 0.5.87 inventory.
     auto &e=s.assistRecovery; e.valid=e.leaderGoalsKnown=e.leaderAttackGoalsKnown=true; e.leaderSignature=46291;
@@ -91,6 +138,20 @@ static void FourRecoveryPolicyTests() {
     auto &m=s.fourSkills.members[1]; m.known=true; m.sourceSlot=1; m.catalogID=a.nativeCatalogIDs[0];
     m.rootSkill=m.activeSkill=1001; m.signature=1;
     m.cooldown=6; m.effectCount=1; m.effects[0]={71,{0,1,2,3,4,5,-1,-1}};
+    {
+        auto linked=s; const unsigned counts[6]={9,6,6,3,3,3}; unsigned cell=0;
+        for (unsigned c=0;c<6;++c) for (unsigned n=0;n<counts[c];++n) linked.board.types[cell++]=uint8_t(c);
+        auto &leader=linked.assistRecovery;
+        leader.leaderGoals.items[0]=leader.leaderAttackGoals.items[0]={PHOrbGoalMatch,1,1,8};
+        leader.leaderMinimumTotalCombo=leader.leaderAttackMinimumCombo=9;
+        linked.enemyCombo.valid=linked.enemyCombo.bonus.valid=true;
+        auto &skill=linked.fourSkills.members[1]; skill.effectCount=2;
+        skill.effects[0]={9,{2,1}}; skill.effects[1]={160,{1,1}};
+        Check(PHOrbFourInventoryTier(linked,counts)==0 && PHOrbFourConversionBenefit(linked,1)==2,
+            "a known conversion with one added Combo can repair the joint shortage before a spatial search");
+        skill.effectCount=1;
+        Check(!PHOrbFourConversionBenefit(linked,1),"the same conversion alone still cannot supply nine with the fire link");
+    }
     Check(PHOrbFourConversionBenefit(s,1)==2,"six-colour board can repair full Ideal leader inventory");
     e.leaderMinimumTotalCombo=e.leaderAttackMinimumCombo=8;
     Check(!PHOrbFourConversionBenefit(s,1),"unknown active Combo evidence cannot justify the eight-Combo requirement");
@@ -155,7 +216,9 @@ static void FourRecoveryPolicyTests() {
         "replacement removes the signed active adjustment but preserves independent Combo subtraction");
     s.enemyCombo.adjustmentTurns=0; s.enemyCombo.subtractTurns=0;
     for (unsigned i=0;i<30;++i) s.board.types[i]=uint8_t(i/15);
-    Check(PHOrbFourConversionBenefit(s,1)==2,"compound bonus can ease a failed spatial search despite sufficient inventory");
+    bool capacityRecovery=true;
+    Check(!PHOrbFourConversionBenefit(s,1) && PHOrbFourConversionBenefit(s,1,true,&capacityRecovery)==2 && !capacityRecovery,
+        "a sufficient board may use a Combo conversion only after a failed spatial search");
     m.effectCount=1; m.effects[0]={160,{1,3}};
     Check(!PHOrbFourConversionBenefit(s,1),"pure Combo skills remain outside the conversion capability");
 
@@ -167,7 +230,8 @@ static void FourRecoveryPolicyTests() {
     e.leaderMinimumTotalCombo=e.leaderAttackMinimumCombo=6;
     m.effectCount=1; m.effects[0]={71,{4,5,-1}};
     Check(PHOrbFourInventoryTier(s,concentrated)==2 && !PHOrbFourConversionBenefit(s,1) &&
-        PHOrbFourConversionBenefit(s,1,true)==2,"ordinary conversion improves capacity only after the unchanged board's failed search");
+        PHOrbFourConversionBenefit(s,1,true,&capacityRecovery)==2 && capacityRecovery,
+        "ordinary conversion improves capacity only after the unchanged board's failed search");
     for (unsigned fault=0;fault<9;++fault) {
         auto bad=s; auto &skill=bad.fourSkills.members[1];
         if (fault==0) skill.effects[0]={71,{0,1,2,3,4,5,-1}}; // Lower guaranteed capacity.

@@ -164,6 +164,9 @@ static void MultiFishingTests() {
     Check(PHOrbEvaluateMultiFishing(phaseBoard,phaseRoute,phaseOptions,nullptr,evaluation) &&
         !evaluation.goalsMet && !evaluation.heartFours && !evaluation.hazardsSafe && evaluation.mortalPoisonErased >= 3,
         "independent selected-spinner phases cannot borrow a heart-four from stale shared correlation for poison safety");
+    auto mismatched=phaseRoute; mismatched.plan.goals.firstWaveHearts=true;
+    Check(!PHOrbEvaluateMultiFishing(phaseBoard,mismatched,phaseOptions,nullptr,evaluation),
+        "route replay rejects a stored goal set with a different first-wave healing policy");
     auto beforeExchange = phaseBoard; beforeExchange.types[6] = beforeExchange.types[7] = 0;
     PHOrbRoute nativeRoute{}; nativeRoute.count = 3; nativeRoute.cells[0] = 6; nativeRoute.cells[1] = 0; nativeRoute.cells[2] = 7;
     nativeRoute.diagonal = nativeRoute.fishing = true; nativeRoute.fishCell = 0; nativeRoute.fishColor = 5;
@@ -182,6 +185,28 @@ static void MultiFishingTests() {
     auto unsupportedActivity = phaseOptions; unsupportedActivity.activity.firstWaveOnly = true;
     Check(!PHOrbEvaluateMultiFishingBoard(replay,0,unsupportedActivity,direct),
         "independent fishing evaluation cannot silently drop unsupported activity goals");
+    for (auto preference : {&PHOrbActivityObjective::comboBeforeAttack,&PHOrbActivityObjective::preferFirstWaveCombos,
+        &PHOrbActivityObjective::preferHeartFour,&PHOrbActivityObjective::preferHeartThree,&PHOrbActivityObjective::preferLongMatchAttack}) {
+        auto unsupported=phaseOptions; unsupported.activity.*preference=true;
+        Check(!PHOrbEvaluateMultiFishingBoard(replay,0,unsupported,direct),"a 4P-only ranking flag cannot enter multi-take replay");
+    }
+    for (bool rows : {false,true}) {
+        auto shapes=ShapeBoard(6,5,{});
+        // Turning the selected corner from fire to water breaks a square
+        // (9 -> 8) or a two-row link (12 -> 11). The second spinner is remote.
+        for (unsigned y=0;y<(rows ? 2u : 3u);++y)
+            for (unsigned x=0;x<(rows ? 6u : 3u);++x) shapes.types[y*6+x]=0;
+        shapes.spinnerMask=UINT64_C(1)|(UINT64_C(1)<<29); shapes.spinnerColors=3; shapes.types[29]=1;
+        PHOrbSolveOptions probe; probe.fishCell=0;
+        Check(PHOrbEvaluateMultiFishingBoard(shapes,0,probe,direct) && direct.largestGroups[0]==(rows ? 11 : 8) &&
+            direct.rowGroups[0]==(rows ? 1 : 0) && !direct.squareGroups[0] && !direct.linkGroups[0],
+            "the independent target colour can remove a first-phase square or 12-link while preserving one complete row");
+        if (rows) {
+            for (unsigned x=0;x<6;++x) shapes.types[6+x]=uint8_t(1+(x+2)%4);
+            Check(PHOrbEvaluateMultiFishingBoard(shapes,0,probe,direct) && !direct.rowGroups[0] && direct.largestGroups[0]==5,
+                "a row that needs the selected corner is absent from the all-phase result");
+        }
+    }
     for (unsigned chosen : {0u,5u}) for (unsigned other : {0u,5u}) {
         auto concrete = phaseBoard; concrete.types[0] = uint8_t(chosen); concrete.types[24] = uint8_t(other);
         concrete.spinnerMask = concrete.spinnerColors = 0;

@@ -137,6 +137,8 @@ static void SearchAttemptPolicyTests() {
         "different goal masks and requirements have no comparable within-clause diagnostic progress");
     different = colors; different.bonusFirstWave = true;
     Check(!PHOrbComparableSearchGoals(colors,different),"first-removal policy differences prevent unlike progress comparison");
+    different = colors; different.firstWaveHearts = true;
+    Check(!PHOrbComparableSearchGoals(colors,different),"cascade healing and required first-wave healing have different retry contracts");
     auto hazardous = four; hazardous.hazardsSafe = false;
     Check(!PHOrbPreferSearchCandidate(PHOrbSolveStatus::Unsafe,hazardous,PHOrbSolveStatus::GoalsUnmet,three,&colors,&colors),
         "within-goal progress never overrides hazard safety");

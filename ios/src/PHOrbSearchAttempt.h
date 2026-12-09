@@ -72,13 +72,8 @@ static inline bool PHOrbRetryFishingGeometry(unsigned minimumExchanges, unsigned
 // too: four of five colours must not be replaced by three merely because both
 // candidates completed the separate heart clause.
 static inline bool PHOrbComparableSearchGoals(const PHOrbGoalSet &a, const PHOrbGoalSet &b) {
-    if (!a.count || a.count > PHOrbMaxGoals || a.count != b.count ||
-        a.comboFirstWave != b.comboFirstWave || a.bonusFirstWave != b.bonusFirstWave) return false;
-    for (unsigned g = 0; g < a.count; ++g) {
-        const auto &x = a.items[g], &y = b.items[g];
-        if (!x.count || x.kind != y.kind || x.colors != y.colors || x.count != y.count || x.length != y.length) return false;
-    }
-    return true;
+    return a.count && PHOrbSameSolveGoals(a,b) &&
+        std::all_of(a.items,a.items+a.count,[](const auto &g) { return g.count != 0; });
 }
 static inline unsigned PHOrbSearchGoalProgress(const PHOrbRoute &route, const PHOrbGoalSet &goals) {
     if (goals.count > PHOrbMaxGoals) return 0;

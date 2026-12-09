@@ -153,7 +153,7 @@ NSString *FishingInventoryMessage(const PHOrbGoalSet &goals, const PHOrbFishingP
     }
     for (unsigned g = 0; g < goals.count; ++g) if (goals.items[g].kind == PHOrbGoalCombo && goals.items[g].count > comboUpper)
         return [NSString stringWithFormat:
-            @"\n已檢查轉轉可取的 %u 種顏色：只撈一顆、扣除換回的珠並要求全部色序達標時，珠數上限 %u Combo，仍低於 %u；尚未計入形狀及路徑限制。這些取色未進入路徑搜尋。",
+            @"\n已檢查轉轉可取的 %u 種顏色。只撈一顆並扣除換回的珠，保留必要珠組時，所有色序都能達到的珠量上限為 %u Combo，目標為 %u。這些取色已在求路前排除。",
             plan.count, comboUpper, goals.items[g].count];
     return @"\n可取的目標色已做單顆交換檢查，沒有顏色能通過全部色序的珠量條件，因此未進入撈珠路徑搜尋。";
 }

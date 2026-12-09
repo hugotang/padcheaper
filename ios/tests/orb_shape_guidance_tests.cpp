@@ -69,6 +69,35 @@ static PHOrbBoard ShapeFixture(unsigned kind) {
     return board;
 }
 
+static void FourHeartGroupGuidanceTests() {
+    // Released board 11 in 8831d8f0. Two touching horizontal heart runs
+    // give one group of eight, including a visually complete line of four.
+    const uint8_t cells[]{4,2,3,3,3,0, 0,1,1,1,3,0, 5,5,5,2,3,0, 5,5,5,5,5,1, 2,4,4,4,4,4};
+    PHOrbBoard board{}; board.width=6; board.height=5; board.minErase=3;
+    std::copy_n(cells,30,board.types);
+    auto context=MakeContext(board,Goal(PHOrbGoalCombo,0,4));
+    context.activity.preferHeartFour=true; context.guideHeartMatch=true;
+    auto score=EvaluateStatic(BoardCells(board),context);
+    Check(!score.result.heartFours && score.result.firstWaveCombos==5 && score.heartDistance==1,
+        "a complete line embedded in the recorded eight-heart group still needs a separation move");
+    // Set an isolated four on otherwise nonmatching colours, keeping eight donors.
+    for (unsigned i=0;i<30;++i) board.types[i]=uint8_t((i+i/6)%5);
+    for (unsigned i:{0u,1u,2u,3u,12u,16u,24u,28u}) board.types[i]=5;
+    score=EvaluateStatic(BoardCells(board),context);
+    Check((score.result.firstWaveFourColors&32) && !score.heartDistance,
+        "an isolated first-wave four with spare hearts receives the completed guide distance");
+    // Board 13 released two triples, each two columns away from a spare heart.
+    const uint8_t last[]{4,2,3,2,5,0, 1,1,1,1,5,4, 4,0,5,1,5,3, 2,0,5,1,1,1, 3,0,5,3,0,2};
+    std::copy_n(last,30,board.types); context.diagonal=true;
+    score=EvaluateStatic(BoardCells(board),context);
+    Check(score.result.heartMatches==2 && score.result.firstWaveCombos==4 && score.heartDistance==2,
+        "two recorded triples cannot extend into an exact four with a single adjacent donor swap");
+    std::swap(board.types[14],board.types[15]);
+    score=EvaluateStatic(BoardCells(board),context);
+    Check(!(score.result.firstWaveFourColors&32) && score.heartDistance==1,
+        "moving a spare heart within diagonal reach improves the four-heart guide before the fourth heart joins");
+}
+
 static Context Alternate(const Context &primary, unsigned variant) {
     auto alternate = primary;
     alternate.alternateShapeHints = true; alternate.stableHints = false;
@@ -416,6 +445,7 @@ static void FixedFourQualityPolicyTests() {
 #include "orb_attack_policy_tests.inc"
 
 int main() {
+    FourHeartGroupGuidanceTests();
     AttackPolicyTests();
     HealingPolicyTests();
     SixFourRepairTests();

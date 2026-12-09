@@ -132,9 +132,10 @@ static void MultiFishingCacheTests() {
         scoring.calls() == before + 1,"different goals cannot borrow a score for the identical layout");
     auto firstWave = goals; firstWave.comboFirstWave = true; scoring.select(firstWave); score(cells);
     firstWave.bonusFirstWave = true; scoring.select(firstWave); score(cells);
+    auto firstHearts = goals; firstHearts.firstWaveHearts = true; scoring.select(firstHearts); score(cells);
     scoring.select(goals);
-    Check(SameScore(score(cells),direct) && scoring.calls() == before + 3,
-        "both phase flags isolate scopes and revisiting the original preserved entry hits");
+    Check(SameScore(score(cells),direct) && scoring.calls() == before + 4,
+        "all three phase flags isolate cached goals and revisiting the original entry hits");
     auto alternate = options; alternate.fishCell = 23; alternate.allowPoisonWithHeartFour = true;
     MultiFishingScoring separate(board,alternate); separate.select(goals);
     auto otherContext = MakeContext(board,goals,true,true,false,{},23);

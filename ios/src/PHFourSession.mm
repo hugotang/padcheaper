@@ -81,6 +81,7 @@ NSArray *CandidateSnapshot(const PHFourState &s) {
             @"attackFit":@(fit.attack-base.attack),@"totalGain":@(fit.total()-base.total()),
             @"manualSkillFit":@(fit.manualSkill-base.manualSkill),@"autoConversionFit":@(fit.autoSkill-base.autoSkill),
             @"healingSkillFit":@(fit.healingSkill-base.healingSkill),@"autoHealingPreference":@(s.autoHealingPreference),
+            @"healFixed":@(c.skill.healFixed),@"healPercent":@(c.skill.healPercent),
             @"recoveryCompatible":@(c.skill.recoveryCompatible),@"leaderAttackColors":@(PHFourLeaderAttackColors(s)),
             @"autoConversionPreference":@(s.autoConversionPreference),
             @"activeSkill":@(c.skill.id),@"skillKnown":@(c.skill.known),@"skillPartial":@(c.skill.partial)}];
@@ -117,6 +118,7 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
     unsigned _revivalStep,_revivalMoves;
     bool _reviving,_revivalHasPause,_revivalHasClock,_betweenBoards;
     NSUInteger _completedBefore,_boards,_runSequence,_runID,_releasedCompleted,_revivalExpectedCompleted;
+    NSUInteger _nativeSkillAttempts,_confirmedSkills,_lastNativeAttemptID,_lastConfirmedAttemptID;
     uint32_t _pick;
     bool _active,_awaiting,_draftBound,_battleBound,_submittedBoard,_sawResolve,_confirmedRelease;
     bool _readOK,_attempted,_accepted,_introBound,_startAttempted,_battleSeen;
@@ -133,6 +135,16 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
     _battleProgress=status[@"fourBoardProgress"] ?: @{};
     _battleDriverStatus=@{@"phase":status[@"phase"] ?: @"",@"message":status[@"message"] ?: @"",
         @"completed":status[@"completed"] ?: @0};
+}
+- (void)capturePreparedSkill {
+    _battleSkillRecovery=[_battle snapshot][@"fourSkillRecovery"] ?: @{};
+    const NSUInteger attempt=[_battleSkillRecovery[@"attemptID"] unsignedIntegerValue];
+    if (attempt>_lastNativeAttemptID && [_battleSkillRecovery[@"nativeAttempt"][@"nativeCanUseCalled"] boolValue]) {
+        _lastNativeAttemptID=attempt; ++_nativeSkillAttempts;
+    }
+    if (attempt>_lastConfirmedAttemptID && [_battleSkillRecovery[@"receipt"] boolValue]) {
+        _lastConfirmedAttemptID=attempt; ++_confirmedSkills;
+    }
 }
 - (void)stop:(NSString *)reason {
     const BOOL owned=_active;
@@ -165,6 +177,9 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
     _reviving=_revivalHasPause=_revivalHasClock=_betweenBoards=false; _revivalStep=0;
     _revivalOrigin=_revivalPaused=_revivalRunning=_betweenBoardOrigin={}; _revivalAt=_revivalPausedAt=0;
     _releasedCompleted=_revivalExpectedCompleted=0;
+    _nativeSkillAttempts=_confirmedSkills=0;
+    NSDictionary *previousSkill=[_battle snapshot][@"fourSkillRecovery"];
+    _lastNativeAttemptID=_lastConfirmedAttemptID=[previousSkill[@"attemptID"] unsignedIntegerValue];
     _boards=0; _pick=0; _receipts=[NSMutableArray new]; _nativeHistory=[NSMutableArray new]; _decisions=[NSMutableArray new]; _selection=@"";
     _readOK=std::isfinite(time) && frame.ready && frame.enabled && [_engine read:&s frame:frame reason:&reason];
     _page=s; _readReason=[reason copy] ?: @"";
@@ -257,7 +272,8 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
         else if (_revivalStep==4 && _revivalHasPause && !_revivalHasClock &&
             s.moves<=_revivalMoves && completed==_revivalExpectedCompleted &&
             ![_battle stageBusy] && ![_battle stageInputFault] && [[_battle snapshot][@"phase"] isEqual:@"stopped"] &&
-            PHFourRevivalClockExpired(_revivalPaused,s,time-_revivalPausedAt)) failure=@"revival-clock-exhausted";
+            PHFourRevivalClock(_revivalPaused,s,time-_revivalPausedAt,true))
+            failure=s.multiplayer.remainingSeconds==0 ? @"revival-clock-exhausted" : @"revival-insufficient-time";
         else if (!PHFourRevivalContext(_revivalOrigin,s) || s.moves>_revivalMoves ||
             completed!=_revivalExpectedCompleted ||
             [_battle stageBusy] || ![[_battle snapshot][@"phase"] isEqual:@"stopped"]) failure=@"revival-source-or-input-changed";
@@ -310,6 +326,7 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
         [self revivalEvent:failure state:&s time:time];
         [self stop:[failure isEqual:@"revival-timeout"] ? @"4P 等待本場復活逾時，已停止" :
             [failure isEqual:@"revival-clock-exhausted"] ? @"4P 本場原生復活扣時後時間已耗盡，已停止" :
+            [failure isEqual:@"revival-insufficient-time"] ? @"4P 本場原生復活扣時後僅剩一秒以內，已停止" :
             @"4P 復活後的本場來源、時計或操作狀態未能確認，已停止"];
     } else _message=@"4P：等待本場原生復活與新時計確認";
     return YES;
@@ -369,7 +386,7 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
     const bool preparing=[_battle respondsToSelector:@selector(fourPreparingBoard)] && [_battle fourPreparingBoard];
     if (preparing) {
         const NSInteger preparation=[_battle prepareFourBoard:&s frame:frame reason:&reason];
-        _battleSkillRecovery=[_battle snapshot][@"fourSkillRecovery"] ?: @{};
+        [self capturePreparedSkill];
         _battleObserved=s;
         if (preparation<0) [self stop:reason ?: @"4P 補救技能回報未確認，已停止"];
         if (preparation!=0) return;
@@ -409,7 +426,7 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
     if (!_battleBound) { _match=s; _battleBound=true; }
     if (!preparing && [_battle respondsToSelector:@selector(prepareFourBoard:frame:reason:)]) {
         const NSInteger preparation=[_battle prepareFourBoard:&s frame:frame reason:&reason];
-        _battleSkillRecovery=[_battle snapshot][@"fourSkillRecovery"] ?: @{};
+        [self capturePreparedSkill];
         _battleObserved=s;
         if (preparation<0) [self stop:reason ?: @"4P 補救技能條件未確認，已停止"];
         if (preparation!=0) return;
@@ -576,7 +593,8 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
     for (uint32_t id:_draft.selected) if (id) [selected addObject:@(id)];
     NSDictionary *attempt=_attempted ? @{@"action":ActionName(_action),@"button":@(PHFourButtonID(_action,_sent)),
         @"card":@(_pick),@"accepted":@(_accepted),@"source":PageSnapshot(_sent)} : @{};
-    return @{@"schema":@11,@"runID":@(_runID),@"active":@(_active),@"phase":RunName(_phase),@"message":_message ?: @"",
+    return @{@"schema":@12,@"runID":@(_runID),@"active":@(_active),@"phase":RunName(_phase),@"message":_message ?: @"",
+        @"nativeSkillAttempts":@(_nativeSkillAttempts),@"confirmedSkills":@(_confirmedSkills),
         @"matchMismatch":_matchMismatch ?: @{},@"revivalWaiting":@(_reviving),@"revivalHistory":[_revivalEvents copy] ?: @[],
         @"boardProgress":_battleProgress ?: @{},@"boardDriverStatus":_battleDriverStatus ?: @{},
         @"boardHistory":[_boardHistory copy] ?: @[],@"skillRecovery":_battleSkillRecovery ?: @{},

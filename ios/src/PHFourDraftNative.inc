@@ -254,25 +254,32 @@ bool Preference(uintptr_t save,uint32_t skill,PHFourPreference &p,unsigned &budg
         return children && known;
     }
     const unsigned mask=r.p[0]==1023 ? 63 : unsigned(r.p[0]);
+    auto requireColors=[&](unsigned colors,unsigned count=1) {
+        p.requiredColorCounts[colors]=std::max(p.requiredColorCounts[colors],uint8_t(count));
+    };
     switch (r.type) {
         case 66: case 98: case 166: case 169: case 223:
             if (r.p[0]<1 || r.p[0]>30) return false;
             p.combo=std::max(p.combo,uint8_t(r.p[0])); return true;
         case 109: case 119: case 159: case 182: case 219: case 200:
             if (!mask || mask>63 || r.p[1]<3 || r.p[1]>42) return false;
+            requireColors(mask);
             p.length=std::max(p.length,uint8_t(r.p[1])); p.lengthColors|=mask; return true;
         case 235:
             if (!mask || mask>63 || r.p[1]>42 || r.p[2]>42 ||
                 (r.p[1]!=0)==(r.p[2]!=0) || std::max(r.p[1],r.p[2])<3) return false;
+            requireColors(mask);
             p.length=std::max(p.length,uint8_t(r.p[1])); p.exact=std::max(p.exact,uint8_t(r.p[2]));
             if (r.p[1]) p.lengthColors|=mask; else p.exactColors|=mask;
             return true;
         case 193: case 220: case 221:
             if (!mask || mask>63) return false;
+            requireColors(mask);
             p.ellColors|=mask; return true;
-        case 151: case 209: p.crossColors|=32; return true;
+        case 151: case 209: requireColors(32); p.crossColors|=32; return true;
         case 61: case 165: case 170: case 194: case 199:
             if (!mask || mask>31 || r.p[1]<1 || r.p[1]>__builtin_popcount(mask)) return false;
+            requireColors(mask,unsigned(r.p[1]));
             p.colors|=mask; p.colorCount=std::max(p.colorCount,uint8_t(r.p[1])); return true;
         case 171: case 201: case 206: {
             unsigned colors=0,groups=0,n=r.type==206 ? 5u : 4u;
@@ -281,6 +288,7 @@ bool Preference(uintptr_t save,uint32_t skill,PHFourPreference &p,unsigned &budg
                 colors|=r.p[i]; ++groups;
             }
             if (!groups || unsigned(r.p[n])!=groups) return false;
+            for (unsigned i=0;i<n;++i) if (r.p[i]) requireColors(unsigned(r.p[i]));
             // Heart matches need no member attribute provider. The battle
             // planner still enforces their actual match count and geometry.
             p.colors|=colors&31;

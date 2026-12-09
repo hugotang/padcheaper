@@ -38,13 +38,13 @@
 - (PHOrbSkillResult)useFourConversion:(NSUInteger)slot expected:(const PHOrbSnapshot *)expected frame:(PHBattleFrame)frame
     diagnostics:(NSDictionary **)diagnostics reason:(NSString **)reason {
     ++conversionCalls;
-    if (!fourArmed || slot!=1 || !expected->fourSkills.valid || !PHOrbFourConversionBenefit(*expected,unsigned(slot),afterSearchFailure))
+    if (!fourArmed || slot<1 || slot>4 || !PHOrbFourConversionBenefit(*expected,unsigned(slot),afterSearchFailure))
         return PHOrbSkillRejected;
     if (reason) *reason=conversionResult==PHOrbSkillUnavailable ? @"fixture native unavailable" : nil;
     if (diagnostics) *diagnostics=@{@"reasonCode":conversionResult==PHOrbSkillUnavailable ? @"native-can-use-false" : @"started",
         @"nativeCanUseCalled":@YES,@"nativeCanUseResult":@(conversionResult==PHOrbSkillStarted),
         @"nativeStartCalled":@(conversionResult==PHOrbSkillStarted),@"afterSearchFailure":@(afterSearchFailure)};
-    if (conversionResult==PHOrbSkillStarted) { live.phase=22; live.automation.busy=true; live.automation.members[1].state=2; }
+    if (conversionResult==PHOrbSkillStarted) { live.phase=22; live.automation.busy=true; live.automation.members[slot].state=2; }
     return conversionResult;
 }
 - (PHOrbSkillResult)useFourHealing:(NSUInteger)slot expected:(const PHOrbSnapshot *)expected frame:(PHBattleFrame)frame
@@ -70,6 +70,99 @@ static void FourShortageBoard(SmartOnceTestEngine *engine,unsigned colors) {
 - (void)beginSolve;
 - (BOOL)tryNextFourPlan:(NSString *)status goals:(NSArray *)goals;
 @end
+static void FourAlbertConversionSessionTests() {
+    const unsigned inventory[][6]={{2,5,7,6,5,5},{4,7,6,5,2,6},{5,8,4,4,3,6},{4,4,3,5,6,8}};
+    const unsigned hp[]={9260,7075,1427,3974};
+    const uint32_t catalogs[]={9006657,10001346,10003509,10002395,10004740};
+    const uint32_t skills[]={0,36062,43558,36063,46319};
+    for (unsigned scenario=0;scenario<7;++scenario) {
+        auto e=[FourConversionEngine new]; FourShortageBoard(e,2); auto &s=e->live;
+        const unsigned board=scenario>=5 ? 3 : scenario<3 ? scenario : 0;
+        SetLeaderContextFixture(&s,6657,43618,13834,0); SetExtraLeaderFixture(&s);
+        s.leaderContext.catalogIDs[0]=s.leaderContext.parameterIDs[0]=catalogs[0];
+        s.leaderContext.extraSelection=s.leaderContext.extraRecord=10000051; s.leaderContext.extraSkill=48674;
+        auto &leader=s.assistRecovery; leader.leaderGoals.items[0]={PHOrbGoalMatch,63,1,8};
+        leader.leaderAttackGoals=leader.leaderGoals; leader.leaderMinimumTotalCombo=4;
+        s.board.tapeMask=0; s.board.fixedStart=0; std::fill_n(s.board.flags,30,0);
+        // Boards 6 and 7 retain inventory only. The cell order here is synthetic.
+        unsigned cell=0;
+        for (unsigned c=0;c<6;++c) for (unsigned n=0;n<inventory[board][c];++n) s.board.types[cell++]=uint8_t(c);
+        if (scenario==6) {
+            // Board 11's released layout, with only a same-colour swap left
+            // open to exercise the real Session preference on a known route.
+            const uint8_t layout[]={4,2,3,3,3,0, 0,1,1,1,3,0, 5,5,5,2,3,0, 5,5,5,5,5,1, 2,4,4,4,4,4};
+            std::copy_n(layout,30,s.board.types); s.board.fixedStart=13;
+            s.board.tapeMask=((UINT64_C(1)<<30)-1)&~(UINT64_C(3)<<12);
+            for (unsigned i=0;i<30;++i) if (s.board.tapeMask&(UINT64_C(1)<<i)) s.board.flags[i]=PHOrbFlagTape;
+        }
+        s.automation.hpKnown=true; s.automation.hp=hp[board]; s.automation.maximumHP=10000;
+        leader.heartFourKnown=true; leader.heartFourProviders=10;
+        s.enemyCombo={}; s.enemyCombo.valid=s.enemyCombo.bonus.valid=true; s.fourSkills.valid=true;
+        for (unsigned slot=0;slot<5;++slot) {
+            auto &a=s.automation.members[slot]; a.nativeCatalogIDs[0]=catalogs[slot];
+            a.number=a.sourceCatalogIDs[0]=uint16_t(catalogs[slot]%100000u); a.assistCatalogID=0; a.selection=0;
+            if (!slot) continue;
+            auto &m=s.fourSkills.members[slot]; m.sourceSlot=slot; m.catalogID=catalogs[slot];
+            m.rootSkill=m.activeSkill=skills[slot]; m.signature=slot; a.charge=m.cooldown=slot==4 ? 4 : 6;
+            m.known=slot==2 || slot==4; if (!m.known) m.unsupportedEffect=90;
+        }
+        auto &g=s.fourSkills.members[4]; g.effectCount=2; g.effects[0]={173,{2,0,0,1}}; g.effects[1]={141,{9,24,24}};
+        if (board<2) s.automation.members[4].charge=uint16_t(board+1);
+        auto &a=s.automation.members[2]; auto &m=s.fourSkills.members[2]; m.effectCount=2;
+        m.effects[0]={71,{0,5,-1}}; m.effects[1]={160,{1,3}}; e->conversionResult=PHOrbSkillStarted;
+        if (scenario==3) a.charge=5;
+        if (scenario==4) s.board.flags[0]|=PHOrbFlagLocked;
+        if (scenario==5) {
+            // Hypothetical selection of the first offer's 20% heal instead
+            // of Yamato on recorded board 11, whose only eight-link is hearts.
+            a.number=a.sourceCatalogIDs[0]=2239; a.nativeCatalogIDs[0]=m.catalogID=10002239;
+            m.rootSkill=m.activeSkill=43746; a.charge=m.cooldown=5;
+            m.effects[0]={117,{0,0,0,20}}; m.effects[1]={20,{5,4,3,4}};
+            s.fourSkills.healRateKnown=true; s.fourSkills.healRateSignature=1; s.fourSkills.healRate=10000;
+        }
+        auto session=[[PHOrbSession alloc] initWithEngine:e]; Tick(session,e,Frame());
+        PHOrbSnapshot state{}; Check([session readFourBattle:&state frame:Frame() reason:nil],"Albert preparation reads its current board");
+        const NSInteger prepared=[session prepareFourBoard:&state frame:Frame() reason:nil];
+        NSDictionary *trace=session.snapshot[@"fourSkillRecovery"];
+        if (scenario<2) {
+            Check(prepared==1 && e->conversionCalls==1 && !e->healingCalls && [trace[@"skill"] unsignedIntValue]==43558 &&
+                [trace[@"slot"] unsignedIntValue]==3 && [trace[@"candidates"][1][@"projectedRemainingColors"] unsignedIntValue]==33 &&
+                [trace[@"candidates"][1][@"projectedTier"] unsignedIntValue]==2 && [trace[@"candidates"][3][@"reason"] isEqual:@"not-charged"] &&
+                [trace[@"purpose"] isEqual:@"leader-conversion"],
+                "both recorded inventories lacking eight of one colour admit the charged fire/heart +3 conversion");
+            s.phase=2; s.automation.busy=false; a.state=0; ++s.automation.skillUses;
+            s.fourReceipt={}; s.fourReceipt.valid=true; s.fourReceipt.slot=2; s.fourReceipt.catalogID=m.catalogID; s.fourReceipt.skill=43558;
+            s.enemyCombo.adjustmentTurns=0x401; s.enemyCombo.adjustment=3;
+            for (unsigned i=0;i<30;++i) s.board.types[i]=(i%3==board) ? 0 : 5;
+            Check([session prepareFourBoard:&state frame:Frame() reason:nil]==0 && !std::memcmp(state.board.types,s.board.types,30) &&
+                [session.snapshot[@"fourSkillRecovery"][@"confirmedComboBonus"] unsignedIntValue]==3 &&
+                [session.snapshot[@"fourSkillRecovery"][@"receipt"] boolValue] &&
+                [session prepareFourBoard:&state frame:Frame() reason:nil]==0 && e->conversionCalls==1,
+                "the exact slot-three receipt and active Combo lead to a fresh board without a second attempt");
+        } else if (scenario==5) {
+            Check(prepared==1 && e->healingCalls==1 && !e->conversionCalls && [trace[@"projectedHPGain"] unsignedIntValue]==2000 &&
+                [trace[@"heartFourProviders"] unsignedIntValue]==10 && ![trace[@"heartFourPreferred"] boolValue] && ![trace[@"heartFourInventoryCompatible"] boolValue] &&
+                ![trace[@"healingDeferredForHeartFour"] boolValue],
+                "holding a ready 20-percent healer would allow it when an eight-heart leader group exhausts the four-heart donors");
+        } else if (scenario==6) {
+            Check(prepared==0 && !e->conversionCalls && !e->healingCalls && ![trace[@"heartFourInventoryCompatible"] boolValue] &&
+                [session startFourBoard:&state frame:Frame() reason:nil] && UntilPhase(session,e,@"complete"),
+                "the roster without a healer still releases the required eight-heart group");
+            NSDictionary *plan=session.snapshot[@"goalPlan"],*release=[session.snapshot[@"executionHistory"] lastObject];
+            Check(![plan[@"fourHeartFourPreference"] boolValue] && [plan[@"fourHeartRecoveryPreference"] boolValue] &&
+                [release[@"releaseEvaluation"][@"goalsMet"] boolValue] && [release[@"releaseEvaluation"][@"firstWaveCombos"] unsignedIntValue]==5 &&
+                [release[@"search"][@"heartFourGuidePasses"] isEqual:@0] && !e->healingCalls && !e->conversionCalls,
+                "when all eight hearts belong to the leader link, the puzzle values their ordinary healing and skips the four-heart pass");
+        } else {
+            Check(prepared==0 && !e->conversionCalls && !e->healingCalls,
+                "a sufficient critical board, uncharged source or locked random board never dispatches this non-healing skill");
+            if (scenario==2) Check([trace[@"needsHealing"] boolValue] && [trace[@"heartFourPreferred"] boolValue] &&
+                ![trace[@"healingDeferredForHeartFour"] boolValue] && [trace[@"status"] isEqual:@"no-beneficial-ready-skill"],
+                "critical HP checks for actual healing while retaining its separate four-heart puzzle preference");
+        }
+        [session queueStop:@"Albert skill fixture complete"];
+    }
+}
 static void FourSpatialConversionSessionTests() {
     for (unsigned fault=0;fault<7;++fault) {
         auto e=[FourConversionEngine new]; FourShortageBoard(e,2); auto &s=e->live;
@@ -281,6 +374,7 @@ static void FourLongMatchSessionTests() {
     }
 }
 static void FourConversionSessionTests() {
+    FourAlbertConversionSessionTests();
     FourLongMatchSessionTests();
     for (unsigned fault=0;fault<10;++fault) {
         auto e=[FourConversionEngine new]; FourShortageBoard(e,5); auto &s=e->live;

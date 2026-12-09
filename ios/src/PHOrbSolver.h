@@ -4,6 +4,16 @@
 #include <atomic>
 #include <tuple>
 
+inline bool PHOrbSameSolveGoals(const PHOrbGoalSet &a, const PHOrbGoalSet &b) {
+    if (a.count > PHOrbMaxGoals || a.count != b.count || a.comboFirstWave != b.comboFirstWave ||
+        a.bonusFirstWave != b.bonusFirstWave || a.firstWaveHearts != b.firstWaveHearts) return false;
+    for (unsigned i = 0; i < a.count; ++i) {
+        const auto &x = a.items[i], &y = b.items[i];
+        if (x.kind != y.kind || x.colors != y.colors || x.count != y.count || x.length != y.length) return false;
+    }
+    return true;
+}
+
 struct PHOrbActivityObjective {
     bool firstWaveOnly = false;
     bool comboPriority = false; // Maximize actual first-removal Combo before style/step cost.
@@ -11,7 +21,7 @@ struct PHOrbActivityObjective {
     bool preferFirstWaveCombos = false; // Rank full-goal routes without changing cascade accounting.
     bool preferHeartFour = false; // Low HP with effective heal awakenings; optional, never a survival bound.
     bool preferHeartThree = false; // Low HP with exactly three available hearts on the current 4P board.
-    bool preferHeartRecovery = false; // Low HP, spare hearts without an effective heart-four provider; relative factor only.
+    bool preferHeartRecovery = false; // Low HP and no separate effective heart-four match available; relative factor only.
     bool preferLongMatchAttack = false; // 4P eight-plus goals: effective member output before optional Combo.
     uint8_t colors = 0, linkLength = 12;
     uint16_t comboWeight = 0, rowWeight = 0, linkWeight = 0, stepCost = 0;
@@ -156,7 +166,8 @@ struct PHOrbFishingPlan {
 // Caller supplies the eligible fishCell; native timing/solo gates stay in the
 // session. Consider all goal colours (all table colours for Combo), put those
 // passing the exchange bound first, and select at most two. fishColor is output
-// here, not an input filter. comboUpper ignores shape layout and route geometry.
+// here, not an input filter. comboUpper reserves required group sizes and
+// ignores placement and route geometry.
 PHOrbFishingPlan PHOrbPlanFishing(const PHOrbBoard &board, const PHOrbSolveOptions &options) noexcept;
 // Re-evaluate a released board. Shape goals default to the first removal wave;
 // WithOptions may opt into verified no-skyfall existing-orb cascades.

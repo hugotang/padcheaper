@@ -127,16 +127,11 @@ std::vector<AttackAlternative> AttackAlternatives(const PHOrbBoard &board, const
         // directions. Original whole-board healing/output rank the results.
         candidate.priority=benefit*(1+proximity)/std::max(1u,Needed(goal,context.width,context.height));
         for (auto &existing:choices) {
-            const auto &a=existing.goals, &b=candidate.goals;
-            if (existing.masterRainbow!=candidate.masterRainbow || existing.focus!=candidate.focus || a.count!=b.count || a.comboFirstWave!=b.comboFirstWave ||
-                a.bonusFirstWave!=b.bonusFirstWave || a.firstWaveHearts!=b.firstWaveHearts) continue;
-            bool same=true;
-            for (unsigned i=0;i<a.count;++i)
-                same &= a.items[i].kind==b.items[i].kind && a.items[i].colors==b.items[i].colors &&
-                    a.items[i].count==b.items[i].count && a.items[i].length==b.items[i].length;
-            if (same) { existing.priority=std::max(existing.priority,candidate.priority);
-                existing.longMatchShape|=candidate.longMatchShape;
-                existing.comboRefinement|=candidate.comboRefinement; return; }
+            if (existing.masterRainbow!=candidate.masterRainbow || existing.focus!=candidate.focus ||
+                !PHOrbSameSolveGoals(existing.goals,candidate.goals)) continue;
+            existing.priority=std::max(existing.priority,candidate.priority);
+            existing.longMatchShape|=candidate.longMatchShape;
+            existing.comboRefinement|=candidate.comboRefinement; return;
         }
         choices.push_back(candidate);
     };

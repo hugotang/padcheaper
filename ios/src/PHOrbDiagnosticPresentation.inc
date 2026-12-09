@@ -208,9 +208,10 @@ NSDictionary *ColorPhaseTrace(const PHOrbBoard &released, const PHOrbSolveOption
             goal.colors && !(goal.colors & (goal.colors - 1)) && goal.length <= minimum)) clauses.push_back(g);
     }
     if (clauses.empty()) return @{ @"valid":@YES,@"applicable":@NO,@"phases":@[] };
-    PHOrbGoalSet probe{}; probe.count = 6;
-    probe.bonusFirstWave = options.goals.bonusFirstWave || options.activity.firstWaveOnly;
-    for (unsigned c = 0; c < 6; ++c) probe.items[c] = {PHOrbGoalColors,uint8_t(1u << c),1,0};
+    PHOrbSolveOptions probe; probe.fixedBoard = options.fixedBoard;
+    probe.goals.count = 6;
+    probe.goals.bonusFirstWave = options.goals.bonusFirstWave || options.activity.firstWaveOnly;
+    for (unsigned c = 0; c < 6; ++c) probe.goals.items[c] = {PHOrbGoalColors,uint8_t(1u << c),1,0};
     const unsigned variants = PHOrbSpinnerVariants(&released);
     const bool independent = independentSpinner >= 0 &&
         (released.spinnerMask & (UINT64_C(1) << independentSpinner)) &&
@@ -226,28 +227,30 @@ NSDictionary *ColorPhaseTrace(const PHOrbBoard &released, const PHOrbSolveOption
                 board.types[i] = PHOrbSpinnerType(&released,i,independent && i == unsigned(independentSpinner) ? target : shared);
             board.spinnerMask = 0; board.spinnerColors = 0;
             PHOrbEvaluation evaluation{};
-            if (!PHOrbEvaluate(board,probe,evaluation)) return @{ @"valid":@NO };
+            if (!PHOrbEvaluateWithOptions(board,probe,evaluation)) return @{ @"valid":@NO };
             unsigned matched = 0;
             for (unsigned c = 0; c < 6; ++c) if (evaluation.goalHits[c]) matched |= 1u << c;
             NSMutableArray *deficits = [NSMutableArray array];
             for (unsigned g : clauses) {
                 const auto &goal = options.goals.items[g];
-                const unsigned hits = unsigned(__builtin_popcount(matched & goal.colors));
+                const bool firstOnly = probe.goals.bonusFirstWave || PHOrbGoalNeedsFirstWaveHearts(&options.goals,&goal);
+                const unsigned clauseMatched = firstOnly ? evaluation.firstWaveColors : matched;
+                const unsigned hits = unsigned(__builtin_popcount(clauseMatched & goal.colors));
                 if (hits >= goal.count) continue;
-                const unsigned missing = goal.colors & ~matched;
+                const unsigned missing = goal.colors & ~clauseMatched;
                 failedUnion |= missing;
                 NSMutableArray *missingNames = [NSMutableArray array];
                 for (unsigned c = 0; c < 6; ++c) if (missing & (1u << c)) [missingNames addObject:names[c]];
-                [deficits addObject:@{@"goalIndex":@(g),@"matchedColorCount":@(hits),@"requiredColorCount":@(goal.count),
+                [deficits addObject:@{@"goalIndex":@(g),@"firstWaveOnly":@(firstOnly),@"matchedColorCount":@(hits),@"requiredColorCount":@(goal.count),
                     @"additionalColorsNeeded":@(goal.count - hits),@"absentAllowedColors":@(missing),@"absentAllowedColorNames":missingNames}];
             }
             [phases addObject:@{@"sharedPhase":@(shared),@"independentPhase":independent ? @(target) : @(-1),
-                @"matchedColors":@(matched),@"deficits":deficits}];
+                @"matchedColors":@(matched),@"firstWaveColors":@(evaluation.firstWaveColors),@"deficits":deficits}];
         }
     NSMutableArray *missingNames = [NSMutableArray array];
     for (unsigned c = 0; c < 6; ++c) if (failedUnion & (1u << c)) [missingNames addObject:names[c]];
     return @{@"valid":@YES,@"applicable":@YES,@"scope":independent ? @"target-independent-other-shared-phases" : @"all-shared-spinner-phases",
-        @"firstWaveOnly":@(probe.bonusFirstWave),@"phases":phases,@"phaseCount":@(phases.count),
+        @"firstWaveOnly":@(probe.goals.bonusFirstWave),@"firstWaveHeartsRequired":@(options.goals.firstWaveHearts),@"phases":phases,@"phaseCount":@(phases.count),
         @"missingInAnyFailedPhase":@(failedUnion),@"missingInAnyFailedPhaseNames":[missingNames componentsJoinedByString:@"／"],
         @"missingSemantics":@"absent allowed alternatives in unmet colour clauses; only additionalColorsNeeded is required"};
 }
@@ -273,7 +276,7 @@ NSDictionary *EvaluationTrace(const PHOrbEvaluation &value, const PHOrbGoalSet &
         @"resolvedFours":@(value.resolvedFours),@"fixedBoardSatisfied":@(value.fixedBoardSatisfied),
         @"unmatchableRecoveryPredicted":@(value.unmatchableRecovered),@"recoveredColors":@(value.recoveredColors),
         @"recoveryHeartFours":@(value.recoveryHeartFours),@"nativeUnmatchableRecoveryConfirmed":@NO,
-        @"bonusTriggersFirstWaveRequired":@(goals.bonusFirstWave),
+        @"bonusTriggersFirstWaveRequired":@(goals.bonusFirstWave),@"firstWaveHeartsRequired":@(goals.firstWaveHearts),
         @"cascadeShapes":@(value.cascadeShapes), @"cascadeWaves":@(value.cascadeWaves), @"cascadeWavesScope":@"maximum-across-phases",
         @"cascadeGoalHits":@[@(value.cascadeGoalHits[0]),@(value.cascadeGoalHits[1]),@(value.cascadeGoalHits[2]),
             @(value.cascadeGoalHits[3]),@(value.cascadeGoalHits[4]),@(value.cascadeGoalHits[5])],

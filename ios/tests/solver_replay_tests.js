@@ -35,6 +35,11 @@ const one = value => parse(value).records[0];
   const phase = M.phaseRows(selected)[0];
   assert.match(phase.message, /還差 1 種；可補選項：水／木/);
   assert.match(M.phaseRows(selected)[1].message, /顏色條款均達成/);
+  const mixed = M.phaseRows({phases: {valid: true, applicable: true, firstWaveHeartsRequired: true, firstWaveOnly: false,
+    phases: [{matchedColors: 35, firstWaveColors: 1, deficits: [
+      {goalIndex: 1, firstWaveOnly: true, additionalColorsNeeded: 1, absentAllowedColors: 32}]}]}})[0];
+  assert.match(mixed.message, /首消還差 1 種.*心/);
+  assert.match(mixed.matched, /心.*首消 火/);
 }
 {
   const log = '\uFEFFNative heading\nOrb searchTrace (row-major, zero-based path): ' + JSON.stringify(F.trace()) +

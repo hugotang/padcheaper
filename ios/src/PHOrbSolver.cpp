@@ -5,6 +5,7 @@
 #include "PHOrbTimedFishing.h"
 #include "PHOrbAssistFishing.h"
 #include "PHOrbAttackScore.h"
+#include "PHOrbInventory.h"
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -118,7 +119,7 @@ struct Context {
     unsigned colorPatternGoal = PHOrbMaxGoals;
     // Ordinary multi-colour recovery may avoid spinner cells. It never opens
     // a spinner or changes exact goals; the primary objective/beam is retained.
-    bool colorRecovery = false, colorGuidance = false, thornColorGuidance = false;
+    bool colorRecovery = false, colorGuidance = false, thornColorGuidance = false, guideFirstWaveHearts = false;
     // Fixed plans may combine first-removal colours with shapes. Only their
     // existing recovery passes use this hint; ordinary eligibility is unchanged.
     bool fixedColorGuidance = false;
@@ -358,6 +359,7 @@ Context MakeContext(const PHOrbBoard &board, const PHOrbGoalSet &goals, bool gui
         const auto &goal = goals.items[g];
         if (goal.kind == PHOrbGoalColors || (context.colorRecovery && goal.kind == PHOrbGoalMatch))
             context.wantedColors |= goal.colors & ~context.unmatchable;
+        if (context.colorRecovery && PHOrbGoalNeedsFirstWaveHearts(&goals,&goal)) context.guideFirstWaveHearts = true;
         // The template explicitly requires every colour in this clause. Do
         // not reinterpret ordinary subset/count goals or activity objectives.
         if (guidance && fixedBoard.firstColors && fishCell < 0 && !activity.firstWaveOnly &&
@@ -384,24 +386,14 @@ Context MakeContext(const PHOrbBoard &board, const PHOrbGoalSet &goals, bool gui
 }
 
 unsigned Needed(const PHOrbGoal &goal, unsigned w, unsigned h) {
-    switch (goal.kind) {
-        case PHOrbGoalSquare: return 9;
-        case PHOrbGoalL: case PHOrbGoalT: case PHOrbGoalCross: return 5;
-        case PHOrbGoalRow: return w;
-        case PHOrbGoalColumn: case PHOrbGoalPureColumn: return h;
-        case PHOrbGoalFour: return 4;
-        case PHOrbGoalMatch: case PHOrbGoalExact: return goal.length;
-        default: return 3;
-    }
+    return std::max(3u,PHOrbGoalGroupLength(&goal,w,h));
 }
 
 using Inventory = std::array<unsigned, PHOrbTypes>;
 
 unsigned ComboCapacity(const Inventory &inventory, const Context &context) {
-    unsigned result = 0, minimum = std::max(context.minErase, context.minMatch);
-    for (unsigned c = 0; c < PHOrbTypes; ++c)
-        if (context.fixedBoard.unmatchableRecoveryColors || !(context.unmatchable & (1u << c))) result += inventory[c] / minimum;
-    return result;
+    return PHOrbInventoryComboUpper(inventory,context.goals,context.width,context.height,
+        std::max(context.minErase,context.minMatch),context.fixedBoard.unmatchableRecoveryColors ? 0 : context.unmatchable);
 }
 
 // Optimistic inventory ceiling for the guaranteed first-removal four count.
@@ -478,7 +470,7 @@ bool RecoveryFourGoals(const PHOrbBoard &board, const PHOrbGoalSet &base, unsign
     return true;
 }
 
-PHOrbInventoryIssue CheckInventory(const Inventory &inventory, const Context &context, unsigned phase) {
+PHOrbInventoryIssue CheckInventory(const Inventory &inventory, const Context &context, unsigned phase, unsigned comboUpper) {
     const auto fail = [&](PHOrbInventoryKind kind, unsigned goal, unsigned color, unsigned required, unsigned available) {
         return PHOrbInventoryIssue{kind, goal, color, required, available, phase, context.variants};
     };
@@ -489,12 +481,16 @@ PHOrbInventoryIssue CheckInventory(const Inventory &inventory, const Context &co
             return fail(PHOrbInventoryKind::ShapeOrbs, 0, color, PHOrbRequiredShapeOrbs(&context.goals, color), inventory[color]);
     for (unsigned g = 0; g < context.goals.count; ++g) {
         const auto &goal = context.goals.items[g];
+        if (goal.kind == PHOrbGoalCombo) {
+            if (comboUpper < goal.count) return fail(PHOrbInventoryKind::GoalCapacity,g,0,goal.count,comboUpper);
+            continue;
+        }
         if (goal.kind == PHOrbGoalExact && (goal.length < context.minErase || goal.length < context.minMatch))
             return fail(PHOrbInventoryKind::MatchRule, g, 0, std::max(context.minErase, context.minMatch), goal.length);
         unsigned possible = 0, needed = std::max({Needed(goal, context.width, context.height), context.minErase, context.minMatch});
         for (unsigned c = 0; c < PHOrbTypes; ++c)
             if ((context.fixedBoard.unmatchableRecoveryColors || !(context.unmatchable & (1u << c))) &&
-                (goal.kind == PHOrbGoalCombo || (goal.colors & (1u << c))))
+                (goal.colors & (1u << c)))
                 possible += goal.kind == PHOrbGoalColors ? unsigned(inventory[c] >= needed) : inventory[c] / needed;
         if (possible < goal.count) return fail(PHOrbInventoryKind::GoalCapacity, g, 0, goal.count, possible);
     }
@@ -521,9 +517,10 @@ InventoryAnalysis InspectInventory(const Cells &cells, const Context &context) {
         for (unsigned phase = 0; phase < context.variants; ++phase) {
             auto inventory = phases[phase];
             if (displaced >= 0) { --inventory[unsigned(displaced)]; ++inventory[unsigned(context.fishColor)]; }
-            upper = std::min(upper, ComboCapacity(inventory, context));
+            const unsigned phaseUpper = ComboCapacity(inventory,context);
+            upper = std::min(upper,phaseUpper);
             // Retain the ordinary check's first failing shared phase.
-            if (failure.kind == PHOrbInventoryKind::None) failure = CheckInventory(inventory, context, phase);
+            if (failure.kind == PHOrbInventoryKind::None) failure = CheckInventory(inventory,context,phase,phaseUpper);
         }
         result.comboUpper = std::max(result.comboUpper, upper);
         possible |= failure.kind == PHOrbInventoryKind::None;
@@ -636,9 +633,10 @@ void ColorGuidance(Score &score, const std::array<Bits, PHOrbTypes> &colors, con
     const unsigned matched = (score.matchedColors & ~firstRequired) |
         (score.result.firstWaveColors & firstRequired);
     if (context.colorPatternGoal == PHOrbMaxGoals) return;
+    const bool missingFirstHearts = context.guideFirstWaveHearts && !(score.result.firstWaveColors & 32);
     std::array<ColorHint, PHOrbBasicTypes> hints{};
     for (unsigned c = 0; c < PHOrbBasicTypes; ++c) if (context.wantedColors & (1u << c)) {
-        if (matched & (1u << c)) score.colorProgress[c] = 4096;
+        if ((matched & (1u << c)) && !(c == 5 && missingFirstHearts)) score.colorProgress[c] = 4096;
         else {
             hints[c] = RepairColor(colors[c] & ~context.dynamicSpinners, context.patterns[context.colorPatternGoal], c, context, movement);
             score.colorProgress[c] = hints[c].value;
@@ -655,7 +653,8 @@ void ColorGuidance(Score &score, const std::array<Bits, PHOrbTypes> &colors, con
             score.colorGuidedProgress += score.goalProgress[g]; continue;
         }
         std::array<unsigned, PHOrbBasicTypes> order{{0,1,2,3,4,5}};
-        const unsigned missing = goal.colors & ~context.unmatchable & ~matched;
+        const unsigned clauseMatched = PHOrbGoalNeedsFirstWaveHearts(&context.goals,&goal) ? score.result.firstWaveColors : matched;
+        const unsigned missing = goal.colors & ~context.unmatchable & ~clauseMatched;
         const auto value = [&](unsigned c) { return missing & (1u << c) ? hints[c].value : 0u; };
         std::sort(order.begin(), order.end(), [&](unsigned a, unsigned b) {
             if (value(a) != value(b)) return value(a) > value(b);
@@ -923,20 +922,26 @@ unsigned ThreeHeartLineDistance(Bits hearts,unsigned width,unsigned height) {
     return unsigned(std::min(along(xs,int(width))+ys[2]-ys[0],along(ys,int(height))+xs[2]-xs[0]));
 }
 
-// With spare hearts, a straight four may use any four donors. Two adjacent
-// legal triple starts delimit each window under the normal match-three rule.
-unsigned FourHeartLineHoles(Bits hearts, const Context &context) {
-    unsigned holes = 4;
+// Called only when the first wave has no exact four. A filled window then
+// needs separation. A one-hole window needs a spare heart outside the line.
+unsigned FourHeartLineDistance(Bits hearts, const Context &context) {
+    unsigned distance = 4;
     for (unsigned axis = 0; axis < 2; ++axis) {
         const unsigned stride = axis ? context.width : 1;
         const Bits line = 1 | (Bits(1) << stride) | (Bits(1) << (2 * stride)) | (Bits(1) << (3 * stride));
         Bits starts = context.runStarts[axis] & (context.runStarts[axis] >> stride);
-        for (; starts && holes; starts &= starts - 1) {
-            const unsigned cell = unsigned(__builtin_ctzll(starts));
-            holes = std::min(holes, 4 - Count(hearts & (line << cell)));
+        for (; starts; starts &= starts - 1) {
+            const Bits window = line << __builtin_ctzll(starts);
+            const Bits missing = window & ~hearts;
+            const unsigned holes = Count(missing);
+            if (!holes) return 1;
+            if (holes == 1) {
+                if (!(missing & context.blocked) && (MoveNeighbours(missing,context) & hearts & ~window & ~context.blocked)) return 1;
+                distance = std::min(distance,2u);
+            } else distance = std::min(distance,holes);
         }
     }
-    return holes;
+    return distance;
 }
 unsigned HeartRecoveryLineHoles(Bits hearts, const Context &context) {
     const unsigned donors=Count(hearts), length=donors<6 ? donors : 3;
@@ -979,9 +984,6 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
         if (i % width + 2 < width && cells[i] == cells[i + 2]) ++score.potential;
         if (i + 2 * width < size && cells[i] == cells[i + 2 * width]) ++score.potential;
     }
-    if (context.guideHeartMatch) score.heartDistance = uint8_t(context.activity.preferHeartThree ?
-        ThreeHeartLineDistance(colors[5],width,height) : context.activity.preferHeartRecovery ?
-        HeartRecoveryLineHoles(colors[5],context) : FourHeartLineHoles(colors[5],context));
     auto waveColors = colors;
     std::array<Bits,PHOrbBasicTypes> afterClearColors{};
     for (unsigned wave = 0; wave < size / 3; ++wave) {
@@ -1135,7 +1137,7 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
             for (unsigned g = 0; g < context.goals.count; ++g) {
                 const auto &goal = context.goals.items[g];
                 if (wave && (context.activity.firstWaveOnly || context.goals.bonusFirstWave ||
-                    (context.goals.firstWaveHearts && goal.kind==PHOrbGoalMatch && goal.colors==32))) continue;
+                    PHOrbGoalNeedsFirstWaveHearts(&context.goals,&goal))) continue;
                 if (!(goal.colors & (1u << color))) continue;
                 const bool recoveredFour = wave && result.unmatchableRecovered && goal.kind == PHOrbGoalFour &&
                     (context.unmatchable & (1u << color)) && count == 4;
@@ -1192,6 +1194,11 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
         result.masterColors=uint8_t(Count(result.resolvedAttackColors&context.attack.roster.colors));
         if (result.masterAwakenings && result.masterColors>=4)
             result.masterAttackBaseline=PHOrbAttackBaseline(context.attack.roster,attackMatches,context.attack.comboAdjustment,true);
+    }
+    if (context.guideHeartMatch) {
+        if (context.activity.preferHeartThree) score.heartDistance=uint8_t(ThreeHeartLineDistance(colors[5],width,height));
+        else if (context.activity.preferHeartRecovery) score.heartDistance=uint8_t(HeartRecoveryLineHoles(colors[5],context));
+        else if (!(result.firstWaveFourColors&32)) score.heartDistance=uint8_t(FourHeartLineDistance(colors[5],context));
     }
     result.attackBaselineKnown=context.attack.roster.known;
     result.attackPreference=context.attack.roster.known;
@@ -1331,6 +1338,61 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
     return score;
 }
 
+// All comparisons describe the same release under a different spinner phase.
+// A forbidden attack colour can occur in any phase; a credited shape or heal
+// must be available in every phase. Route timing is applied after aggregation.
+void MergePhaseEvaluation(PHOrbEvaluation &a, const PHOrbEvaluation &b, const Context &context) {
+    a.combos = std::min(a.combos, b.combos); a.erased = std::min(a.erased, b.erased);
+    a.firstWaveCombos = std::min(a.firstWaveCombos,b.firstWaveCombos);
+    a.cascadeWaves = std::max(a.cascadeWaves,b.cascadeWaves);
+    a.firstWaveColors &= b.firstWaveColors;
+    a.resolvedAttackColors |= b.resolvedAttackColors;
+    a.firstWaveFourColors &= b.firstWaveFourColors;
+    a.attackFourColors &= b.attackFourColors;
+    a.recoveredColors &= b.recoveredColors;
+    a.recoveryHeartFours = std::min(a.recoveryHeartFours,b.recoveryHeartFours);
+    a.unmatchableRecovered &= b.unmatchableRecovered;
+    a.firstWaveFours = std::min(a.firstWaveFours,b.firstWaveFours);
+    a.resolvedFours = std::max(a.resolvedFours,b.resolvedFours);
+    a.fixedBoardSatisfied &= b.fixedBoardSatisfied;
+    if (context.activity.firstWaveOnly) {
+        a.activityValue = std::min(a.activityValue,b.activityValue);
+        a.preparationReady &= b.preparationReady;
+        for (unsigned c = 0; c < 6; ++c) {
+            a.retainedAfterConversion[c] = std::min(a.retainedAfterConversion[c],b.retainedAfterConversion[c]);
+        }
+    }
+    for (unsigned c=0;c<6;++c) {
+        a.rowGroups[c]=std::min(a.rowGroups[c],b.rowGroups[c]);
+        a.squareGroups[c]=std::min(a.squareGroups[c],b.squareGroups[c]);
+        a.linkGroups[c]=std::min(a.linkGroups[c],b.linkGroups[c]);
+        a.largestGroups[c]=std::min(a.largestGroups[c],b.largestGroups[c]);
+    }
+    a.poisonErased = std::max(a.poisonErased, b.poisonErased);
+    a.mortalPoisonErased = std::max(a.mortalPoisonErased, b.mortalPoisonErased);
+    a.unmatchedBombs = std::max(a.unmatchedBombs, b.unmatchedBombs);
+    a.heartFours = std::min(a.heartFours, b.heartFours);
+    a.heartMatches = std::min(a.heartMatches, b.heartMatches);
+    a.firstWaveHeartOrbs=std::min(a.firstWaveHeartOrbs,b.firstWaveHeartOrbs);
+    a.heartRecoveryUnits=std::min(a.heartRecoveryUnits,b.heartRecoveryUnits);
+    a.healingEstimate=std::min(a.healingEstimate,b.healingEstimate);
+    a.healingProgress=std::min(a.healingProgress,b.healingProgress);
+    a.attackShapeValue=std::min(a.attackShapeValue,b.attackShapeValue);
+    a.attackBaseline=std::min(a.attackBaseline,b.attackBaseline);
+    a.attackUntimedBaseline=std::min(a.attackUntimedBaseline,b.attackUntimedBaseline);
+    a.masterAttackBaseline=std::min(a.masterAttackBaseline,b.masterAttackBaseline);
+    a.masterColors=std::min(a.masterColors,b.masterColors);
+    a.matchedGoals = 0;
+    for (unsigned g = 0; g < context.goals.count; ++g) {
+        a.goalHits[g] = std::min(a.goalHits[g],b.goalHits[g]);
+        a.cascadeGoalHits[g] = std::min(a.cascadeGoalHits[g],b.cascadeGoalHits[g]);
+        a.matchedGoals += a.goalHits[g] >= context.goals.items[g].count;
+    }
+    a.goalsMet = a.matchedGoals == context.goals.count && a.fixedBoardSatisfied &&
+        (!context.activity.preparation || a.preparationReady);
+    a.hazardsSafe = ReleaseHazardsSafe(a,context.allowPoisonWithHeartFour);
+}
+
 Score Evaluate(Cells cells, const Context &context) {
     if (context.variants == 1) return EvaluateStatic(cells, context);
     Score worst;
@@ -1343,52 +1405,9 @@ Score Evaluate(Cells cells, const Context &context) {
             if (context.dynamicSpinners & (Bits(1) << i)) cells[i] = context.spinnerStates[phase][i];
         Score variant = EvaluateStatic(cells, context);
         if (!phase) { worst = variant; continue; }
-        auto &a = worst.result;
-        const auto &b = variant.result;
-        a.combos = std::min(a.combos, b.combos); a.erased = std::min(a.erased, b.erased);
-        a.firstWaveCombos = std::min(a.firstWaveCombos,b.firstWaveCombos);
-        a.cascadeWaves = std::max(a.cascadeWaves,b.cascadeWaves);
-        a.firstWaveColors &= b.firstWaveColors;
-        a.resolvedAttackColors |= b.resolvedAttackColors;
-        a.firstWaveFourColors &= b.firstWaveFourColors;
-        a.attackFourColors &= b.attackFourColors;
-        a.recoveredColors &= b.recoveredColors;
-        a.recoveryHeartFours = std::min(a.recoveryHeartFours,b.recoveryHeartFours);
-        a.unmatchableRecovered &= b.unmatchableRecovered;
-        a.firstWaveFours = std::min(a.firstWaveFours,b.firstWaveFours);
-        a.resolvedFours = std::max(a.resolvedFours,b.resolvedFours);
-        a.fixedBoardSatisfied &= b.fixedBoardSatisfied;
+        MergePhaseEvaluation(worst.result,variant.result,context);
         worst.fixedProgress = std::min(worst.fixedProgress,variant.fixedProgress);
-        if (context.activity.firstWaveOnly) {
-            a.activityValue = std::min(a.activityValue,b.activityValue);
-            a.preparationReady &= b.preparationReady;
-            for (unsigned c = 0; c < 6; ++c) {
-                a.retainedAfterConversion[c] = std::min(a.retainedAfterConversion[c],b.retainedAfterConversion[c]);
-            }
-        }
-        for (unsigned c=0;c<6;++c) {
-            a.rowGroups[c]=std::min(a.rowGroups[c],b.rowGroups[c]);
-            a.squareGroups[c]=std::min(a.squareGroups[c],b.squareGroups[c]);
-            a.linkGroups[c]=std::min(a.linkGroups[c],b.linkGroups[c]);
-            a.largestGroups[c]=std::min(a.largestGroups[c],b.largestGroups[c]);
-        }
-        a.poisonErased = std::max(a.poisonErased, b.poisonErased);
-        a.mortalPoisonErased = std::max(a.mortalPoisonErased, b.mortalPoisonErased);
-        a.unmatchedBombs = std::max(a.unmatchedBombs, b.unmatchedBombs);
-        a.heartFours = std::min(a.heartFours, b.heartFours);
-        a.heartMatches = std::min(a.heartMatches, b.heartMatches);
-        a.firstWaveHeartOrbs=std::min(a.firstWaveHeartOrbs,b.firstWaveHeartOrbs);
-        a.heartRecoveryUnits=std::min(a.heartRecoveryUnits,b.heartRecoveryUnits);
-        a.healingEstimate=std::min(a.healingEstimate,b.healingEstimate);
-        a.healingProgress=std::min(a.healingProgress,b.healingProgress);
-        a.attackShapeValue=std::min(a.attackShapeValue,b.attackShapeValue);
-        a.attackBaseline=std::min(a.attackBaseline,b.attackBaseline);
-        a.attackUntimedBaseline=std::min(a.attackUntimedBaseline,b.attackUntimedBaseline);
-        a.masterAttackBaseline=std::min(a.masterAttackBaseline,b.masterAttackBaseline);
-        a.masterColors=std::min(a.masterColors,b.masterColors);
-        a.hazardsSafe &= b.hazardsSafe;
         for (unsigned g = 0; g < context.goals.count; ++g) {
-            a.goalHits[g] = std::min(a.goalHits[g], b.goalHits[g]);
             if (variant.goalProgress[g] < worst.goalProgress[g]) {
                 worst.goalProgress[g] = variant.goalProgress[g]; worst.layouts[g] = variant.layouts[g];
             }
@@ -1397,14 +1416,6 @@ Score Evaluate(Cells cells, const Context &context) {
         worst.potential = std::min(worst.potential, variant.potential);
         worst.matchedColors &= variant.matchedColors;
     }
-    worst.result.matchedGoals = 0;
-    for (unsigned g = 0; g < context.goals.count; ++g)
-        worst.result.matchedGoals += worst.result.goalHits[g] >= context.goals.items[g].count;
-    worst.result.goalsMet = worst.result.matchedGoals == context.goals.count && worst.result.fixedBoardSatisfied;
-    if (context.activity.preparation) worst.result.goalsMet &= worst.result.preparationReady;
-    // If any phase clears poison, the team policy requires a heart four in
-    // every phase, including those that would not clear poison themselves.
-    worst.result.hazardsSafe = ReleaseHazardsSafe(worst.result, context.allowPoisonWithHeartFour);
     FinishProgress(worst, context);
     if (context.colorGuidance) {
         std::array<Bits, PHOrbTypes> colors{};
@@ -2419,16 +2430,27 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                 search(guided,depth,primaryFocus,now+(until-now)/2,false);
             }
             if (improveHeartRoute() && !timedOut && !cancel.load(std::memory_order_relaxed) && Clock::now()<until) {
-                // Carrying a heart can bridge a distant pair in one drag.
-                // The main beam already explored every legal start. A fixed
-                // non-heart start still gets its alternative ordering here.
-                beam.clear();
-                std::copy_if(starts.begin(), starts.end(), std::back_inserter(beam), [](const Node &node) {
-                    return node.cells[node.path[0]] == 5;
-                });
-                if (beam.empty()) beam=starts;
-                ++heartGuidePasses;
-                search(guided,startDepth,primaryFocus,until,false);
+                // Two separated triples may need a different starting orb to
+                // keep the leader group while assembling a four. Search both
+                // clauses from every legal start in the remaining heart share.
+                AttackAlternative four;
+                if (context.activity.preferHeartFour && best.score.result.heartMatches>=2 && missingHeartGroup() &&
+                    AttackAlternativeGoals(context,{PHOrbGoalFour,32,1,0},four)) {
+                    const auto joint=MakeContext(board,four.goals,true,options.allowPoisonWithHeartFour,
+                        options.diagonal,options.activity,-1,0,options.fixedBoard,options.healing,options.attack);
+                    beam=starts; ++heartGuidePasses;
+                    search(joint,startDepth,four.focus,until,false,false,false,true,options.steps,128);
+                } else {
+                    // Carrying a heart can bridge a distant pair in one drag.
+                    // Keep a fixed non-heart start when that is the only choice.
+                    beam.clear();
+                    std::copy_if(starts.begin(), starts.end(), std::back_inserter(beam), [](const Node &node) {
+                        return node.cells[node.path[0]] == 5;
+                    });
+                    if (beam.empty()) beam=starts;
+                    ++heartGuidePasses;
+                    search(guided,startDepth,primaryFocus,until,false);
+                }
             }
         }
         // Preserve the established recovery-four opportunity, while reserving
@@ -2606,6 +2628,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         route.attackAlternativeCandidates=attackAlternativeCandidates;
         route.attackAlternativeImprovements=uint8_t(attackAlternativeImprovements);
         route.heartThreeGuidePasses=context.activity.preferHeartThree ? uint8_t(heartGuidePasses) : 0;
+        route.heartFourGuidePasses=context.activity.preferHeartFour ? uint8_t(heartGuidePasses) : 0;
         route.heartRecoveryGuidePasses=context.activity.preferHeartRecovery ? uint8_t(heartGuidePasses) : 0;
         route.sixFourRepairPasses = uint8_t(sixFourRepairPasses);
         route.sixFourRepairCandidates = sixFourRepairCandidates;

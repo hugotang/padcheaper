@@ -35,6 +35,22 @@ typedef struct {
     bool firstWaveHearts; // The ordinary heart-match goal supplies a release HP lower bound.
 } PHOrbGoalSet;
 
+static inline unsigned PHOrbGoalGroupLength(const PHOrbGoal *goal, unsigned width, unsigned height) {
+    switch (goal->kind) {
+        case PHOrbGoalMatch: case PHOrbGoalExact: return goal->length;
+        case PHOrbGoalFour: return 4;
+        case PHOrbGoalL: case PHOrbGoalCross: case PHOrbGoalT: return 5;
+        case PHOrbGoalSquare: return 9;
+        case PHOrbGoalRow: return width;
+        case PHOrbGoalColumn: case PHOrbGoalPureColumn: return height;
+        default: return 0;
+    }
+}
+
+static inline bool PHOrbGoalNeedsFirstWaveHearts(const PHOrbGoalSet *goals, const PHOrbGoal *goal) {
+    return goals->firstWaveHearts && goal->kind == PHOrbGoalMatch && goal->colors == 32;
+}
+
 typedef struct {
     uint32_t hp, maximumHP, pendingDamage;
     bool known;
@@ -526,7 +542,8 @@ typedef struct {
     uint8_t squareRecoveryPasses; // Subset of searchPasses, at most two; same deadline.
     uint8_t cascadeRecoveryPasses; // Subset of searchPasses; actual gravity-board hints.
     uint8_t heartThreeGuidePasses; // 4P low HP, retained drag and optional fresh starts on the same deadline.
-    uint8_t heartRecoveryGuidePasses; // Ordinary heart recovery without an effective heart-four provider.
+    uint8_t heartFourGuidePasses; // Passes seeking a first-wave four with effective recovery awakenings.
+    uint8_t heartRecoveryGuidePasses; // Ordinary heart recovery when a separate effective four is unavailable.
     uint8_t attackAlternativePasses, attackAlternativeImprovements; // At most four optional directions, same deadline.
     uint32_t attackAlternativeCandidates; // Canonically scored against the original goals.
     uint8_t sixFourRepairPasses; // Subset of searchPasses; full-gesture segment repair, at most two.

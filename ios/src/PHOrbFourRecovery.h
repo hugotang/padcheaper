@@ -1,8 +1,10 @@
 #pragma once
 #include "PHOrbModel.h"
+#include "PHOrbInventory.h"
 #include <algorithm>
 #include <cstring>
 #include <cmath>
+#include <numeric>
 
 // Eligibility predicts only inventory, never a route or random skyfall.
 static inline bool PHOrbFourEffectKnown(const PHOrbFourEffect &e) {
@@ -75,7 +77,7 @@ static inline unsigned PHOrbFourSkillCombo(const PHOrbFourMember &skill) {
     return combo; // Native type160 replaces the active adjustment; it does not stack.
 }
 static inline bool PHOrbFourProjectedCounts(const PHOrbBoard &board,const PHOrbFourMember &skill,unsigned (&counts)[6],
-    unsigned *comboCapacity=nullptr,bool requireChange=true) {
+    unsigned *comboCapacity=nullptr,bool requireChange=true,unsigned *remainingColors=nullptr) {
     if (!skill.known || !skill.effectCount || skill.effectCount>16 || !PHOrbFourCounts(board,counts)) return false;
     uint8_t cells[30]; bool locked[30];
     for (unsigned i=0;i<30;++i) { cells[i]=board.types[i]; locked[i]=board.flags[i]&PHOrbFlagLocked; }
@@ -141,6 +143,7 @@ static inline bool PHOrbFourProjectedCounts(const PHOrbBoard &board,const PHOrbF
         if (exact) for (unsigned c:counts) *comboCapacity+=c/3;
         else *comboCapacity=PHOrbFourComboCapacity(counts,possibleColors);
     }
+    if (remainingColors) *remainingColors=possibleColors;
     return changed || !requireChange;
 }
 static inline bool PHOrbFourLowHP(const PHOrbSnapshot &s,unsigned percent=50) {
@@ -157,11 +160,6 @@ static inline unsigned PHOrbFourPreferredHeartCount(const PHOrbSnapshot &s) {
     if (counts[5]>=4 && s.assistRecovery.valid && s.assistRecovery.heartFourKnown &&
         (s.assistRecovery.heartFourProviders&31)) return 4;
     return 0;
-}
-static inline bool PHOrbFourOrdinaryHeartRecoveryPreferred(const PHOrbSnapshot &s) {
-    unsigned counts[6]{};
-    return PHOrbFourLowHP(s) && PHOrbFourCounts(s.board,counts) && counts[5]>=4 &&
-        !(s.assistRecovery.valid && s.assistRecovery.heartFourKnown && (s.assistRecovery.heartFourProviders&31));
 }
 static inline bool PHOrbFourReadyMember(const PHOrbSnapshot &s,unsigned slot) {
     if (slot<1 || slot>4 || !s.fourSkills.valid || !s.automation.valid) return false;
@@ -192,28 +190,56 @@ static inline uint32_t PHOrbFourHealAmount(const PHOrbSnapshot &s,const PHOrbFou
     }
     return uint32_t(std::min<uint64_t>(missing,total));
 }
-static inline bool PHOrbFourInventoryFits(const unsigned (&counts)[6],const PHOrbGoalSet &goals,unsigned combo,
-    unsigned capacity=UINT32_MAX) {
-    if (goals.count>PHOrbMaxGoals) return false;
-    unsigned combos=capacity; if (capacity==UINT32_MAX) { combos=0; for (unsigned c:counts) combos+=c/3; }
-    if (combos<combo) return false;
+static inline unsigned PHOrbFourGoalComboCapacity(const unsigned (&counts)[6],const PHOrbGoalSet &goals,
+    unsigned capacity=UINT32_MAX,unsigned remainingColors=0) {
+    if (goals.count>PHOrbMaxGoals) return 0;
+    if (!remainingColors || std::accumulate(std::begin(counts),std::end(counts),0u)==30)
+        return std::min(capacity,PHOrbInventoryComboUpper(counts,goals,6,5,3));
+    // The actual split is unknown. After reserving one qualifying group for
+    // each hit, at most ceil(length/3)-1 triples per hit can be lost. Sum the
+    // losses for potentially disjoint groups. Nested minimum links can share
+    // the confirmed larger group's colour and size in every distribution.
+    if (capacity==UINT32_MAX) capacity=PHOrbFourComboCapacity(counts,remainingColors);
+    unsigned loss=0;
     for (unsigned i=0;i<goals.count;++i) {
-        const auto &g=goals.items[i]; unsigned hits=0,need=0;
-        if (g.kind==PHOrbGoalCombo) { if (combos<g.count) return false; continue; }
-        switch (g.kind) {
-            case PHOrbGoalColors: need=3; break;
-            case PHOrbGoalMatch: case PHOrbGoalExact: need=g.length; break;
-            case PHOrbGoalL: case PHOrbGoalT: case PHOrbGoalCross: case PHOrbGoalColumn: case PHOrbGoalPureColumn: need=5; break;
-            case PHOrbGoalSquare: need=9; break;
-            case PHOrbGoalRow: need=6; break;
-            case PHOrbGoalFour: need=4; break;
-            default: return false;
+        const auto &g=goals.items[i];
+        const unsigned length=PHOrbGoalGroupLength(&g,6,5);
+        if (length<=3) continue;
+        if (g.kind==PHOrbGoalMatch || (g.colors&(g.colors-1))) {
+            bool covered=false;
+            for (unsigned j=0;j<goals.count;++j) if (j!=i) {
+                const auto &other=goals.items[j];
+                const unsigned size=PHOrbGoalGroupLength(&other,6,5);
+                if ((other.colors&~g.colors) || other.count<g.count) continue;
+                if ((g.kind==PHOrbGoalMatch && size>=length) || (g.kind==other.kind && size==length)) {
+                    covered=true; break;
+                }
+            }
+            if (covered) continue;
         }
+        loss+=(length-1)/3*g.count;
+    }
+    return capacity>loss ? capacity-loss : 0;
+}
+static inline bool PHOrbFourInventoryFits(const unsigned (&counts)[6],const PHOrbGoalSet &goals,unsigned combo,
+    unsigned capacity=UINT32_MAX,unsigned remainingColors=0) {
+    if (!PHOrbGoalsValid(&goals)) return false;
+    if (goals.count>1) for (unsigned c=0;c<6;++c)
+        if (PHOrbRequiredShapeOrbs(&goals,c)>counts[c]) return false;
+    for (unsigned i=0;i<goals.count;++i) {
+        const auto &g=goals.items[i]; unsigned hits=0;
+        if (g.kind==PHOrbGoalCombo) { combo=std::max(combo,unsigned(g.count)); continue; }
+        const unsigned need=g.kind==PHOrbGoalColors ? 3u : PHOrbGoalGroupLength(&g,6,5);
         if (need<3) return false;
         for (unsigned c=0;c<6;++c) if (g.colors&(1u<<c)) hits+=g.kind==PHOrbGoalColors ? counts[c]>=need : counts[c]/need;
+        // For a random projection, remainingColors covers every possible
+        // cell colour. Thirty fire/heart cells guarantee 15 in one colour.
+        if (!hits && g.kind==PHOrbGoalMatch && g.count==1 && remainingColors && !(remainingColors&~unsigned(g.colors)) &&
+            30u>(need-1)*unsigned(__builtin_popcount(remainingColors)))
+            hits=1;
         if (hits<g.count) return false;
     }
-    return true;
+    return !combo || PHOrbFourGoalComboCapacity(counts,goals,capacity,remainingColors)>=combo;
 }
 static inline unsigned PHOrbFourRequiredCombo(const PHOrbSnapshot &s,const PHOrbGoalSet &goals,unsigned target,
     unsigned replacement=0) {
@@ -227,28 +253,62 @@ static inline unsigned PHOrbFourRequiredCombo(const PHOrbSnapshot &s,const PHOrb
         (int16_t(uint16_t(c.subtractTurns<<6))>0 ? c.subtract : 0);
     return target+debit>bonus ? target+debit-bonus : 1;
 }
+static inline bool PHOrbFourCanReserveHeartFour(const PHOrbGoalSet &goals,const unsigned (&counts)[6],unsigned combo=0) {
+    if (counts[5]<4 || !PHOrbGoalsValid(&goals)) return false;
+    unsigned spare[6]; std::copy_n(counts,6,spare); spare[5]-=4;
+    PHOrbGoalSet rest{};
+    for (unsigned i=0;i<goals.count;++i) {
+        auto g=goals.items[i];
+        if (g.kind==PHOrbGoalCombo) { combo=std::max(combo,unsigned(g.count)); continue; }
+        const bool shares=(g.colors&32) && (g.kind==PHOrbGoalFour || g.kind==PHOrbGoalColors ||
+            (g.kind==PHOrbGoalMatch && g.length<=4) || (g.kind==PHOrbGoalExact && g.length==4));
+        if (shares) {
+            if (g.count<=1) continue;
+            --g.count;
+            if (g.kind==PHOrbGoalColors) g.colors&=~32u; // Further hits must be distinct colours.
+        }
+        // Removing the heart alternative can turn two distinct colour clauses
+        // into the same mask. Keep the stronger residual count in either order.
+        if (g.kind==PHOrbGoalColors) {
+            auto same=std::find_if(rest.items,rest.items+rest.count,[&](const auto &other) {
+                return other.kind==g.kind && other.colors==g.colors;
+            });
+            if (same!=rest.items+rest.count) { same->count=std::max(same->count,g.count); continue; }
+        }
+        rest.items[rest.count++]=g;
+    }
+    return PHOrbFourInventoryFits(spare,rest,combo ? combo-1 : 0);
+}
+static inline bool PHOrbFourOrdinaryHeartRecoveryPreferred(const PHOrbSnapshot &s,const PHOrbGoalSet *goals=nullptr) {
+    unsigned counts[6]{};
+    if (!PHOrbFourLowHP(s) || !PHOrbFourCounts(s.board,counts) || counts[5]<4) return false;
+    const bool holder=s.assistRecovery.valid && s.assistRecovery.heartFourKnown && (s.assistRecovery.heartFourProviders&31);
+    return !holder || (goals && !PHOrbFourCanReserveHeartFour(*goals,counts));
+}
 static inline unsigned PHOrbFourInventoryTier(const PHOrbSnapshot &s,const unsigned (&counts)[6],
-    unsigned capacity=UINT32_MAX,unsigned replacement=0) {
+    unsigned capacity=UINT32_MAX,unsigned replacement=0,unsigned remainingColors=0) {
     const auto &e=s.assistRecovery;
-    if (!e.valid || !e.leaderGoalsKnown || !e.leaderSignature) return 0;
+    if (!e.valid || !e.leaderGoalsKnown || !e.leaderSignature || e.leaderGoalOverflow) return 0;
     const unsigned full=PHOrbFourRequiredCombo(s,e.leaderGoals,e.leaderMinimumTotalCombo,replacement);
     const unsigned attack=PHOrbFourRequiredCombo(s,e.leaderAttackGoals,e.leaderAttackMinimumCombo,replacement);
-    const bool attacking=!e.leaderAttackGoalsKnown || PHOrbFourInventoryFits(counts,e.leaderAttackGoals,0,capacity);
+    const bool attacking=!e.leaderAttackGoalsKnown || PHOrbFourInventoryFits(counts,e.leaderAttackGoals,0,capacity,remainingColors);
     if (!e.leaderShieldUnavailable && !e.leaderAttackUnavailable &&
-        attacking && PHOrbFourInventoryFits(counts,e.leaderGoals,full,capacity)) return 2;
+        attacking && PHOrbFourInventoryFits(counts,e.leaderGoals,full,capacity,remainingColors)) return 2;
     if (e.leaderAttackGoalsKnown && !e.leaderAttackUnavailable &&
-        PHOrbFourInventoryFits(counts,e.leaderAttackGoals,attack,capacity)) return 1;
+        PHOrbFourInventoryFits(counts,e.leaderAttackGoals,attack,capacity,remainingColors)) return 1;
     return 0;
 }
-static inline unsigned PHOrbFourConversionBenefit(const PHOrbSnapshot &s,unsigned slot,bool afterSearchFailure=false) {
+static inline unsigned PHOrbFourConversionBenefit(const PHOrbSnapshot &s,unsigned slot,bool afterSearchFailure=false,
+    bool *capacityRecovery=nullptr) {
+    if (capacityRecovery) *capacityRecovery=false;
     if (!PHOrbFourReadyMember(s,slot)) return 0;
-    const auto &m=s.fourSkills.members[slot]; const auto &a=s.automation.members[slot];
-    unsigned before[6]{},after[6]{},capacity=0;
-    if (!m.rootSkill || m.activeSkill!=m.rootSkill || !m.signature ||
-        !a.active || a.bound || a.state || a.assistCatalogID || a.temporaryTurns || a.charge<m.cooldown ||
-        m.sourceSlot!=slot || m.catalogID!=a.nativeCatalogIDs[0] ||
-        !PHOrbFourCounts(s.board,before) || !PHOrbFourProjectedCounts(s.board,m,after,&capacity)) return 0;
-    const unsigned oldTier=PHOrbFourInventoryTier(s,before),newTier=PHOrbFourInventoryTier(s,after,capacity,PHOrbFourSkillCombo(m));
+    const auto &m=s.fourSkills.members[slot];
+    unsigned before[6]{},after[6]{},capacity=0,remainingColors=0;
+    if (!PHOrbFourCounts(s.board,before)) return 0;
+    const unsigned oldTier=PHOrbFourInventoryTier(s,before);
+    if (oldTier==2 && !afterSearchFailure) return 0;
+    if (!PHOrbFourProjectedCounts(s.board,m,after,&capacity,true,&remainingColors)) return 0;
+    const unsigned newTier=PHOrbFourInventoryTier(s,after,capacity,PHOrbFourSkillCombo(m),remainingColors);
     if (newTier>oldTier) return newTier;
     // A compound can lower the actual-Combo requirement. A plain conversion
     // needs a failed search on this exact board and a strictly better lower
@@ -261,8 +321,10 @@ static inline unsigned PHOrbFourConversionBenefit(const PHOrbSnapshot &s,unsigne
     const unsigned required=PHOrbFourRequiredCombo(s,goals,target);
     const unsigned replaced=PHOrbFourRequiredCombo(s,goals,target,bonus);
     if (bonus && replaced<required) return newTier;
-    unsigned beforeCapacity=0; for (unsigned n:before) beforeCapacity+=n/3;
-    return afterSearchFailure && target && replaced<=required && capacity>beforeCapacity ? newTier : 0;
+    if (!afterSearchFailure || !target || replaced>required ||
+        PHOrbFourGoalComboCapacity(after,goals,capacity,remainingColors)<=PHOrbFourGoalComboCapacity(before,goals)) return 0;
+    if (capacityRecovery) *capacityRecovery=true;
+    return newTier;
 }
 static inline uint32_t PHOrbFourHealingBenefit(const PHOrbSnapshot &s,unsigned slot) {
     if (!PHOrbFourLowHP(s) || !PHOrbFourReadyMember(s,slot)) return 0;
@@ -271,10 +333,10 @@ static inline uint32_t PHOrbFourHealingBenefit(const PHOrbSnapshot &s,unsigned s
     const auto &m=s.fourSkills.members[slot];
     const uint32_t amount=PHOrbFourHealAmount(s,m);
     if (!amount || uint64_t(amount)*10<s.automation.maximumHP) return 0;
-    unsigned before[6]{},after[6]{},capacity=0;
-    if (!PHOrbFourCounts(s.board,before) || !PHOrbFourProjectedCounts(s.board,m,after,&capacity,false)) return 0;
+    unsigned before[6]{},after[6]{},capacity=0,remainingColors=0;
+    if (!PHOrbFourCounts(s.board,before) || !PHOrbFourProjectedCounts(s.board,m,after,&capacity,false,&remainingColors)) return 0;
     const unsigned oldTier=PHOrbFourInventoryTier(s,before);
-    const unsigned newTier=PHOrbFourInventoryTier(s,after,capacity,PHOrbFourSkillCombo(m));
+    const unsigned newTier=PHOrbFourInventoryTier(s,after,capacity,PHOrbFourSkillCombo(m),remainingColors);
     if (newTier<oldTier) return 0;
     // Even at tier0, healing cannot discard an already met individual clause.
     const auto &leader=s.assistRecovery;
@@ -282,7 +344,7 @@ static inline uint32_t PHOrbFourHealingBenefit(const PHOrbSnapshot &s,unsigned s
         if (goals->count>PHOrbMaxGoals) return 0;
         for (unsigned i=0;i<goals->count;++i) {
             PHOrbGoalSet one{}; one.count=1; one.items[0]=goals->items[i];
-            if (PHOrbFourInventoryFits(before,one,0) && !PHOrbFourInventoryFits(after,one,0,capacity)) return 0;
+            if (PHOrbFourInventoryFits(before,one,0) && !PHOrbFourInventoryFits(after,one,0,capacity,remainingColors)) return 0;
         }
     }
     if (PHOrbFourSkillCombo(m)) {

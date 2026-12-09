@@ -11,6 +11,34 @@ static PHFourCandidate RecordedFourCard(uint32_t id,uint8_t colors,uint8_t prima
     return out;
 }
 static void FourRecordedDraftTests() {
+    {
+        // 8831d8f0, Albert's first offer. A long group accepts hearts or any
+        // attacking colour, and the four-Combo shield is a separate clause.
+        PHFourState a{}; a.preference.known=true; a.preference.length=8; a.preference.lengthColors=63;
+        a.preference.requiredColorCounts[63]=1; a.preference.combo=4;
+        a.autoConversionPreference=a.autoHealingPreference=true;
+        a.leaderCard=RecordedFourCard(9006657,12,4,109,43,43,0,0,0,0,0,false);
+        a.candidates[0]=RecordedFourCard(10003509,3,1,56,60,45,43558,33,0,3,6,true);
+        a.candidates[1]=RecordedFourCard(10002711,10,2,27,80,56,43641,31,0,0,6,true);
+        a.candidates[2]=RecordedFourCard(10001346,12,4,109,118,104,36062,0,0,0,6,false);
+        a.candidates[2].skill.attackColors=12; a.candidates[2].skill.attackPercent=200;
+        a.candidates[3]=RecordedFourCard(10002943,24,8,27,80,56,43644,63,0,0,3,true);
+        auto &healer=a.candidates[4]; healer=RecordedFourCard(10002239,20,16,120,125,43,43746,0,16,0,5,true);
+        healer.skill.healPercent=20; healer.skill.consumedColors=40;
+        Check(PHFourChoose(a)==2,"Albert first keeps the recorded wood attacker with an effective heart-four awakening");
+        a.selected[0]=a.candidates[2].id; a.held[0]=a.candidates[2];
+        Check(PHFourMemberFit(a,healer,31).healingSkill>0 && PHFourChoose(a)==4,
+            "Albert's next HOLD can cover 20-percent healing alongside the first heart-four provider");
+        auto fire=RecordedFourCard(10002235,9,1,116,121,43,43734,0,1,0,5,true);
+        auto light=RecordedFourCard(10002238,10,8,119,124,43,43743,0,8,0,5,true);
+        fire.skill.healPercent=light.skill.healPercent=20; fire.skill.consumedColors=34; light.skill.consumedColors=48;
+        Check(PHFourMemberFit(a,fire,31).healingSkill>0 && PHFourMemberFit(a,light,31).healingSkill>0,
+            "the second and third offers' fire and light heal-converts also retain an any-colour long group");
+        a.preference.requiredColorCounts[8]=1;
+        Check(!PHFourMemberFit(a,healer,31).healingSkill,"a separate required light shape survives aggregation with the wildcard clause");
+        a.preference.requiredColorCounts[8]=0; a.preference.colors=31; a.preference.colorCount=5;
+        Check(!PHFourMemberFit(a,healer,31).healingSkill,"consuming light still conflicts with a five-attacking-colour condition");
+    }
     PHFourState s{}; s.preference.known=true; s.preference.combo=6; s.autoConversionPreference=true;
     s.leader=9010744; s.leaderCard=RecordedFourCard(9010744,16,16,43,43,43,0,0,0,0,0,false);
     s.candidates[0]=RecordedFourCard(10012779,1,1,56,56,126,52015,0,1,0,6,true);

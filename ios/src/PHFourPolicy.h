@@ -189,32 +189,28 @@ static inline bool PHFourSameMatch(const PHOrbSnapshot &a,const PHOrbSnapshot &b
 static inline unsigned PHFourRevivalPhase(uint32_t phase) {
     return phase==32 ? 1 : phase==33 ? 2 : phase==26 ? 3 : phase==27 ? 4 : 0;
 }
-static inline bool PHFourRevivalContext(const PHOrbSnapshot &origin,const PHOrbSnapshot &current,bool expiredClock=false) {
+static inline bool PHFourRevivalContext(const PHOrbSnapshot &origin,const PHOrbSnapshot &current,bool terminalClock=false) {
     const auto &m=current.multiplayer;
     return PHFourSameEntry(origin,current) && origin.fourRevivalKnown && current.fourRevivalKnown &&
         current.wave==origin.wave && current.multiplayer.turnSerial==origin.multiplayer.turnSerial &&
         !current.dragged && PHInputIsQuiet(&current.input) &&
         !current.boardTransition && PHOrbMultiplayerLocalReady(&m) && !m.resolvePending && !m.finished &&
         m.countdownReady==1 && m.clockKnown && m.clockStart && (m.clockFlags&0x26u)==4u &&
-        std::isfinite(m.remainingSeconds) && (expiredClock ? m.remainingSeconds==0 : m.remainingSeconds>1) && m.remainingSeconds<=86400;
+        std::isfinite(m.remainingSeconds) && (terminalClock ? (m.remainingSeconds>=0 && m.remainingSeconds<=1) : m.remainingSeconds>1) &&
+        m.remainingSeconds<=86400;
 }
-// Terminal diagnosis only. Zero time must never pass the continuation guard.
-static inline bool PHFourRevivalClockExpired(const PHOrbSnapshot &paused,const PHOrbSnapshot &current,double elapsed) {
-    return PHFourRevivalContext(paused,current,true) && elapsed>=0 && elapsed<=20 &&
-        (current.phase==0 || current.phase==2) &&
-        (paused.multiplayer.clockFlags&0x36u)==0x14u && (current.multiplayer.clockFlags&0x36u)==4u &&
-        current.fourRevivalSerial==paused.fourRevivalSerial+1 &&
-        paused.multiplayer.remainingSeconds>1 && paused.multiplayer.remainingSeconds<=30;
-}
-static inline bool PHFourRevivalClock(const PHOrbSnapshot &paused,const PHOrbSnapshot &current,double elapsed) {
-    // Only the guarded mode11 revival path: paused elapsed excludes the
-    // animation, then native deducts thirty seconds. This never writes a clock.
+static inline bool PHFourRevivalClock(const PHOrbSnapshot &paused,const PHOrbSnapshot &current,double elapsed,bool terminalClock=false) {
     const auto &a=paused.multiplayer,&b=current.multiplayer;
-    return PHFourRevivalContext(paused,current) && elapsed>=0 && elapsed<=20 &&
-        (a.clockFlags&0x36u)==0x14u && (b.clockFlags&0x36u)==4u &&
-        current.fourRevivalSerial==paused.fourRevivalSerial+1 &&
-        a.remainingSeconds>31 && b.remainingSeconds<=a.remainingSeconds-30+.15 &&
-        b.remainingSeconds>=a.remainingSeconds-30-elapsed-.15;
+    if (!PHFourRevivalContext(paused,current,terminalClock) || !(elapsed>=0 && elapsed<=20) ||
+        (current.phase!=0 && current.phase!=2) || (a.clockFlags&0x36u)!=0x14u || (b.clockFlags&0x36u)!=4u ||
+        current.fourRevivalSerial!=paused.fourRevivalSerial+1 || !std::isfinite(a.remainingSeconds) || a.remainingSeconds<=1)
+        return false;
+    // Native clamps the 30-second deduction at zero. Positive residual time
+    // still has to fit both bounds; only a new board with >1 s may resume.
+    const double remaining=a.remainingSeconds-30;
+    if (b.remainingSeconds==0) return terminalClock && remaining<=0;
+    if (remaining<=0 || (!terminalClock && remaining<=1)) return false;
+    return b.remainingSeconds<=remaining+.15 && b.remainingSeconds>=remaining-elapsed-.15;
 }
 static inline bool PHFourNewBoard(const PHOrbSnapshot &submitted,const PHOrbSnapshot &current,bool resolved) {
     if (!resolved || !PHFourSameMatch(submitted,current) || !PHOrbCanPreview(&current) || current.moves ||
@@ -319,12 +315,15 @@ static inline PHFourFit PHFourMemberFit(const PHFourState &s,const PHFourCandida
     const auto &k=c.skill;
     if (k.known || k.partial) {
         const unsigned needed=p.colors|p.lengthColors|p.exactColors|p.ellColors|p.crossColors;
-        const bool destroys=(k.boardColors && ((p.colorCount && unsigned(__builtin_popcount(k.boardColors&p.colors))<p.colorCount) ||
-            (p.lengthColors && !(k.boardColors&p.lengthColors)) ||
-            (p.exactColors && !(k.boardColors&p.exactColors)) ||
-            (p.ellColors && !(k.boardColors&p.ellColors)) ||
-            (p.crossColors && !(k.boardColors&p.crossColors)))) ||
-            (k.consumedColors&needed&~k.generatedColors);
+        // Each shape accepts any colour in its mask. The rainbow clause
+        // separately requires its stated number of distinct attack colours.
+        // Battle preparation checks the actual inventory and effect order.
+        const unsigned possible=(k.boardColors ? k.boardColors : 63u)&~(k.consumedColors&~k.generatedColors);
+        bool destroys=unsigned(__builtin_popcount(possible&p.colors))<p.colorCount ||
+            (p.lengthColors && !(possible&p.lengthColors)) || (p.exactColors && !(possible&p.exactColors)) ||
+            (p.ellColors && !(possible&p.ellColors)) || (p.crossColors && !(possible&p.crossColors));
+        for (unsigned mask=1;mask<64 && !destroys;++mask) if (p.requiredColorCounts[mask])
+            destroys=unsigned(__builtin_popcount(possible&mask))<p.requiredColorCounts[mask];
         if (!destroys) {
             double manual=std::min(2.0,k.timeTenths/10.0),conversion=0;
             const double comboValue=p.combo ? std::min(3.0,double(k.combos)) : 0;

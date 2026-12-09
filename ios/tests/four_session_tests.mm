@@ -33,6 +33,7 @@ static void Check(bool ok,const char *why) { if (!ok) { ++failures; std::fprintf
     NSInteger preparation;
     NSUInteger prepares;
     NSString *phase;
+    NSDictionary *skillTrace;
 }
 @end
 @implementation FourBattle
@@ -50,7 +51,7 @@ static void Check(bool ok,const char *why) { if (!ok) { ++failures; std::fprintf
 - (NSInteger)prepareFourBoard:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
     ++prepares; preparing=preparation==1; if (!preparation) *state=live; return preparation;
 }
-- (NSDictionary *)snapshot { return @{@"phase":phase ?: @"idle",@"completed":@(completed),@"message":@"fixture stop"}; }
+- (NSDictionary *)snapshot { return @{@"phase":phase ?: @"idle",@"completed":@(completed),@"message":@"fixture stop",@"fourSkillRecovery":skillTrace ?: @{}}; }
 - (void)queueStop:(NSString *)reason { ++stops; busy=false; phase=@"stopped"; }
 @end
 static PHBattleFrame Frame() { PHBattleFrame f{}; f.header=100; f.player=42; f.epoch=7; f.ready=f.enabled=true; return f; }
@@ -202,7 +203,7 @@ int main() { @autoreleasepool {
         Check(s.active && e->sends==4 && e->action==PHFourPick,"settled verified draft resumes selection exactly once");
         NSArray<NSDictionary *> *history=s.snapshot[@"nativeHistory"];
         NSDictionary *first=history.lastObject[@"page"];
-        Check([s.snapshot[@"schema"] intValue]==11 && first[@"draftPhase"]!=nil && first[@"globalOverlay"]!=nil,
+        Check([s.snapshot[@"schema"] intValue]==12 && first[@"draftPhase"]!=nil && first[@"globalOverlay"]!=nil,
             "bounded transition history includes modal and phase diagnostics");
     }
     {

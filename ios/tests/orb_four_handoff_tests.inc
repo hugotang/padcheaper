@@ -127,6 +127,9 @@ static void FourRecoveryHandoffTests() {
             }
             b.phase=28; FourHandoffTick(owner,puzzle,e);
             Check(!owner.active && [owner.snapshot[@"phase"] isEqual:@"complete"],"recovered route still stops at native results");
+            Check([owner.snapshot[@"nativeSkillAttempts"] unsignedIntegerValue]==unsigned(fault!=1) &&
+                [owner.snapshot[@"confirmedSkills"] unsignedIntegerValue]==unsigned(!fault),
+                "repeated preparation polls retain one native eligibility attempt and count only an exact skill receipt");
         }
         [owner stop:@"recovery bridge fixture complete"];
     }

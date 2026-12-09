@@ -344,6 +344,7 @@ NSMutableDictionary *SearchAttemptTrace(const PHOrbSolveOptions &options, PHOrbS
         @"squareRecoveryPasses":@(route.squareRecoveryPasses),
         @"cascadeRecoveryPasses":@(route.cascadeRecoveryPasses),
         @"heartThreeGuidePasses":@(route.heartThreeGuidePasses),
+        @"heartFourGuidePasses":@(route.heartFourGuidePasses),
         @"heartRecoveryGuidePasses":@(route.heartRecoveryGuidePasses),
         @"attackAlternativePasses":@(route.attackAlternativePasses),
         @"attackAlternativeCandidates":@(route.attackAlternativeCandidates),
@@ -608,6 +609,7 @@ struct EightPreparationState {
     double _fourRetryBudgetLeft;
     PHOrbSnapshot _fourRecoveryBefore,_fourPrepared;
     unsigned _fourRecoverySlot;
+    NSUInteger _fourRecoveryAttemptID;
     double _fourRecoveryAt,_fourSolveDeadline;
     NSDictionary *_fourRecoveryTrace;
     bool _fourWaiting,_fourInputSent;
@@ -1278,21 +1280,6 @@ struct EightPreparationState {
     // A blocked recipe still needs its leader evidence to try the attack-only route.
     else if (!_smartOnceActive && !assistForBoard && ![_goalPlan[@"teamTurnActive"] boolValue] &&
         ![_goalPlan[@"teamTurnLeaderRequired"] boolValue]) _preview.assistRecovery={};
-    if (_fourPuzzle && [_goalPlan[@"teamTurnActive"] boolValue]) {
-        options.activity.preferFirstWaveCombos=true;
-        const unsigned hearts=PHOrbFourPreferredHeartCount(_preview);
-        options.activity.preferHeartFour=hearts==4;
-        options.activity.preferHeartThree=hearts==3;
-        options.activity.preferHeartRecovery=PHOrbFourOrdinaryHeartRecoveryPreferred(_preview);
-        NSMutableDictionary *plan=[_goalPlan mutableCopy];
-        plan[@"fourHeartFourPreference"]=@(options.activity.preferHeartFour);
-        plan[@"fourHeartThreePreference"]=@(options.activity.preferHeartThree);
-        plan[@"fourHeartRecoveryPreference"]=@(options.activity.preferHeartRecovery);
-        plan[@"fourHeartFourProviders"]=@(_preview.assistRecovery.heartFourProviders&31);
-        plan[@"teamTurnHPDependent"]=@(hearts!=0 || options.activity.preferHeartRecovery);
-        SetFourPuzzlePriorities(plan,options.activity);
-        _goalPlan=[plan copy];
-    }
     if (!_fourPuzzle && [_goalMode isEqual:@"manual"] && _preview.automation.valid &&
         (_preview.automation.members[0].temporaryTurns || _preview.automation.members[5].temporaryTurns)) {
         NSMutableDictionary *plan = [_goalPlan mutableCopy];
@@ -1307,8 +1294,24 @@ struct EightPreparationState {
     const bool assistFishingOnly = (_auto.active() || _fixedOnceActive) && !_auto.eight() && assistForBoard &&
         [_goalPlan[@"assistRecoveryBlocker"] isEqual:@"insufficient-inventory"] &&
         [MultiFishingEligibilityReason(_preview,boundFishingOnce,_auto.active(),options.allowThornFishing) isEqual:@"eligible"];
-    if ((![_goalPlan[@"available"] boolValue] && !assistFishingOnly) ||
-        !PHOrbReadGoals(assistFishingOnly ? _goalPlan[@"assistRecoveryBaseGoals"] : _goalPlan[@"goals"], &options.goals)) {
+    const bool goalsAvailable=([_goalPlan[@"available"] boolValue] || assistFishingOnly) &&
+        PHOrbReadGoals(assistFishingOnly ? _goalPlan[@"assistRecoveryBaseGoals"] : _goalPlan[@"goals"], &options.goals);
+    if (_fourPuzzle && [_goalPlan[@"teamTurnActive"] boolValue]) {
+        options.activity.preferFirstWaveCombos=true;
+        const unsigned hearts=PHOrbFourPreferredHeartCount(_preview);
+        options.activity.preferHeartRecovery=PHOrbFourOrdinaryHeartRecoveryPreferred(_preview,goalsAvailable ? &options.goals : nullptr);
+        options.activity.preferHeartFour=hearts==4 && !options.activity.preferHeartRecovery;
+        options.activity.preferHeartThree=hearts==3;
+        NSMutableDictionary *plan=[_goalPlan mutableCopy];
+        plan[@"fourHeartFourPreference"]=@(options.activity.preferHeartFour);
+        plan[@"fourHeartThreePreference"]=@(options.activity.preferHeartThree);
+        plan[@"fourHeartRecoveryPreference"]=@(options.activity.preferHeartRecovery);
+        plan[@"fourHeartFourProviders"]=@(_preview.assistRecovery.heartFourProviders&31);
+        plan[@"teamTurnHPDependent"]=@(hearts!=0 || options.activity.preferHeartRecovery);
+        SetFourPuzzlePriorities(plan,options.activity);
+        _goalPlan=[plan copy];
+    }
+    if (!goalsAvailable) {
         NSString *assist = _goalPlan[@"assistRecoveryBlocker"], *combo = _goalPlan[@"totalComboBlocker"], *enemy = _goalPlan[@"enemyCounterBlocker"];
         if ([combo isEqual:@"total-combo-limit"] && [self tryNextFourPlan:combo goals:_goalPlan[@"goals"]]) return;
         const BOOL shapeBlocked = [_goalPlan[@"teamTurnGoalLimit"] boolValue] || [_goalPlan[@"recoveryActive"] boolValue] ||
@@ -1993,6 +1996,7 @@ struct EightPreparationState {
             trace[@"squareRecoveryPasses"] = @(route.squareRecoveryPasses);
             trace[@"cascadeRecoveryPasses"] = @(route.cascadeRecoveryPasses);
             trace[@"heartThreeGuidePasses"] = @(route.heartThreeGuidePasses);
+            trace[@"heartFourGuidePasses"] = @(route.heartFourGuidePasses);
             trace[@"heartRecoveryGuidePasses"] = @(route.heartRecoveryGuidePasses);
             trace[@"attackAlternativePasses"] = @(route.attackAlternativePasses);
             trace[@"attackAlternativeCandidates"] = @(route.attackAlternativeCandidates);

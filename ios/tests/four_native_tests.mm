@@ -513,6 +513,10 @@ int main() { @autoreleasepool {
         r={}; r.type=235; r.p[0]=1; r.p[1]=6; r.p[3]=2000; Put(table+156,r);
         p={}; budget=32;
         Check(Preference(save,1,p,budget) && p.combo==8 && p.length==6 && p.lengthColors==1,"leader length retains its required color mask");
+        r={}; r.type=182; r.p[0]=1023; r.p[1]=8; r.p[2]=2000; Put(table+104,r);
+        p={}; budget=32;
+        Check(Preference(save,1,p,budget) && p.lengthColors==63 && p.requiredColorCounts[1]==1 && p.requiredColorCounts[63]==1,
+            "compound leader parsing keeps a mandatory fire group alongside a separate any-colour group");
         r={}; r.type=116; r.cooldown=8; r.p[0]=5; r.p[1]=6; Put(table+208,r);
         r={}; r.type=160; r.p[0]=2; r.p[1]=4; Put(table+260,r);
         r={}; r.type=71; r.p[0]=0; r.p[1]=1; r.p[2]=2; r.p[3]=3; r.p[4]=4; r.p[5]=5; r.p[6]=-1; Put(table+312,r);

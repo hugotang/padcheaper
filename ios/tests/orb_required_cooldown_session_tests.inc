@@ -1,5 +1,5 @@
 static void RequiredCooldownSessionTests() {
-    enum Case { WaitReady, Attribute, MissingShield, MissingHP, MissingHearts, OtherRequired,
+    enum Case { WaitReady, Attribute, MissingShield, MissingHP, MissingHearts, CascadeHearts, OtherRequired,
         WrongSkill, NoDeficit, ChargeChanged, AbsorbChanged, HeldChargeChanged, StopRestart,
         KnownBound, LethalBound, SavedCombo, UpperCombo, DamageVoid, Combo, Disabled, AwokenCombo,
         AwokenProvider, UnmatchableIrrelevant, UnmatchableShield, UnmatchableLatent, ReappliedUnmatchable,
@@ -69,6 +69,13 @@ static void RequiredCooldownSessionTests() {
         }
         if (scenario==MissingHP) s.automation.hpKnown=false;
         if (scenario==MissingHearts) for (unsigned i=0;i<30;++i) if (s.board.types[i]==5) s.board.types[i]=3;
+        if (scenario==CascadeHearts) {
+            // Only the equal pair at 24/25 can move. The fire clears first,
+            // then hearts and water each fall into their own bottom triple.
+            std::fill_n(s.board.types,30,0);
+            for (unsigned i:{0u,7u,14u}) s.board.types[i]=5;
+            for (unsigned i:{3u,10u,17u}) s.board.types[i]=1;
+        }
         if (scenario==OtherRequired) {
             NSMutableDictionary *other=[rule mutableCopy]; other[@"slot"]=@2; other[@"enemy"]=@"none"; other[@"status"]=@"member_bind";
             [rules addObject:other]; s.automation.playerEffects=PHOrbPlayerMemberBind; e->unavailableSkills[1]=YES;
@@ -80,13 +87,21 @@ static void RequiredCooldownSessionTests() {
         if (scenario!=Disabled) settings[@"waitRequiredSkill"]=@YES;
         if (scenario==SavedCombo) settings[@"minimumTotalCombo"]=@20;
         auto session=AssistSession(e,settings);
-        const bool blocked=scenario==MissingShield || scenario==MissingHP || scenario==MissingHearts ||
+        const bool blocked=scenario==MissingShield || scenario==MissingHP || scenario==MissingHearts || scenario==CascadeHearts ||
             scenario==OtherRequired || scenario==WrongSkill || scenario==NoDeficit || scenario==LethalBound || scenario==Disabled ||
             scenario==AwokenProvider || scenario==UnmatchableShield || scenario==AwokenLatentBlocked ||
             scenario==AwokenLightBlocked || scenario==AwokenHeartBlocked;
         if (blocked) {
             Check(UntilPhase(session,e,@"stopped") && !e->stages && e->skillOrder.empty(),
                 "cooldown wait rejects unknown defense/HP, missing hearts, other rescue requirements and non-CD refusals");
+            if (scenario==CascadeHearts) {
+                NSDictionary *colors=session.snapshot[@"searchTrace"][@"colorPhases"];
+                NSDictionary *phase=[colors[@"phases"] firstObject], *deficit=[phase[@"deficits"] firstObject];
+                Check([colors[@"firstWaveHeartsRequired"] boolValue] && [colors[@"missingInAnyFailedPhase"] isEqual:@32] &&
+                    [phase[@"deficits"] count]==1 && [deficit[@"firstWaveOnly"] boolValue] && [deficit[@"absentAllowedColors"] isEqual:@32] &&
+                    [phase[@"firstWaveColors"] isEqual:@1] && [phase[@"matchedColors"] isEqual:@35],
+                    "the delayed water satisfies its shield clause while the delayed hearts are reported as missing first-wave healing");
+            }
         } else {
             Check(UntilPhase(session,e,@"arming") && !e->stages && e->skillOrder.empty() &&
                 [session.snapshot[@"requiredSkillWait"][@"active"] boolValue] &&

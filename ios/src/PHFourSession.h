@@ -26,6 +26,7 @@ typedef struct {
 } PHFourCandidate;
 typedef struct {
     uint8_t colors, colorCount, combo, length, exact, lengthColors, exactColors, ellColors, crossColors;
+    uint8_t requiredColorCounts[64]; // Minimum distinct colours for each original leader clause mask.
     uint16_t awakenings[32];
     uint8_t awakeningCount;
     bool known;

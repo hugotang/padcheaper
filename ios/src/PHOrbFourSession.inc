@@ -94,6 +94,10 @@
                 if (reason) *reason=@"4P 技能次數增加，但來源回報與這次技能不符"; return -1;
             }
             _fourRecoveryAcknowledged=true;
+            if (![_fourRecoveryTrace[@"receipt"] boolValue]) {
+                NSMutableDictionary *trace=[_fourRecoveryTrace mutableCopy];
+                trace[@"receipt"]=@YES; _fourRecoveryTrace=[trace copy];
+            }
         }
         *state=live;
         if (live.phase==22 || live.automation.busy || !PHOrbCanPreview(&live)) return 1;
@@ -166,21 +170,28 @@
     NSMutableArray *inventory=[NSMutableArray new]; unsigned inventoryCapacity=0;
     for (unsigned c:counts) { [inventory addObject:@(c)]; inventoryCapacity+=c/3; }
     const bool critical=PHOrbFourLowHP(evidence,25);
-    const bool preferHearts=healingEnabled && !critical && PHOrbFourPreferredHeartCount(evidence)==4;
-    const bool needsHealing=healingEnabled && PHOrbFourLowHP(evidence) && !preferHearts &&
+    const unsigned fullCombo=PHOrbFourRequiredCombo(evidence,leader.leaderGoals,leader.leaderMinimumTotalCombo);
+    const unsigned attackCombo=PHOrbFourRequiredCombo(evidence,leader.leaderAttackGoals,leader.leaderAttackMinimumCombo);
+    const bool canReserveHearts=PHOrbFourCanReserveHeartFour(leader.leaderGoals,counts,fullCombo) &&
+        (!leader.leaderAttackGoalsKnown || PHOrbFourCanReserveHeartFour(leader.leaderAttackGoals,counts,attackCombo));
+    const bool heartFour=canReserveHearts && PHOrbFourPreferredHeartCount(evidence)==4;
+    const bool deferHealing=healingEnabled && !critical && heartFour;
+    const bool needsHealing=healingEnabled && PHOrbFourLowHP(evidence) && !deferHealing &&
         [_engine respondsToSelector:@selector(useFourHealing:expected:frame:diagnostics:reason:)];
+    const unsigned inventoryTier=PHOrbFourInventoryTier(evidence,counts);
     NSMutableDictionary *trace=[@{@"status":@"inventory-sufficient",@"counts":inventory,
         @"hpKnown":@(evidence.automation.hpKnown),@"hpBefore":@(evidence.automation.hp),@"maximumHP":@(evidence.automation.maximumHP),
         @"healingEnabled":@(healingEnabled),@"needsHealing":@(needsHealing),@"criticalHP":@(critical),
-        @"heartFourPreferred":@(preferHearts),@"heartFourProviders":@(leader.heartFourProviders&31),
+        @"heartFourPreferred":@(heartFour),@"heartFourInventoryCompatible":@(canReserveHearts),
+        @"healingDeferredForHeartFour":@(deferHealing),@"heartFourProviders":@(leader.heartFourProviders&31),
         @"leaderCombo":@(leader.leaderMinimumTotalCombo),
         @"leaderAttackCombo":@(leader.leaderAttackMinimumCombo),@"inventoryCapacity":@(inventoryCapacity),
-        @"requiredActualCombo":@(PHOrbFourRequiredCombo(evidence,leader.leaderGoals,leader.leaderMinimumTotalCombo)),
-        @"requiredAttackActualCombo":@(PHOrbFourRequiredCombo(evidence,leader.leaderAttackGoals,leader.leaderAttackMinimumCombo)),
-        @"inventoryTier":@(PHOrbFourInventoryTier(evidence,counts))} mutableCopy];
+        @"leaderInventoryComboUpper":@(PHOrbFourGoalComboCapacity(counts,leader.leaderGoals)),
+        @"requiredActualCombo":@(fullCombo),@"requiredAttackActualCombo":@(attackCombo),
+        @"inventoryTier":@(inventoryTier)} mutableCopy];
     if (_fourRouteRecovery) trace[@"routeFailure"]=_fourRecoveryFailure ?: @{};
     _fourRecoveryTrace=[trace copy];
-    if ((!conversionEnabled || (!_fourRouteRecovery && PHOrbFourInventoryTier(evidence,counts)==2)) && !needsHealing) {
+    if ((!conversionEnabled || (!_fourRouteRecovery && inventoryTier==2)) && !needsHealing) {
         [_engine armFourRecovery:nullptr afterSearchFailure:NO]; return 0;
     }
     PHOrbSnapshot skillState{};
@@ -194,13 +205,13 @@
     unsigned best=0,tier=0; uint32_t bestHeal=0; bool bestCritical=false;
     for (unsigned slot=1;slot<=4;++slot) {
         const auto &m=skillState.fourSkills.members[slot]; const auto &a=skillState.automation.members[slot];
-        unsigned after[6]{},capacity=0;
-        const bool projection=PHOrbFourProjectedCounts(skillState.board,m,after,&capacity);
-        const unsigned projectedTier=projection ? PHOrbFourInventoryTier(skillState,after,capacity,PHOrbFourSkillCombo(m)) : 0;
+        unsigned after[6]{},capacity=0,remainingColors=0;
+        const bool projection=PHOrbFourProjectedCounts(skillState.board,m,after,&capacity,true,&remainingColors);
+        const unsigned projectedTier=projection ? PHOrbFourInventoryTier(skillState,after,capacity,PHOrbFourSkillCombo(m),remainingColors) : 0;
+        bool capacityRecovery=false;
         const unsigned benefit=conversionEnabled && (!PHOrbFourSkillCombo(m) || comboKnown) ?
-            PHOrbFourConversionBenefit(skillState,slot,_fourRouteRecovery) : 0;
+            PHOrbFourConversionBenefit(skillState,slot,_fourRouteRecovery,&capacityRecovery) : 0;
         const uint32_t heal=needsHealing && (!PHOrbFourSkillCombo(m) || comboKnown) ? PHOrbFourHealingBenefit(skillState,slot) : 0;
-        const bool capacityRecovery=benefit && _fourRouteRecovery && !PHOrbFourConversionBenefit(skillState,slot);
         NSString *skip=!m.known ? @"unsupported-skill" :
             !m.rootSkill || !m.signature || m.activeSkill!=m.rootSkill || m.sourceSlot!=slot || m.catalogID!=a.nativeCatalogIDs[0] ||
                 a.assistCatalogID || a.temporaryTurns ? @"skill-source-mismatch" :
@@ -211,6 +222,8 @@
         [candidates addObject:@{@"slot":@(slot+1),@"catalog":@(m.catalogID),@"skill":@(m.activeSkill),
             @"known":@(m.known),@"unsupportedEffect":@(m.unsupportedEffect),@"charge":@(a.charge),
             @"cooldown":@(m.cooldown),@"projectedTier":@(projectedTier),@"benefitTier":@(benefit),@"projectedCapacity":@(capacity),
+            @"projectedRemainingColors":@(remainingColors),
+            @"projectedLeaderComboCapacity":projection ? @(PHOrbFourGoalComboCapacity(after,leader.leaderGoals,capacity,remainingColors)) : (id)NSNull.null,
             @"comboBonus":@(PHOrbFourSkillCombo(m)),@"reason":skip,
             @"projectedHPGain":@(heal),@"healRateKnown":@(skillState.fourSkills.healRateKnown),@"healRate":@(skillState.fourSkills.healRate),
             @"capacityRecovery":@(capacityRecovery),@"selection":@(int32_t(a.selection)),@"memberState":@(a.state)}];
@@ -235,7 +248,7 @@
         [_engine useFourConversion:best expected:&skillState frame:frame diagnostics:&nativeAttempt reason:&nativeReason];
     if (reason) *reason=nativeReason;
     [trace addEntriesFromDictionary:@{@"status":result==PHOrbSkillStarted ? @"started" : result==PHOrbSkillUnavailable ? @"unavailable" : @"rejected",
-        @"slot":@(best+1),@"skill":@(skillState.fourSkills.members[best].activeSkill),@"projectedTier":@(tier),
+        @"attemptID":@(++_fourRecoveryAttemptID),@"slot":@(best+1),@"skill":@(skillState.fourSkills.members[best].activeSkill),@"projectedTier":@(tier),
         @"purpose":_fourRecoveryHealing ? @"hp-recovery" : @"leader-conversion",@"projectedHPGain":@(bestHeal),
         @"nativeAttempt":nativeAttempt ?: @{},@"reason":nativeReason ?: @""}];
     _fourRecoveryTrace=[trace copy];

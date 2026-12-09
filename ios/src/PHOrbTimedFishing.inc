@@ -22,7 +22,8 @@ bool TimedFishingBoardValid(const PHOrbBoard &board, int fish) {
 }
 
 bool TimedFishingActivitySupported(const PHOrbActivityObjective &a) {
-    if (a.firstWaveOnly || a.comboPriority || a.preferHeartRecovery || a.colors || a.linkLength != 12 ||
+    if (a.firstWaveOnly || a.comboPriority || a.comboBeforeAttack || a.preferFirstWaveCombos || a.preferLongMatchAttack ||
+        a.preferHeartFour || a.preferHeartThree || a.preferHeartRecovery || a.colors || a.linkLength != 12 ||
         a.comboWeight || a.rowWeight || a.linkWeight || a.stepCost || a.linkRewardLimit ||
         a.attackLinkMultiplier != 1 || a.attackLinkComboBonus || a.preparation ||
         a.primaryColor || a.primaryMinimum != 3) return false;
@@ -40,34 +41,9 @@ Context TimedFishingContext(const PHOrbBoard &board, const PHOrbSolveOptions &op
         options.diagonal, {}, options.fishCell, 0, options.fixedBoard,options.healing,options.attack);
 }
 
-unsigned TimedComboCapacity(const Inventory &inventory, const Context &context) {
-    unsigned capacity = 0;
-    const unsigned minimum = std::max(context.minErase, context.minMatch);
-    for (unsigned color = 0; color < PHOrbTypes; ++color) {
-        if (context.unmatchable & (1u << color)) continue;
-        // Reserve distinct single-color exact shape groups. A generic match,
-        // exact length, row or color goal can overlap them and is not reserved.
-        unsigned groups = 0, used = 0;
-        if (color < PHOrbBasicTypes) for (unsigned g = 0; g < context.goals.count; ++g) {
-            const auto &goal = context.goals.items[g];
-            if (goal.colors == (1u << color) && (goal.kind == PHOrbGoalL || goal.kind == PHOrbGoalT ||
-                goal.kind == PHOrbGoalCross || goal.kind == PHOrbGoalSquare || goal.kind == PHOrbGoalFour)) {
-                used += Needed(goal, context.width, context.height) * goal.count;
-                groups += goal.count;
-            }
-        }
-        if (used > inventory[color]) return 0;
-        capacity += groups + (inventory[color] - used) / minimum;
-    }
-    return capacity;
-}
-
 bool TimedInventoryPasses(const Inventory &inventory, const Context &context, unsigned &comboUpper) {
-    if (CheckInventory(inventory, context, 0).kind != PHOrbInventoryKind::None) return false;
-    comboUpper = TimedComboCapacity(inventory, context);
-    for (unsigned g = 0; g < context.goals.count; ++g)
-        if (context.goals.items[g].kind == PHOrbGoalCombo && context.goals.items[g].count > comboUpper) return false;
-    return true;
+    comboUpper = ComboCapacity(inventory,context);
+    return CheckInventory(inventory,context,0,comboUpper).kind == PHOrbInventoryKind::None;
 }
 
 std::array<unsigned, PHOrbBasicTypes> TimedSupplyDistances(const PHOrbBoard &board, const PHOrbSolveOptions &options) {
@@ -153,40 +129,6 @@ PHOrbTimedFishingInventory TimedInventoryPlans(const PHOrbBoard &board, const PH
 Score TimedFishingScore(Cells cells, const Context &context, unsigned fish, unsigned releaseColor) {
     cells[fish] = uint8_t(releaseColor);
     return EvaluateStatic(cells, context);
-}
-
-void MergeTimedFishingEvaluation(PHOrbEvaluation &worst, const PHOrbEvaluation &value, const PHOrbGoalSet &goals) {
-    worst.combos = std::min(worst.combos,value.combos);
-    worst.erased = std::min(worst.erased,value.erased);
-    worst.firstWaveCombos = std::min(worst.firstWaveCombos,value.firstWaveCombos);
-    worst.firstWaveColors &= value.firstWaveColors;
-    worst.resolvedAttackColors |= value.resolvedAttackColors;
-    worst.firstWaveFours = std::min(worst.firstWaveFours,value.firstWaveFours);
-    worst.resolvedFours = std::max(worst.resolvedFours,value.resolvedFours);
-    worst.fixedBoardSatisfied &= value.fixedBoardSatisfied;
-    worst.firstWaveFourColors &= value.firstWaveFourColors;
-    worst.attackFourColors &= value.attackFourColors;
-    worst.heartFours = std::min(worst.heartFours,value.heartFours);
-    worst.heartMatches = std::min(worst.heartMatches,value.heartMatches);
-    worst.firstWaveHeartOrbs=std::min(worst.firstWaveHeartOrbs,value.firstWaveHeartOrbs);
-    worst.heartRecoveryUnits=std::min(worst.heartRecoveryUnits,value.heartRecoveryUnits);
-    worst.healingEstimate=std::min(worst.healingEstimate,value.healingEstimate);
-    worst.healingProgress=std::min(worst.healingProgress,value.healingProgress);
-    worst.attackShapeValue=std::min(worst.attackShapeValue,value.attackShapeValue);
-    worst.attackBaseline=std::min(worst.attackBaseline,value.attackBaseline);
-    worst.attackUntimedBaseline=std::min(worst.attackUntimedBaseline,value.attackUntimedBaseline);
-    worst.masterAttackBaseline=std::min(worst.masterAttackBaseline,value.masterAttackBaseline);
-    worst.masterColors=std::min(worst.masterColors,value.masterColors);
-    worst.poisonErased = std::max(worst.poisonErased,value.poisonErased);
-    worst.mortalPoisonErased = std::max(worst.mortalPoisonErased,value.mortalPoisonErased);
-    worst.unmatchedBombs = std::max(worst.unmatchedBombs,value.unmatchedBombs);
-    worst.hazardsSafe &= value.hazardsSafe;
-    worst.matchedGoals = 0;
-    for (unsigned g = 0; g < goals.count; ++g) {
-        worst.goalHits[g] = std::min(worst.goalHits[g],value.goalHits[g]);
-        worst.matchedGoals += worst.goalHits[g] >= goals.items[g].count;
-    }
-    worst.goalsMet = worst.matchedGoals == goals.count && worst.fixedBoardSatisfied;
 }
 
 struct TimedFishingNode {
@@ -448,7 +390,7 @@ PHOrbSolveStatus PHOrbSolveTimedFishing(const PHOrbBoard &board, const PHOrbSolv
                 route.evaluatedReleaseColors |= bit;
                 if (checked.goalsMet && checked.hazardsSafe) {
                     route.releaseColors |= bit;
-                    MergeTimedFishingEvaluation(route.evaluation,checked,options.goals);
+                    MergePhaseEvaluation(route.evaluation,checked,checking);
                 }
             }
         if (cancel.load(std::memory_order_relaxed)) { route = {}; return PHOrbSolveStatus::Cancelled; }

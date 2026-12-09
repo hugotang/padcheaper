@@ -1,16 +1,5 @@
 // Conservative lower bounds from conjunctive goals. The caller constrains
 // match/color goals to the first removal whenever this credit is used.
-static unsigned ComboGoalLength(const PHOrbGoal *g, unsigned w, unsigned h) {
-    switch (g->kind) {
-        case PHOrbGoalMatch: case PHOrbGoalExact: return g->length;
-        case PHOrbGoalFour: return 4;
-        case PHOrbGoalL: case PHOrbGoalCross: case PHOrbGoalT: return 5;
-        case PHOrbGoalSquare: return 9;
-        case PHOrbGoalRow: return w;
-        case PHOrbGoalColumn: case PHOrbGoalPureColumn: return h;
-        default: return 0;
-    }
-}
 static unsigned ComboGoalGroups(const PHOrbGoalSet *goals, unsigned colors, unsigned length,
                                  unsigned kind, unsigned w, unsigned h) {
     unsigned result = 0;
@@ -18,7 +7,7 @@ static unsigned ComboGoalGroups(const PHOrbGoalSet *goals, unsigned colors, unsi
         const PHOrbGoal *g = &goals->items[i];
         if (!g->colors || (g->colors & ~colors)) continue;
         if (kind != UINT8_MAX && g->kind != kind && !(kind == PHOrbGoalColumn && g->kind == PHOrbGoalPureColumn)) continue;
-        if (ComboGoalLength(g,w,h) < length) continue;
+        if (PHOrbGoalGroupLength(g,w,h) < length) continue;
         if (g->count > result) result = g->count; // Overlapping goals cannot be added.
     }
     return result;

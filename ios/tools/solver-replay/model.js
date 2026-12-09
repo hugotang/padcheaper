@@ -202,9 +202,11 @@
       const deficits = array(phase.deficits).slice(0, 6);
       const message = !Array.isArray(phase.deficits) ? '缺少缺口資料' : !deficits.length ? '已記錄的顏色條款均達成' :
         deficits.map(d => !object(d) ? '缺口資料無效' : '目標 ' + (integer(d.goalIndex, 0, 5) ? d.goalIndex + 1 : '?') +
-          ' 還差 ' + (integer(d.additionalColorsNeeded, 1, 6) ? d.additionalColorsNeeded : '?') +
+          (d.firstWaveOnly === true ? ' 首消還差 ' : ' 還差 ') + (integer(d.additionalColorsNeeded, 1, 6) ? d.additionalColorsNeeded : '?') +
           ' 種；可補選項：' + names(d.absentAllowedColors)).join('；');
-      return {label, message, matched: names(phase.matchedColors)};
+      const mixed = trace.firstWaveHeartsRequired === true && trace.firstWaveOnly === false && integer(phase.firstWaveColors, 0, 63);
+      const matched = names(phase.matchedColors) + (mixed ? '（首消 ' + names(phase.firstWaveColors) + '）' : '');
+      return {label, message, matched};
     });
   }
   return {MAX_BYTES, MAX_RECORDS, COLORS, bit, names, board, parse, phaseRows};

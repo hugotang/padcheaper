@@ -39,7 +39,7 @@ Score MultiFishingScore(const Cells &cells, Context &context, unsigned fish, uns
         for (unsigned p = 0; p < context.variants; ++p) context.spinnerStates[p][fish] = uint8_t(color);
         Score value = Evaluate(cells,context);
         if (first) { worst = value; first = false; continue; }
-        MergeTimedFishingEvaluation(worst.result,value.result,context.goals);
+        MergePhaseEvaluation(worst.result,value.result,context);
         for (unsigned g = 0; g < context.goals.count; ++g)
             if (value.goalProgress[g] < worst.goalProgress[g]) {
                 worst.goalProgress[g] = value.goalProgress[g]; worst.layouts[g] = value.layouts[g];
@@ -47,9 +47,9 @@ Score MultiFishingScore(const Cells &cells, Context &context, unsigned fish, uns
         worst.fixedProgress = std::min(worst.fixedProgress,value.fixedProgress);
         worst.jointPenalty = std::max(worst.jointPenalty,value.jointPenalty);
         worst.potential = std::min(worst.potential,value.potential);
+        worst.matchedColors &= value.matchedColors;
     }
     for (unsigned p = 0; p < context.variants; ++p) context.spinnerStates[p][fish] = saved[p];
-    worst.result.hazardsSafe = ReleaseHazardsSafe(worst.result,context.allowPoisonWithHeartFour);
     FinishProgress(worst,context);
     return worst;
 }
@@ -80,13 +80,6 @@ unsigned AssistExistingL(const PHOrbGoalSet &goals, unsigned color) {
         if (goals.items[g].kind == PHOrbGoalL && goals.items[g].colors == (1u << color)) return goals.items[g].count;
     return 0;
 }
-bool AssistGoalsEqual(const PHOrbGoalSet &a, const PHOrbGoalSet &b) {
-    if (a.count != b.count || a.comboFirstWave != b.comboFirstWave || a.bonusFirstWave != b.bonusFirstWave) return false;
-    for (unsigned g = 0; g < a.count; ++g)
-        if (a.items[g].kind != b.items[g].kind || a.items[g].colors != b.items[g].colors ||
-            a.items[g].count != b.items[g].count || a.items[g].length != b.items[g].length) return false;
-    return true;
-}
 class MultiFishingScoring {
     const PHOrbBoard &_board;
     const PHOrbSolveOptions &_options;
@@ -99,7 +92,7 @@ public:
     unsigned hits() const { return _cache.hits; }
     const Context &select(const PHOrbGoalSet &goals) {
         for (_active = 0; _active < _contexts.size(); ++_active)
-            if (AssistGoalsEqual(_contexts[_active].goals,goals)) return _contexts[_active];
+            if (PHOrbSameSolveGoals(_contexts[_active].goals,goals)) return _contexts[_active];
         _contexts.push_back(MakeContext(_board,goals,true,_options.allowPoisonWithHeartFour,
             _options.diagonal,{},_options.fishCell,0,_options.fixedBoard,_options.healing,_options.attack));
         return _contexts.back();
@@ -652,7 +645,7 @@ bool PHOrbEvaluateMultiFishing(const PHOrbBoard &board, const PHOrbMultiFishingR
     PHOrbAssistFishingPlan expected; bool goalLimit = false;
     const PHOrbAssistRecoveryState ordinary{};
     if (!AssistBuildGoals(board,options.goals,recovery ? *recovery : ordinary,route.plan.lCounts,expected,goalLimit) ||
-        !AssistGoalsEqual(expected.goals,route.plan.goals) || expected.predictedTurns != route.plan.predictedTurns ||
+        !PHOrbSameSolveGoals(expected.goals,route.plan.goals) || expected.predictedTurns != route.plan.predictedTurns ||
         expected.providers != route.plan.providers) return false;
     PHOrbBoard replay;
     if (!PHOrbReplayMultiFishing(board,route,route.count - 1,replay)) return false;

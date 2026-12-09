@@ -73,7 +73,7 @@ static void FishSessionTests() {
             [state[@"goalPlan"][@"enemyComboBeforeBonus"] isEqual:@15] &&
             [state[@"goalPlan"][@"enemyComboRequired"] isEqual:@9],
             "all six single-take colors retain their preflight bound without weakening the first-wave nine-Combo goal");
-        const unsigned upper[] = {7,8,7,7,8,8}; unsigned seen = 0;
+        const unsigned upper[] = {6,7,6,7,7,6}; unsigned seen = 0;
         for (NSDictionary *choice in choices) {
             const unsigned color = [choice[@"color"] unsignedIntValue];
             Check(color < 6, "preflight color stays in the basic spinner table");

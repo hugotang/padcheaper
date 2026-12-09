@@ -11,7 +11,7 @@ static void InventoryDiagnosticTests() {
     options.goals.items[2] = {PHOrbGoalCombo,0,13,0};
     auto issue = PHOrbInspectInventory(board,options.goals);
     Check(issue.kind == PHOrbInventoryKind::GoalCapacity && issue.goal == 2 && issue.required == 13 &&
-        issue.available == 8 && issue.variants == 6 &&
+        issue.available == 6 && issue.phase == 0 && issue.variants == 6 &&
         PHOrbSolve(board,options,cancel,route) == PHOrbSolveStatus::InsufficientOrbs && !route.count && !route.evaluated,
         "recorded Uryu failure is a Combo capacity check, not insufficient light or hearts");
     options.goals.count = 2;
@@ -68,6 +68,45 @@ static void InventoryDiagnosticTests() {
     for (unsigned cell = 0; cell < 30; ++cell) board.types[cell] = uint8_t(cell % 2);
     Check(PHOrbInspectInventory(board,Goals(PHOrbGoalT)).kind == PHOrbInventoryKind::None,
         "absence of a single spinner-independent T placement is not a native match-rule conflict");
+
+    // Nine fire (a square), two triples each of water and wood, three single
+    // triples. The square, exact nine and any eight-link share one group.
+    board = ShapeBoard(6,5,{});
+    const uint8_t eightCombos[] = {0,0,0,1,1,1, 0,0,0,2,2,2, 0,0,0,1,1,1, 3,3,3,2,2,2, 4,4,4,5,5,5};
+    std::copy(std::begin(eightCombos),std::end(eightCombos),board.types);
+    auto linked = Goals(PHOrbGoalMatch,63,1,8);
+    linked.items[linked.count++] = {PHOrbGoalCombo,0,9,0};
+    issue = PHOrbInspectInventory(board,linked);
+    Check(issue.kind == PHOrbInventoryKind::GoalCapacity && issue.goal == 1 && issue.available == 8,
+        "a 9/6/6/3/3/3 inventory cannot supply nine Combos alongside its mandatory eight-link");
+    linked.items[1].count = 8;
+    linked.items[linked.count++] = {PHOrbGoalSquare,1,1,0};
+    linked.items[linked.count++] = {PHOrbGoalExact,1,1,9};
+    PHOrbEvaluation witness{};
+    Check(PHOrbInspectInventory(board,linked).kind == PHOrbInventoryKind::None &&
+        PHOrbEvaluate(board,linked,witness) && witness.goalsMet && witness.firstWaveCombos == 8,
+        "one released square supplies all three nested clauses and leaves seven distinct triples");
+    const uint8_t twoLinks[] = {0,0,0,1,1,1, 0,0,0,1,1,1, 0,0,0,1,1,1, 2,2,2,3,3,3, 4,4,4,2,2,2};
+    std::copy(std::begin(twoLinks),std::end(twoLinks),board.types);
+    linked = Goals(PHOrbGoalMatch,3,2,8);
+    linked.items[linked.count++] = {PHOrbGoalCombo,0,7,0};
+    issue = PHOrbInspectInventory(board,linked);
+    Check(issue.kind == PHOrbInventoryKind::GoalCapacity && issue.available == 6,
+        "two eight-links may use different allowed colours and each consumes extra orbs");
+    linked.items[1].count = 6;
+    Check(PHOrbInspectInventory(board,linked).kind == PHOrbInventoryKind::None &&
+        PHOrbEvaluate(board,linked,witness) && witness.goalsMet && witness.firstWaveCombos == 6,
+        "the two-colour alternative remains feasible at its witnessed boundary");
+    // 10 fire / 10 water: either eight-link uses two more triples than it
+    // returns. A single link cannot use both colours' one spare orb.
+    for (unsigned i=0;i<30;++i) board.types[i]=uint8_t(i<10 ? 0 : i<20 ? 1 : i<24 ? 2 : i<27 ? 3 : 4);
+    linked.items[0].count=1; linked.items[1].count=8;
+    issue=PHOrbInspectInventory(board,linked);
+    Check(issue.kind==PHOrbInventoryKind::GoalCapacity && issue.available==7,
+        "an alternative link gets only the remainder belonging to its chosen colour");
+    board.types[20]=1; // 10/11/3/3/3: water leaves a triple after its eight-link.
+    Check(PHOrbInspectInventory(board,linked).kind==PHOrbInventoryKind::None,
+        "a better-supplied allowed colour can keep the eighth Combo");
 }
 
 static void FishingInventoryTests() {
@@ -89,7 +128,9 @@ static void FishingInventoryTests() {
         ordinary.required == 9 && ordinary.available == 7,
         "final board ordinary rejection is its nine-Combo requirement, not a missing T or heart four");
     options.fishCell = 6;
-    const unsigned expectedUpper[] = {7,8,7,7,8,8};
+    // Reserve five light and four hearts for two Combos, then count the
+    // remaining triples for each fixed donor across all six release phases.
+    const unsigned expectedUpper[] = {6,7,6,7,7,6};
     for (unsigned color = 0; color < PHOrbBasicTypes; ++color) {
         options.fishColor = color;
         const auto issue = PHOrbInspectInventory(board, options);
@@ -111,11 +152,11 @@ static void FishingInventoryTests() {
     }
     Check(colors == 63, "preflight includes off-shape water and dark, as well as light and heart");
 
-    // Separate fixtures at eight exercise selection only, not a claim that
-    // the recorded nine is solvable or that the shape layouts fit.
+    options.goals.items[2].count = 8;
+    Check(!PHOrbPlanFishing(board,options).selectedCount,"no one-take option yields eight with both shapes under every release colour");
     for (bool shapes : {false, true}) {
         auto trial = options;
-        if (shapes) trial.goals.items[2].count = 8;
+        if (shapes) trial.goals.items[2].count = 7;
         else { trial.goals = Goals(PHOrbGoalCombo,0,8); trial.goals.comboFirstWave = true; }
         plan = PHOrbPlanFishing(board, trial);
         Check(plan.valid && plan.count == 6 && plan.selectedCount == 2 &&
@@ -124,11 +165,15 @@ static void FishingInventoryTests() {
             plan.candidates[1].inventory.kind == PHOrbInventoryKind::None,
             "pure Combo and mixed shape/Combo goals rank water/dark completions before the two-color cap");
     }
-    options.goals.items[2].count = 8;
     board.spinnerColors = 40; // light/heart only: do not invent water/dark access.
-    plan = PHOrbPlanFishing(board, options);
+    auto pure = options; pure.goals = Goals(PHOrbGoalCombo,0,8);
+    plan = PHOrbPlanFishing(board,pure);
     Check(plan.valid && plan.count == 2 && plan.selectedCount == 1 && plan.candidates[0].color == 5,
-        "a restricted spinner table allows only its own colors even when another color would help Combo");
+        "the restricted spinner can still supply eight ordinary Combos by taking heart");
+    options.goals.items[2].count = 7;
+    plan = PHOrbPlanFishing(board, options);
+    Check(plan.valid && plan.count == 2 && plan.selectedCount == 1 && plan.candidates[0].color == 3,
+        "reserving the light T and heart four makes light the only eligible take at seven");
     options.fishColor = 1;
     Check(PHOrbInspectInventory(board, options).kind == PHOrbInventoryKind::Invalid,
         "fishing diagnostics validate the requested color just like search");

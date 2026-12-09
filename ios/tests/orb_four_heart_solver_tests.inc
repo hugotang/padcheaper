@@ -48,24 +48,33 @@ static void FourDainHeartSolverTests() {
     }
 }
 
-// 0.5.93, run 2, generations 83/85/88. All three releases used this roster.
-static PHOrbAttackObjective FourRecordedHeartAttack() {
+// 0.5.93 Albert rosters for the original-board heart search cases.
+static PHOrbAttackObjective FourRecordedHeartAttack(bool run1=false) {
     PHOrbAttackObjective attack{};
     auto &r=attack.roster; r.known=true; r.signature=17945879483339396134ULL; r.colors=15;
-    const unsigned numbers[]{6657,3747,12680,1346,1947};
-    const unsigned primary[]{2,0,1,2,0};
+    const unsigned numbers[]{6657,3747,12680,1346,1947},run1Numbers[]{6657,1346,3509,2395,4740};
+    const unsigned primary[]{2,0,1,2,0},run1Primary[]{2,2,0,3,4},run1Secondary[]{3,3,1,1,3};
     for (unsigned i=0;i<5;++i) {
-        auto &m=r.members[i]; m.number=numbers[i]; m.attribute[primary[i]]=i ? 1000 : 1050;
-        if (i!=2) m.attribute[i==1 ? 2 : 3]=1000.0/3;
+        auto &m=r.members[i]; m.number=run1 ? run1Numbers[i] : numbers[i];
+        m.attribute[run1 ? run1Primary[i] : primary[i]]=i ? 1000 : 1050;
+        if (run1) m.attribute[run1Secondary[i]]=1000.0/3;
+        else if (i!=2) m.attribute[i==1 ? 2 : 3]=1000.0/3;
         m.four=m.ell=m.tee=m.cross=m.square=m.link12=1;
         m.combo7=m.combo10=m.combo14=m.combo15=1;
         std::fill_n(m.rainbow,3,1); std::fill_n(m.paired,3,1); std::fill_n(m.column,5,1);
     }
     r.members[0].square=r.members[3].square=12.25;
     r.members[0].combo7=r.members[0].combo14=4;
+    r.rowBonus[2]=.6;
+    if (run1) {
+        r.signature=13724517840587152107ULL; r.colors=31;
+        r.members[1].square=r.members[4].square=12.25; r.members[2].ell=2.2;
+        r.rowBonus[3]=1.2; r.rowBonus[4]=.6;
+        return attack;
+    }
     r.members[1].cross=3; r.members[2].tee=8;
     r.members[4].four=1.7; r.members[4].ell=2.2; r.members[4].rainbow[1]=4.5;
-    r.rowBonus[2]=.6; attack.four[0]=attack.four[3]=1;
+    attack.four[0]=attack.four[3]=1;
     return attack;
 }
 
@@ -75,13 +84,14 @@ static void FourRecordedHeartSolverTests() {
         unsigned generation,hp,budgetMS,longColor;
         uint8_t types[30];
         std::vector<unsigned> enhanced;
+        bool run1=false;
     };
     const RecordedBoard boards[]{
         {83,3089,396,1,{0,4,5,5,2,1, 3,4,5,0,1,5, 1,1,2,1,2,2, 2,0,1,3,1,0, 0,3,5,1,5,0},{2,3,8,26,28}},
         {85,1491,398,4,{4,2,0,4,4,3, 3,2,5,4,4,2, 4,0,5,5,2,3, 2,2,1,4,4,0, 0,3,5,3,5,0},{8,14,15,26,28}},
-        {88,2711,396,0,{0,4,0,2,5,2, 3,0,5,4,4,0, 0,4,3,1,0,0, 1,2,2,0,3,2, 0,3,5,3,2,3},{4,8,26}}
+        {88,2711,396,0,{0,4,0,2,5,2, 3,0,5,4,4,0, 0,4,3,1,0,0, 1,2,2,0,3,2, 0,3,5,3,2,3},{4,8,26}},
+        {53,1427,396,1,{4,2,1,2,1,0, 1,3,0,5,5,1, 4,5,0,1,4,3, 1,2,5,1,2,5, 3,0,5,3,0,1},{10,13,23},true}
     };
-    const auto attack=FourRecordedHeartAttack();
     for (const auto &record:boards) {
         PHOrbSnapshot s{}; auto &b=s.board; b.width=6; b.height=5; b.minErase=3;
         std::copy_n(record.types,30,b.types);
@@ -90,7 +100,7 @@ static void FourRecordedHeartSolverTests() {
         s.automation.valid=s.automation.hpKnown=true; s.automation.hp=record.hp; s.automation.maximumHP=10000;
         s.assistRecovery.valid=s.assistRecovery.heartFourKnown=true; s.assistRecovery.heartFourProviders=10;
         auto o=PHOrbOptionsForQuality(PHOrbSearchQuality::Thorough);
-        o.milliseconds=record.budgetMS; o.goals=Goals(PHOrbGoalMatch,63,1,8); o.attack=attack;
+        o.milliseconds=record.budgetMS; o.goals=Goals(PHOrbGoalMatch,63,1,8); o.attack=FourRecordedHeartAttack(record.run1);
         o.goals.items[o.goals.count++]={PHOrbGoalCombo,0,4,0}; o.goals.comboFirstWave=true;
         o.diagonal=o.thornComboPriority=o.allowPoisonWithHeartFour=o.allowThornsWithHeartMatch=true;
         const unsigned hearts=PHOrbFourPreferredHeartCount(s);
@@ -129,5 +139,12 @@ static void FourRecordedHeartSolverTests() {
             unsigned((v.firstWaveFourColors & 32) != 0),unsigned(v.largestGroups[record.longColor]),
             route.count ? unsigned(route.count-1) : 0u,unsigned(route.elapsedMS));
         Check(accepted,"recorded 4P solve finds the low-HP first-wave heart group with its eight-link and Combo target");
+        if (record.run1) {
+            std::printf("4P Albert acceptance: {\"generation\":%u,\"firstCombo\":%u,\"heartFour\":%s,\"link\":%u,\"budgetMS\":%u,\"elapsedMS\":%u,\"heartFourGuidePasses\":%u,\"path\":[",
+                record.generation,v.firstWaveCombos,(v.firstWaveFourColors&32) ? "true" : "false",
+                v.largestGroups[record.longColor],record.budgetMS,route.elapsedMS,route.heartFourGuidePasses);
+            for (unsigned i=0;i<route.count;++i) std::printf("%s%u",i ? "," : "",unsigned(route.cells[i]));
+            std::printf("]}\n");
+        }
     }
 }
