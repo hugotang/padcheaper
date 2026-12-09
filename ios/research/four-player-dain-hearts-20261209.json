@@ -740,6 +740,327 @@
       ],
       "solverObjectSHA256": "d21ace42b1fcfd0361e5f169740b81aa81d3d3a9871702fb375e31ac05822470",
       "deviceVerified": false
+    },
+    "priorFailedCISolverEvidence": {
+      "runNumber": 281,
+      "runId": "48250091458",
+      "sourceCommit": "dd9691695586e9f0b3751dabc1aaf5e1cecc150b",
+      "routes": [
+        {
+          "board": 10,
+          "status": 0,
+          "goalsMet": true,
+          "firstCombo": 6,
+          "heartOrbs": 3,
+          "heartGroups": 1,
+          "recoveryUnits": 36,
+          "budgetMS": 396,
+          "elapsedMS": 396,
+          "backtracks": 2,
+          "path": [
+            23,
+            16,
+            10,
+            3,
+            2,
+            7,
+            14,
+            20,
+            13,
+            18,
+            19,
+            12,
+            6,
+            13,
+            20,
+            25,
+            19,
+            13,
+            6,
+            7,
+            8,
+            9,
+            10,
+            17,
+            11,
+            5,
+            10
+          ],
+          "groups": [
+            {
+              "color": 3,
+              "cells": [
+                2,
+                3,
+                4,
+                5
+              ]
+            },
+            {
+              "color": 4,
+              "cells": [
+                6,
+                7,
+                8,
+                9,
+                10
+              ]
+            },
+            {
+              "color": 0,
+              "cells": [
+                12,
+                18,
+                24
+              ]
+            },
+            {
+              "color": 1,
+              "cells": [
+                13,
+                14,
+                15,
+                16
+              ]
+            },
+            {
+              "color": 5,
+              "cells": [
+                21,
+                22,
+                23
+              ]
+            },
+            {
+              "color": 3,
+              "cells": [
+                25,
+                26,
+                27
+              ]
+            }
+          ],
+          "independentReplayPassed": true
+        },
+        {
+          "board": 11,
+          "status": 0,
+          "goalsMet": true,
+          "firstCombo": 7,
+          "heartOrbs": 6,
+          "heartGroups": 2,
+          "recoveryUnits": 80,
+          "budgetMS": 396,
+          "elapsedMS": 396,
+          "backtracks": 2,
+          "path": [
+            12,
+            13,
+            14,
+            19,
+            20,
+            27,
+            22,
+            17,
+            16,
+            9,
+            2,
+            8,
+            9,
+            3,
+            4,
+            9,
+            8,
+            14,
+            9,
+            8,
+            15,
+            21,
+            14,
+            9,
+            4,
+            11,
+            10,
+            4,
+            9,
+            10,
+            15,
+            9,
+            14,
+            15,
+            20,
+            14,
+            7,
+            0,
+            6,
+            7
+          ],
+          "groups": [
+            {
+              "color": 1,
+              "cells": [
+                0,
+                1,
+                2,
+                3
+              ]
+            },
+            {
+              "color": 2,
+              "cells": [
+                5,
+                11,
+                17
+              ]
+            },
+            {
+              "color": 0,
+              "cells": [
+                7,
+                8,
+                9,
+                15,
+                21
+              ]
+            },
+            {
+              "color": 5,
+              "cells": [
+                12,
+                18,
+                24
+              ]
+            },
+            {
+              "color": 2,
+              "cells": [
+                13,
+                19,
+                25
+              ]
+            },
+            {
+              "color": 3,
+              "cells": [
+                14,
+                20,
+                26
+              ]
+            },
+            {
+              "color": 5,
+              "cells": [
+                16,
+                22,
+                28
+              ]
+            }
+          ],
+          "independentReplayPassed": true
+        },
+        {
+          "board": 12,
+          "status": 0,
+          "goalsMet": true,
+          "firstCombo": 6,
+          "heartOrbs": 5,
+          "heartGroups": 1,
+          "recoveryUnits": 54,
+          "budgetMS": 396,
+          "elapsedMS": 396,
+          "backtracks": 2,
+          "path": [
+            23,
+            16,
+            9,
+            3,
+            8,
+            15,
+            20,
+            14,
+            21,
+            26,
+            19,
+            12,
+            6,
+            13,
+            19,
+            12,
+            7,
+            13,
+            18,
+            12,
+            13,
+            7,
+            0,
+            1,
+            7,
+            2,
+            8
+          ],
+          "groups": [
+            {
+              "color": 0,
+              "cells": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ]
+            },
+            {
+              "color": 2,
+              "cells": [
+                6,
+                7,
+                8
+              ]
+            },
+            {
+              "color": 4,
+              "cells": [
+                9,
+                10,
+                11,
+                17,
+                23
+              ]
+            },
+            {
+              "color": 1,
+              "cells": [
+                13,
+                14,
+                15,
+                16
+              ]
+            },
+            {
+              "color": 5,
+              "cells": [
+                18,
+                19,
+                20,
+                21,
+                22
+              ]
+            },
+            {
+              "color": 3,
+              "cells": [
+                24,
+                25,
+                26
+              ]
+            }
+          ],
+          "independentReplayPassed": true
+        }
+      ],
+      "solverPassed": true,
+      "sanitizerPassed": true,
+      "fullCIPassed": false
     }
   },
   "policy": {
@@ -792,7 +1113,7 @@
   },
   "sourceHashes": {
     "ios/build.sh": "e298b18d56d5c8a2b5e3fe1150a66f13b537e4753e4f775bc1508e3c73fcd908",
-    "ios/docs/development.md": "bc097580a35a7da26c8f5289f2467664d222515bc96aa91d1acf4b74ec0c6b43",
+    "ios/docs/development.md": "645b492fce86b08dd7cc52975ddcfd49b168b35839a36591d728bee72b6dbb6d",
     "ios/docs/four-player-auto.md": "2e8514c10e7249e5104e6ad77eebc6213511f430dd3c95ca4b25500dbcc9c0d3",
     "ios/src/PHOrbDiagnosticPresentation.inc": "bffd828cbe13cb5bb27c3c31cf25019cb96695476ed44836f003976eade92d76",
     "ios/src/PHOrbFourRecovery.h": "0cfdee6812fde2dc8c4f0ad5305e302216d88c444aa8b2edbdab1125a94cf5b5",
@@ -807,7 +1128,7 @@
     "ios/tests/orb_four_heart_solver_tests.inc": "68ac258c3b2445472f6f26e5d36ba48d73af65b2584db82133e1e680d923700c",
     "ios/tests/orb_four_ordinary_heart_tests.inc": "1ea155e7957099bd63426286b89091a0a2536c21ec32b161df146d305b72ae6d",
     "ios/tests/orb_four_recovery_policy_tests.inc": "2cc8e588f1093c9aeb8e589f1646f426d120b68cc395376f21b6d429fc4c8593",
-    "ios/tests/orb_four_recovery_session_tests.inc": "e480052689a89950b2d7c01b6645b259696a73fba98d30081d6adcd294d4807c",
+    "ios/tests/orb_four_recovery_session_tests.inc": "801d17a100bc175c5d5cd856a0fdd780b3c551e049a5b78cec0ee163f58c503d",
     "ios/tests/orb_planning_tests.m": "cfca8827fcaa7cad74483cf390439ad86d880981f79497c798f921e134eabf00",
     "ios/tests/orb_shape_guidance_tests.cpp": "47d051189a17ac2fa8da4fc8cd6bc2ccf74900fdac41cc5eb0a0385588eb6a64",
     "ios/src/PHOrbAttackAlternatives.inc": "5ca1332e6cdc2384cfd903839502432951f00591c339b14d6794d21c2b3f916b"
@@ -840,6 +1161,15 @@
       "conclusion": "failure",
       "reason": "macOS original-board11 reached six Combo/recovery72 with only one frontier revisit at396ms. Rebalanced ordinary-heart guidance earlier inside the original deadline; required80 unchanged. No binary delivered.",
       "logSHA256": "7a28463fe9d789ad8de7b6f470985ffe227aae1551a60d57c9c11719a1e40938"
+    },
+    {
+      "number": 281,
+      "id": "48250091458",
+      "attempt": 1,
+      "commit": "dd9691695586e9f0b3751dabc1aaf5e1cecc150b",
+      "conclusion": "failure",
+      "reason": "Original-board solver and sanitizer passed. New Dain Session fixture inherited tape flags for cells28/29 after changing tapeMask to free those cells; PHOrbBoardValid correctly rejected the inconsistent fixture. Fix fixture flags and assert preview readiness; product guards unchanged.",
+      "logSHA256": "39a5a0b5ed38a69db4d1b83b2e2ecb3bf2afa0f8c7875332433e246f74498f1d"
     }
   ]
 }

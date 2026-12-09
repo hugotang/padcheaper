@@ -155,7 +155,12 @@ static void FourDainHeartSessionTests() {
         std::copy_n(scenario==5 ? split : isolated,30,s.board.types);
         s.board.fixedStart=29;
         s.board.tapeMask=((UINT64_C(1)<<30)-1)&~((UINT64_C(1)<<28)|(UINT64_C(1)<<29));
-        for (unsigned i=0;i<30;++i) if (s.board.tapeMask&(UINT64_C(1)<<i)) s.board.flags[i]|=PHOrbFlagTape;
+        // FourShortageBoard inherits CommonTeamBoard's different taped cells.
+        // Rebuild both representations so the two legal cells are not still
+        // flagged as taped; the production reader requires exact agreement.
+        for (unsigned i=0;i<30;++i) s.board.flags[i]=(s.board.flags[i]&~PHOrbFlagTape) |
+            ((s.board.tapeMask&(UINT64_C(1)<<i)) ? PHOrbFlagTape : 0);
+        Check(PHOrbBoardValid(&s.board),"Dain fixture tape flags exactly match the new movement mask");
         SetLeaderContextFixture(&s,14098,52001,13834,0); SetExtraLeaderFixture(&s);
         s.leaderContext.catalogIDs[0]=s.leaderContext.parameterIDs[0]=9014198;
         s.leaderContext.sourceCatalogIDs[0]=14198;
@@ -171,7 +176,9 @@ static void FourDainHeartSessionTests() {
         NSMutableDictionary *profiles=[PHOrbDefaultProfiles() mutableCopy]; profiles[@"onceSmartPlanning"]=@YES;
         profiles[@"fourHPRecovery"]=@NO; // Board recovery ranking is independent of the skill toggle.
         [session configureProfiles:profiles]; Tick(session,e,Frame());
-        PHOrbSnapshot current{}; [session readFourBattle:&current frame:Frame() reason:nil];
+        PHOrbSnapshot current{};
+        Check([session readFourBattle:&current frame:Frame() reason:nil] && PHOrbCanPreview(&current),
+            "Dain fixture supplies a valid preview before testing optional recovery policy");
         if (scenario==3) [session queueOnce];
         else Check([session startFourBoard:&current frame:Frame() reason:nil],"Dain board enters the explicit match puzzle scope");
         if (scenario==4) {
