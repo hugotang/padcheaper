@@ -22,7 +22,7 @@ bool TimedFishingBoardValid(const PHOrbBoard &board, int fish) {
 }
 
 bool TimedFishingActivitySupported(const PHOrbActivityObjective &a) {
-    if (a.firstWaveOnly || a.comboPriority || a.colors || a.linkLength != 12 ||
+    if (a.firstWaveOnly || a.comboPriority || a.preferHeartRecovery || a.colors || a.linkLength != 12 ||
         a.comboWeight || a.rowWeight || a.linkWeight || a.stepCost || a.linkRewardLimit ||
         a.attackLinkMultiplier != 1 || a.attackLinkComboBonus || a.preparation ||
         a.primaryColor || a.primaryMinimum != 3) return false;
@@ -168,6 +168,8 @@ void MergeTimedFishingEvaluation(PHOrbEvaluation &worst, const PHOrbEvaluation &
     worst.attackFourColors &= value.attackFourColors;
     worst.heartFours = std::min(worst.heartFours,value.heartFours);
     worst.heartMatches = std::min(worst.heartMatches,value.heartMatches);
+    worst.firstWaveHeartOrbs=std::min(worst.firstWaveHeartOrbs,value.firstWaveHeartOrbs);
+    worst.heartRecoveryUnits=std::min(worst.heartRecoveryUnits,value.heartRecoveryUnits);
     worst.healingEstimate=std::min(worst.healingEstimate,value.healingEstimate);
     worst.healingProgress=std::min(worst.healingProgress,value.healingProgress);
     worst.attackShapeValue=std::min(worst.attackShapeValue,value.attackShapeValue);

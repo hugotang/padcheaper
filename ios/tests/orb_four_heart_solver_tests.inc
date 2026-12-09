@@ -1,4 +1,52 @@
 #include "PHOrbFourRecovery.h"
+#include "orb_four_dain_fixture.h"
+
+static void FourDainHeartSolverTests() {
+    for (const auto &record:FourDainRecords) {
+        PHOrbSnapshot s{}; s.board=FourDainBoard(record);
+        s.automation.valid=s.automation.hpKnown=true; s.automation.hp=record.hp; s.automation.maximumHP=10000;
+        s.assistRecovery.valid=s.assistRecovery.heartFourKnown=true; // Confirmed zero effective providers.
+        auto o=PHOrbOptionsForQuality(PHOrbSearchQuality::Thorough);
+        o.milliseconds=396; o.goals=FourDainGoals(); o.attack=FourDainAttack();
+        o.diagonal=o.thornComboPriority=o.allowPoisonWithHeartFour=o.allowThornsWithHeartMatch=true;
+        o.activity.preferFirstWaveCombos=true;
+        o.activity.preferHeartRecovery=PHOrbFourOrdinaryHeartRecoveryPreferred(s);
+        Check(o.activity.preferHeartRecovery==(record.board!=10) && !PHOrbFourPreferredHeartCount(s) &&
+            o.steps==48 && o.beam==512,"recorded Dain policy distinguishes healthy six hearts from low-HP five or six hearts without awakening credit");
+        PHOrbRoute device{}; device.diagonal=true; device.count=uint8_t(record.steps+1);
+        std::copy_n(record.path,device.count,device.cells);
+        PHOrbEvaluation v{}; uint32_t damage=0; uint8_t contacts=0;
+        const unsigned recordedUnits=(record.heartOrbs+record.heartGroups)*(record.combos+3);
+        Check(PHOrbEvaluateRoute(s.board,device,o,v,damage,contacts) && v.goalsMet && v.hazardsSafe &&
+            v.firstWaveCombos==record.combos && v.firstWaveHeartOrbs==record.heartOrbs &&
+            v.heartMatches==record.heartGroups && v.heartRecoveryUnits==recordedUnits,
+            "Dain device paths reproduce first-wave groups without confusing recorded healing factor with actual HP");
+        std::atomic_bool cancel{false}; PHOrbRoute route{}; PHOrbBoard replay{};
+        v={};
+        const auto status=PHOrbSolve(s.board,o,cancel,route);
+        const bool valid=status==PHOrbSolveStatus::Solved && route.count>=2 && route.count<=49 &&
+            PHOrbReplay(&s.board,&route,route.count-1,&replay) &&
+            PHOrbEvaluateRoute(s.board,route,o,v,damage,contacts);
+        // The final low-HP board must improve on its recorded one triple.
+        // The six-heart board must retain at least the two-triple/7-Combo
+        // recovery factor. Passing this replay is not phone HP evidence.
+        const bool quality=record.board==10 ? v.firstWaveCombos>=record.combos :
+            record.board==11 ? v.heartRecoveryUnits>=recordedUnits : v.heartRecoveryUnits>recordedUnits;
+        const bool accepted=valid && v.goalsMet && v.hazardsSafe && !damage && quality &&
+            v.goalHits[0]>=1 && v.goalHits[1]>=3 && Oracle(replay,true).first==v.firstWaveCombos &&
+            route.backtracks<=o.backtrackLimit;
+        std::fprintf(accepted ? stdout : stderr,
+            "4P Dain board %u status=%u firstCombo=%u heartOrbs=%u heartGroups=%u recoveryUnits=%u steps=%u elapsedMS=%u\n",
+            record.board,unsigned(status),unsigned(v.firstWaveCombos),unsigned(v.firstWaveHeartOrbs),
+            unsigned(v.heartMatches),unsigned(v.heartRecoveryUnits),route.count ? unsigned(route.count-1) : 0u,unsigned(route.elapsedMS));
+        Check(accepted,"recorded Dain search preserves exact-five/three-color conditions and improves ordinary low-HP recovery within 396 ms");
+        std::printf("4P Dain acceptance: {\"board\":%u,\"status\":%u,\"goalsMet\":%s,\"firstCombo\":%u,\"heartOrbs\":%u,\"heartGroups\":%u,\"recoveryUnits\":%u,\"budgetMS\":396,\"elapsedMS\":%u,\"backtracks\":%u,\"path\":[",
+            record.board,unsigned(status),v.goalsMet ? "true" : "false",v.firstWaveCombos,v.firstWaveHeartOrbs,
+            v.heartMatches,v.heartRecoveryUnits,route.elapsedMS,route.backtracks);
+        for (unsigned i=0;i<route.count;++i) std::printf("%s%u",i ? "," : "",unsigned(route.cells[i]));
+        std::printf("]}\n");
+    }
+}
 
 // 0.5.93, run 2, generations 83/85/88. All three releases used this roster.
 static PHOrbAttackObjective FourRecordedHeartAttack() {
@@ -22,6 +70,7 @@ static PHOrbAttackObjective FourRecordedHeartAttack() {
 }
 
 static void FourRecordedHeartSolverTests() {
+    FourDainHeartSolverTests();
     struct RecordedBoard {
         unsigned generation,hp,budgetMS,longColor;
         uint8_t types[30];

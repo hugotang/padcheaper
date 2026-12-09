@@ -31,6 +31,10 @@ void SetFourPuzzlePriorities(NSMutableDictionary *plan,const PHOrbActivityObject
         [order addObject:activity.preferHeartFour ? @"first-wave-heart-four" : @"first-wave-heart-three"];
         [reason appendString:activity.preferHeartFour ? @"，低血量優先首消四心" : @"，低血量優先首消盤上三心"];
     }
+    if (activity.preferHeartRecovery) {
+        [order addObject:@"first-wave-heart-recovery"];
+        [reason appendString:@"，低血量優先首消心珠群與 Combo 的相對回復量"];
+    }
     if (activity.preferLongMatchAttack) {
         [order addObjectsFromArray:@[@"long-match-attack-quality",@"first-wave-combo"]];
         [reason appendString:@"，再比較長連珠隊員輸出與額外首消 Combo"];
@@ -340,6 +344,7 @@ NSMutableDictionary *SearchAttemptTrace(const PHOrbSolveOptions &options, PHOrbS
         @"squareRecoveryPasses":@(route.squareRecoveryPasses),
         @"cascadeRecoveryPasses":@(route.cascadeRecoveryPasses),
         @"heartThreeGuidePasses":@(route.heartThreeGuidePasses),
+        @"heartRecoveryGuidePasses":@(route.heartRecoveryGuidePasses),
         @"attackAlternativePasses":@(route.attackAlternativePasses),
         @"attackAlternativeCandidates":@(route.attackAlternativeCandidates),
         @"attackAlternativeImprovements":@(route.attackAlternativeImprovements),
@@ -1278,11 +1283,13 @@ struct EightPreparationState {
         const unsigned hearts=PHOrbFourPreferredHeartCount(_preview);
         options.activity.preferHeartFour=hearts==4;
         options.activity.preferHeartThree=hearts==3;
+        options.activity.preferHeartRecovery=PHOrbFourOrdinaryHeartRecoveryPreferred(_preview);
         NSMutableDictionary *plan=[_goalPlan mutableCopy];
         plan[@"fourHeartFourPreference"]=@(options.activity.preferHeartFour);
         plan[@"fourHeartThreePreference"]=@(options.activity.preferHeartThree);
+        plan[@"fourHeartRecoveryPreference"]=@(options.activity.preferHeartRecovery);
         plan[@"fourHeartFourProviders"]=@(_preview.assistRecovery.heartFourProviders&31);
-        plan[@"teamTurnHPDependent"]=@(hearts!=0);
+        plan[@"teamTurnHPDependent"]=@(hearts!=0 || options.activity.preferHeartRecovery);
         SetFourPuzzlePriorities(plan,options.activity);
         _goalPlan=[plan copy];
     }
@@ -1986,6 +1993,7 @@ struct EightPreparationState {
             trace[@"squareRecoveryPasses"] = @(route.squareRecoveryPasses);
             trace[@"cascadeRecoveryPasses"] = @(route.cascadeRecoveryPasses);
             trace[@"heartThreeGuidePasses"] = @(route.heartThreeGuidePasses);
+            trace[@"heartRecoveryGuidePasses"] = @(route.heartRecoveryGuidePasses);
             trace[@"attackAlternativePasses"] = @(route.attackAlternativePasses);
             trace[@"attackAlternativeCandidates"] = @(route.attackAlternativeCandidates);
             trace[@"attackAlternativeImprovements"] = @(route.attackAlternativeImprovements);

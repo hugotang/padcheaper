@@ -96,6 +96,15 @@ static void MultiplayerLeaderPlanningTests(void) {
             Check([plan[@"available"] boolValue] && [plan[@"goals"] isEqual:@[Goal(@"colors",31,3,0),Goal(@"exact",63,1,5)]] &&
                 [plan[@"message"] containsString:@"首批剛好 5 顆"],
                 "fixed Fagan retains its exact five instead of silently widening to at least five");
+            SetLeaderContextFixture(&changed,14098,52001,13834,0); SetExtraLeaderFixture(&changed);
+            changed.leaderContext.catalogIDs[0]=changed.leaderContext.parameterIDs[0]=9014198;
+            changed.leaderContext.sourceCatalogIDs[0]=14198;
+            plan=PHOrbPlanForLeaders(&changed);
+            Check([plan[@"available"] boolValue] && [plan[@"goals"] count]==2 &&
+                [plan[@"goals"] containsObject:Goal(@"exact",63,1,5)] &&
+                [plan[@"goals"] containsObject:Goal(@"colors",31,3,0)] &&
+                ![plan[@"goals"] containsObject:Goal(@"t",31,1,0)],
+                "recorded fixed Dain uses native 52001 exact-five plus three colors, not ordinary display-card 65153 light/T requirements");
         }
         SetLeaderContextFixture(&s,14184,65745,14190,65762); plan = PHOrbPlanForLeaders(&s);
         Check([plan[@"available"] boolValue] && [plan[@"goals"] count] == 1 &&

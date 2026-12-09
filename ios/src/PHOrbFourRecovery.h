@@ -158,6 +158,11 @@ static inline unsigned PHOrbFourPreferredHeartCount(const PHOrbSnapshot &s) {
         (s.assistRecovery.heartFourProviders&31)) return 4;
     return 0;
 }
+static inline bool PHOrbFourOrdinaryHeartRecoveryPreferred(const PHOrbSnapshot &s) {
+    unsigned counts[6]{};
+    return PHOrbFourLowHP(s) && PHOrbFourCounts(s.board,counts) && counts[5]>=4 &&
+        !(s.assistRecovery.valid && s.assistRecovery.heartFourKnown && (s.assistRecovery.heartFourProviders&31));
+}
 static inline bool PHOrbFourReadyMember(const PHOrbSnapshot &s,unsigned slot) {
     if (slot<1 || slot>4 || !s.fourSkills.valid || !s.automation.valid) return false;
     const auto &m=s.fourSkills.members[slot]; const auto &a=s.automation.members[slot];

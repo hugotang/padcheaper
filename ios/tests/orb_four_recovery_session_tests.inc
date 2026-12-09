@@ -1,5 +1,6 @@
 #include "PHOrbFourRecovery.h"
 #include "orb_four_long_match_fixture.h"
+#include "orb_four_dain_fixture.h"
 
 @interface FourConversionEngine : SmartOnceTestEngine {
 @public
@@ -146,7 +147,62 @@ static void FourSpatialConversionSessionTests() {
         [session queueStop:@"plain conversion fixture complete"];
     }
 }
+static void FourDainHeartSessionTests() {
+    for (unsigned scenario=0;scenario<6;++scenario) {
+        auto e=[FourConversionEngine new]; FourShortageBoard(e,2); auto &s=e->live;
+        const uint8_t isolated[]{0,0,0,0,0,1, 5,5,2,2,2,5, 3,3,3,4,4,4, 1,1,1,5,2,5, 2,3,4,0,1,2};
+        const uint8_t split[]{0,0,0,0,0,1, 5,5,5,2,2,2, 3,3,3,4,4,4, 1,1,1,5,5,5, 2,3,4,0,1,2};
+        std::copy_n(scenario==5 ? split : isolated,30,s.board.types);
+        s.board.fixedStart=29;
+        s.board.tapeMask=((UINT64_C(1)<<30)-1)&~((UINT64_C(1)<<28)|(UINT64_C(1)<<29));
+        for (unsigned i=0;i<30;++i) if (s.board.tapeMask&(UINT64_C(1)<<i)) s.board.flags[i]|=PHOrbFlagTape;
+        SetLeaderContextFixture(&s,14098,52001,13834,0); SetExtraLeaderFixture(&s);
+        s.leaderContext.catalogIDs[0]=s.leaderContext.parameterIDs[0]=9014198;
+        s.leaderContext.sourceCatalogIDs[0]=14198;
+        s.automation.members[0].nativeCatalogIDs[0]=9014198; s.automation.members[0].number=14098;
+        s.automation.hpKnown=scenario!=2; s.automation.hp=scenario==1 ? 6000 : 1256; s.automation.maximumHP=10000;
+        auto &leader=s.assistRecovery; leader.leaderGoals=leader.leaderAttackGoals=FourDainGoals();
+        leader.leaderMinimumTotalCombo=leader.leaderAttackMinimumCombo=0;
+        leader.heartFourKnown=true; leader.heartFourProviders=0; leader.attackRoster=FourDainAttack().roster;
+        s.enemyCombo={}; s.enemyCombo.valid=s.enemyCombo.bonus.valid=true;
+        auto session=[[PHOrbSession alloc] initWithEngine:e];
+        NSMutableDictionary *settings=[CommonTurnSettings() mutableCopy]; settings[@"mode"]=@"combo"; settings[@"goals"]=@[];
+        [session configureSettings:settings];
+        NSMutableDictionary *profiles=[PHOrbDefaultProfiles() mutableCopy]; profiles[@"onceSmartPlanning"]=@YES;
+        profiles[@"fourHPRecovery"]=@NO; // Board recovery ranking is independent of the skill toggle.
+        [session configureProfiles:profiles]; Tick(session,e,Frame());
+        PHOrbSnapshot current{}; [session readFourBattle:&current frame:Frame() reason:nil];
+        if (scenario==3) [session queueOnce];
+        else Check([session startFourBoard:&current frame:Frame() reason:nil],"Dain board enters the explicit match puzzle scope");
+        if (scenario==4) {
+            Check(UntilPhase(session,e,@"arming"),"ordinary recovery reaches the real pre-touch boundary");
+            s.automation.hp=s.automation.maximumHP;
+            Check(UntilPhase(session,e,@"stopped") && !e->stages && !e->releases,
+                "HP changes revoke the ordinary low-HP route before any native input");
+        } else {
+            Check(UntilPhase(session,e,@"complete"),"unreachable optional healing still releases the legal Dain route");
+            NSDictionary *plan=session.snapshot[@"goalPlan"];
+            NSDictionary *record=[session.snapshot[@"executionHistory"] lastObject];
+            const bool preferred=scenario==0 || scenario==5;
+            Check([plan[@"fourHeartRecoveryPreference"] boolValue]==preferred &&
+                [record[@"search"][@"fourPreferHeartRecovery"] boolValue]==preferred &&
+                [plan[@"goalPriorityOrder"] containsObject:@"first-wave-heart-recovery"]==preferred,
+                "only low-HP 4P Auto enables ordinary heart recovery; healthy, unknown and manual policies stay separate");
+            NSArray *goals=plan[@"goals"];
+            Check([goals containsObject:@{@"kind":@"exact",@"colors":@63,@"count":@1,@"length":@5}] &&
+                [goals containsObject:@{@"kind":@"colors",@"colors":@31,@"count":@3,@"length":@0}] &&
+                [record[@"releaseEvaluation"][@"goalsMet"] boolValue] && e->releases==1,
+                "Dain exact-five and three-color clauses survive optional heart recovery through release");
+            if (preferred) Check([plan[@"teamTurnHPDependent"] boolValue] &&
+                [record[@"releaseEvaluation"][@"heartRecoveryUnits"] unsignedIntValue]==(scenario==5 ? 80u : 0u),
+                "ordinary recovery records first-wave factors, including a legal fallback with no heart group");
+        }
+        Check(!e->healingCalls && !e->conversionCalls,"ordinary heart preference never dispatches a skill");
+        [session queueStop:@"Dain ordinary-heart fixture complete"];
+    }
+}
 static void FourLongMatchSessionTests() {
+    FourDainHeartSessionTests();
     for (unsigned scenario=0;scenario<8;++scenario) {
         auto e=[FourConversionEngine new]; FourShortageBoard(e,2); auto &s=e->live;
         s.board=FourLongMatchLayout(true); s.board.fixedStart=11;

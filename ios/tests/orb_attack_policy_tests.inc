@@ -3,6 +3,7 @@
 #include "orb_attack_alternatives_tests.inc"
 #include "orb_master_rainbow_tests.inc"
 #include "orb_four_long_match_tests.inc"
+#include "orb_four_ordinary_heart_tests.inc"
 
 static void AttackCaptureIdentityTests() {
     PHOrbAssistRecoveryState original{}; original.valid=true;
@@ -38,6 +39,7 @@ static void AttackCaptureIdentityTests() {
 
 static void AttackPolicyTests() {
     FourLongMatchPolicyTests();
+    FourOrdinaryHeartPolicyTests();
     MasterRainbowTests();
     AttackCaptureIdentityTests();
     AttackRowPolicyTests();

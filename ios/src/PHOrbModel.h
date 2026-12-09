@@ -54,6 +54,8 @@ typedef struct {
     bool preparationReady;
     uint8_t poisonErased, unmatchedBombs, heartFours;
     uint8_t heartMatches; // Valid first-removal heart groups, excluding cascades.
+    uint8_t firstWaveHeartOrbs;
+    uint16_t heartRecoveryUnits; // 16x ordinary heart/Combo factor; no RCV, enhancement or survival claim.
     bool goalsMet, hazardsSafe;
     uint8_t mortalPoisonErased; // Subset of poisonErased; maxima are independent across spinner phases.
     uint32_t healingEstimate, healingProgress, healingTarget; // First wave preference; never safety/goal evidence.
@@ -524,6 +526,7 @@ typedef struct {
     uint8_t squareRecoveryPasses; // Subset of searchPasses, at most two; same deadline.
     uint8_t cascadeRecoveryPasses; // Subset of searchPasses; actual gravity-board hints.
     uint8_t heartThreeGuidePasses; // 4P low HP, retained drag and optional fresh starts on the same deadline.
+    uint8_t heartRecoveryGuidePasses; // Ordinary heart recovery without an effective heart-four provider.
     uint8_t attackAlternativePasses, attackAlternativeImprovements; // At most four optional directions, same deadline.
     uint32_t attackAlternativeCandidates; // Canonically scored against the original goals.
     uint8_t sixFourRepairPasses; // Subset of searchPasses; full-gesture segment repair, at most two.

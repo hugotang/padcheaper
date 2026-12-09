@@ -7,6 +7,7 @@ struct AttackAlternative {
     unsigned stepLimit=PHOrbMaxSteps;
     bool masterRainbow=false;
     bool longMatchShape=false;
+    bool comboRefinement=false;
 };
 
 bool AttackAlternativesEligible(const Context &context, const PHOrbSolveOptions &options) {
@@ -56,7 +57,7 @@ std::vector<AttackAlternative> AttackAlternatives(const PHOrbBoard &board, const
     std::vector<AttackAlternative> choices;
     const auto &roster=context.attack.roster;
     const auto interrupted=[&] { return cancel.load(std::memory_order_relaxed) || Clock::now()>=deadline; };
-    const auto add=[&](PHOrbGoal goal, double benefit, bool masterRainbow=false) {
+    const auto add=[&](PHOrbGoal goal, double benefit, bool masterRainbow=false, bool comboRefinement=false) {
         if (benefit<=0 || interrupted()) return;
         // A subset goal can still use its other colours. Removing forbidden
         // or unmatchable colours never reduces the required colour count.
@@ -66,6 +67,20 @@ std::vector<AttackAlternative> AttackAlternatives(const PHOrbBoard &board, const
         AttackAlternative candidate;
         if (!AttackAlternativeGoals(context,goal,candidate,masterRainbow)) return;
         candidate.masterRainbow=masterRainbow;
+        candidate.comboRefinement=comboRefinement;
+        if (comboRefinement && context.activity.preferHeartRecovery) {
+            const unsigned hearts=unsigned(std::count(board.types,board.types+board.width*board.height,5));
+            Context paired=context; paired.goals=candidate.goals;
+            AttackAlternative withHearts;
+            // Improve Combo while retaining a useful heart distribution in
+            // this optional target. Release still uses the original goals.
+            if (AttackAlternativeGoals(paired,{PHOrbGoalMatch,32,uint8_t(hearts<6 ? 1 : hearts/3),
+                uint8_t(hearts<6 ? hearts : 3)},withHearts)) {
+                candidate.goals=withHearts.goals;
+                candidate.goals.bonusFirstWave=paired.goals.bonusFirstWave;
+                candidate.goals.firstWaveHearts=true;
+            }
+        }
         if (context.activity.preferLongMatchAttack) for (unsigned g=0;g<context.goals.count;++g) {
             const auto &required=context.goals.items[g];
             if ((required.kind!=PHOrbGoalMatch && required.kind!=PHOrbGoalExact) || required.length<8 ||
@@ -120,10 +135,25 @@ std::vector<AttackAlternative> AttackAlternatives(const PHOrbBoard &board, const
                 same &= a.items[i].kind==b.items[i].kind && a.items[i].colors==b.items[i].colors &&
                     a.items[i].count==b.items[i].count && a.items[i].length==b.items[i].length;
             if (same) { existing.priority=std::max(existing.priority,candidate.priority);
-                existing.longMatchShape|=candidate.longMatchShape; return; }
+                existing.longMatchShape|=candidate.longMatchShape;
+                existing.comboRefinement|=candidate.comboRefinement; return; }
         }
         choices.push_back(candidate);
     };
+    // Exact-group leaders can satisfy their clauses early but leave the
+    // ordinary beam trapped around an output shape. The existing optional
+    // directions can instead aim above the retained Combo, even without a
+    // Combo awakening. This is guidance only; canonical release keeps every
+    // required clause and the original low-HP recovery order.
+    bool exactGroup=false;
+    for (unsigned g=0;g<context.goals.count;++g) exactGroup|=context.goals.items[g].kind==PHOrbGoalExact;
+    if (context.activity.preferFirstWaveCombos && !context.activity.preferLongMatchAttack &&
+        !board.spinnerMask && (exactGroup || context.activity.preferHeartRecovery)) {
+        const unsigned upper=InspectInventory(retained.cells,context).comboUpper;
+        const unsigned target=upper;
+        if (target>retained.score.result.firstWaveCombos)
+            add({PHOrbGoalCombo,0,uint8_t(target),0},1,false,true);
+    }
     const auto totalATK=[](const PHOrbAttackMember &m) {
         double sum=0; for (double v:m.attribute) sum+=v; return sum;
     };
@@ -185,6 +215,7 @@ std::vector<AttackAlternative> AttackAlternatives(const PHOrbBoard &board, const
         // directions for their effective rows/squares/links before unrelated
         // small shapes or another optional Combo threshold.
         if (a.longMatchShape!=b.longMatchShape) return a.longMatchShape;
+        if (a.comboRefinement!=b.comboRefinement) return a.comboRefinement;
         return a.priority>b.priority;
     });
     if (choices.size()>4) choices.resize(4);

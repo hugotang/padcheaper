@@ -54,6 +54,7 @@
         trace[@"fourPreferFirstWaveCombos"]=@(_solveOptions.activity.preferFirstWaveCombos);
         trace[@"fourPreferHeartFour"]=@(_solveOptions.activity.preferHeartFour);
         trace[@"fourPreferHeartThree"]=@(_solveOptions.activity.preferHeartThree);
+        trace[@"fourPreferHeartRecovery"]=@(_solveOptions.activity.preferHeartRecovery);
         trace[@"fourPreferLongMatchAttack"]=@(_solveOptions.activity.preferLongMatchAttack);
         trace[@"fourSharedDeadline"]=@(_fourSolveDeadline);
     }
@@ -221,6 +222,7 @@
             @"fourPreferFirstWaveCombos":@(_solveOptions.activity.preferFirstWaveCombos),
             @"fourPreferHeartFour":@(_solveOptions.activity.preferHeartFour),
             @"fourPreferHeartThree":@(_solveOptions.activity.preferHeartThree),
+            @"fourPreferHeartRecovery":@(_solveOptions.activity.preferHeartRecovery),
             @"fourPreferLongMatchAttack":@(_solveOptions.activity.preferLongMatchAttack),
             @"fourComboBeforeAttack":@(_solveOptions.activity.comboBeforeAttack),
             @"beamSelection":_searchTrace[@"beamSelection"] ?: @{},
@@ -239,6 +241,7 @@
             @"squareRecoveryPasses":@(_route.squareRecoveryPasses),
             @"cascadeRecoveryPasses":@(_route.cascadeRecoveryPasses),
             @"heartThreeGuidePasses":@(_route.heartThreeGuidePasses),
+            @"heartRecoveryGuidePasses":@(_route.heartRecoveryGuidePasses),
             @"attackAlternativePasses":@(_route.attackAlternativePasses),
             @"attackAlternativeCandidates":@(_route.attackAlternativeCandidates),
             @"attackAlternativeImprovements":@(_route.attackAlternativeImprovements),
@@ -546,6 +549,7 @@
         @"squareRecoveryPasses":@(_route.squareRecoveryPasses),
         @"cascadeRecoveryPasses":@(_route.cascadeRecoveryPasses),
         @"heartThreeGuidePasses":@(_route.heartThreeGuidePasses),
+        @"heartRecoveryGuidePasses":@(_route.heartRecoveryGuidePasses),
         @"attackAlternativePasses":@(_route.attackAlternativePasses),
         @"attackAlternativeCandidates":@(_route.attackAlternativeCandidates),
         @"attackAlternativeImprovements":@(_route.attackAlternativeImprovements),

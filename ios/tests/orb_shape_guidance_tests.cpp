@@ -19,6 +19,7 @@ template<typename T, size_t N> static bool SameArray(const T (&a)[N], const T (&
 static bool SameEvaluation(const PHOrbEvaluation &a, const PHOrbEvaluation &b) {
     return a.combos == b.combos && a.erased == b.erased && SameArray(a.goalHits, b.goalHits) &&
         a.matchedGoals == b.matchedGoals && a.firstWaveCombos == b.firstWaveCombos &&
+        a.firstWaveHeartOrbs==b.firstWaveHeartOrbs && a.heartRecoveryUnits==b.heartRecoveryUnits &&
         a.firstWaveColors == b.firstWaveColors && a.firstWaveFours == b.firstWaveFours &&
         a.firstWaveFourColors == b.firstWaveFourColors && a.attackFourColors == b.attackFourColors &&
         a.recoveredColors == b.recoveredColors &&

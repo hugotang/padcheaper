@@ -289,6 +289,8 @@ NSDictionary *EvaluationTrace(const PHOrbEvaluation &value, const PHOrbGoalSet &
         @"baselineHeartHealingEstimate":@(value.healingEstimate), @"healingPreferenceProgress":@(value.healingProgress),
         @"healingPreferenceTarget":@(value.healingTarget), @"healingPreferenceActive":@(value.healingTarget!=0),
         @"healingIsSurvivalBound":@NO,
+        @"firstWaveHeartOrbs":@(value.firstWaveHeartOrbs),@"heartRecoveryUnits":@(value.heartRecoveryUnits),
+        @"heartRecoveryScope":@"16x-first-wave-ordinary-group-and-combo-factor-no-rcv-or-enhancement",
         @"attackShapeHeuristic":@(value.attackShapeValue), @"memberAttackBaseline":@(value.attackBaseline),
         @"memberAttackBaselineActive":@(value.attackBaselineKnown),
         @"masterRainbow":@{@"awakening":@141,@"effectiveCount":@(value.masterAwakenings),

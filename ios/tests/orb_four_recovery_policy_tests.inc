@@ -41,10 +41,29 @@ static void FourHealingPolicyTests() {
     Check(!PHOrbFourHealingBenefit(s,0) && !PHOrbFourHealingBenefit(s,5),"leader and extra helper cannot use the selected-member HP capability");
     e.heartFourKnown=true; e.heartFourProviders=2;
     Check(PHOrbFourPreferredHeartCount(s)==4,"low HP and effective recovery awakening prefer an available four-heart match");
+    Check(!PHOrbFourOrdinaryHeartRecoveryPreferred(s),"effective heart-four preference keeps its distinct ranking");
     e.heartFourProviders=0;
     Check(PHOrbFourPreferredHeartCount(s)==0,"bound or disabled recovery awakenings confer no four-heart preference");
+    Check(PHOrbFourOrdinaryHeartRecoveryPreferred(s),"five available hearts without a recovery holder still receive low-HP recovery preference");
     e.heartFourProviders=2; e.heartFourKnown=false;
     Check(PHOrbFourPreferredHeartCount(s)==0,"unreadable awakening effects cannot confer a heart-four preference");
+    Check(PHOrbFourOrdinaryHeartRecoveryPreferred(s),"unknown awakenings permit only ordinary heart recovery without an awakening multiplier");
+    for (unsigned hearts:{4u,5u,6u,7u}) {
+        auto extra=s;
+        for (unsigned i=0;i<30;++i) extra.board.types[i]=i<hearts ? 5 : uint8_t(i%5);
+        Check(PHOrbFourOrdinaryHeartRecoveryPreferred(extra),"spare hearts do not fall through the low-HP policy gap");
+        for (unsigned fault=0;fault<7;++fault) {
+            auto bad=extra;
+            if (fault==0) bad.automation.hpKnown=false;
+            if (fault==1) bad.automation.hp=501;
+            if (fault==2) bad.board.spinnerMask=1;
+            if (fault==3) bad.board.unmatchableColors=32;
+            if (fault==4) bad.board.minErase=4;
+            if (fault==5) bad.board.flags[10]=PHOrbFlagThorn;
+            if (fault==6) bad.board.types[10]=PHOrbPoison;
+            Check(!PHOrbFourOrdinaryHeartRecoveryPreferred(bad),"unknown HP, healthy or unsupported boards cannot opt into ordinary heart recovery");
+        }
+    }
     e.heartFourKnown=true; s.automation.hp=501;
     Check(PHOrbFourPreferredHeartCount(s)==0,"ordinary healthy boards retain Combo priority");
     s.board.types[25]=s.board.types[26]=0; // Three hearts left from the original five.
@@ -52,6 +71,7 @@ static void FourHealingPolicyTests() {
     Check(PHOrbFourPreferredHeartCount(s)==0,"three hearts above the low-HP threshold keep ordinary ranking");
     s.automation.hp=500;
     Check(PHOrbFourPreferredHeartCount(s)==3,"at exactly half HP an ordinary triple needs no recovery awakening");
+    Check(!PHOrbFourOrdinaryHeartRecoveryPreferred(s),"the exactly-three-heart guide remains separate from spare-heart recovery");
     s.automation.hpKnown=false;
     Check(PHOrbFourPreferredHeartCount(s)==0,"unknown HP cannot opt into heart-three ranking");
     s.automation.hpKnown=true; s.board.unmatchableColors=32;
