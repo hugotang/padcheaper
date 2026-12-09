@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "date": "2026-12-09",
-  "status": "build-test-authorized-in-progress",
+  "status": "built-tested-delivered-device-pending",
   "baseVersion": "0.5.93-orbs",
   "baseCommit": "da15a99577c3989a4644bc0dfcccdd71eae25d89",
   "authorization": "On 2026-12-09 the user explicitly requested 編譯測試: run local and full macOS suites, manual CI with ui_tests=full, iPhoneOS compilation and a new immutable 0.5.94 delivery.",
@@ -394,7 +394,7 @@
     "beam": 512,
     "diagonal": true,
     "seedWithRecordedPath": false,
-    "status": "windows-passed-macos-pending",
+    "status": "windows-macos-passed-device-pending",
     "windows": {
       "passed": true,
       "fixtureSHA256": "afe8caf68002447b258dc735235dd6ba1edc989ee147e59a63bb3bdc6edf98c2",
@@ -1061,6 +1061,344 @@
       "solverPassed": true,
       "sanitizerPassed": true,
       "fullCIPassed": false
+    },
+    "macOS": {
+      "passed": true,
+      "routes": [
+        {
+          "board": 10,
+          "status": 0,
+          "goalsMet": true,
+          "firstCombo": 7,
+          "heartOrbs": 4,
+          "heartGroups": 1,
+          "recoveryUnits": 50,
+          "budgetMS": 396,
+          "elapsedMS": 396,
+          "backtracks": 2,
+          "path": [
+            23,
+            16,
+            10,
+            3,
+            2,
+            7,
+            14,
+            20,
+            13,
+            18,
+            19,
+            12,
+            6,
+            13,
+            20,
+            25,
+            19,
+            13,
+            6,
+            7,
+            8,
+            9,
+            10,
+            5,
+            11,
+            10,
+            17,
+            22,
+            21,
+            28,
+            29,
+            22,
+            21,
+            28,
+            22,
+            15,
+            14,
+            13
+          ],
+          "groups": [
+            {
+              "color": 3,
+              "cells": [
+                2,
+                3,
+                4
+              ]
+            },
+            {
+              "color": 4,
+              "cells": [
+                6,
+                7,
+                8,
+                9
+              ]
+            },
+            {
+              "color": 5,
+              "cells": [
+                11,
+                17,
+                23,
+                29
+              ]
+            },
+            {
+              "color": 0,
+              "cells": [
+                12,
+                18,
+                24
+              ]
+            },
+            {
+              "color": 1,
+              "cells": [
+                14,
+                15,
+                16,
+                22,
+                28
+              ]
+            },
+            {
+              "color": 2,
+              "cells": [
+                19,
+                20,
+                21
+              ]
+            },
+            {
+              "color": 3,
+              "cells": [
+                25,
+                26,
+                27
+              ]
+            }
+          ],
+          "independentReplayPassed": true
+        },
+        {
+          "board": 11,
+          "status": 0,
+          "goalsMet": true,
+          "firstCombo": 7,
+          "heartOrbs": 6,
+          "heartGroups": 2,
+          "recoveryUnits": 80,
+          "budgetMS": 396,
+          "elapsedMS": 396,
+          "backtracks": 2,
+          "path": [
+            12,
+            13,
+            14,
+            19,
+            20,
+            27,
+            22,
+            17,
+            16,
+            9,
+            2,
+            8,
+            9,
+            3,
+            4,
+            9,
+            8,
+            14,
+            9,
+            8,
+            15,
+            21,
+            14,
+            9,
+            4,
+            11,
+            10,
+            4,
+            9,
+            10,
+            15,
+            9,
+            14,
+            15,
+            20,
+            14,
+            7,
+            0,
+            6,
+            7
+          ],
+          "groups": [
+            {
+              "color": 1,
+              "cells": [
+                0,
+                1,
+                2,
+                3
+              ]
+            },
+            {
+              "color": 2,
+              "cells": [
+                5,
+                11,
+                17
+              ]
+            },
+            {
+              "color": 0,
+              "cells": [
+                7,
+                8,
+                9,
+                15,
+                21
+              ]
+            },
+            {
+              "color": 5,
+              "cells": [
+                12,
+                18,
+                24
+              ]
+            },
+            {
+              "color": 2,
+              "cells": [
+                13,
+                19,
+                25
+              ]
+            },
+            {
+              "color": 3,
+              "cells": [
+                14,
+                20,
+                26
+              ]
+            },
+            {
+              "color": 5,
+              "cells": [
+                16,
+                22,
+                28
+              ]
+            }
+          ],
+          "independentReplayPassed": true
+        },
+        {
+          "board": 12,
+          "status": 0,
+          "goalsMet": true,
+          "firstCombo": 6,
+          "heartOrbs": 5,
+          "heartGroups": 1,
+          "recoveryUnits": 54,
+          "budgetMS": 396,
+          "elapsedMS": 396,
+          "backtracks": 2,
+          "path": [
+            23,
+            16,
+            9,
+            3,
+            8,
+            15,
+            20,
+            14,
+            21,
+            26,
+            19,
+            12,
+            6,
+            13,
+            19,
+            12,
+            7,
+            13,
+            18,
+            12,
+            13,
+            7,
+            0,
+            1,
+            7,
+            2,
+            8
+          ],
+          "groups": [
+            {
+              "color": 0,
+              "cells": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ]
+            },
+            {
+              "color": 2,
+              "cells": [
+                6,
+                7,
+                8
+              ]
+            },
+            {
+              "color": 4,
+              "cells": [
+                9,
+                10,
+                11,
+                17,
+                23
+              ]
+            },
+            {
+              "color": 1,
+              "cells": [
+                13,
+                14,
+                15,
+                16
+              ]
+            },
+            {
+              "color": 5,
+              "cells": [
+                18,
+                19,
+                20,
+                21,
+                22
+              ]
+            },
+            {
+              "color": 3,
+              "cells": [
+                24,
+                25,
+                26
+              ]
+            }
+          ],
+          "independentReplayPassed": true
+        }
+      ],
+      "fixtureSHA256": "afe8caf68002447b258dc735235dd6ba1edc989ee147e59a63bb3bdc6edf98c2",
+      "sourceCommit": "f7b8119f352a2212b38334a12faf08d7e7e563ee",
+      "deviceVerified": false
     }
   },
   "policy": {
@@ -1091,11 +1429,11 @@
     "syntaxOnlyChecksPassed": true,
     "testsExecuted": true,
     "solverExecuted": true,
-    "objectiveCVerified": false,
-    "iosCompiled": false,
+    "objectiveCVerified": true,
+    "iosCompiled": true,
     "ciDispatched": true,
     "deviceVerified": false,
-    "packaged": false,
+    "packaged": true,
     "versionBumped": true,
     "priorCINotValidationForThisBatch": 278,
     "syntaxOnlyTranslationUnits": 5,
@@ -1109,7 +1447,14 @@
     "windowsSanitizer": false,
     "independentDainReplayPassed": true,
     "staticReportScope": "Earlier source-stage syntax/link checks only; current executable evidence is recorded under searchAcceptance and the release verification receipt.",
-    "ciPendingCorrectedSource": true
+    "ciPendingCorrectedSource": false,
+    "uiExecuted": true,
+    "syntaxChecksOnly": false,
+    "buildCommit": "f7b8119f352a2212b38334a12faf08d7e7e563ee",
+    "runId": "48252723491",
+    "runNumber": 282,
+    "attempt": 1,
+    "receipt": "verification-0.5.94.json"
   },
   "sourceHashes": {
     "ios/build.sh": "e298b18d56d5c8a2b5e3fe1150a66f13b537e4753e4f775bc1508e3c73fcd908",
@@ -1171,5 +1516,9 @@
       "reason": "Original-board solver and sanitizer passed. New Dain Session fixture inherited tape flags for cells28/29 after changing tapeMask to free those cells; PHOrbBoardValid correctly rejected the inconsistent fixture. Fix fixture flags and assert preview readiness; product guards unchanged.",
       "logSHA256": "39a5a0b5ed38a69db4d1b83b2e2ecb3bf2afa0f8c7875332433e246f74498f1d"
     }
+  ],
+  "sourceHashesScope": "Pre-build working-copy hashes; may use CRLF. The immutable build source is identified by validation.buildCommit; final completion documentation is a later commit.",
+  "pending": [
+    "Phone: actual route choice, HP recovery and full current-match outcome."
   ]
 }

@@ -1,6 +1,6 @@
 # PADCheaper 0.5.94-orbs
 
-2026-12-09 已授權編譯測試，驗證進行中。
+2026-12-09 編譯測試通過並交付。[CI #282](https://github.com/hugotang/padcheaper/actions/runs/48252723491) 第 1 次，二進位來源 `f7b8119f352a2212b38334a12faf08d7e7e563ee`。[驗證收據](../research/verification-0.5.94.json)
 
 - 本場 4P Auto 在已知 HP 不高於 50%、恰好三心時優先首消三心；至少四心且無已確認有效四心回復覺醒時，比較首消心群與 Combo 的相對回復量。有效四心保持獨立政策，均不依賴回血技能開關。
 - 保留危險珠、必要隊長條件與既有傷害規則，再比較回血、額外 Combo 及輸出。沿用原預算、步數、原生時計；已有合格路線時使用剩餘時間改善心群，未能改善仍可使用合格路線。
@@ -11,3 +11,5 @@
 相對因子不是實際 HP，未計 RCV、強化珠、加 Combo 或後續掉落，不保證存活。手動單次、技能使用、復活、重配與多人範圍維持既有邊界。手機實際選路及 HP 效果另待驗證。
 
 [4P 使用與限制](four-player-auto.md) · [實錄與待驗](../research/four-player-dain-hearts-20261209.json) · [開發紀錄](development.md)
+
+Windows 完整可攜／九組資料模型／4P policy，以及 macOS native／Session／solver／ASan／UBSan、iPhoneOS arm64／簽章、瀏覽器與四輪 UI 通過。三張原盤在各 396 ms、48 步、beam 512 內求解並獨立回放；Windows 因子 50／80／54，macOS 第 10 盤：7 Combo、4 心／1 組、因子 50；第 11 盤：7 Combo、6 心／2 組、因子 80；第 12 盤：6 Combo、5 心／1 組、因子 54。手機效果待驗。

@@ -1,9 +1,9 @@
 # PADCheaper iOS 版本紀錄
 
-## 0.5.94-orbs（2026-12-09 編譯測試中）
+## 0.5.94-orbs（2026-12-09 交付）
 
 - 4P 低 HP 恰好三心優先首消；四心以上而無有效四心回復覺醒時，比較首消心群與 Combo 的相對回復量。必要隊長條件不放寬，搜尋沿用同一時限並保留合格路線。新增ダイン固定技能與三個實錄盤回歸及每盤回復診斷。
-- 原盤／完整套件／CI／交付驗證進行中，手機效果待驗。[版本說明](docs/release-0.5.94.md)
+- [CI #282](https://github.com/hugotang/padcheaper/actions/runs/48252723491) 第 1 次通過完整 native／Session／solver、ASan／UBSan、iPhoneOS／簽章、瀏覽器與四輪 UI。Windows 原盤／完整可攜／資料模型與 policy 通過；三張原盤必要條件及回血因子獨立回放確認。手機效果待驗。[版本說明](docs/release-0.5.94.md) · [驗證收據](research/verification-0.5.94.json)
 
 ## 0.5.93-orbs（2026-12-08 交付）
 
