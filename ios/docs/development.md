@@ -4,6 +4,7 @@
 
 - 本次包括下列兩批來源。Windows 選員／補救 policy 與九組資料、模型及回放套件已通過。首輪可攜 solver 在 run 1 第 13 盤找到水八連、兩組三心和 4 Combo，未達首消四心的驗收條件。原始失敗紀錄保留於 `build/verify-0.5.95/initial-failure`。[版本範圍](release-0.5.95.md)
 - 先延伸已保留的路徑；若仍有兩組以上首消心且欠四心，第二次引導改從所有合法起點一起搜尋隊長條件與四心。選路仍按原目標、危險珠及首消結果評定。第 13 盤在 Windows 獨立求解三次，均用 47 步得到水八連、首消四心及 4 Combo。完整 Windows、macOS 與手機驗證另記。
+- [CI #283](https://github.com/hugotang/padcheaper/actions/runs/48352199585) 的妖精王原盤與 sanitizer 通過，原生測試編譯時因 `<numeric>` 落在匿名命名空間內失敗，已將補技標頭移到檔案頂層。[CI #284](https://github.com/hugotang/padcheaper/actions/runs/48356082088) 的ダイン第 10 盤僅 4 Combo，低於實錄的 5 Combo。恰好珠數隊長已有安全合格路線、首消 Combo 優先且沒有補心引導時，現在從原預算的三分之一開始保留時間，以較窄的 beam 延伸 Combo 搜尋。步數、總時限、必要目標與低 HP 回復排序沿用原設定。
 
 ## 2026-12-10　共用 solver 的 Combo 上限、首消回血與轉轉相位（來源完成，待編譯測試）
 

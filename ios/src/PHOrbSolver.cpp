@@ -2053,6 +2053,12 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         // after retaining a legal release. Reserve its time earlier on slow
         // hosts; three-/four-heart policies retain their established split.
         const auto heartGuideStart = start + (deadline - start) / (context.activity.preferHeartRecovery ? 4 : 2);
+        // Once an exact-size leader route is legal, its next priority can be
+        // first-wave Combo. Leave time for that search before output shapes.
+        const bool preferExactCombo=attackAlternatives && context.activity.preferFirstWaveCombos &&
+            !context.activity.preferLongMatchAttack && !guideHearts && !board.spinnerMask && HasExactGroupGoal(context.goals);
+        const auto attackGuideStart=context.activity.preferHeartRecovery ? heartGuideStart :
+            preferExactCombo ? start+(deadline-start)/3 : twoThirds;
         const auto primaryDeadline = (context.cascadeShapes && options.recoveryPasses) || sixFourRepair || (recover && !context.colorRecovery &&
             context.fixedBoard.mode != PHOrbFixedBoardMode::FourAttack) ? twoThirds : deadline;
         const auto colorFocus = [&](const Context &scoring) {
@@ -2128,7 +2134,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                             if (guideHearts && !scoring.guideHeartMatch && !qualityGoal && !noContacts && now>=heartGuideStart &&
                                 improveHeartRoute()) { passEnded=true; break; }
                             if (attackAlternatives && !scoring.guideHeartMatch && !qualityGoal && !noContacts && met() &&
-                                now>=(context.activity.preferHeartRecovery ? heartGuideStart : twoThirds)) {
+                                now>=attackGuideStart) {
                                 if (!attackTargetsPrepared) {
                                     attackTargets=AttackAlternatives(board,context,best,cancel,deadline,&evaluationCache.calls);
                                     attackTargetsPrepared=true;
@@ -2498,10 +2504,10 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                 if (now>=deadline || timedOut || cancel.load(std::memory_order_relaxed)) break;
                 const auto &target=attackTargets[i];
                 const unsigned shares=unsigned(attackTargets.size()-i);
-                // Ordinary healing precedes output in release ordering. Let
-                // its combined direction use the remaining share; if it
-                // finishes early, later output directions still use the rest.
-                const auto until=target.comboRefinement && context.activity.preferHeartRecovery ? deadline :
+                // When healing or Combo ranks ahead of output, let its
+                // direction use the remaining time. Shapes can still use
+                // any time left after this direction and its two revisits.
+                const auto until=target.comboRefinement && (context.activity.preferHeartRecovery || preferExactCombo) ? deadline :
                     target.comboRefinement && shares>1 ? now+(deadline-now)*3/4 : now+(deadline-now)/shares;
                 const auto guided=MakeContext(board,target.goals,true,options.allowPoisonWithHeartFour,
                     options.diagonal,options.activity,-1,0,options.fixedBoard,options.healing,options.attack);
@@ -2528,10 +2534,13 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                     if (target.comboRefinement) saved.clear();
                     const unsigned searchFocus=target.comboRefinement && context.activity.preferHeartRecovery ?
                         unsigned(PHOrbMaxGoals) : target.focus;
+                    // A compact Combo-only refinement can reach later swaps
+                    // even on slower hosts. Keep the wider combined heart beam.
+                    const unsigned refinementBeam=preferExactCombo ? 64u : 256u;
                     const auto freshStart=Clock::now();
                     beam=starts;
                     search(guided,startDepth,searchFocus,comboFrontiers ? freshStart+(until-freshStart)*2/3 : until,
-                        comboFrontiers,false,false,true,target.stepLimit,target.comboRefinement ? 256u : options.beam);
+                        comboFrontiers,false,false,true,target.stepLimit,target.comboRefinement ? refinementBeam : options.beam);
                     // The optional combined Combo/heart goal can need a
                     // temporarily weaker layout even though the original
                     // leader route is already legal. Revisit discarded beams

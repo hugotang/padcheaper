@@ -17,6 +17,12 @@ bool AttackAlternativesEligible(const Context &context, const PHOrbSolveOptions 
         !context.activity.comboPriority;
 }
 
+bool HasExactGroupGoal(const PHOrbGoalSet &goals) {
+    return std::any_of(goals.items,goals.items+goals.count,[](const PHOrbGoal &goal) {
+        return goal.kind==PHOrbGoalExact;
+    });
+}
+
 bool AttackAlternativeGoals(const Context &context, PHOrbGoal target, AttackAlternative &out, bool masterRainbow=false) {
     out.goals=context.goals; out.focus=out.goals.count;
     const unsigned needed=Needed(target,context.width,context.height);
@@ -140,10 +146,8 @@ std::vector<AttackAlternative> AttackAlternatives(const PHOrbBoard &board, const
     // directions can instead aim above the retained Combo, even without a
     // Combo awakening. This is guidance only; canonical release keeps every
     // required clause and the original low-HP recovery order.
-    bool exactGroup=false;
-    for (unsigned g=0;g<context.goals.count;++g) exactGroup|=context.goals.items[g].kind==PHOrbGoalExact;
     if (context.activity.preferFirstWaveCombos && !context.activity.preferLongMatchAttack &&
-        !board.spinnerMask && (exactGroup || context.activity.preferHeartRecovery)) {
+        !board.spinnerMask && (HasExactGroupGoal(context.goals) || context.activity.preferHeartRecovery)) {
         const unsigned upper=InspectInventory(retained.cells,context).comboUpper;
         const unsigned target=upper;
         if (target>retained.score.result.firstWaveCombos)
