@@ -83,6 +83,39 @@ static void FourOrdinaryHeartPolicyTests() {
         combo->goals.items[3].count==2 && combo->goals.firstWaveHearts && combo->goals.comboFirstWave &&
         combo->goals.bonusFirstWave==goals.bonusFirstWave && guided.goals.count==2,
         "optional Combo and split-heart refinement preserves the exact-five and attacking-color release contract");
+    Check(InferiorHeartRecoveryCandidate(one,two,policy) &&
+        !InferiorHeartRecoveryCandidate(two,two,policy) && !InferiorHeartRecoveryCandidate(one,two,normal),
+        "release scoring skips only strictly weaker recovery under the enabled policy");
+    for (unsigned fault=0;fault<5;++fault) {
+        auto unsafe=two;
+        if (fault==0) unsafe.score.result.goalsMet=false;
+        if (fault==1) unsafe.score.result.hazardsSafe=false;
+        if (fault==2) unsafe.score.result.unmatchedBombs=1;
+        if (fault==3) unsafe.score.result.poisonErased=3;
+        if (fault==4) unsafe.thornDamage=1;
+        Check(!InferiorHeartRecoveryCandidate(one,unsafe,policy),
+            "potentially safer or complete releases still receive original-goal evaluation");
+    }
+    if (combo!=alternatives.end()) {
+        auto optional=MakeContext(split,combo->goals,true,false,true,policy,-1,0,{}, {},attack);
+        unsigned skipped=0;
+        // Compare every legal adjacent swap against the full original
+        // evaluator. The stronger optional goals may be unmet, but the
+        // screening predicate must never discard a possible release winner.
+        Node retainedOriginal=two; retainedOriginal.score=Evaluate(BoardCells(split),guided);
+        for (unsigned a=0;a<30;++a) for (unsigned b=0;b<30;++b) {
+            if (!PHOrbMoveAdjacent(a,b,6,5,true)) continue;
+            Node candidate{}; candidate.cells=BoardCells(split); std::swap(candidate.cells[a],candidate.cells[b]);
+            candidate.length=2; candidate.path[0]=uint8_t(a); candidate.path[1]=uint8_t(b);
+            candidate.score=Evaluate(candidate.cells,optional);
+            if (!InferiorHeartRecoveryCandidate(candidate,retainedOriginal,policy)) continue;
+            ++skipped; candidate.score=Evaluate(candidate.cells,guided);
+            for (bool thornPriority:{false,true}) for (bool poison:{false,true})
+                Check(!Better(candidate,retainedOriginal,thornPriority,poison,policy,true),
+                    "skipped optional recovery candidates cannot beat exact original-goal evaluation");
+        }
+        Check(skipped>0,"release-scoring equivalence exercises actual weaker heart layouts");
+    }
     // A solved board must still get its second search depth with early-exit
     // requested, independently of the separate Combo preference.
     options.steps=2; options.beam=8; options.milliseconds=100; options.stopAtFirstSolution=true;

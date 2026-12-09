@@ -1622,6 +1622,18 @@ bool Better(const Node &a, const Node &b, bool thornComboPriority, bool allowPoi
     return std::lexicographical_compare(a.path.begin(), a.path.begin() + a.length, b.path.begin(), b.path.begin() + b.length);
 }
 
+bool InferiorHeartRecoveryCandidate(const Node &candidate, const Node &retained,
+                                   const PHOrbActivityObjective &activity) {
+    const auto &best=retained.score.result;
+    // Optional goals do not change the removed groups or ordinary heart
+    // factor. With a complete, hazard-free and zero-damage route retained,
+    // a smaller factor cannot win even if every original goal were met.
+    // Keep the node in the guided beam; skip only redundant release scoring.
+    return activity.preferHeartRecovery && best.goalsMet && best.hazardsSafe &&
+        !best.unmatchedBombs && !best.poisonErased && !retained.thornDamage &&
+        candidate.score.result.heartRecoveryUnits<best.heartRecoveryUnits;
+}
+
 // Exact membership of 64-bit candidate keys within one depth. Unlike
 // std::unordered_set it does not allocate per insert, and clear() is O(1).
 class VisitedSet {
@@ -2156,7 +2168,9 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                         // Once a safe solution exists, an unmet candidate cannot
                         // beat it. With all goals met, hole/distance weights are
                         // unused; only a winning candidate needs normalization.
-                        const bool canonicalScore = activityRows || qualityGoal || (scoring.alternateShapeHints &&
+                        const bool inferiorRecovery = qualityGoal && found &&
+                            InferiorHeartRecoveryCandidate(child,best,context.activity);
+                        const bool canonicalScore = activityRows || (qualityGoal && !inferiorRecovery) || (scoring.alternateShapeHints &&
                             !child.score.result.goalsMet && !met());
                         if (canonicalScore) { child.score = Evaluate(child.cells,context); ++evaluationCache.calls; }
                         hadContactCandidates |= child.thornContacts != 0;
@@ -2177,7 +2191,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                                 best = child; found = true; return;
                             }
                         }
-                        if (!found || Better(child, best, options.thornComboPriority, options.allowPoisonWithHeartFour, options.activity, true, options.fixedBoard,options.attack.masterTiming)) {
+                        if (!inferiorRecovery && (!found || Better(child, best, options.thornComboPriority, options.allowPoisonWithHeartFour, options.activity, true, options.fixedBoard,options.attack.masterTiming))) {
                             if (scoring.alternateShapeHints && !canonicalScore) {
                                 child.score = Evaluate(child.cells,context); ++evaluationCache.calls;
                                 if (heartPending) child.score.result.hazardsSafe = false;

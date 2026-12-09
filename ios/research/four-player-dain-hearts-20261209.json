@@ -398,9 +398,7 @@
     "windows": {
       "passed": true,
       "fixtureSHA256": "afe8caf68002447b258dc735235dd6ba1edc989ee147e59a63bb3bdc6edf98c2",
-      "logSHA256": "44f34591e74d228145ecc5cf21599b57042e43e8740fde496eaa1377c21168e8",
-      "solverObjectSHA256": "d9e12477387bf7bdb7c37c8f03cec083d9d4f84b4321c6ab8341d2b68fe0294e",
-      "deviceVerified": false,
+      "logSHA256": "54495623ea234c36a2264ebffce739b6725a9395a798b3165f6ce52991d4e78e",
       "routes": [
         {
           "board": 10,
@@ -739,7 +737,9 @@
           ],
           "independentReplayPassed": true
         }
-      ]
+      ],
+      "solverObjectSHA256": "f756b849005d67264b719776cd9ebd83c410d4b4557fd642f36a1f0f5fec1e14",
+      "deviceVerified": false
     }
   },
   "policy": {
@@ -752,7 +752,8 @@
     "requiredGoalsAndExistingHazardDamageRulesPreserved": true,
     "sameSearchDeadline": true,
     "legalFallbackRetained": true,
-    "optionalRefinement": "One of at most four optional directions may target inventory Combo upper bound with heart groups; at most two total frontier revisits; original release goals and deadline retained."
+    "optionalRefinement": "One of at most four optional directions may target inventory Combo upper bound with heart groups; at most two total frontier revisits; original release goals and deadline retained.",
+    "optionalReleaseScoring": "A strictly lower ordinary recovery factor cannot beat a retained complete, safe, poison-free, zero-thorn-damage route. Keep the guided node but skip redundant canonical release scoring; ties and possible safety improvements still receive full original-goal evaluation."
   },
   "fixtures": [
     "ios/tests/orb_four_dain_fixture.h",
@@ -770,7 +771,7 @@
     "solverExecuted": true,
     "objectiveCVerified": false,
     "iosCompiled": false,
-    "ciDispatched": false,
+    "ciDispatched": true,
     "deviceVerified": false,
     "packaged": false,
     "versionBumped": true,
@@ -785,24 +786,25 @@
     "windowsDraftRecoveryPolicyPassed": true,
     "windowsSanitizer": false,
     "independentDainReplayPassed": true,
-    "staticReportScope": "Earlier source-stage syntax/link checks only; current executable evidence is recorded under searchAcceptance and the release verification receipt."
+    "staticReportScope": "Earlier source-stage syntax/link checks only; current executable evidence is recorded under searchAcceptance and the release verification receipt.",
+    "ciPendingCorrectedSource": true
   },
   "sourceHashes": {
     "ios/build.sh": "e298b18d56d5c8a2b5e3fe1150a66f13b537e4753e4f775bc1508e3c73fcd908",
-    "ios/docs/development.md": "0bd15daa31bd2fb43b32283e6b5778e925ca1bda3a8be02f3ec2bc551f2e14cd",
+    "ios/docs/development.md": "178710d753b56e756c64543fca5baf9aa5f625f86d89425b0644de4dbbcb44cc",
     "ios/docs/four-player-auto.md": "2e8514c10e7249e5104e6ad77eebc6213511f430dd3c95ca4b25500dbcc9c0d3",
     "ios/src/PHOrbDiagnosticPresentation.inc": "bffd828cbe13cb5bb27c3c31cf25019cb96695476ed44836f003976eade92d76",
     "ios/src/PHOrbFourRecovery.h": "0cfdee6812fde2dc8c4f0ad5305e302216d88c444aa8b2edbdab1125a94cf5b5",
     "ios/src/PHOrbModel.h": "6f0279e010008cf7a2a0fd7d68a05b950b48c6b9fc102006d8e6067361fbaa76",
     "ios/src/PHOrbSession.mm": "8573789b605cdcb1517cb4745f0c31c1826fce20f58b7fde5edd9bbe234461cb",
     "ios/src/PHOrbSessionDiagnostics.inc": "97cdbfb588ed508b0777bb50ae18cfd9a7efb9e3e19e040550bb7c9707821f59",
-    "ios/src/PHOrbSolver.cpp": "4455a4ef52b55d9e5780003dc0ddaa965fe3bfd2aabddcbd160a4a95cb31e08e",
+    "ios/src/PHOrbSolver.cpp": "34d360732e9e325095a7f41c3d45be2ee06d4d4bef77be2dfe70e02763ae2584",
     "ios/src/PHOrbSolver.h": "99b196cc730c51e81179ec57bad0ed49a182add82a8a50a479645b21caf37aaa",
     "ios/src/PHOrbTimedFishing.inc": "9c40a0fa182d7d1220b57d67c49056dc888f4ca248f871fd01ec5faf3abdb8bc",
     "ios/tests/orb_attack_policy_tests.inc": "4973e794bc7d17f7958fc6bd594d98467685d31f95cc06cae57af46b36f8e345",
     "ios/tests/orb_four_dain_fixture.h": "afe8caf68002447b258dc735235dd6ba1edc989ee147e59a63bb3bdc6edf98c2",
     "ios/tests/orb_four_heart_solver_tests.inc": "68ac258c3b2445472f6f26e5d36ba48d73af65b2584db82133e1e680d923700c",
-    "ios/tests/orb_four_ordinary_heart_tests.inc": "2a70a4df75bfcdf24512a074b8e1e76edeb8945f35857a9935d02f6fda2767bf",
+    "ios/tests/orb_four_ordinary_heart_tests.inc": "1ea155e7957099bd63426286b89091a0a2536c21ec32b161df146d305b72ae6d",
     "ios/tests/orb_four_recovery_policy_tests.inc": "2cc8e588f1093c9aeb8e589f1646f426d120b68cc395376f21b6d429fc4c8593",
     "ios/tests/orb_four_recovery_session_tests.inc": "e480052689a89950b2d7c01b6645b259696a73fba98d30081d6adcd294d4807c",
     "ios/tests/orb_planning_tests.m": "cfca8827fcaa7cad74483cf390439ad86d880981f79497c798f921e134eabf00",
@@ -818,5 +820,16 @@
     "preservedAt": "build/verify-0.5.94/initial-failure",
     "resolvedBy": "Optional combined Combo/heart guidance with bounded discarded-frontier revisits",
     "finalWindowsPassed": true
-  }
+  },
+  "failedCI": [
+    {
+      "number": 279,
+      "id": "48247291922",
+      "attempt": 1,
+      "commit": "54ee09273f70bdad5f4d64d61b42082510fcb185",
+      "conclusion": "failure",
+      "reason": "macOS original-board 11 search reached six Combo and recovery units 72 at396ms, below required80. Optional candidate release scoring repeated work on provably inferior ordinary recovery. No iPhoneOS binary delivered.",
+      "logSHA256": "268306115bcd3fee62b1ebbd67f06e0c1466c72b1714067e96fdb0e7285e1b33"
+    }
+  ]
 }
