@@ -20,6 +20,7 @@
 #include "PHEnemyDamage.h"
 #include "PHEnemyThreat.h"
 #include "PHOrbFishingTiming.h"
+#include "PHOrbFourRecovery.h"
 
 namespace {
 static_assert(PHOrbSkillDungeonRulesOffset == PHBattleDungeonPointerOffset, "shared dungeon rule pointer");
@@ -407,7 +408,6 @@ void ReadNoSkyfall(PHOrbSnapshot &state) {
 #include "PHOrbEnemyTurn.inc"
 #include "PHOrbEightNative.inc"
 #include "PHFourPolicy.h"
-#include "PHOrbFourRecovery.h"
 #include "PHOrbFourNative.inc"
 #include "PHOrbFixedNative.inc"
 
