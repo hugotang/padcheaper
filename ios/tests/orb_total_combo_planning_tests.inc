@@ -72,7 +72,7 @@ static void TotalComboPlanningTests(void) {
     state.enemyCombo.turns[0] = 1; state.enemyCombo.thresholds[0] = 16;
     plan = PHOrbPlanWithTotalCombo(PHOrbPlanWithEnemyCombo(base,&state,YES),&state,15);
     Check([plan[@"goals"] containsObject:Goal(@"combo",0,7,0)] &&
-        [plan[@"enemyComboRequired"] isEqual:@7] && [plan[@"minimumFirstWaveCombos"] isEqual:@7] &&
+        [plan[@"enemyComboRequired"] isEqual:@7] && [plan[@"enemyComboFirstWave"] boolValue] &&
         [plan[@"totalComboRequired"] isEqual:@5],
         "stronger enemy absorption sets the first-wave floor without inflating the independent total-Combo requirement");
     bonus->columnColors = 4;
