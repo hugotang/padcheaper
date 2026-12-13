@@ -1,17 +1,21 @@
 # 分批開發與待驗證清單
 
-## 2026-12-13　solver 缺口補強（本機部分驗證完成，Apple 驗收待做）
+## 2026-12-13　0.5.96 編譯測試完成並交付
 
-- 將保存的盤內總 Combo 目標與獨立首消 Combo 下限分開核對；規劃合成時保留既有形狀及總 Combo 條件，路徑重播、候選排序、失敗診斷與 Session trace 均帶入首消門檻。
-- 普通單一 Combo 搜尋在原搜尋尚未達標且時間仍充足時，可於同一步數及 beam 範圍內進行多樣化回搜，並在原期限前預留約 5% 時間。雙方格指引只調整搜尋提示，不作可行性證明。
-- 庫存檢查分開使用「盤內總 Combo」與「首消 Combo」上限；首消只計目前可消珠色，不能借用未消珠回復後的連鎖，必要首消形狀會預留組數、允許的後續形狀則不佔首消上限。新增已記錄首消／總 Combo 不同門檻、Exact 九／六珠組、回復珠色及形狀＋吸收＋總 Combo 的邊界案例。
-- 單一普通 Combo 未達標時，多樣化回搜沿用原期限與步數／beam，主搜尋有條件預留期限尾段；診斷分別記錄回搜候選數及 beam 輪數。雙方格指引仍只作提示。
-- Windows 可攜 solver／模型回歸通過；包含普通／spinner、庫存上限、Combo 目標及已記錄盤的 replay。將首消／總 Combo 分別核對的 generation93 斷言放回正確盤面後通過。Playwright 編隊編輯器與 solver replay UI 測試亦通過；本批沒有版面或編輯器來源變更。
-- 尚未完整成功的關卡：macOS Objective-C／Objective-C++ native 與 Session 套件、ASan／UBSan、iPhoneOS arm64 dylib／簽章／Mach-O，以及 iOS Simulator UI。Windows `windows-tests.sh` 的 sanitizer smoke 是一般 `-O2`，不代表 sanitizer；本版本尚未打包或真機驗收。
-- CI #286 第 1 次以 `15010098115dbb0a2191d3af45d938cc03532f15` 執行，在 Combo planning 測試停止；該斷言要求「沒有保存 Combo 目標、由敵方吸收新增 Combo 目標」同時輸出冗餘的 `minimumFirstWaveCombos` 欄位。此表示法以 `enemyComboFirstWave` 將合成 Combo 目標限定於首消，因此改為檢查作用範圍及總 Combo 目標保持 5。
-- CI #287（[run 49099817310](https://github.com/hugotang/padcheaper/actions/runs/49099817310)）執行更新後的 solver 與 native 測試，但 Session 套件在滿血／受傷兩種情境各有同一個舊斷言失敗。恢復流程沒有敵方 Combo 門檻；`enemyComboFirstWave` 不再被錯誤地設為首消限制，而 `enemyComboBonusFirstWave` 仍保留首消隊長加算範圍。測試現要求普通 Combo 不限首消、每個 search attempt 的 `comboFirstWaveRequired` 均為 false，同時確認加算範圍與 HP 決策；這是測試契約同步，沒有回退 solver 語義。
-- 該測試修正後，Windows 可攜 solver／model 測試與 assist recovery 獨立路徑回放通過；此 runner 不編譯 Objective-C／Session，故新斷言仍待 macOS 驗證。
-- CI #287 的官方 arm64 compile、簽章／Mach-O 與完整 UI 後續關卡因 Session 測試失敗而跳過。Actions artifact storage 已達 0.5／0.5 GB；Coral 結果與瀏覽器診斷上傳均被 GitHub 拒絕，需待配額重算或經使用者同意釋出空間後才重跑。此次測試契約修正尚未重建、重跑 CI 或打包；真機未驗收，`deviceVerified=false`。
+- Solver 將盤內總 Combo 與首消 Combo 下限分開保存、估算、重播及診斷；普通單一 Combo 搜尋未達標時，才在原期限、步數及 beam 內進行有限多樣性回搜。九／六珠組、回復色、形狀、吸收與不同首消門檻案例均納入回歸。雙方格指引仍只作搜尋提示，不作可行性證明。
+- CI #288 attempt 2 以來源 `27d19f38fbd0fb3e72f0bb974f8f4531baafa679` 通過 macOS native／Session／solver、ASan／UBSan、arm64 iPhoneOS 編譯與嚴格簽章、瀏覽器及完整四輪 Simulator UI。[CI #288](https://github.com/hugotang/padcheaper/actions/runs/49104019809) · [驗證收據](../research/verification-0.5.96.json)
+- 同一 CI 獨立驗證 Coral B4／B5 各 24 條路徑、144 個 spinner phase，全部重播成功。attempt 1 在 Simulator probe 尚未到達 `done` 前失敗；保留該失敗證據，attempt 2 的成功 artifacts 才作為交付來源。
+- 已查看 attempt 2 的手機版入口／進行中截圖；本批不改 UI。4P 說明區資訊偏密，需要捲動，但主要開始、停止及單次操作控制清楚，沒有阻擋本次驗收的版面問題。完整瀏覽器 UI 與四份 Simulator 報告均通過。
+- 新不可變交付 `E:\ipa\PADCheaper-0.5.96-orbs` 與 ZIP 共核對 638 份檔案雜湊、639 個 ZIP 項目，ZIP SHA-256 為 `f317fc64780621739fb2cc5202dc8c5415d30ee2c3c7312fe70b64ed9cf639ed`。0.5.95 交付保持不變；CI 維持手動觸發。
+- `deviceVerified=false`。真機路徑品質、實際輸入時序與戰鬥效果仍待裝置驗收。
+
+## 2026-12-13　solver 缺口補強來源與前次 CI
+
+- 搜尋的規劃、合成、庫存上限、候選排序、路徑重播及 Session 診斷均分開處理盤內總 Combo 和首消 Combo 下限。必要首消形狀會先佔組數；允許後續消除的形狀不會誤算作首消容量。
+- 未達單一普通 Combo 目標時，回搜沿用原 beam、步數與截止時間；主要搜尋視條件預留約 5% 時限。雙方格作為排序方向而不是可行性證明。
+- 早期已記錄不同首消／總 Combo 門檻、Exact 九／六珠組、回復珠色及形狀＋吸收案例。generation93 門檻斷言移至相符盤面後通過；Windows 可攜 solver／model 與 Playwright 編隊及回放頁面亦完成。
+- CI #286 在 Combo planning 測試停止：該案例沒有保存 Combo 條件，敵方吸收新增的 Combo 目標卻已由 `enemyComboFirstWave` 限定首消，舊斷言仍要求冗餘的 `minimumFirstWaveCombos` 欄位。後續改為驗證首消範圍及總 Combo 目標維持 5。
+- CI #287 更新 solver 後，Session 測試沿用錯誤的舊契約：恢復路徑不應把普通 Combo 設為首消限制，而隊長 Combo 加算仍限首消。修正該測試契約後，CI #288 attempt 2 完成精確來源的完整驗收；以上兩次失敗均不作交付依據。
 
 ## 2026-12-10　0.5.95 編譯測試完成並交付
 

@@ -1,5 +1,7 @@
 # PADCheaper 0.5.96-orbs
 
+CI #288 attempt 2 通過完整 macOS native／Session／solver、ASan／UBSan、iPhoneOS arm64 嚴格簽章、瀏覽器及四輪 Simulator UI。兩張 Coral 記錄各 24 條路徑／144 個相位通過獨立重播。[CI](https://github.com/hugotang/padcheaper/actions/runs/49104019809) · [驗證收據](../research/verification-0.5.96.json)
+
 ## Solver 計畫與 Combo 搜尋
 
 - 分開保存盤內總 Combo 條件與首消 Combo 下限。原有 `combo` 目標仍檢查整盤實際 Combo；敵方 Combo 吸收及總 Combo 規劃可另設 `minimumFirstWaveCombos`，並與其他必須條件取較嚴格門檻。

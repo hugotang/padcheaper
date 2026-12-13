@@ -1,0 +1,123 @@
+{
+  "version": "0.5.96-orbs",
+  "commit": "27d19f38fbd0fb3e72f0bb974f8f4531baafa679",
+  "checkedOn": "2026-12-13",
+  "buildVerified": true,
+  "testSuitesExecuted": true,
+  "deviceVerified": false,
+  "ci": {
+    "number": 288,
+    "id": "49104019809",
+    "attempt": 2,
+    "url": "https://github.com/hugotang/padcheaper/actions/runs/49104019809",
+    "event": "workflow_dispatch",
+    "runner": "macos-26",
+    "conclusion": "success",
+    "ui": "full",
+    "skipped": [],
+    "logSHA256": "b4b8d7b01699c82971d115143408354d3719c061176f8e75d5919a0e940803fc",
+    "nativeMarkers": [
+      "Orb solver/model tests: passed (24 seeded boards; independent oracle; bounds, stale tokens, cancellation, deadline)",
+      "Sanitized solve tests: 0 failures",
+      "Orb native tests: passed (memory fixtures, input ownership, skill gates, enemy effects and restoration faults)",
+      "Orb session tests: passed (preview, execute once, continuous turns, skills, cancellation and acknowledgments)",
+      "Editor browser checks passed",
+      "solver replay browser checks passed",
+      "Simulator overlay probe passed; scope=full (four launches)"
+    ]
+  },
+  "binary": {
+    "sha256": "fa93adde9b386ea0f2cdaef4f90fceacd407a1210ae47fb88eb0bdcbc309106f",
+    "size": 13345488,
+    "architecture": "arm64",
+    "platform": "iPhoneOS",
+    "minimumIOS": "15.0",
+    "signatureVerified": true
+  },
+  "artifacts": [
+    {
+      "name": "PADCheaper-Coral-acceptance-288",
+      "id": 16674999882,
+      "createdAt": "2026-12-13T12:57:26Z",
+      "sha256": "567cb10e35a4a285ef6ace81374422381308af3fc465bda808a250209addf1c3"
+    },
+    {
+      "name": "PADCheaper-iOS-arm64-288",
+      "id": 16675541353,
+      "createdAt": "2026-12-13T12:58:20Z",
+      "sha256": "fafdead52ef34d29173b3d095aec88943f5ca62d13e901b3a9d3178c3d9b3fa7"
+    },
+    {
+      "name": "PADCheaper-Editor-browser-288",
+      "id": 16675048140,
+      "createdAt": "2026-12-13T12:58:13Z",
+      "sha256": "476154edac840d7634aef6c0e245d8144ac7df27ccdf4463455ab82eafe2e53c"
+    },
+    {
+      "name": "PADCheaper-GUI-probe-288",
+      "id": 16675588809,
+      "createdAt": "2026-12-13T13:07:31Z",
+      "sha256": "445aa4b85b960691c4a666fd80fc914de0fc5906ed662d4741e037f54cbbe7c4"
+    }
+  ],
+  "guiReports": {
+    "overlay-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full"
+    },
+    "overlay-restart-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full"
+    },
+    "legacy-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full"
+    },
+    "legacy-restart-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full"
+    }
+  },
+  "coralMacOS": {
+    "B4": {
+      "routes": 24,
+      "phases": 144,
+      "independentOracle": "passed"
+    },
+    "B5": {
+      "routes": 24,
+      "phases": 144,
+      "independentOracle": "passed"
+    }
+  },
+  "earlierAttempts": [
+    {
+      "attempt": 1,
+      "conclusion": "failure",
+      "guiPhase": "orbs-multiplayer-leader-goal-editor-dismissed",
+      "guiSuccessFlag": 1,
+      "guiAssertionFailures": [],
+      "note": "Simulator probe did not reach its done phase; this failed attempt is preserved and is not used for delivery."
+    }
+  ],
+  "delivery": {
+    "directory": "E:/ipa/PADCheaper-0.5.96-orbs",
+    "zip": "E:/ipa/PADCheaper-0.5.96-orbs.zip",
+    "zipSHA256": "f317fc64780621739fb2cc5202dc8c5415d30ee2c3c7312fe70b64ed9cf639ed",
+    "packageFilesHashed": 638,
+    "zipEntriesVerified": 639
+  },
+  "verificationLimits": [
+    "The UI and browser reports are simulator/offline evidence, not phone acceptance.",
+    "Bounded solver search and inventory estimates do not guarantee a route or device timing.",
+    "The three-color-square direction remains a search hint, not a feasibility proof."
+  ]
+}

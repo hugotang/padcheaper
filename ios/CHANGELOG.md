@@ -1,9 +1,9 @@
 # PADCheaper iOS 版本紀錄
 
-## 0.5.96-orbs（編譯測試中）
+## 0.5.96-orbs（2026-12-13 交付）
 
 - 求路計畫分開保留盤內總 Combo 與首消 Combo 下限；普通單一 Combo 目標未達成時，僅在原期限／步數／beam 內增加受限的多樣性回搜。庫存上限分開計算兩種 Combo，路徑回放與停止診斷補齊首消資料。[版本說明](docs/release-0.5.96.md)
-- UI 未改版；編隊編輯器及 solver replay 頁面回歸由 Playwright 覆蓋。Apple native／Session、ASan／UBSan、iPhoneOS 編譯／簽章及 Simulator 驗證待本批 CI。
+- CI #288 attempt 2 通過完整 native／Session／solver、ASan／UBSan、iPhoneOS arm64／簽章、瀏覽器及四輪 Simulator UI。Coral B4／B5 獨立 oracle 各驗證 24 路徑／144 相位；UI 無版面變更，真機品質與時序仍待驗。[CI](https://github.com/hugotang/padcheaper/actions/runs/49104019809) · [驗證收據](research/verification-0.5.96.json)
 
 ## 0.5.95-orbs（2026-12-10 交付）
 
