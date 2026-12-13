@@ -15,10 +15,16 @@ static void AssistRecoveryTurnSessionTests() {
         Check(UntilPhase(session,engine,@"turnWaiting") && engine->releases == 1,
             "shared recovery turn can execute a minimal leader match and L on a bounded fixture");
         NSDictionary *p = session.snapshot[@"goalPlan"];
+        NSArray *attempts = session.snapshot[@"searchTrace"][@"candidateAttempts"];
+        BOOL comboScopeStayedUnconstrained = attempts.count > 0;
+        for (NSDictionary *attempt in attempts) {
+            if ([attempt[@"comboFirstWaveRequired"] boolValue]) comboScopeStayedUnconstrained = NO;
+        }
         Check([p[@"assistRecoveryLeaderReduced"] boolValue] && [p[@"assistRecoveryNaturalTick"] isEqual:@1] &&
-            [p[@"enemyComboFirstWave"] boolValue] && [p[@"enemyComboBonusFirstWave"] boolValue] &&
+            ![p[@"enemyComboFirstWave"] boolValue] && [p[@"enemyComboBonusFirstWave"] boolValue] &&
+            comboScopeStayedUnconstrained &&
             [p[@"assistRecoveryHeart"] isEqual:(injured ? @"four" : @"full-hp")],
-            "full and injured turns record current HP policy and first-removal leader conditions");
+            "assist recovery keeps ordinary Combo unconstrained and first-removal leader bonuses active");
         if (!injured) {
             engine->live.assistRecovery.turns = 0;
             NextOrbTurn(session,engine);

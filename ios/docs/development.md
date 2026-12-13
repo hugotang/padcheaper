@@ -7,8 +7,11 @@
 - 庫存檢查分開使用「盤內總 Combo」與「首消 Combo」上限；首消只計目前可消珠色，不能借用未消珠回復後的連鎖，必要首消形狀會預留組數、允許的後續形狀則不佔首消上限。新增已記錄首消／總 Combo 不同門檻、Exact 九／六珠組、回復珠色及形狀＋吸收＋總 Combo 的邊界案例。
 - 單一普通 Combo 未達標時，多樣化回搜沿用原期限與步數／beam，主搜尋有條件預留期限尾段；診斷分別記錄回搜候選數及 beam 輪數。雙方格指引仍只作提示。
 - Windows 可攜 solver／模型回歸通過；包含普通／spinner、庫存上限、Combo 目標及已記錄盤的 replay。將首消／總 Combo 分別核對的 generation93 斷言放回正確盤面後通過。Playwright 編隊編輯器與 solver replay UI 測試亦通過；本批沒有版面或編輯器來源變更。
-- 待驗證：macOS Objective-C／Objective-C++ native 與 Session 套件、ASan／UBSan、iPhoneOS arm64 dylib／簽章／Mach-O，以及 iOS Simulator UI。Windows `windows-tests.sh` 的 sanitizer smoke 是一般 `-O2`，不代表 sanitizer；未對目前未提交來源觸發 GitHub CI、打包或真機驗收。
-- CI #286 第 1 次以 `15010098115dbb0a2191d3af45d938cc03532f15` 執行，在 Combo planning 測試停止；該斷言要求「沒有保存 Combo 目標、由敵方吸收新增 Combo 目標」同時輸出冗餘的 `minimumFirstWaveCombos` 欄位。此表示法以 `enemyComboFirstWave` 將合成 Combo 目標限定於首消，因此改為檢查作用範圍及總 Combo 目標保持 5。後續編譯／簽章／UI 尚未執行；Editor diagnostics 上傳亦因 GitHub Actions artifact storage quota 已滿而拒絕。本次測試修正待重新驗證。
+- 尚未完整成功的關卡：macOS Objective-C／Objective-C++ native 與 Session 套件、ASan／UBSan、iPhoneOS arm64 dylib／簽章／Mach-O，以及 iOS Simulator UI。Windows `windows-tests.sh` 的 sanitizer smoke 是一般 `-O2`，不代表 sanitizer；本版本尚未打包或真機驗收。
+- CI #286 第 1 次以 `15010098115dbb0a2191d3af45d938cc03532f15` 執行，在 Combo planning 測試停止；該斷言要求「沒有保存 Combo 目標、由敵方吸收新增 Combo 目標」同時輸出冗餘的 `minimumFirstWaveCombos` 欄位。此表示法以 `enemyComboFirstWave` 將合成 Combo 目標限定於首消，因此改為檢查作用範圍及總 Combo 目標保持 5。
+- CI #287（[run 49099817310](https://github.com/hugotang/padcheaper/actions/runs/49099817310)）執行更新後的 solver 與 native 測試，但 Session 套件在滿血／受傷兩種情境各有同一個舊斷言失敗。恢復流程沒有敵方 Combo 門檻；`enemyComboFirstWave` 不再被錯誤地設為首消限制，而 `enemyComboBonusFirstWave` 仍保留首消隊長加算範圍。測試現要求普通 Combo 不限首消、每個 search attempt 的 `comboFirstWaveRequired` 均為 false，同時確認加算範圍與 HP 決策；這是測試契約同步，沒有回退 solver 語義。
+- 該測試修正後，Windows 可攜 solver／model 測試與 assist recovery 獨立路徑回放通過；此 runner 不編譯 Objective-C／Session，故新斷言仍待 macOS 驗證。
+- CI #287 的官方 arm64 compile、簽章／Mach-O 與完整 UI 後續關卡因 Session 測試失敗而跳過。Actions artifact storage 已達 0.5／0.5 GB；Coral 結果與瀏覽器診斷上傳均被 GitHub 拒絕，需待配額重算或經使用者同意釋出空間後才重跑。此次測試契約修正尚未重建、重跑 CI 或打包；真機未驗收，`deviceVerified=false`。
 
 ## 2026-12-10　0.5.95 編譯測試完成並交付
 
