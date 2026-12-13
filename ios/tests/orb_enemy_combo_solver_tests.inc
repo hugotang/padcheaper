@@ -148,6 +148,7 @@ static void EnemyComboSolverTests() {
     recordedGoals.items[2].count = 9;
     Check(PHOrbEvaluate(recordedEnd,recordedGoals,result) && !result.goalsMet && result.goalHits[2] == 7,
         "the same recorded route correctly fails when only six bonus Combos are proved");
+
     goals.items[0].count = 1;
     for (unsigned seed = 1; seed <= 40; ++seed) {
         auto board = Board(6,5,seed);

@@ -13,6 +13,7 @@ inline unsigned PHOrbInventoryComboUpper(const Counts &counts, const PHOrbGoalSe
         if (!(blockedColors & (1u << c))) raw += counts[c] / minimum;
 
     unsigned singleExtra[PHOrbBasicTypes]{}, distinctExtra[PHOrbBasicTypes]{};
+    unsigned distinctGroups[PHOrbBasicTypes][PHOrbMaxCells + 1]{};
     unsigned alternativeLoss = 0;
     for (unsigned i = 0; i < goals.count; ++i) {
         const auto &goal = goals.items[i];
@@ -32,8 +33,14 @@ inline unsigned PHOrbInventoryComboUpper(const Counts &counts, const PHOrbGoalSe
         if (!(eligible & (eligible - 1))) {
             const unsigned c = unsigned(__builtin_ctz(eligible));
             singleExtra[c] = std::max(singleExtra[c],extra);
-            // These single-colour templates require distinct removed groups.
-            // A broader clause forced to this colour can share an existing hit.
+            // Equal-length fixed-colour clauses may share a removed group;
+            // required groups of different lengths cannot overlap.
+            const bool fixedColorGroups = goal.colors == eligible &&
+                (goal.kind == PHOrbGoalExact || goal.kind == PHOrbGoalL || goal.kind == PHOrbGoalT ||
+                    goal.kind == PHOrbGoalCross || goal.kind == PHOrbGoalSquare || goal.kind == PHOrbGoalFour);
+            if (fixedColorGroups) {
+                distinctGroups[c][length] = std::max(distinctGroups[c][length],unsigned(goal.count));
+            }
             if (goal.colors == eligible && (goal.kind == PHOrbGoalL || goal.kind == PHOrbGoalT ||
                 goal.kind == PHOrbGoalCross || goal.kind == PHOrbGoalSquare || goal.kind == PHOrbGoalFour))
                 distinctExtra[c] += extra;
@@ -48,10 +55,23 @@ inline unsigned PHOrbInventoryComboUpper(const Counts &counts, const PHOrbGoalSe
     unsigned singleLoss = 0;
     for (unsigned c = 0; c < PHOrbBasicTypes; ++c) {
         const unsigned extra = std::max(singleExtra[c],distinctExtra[c]), spare = counts[c] % minimum;
-        if (extra > spare) singleLoss += (extra - spare + minimum - 1) / minimum;
+        const unsigned shapeLoss = extra > spare ? (extra - spare + minimum - 1) / minimum : 0;
+        unsigned reservedOrbs = 0, reservedGroups = 0;
+        for (unsigned length = minimum; length <= PHOrbMaxCells; ++length) {
+            reservedOrbs += length * distinctGroups[c][length];
+            reservedGroups += distinctGroups[c][length];
+        }
+        unsigned distinctGroupLoss = 0;
+        if (reservedGroups) {
+            const unsigned fixedGroupComboUpper = reservedOrbs <= counts[c] ?
+                reservedGroups + (counts[c] - reservedOrbs) / minimum : 0;
+            const unsigned rawColor = counts[c] / minimum;
+            distinctGroupLoss = rawColor > fixedGroupComboUpper ? rawColor - fixedGroupComboUpper : 0;
+        }
+        singleLoss += std::max(shapeLoss,distinctGroupLoss);
     }
-    // Different clauses can use the very same group. Only fixed costs on
-    // different colours (or the distinct templates above) are additive.
+    // Different clauses may reuse equal-sized groups; only unavoidable costs
+    // on different colours are additive. Alternatives remain conservative.
     const unsigned loss = std::max(singleLoss,alternativeLoss);
     return raw > loss ? raw - loss : 0;
 }

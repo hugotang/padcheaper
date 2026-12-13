@@ -270,6 +270,7 @@ NSDictionary *EvaluationTrace(const PHOrbEvaluation &value, const PHOrbGoalSet &
     for (unsigned c = 0; c < 6; ++c) [retained addObject:@(value.retainedAfterConversion[c])];
     return @{@"valid":@YES, @"scope":@"all-shared-spinner-phases", @"goalsMet":@(value.goalsMet), @"goalHits":hits, @"combos":@(value.combos),
         @"firstWaveCombos":@(value.firstWaveCombos), @"comboFirstWaveRequired":@(goals.comboFirstWave),
+        @"minimumFirstWaveCombos":@(goals.minimumFirstWaveCombos),
         @"firstWaveColors":@(value.firstWaveColors),@"resolvedAttackColors":@(value.resolvedAttackColors),@"firstWaveFours":@(value.firstWaveFours),
         @"firstWaveFourColors":@(value.firstWaveFourColors),
         @"effectiveAttackFourColors":@(value.attackFourColors),

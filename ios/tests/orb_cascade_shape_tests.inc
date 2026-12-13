@@ -99,18 +99,23 @@ static void CascadeShapeTests() {
     for (unsigned budget : {800u,2000u}) {
         options.milliseconds = budget;
         const auto status = PHOrbSolve(logged,options,cancel,route);
-        const bool replayed = route.count && PHOrbEvaluateRoute(logged,route,options,value,damage,contacts);
+        PHOrbEvaluation replayValue{};
+        const bool replayed = route.count && PHOrbEvaluateRoute(logged,route,options,replayValue,damage,contacts);
         std::printf("Cascade acceptance: {\"budgetMS\":%u,\"status\":%u,\"hits\":[%u,%u],\"steps\":%u,\"elapsedMS\":%u,\"cascadePasses\":%u,\"squarePasses\":%u,\"replayed\":%s,\"cascadeWaves\":%u,\"path\":[",
             budget,unsigned(status),unsigned(route.goalHits[0]),unsigned(route.goalHits[1]),
             route.count ? unsigned(route.count-1) : 0u,unsigned(route.elapsedMS),
-            unsigned(route.cascadeRecoveryPasses),unsigned(route.squareRecoveryPasses),replayed ? "true" : "false",unsigned(value.cascadeWaves));
+            unsigned(route.cascadeRecoveryPasses),unsigned(route.squareRecoveryPasses),replayed ? "true" : "false",unsigned(replayValue.cascadeWaves));
         for (unsigned i = 0; i < route.count; ++i) std::printf("%s%u",i ? "," : "",unsigned(route.cells[i]));
         std::printf("]}\n");
         Check(route.count <= 49 && route.cascadeRecoveryPasses <= 2 && route.squareRecoveryPasses <= 2,
             "recorded 28-water 14-fire search retains its original movement and pass bounds");
-        if (status == PHOrbSolveStatus::Solved)
-            Check(replayed && value.goalsMet && value.hazardsSafe,
-                "any solution for the recorded board requires full replay, not hint progress");
+        if (route.count) {
+            Check(replayed && route.goalHits[0] == replayValue.goalHits[0] && route.goalHits[1] == replayValue.goalHits[1] &&
+                route.goalsMet == replayValue.goalsMet,
+                "every complete or partial route reports the square hits confirmed on replay");
+        }
+        Check((status == PHOrbSolveStatus::Solved) == (replayed && replayValue.goalsMet && replayValue.hazardsSafe),
+            "the recorded search reports solved exactly when a safe replay meets both square goals");
     }
     // Intentionally no assertion that the logged board is solved: no witness
     // has yet been produced within its 48-step/800-ms budget.

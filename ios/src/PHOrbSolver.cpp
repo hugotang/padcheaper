@@ -44,6 +44,24 @@ bool ActivityValid(const PHOrbBoard &board, const PHOrbActivityObjective &a) {
         if (board.types[i] >= 6 || (board.flags[i] & (PHOrbFlagLocked | PHOrbFlagThorn | PHOrbFlagCombo))) return false;
     return true;
 }
+
+bool ActivityObjectiveNeutral(const PHOrbActivityObjective &a) {
+    if (a.firstWaveOnly || a.comboPriority || a.comboBeforeAttack || a.preferFirstWaveCombos ||
+        a.preferHeartFour || a.preferHeartThree || a.preferHeartRecovery || a.preferLongMatchAttack ||
+        a.preparation || a.colors || a.comboWeight || a.rowWeight || a.linkWeight || a.stepCost ||
+        a.linkRewardLimit || a.attackLinkComboBonus || a.primaryColor || a.primaryMinimum != 3 ||
+        a.linkLength != 12 || a.attackLinkMultiplier != 1) return false;
+    for (unsigned color = 0; color < PHOrbBasicTypes; ++color)
+        if (a.attackWeights[color] || a.attackRowPercent[color] || a.conversion[color] != color) return false;
+    return true;
+}
+
+bool AttackObjectiveNeutral(const PHOrbAttackObjective &attack) {
+    if (attack.minimal || attack.roster.known || attack.comboAdjustment || attack.masterTiming.known) return false;
+    for (unsigned color = 0; color < 5; ++color) if (attack.four[color] || attack.column[color]) return false;
+    return true;
+}
+
 bool FixedBoardValid(const PHOrbBoard &board, const PHOrbFixedBoardPolicy &policy) {
     if (policy.unmatchableRecoveryColors) {
         const unsigned mask = board.unmatchableColors;
@@ -128,6 +146,7 @@ struct Context {
     // Alternate ordinary-shape passes change exploration only. Retained
     // candidates are compared using the primary context's scoring scale.
     bool alternateShapeHints = false;
+    bool comboDiversity = false;
     bool repairDiversity = false; // Existing ordinary recovery passes only.
     bool squareUniqueSupply = false;
     bool guideHeartMatch = false;
@@ -396,6 +415,27 @@ unsigned ComboCapacity(const Inventory &inventory, const Context &context) {
         std::max(context.minErase,context.minMatch),context.fixedBoard.unmatchableRecoveryColors ? 0 : context.unmatchable);
 }
 
+unsigned FirstWaveComboCapacity(const Inventory &inventory, const Context &context) {
+    if (context.fixedBoard.mode == PHOrbFixedBoardMode::OneCombo || context.fixedBoard.mode == PHOrbFixedBoardMode::LOnly)
+        return 1;
+    PHOrbGoalSet firstWaveShapes{};
+    for (unsigned i = 0; i < context.goals.count; ++i) {
+        const auto &goal = context.goals.items[i];
+        const bool firstWaveOnly = context.activity.firstWaveOnly || context.goals.bonusFirstWave ||
+            goal.kind == PHOrbGoalRow || goal.kind == PHOrbGoalColumn || goal.kind == PHOrbGoalPureColumn ||
+            PHOrbGoalNeedsFirstWaveHearts(&context.goals,&goal);
+        const bool cascadeEligible = context.cascadeShapes && !firstWaveOnly &&
+            (ShapeGoal(goal.kind) || goal.kind == PHOrbGoalExact);
+        const bool requiredGroup = goal.kind == PHOrbGoalMatch || goal.kind == PHOrbGoalExact || ShapeGoal(goal.kind) ||
+            goal.kind == PHOrbGoalRow || goal.kind == PHOrbGoalColumn;
+        if (requiredGroup && !cascadeEligible && !(goal.colors & context.unmatchable))
+            firstWaveShapes.items[firstWaveShapes.count++] = goal;
+    }
+    const unsigned firstWaveUpper = PHOrbInventoryComboUpper(inventory,firstWaveShapes,context.width,context.height,
+        std::max(context.minErase,context.minMatch),context.unmatchable);
+    return std::min(firstWaveUpper,ComboCapacity(inventory,context));
+}
+
 // Optimistic inventory ceiling for the guaranteed first-removal four count.
 // It never promises a layout, damage or a kill. A real take changes inventory,
 // so use the wider cell-count ceiling for that search instead of undercounting.
@@ -470,7 +510,8 @@ bool RecoveryFourGoals(const PHOrbBoard &board, const PHOrbGoalSet &base, unsign
     return true;
 }
 
-PHOrbInventoryIssue CheckInventory(const Inventory &inventory, const Context &context, unsigned phase, unsigned comboUpper) {
+PHOrbInventoryIssue CheckInventory(const Inventory &inventory, const Context &context, unsigned phase,
+    unsigned comboUpper, unsigned firstWaveComboUpper) {
     const auto fail = [&](PHOrbInventoryKind kind, unsigned goal, unsigned color, unsigned required, unsigned available) {
         return PHOrbInventoryIssue{kind, goal, color, required, available, phase, context.variants};
     };
@@ -479,10 +520,13 @@ PHOrbInventoryIssue CheckInventory(const Inventory &inventory, const Context &co
     for (unsigned color = 0; color < PHOrbBasicTypes; ++color)
         if (PHOrbRequiredShapeOrbs(&context.goals, color) > inventory[color])
             return fail(PHOrbInventoryKind::ShapeOrbs, 0, color, PHOrbRequiredShapeOrbs(&context.goals, color), inventory[color]);
+    if (firstWaveComboUpper < context.goals.minimumFirstWaveCombos)
+        return fail(PHOrbInventoryKind::FirstWaveComboCapacity,0,0,context.goals.minimumFirstWaveCombos,firstWaveComboUpper);
     for (unsigned g = 0; g < context.goals.count; ++g) {
         const auto &goal = context.goals.items[g];
         if (goal.kind == PHOrbGoalCombo) {
-            if (comboUpper < goal.count) return fail(PHOrbInventoryKind::GoalCapacity,g,0,goal.count,comboUpper);
+            const unsigned available = context.goals.comboFirstWave ? firstWaveComboUpper : comboUpper;
+            if (available < goal.count) return fail(PHOrbInventoryKind::GoalCapacity,g,0,goal.count,available);
             continue;
         }
         if (goal.kind == PHOrbGoalExact && (goal.length < context.minErase || goal.length < context.minMatch))
@@ -497,7 +541,7 @@ PHOrbInventoryIssue CheckInventory(const Inventory &inventory, const Context &co
     return {};
 }
 
-struct InventoryAnalysis { PHOrbInventoryIssue issue{}; unsigned comboUpper = 0; };
+struct InventoryAnalysis { PHOrbInventoryIssue issue{}; unsigned comboUpper = 0, firstWaveComboUpper = 0; };
 
 InventoryAnalysis InspectInventory(const Cells &cells, const Context &context) {
     std::array<Inventory, PHOrbTypes> phases{};
@@ -513,16 +557,20 @@ InventoryAnalysis InspectInventory(const Cells &cells, const Context &context) {
     bool possible = false, first = true, sameFailure = true;
     const auto inspect = [&](int displaced) {
         PHOrbInventoryIssue failure;
-        unsigned upper = context.width * context.height;
+        unsigned upper = context.width * context.height, firstWaveUpper = context.width * context.height;
         for (unsigned phase = 0; phase < context.variants; ++phase) {
             auto inventory = phases[phase];
             if (displaced >= 0) { --inventory[unsigned(displaced)]; ++inventory[unsigned(context.fishColor)]; }
             const unsigned phaseUpper = ComboCapacity(inventory,context);
+            const unsigned phaseFirstWaveUpper = FirstWaveComboCapacity(inventory,context);
             upper = std::min(upper,phaseUpper);
+            firstWaveUpper = std::min(firstWaveUpper,phaseFirstWaveUpper);
             // Retain the ordinary check's first failing shared phase.
-            if (failure.kind == PHOrbInventoryKind::None) failure = CheckInventory(inventory,context,phase,phaseUpper);
+            if (failure.kind == PHOrbInventoryKind::None)
+                failure = CheckInventory(inventory,context,phase,phaseUpper,phaseFirstWaveUpper);
         }
         result.comboUpper = std::max(result.comboUpper, upper);
+        result.firstWaveComboUpper = std::max(result.firstWaveComboUpper,firstWaveUpper);
         possible |= failure.kind == PHOrbInventoryKind::None;
         if (first) { result.issue = failure; first = false; }
         else {
@@ -538,10 +586,16 @@ InventoryAnalysis InspectInventory(const Cells &cells, const Context &context) {
     if (possible) result.issue = {};
     else if (context.fishColor >= 0 && result.issue.kind != PHOrbInventoryKind::ShapeMatchRule) {
         if (!sameFailure) result.issue = {PHOrbInventoryKind::FishingExchange, 0, 0, 0, 0, 0, context.variants};
+        if (context.goals.minimumFirstWaveCombos > result.firstWaveComboUpper) {
+            result.issue = {PHOrbInventoryKind::FirstWaveComboCapacity,0,0,context.goals.minimumFirstWaveCombos,
+                result.firstWaveComboUpper,0,context.variants};
+            return result;
+        }
         for (unsigned g = 0; g < context.goals.count; ++g) {
             const auto &goal = context.goals.items[g];
-            if (goal.kind == PHOrbGoalCombo && goal.count > result.comboUpper) {
-                result.issue = {PHOrbInventoryKind::GoalCapacity, g, 0, goal.count, result.comboUpper, 0, context.variants};
+            const unsigned available = context.goals.comboFirstWave ? result.firstWaveComboUpper : result.comboUpper;
+            if (goal.kind == PHOrbGoalCombo && goal.count > available) {
+                result.issue = {PHOrbInventoryKind::GoalCapacity,g,0,goal.count,available,0,context.variants};
                 break;
             }
         }
@@ -816,24 +870,59 @@ unsigned CascadeShapeNear(const std::array<Bits, PHOrbTypes> &colors, unsigned g
     }
     if (!ShapeGoal(goal.kind)) return 0;
     ShapeHints hints;
+    const bool packSquarePair = goal.kind == PHOrbGoalSquare && remaining == 2;
+    const bool exact = goal.kind != PHOrbGoalRow && goal.kind != PHOrbGoalColumn;
+    std::array<ShapeHints, 4> regionalHints{};
+    std::array<unsigned, PHOrbBasicTypes> supply{};
     for (unsigned c = 0; c < PHOrbBasicTypes; ++c) {
         if (!(goal.colors & (1u << c)) || (context.unmatchable & (1u << c))) continue;
         const Bits color = colors[c];
+        supply[c] = Count(color);
         for (unsigned p = 0; p < context.patterns[g].size(); ++p) {
             const auto &pattern = context.patterns[g][p];
             const unsigned size = Count(pattern.cells);
-            if (Count(color) < size) continue;
-            const bool exact = goal.kind != PHOrbGoalRow && goal.kind != PHOrbGoalColumn;
+            if (supply[c] < size) continue;
             const unsigned holes = Count(pattern.cells & ~color);
             const unsigned border = exact ? Count(MarkedRuns(color | pattern.cells,context) & pattern.border) : 0;
             const unsigned value = 3072 * size / (size + context.shapeHoleWeight * holes + context.borderRepairWeight * border);
-            OfferHint(hints,{pattern.cells,pattern.border,value,uint16_t(1 + p * PHOrbBasicTypes + c),uint8_t(c),exact});
+            const ShapeHint hint{pattern.cells,pattern.border,value,uint16_t(1 + p * PHOrbBasicTypes + c),uint8_t(c),exact};
+            if (packSquarePair) {
+                const unsigned topLeft = unsigned(__builtin_ctzll(pattern.cells));
+                const unsigned centerX = topLeft % context.width + 1;
+                const unsigned centerY = topLeft / context.width + 1;
+                const unsigned region = 2 * centerX / context.width + 2 * (2 * centerY / context.height);
+                OfferHint(regionalHints[region], hint);
+            } else {
+                OfferHint(hints, hint);
+            }
         }
     }
+    if (packSquarePair) {
+        std::array<ShapeHint, 4 * HintLimit> candidates{};
+        unsigned candidateCount = 0;
+        for (const auto &region : regionalHints) {
+            std::copy_n(region.items.begin(), region.count, candidates.begin() + candidateCount);
+            candidateCount += region.count;
+        }
+        constexpr unsigned pairSize = 2 * 3 * 3;
+        unsigned near = 0;
+        for (unsigned firstIndex = 0; firstIndex < candidateCount; ++firstIndex) {
+            const auto &first = candidates[firstIndex];
+            near = std::max(near, first.value);
+            for (unsigned secondIndex = firstIndex + 1; secondIndex < candidateCount; ++secondIndex) {
+                const auto &second = candidates[secondIndex];
+                const unsigned sum = first.value + second.value;
+                if (sum <= near || (first.cells & second.cells)) continue;
+                if (first.color == second.color && (supply[first.color] < pairSize ||
+                    (first.border & second.cells) || (second.border & first.cells))) continue;
+                near = sum;
+            }
+        }
+        return near;
+    }
+
     unsigned near = 0, selectedCount = 0;
     std::array<unsigned,HintLimit> selected{};
-    std::array<unsigned,PHOrbBasicTypes> supply{};
-    for (unsigned c = 0; c < PHOrbBasicTypes; ++c) supply[c] = Count(colors[c]);
     for (unsigned i = 0; i < hints.count && selectedCount < remaining; ++i) {
         const auto &candidate = hints.items[i];
         const unsigned needed = Count(candidate.cells);
@@ -878,8 +967,13 @@ void JointGuidance(Score &score, const std::array<ShapeHints, PHOrbMaxGoals> &hi
     score.jointPenalty = pairs ? penalty / pairs : 0;
 }
 
+unsigned FirstWaveComboProgress(const Score &score, const Context &context) {
+    const unsigned required = context.goals.minimumFirstWaveCombos;
+    return required ? 4096u * std::min(required,unsigned(score.result.firstWaveCombos)) / required : 0;
+}
+
 void FinishProgress(Score &score, const Context &context) {
-    unsigned total = 0, weakest = 4096;
+    unsigned total = FirstWaveComboProgress(score,context), weakest = 4096;
     score.missing = 0; score.focus = 0;
     for (unsigned g = 0; g < context.goals.count; ++g) {
         total += score.goalProgress[g];
@@ -1298,7 +1392,8 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
             score.fixedProgress = score.fixedProgress > 256u * result.resolvedFours ?
                 score.fixedProgress - 256u * result.resolvedFours : 0;
     }
-    result.goalsMet = result.matchedGoals == context.goals.count && result.fixedBoardSatisfied;
+    result.goalsMet = result.matchedGoals == context.goals.count && result.fixedBoardSatisfied &&
+        result.firstWaveCombos >= context.goals.minimumFirstWaveCombos;
     if (context.activity.firstWaveOnly) {
         result.activityValue = result.firstWaveCombos * context.activity.comboWeight;
         unsigned links = 0;
@@ -1389,6 +1484,7 @@ void MergePhaseEvaluation(PHOrbEvaluation &a, const PHOrbEvaluation &b, const Co
         a.matchedGoals += a.goalHits[g] >= context.goals.items[g].count;
     }
     a.goalsMet = a.matchedGoals == context.goals.count && a.fixedBoardSatisfied &&
+        a.firstWaveCombos >= context.goals.minimumFirstWaveCombos &&
         (!context.activity.preparation || a.preparationReady);
     a.hazardsSafe = ReleaseHazardsSafe(a,context.allowPoisonWithHeartFour);
 }
@@ -1707,6 +1803,13 @@ uint64_t Hash(const Node &node, unsigned size) {
 }
 
 uint64_t LayoutKey(const Node &node, const Context &context) {
+    if (context.comboDiversity) {
+        uint64_t key = Hash(node,context.width * context.height);
+        key ^= uint64_t(node.path[0]) << 48;
+        key ^= uint64_t(node.score.result.combos) << 40;
+        key ^= uint64_t(node.score.result.firstWaveCombos) << 32;
+        return key;
+    }
     uint64_t key = 14695981039346656037ULL;
     for (unsigned g = 0; g < context.goals.count; ++g) { key ^= node.score.layouts[g]; key *= 1099511628211ULL; }
     key ^= node.path[0]; key *= 1099511628211ULL;
@@ -1741,8 +1844,10 @@ bool BetterForSearch(const Node &a, const Node &b, unsigned focus, bool thornCom
         (allowPoisonWithHeartFour || a.score.result.poisonErased == b.score.result.poisonErased) &&
         a.score.result.unmatchedBombs == b.score.result.unmatchedBombs) {
         const unsigned color = context.colorFocus;
-        const unsigned av = a.score.colorGuidedProgress + (color < PHOrbBasicTypes ? 3 * a.score.colorProgress[color] : 0);
-        const unsigned bv = b.score.colorGuidedProgress + (color < PHOrbBasicTypes ? 3 * b.score.colorProgress[color] : 0);
+        const unsigned av = a.score.colorGuidedProgress + FirstWaveComboProgress(a.score,context) +
+            (color < PHOrbBasicTypes ? 3 * a.score.colorProgress[color] : 0);
+        const unsigned bv = b.score.colorGuidedProgress + FirstWaveComboProgress(b.score,context) +
+            (color < PHOrbBasicTypes ? 3 * b.score.colorProgress[color] : 0);
         if (av != bv) return av > bv;
     }
     if (focus < PHOrbMaxGoals && a.score.result.hazardsSafe == b.score.result.hazardsSafe &&
@@ -1793,8 +1898,9 @@ PHOrbInventoryIssue PHOrbInspectInventory(const PHOrbBoard &board, const PHOrbSo
     try {
         Cells cells{};
         std::copy(board.types, board.types + board.width * board.height, cells.begin());
-        return InspectInventory(cells, MakeContext(board, options.goals, false, false, false, {},
-            options.fishCell, options.fishColor, options.fixedBoard)).issue;
+        return InspectInventory(cells,MakeContext(board,options.goals,false,options.allowPoisonWithHeartFour,options.diagonal,
+            options.activity,options.fishCell,options.fishColor,options.fixedBoard,options.healing,options.attack,
+            std::strcmp(CascadeShapesReason(board,options),"eligible") == 0)).issue;
     } catch (...) { return {PHOrbInventoryKind::Invalid}; }
 }
 
@@ -1804,7 +1910,7 @@ PHOrbFishingPlan PHOrbPlanFishing(const PHOrbBoard &board, const PHOrbSolveOptio
     if (!table || !FishingOptionsValid(board, options.fishCell, unsigned(__builtin_ctz(table)))) return {};
     try {
         PHOrbFishingPlan plan; plan.valid = true;
-        unsigned wanted = 0; bool comboGoal = false;
+        unsigned wanted = 0; bool comboGoal = options.goals.minimumFirstWaveCombos != 0;
         for (unsigned g = 0; g < options.goals.count; ++g) {
             wanted |= options.goals.items[g].colors;
             comboGoal |= options.goals.items[g].kind == PHOrbGoalCombo;
@@ -1818,7 +1924,7 @@ PHOrbFishingPlan PHOrbPlanFishing(const PHOrbBoard &board, const PHOrbSolveOptio
         for (unsigned color = 0; color < PHOrbBasicTypes; ++color) if ((wanted & table) & (1u << color)) {
             context.fishColor = int(color);
             const auto analysis = InspectInventory(cells, context);
-            plan.candidates[plan.count++] = {color, analysis.comboUpper, analysis.issue};
+            plan.candidates[plan.count++] = {color,analysis.comboUpper,analysis.firstWaveComboUpper,analysis.issue};
         }
         const auto gap = [&](unsigned color) { return int(PHOrbRequiredShapeOrbs(&options.goals, color)) - int(fixed[color]); };
         std::stable_sort(plan.candidates, plan.candidates + plan.count, [&](const auto &a, const auto &b) {
@@ -1894,6 +2000,8 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
     if (cancel.load(std::memory_order_relaxed)) return PHOrbSolveStatus::Cancelled;
     try {
         const auto start = Clock::now(), deadline = start + std::chrono::milliseconds(options.milliseconds);
+        const auto comboReserve = std::chrono::milliseconds(options.milliseconds >= 20 ?
+            std::max(1u,options.milliseconds / 20) : 0u);
         const unsigned size = board.width * board.height;
         Cells initial{};
         std::copy(board.types, board.types + size, initial.begin());
@@ -1959,6 +2067,8 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         Node best;
         bool found = false, timedOut = false, hadContactCandidates = false;
         unsigned evaluated = 0, passes = 0, backtracks = 0, exploredDepth = 0, squarePasses = 0, cascadePasses = 0;
+        unsigned comboDiversityPasses = 0;
+        uint32_t comboDiversityCandidates = 0, comboDiversityRounds = 0;
         unsigned sixFourRepairPasses = 0, sixFourRepairCandidates = 0;
         unsigned sixFourGuidePasses = 0, sixFourGuideCandidates = 0;
         unsigned attackAlternativePasses=0, attackAlternativeCandidates=0, attackAlternativeImprovements=0;
@@ -1982,12 +2092,21 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         const bool ordinaryShapeRecovery = context.shapeGoals && !board.spinnerMask &&
             options.fishCell < 0 && !context.activity.firstWaveOnly;
         const bool comboSearch = context.activity.firstWaveOnly && context.activity.comboPriority;
-        bool comboGoal=false;
+        bool comboGoal=context.goals.minimumFirstWaveCombos!=0;
         for (unsigned g=0;g<context.goals.count;++g) comboGoal |= context.goals.items[g].kind==PHOrbGoalCombo;
         const unsigned remainingSteps = options.steps - startDepth;
         const bool retain = (context.shapeGoals || context.colorRecovery || comboSearch || comboGoal) && options.backtrackLimit && remainingSteps >= 12;
         const bool ordinary = options.fishCell < 0 && !context.activity.firstWaveOnly &&
             context.fixedBoard.mode == PHOrbFixedBoardMode::Normal;
+        const bool comboOnlyDiversity = ordinary && context.goals.count == 1 &&
+            context.goals.items[0].kind == PHOrbGoalCombo && !context.goals.bonusFirstWave &&
+            !context.goals.comboFirstWave && !context.goals.minimumFirstWaveCombos &&
+            !context.fixedBoard.firstColors && !context.fixedBoard.requireHeartFour &&
+            !context.fixedBoard.unmatchableRecoveryColors && !context.fixedBoard.forbiddenMatchColors &&
+            ActivityObjectiveNeutral(context.activity) && !context.healing.target && AttackObjectiveNeutral(context.attack) &&
+            options.milliseconds >= 20 && options.recoveryPasses && options.backtrackLimit &&
+            options.beam >= 4 && remainingSteps >= 12;
+        const auto primarySearchDeadline = comboOnlyDiversity ? deadline - comboReserve : deadline;
         const bool attackAlternatives=AttackAlternativesEligible(context,options);
         std::vector<AttackAlternative> attackTargets;
         bool attackTargetsPrepared=false;
@@ -2059,8 +2178,9 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             !context.activity.preferLongMatchAttack && !guideHearts && !board.spinnerMask && HasExactGroupGoal(context.goals);
         const auto attackGuideStart=context.activity.preferHeartRecovery ? heartGuideStart :
             preferExactCombo ? start+(deadline-start)/3 : twoThirds;
-        const auto primaryDeadline = (context.cascadeShapes && options.recoveryPasses) || sixFourRepair || (recover && !context.colorRecovery &&
-            context.fixedBoard.mode != PHOrbFixedBoardMode::FourAttack) ? twoThirds : deadline;
+        const auto primaryDeadline = std::min(primarySearchDeadline,
+            (context.cascadeShapes && options.recoveryPasses) || sixFourRepair || (recover && !context.colorRecovery &&
+            context.fixedBoard.mode != PHOrbFixedBoardMode::FourAttack) ? twoThirds : deadline);
         const auto colorFocus = [&](const Context &scoring) {
             if (!found || !scoring.colorGuidance) return unsigned(PHOrbBasicTypes);
             Score hints = best.score;
@@ -2092,7 +2212,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         auto search = [&](const Context &scoring, unsigned firstDepth, unsigned focus,
                           Clock::time_point passDeadline, bool saveFrontiers, bool noContacts = false,
                           bool activityRows = false, bool qualityGoal = false, unsigned stepLimit = PHOrbMaxSteps,
-                          unsigned beamLimit = 512) {
+                          unsigned beamLimit = 512, bool strictPassDeadline = false) {
             ++passes;
             // Recovery changes hint policy/repair weights, so it must not
             // inherit another pass's scores. Exact validation is unchanged.
@@ -2104,7 +2224,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             bool passEnded = false;
             // Optional passes pay for both guided and original evaluations;
             // do not reuse a cheap main pass's batched deadline interval.
-            const unsigned passClockMask=qualityGoal || scoring.shapeGoals || scoring.colorRecovery || scoring.cascadeGuidance ||
+            const unsigned passClockMask=strictPassDeadline || qualityGoal || scoring.shapeGoals || scoring.colorRecovery || scoring.cascadeGuidance ||
                 scoring.guideHeartMatch ? 0u : deadlineMask;
             // A narrower beam lets the heart pass explore longer drags.
             const unsigned beamWidth=std::min({options.beam,beamLimit,scoring.guideHeartMatch ? 128u : 512u});
@@ -2127,7 +2247,10 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                             // for a different score or a discarded frontier.
                             // Optional row passes run only after a feasible
                             // route exists, so they must honor their own share.
-                            if (now >= passDeadline && (!met() || activityRows || qualityGoal || scoring.cascadeGuidance || scoring.guideHeartMatch)) { passEnded = true; break; }
+                            if (now >= passDeadline && (!met() || activityRows || qualityGoal || scoring.cascadeGuidance || scoring.guideHeartMatch)) {
+                                if (!strictPassDeadline || (found && !met()) || activityRows || qualityGoal ||
+                                    scoring.cascadeGuidance || scoring.guideHeartMatch) { passEnded = true; break; }
+                            }
                             // A legal recovery is already retained. Give a missing
                             // attack four its share even on slower devices.
                             if (targetColors && !qualityGoal && now >= twoThirds && missingRecoveryFour()) { passEnded = true; break; }
@@ -2276,7 +2399,8 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             beam = starts;
             const auto now = Clock::now();
             const auto mainDeadline = sixFourRepair ? now + (deadline-now)*2/3 : primaryDeadline;
-            search(context, startDepth, primaryFocus, mainDeadline, retain);
+            search(context,startDepth,primaryFocus,mainDeadline,retain,false,false,false,
+                PHOrbMaxSteps,512,comboOnlyDiversity);
         }
         collectRepairSeeds = false;
         // Explicit cascade mode reserves two bounded explorations before
@@ -2362,8 +2486,12 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                !timedOut && !cancel.load(std::memory_order_relaxed)) {
             auto frontier = std::move(saved.back()); saved.pop_back();
             const auto now = Clock::now();
-            if (now >= deadline) { timedOut = true; break; }
-            const auto passDeadline = saved.empty() ? deadline : now + (deadline - now) / 2;
+            const auto frontierDeadline = comboOnlyDiversity && !found ? deadline : primarySearchDeadline;
+            if (now >= frontierDeadline) {
+                if (!comboOnlyDiversity) timedOut = true;
+                break;
+            }
+            const auto passDeadline = saved.empty() ? frontierDeadline : now + (frontierDeadline - now) / 2;
             beam = std::move(frontier.nodes); ++backtracks;
             Context revisit = context;
             PHOrbGoalSet qualityGoals{}; unsigned qualityFocus = PHOrbMaxGoals;
@@ -2386,8 +2514,20 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             // Keep a phase-specific alternative when the whole-board
             // recovery used stable templates. Do not add passes or time.
             if (stableShapeRecovery && saved.empty()) revisit.stableHints = false;
-            search(revisit, frontier.depth, qualityGoal ? qualityFocus : found ? best.score.focus : 0,
-                passDeadline, false, false, false, qualityGoal);
+            search(revisit,frontier.depth,qualityGoal ? qualityFocus : found ? best.score.focus : 0,
+                passDeadline,false,false,false,qualityGoal,PHOrbMaxSteps,512,comboOnlyDiversity);
+        }
+        if (comboOnlyDiversity && retain && options.recoveryPasses && options.beam >= 4 && found && !met() &&
+            !timedOut && !cancel.load(std::memory_order_relaxed) && Clock::now() < deadline) {
+            Context alternate = context;
+            alternate.comboDiversity = true;
+            beam = starts;
+            const unsigned evaluatedBefore = evaluated;
+            const uint32_t roundsBefore = selection.diagnostics.rounds;
+            ++comboDiversityPasses;
+            search(alternate,startDepth,primaryFocus,deadline,false,false,false,false,options.steps,options.beam,true);
+            comboDiversityCandidates = evaluated - evaluatedBefore;
+            comboDiversityRounds = selection.diagnostics.rounds - roundsBefore;
         }
         // Keep every earlier opportunity and result. Only an unsuccessful
         // ordinary, thorn-free square search may spend its remaining deadline
@@ -2617,6 +2757,10 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         route.fishColor = best.fished ? uint8_t(options.fishColor) : 0;
         std::copy(best.path.begin(), best.path.begin() + best.length, route.cells);
         route.combos = best.score.result.combos; route.erased = best.score.result.erased;
+        route.firstWaveCombos = best.score.result.firstWaveCombos;
+        route.comboDiversityPasses = uint8_t(comboDiversityPasses);
+        route.comboDiversityCandidates = comboDiversityCandidates;
+        route.comboDiversityRounds = comboDiversityRounds;
         route.goalCount = options.goals.count; route.matchedGoals = best.score.result.matchedGoals;
         route.goalsMet = best.score.result.goalsMet;
         route.hazardsSafe = best.score.result.hazardsSafe;

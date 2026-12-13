@@ -75,9 +75,13 @@ static inline bool PHOrbComparableSearchGoals(const PHOrbGoalSet &a, const PHOrb
     return a.count && PHOrbSameSolveGoals(a,b) &&
         std::all_of(a.items,a.items+a.count,[](const auto &g) { return g.count != 0; });
 }
+static inline unsigned PHOrbSearchFirstWaveComboProgress(const PHOrbRoute &route, const PHOrbGoalSet &goals) {
+    const unsigned required = goals.minimumFirstWaveCombos;
+    return required ? 4096u * (route.firstWaveCombos < required ? route.firstWaveCombos : required) / required : 0;
+}
 static inline unsigned PHOrbSearchGoalProgress(const PHOrbRoute &route, const PHOrbGoalSet &goals) {
     if (goals.count > PHOrbMaxGoals) return 0;
-    unsigned progress = 0;
+    unsigned progress = PHOrbSearchFirstWaveComboProgress(route,goals);
     for (unsigned g = 0; g < goals.count; ++g) {
         const unsigned required = goals.items[g].count, hits = route.goalHits[g];
         if (!required) return 0;
@@ -93,6 +97,13 @@ static inline bool PHOrbPreferSearchCandidate(PHOrbSolveStatus status, const PHO
     if (selectedStatus == PHOrbSolveStatus::Solved && selected.goalsMet && selected.hazardsSafe) return false;
     if (!PHOrbHasSearchCandidate(selectedStatus, selected)) return true;
     if (candidate.hazardsSafe != selected.hazardsSafe) return candidate.hazardsSafe;
+    if (candidateGoals && selectedGoals && PHOrbComparableSearchGoals(*candidateGoals,*selectedGoals) &&
+        candidate.goalCount == candidateGoals->count && selected.goalCount == selectedGoals->count &&
+        candidateGoals->minimumFirstWaveCombos) {
+        const unsigned a = PHOrbSearchFirstWaveComboProgress(candidate,*candidateGoals);
+        const unsigned b = PHOrbSearchFirstWaveComboProgress(selected,*selectedGoals);
+        if (a != b) return a > b;
+    }
     if (candidate.matchedGoals != selected.matchedGoals) return candidate.matchedGoals > selected.matchedGoals;
     if (candidateGoals && selectedGoals && PHOrbComparableSearchGoals(*candidateGoals,*selectedGoals) &&
         candidate.goalCount == candidateGoals->count && selected.goalCount == selectedGoals->count) {

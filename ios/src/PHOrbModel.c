@@ -545,7 +545,7 @@ uint32_t PHOrbBoardObstacles(const PHOrbSnapshot *state) {
 }
 
 bool PHOrbGoalsValid(const PHOrbGoalSet *goals) {
-    if (!goals || goals->count > PHOrbMaxGoals) return false;
+    if (!goals || goals->count > PHOrbMaxGoals || goals->minimumFirstWaveCombos > PHOrbMaxCells / 3) return false;
     for (unsigned i = 0; i < goals->count; ++i) {
         const PHOrbGoal *g = &goals->items[i];
         if (g->kind > PHOrbGoalPureColumn || !g->count || g->count > PHOrbMaxCells / 3) return false;
@@ -683,6 +683,7 @@ bool PHOrbSameAssistRecovery(const PHOrbAssistRecoveryState *a, const PHOrbAssis
         a->leaderGoals.count != b->leaderGoals.count ||
         a->leaderGoals.comboFirstWave != b->leaderGoals.comboFirstWave ||
         a->leaderGoals.bonusFirstWave != b->leaderGoals.bonusFirstWave ||
+        a->leaderGoals.minimumFirstWaveCombos != b->leaderGoals.minimumFirstWaveCombos ||
         memcmp(a->leaderGoals.items, b->leaderGoals.items, sizeof(a->leaderGoals.items)) ||
         a->heartFourProviders != b->heartFourProviders ||
         a->heartFourKnown != b->heartFourKnown || a->turnEndTickKnown != b->turnEndTickKnown ||

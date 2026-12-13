@@ -13,7 +13,7 @@ static void MagnardB5RecoveryAttackTests() {
     auto options = PHOrbOptionsForQuality(PHOrbSearchQuality::Thorough);
     options.diagonal = options.thornComboPriority = options.allowThornsWithHeartMatch = options.allowPoisonWithHeartFour = true;
     options.goals = {4, {{PHOrbGoalMatch,1,1,3}, {PHOrbGoalMatch,2,1,3},
-        {PHOrbGoalFour,32,1,0}, {PHOrbGoalL,10,1,0}}, true, true, false};
+        {PHOrbGoalFour,32,1,0}, {PHOrbGoalL,10,1,0}}, true, true, false, 0};
     options.healing = {6381,12048.1875,115533};
     options.attack.minimal = true;
     options.attack.four[1] = 1; // Fixture weight. 0.5.78 did not retain per-colour weights here.

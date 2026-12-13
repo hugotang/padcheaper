@@ -33,6 +33,7 @@ typedef struct {
     bool comboFirstWave; // Internal enemy policy; never serialized as a saved goal.
     bool bonusFirstWave; // First-removal bonus triggers; columns must have no removed side branches.
     bool firstWaveHearts; // The ordinary heart-match goal supplies a release HP lower bound.
+    uint8_t minimumFirstWaveCombos;
 } PHOrbGoalSet;
 
 static inline unsigned PHOrbGoalGroupLength(const PHOrbGoal *goal, unsigned width, unsigned height) {
@@ -551,6 +552,9 @@ typedef struct {
     uint8_t sixFourGuidePasses; // Subset of searchPasses; cached per-colour template beams, at most 48.
     uint32_t sixFourGuideCandidates; // Search hints only; winners require full original phase evaluation.
     PHOrbBeamDiagnostics beamSelection;
+    uint8_t firstWaveCombos;
+    uint8_t comboDiversityPasses;
+    uint32_t comboDiversityCandidates, comboDiversityRounds;
 } PHOrbRoute;
 
 bool PHOrbDimensionsSupported(unsigned width, unsigned height);

@@ -6,7 +6,8 @@
 
 inline bool PHOrbSameSolveGoals(const PHOrbGoalSet &a, const PHOrbGoalSet &b) {
     if (a.count > PHOrbMaxGoals || a.count != b.count || a.comboFirstWave != b.comboFirstWave ||
-        a.bonusFirstWave != b.bonusFirstWave || a.firstWaveHearts != b.firstWaveHearts) return false;
+        a.bonusFirstWave != b.bonusFirstWave || a.firstWaveHearts != b.firstWaveHearts ||
+        a.minimumFirstWaveCombos != b.minimumFirstWaveCombos) return false;
     for (unsigned i = 0; i < a.count; ++i) {
         const auto &x = a.items[i], &y = b.items[i];
         if (x.kind != y.kind || x.colors != y.colors || x.count != y.count || x.length != y.length) return false;
@@ -145,7 +146,7 @@ enum class PHOrbSolveStatus { Solved, GoalsUnmet, Unsafe, InsufficientOrbs, Canc
 // Explains the necessary inventory check used by search. None does not prove
 // a route exists. Fishing includes the unchanged board and one exchange of a
 // fixed orb for fishColor; the same exchange must pass every spinner phase.
-enum class PHOrbInventoryKind { None, Invalid, ShapeOrbs, MatchRule, GoalCapacity, FishingExchange, ShapeMatchRule };
+enum class PHOrbInventoryKind { None, Invalid, ShapeOrbs, MatchRule, GoalCapacity, FishingExchange, ShapeMatchRule, FirstWaveComboCapacity };
 struct PHOrbInventoryIssue {
     PHOrbInventoryKind kind = PHOrbInventoryKind::None;
     // phase identifies the first ordinary failure. Fishing may combine
@@ -155,7 +156,7 @@ struct PHOrbInventoryIssue {
 PHOrbInventoryIssue PHOrbInspectInventory(const PHOrbBoard &board, const PHOrbGoalSet &goals) noexcept;
 PHOrbInventoryIssue PHOrbInspectInventory(const PHOrbBoard &board, const PHOrbSolveOptions &options) noexcept;
 struct PHOrbFishingCandidate {
-    unsigned color = 0, comboUpper = 0;
+    unsigned color = 0, comboUpper = 0, firstWaveComboUpper = 0;
     PHOrbInventoryIssue inventory{};
 };
 struct PHOrbFishingPlan {

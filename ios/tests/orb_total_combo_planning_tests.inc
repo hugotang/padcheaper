@@ -16,6 +16,43 @@ static void TotalComboPlanningTests(void) {
         [plan[@"enemyComboFirstWave"] boolValue] && [plan[@"enemyComboBonusFirstWave"] boolValue] &&
         [plan[@"goals"] count] == 5 && [base[@"goals"] count] == 4,
         "total 15 is reduced by proven leader/helper/badge effects even without enemy absorption");
+
+    PHOrbSnapshot split = AssistBoard(10,5,0);
+    split.automation.enemiesKnown = true;
+    split.enemyCombo.valid = true; split.enemyCombo.enemyCount = split.enemyCombo.aliveMask = 1;
+    split.enemyCombo.hp[0] = 1000; split.enemyCombo.turns[0] = 1; split.enemyCombo.thresholds[0] = 4;
+    split.enemyCombo.bonus.valid = true;
+    NSDictionary *savedTotal = RecoveryBase(@[Goal(@"combo",0,8,0)]);
+    NSDictionary *enemyPlan = PHOrbPlanWithEnemyCombo(savedTotal,&split,YES);
+    Check([enemyPlan[@"enemyComboRequired"] isEqual:@5] &&
+        [enemyPlan[@"minimumFirstWaveCombos"] isEqual:@5] &&
+        [enemyPlan[@"goals"] isEqual:@[Goal(@"combo",0,8,0)]],
+        "enemy absorption adds an independent first-wave minimum without rewriting a saved total-Combo goal");
+    NSDictionary *bothHigh = PHOrbPlanWithTotalCombo(enemyPlan,&split,6);
+    Check([bothHigh[@"available"] boolValue] && [bothHigh[@"totalComboRequired"] isEqual:@6] &&
+        [bothHigh[@"minimumFirstWaveCombos"] isEqual:@6] &&
+        [bothHigh[@"goals"] isEqual:@[Goal(@"combo",0,8,0)]],
+        "the stronger first-wave minimum composes with, but does not replace, the saved eight-Combo goal");
+    NSDictionary *bothLow = PHOrbPlanWithTotalCombo(enemyPlan,&split,4);
+    Check([bothLow[@"totalComboRequired"] isEqual:@4] &&
+        [bothLow[@"minimumFirstWaveCombos"] isEqual:@5] &&
+        [bothLow[@"totalComboMessage"] containsString:@"首消至少 4"] &&
+        [bothLow[@"goals"] isEqual:@[Goal(@"combo",0,8,0)]],
+        "the enemy first-wave floor remains stronger while total-Combo diagnostics retain the lower independent target");
+    NSDictionary *totalOnly = PHOrbPlanWithTotalCombo(savedTotal,&split,5);
+    Check([totalOnly[@"totalComboRequired"] isEqual:@5] &&
+        [totalOnly[@"minimumFirstWaveCombos"] isEqual:@5] &&
+        [totalOnly[@"goals"] isEqual:@[Goal(@"combo",0,8,0)]],
+        "a total-Combo setting keeps its own first-wave threshold separate from the saved actual count");
+    NSDictionary *shapeOnly = RecoveryBase(@[Goal(@"square",1,1,0)]);
+    NSDictionary *shapeEnemy = PHOrbPlanWithEnemyCombo(shapeOnly,&split,YES);
+    NSDictionary *shapeEnemyTotal = PHOrbPlanWithTotalCombo(shapeEnemy,&split,6);
+    Check([shapeEnemyTotal[@"available"] boolValue] && [shapeEnemyTotal[@"enemyComboRequired"] isEqual:@5] &&
+        [shapeEnemyTotal[@"totalComboRequired"] isEqual:@6] &&
+        [shapeEnemyTotal[@"goals"] isEqual:@[Goal(@"square",1,1,0),Goal(@"combo",0,6,0)]] &&
+        [shapeEnemyTotal[@"enemyComboFirstWave"] boolValue],
+        "shape-only strategy preserves its square goal while enemy absorption and the stronger total target merge into one first-wave Combo goal");
+
     bonus->effects[2].combos = 0;
     plan = PHOrbPlanWithTotalCombo(PHOrbPlanIgnoringEnemyCombo(base),&state,15);
     Check([plan[@"totalComboRequired"] isEqual:@7] && [plan[@"enemyComboIgnored"] boolValue],
@@ -34,8 +71,10 @@ static void TotalComboPlanningTests(void) {
         "total threshold cannot lower a user's explicit actual-Combo target");
     state.enemyCombo.turns[0] = 1; state.enemyCombo.thresholds[0] = 16;
     plan = PHOrbPlanWithTotalCombo(PHOrbPlanWithEnemyCombo(base,&state,YES),&state,15);
-    Check([plan[@"goals"] containsObject:Goal(@"combo",0,7,0)] && [plan[@"totalComboRequired"] isEqual:@7],
-        "stronger enemy absorption survives the total-target merge and its displayed threshold agrees");
+    Check([plan[@"goals"] containsObject:Goal(@"combo",0,7,0)] &&
+        [plan[@"enemyComboRequired"] isEqual:@7] && [plan[@"minimumFirstWaveCombos"] isEqual:@7] &&
+        [plan[@"totalComboRequired"] isEqual:@5],
+        "stronger enemy absorption sets the first-wave floor without inflating the independent total-Combo requirement");
     bonus->columnColors = 4;
     Check([PHOrbPlanWithTotalCombo(base,&state,15)[@"totalComboRequired"] isEqual:@10],
         "loss of dark-column awakening providers removes the helper credit");

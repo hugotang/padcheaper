@@ -167,6 +167,9 @@ static void MultiFishingTests() {
     auto mismatched=phaseRoute; mismatched.plan.goals.firstWaveHearts=true;
     Check(!PHOrbEvaluateMultiFishing(phaseBoard,mismatched,phaseOptions,nullptr,evaluation),
         "route replay rejects a stored goal set with a different first-wave healing policy");
+    mismatched=phaseRoute; mismatched.plan.goals.minimumFirstWaveCombos=1;
+    Check(!PHOrbEvaluateMultiFishing(phaseBoard,mismatched,phaseOptions,nullptr,evaluation),
+        "route replay rejects a stored plan with a different independent first-wave Combo minimum");
     auto beforeExchange = phaseBoard; beforeExchange.types[6] = beforeExchange.types[7] = 0;
     PHOrbRoute nativeRoute{}; nativeRoute.count = 3; nativeRoute.cells[0] = 6; nativeRoute.cells[1] = 0; nativeRoute.cells[2] = 7;
     nativeRoute.diagonal = nativeRoute.fishing = true; nativeRoute.fishCell = 0; nativeRoute.fishColor = 5;

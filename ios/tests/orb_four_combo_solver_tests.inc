@@ -24,6 +24,9 @@ static void FourComboSolverTests() {
     const auto independent=Oracle(replay);
     Check(independent.first==route.combos && (status!=PHOrbSolveStatus::Solved || independent.first>=8),
         "only independently replayed eight Combo can be labelled a solved route");
+    Check(status==PHOrbSolveStatus::Solved || (route.comboDiversityPasses == 1 &&
+        route.comboDiversityCandidates > 0 && route.comboDiversityRounds > 0),
+        "the recorded Combo miss evaluates and selects candidates in its separate diversity search");
     Check(route.deadlineReached || independent.first>=7,
         "the completed bounded revisit improves the recorded six-Combo miss to at least seven");
     std::printf("Recorded 4P 8C: status=%s combos=%u oracle=%u steps=%u backtracks=%u elapsed=%lld ms deadline=%u path=",

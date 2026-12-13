@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "dylib_version": "0.5.95-orbs",
+  "dylib_version": "0.5.96-orbs",
   "minimum_ios": "15.0",
   "architecture": "arm64",
   "platform": "iPhoneOS",
@@ -8,6 +8,7 @@
   "mode": "diagnostic by default; experimental writes opt in",
   "summary_features": {
     "4P 妖精王缺八連補技與回血選員": "four_player_auto_match",
+    "首消 Combo 與總 Combo 分離及多樣回搜": "first_wave_combo_recovery",
     "共用 Combo 容量與首消回血": "orb_inventory_and_first_wave",
     "實際有效達人多色與原生限時": "master_rainbow",
     "一般單人盤內既有珠堆疊": "existing_orb_cascade_shapes",
@@ -109,6 +110,7 @@
     "smart_solo_once": "Explicit smart one-shot supports ordinary solo, locally owned 3-player and native ThreeSolo continuation, and 4-player using one leader and five attacking members. Solo and 3-player derive supported leader attack/shield and useful healing goals; 4-player excludes solo HP and healing fallback. Survival-proven unshielded offense remains ordinary solo only. Fresh owner, team, clocks, input and held-token evidence is required through release. No skills, extra cleanse goals, multiplayer Auto or next-turn automation. Device verification pending. Smart manual once retains mandatory shapes, group counts and the configured total Combo through leader attack/shield fallback; unmet required goals still stop. In4P, optional shortage fallback preserves achievable attack conditions before first-wave Combo, without dropping manual hard goals or total-Combo minima; it never activates skills.",
     "member_attack_planning": "Supported first-removal estimates use current per-member ATK, main/sub/third attributes, effective awakenings and global leader Combo/color ramps 98/165/166/169/170. Native mode-11 factors are separate. Mandatory goals, hazards and useful healing retain priority, and spinner scoring uses the conservative minimum across phases. No final damage, kill, survival or 4-player event-score guarantee.",
     "combo_frontier_recovery": "Pure Combo goals retain discarded beam frontiers for the existing bounded backtracking budget. Goal count, step limit and deadline remain unchanged. Recorded 4-player eight-Combo board acceptance is reported separately from the solver suite result.",
+    "first_wave_combo_recovery": "Keep saved total-Combo goals independent from explicit minimum first-wave Combo requirements. Inventory estimates total and first-wave capacity separately, including unavoidable fixed-color group costs; equal-sized clauses may share groups. Ordinary single-Combo searches may use bounded start/end diversity recovery only after the primary search misses its goal, within the existing deadline, step and beam limits, reserving a small tail for recovery. Candidate replay, route evaluation and failure diagnostics retain the first-wave threshold. Search guidance is not a feasibility proof or route guarantee; device quality and timing remain unverified.",
     "compact_formation_ui": "Four-button 252pt floating capsule: idle bubble toggles, idle gear opens settings, busy gear slot folds without stopping, and busy bubble always stops. Formation uses a sticky header, four-value summary and slot drawer, bundled game-style main/sub/third attribute frames, catalog rarity, readable card IDs and accessible descriptions, and effective transformed/weapon attributes in the calculator. Correct Lv99 ordinary-super preset validation. Native touch and phone acceptance pending.",
     "formation_loading": "Native visible loading/close/retry UI with background UTF-8 decoding, document-bound presentation acknowledgement, stale callback rejection and deferred optional calculator/skill indexes. Remote image loading does not gate presentation. Existing save/bridge/key-window contracts remain. iPhone XS iOS16.6 latency and repeated-open behavior need device measurement.",
     "solver_candidate_replay": "Bounded ordinary beam search retains diverse progress toward unsatisfied goals and sorts candidate indices with reusable scratch storage. Diagnostics record selection and copying costs plus candidates for an offline replay page. Goal, spinner, hazard, budget and native release checks remain; quality and timing require recorded-board comparison, without a maximum-damage guarantee.",

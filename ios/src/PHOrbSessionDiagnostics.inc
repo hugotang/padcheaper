@@ -44,9 +44,12 @@
     trace[@"thorns"] = ThornBudgetTrace(_solveOptions);
     PHOrbGoalSet goals{};
     const BOOL goalsKnown = PHOrbReadGoals(_goalPlan[@"goals"], &goals);
+    if (goalsKnown) ApplyPlannedGoalScope(_goalPlan,goals);
     trace[@"status"] = status; trace[@"solverStarted"] = @([status isEqual:@"searching"]);
     trace[@"reason"] = reason ?: @""; trace[@"planAvailable"] = _goalPlan[@"available"] ?: @NO;
     trace[@"goalsKnown"] = @(goalsKnown); trace[@"goals"] = PHOrbGoalsJSON(&goals);
+    trace[@"minimumFirstWaveCombos"] = @(goals.minimumFirstWaveCombos);
+    trace[@"comboFirstWaveRequired"] = @(goals.comboFirstWave);
     trace[@"goalCount"] = @(goals.count);
     if (_preview.multiplayer.kind==PHOrbMultiplayerFour) {
         trace[@"fourSkillRecovery"]=_fourPuzzle ? (_fourRecoveryTrace ?: @{}) : @{@"status":@"manual-no-skills"};
@@ -238,6 +241,8 @@
             @"evaluationCalls":@(_route.evaluationCalls), @"evaluationCacheHits":@(_route.evaluationCacheHits),
             @"evaluationBreakdownKnown":_searchTrace[@"evaluationBreakdownKnown"] ?: @NO,
             @"searchPasses":@(_route.searchPasses), @"backtracks":@(_route.backtracks), @"exploredDepth":@(_route.exploredDepth),
+            @"firstWaveCombos":@(_route.firstWaveCombos), @"comboDiversityPasses":@(_route.comboDiversityPasses),
+            @"comboDiversityCandidates":@(_route.comboDiversityCandidates), @"comboDiversityRounds":@(_route.comboDiversityRounds),
             @"squareRecoveryPasses":@(_route.squareRecoveryPasses),
             @"cascadeRecoveryPasses":@(_route.cascadeRecoveryPasses),
             @"heartThreeGuidePasses":@(_route.heartThreeGuidePasses),
@@ -547,6 +552,8 @@
         @"evaluationCalls":@(_route.evaluationCalls), @"evaluationCacheHits":@(_route.evaluationCacheHits),
         @"evaluationBreakdownKnown":@(_route.count && [_searchTrace[@"evaluationBreakdownKnown"] boolValue]),
         @"searchPasses":@(_route.searchPasses), @"backtracks":@(_route.backtracks), @"exploredDepth":@(_route.exploredDepth),
+        @"firstWaveCombos":@(_route.firstWaveCombos), @"comboDiversityPasses":@(_route.comboDiversityPasses),
+        @"comboDiversityCandidates":@(_route.comboDiversityCandidates), @"comboDiversityRounds":@(_route.comboDiversityRounds),
         @"squareRecoveryPasses":@(_route.squareRecoveryPasses),
         @"cascadeRecoveryPasses":@(_route.cascadeRecoveryPasses),
         @"heartThreeGuidePasses":@(_route.heartThreeGuidePasses),

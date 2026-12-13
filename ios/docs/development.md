@@ -1,5 +1,14 @@
 # 分批開發與待驗證清單
 
+## 2026-12-13　solver 缺口補強（本機部分驗證完成，Apple 驗收待做）
+
+- 將保存的盤內總 Combo 目標與獨立首消 Combo 下限分開核對；規劃合成時保留既有形狀及總 Combo 條件，路徑重播、候選排序、失敗診斷與 Session trace 均帶入首消門檻。
+- 普通單一 Combo 搜尋在原搜尋尚未達標且時間仍充足時，可於同一步數及 beam 範圍內進行多樣化回搜，並在原期限前預留約 5% 時間。雙方格指引只調整搜尋提示，不作可行性證明。
+- 庫存檢查分開使用「盤內總 Combo」與「首消 Combo」上限；首消只計目前可消珠色，不能借用未消珠回復後的連鎖，必要首消形狀會預留組數、允許的後續形狀則不佔首消上限。新增已記錄首消／總 Combo 不同門檻、Exact 九／六珠組、回復珠色及形狀＋吸收＋總 Combo 的邊界案例。
+- 單一普通 Combo 未達標時，多樣化回搜沿用原期限與步數／beam，主搜尋有條件預留期限尾段；診斷分別記錄回搜候選數及 beam 輪數。雙方格指引仍只作提示。
+- Windows 可攜 solver／模型回歸通過；包含普通／spinner、庫存上限、Combo 目標及已記錄盤的 replay。將首消／總 Combo 分別核對的 generation93 斷言放回正確盤面後通過。Playwright 編隊編輯器與 solver replay UI 測試亦通過；本批沒有版面或編輯器來源變更。
+- 待驗證：macOS Objective-C／Objective-C++ native 與 Session 套件、ASan／UBSan、iPhoneOS arm64 dylib／簽章／Mach-O，以及 iOS Simulator UI。Windows `windows-tests.sh` 的 sanitizer smoke 是一般 `-O2`，不代表 sanitizer；未對目前未提交來源觸發 GitHub CI、打包或真機驗收。
+
 ## 2026-12-10　0.5.95 編譯測試完成並交付
 
 - Windows 可攜 solver、九組資料／模型與 4P policy 通過。macOS 完整 native／Session／solver、ASan／UBSan、iPhoneOS arm64 嚴格簽章、瀏覽器與四輪模擬器 UI 通過。來源 `cd45f8373cf1f300456c3d846d6e40dfee57c1a1`，第 1 次執行通過。[CI #285](https://github.com/hugotang/padcheaper/actions/runs/48357483758) · [版本說明](release-0.5.95.md)

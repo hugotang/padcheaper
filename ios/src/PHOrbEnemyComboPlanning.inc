@@ -31,10 +31,30 @@ static NSDictionary *ComboBonusEvidence(const PHOrbComboBonusState *bonus, const
         @"colorComboColors":bonus->valid ? @(bonus->colorComboColors) : (id)NSNull.null,
         @"pairedAwakenings":bonus->valid ? @(bonus->pairedAwakenings) : (id)NSNull.null};
 }
+
+static BOOL AddFirstWaveComboRequirement(NSMutableDictionary *plan, PHOrbGoalSet *goals, unsigned minimum) {
+    unsigned index = 0;
+    while (index < goals->count && goals->items[index].kind != PHOrbGoalCombo) ++index;
+    if (index == PHOrbMaxGoals) return NO;
+    const unsigned separate = [plan[@"minimumFirstWaveCombos"] unsignedIntValue];
+    if (index == goals->count) {
+        goals->items[goals->count++] = (PHOrbGoal){PHOrbGoalCombo,0,(uint8_t)minimum,0};
+    } else if ([plan[@"enemyComboFirstWave"] boolValue] && !separate) {
+        goals->items[index].count = (uint8_t)MAX(minimum,goals->items[index].count);
+    } else {
+        plan[@"minimumFirstWaveCombos"] = @(MAX(minimum,separate));
+    }
+    plan[@"enemyComboFirstWave"] = @YES;
+    plan[@"goals"] = PHOrbGoalsJSON(goals);
+    plan[@"message"] = PHOrbGoalsDescription(plan[@"goals"]);
+    return YES;
+}
+
 NSDictionary *PHOrbPlanWithEnemyCombo(NSDictionary *plan, const PHOrbSnapshot *state, BOOL automatic) {
     NSMutableDictionary *result = [plan mutableCopy];
     result[@"enemyComboIgnored"] = @NO;
     result[@"enemyComboActive"] = @NO; result[@"enemyComboRequired"] = @0; result[@"enemyComboFirstWave"] = @NO;
+    [result removeObjectForKey:@"minimumFirstWaveCombos"];
     result[@"enemyCounterMessage"] = @""; result[@"enemyCounterBlocker"] = @"";
     result[@"enemyComboBonus"] = @0; result[@"enemyComboBonusSources"] = @[@0,@0,@0,@0];
     result[@"enemyComboBeforeBonus"] = @0; result[@"enemyComboBonusFirstWave"] = @NO; result[@"enemyComboBonusKnown"] = @NO;
@@ -74,24 +94,16 @@ NSDictionary *PHOrbPlanWithEnemyCombo(NSDictionary *plan, const PHOrbSnapshot *s
         result[@"enemyComboBonusSources"] = @[@(sources[0]),@(sources[1]),@(sources[2]),@(active)];
         result[@"enemyComboBonusFirstWave"] = @(leaderBadge > 0);
         result[@"enemyComboBonusKnown"] = @(state->enemyCombo.bonus.valid);
-        result[@"enemyComboActive"] = @YES; result[@"enemyComboRequired"] = @(minimum); result[@"enemyComboFirstWave"] = @YES;
+        result[@"enemyComboActive"] = @YES; result[@"enemyComboRequired"] = @(minimum);
         if (minimum > 14) {
             blocker = @"combo-limit";
             message = [NSString stringWithFormat:@"敵人 Combo 吸收對策已扣除可確認的 %u 加 Combo，仍要求首消至少 %u Combo，超出目前支援的 14 Combo；請先使用對應技能或手動處理", bonus, minimum];
+        } else if (!AddFirstWaveComboRequirement(result,&goals,minimum)) {
+            blocker = @"goal-limit"; message = @"敵人 Combo 對策與原目標超過 6 項，未撤下原條件；請調整策略或先解吸收";
         } else {
-            unsigned index = goals.count;
-            for (unsigned i = 0; i < goals.count; ++i) if (goals.items[i].kind == PHOrbGoalCombo) { index = i; break; }
-            if (index == PHOrbMaxGoals) {
-                blocker = @"goal-limit"; message = @"敵人 Combo 對策與原目標超過 6 項，未撤下原條件；請調整策略或先解吸收";
-            } else {
-                if (index == goals.count) goals.items[goals.count++] = (PHOrbGoal){PHOrbGoalCombo, 0, (uint8_t)minimum, 0};
-                else goals.items[index].count = (uint8_t)MAX(minimum, goals.items[index].count);
-                result[@"goals"] = PHOrbGoalsJSON(&goals);
-                result[@"message"] = PHOrbGoalsDescription(result[@"goals"]);
-                result[@"enemyCounterMessage"] = [NSString stringWithFormat:
-                    @"敵人 Combo 吸收對策：首消至少 %u Combo；已預留減 Combo，計入隊長 +%u／助人 +%u／徽章 +%u／技能 +%u。加算條件須首消達成；未計天降或未確認效果。",
-                    minimum,sources[0],sources[1],sources[2],active];
-            }
+            result[@"enemyCounterMessage"] = [NSString stringWithFormat:
+                @"敵人 Combo 吸收要求首消至少 %u Combo。已預留減 Combo，計入隊長 +%u／助人 +%u／徽章 +%u／技能 +%u。加算條件須首消達成。",
+                minimum,sources[0],sources[1],sources[2],active];
         }
     }
     if (blocker) {
@@ -134,23 +146,19 @@ NSDictionary *PHOrbPlanWithTotalCombo(NSDictionary *plan, const PHOrbSnapshot *s
         result[@"totalComboRequired"] = @(needed); result[@"totalComboDebit"] = @(debit);
         result[@"totalComboBonusSources"] = @[@(sources[0]),@(sources[1]),@(sources[2]),@(active)];
         result[@"totalComboBonusEvidence"] = ComboBonusEvidence(&combo->bonus,&goals,state->board.width,state->board.height,credits);
-        unsigned index = goals.count;
-        for (unsigned i = 0; i < goals.count; ++i) if (goals.items[i].kind == PHOrbGoalCombo) { index = i; break; }
         if (needed > 14) {
             blocker = @"total-combo-limit";
             message = [NSString stringWithFormat:@"總 %@ Combo 扣除已確認加算及預留減算後，仍需首消 %u Combo，超過目前支援上限",@(minimum),needed];
-        } else if (index == PHOrbMaxGoals) {
+        } else if (!AddFirstWaveComboRequirement(result,&goals,needed)) {
             blocker = @"total-combo-goal-limit"; message = @"總 Combo 與原目標超過 6 項，請調整目標";
         } else {
-            if (index == goals.count) goals.items[goals.count++] = (PHOrbGoal){PHOrbGoalCombo,0,(uint8_t)needed,0};
-            else goals.items[index].count = (uint8_t)MAX(needed,goals.items[index].count);
-            result[@"totalComboRequired"] = @(goals.items[index].count);
+            result[@"enemyComboBonusFirstWave"] = @([plan[@"enemyComboBonusFirstWave"] boolValue] || proven > 0);
+            result[@"totalComboRequired"] = @(needed);
             result[@"goals"] = PHOrbGoalsJSON(&goals);
             result[@"enemyComboFirstWave"] = @YES;
-            result[@"enemyComboBonusFirstWave"] = @([plan[@"enemyComboBonusFirstWave"] boolValue] || proven > 0);
             result[@"message"] = PHOrbGoalsDescription(result[@"goals"]);
             message = [NSString stringWithFormat:@"總 %@ Combo：首消至少 %u；隊長 +%u／助人 +%u／徽章 +%u／技能 +%u，預留減算 %u。加算條件須首消達成。",
-                @(minimum),goals.items[index].count,sources[0],sources[1],sources[2],active,debit];
+                @(minimum),needed,sources[0],sources[1],sources[2],active,debit];
         }
     }
     result[@"totalComboMessage"] = message ?: @"";

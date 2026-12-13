@@ -28,10 +28,10 @@ void SelectBeam(std::vector<Node> &next, std::vector<Node> &beam, unsigned limit
         return BetterForSearch(next[a],next[b],focus,thornComboPriority,context.allowPoisonWithHeartFour,context);
     };
     const bool comboSearch=context.activity.firstWaveOnly && context.activity.comboPriority;
-    bool comboFrontier=comboSearch;
+    bool comboFrontier=comboSearch || context.goals.minimumFirstWaveCombos;
     if (!context.shapeGoals && !context.colorRecovery)
         for (unsigned g=0;g<context.goals.count;++g) comboFrontier|=context.goals.items[g].kind==PHOrbGoalCombo;
-    const bool buckets=(context.shapeGoals || comboSearch || context.colorGuidance) && keep>=4 && keep<next.size();
+    const bool buckets=(context.shapeGoals || comboSearch || context.colorGuidance || context.comboDiversity) && keep>=4 && keep<next.size();
     const size_t elite=buckets ? keep-keep/4 : keep;
     if (buckets) std::sort(indices.begin(),indices.end(),order);
     else std::partial_sort(indices.begin(),indices.begin()+keep,indices.end(),order);
@@ -47,9 +47,12 @@ void SelectBeam(std::vector<Node> &next, std::vector<Node> &beam, unsigned limit
         scratch.head.fill(none); scratch.tail.fill(none);
         scratch.link.assign(next.size(),none); scratch.active.clear();
         for (size_t rank=elite;rank<next.size();++rank) {
-            const auto &score=next[indices[rank]].score;
-            const unsigned bucket=context.colorGuidance ?
-                score.missingColors | (unsigned(score.weakestColor)<<PHOrbBasicTypes) :
+            const auto &node=next[indices[rank]];
+            const auto &score=node.score;
+            const unsigned startRegion=(node.path[0] % context.width) * 2 / context.width +
+                2 * ((node.path[0] / context.width) * 2 / context.height);
+            const unsigned bucket=context.comboDiversity ? startRegion * PHOrbMaxCells + node.path[node.length-1] :
+                context.colorGuidance ? score.missingColors | (unsigned(score.weakestColor)<<PHOrbBasicTypes) :
                 score.missing | (unsigned(score.focus)<<PHOrbMaxGoals);
             if (scratch.head[bucket]==none) { scratch.head[bucket]=rank; scratch.active.push_back(bucket); }
             else scratch.link[scratch.tail[bucket]]=rank;
@@ -101,9 +104,6 @@ void SelectBeam(std::vector<Node> &next, std::vector<Node> &beam, unsigned limit
             if (!scratch.selected[rank]) take(rank);
     }
     const size_t beforeDiscarded=discarded ? discarded->size() : 0;
-    // The caller requests a frontier only for an eligible bounded revisit.
-    // Pure Combo goals use the compact beam without diversity buckets, but
-    // still need their discarded candidates for that revisit.
     if (discarded) {
         if (!buckets) std::sort(indices.begin()+keep,indices.end(),order);
         const size_t cap=std::min(size_t(128),keep);

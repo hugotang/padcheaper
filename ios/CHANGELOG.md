@@ -1,5 +1,10 @@
 # PADCheaper iOS 版本紀錄
 
+## 0.5.96-orbs（編譯測試中）
+
+- 求路計畫分開保留盤內總 Combo 與首消 Combo 下限；普通單一 Combo 目標未達成時，僅在原期限／步數／beam 內增加受限的多樣性回搜。庫存上限分開計算兩種 Combo，路徑回放與停止診斷補齊首消資料。[版本說明](docs/release-0.5.96.md)
+- UI 未改版；編隊編輯器及 solver replay 頁面回歸由 Playwright 覆蓋。Apple native／Session、ASan／UBSan、iPhoneOS 編譯／簽章及 Simulator 驗證待本批 CI。
+
 ## 0.5.95-orbs（2026-12-10 交付）
 
 - 修正妖精王缺八連的補技判定、回血成員選擇、首消四心求路與復活時計診斷。普通與轉轉求路共用保留必要形狀後的 Combo 上限，單人耐久要求首消回血。[版本說明](docs/release-0.5.95.md)

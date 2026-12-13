@@ -52,7 +52,7 @@ static inline bool PHOrbPreferExtraCombo(const PHOrbBoard &board, const PHOrbRou
 
 static inline void PHOrbApplyAttackQualityEvaluation(PHOrbRoute &route, const PHOrbEvaluation &value,
     const PHOrbGoalSet &goals) {
-    route.combos=value.combos; route.erased=value.erased;
+    route.combos=value.combos; route.erased=value.erased; route.firstWaveCombos=value.firstWaveCombos;
     std::copy(std::begin(value.goalHits),std::end(value.goalHits),route.goalHits);
     route.goalCount=goals.count; route.matchedGoals=value.matchedGoals;
     route.goalsMet=value.goalsMet; route.hazardsSafe=value.hazardsSafe;

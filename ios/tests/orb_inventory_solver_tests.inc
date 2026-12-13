@@ -86,6 +86,68 @@ static void InventoryDiagnosticTests() {
     Check(PHOrbInspectInventory(board,linked).kind == PHOrbInventoryKind::None &&
         PHOrbEvaluate(board,linked,witness) && witness.goalsMet && witness.firstWaveCombos == 8,
         "one released square supplies all three nested clauses and leaves seven distinct triples");
+
+    // Exact groups of different lengths cannot be the same first-wave group.
+    // Fire occupies a 3x3 at the upper left and a separate 3x2 at lower right;
+    // the other five colors each form one triple.
+    const uint8_t exactNineAndSix[] = {
+        0,0,0,1,1,1, 0,0,0,2,2,2, 0,0,0,3,3,3,
+        4,4,4,0,0,0, 5,5,5,0,0,0
+    };
+    board = ShapeBoard(6,5,{});
+    std::copy(std::begin(exactNineAndSix),std::end(exactNineAndSix),board.types);
+    auto exactGroups = Goals(PHOrbGoalExact,1,1,9);
+    exactGroups.items[exactGroups.count++] = {PHOrbGoalExact,1,1,6};
+    exactGroups.items[exactGroups.count++] = {PHOrbGoalCombo,0,7,0};
+    Check(PHOrbInspectInventory(board,exactGroups).kind == PHOrbInventoryKind::None &&
+        PHOrbEvaluate(board,exactGroups,witness) && witness.goalsMet && witness.combos == 7,
+        "separate exact nine and exact six fire groups preserve a real seven-Combo boundary");
+    exactGroups.items[2].count = 8;
+    issue = PHOrbInspectInventory(board,exactGroups);
+    options.goals = exactGroups;
+    Check(issue.kind == PHOrbInventoryKind::GoalCapacity && issue.goal == 2 && issue.required == 8 &&
+        issue.available == 7 && PHOrbSolve(board,options,cancel,route) == PHOrbSolveStatus::InsufficientOrbs &&
+        !route.count && !route.evaluated,
+        "two distinct exact fire groups reject an impossible eighth Combo before beam search");
+    exactGroups.items[2].count = 7;
+    exactGroups.minimumFirstWaveCombos = 8;
+    options.goals = exactGroups;
+    issue = PHOrbInspectInventory(board,exactGroups);
+    Check(issue.kind == PHOrbInventoryKind::FirstWaveComboCapacity && issue.required == 8 && issue.available == 7 &&
+        PHOrbSolve(board,options,cancel,route) == PHOrbSolveStatus::InsufficientOrbs && !route.count && !route.evaluated,
+        "the first-wave ceiling reserves distinct exact shapes and rejects an impossible Combo floor before beam search");
+    options.allowCascadeShapes = true;
+    issue = PHOrbInspectInventory(board,options);
+    Check(issue.kind == PHOrbInventoryKind::FirstWaveComboCapacity && issue.available == 7,
+        "cascade-enabled exact shapes do not reserve first-wave groups but the total-Combo ceiling still applies");
+    options.allowCascadeShapes = false;
+
+    auto recovered = ShapeBoard(6,5,{});
+    for (unsigned cell = 0; cell < 30; ++cell) recovered.types[cell] = cell < 27 ? 0 : 1;
+    recovered.unmatchableColors = 2;
+    PHOrbSolveOptions recoveryOptions;
+    recoveryOptions.fixedBoard.unmatchableRecoveryColors = 1;
+    recoveryOptions.fixedBoard.generalUnmatchableRecovery = true;
+    recoveryOptions.goals = Goals(PHOrbGoalCombo,0,10);
+    Check(PHOrbInspectInventory(recovered,recoveryOptions).kind == PHOrbInventoryKind::None,
+        "post-clear Combo capacity may include an eligible unmatchable color");
+    recoveryOptions.goals.comboFirstWave = true;
+    issue = PHOrbInspectInventory(recovered,recoveryOptions);
+    Check(issue.kind == PHOrbInventoryKind::GoalCapacity && issue.goal == 0 && issue.required == 10 && issue.available == 9,
+        "a first-wave-scoped Combo clause also excludes colors available only after recovery");
+    recoveryOptions.goals.items[0].count = 9;
+    Check(PHOrbInspectInventory(recovered,recoveryOptions).kind == PHOrbInventoryKind::None,
+        "a first-wave-scoped Combo clause within current capacity remains eligible");
+    recoveryOptions.goals.items[0].count = 10;
+    recoveryOptions.goals.comboFirstWave = false;
+    recoveryOptions.goals.minimumFirstWaveCombos = 10;
+    issue = PHOrbInspectInventory(recovered,recoveryOptions);
+    Check(issue.kind == PHOrbInventoryKind::FirstWaveComboCapacity && issue.required == 10 && issue.available == 9,
+        "the independent first-wave ceiling excludes a color available only after unmatchable recovery");
+    recoveryOptions.goals.minimumFirstWaveCombos = 9;
+    Check(PHOrbInspectInventory(recovered,recoveryOptions).kind == PHOrbInventoryKind::None,
+        "a first-wave minimum within the current matchable-orb ceiling remains eligible");
+
     const uint8_t twoLinks[] = {0,0,0,1,1,1, 0,0,0,1,1,1, 0,0,0,1,1,1, 2,2,2,3,3,3, 4,4,4,2,2,2};
     std::copy(std::begin(twoLinks),std::end(twoLinks),board.types);
     linked = Goals(PHOrbGoalMatch,3,2,8);

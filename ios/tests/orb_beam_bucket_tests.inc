@@ -204,4 +204,34 @@ static void BeamBucketTests() {
             for (unsigned depth : {1u,4u})
                 CheckBeamSelection(candidates,context,limit,depth,(limit + depth) % 2 != 0);
     }
+    auto board = BeamBucketBoard(false);
+    const auto goals = Goal(PHOrbGoalCombo,0,8);
+    auto context = MakeContext(board,goals); context.comboDiversity = true;
+    const auto score = Evaluate(BoardCells(board),context);
+    const auto candidates = BeamBucketCandidates(board,score);
+    const size_t limit = 16, elite = limit - limit / 4;
+    auto ranked = candidates;
+    std::sort(ranked.begin(),ranked.end(),[&](const Node &left, const Node &right) {
+        return BetterForSearch(left,right,PHOrbMaxGoals,false,context.allowPoisonWithHeartFour,context);
+    });
+    std::array<bool,4 * PHOrbMaxCells> eliteBuckets{};
+    for (size_t index = 0; index < elite; ++index) {
+        const auto &node = ranked[index];
+        const unsigned startRegion = (node.path[0] % context.width) * 2 / context.width +
+            2 * ((node.path[0] / context.width) * 2 / context.height);
+        eliteBuckets[startRegion * PHOrbMaxCells + node.path[node.length-1]] = true;
+    }
+    std::vector<Node> beam; BeamSelectionScratch scratch(candidates.size());
+    auto input = candidates;
+    SelectBeam(input,beam,unsigned(limit),1,context,PHOrbMaxGoals,false,scratch);
+    bool retainedNewLane = false;
+    for (size_t index = elite; index < ranked.size() && !retainedNewLane; ++index) {
+        const auto &node = ranked[index];
+        const unsigned startRegion = (node.path[0] % context.width) * 2 / context.width +
+            2 * ((node.path[0] / context.width) * 2 / context.height);
+        const unsigned bucket = startRegion * PHOrbMaxCells + node.path[node.length-1];
+        retainedNewLane = !eliteBuckets[bucket] && BeamNodeIndex(beam,node) < beam.size();
+    }
+    Check(scratch.diagnostics.samples[0].elite < scratch.diagnostics.samples[0].kept && retainedNewLane,
+        "the alternate Combo beam keeps a real lower-ranked start/endpoint lane");
 }

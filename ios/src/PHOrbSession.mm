@@ -327,15 +327,25 @@ NSDictionary *FishingEvaluationTrace(const PHOrbEvaluation &value, const PHOrbGo
     return trace;
 }
 
+void ApplyPlannedGoalScope(NSDictionary *plan, PHOrbGoalSet &goals) {
+    goals.minimumFirstWaveCombos = [plan[@"minimumFirstWaveCombos"] unsignedIntValue];
+    goals.comboFirstWave = !goals.minimumFirstWaveCombos && [plan[@"enemyComboFirstWave"] boolValue];
+    goals.bonusFirstWave = [plan[@"enemyComboBonusFirstWave"] boolValue];
+    goals.firstWaveHearts = [plan[@"teamTurnNeedsFirstHearts"] boolValue];
+}
+
 NSMutableDictionary *SearchAttemptTrace(const PHOrbSolveOptions &options, PHOrbSolveStatus status,
                                        const PHOrbRoute &route, uint64_t wallElapsedMS) {
     const bool statisticsAvailable = PHOrbHasSearchCandidate(status, route);
     NSMutableDictionary *trace = [@{@"goals":PHOrbGoalsJSON(&options.goals), @"status":SolveStatusName(status),
+        @"minimumFirstWaveCombos":@(options.goals.minimumFirstWaveCombos), @"comboFirstWaveRequired":@(options.goals.comboFirstWave),
         @"budgetMS":@(options.milliseconds), @"elapsedMS":@(route.elapsedMS), @"wallElapsedMS":@(wallElapsedMS),
         @"statisticsAvailable":@(statisticsAvailable), @"deadlineKnown":@(statisticsAvailable),
         @"evaluationBreakdownKnown":@(statisticsAvailable),
         @"stopAtFirstSolution":@(options.stopAtFirstSolution),
         @"deadline":@(route.deadlineReached), @"evaluated":@(route.evaluated),
+        @"firstWaveCombos":@(route.firstWaveCombos), @"comboDiversityPasses":@(route.comboDiversityPasses),
+        @"comboDiversityCandidates":@(route.comboDiversityCandidates), @"comboDiversityRounds":@(route.comboDiversityRounds),
         @"evaluationCalls":@(route.evaluationCalls), @"evaluationCacheHits":@(route.evaluationCacheHits),
         @"fishingRequested":@(options.fishCell >= 0), @"fishing":@(route.fishing),
         @"diagonal":@(options.diagonal), @"allowCascadeShapes":@(options.allowCascadeShapes),
@@ -378,6 +388,7 @@ NSDictionary *FishingPlanTrace(const PHOrbFishingPlan &plan, int cell) {
         else if (i >= plan.selectedCount) reason = @"color-limit";
         [colors addObject:@{@"color":@(candidate.color), @"selected":@(i < plan.selectedCount),
             @"reason":reason, @"comboUpper":@(candidate.comboUpper),
+            @"firstWaveComboUpper":@(candidate.firstWaveComboUpper),
             @"inventoryKind":@(unsigned(issue.kind)), @"goal":@(issue.goal), @"colorShortage":@(issue.color),
             @"required":@(issue.required), @"available":@(issue.available), @"variants":@(issue.variants)}];
     }
@@ -402,7 +413,7 @@ PHOrbRoute ExecutableMultiFishing(const PHOrbMultiFishingResult &result) {
         const auto &change = path.exchanges[i];
         route.fishingExchanges[i] = {change.entry,change.exit,change.take,change.leave};
     }
-    route.combos = value.combos; route.erased = value.erased;
+    route.combos = value.combos; route.erased = value.erased; route.firstWaveCombos = value.firstWaveCombos;
     std::copy(std::begin(value.goalHits),std::end(value.goalHits),route.goalHits);
     route.goalCount = path.plan.goals.count; route.matchedGoals = value.matchedGoals;
     route.goalsMet = value.goalsMet; route.hazardsSafe = value.hazardsSafe;
@@ -950,9 +961,7 @@ struct EightPreparationState {
     if (!_route.thornContacts) return YES;
     PHOrbSolveOptions options = _solveOptions; options.thorns = state->thorns;
     if (!PHOrbReadGoals(_goalPlan[@"goals"], &options.goals)) return NO;
-    options.goals.comboFirstWave = [_goalPlan[@"enemyComboFirstWave"] boolValue];
-    options.goals.bonusFirstWave = [_goalPlan[@"enemyComboBonusFirstWave"] boolValue];
-    options.goals.firstWaveHearts = [_goalPlan[@"teamTurnNeedsFirstHearts"] boolValue];
+    ApplyPlannedGoalScope(_goalPlan, options.goals);
     PHOrbEvaluation evaluation{}; uint32_t damage = 0; uint8_t contacts = 0;
     return PHOrbEvaluateRoute(state->board, _route, options, evaluation, damage, contacts) &&
         evaluation.goalsMet && evaluation.hazardsSafe && contacts == _route.thornContacts;
@@ -1245,7 +1254,7 @@ struct EightPreparationState {
         _goalPlan = PHOrbPlanWithAssistRecovery(_goalPlan, YES, &_preview, YES);
         if ([_goalPlan[@"assistRecoveryLeaderReduced"] boolValue] || [_goalPlan[@"assistRecoveryLeaderRequired"] boolValue]) {
             NSMutableDictionary *plan = [_goalPlan mutableCopy];
-            plan[@"enemyComboBonusFirstWave"] = @YES; plan[@"enemyComboFirstWave"] = @YES;
+            plan[@"enemyComboBonusFirstWave"] = @YES;
             _goalPlan = [plan copy];
         }
         NSDictionary *previous = [_assistTrace[@"status"] isEqual:@"observed-clear"] ?
@@ -1327,9 +1336,7 @@ struct EightPreparationState {
         return;
     }
     const double available = TimeAvailable(_live);
-    options.goals.comboFirstWave = [_goalPlan[@"enemyComboFirstWave"] boolValue];
-    options.goals.bonusFirstWave = [_goalPlan[@"enemyComboBonusFirstWave"] boolValue];
-    options.goals.firstWaveHearts = [_goalPlan[@"teamTurnNeedsFirstHearts"] boolValue];
+    ApplyPlannedGoalScope(_goalPlan, options.goals);
     if (options.attack.roster.known) {
         PHOrbSnapshot bonus=_preview;
         const BOOL known=bonus.enemyCombo.valid ||
@@ -1371,7 +1378,7 @@ struct EightPreparationState {
         thorns |= (_preview.board.flags[i]&PHOrbFlagThorn)!=0;
     options.stopAtFirstSolution = _stageLightQuick && _auto.active() && !_auto.eight() &&
         _preview.enemyCombo.valid && ![_goalPlan[@"enemyComboIgnored"] boolValue] &&
-        lightOnly && lightGoals==1 && !_preview.board.spinnerMask && !thorns;
+        lightOnly && lightGoals==1 && options.goals.minimumFirstWaveCombos<=1 && !_preview.board.spinnerMask && !thorns;
     if (options.fixedBoard.unmatchableRecoveryColors && options.goals.bonusFirstWave) {
         _solveOptions=options;
         if ([self tryNextTeamTurnPlan:@"unmatchable-recovery-bonus-unsupported" goals:_goalPlan[@"goals"]]) return;
@@ -1440,7 +1447,8 @@ struct EightPreparationState {
     const bool solo = PHBattleIsSinglePlayer(_preview.identity.entryMode, _preview.identity.multiplayer) &&
         !_auto.eight() && !_preview.multiplayerDisabled;
     const bool panelOnce = _oneShot && !_fourPuzzle && !fixedBoard && [_goalMode isEqual:@"manual"];
-    NSArray<NSDictionary *> *const assistCandidates = _goalPlan[@"assistRecoveryCandidates"] ?: @[];
+    NSDictionary *const goalPlan = _goalPlan;
+    NSArray<NSDictionary *> *const assistCandidates = goalPlan[@"assistRecoveryCandidates"] ?: @[];
     const bool multiNeedsRecovery = solo && (_auto.active() || _fixedOnceActive) && assistForBoard && _preview.assistRecovery.turns;
     // This exact first-wave geometry cannot fit within the existing exchange
     // cap. Detect it before ordinary/single/multi searches; no timing estimate
@@ -1481,9 +1489,7 @@ struct EightPreparationState {
     bool multiGoalsValid = true;
     if (multiNeedsRecovery) {
         multiGoalsValid = PHOrbReadGoals(_goalPlan[@"assistRecoveryBaseGoals"], &multiBaseOptions.goals);
-        multiBaseOptions.goals.comboFirstWave = options.goals.comboFirstWave;
-        multiBaseOptions.goals.bonusFirstWave = options.goals.bonusFirstWave;
-        multiBaseOptions.goals.firstWaveHearts = options.goals.firstWaveHearts;
+        ApplyPlannedGoalScope(_goalPlan, multiBaseOptions.goals);
     }
     NSString *const fishingEligibility = options.fixedBoard.unmatchableRecoveryColors ? @"unmatchable-recovery-ordinary-only" :
         FishingEligibilityReason(_preview,boundFishingOnce,_auto.active());
@@ -1561,10 +1567,10 @@ struct EightPreparationState {
             // Leave part of this one native-window deadline for real takes.
             // An ordinary timeout must not consume the entire fishing stage.
             trial.milliseconds = ordinaryStageMS;
-            if (assistCandidates.count && !PHOrbReadGoals(assistCandidates[choice][@"goals"], &trial.goals)) continue;
-            trial.goals.comboFirstWave = options.goals.comboFirstWave;
-            trial.goals.bonusFirstWave = options.goals.bonusFirstWave;
-            trial.goals.firstWaveHearts = options.goals.firstWaveHearts;
+            if (assistCandidates.count) {
+                if (!PHOrbReadGoals(assistCandidates[choice][@"goals"], &trial.goals)) continue;
+                ApplyPlannedGoalScope(goalPlan, trial.goals);
+            }
             if (assistCandidates.count) trial.milliseconds = unsigned(options.milliseconds - spent) / unsigned(choices - choice);
             if (!trial.milliseconds) break;
             PHOrbRoute candidate{};
@@ -2056,6 +2062,7 @@ struct EightPreparationState {
                 route.thornDamage != thornDamage || route.thornContacts != thornContacts || route.heartFours != evaluation.heartFours ||
                 route.heartMatches != evaluation.heartMatches ||
                 evaluation.goalsMet != route.goalsMet || evaluation.combos != route.combos ||
+                evaluation.firstWaveCombos != route.firstWaveCombos ||
                 evaluation.hazardsSafe != route.hazardsSafe || evaluation.poisonErased != route.poisonErased ||
                 evaluation.mortalPoisonErased != route.mortalPoisonErased ||
                 evaluation.unmatchedBombs != route.unmatchedBombs ||
@@ -2087,6 +2094,9 @@ struct EightPreparationState {
             else if (checkedOptions.activity.firstWaveOnly || checkedOptions.goals.comboFirstWave) summary = [NSString stringWithFormat:
                 @"首消 %u Combo（不含加算）· %u 步 · 約 %.1f 秒",evaluation.firstWaveCombos,
                 route.count - 1,(route.count - 1) * StepDuration(session->_preview)];
+            else if (checkedOptions.goals.minimumFirstWaveCombos)
+                summary = [summary stringByAppendingFormat:@"\n首消 %u Combo（要求至少 %u）",
+                    evaluation.firstWaveCombos,checkedOptions.goals.minimumFirstWaveCombos];
             if (session->_eightPrep.active) summary = [session->_eightPrep.plan[@"scoreTurn"] boolValue] ?
                 [NSString stringWithFormat:@"等待回合：首消 %u Combo · %u 步；下回合核對技能後轉色輸出",
                     evaluation.firstWaveCombos,route.count - 1] :
@@ -2141,6 +2151,9 @@ struct EightPreparationState {
                 NSMutableArray<NSString *> *missing = [NSMutableArray array];
                 if (checkedOptions.activity.preparation) [missing addObject:
                     @"未找到只消一組三珠、無後續連鎖且保留轉色珠量足夠的路徑"];
+                if (evaluation.firstWaveCombos < checkedOptions.goals.minimumFirstWaveCombos) [missing addObject:
+                    [NSString stringWithFormat:@"未達成首消門檻（%u／%u Combo）",
+                        evaluation.firstWaveCombos,checkedOptions.goals.minimumFirstWaveCombos]];
                 NSString *fixedMissing=FixedConstraintFailureMessage(trace[@"fixedConstraints"]);
                 if (fixedMissing.length) [missing addObject:fixedMissing];
                 NSString *phaseMissing = trace[@"colorPhases"][@"missingInAnyFailedPhaseNames"];

@@ -43,7 +43,7 @@ Context TimedFishingContext(const PHOrbBoard &board, const PHOrbSolveOptions &op
 
 bool TimedInventoryPasses(const Inventory &inventory, const Context &context, unsigned &comboUpper) {
     comboUpper = ComboCapacity(inventory,context);
-    return CheckInventory(inventory,context,0,comboUpper).kind == PHOrbInventoryKind::None;
+    return CheckInventory(inventory,context,0,comboUpper,FirstWaveComboCapacity(inventory,context)).kind == PHOrbInventoryKind::None;
 }
 
 std::array<unsigned, PHOrbBasicTypes> TimedSupplyDistances(const PHOrbBoard &board, const PHOrbSolveOptions &options) {

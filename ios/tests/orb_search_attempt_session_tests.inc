@@ -132,6 +132,23 @@ static void SearchAttemptPolicyTests() {
     auto extra = four; extra.goalHits[1] = 20;
     Check(PHOrbSearchGoalProgress(extra,colors) == PHOrbSearchGoalProgress(four,colors),
         "overfilling an already complete heart clause cannot compensate for a missing attack colour");
+    PHOrbGoalSet firstWaveCombo{}; firstWaveCombo.count = 1;
+    firstWaveCombo.items[0] = {PHOrbGoalCombo,0,8,0}; firstWaveCombo.minimumFirstWaveCombos = 5;
+    auto lowerFirstWave = partial; lowerFirstWave.goalCount = 1; lowerFirstWave.goalHits[0] = 8;
+    lowerFirstWave.firstWaveCombos = 3;
+    auto higherFirstWave = lowerFirstWave; higherFirstWave.firstWaveCombos = 4;
+    Check(PHOrbSearchGoalProgress(higherFirstWave,firstWaveCombo) > PHOrbSearchGoalProgress(lowerFirstWave,firstWaveCombo) &&
+        PHOrbPreferSearchCandidate(PHOrbSolveStatus::GoalsUnmet,higherFirstWave,PHOrbSolveStatus::GoalsUnmet,lowerFirstWave,
+            &firstWaveCombo,&firstWaveCombo),
+        "a candidate meeting more of an independent first-wave Combo floor outranks one with the same total-Combo hit");
+    auto floorMet = lowerFirstWave; floorMet.firstWaveCombos = 5; floorMet.matchedGoals = 0;
+    auto totalMet = lowerFirstWave; totalMet.matchedGoals = 1;
+    Check(PHOrbPreferSearchCandidate(PHOrbSolveStatus::GoalsUnmet,floorMet,PHOrbSolveStatus::GoalsUnmet,totalMet,
+        &firstWaveCombo,&firstWaveCombo),
+        "meeting the independent first-wave floor outranks a higher total-Combo hit that misses the floor");
+    auto differentFirstWave = firstWaveCombo; differentFirstWave.minimumFirstWaveCombos = 4;
+    Check(!PHOrbComparableSearchGoals(firstWaveCombo,differentFirstWave),
+        "independent first-wave floors with different thresholds cannot be compared as the same retry goal");
     auto different = colors; different.items[0].colors = 15; different.items[0].count = 4;
     Check(!PHOrbComparableSearchGoals(colors,different),
         "different goal masks and requirements have no comparable within-clause diagnostic progress");
@@ -156,7 +173,9 @@ static void CheckSearchAttemptTrace(NSDictionary *trace) {
     for (NSDictionary *attempt in attempts) {
         for (NSString *key in @[@"budgetMS", @"elapsedMS", @"wallElapsedMS", @"deadline", @"deadlineKnown",
                 @"statisticsAvailable", @"evaluated", @"evaluationCalls", @"evaluationCacheHits", @"searchPasses",
-                @"backtracks", @"exploredDepth", @"stepLimit", @"beam", @"fishingRequested", @"fishing", @"diagonal"])
+                @"firstWaveCombos", @"comboDiversityPasses", @"comboDiversityCandidates", @"comboDiversityRounds",
+                @"backtracks", @"exploredDepth", @"stepLimit", @"beam",
+                @"fishingRequested", @"fishing", @"diagonal"])
             Check([attempt[key] isKindOfClass:NSNumber.class], "each attempt retains its own limits and search statistics");
         NSDictionary *pruning=attempt[@"beamSelection"];
         NSArray<NSDictionary *> *samples=pruning[@"samples"];

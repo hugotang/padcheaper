@@ -26,7 +26,8 @@ NSString *FixedConstraintFailureMessage(NSDictionary *trace) {
 }
 NSString *GoalsUnmetHeadline(const PHOrbEvaluation &evaluation, const PHOrbGoalSet &goals, uint8_t forbiddenColors) {
     if (evaluation.matchedGoals==goals.count) {
-        NSString *constraint=(evaluation.resolvedAttackColors & forbiddenColors) ? @"避開吸收顏色的條件" :
+        NSString *constraint=evaluation.firstWaveCombos < goals.minimumFirstWaveCombos ? @"首消 Combo 門檻" :
+            (evaluation.resolvedAttackColors & forbiddenColors) ? @"避開吸收顏色的條件" :
             evaluation.fixedBoardSatisfied ? @"其他操作條件" : @"固定步驟的消除限制";
         return goals.count ? [NSString stringWithFormat:
             @"盤面目標已達成 %u／%u 項，但%@未達成；未開放執行。本次搜尋未找到完整路徑，不代表盤面無解。",
@@ -129,6 +130,10 @@ NSString *InventoryFailureMessage(const PHOrbBoard &board, const PHOrbSolveOptio
                 PHOrbGoalDescription(goals[issue.goal]), issue.available, unit, issue.required, unit];
             break;
         }
+        case PHOrbInventoryKind::FirstWaveComboCapacity:
+            detail = [NSString stringWithFormat:@"按目前珠量及消除限制，首消最多 %u Combo，要求至少 %u Combo。",
+                issue.available,issue.required];
+            break;
         case PHOrbInventoryKind::FishingExchange:
             detail = @"只撈一顆時，每種換回轉轉的珠色都有未通過的珠量條件，無法同時滿足目前目標。";
             break;
@@ -146,15 +151,20 @@ NSString *InventoryFailureMessage(const PHOrbBoard &board, const PHOrbSolveOptio
 
 NSString *FishingInventoryMessage(const PHOrbGoalSet &goals, const PHOrbFishingPlan &plan) {
     if (!plan.valid || !plan.count || plan.selectedCount) return @"";
-    unsigned comboUpper = 0;
+    unsigned comboUpper = 0, firstWaveComboUpper = 0;
     for (unsigned i = 0; i < plan.count; ++i) {
         if (plan.candidates[i].inventory.kind == PHOrbInventoryKind::None) return @"";
         comboUpper = std::max(comboUpper, plan.candidates[i].comboUpper);
+        firstWaveComboUpper = std::max(firstWaveComboUpper,plan.candidates[i].firstWaveComboUpper);
     }
-    for (unsigned g = 0; g < goals.count; ++g) if (goals.items[g].kind == PHOrbGoalCombo && goals.items[g].count > comboUpper)
+    if (goals.minimumFirstWaveCombos > firstWaveComboUpper) return [NSString stringWithFormat:
+        @"\n已檢查轉轉可取的 %u 種顏色。只撈一顆時，所有色序的首消上限為 %u Combo，要求至少 %u Combo。",
+        plan.count,firstWaveComboUpper,goals.minimumFirstWaveCombos];
+    const unsigned requiredComboUpper = goals.comboFirstWave ? firstWaveComboUpper : comboUpper;
+    for (unsigned g = 0; g < goals.count; ++g) if (goals.items[g].kind == PHOrbGoalCombo && goals.items[g].count > requiredComboUpper)
         return [NSString stringWithFormat:
             @"\n已檢查轉轉可取的 %u 種顏色。只撈一顆並扣除換回的珠，保留必要珠組時，所有色序都能達到的珠量上限為 %u Combo，目標為 %u。這些取色已在求路前排除。",
-            plan.count, comboUpper, goals.items[g].count];
+            plan.count, requiredComboUpper, goals.items[g].count];
     return @"\n可取的目標色已做單顆交換檢查，沒有顏色能通過全部色序的珠量條件，因此未進入撈珠路徑搜尋。";
 }
 

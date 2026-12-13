@@ -142,6 +142,22 @@ static void RecordedFourPlayerInventoryTests() {
     Check(PHOrbReplay(&board,&route,route.count-1,&released) && PHOrbEvaluate(released,goals,result) &&
         result.goalsMet && result.firstWaveCombos==5 && result.combos==8,
         "recorded strict generation93 separates five first-removal groups from three deterministic cascades");
+    goals.minimumFirstWaveCombos=5;
+    Check(PHOrbEvaluate(released,goals,result) && result.goalsMet && result.firstWaveCombos==5 &&
+        result.combos==8 && result.goalHits[0]==8,
+        "an independent first-wave minimum preserves the saved eight-total-Combo target");
+    goals.minimumFirstWaveCombos=6;
+    Check(PHOrbEvaluate(released,goals,result) && !result.goalsMet && result.firstWaveCombos==5 &&
+        result.combos==8 && result.goalHits[0]==8,
+        "one fewer first-wave Combo fails without changing the total-Combo goal hit");
+    goals.minimumFirstWaveCombos=5; goals.items[0].count=9;
+    Check(PHOrbEvaluate(released,goals,result) && !result.goalsMet && result.firstWaveCombos==5 &&
+        result.combos==8 && result.goalHits[0]==8,
+        "one fewer total Combo fails independently when the first-wave minimum is met");
+    goals.items[0].count=8; goals.comboFirstWave=true;
+    Check(PHOrbEvaluate(released,goals,result) && !result.goalsMet && result.goalHits[0]==5,
+        "an explicit first-wave Combo policy remains distinct from the total-Combo goal");
+    goals.comboFirstWave=false; goals.minimumFirstWaveCombos=0;
     // Later attachment e21be95c retains a different match's two-colour board.
     const uint8_t twoColors[]={0,4,4,4,4,4,4,0,0,0,0,4,4,4,4,0,4,4,4,0,4,0,0,0,0,4,4,0,4,4};
     std::copy(std::begin(twoColors),std::end(twoColors),board.types);
