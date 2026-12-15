@@ -91,26 +91,45 @@ bool CollectFourSkills(const PHOrbSnapshot &state,PHOrbFourSkills &out) {
     out.catalog=tables.catalog; out.skills=tables.skills; out.catalogCount=tables.catalogCount; out.skillCount=tables.skillCount;
     const bool effectsVerified=CheckFourConversionCode(h);
     if (effectsVerified) ReadFourHealRate(state,out); // Unknown rate disables healing, not conversion.
-    for (unsigned slot=0;slot<5;++slot) {
+    for (unsigned slot=0;slot<PHOrbFourSkillSlots;++slot) {
         const auto &a=state.automation.members[slot]; auto &m=out.members[slot];
+        const bool extra=slot==PHOrbFourExtraSlot;
         const uintptr_t address=state.identity.impl+PHBattleMemberOffset+slot*PHBattleMemberStride;
         uint32_t source=0,shadow=0; PHOrbLeaderReadDiagnostics d{};
-        if (!a.active || a.temporaryTurns || a.assistCatalogID || a.sourceCatalogIDs[1] ||
-            !SmallProtected(address+PHBattleSourceSlotOffset,key1,key2,5,source) || source!=slot ||
-            !PHReadU32(address+PHBattleChargeShadowOffset,&shadow) || (shadow^0x68fb65ceu)!=a.charge ||
-            !PHReadPointer(address+PHBattleCardParamOffset,&m.parameter) ||
-            !LeaderParameterMatches(tables.catalog,tables.catalogCount,out.catalogRecords,a.nativeCatalogIDs[0],m.parameter,d)) return false;
+        if (a.active!=(slot<PHOrbFourExtraSlot) || a.temporaryTurns ||
+            !SmallProtected(address+PHBattleSourceSlotOffset,key1,key2,PHOrbFourExtraSlot,source) || source!=slot ||
+            !PHReadPointer(address+PHBattleCardParamOffset,&m.parameter)) return false;
         m.catalogID=a.nativeCatalogIDs[0]; m.sourceSlot=uint8_t(source);
+        const auto &c=state.leaderContext;
+        if (extra) {
+            if (!c.extraHelper || m.parameter!=c.parameters[1]) return false;
+            if (!m.catalogID) {
+                // Preserve the verified ID for diagnostics. No skill-state
+                // evidence was published, so this source cannot be ready.
+                m.catalogID=c.catalogIDs[1]; m.activeSkill=m.rootSkill=c.extraSkill;
+                continue;
+            }
+            if (m.catalogID!=c.catalogIDs[1]) return false;
+        } else if (!LeaderParameterMatches(tables.catalog,tables.catalogCount,out.catalogRecords,m.catalogID,m.parameter,d) ||
+            (!slot && (m.catalogID!=c.catalogIDs[0] || m.parameter!=c.parameters[0]))) return false;
+        if (!PHReadU32(address+PHBattleChargeShadowOffset,&shadow) || (shadow^0x68fb65ceu)!=a.charge) return false;
+        if (a.assistCatalogID || a.sourceCatalogIDs[1]) {
+            if (extra) continue;
+            return false;
+        }
         bool cooldownKnown=false;
-        if (!PHReadU32(m.parameter+84,&m.rootSkill)) return false;
+        if (!PHReadU32(m.parameter+PHOrbLeaderExtraSkillOffset,&m.rootSkill) || (extra && m.rootSkill!=c.extraSkill)) return false;
         if (!m.rootSkill) continue; // A fixed leader without an active does not hide usable members.
-        if (!ObservationSkill(tables,m.parameter,a.skillStage[0],a.skillLevel[0],m.rootSkill,m.activeSkill,m.cooldown,cooldownKnown)) return false;
+        const uint32_t root=m.rootSkill;
+        if (!ObservationSkill(tables,m.parameter,a.skillStage[0],a.skillLevel[0],m.rootSkill,m.activeSkill,m.cooldown,cooldownKnown)) {
+            if (extra && m.rootSkill==root) continue;
+            return false;
+        }
+        if (m.rootSkill!=root) return false;
         unsigned budget=32;
-        m.known=effectsVerified && cooldownKnown && m.rootSkill==m.activeSkill && !a.skillStage[0] &&
+        m.known=effectsVerified && cooldownKnown && m.cooldown && m.rootSkill==m.activeSkill && !a.skillStage[0] &&
             FourEffects(tables,m.activeSkill,m,budget);
     }
-    // The sixth slot is the separate event helper, never a selected member.
-    if (state.automation.members[5].active) return false;
     ObservationTables last{}; uint32_t last1=0,last2=0,records=0;
     if (!ReadObservationTables(h,last) || last.catalog!=out.catalog || last.skills!=out.skills ||
         last.catalogCount!=out.catalogCount || last.skillCount!=out.skillCount ||
@@ -124,6 +143,7 @@ bool ReadFourReceipt(PHOrbSnapshot &state) {
         !PHReadU32(impl+PHOrbEightReceiptCatalogOffset,&r.catalogID) ||
         !PHReadU16(impl+PHOrbEightReceiptSlotOffset,&r.slot) ||
         !PHReadU8(impl+PHOrbSkillSelectedSourceOffset,&r.source)) return false;
-    r.valid=r.skill && r.skill<state.fourSkills.skillCount && r.catalogID && r.catalogID<=INT32_MAX && r.slot<5 && r.source==0;
+    r.valid=r.skill && r.skill<state.fourSkills.skillCount && r.catalogID && r.catalogID<=INT32_MAX &&
+        r.slot<PHOrbFourSkillSlots && r.source==0;
     return true;
 }

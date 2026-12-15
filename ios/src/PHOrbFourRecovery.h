@@ -37,6 +37,15 @@ static inline bool PHOrbFourEffectKnown(const PHOrbFourEffect &e) {
             return any; // Multicolour random rows remain unsupported.
         }
         case 141: return tail(3) && p[0]>0 && p[0]<=30 && p[1]>0 && p[1]<=63 && p[2]<=63;
+        case 176: { // Five 6-bit row masks followed by a colour index.
+            if (!tail(6) || p[5]>=6) return false;
+            unsigned mask=0;
+            for (unsigned row=0;row<5;++row) {
+                if (p[row]>63) return false;
+                mask|=p[row];
+            }
+            return mask!=0;
+        }
         case 172: return tail(0);
         case 117: return tail(4) && !p[0] && !p[1] && p[3]<=100; // Fixed/max-HP healing only.
         case 146: return tail(2) && p[0]<=p[1] && p[1]<=99; // Haste on other local members
@@ -110,6 +119,15 @@ static inline bool PHOrbFourProjectedCounts(const PHOrbBoard &board,const PHOrbF
                 }
             }
             recount();
+        } else if (e.type==176) {
+            if (!exact) return false;
+            // The dispatcher reverses the rows for native Y. The snapshot
+            // already has the original top-first order, with bit 0 at left.
+            for (unsigned i=0;i<30;++i) if ((p[i/6]&(1u<<(i%6))) && !locked[i]) {
+                changed|=cells[i]!=p[5];
+                cells[i]=uint8_t(p[5]);
+            }
+            recount();
         } else if (e.type==71 || e.type==141) {
             for (bool lock:locked) if (lock) return false;
             // Do not invent positions. Subsequent deterministic conversions
@@ -161,12 +179,25 @@ static inline unsigned PHOrbFourPreferredHeartCount(const PHOrbSnapshot &s) {
         (s.assistRecovery.heartFourProviders&31)) return 4;
     return 0;
 }
-static inline bool PHOrbFourReadyMember(const PHOrbSnapshot &s,unsigned slot) {
-    if (slot<1 || slot>4 || !s.fourSkills.valid || !s.automation.valid) return false;
+static inline bool PHOrbFourSkillSourceMatches(const PHOrbSnapshot &s,unsigned slot) {
+    if (slot>=PHOrbFourSkillSlots || !s.fourSkills.valid || !s.automation.valid) return false;
     const auto &m=s.fourSkills.members[slot]; const auto &a=s.automation.members[slot];
-    return m.known && m.rootSkill && m.activeSkill==m.rootSkill && m.signature &&
-        a.active && !a.bound && !a.state && !a.assistCatalogID && !a.temporaryTurns && a.charge>=m.cooldown &&
-        m.sourceSlot==slot && m.catalogID==a.nativeCatalogIDs[0];
+    if (!m.rootSkill || m.activeSkill!=m.rootSkill || !m.signature || m.sourceSlot!=slot ||
+        !m.catalogID || m.catalogID!=a.nativeCatalogIDs[0] || a.temporaryTurns || a.skillStage[0] ||
+        a.assistCatalogID || a.sourceCatalogIDs[1] || a.nativeCatalogIDs[1]) return false;
+    if (slot>0 && slot<PHOrbFourExtraSlot) return a.active;
+    const auto &c=s.leaderContext;
+    const unsigned side=slot==PHOrbFourExtraSlot ? 1 : 0;
+    if (!PHOrbLeaderContextReady(&s) || !c.extraHelper || c.sourceSlots[side]!=slot ||
+        c.catalogIDs[side]!=m.catalogID || c.parameters[side]!=m.parameter ||
+        c.sourceCatalogIDs[side]!=a.sourceCatalogIDs[0]) return false;
+    if (!side) return a.active;
+    return !a.active && c.extraSkill==m.activeSkill && !c.skillIDs[1];
+}
+static inline bool PHOrbFourReadyMember(const PHOrbSnapshot &s,unsigned slot) {
+    if (!PHOrbFourSkillSourceMatches(s,slot)) return false;
+    const auto &m=s.fourSkills.members[slot]; const auto &a=s.automation.members[slot];
+    return m.known && m.cooldown && !a.bound && !a.state && a.charge>=m.cooldown;
 }
 // Match the native fixed/max-HP sources conservatively, including regendn.
 // RCV-scaled healing, binds, HP cuts and unknown compound effects are excluded.

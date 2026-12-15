@@ -400,11 +400,11 @@ static inline PHFourFit PHFourComposition(const PHFourState &s,unsigned mask) {
     f.coverage=.2*__builtin_popcount(colors&31);
     if (required>=3) for (unsigned n=required;n<covered;++n)
         f.coverage+=(required==4 ? 2.5 : n==required ? 1.5 : .75);
-    double bestConversion=0,bestHealing=0,backupHealing=0; unsigned heartHolders=0;
+    double bestConversion=0,backupConversion=0,bestHealing=0,backupHealing=0; unsigned heartHolders=0;
     auto add=[&](const PHFourCandidate &c) {
         auto m=PHFourMemberFit(s,c,colors); f.awakenings+=m.awakenings; f.skill+=m.skill; f.attack+=m.attack;
         if (PHFourAwakening(c,29) || PHFourAwakening(c,104)) ++heartHolders;
-        if (&c==&s.leaderCard || !s.autoHealingPreference) {
+        if (!s.autoHealingPreference) {
             f.manualSkill+=m.healingSkill; f.skill+=.25*m.healingSkill;
         } else {
             f.skill+=m.healingSkill; f.healingSkill+=m.healingSkill;
@@ -412,21 +412,21 @@ static inline PHFourFit PHFourComposition(const PHFourState &s,unsigned mask) {
             bestHealing=std::max(bestHealing,m.healingSkill);
         }
         f.manualSkill+=m.manualSkill;
-        // Only selected members can use conversion recovery. The leader's
-        // skill remains manual utility, even if its effects are understood.
-        if (&c==&s.leaderCard || !s.autoConversionPreference) {
+        if (!s.autoConversionPreference) {
             f.skill-=.75*m.autoSkill; f.manualSkill+=m.autoSkill;
-        } else { f.autoSkill+=m.autoSkill; bestConversion=std::max(bestConversion,m.autoSkill); }
+        } else {
+            f.autoSkill+=m.autoSkill;
+            backupConversion=std::max(backupConversion,std::min(bestConversion,m.autoSkill));
+            bestConversion=std::max(bestConversion,m.autoSkill);
+        }
     };
     add(s.leaderCard);
     for (unsigned i=0;i<4;++i) if (auto c=PHFourHeld(s,i)) add(*c);
     for (unsigned i=0;i<5;++i) if (mask&(1u<<i)) add(s.candidates[i]);
-    // One recovery attempt per board: additional converters have diminishing
-    // utility, instead of filling every slot with the same kind of remedy.
-    const double redundant=.75*(f.autoSkill-bestConversion);
+    // A second source can cover the leader's cooldown on the next board.
+    // Both categories count the best two at full and three-quarter value.
+    const double redundant=.75*(f.autoSkill-bestConversion)-.5*backupConversion;
     f.skill-=redundant; f.autoSkill-=redundant;
-    // Low HP can persist while the first heal recharges. Count the strongest
-    // two at full and three-quarter value, later copies at one quarter.
     const double redundantHealing=.75*(f.healingSkill-bestHealing)-.5*backupHealing;
     f.skill-=redundantHealing; f.healingSkill-=redundantHealing;
     // One effective four-heart holder is useful; repeated holders must not

@@ -92,7 +92,7 @@
                 @(_fourBoardOrigin.automation.hp!=state->automation.hp) : NSNull.null};
         _fourRouteRecovery=false;
         [self requestFourBoardReview:state];
-        _message=@"4P：敵方動作完成，重新核對本盤 HP、珠色及隊員技能";
+        _message=@"4P：敵方動作完成，重新核對本盤 HP、珠色及六格主動技";
         return YES;
     }
     _readQueued=_monitoring=true; _hasStable=false; _requestedAt=_now;
@@ -262,8 +262,8 @@
     skillState.assistRecovery=evidence.assistRecovery;
     skillState.enemyCombo=evidence.enemyCombo;
     NSMutableArray *candidates=[NSMutableArray new];
-    unsigned best=0,tier=0; uint32_t bestHeal=0; bool bestCritical=false;
-    for (unsigned slot=1;slot<=4;++slot) {
+    unsigned best=PHOrbFourSkillSlots,tier=0; uint32_t bestHeal=0; bool bestCritical=false;
+    for (unsigned slot=0;slot<PHOrbFourSkillSlots;++slot) {
         const auto &m=skillState.fourSkills.members[slot]; const auto &a=skillState.automation.members[slot];
         unsigned after[6]{},capacity=0,remainingColors=0;
         // An unchanged inventory is a valid projection for a heal or support skill.
@@ -279,34 +279,43 @@
         const bool eligible=bodySelection && (!comboBonus || comboKnown);
         const unsigned benefit=conversionEnabled && eligible ?
             PHOrbFourConversionBenefit(skillState,slot,_fourRouteRecovery,&capacityRecovery,&linkRecovery,&wouldLoseHearts) : 0;
+        // A conversion can heal above the low-HP threshold. Its incidental
+        // gain must not make it a healing attempt or change the ranking.
+        const uint32_t projectedHPGain=eligible && projection && PHOrbFourReadyMember(skillState,slot) ?
+            PHOrbFourHealAmount(skillState,m) : 0;
         const uint32_t heal=needsHealing && eligible ? PHOrbFourHealingBenefit(skillState,slot) : 0;
-        NSString *skip=!m.known ? @"unsupported-skill" :
-            !m.rootSkill || !m.signature || m.activeSkill!=m.rootSkill || m.sourceSlot!=slot || m.catalogID!=a.nativeCatalogIDs[0] ||
-                a.assistCatalogID || a.temporaryTurns ? @"skill-source-mismatch" :
-            !a.active || a.bound || a.state ? @"member-unavailable" :
+        const bool missingState=slot==PHOrbFourExtraSlot && !a.nativeCatalogIDs[0];
+        NSString *skip=missingState ? @"skill-state-unavailable" :
+            !m.known ? @"unsupported-skill" :
+            !PHOrbFourSkillSourceMatches(skillState,slot) ? @"skill-source-mismatch" :
+            a.bound || a.state ? @"member-unavailable" :
             !bodySelection ? @"selection-override" :
             a.charge<m.cooldown ? @"not-charged" : heal ? @"beneficial-healing" : !projection ? @"projection-unavailable" :
             supportOnly ? @"support-only" : comboBonus && !comboKnown ? @"combo-evidence-unavailable" :
             wouldLoseHearts ? @"would-lose-hearts" : benefit ? @"beneficial" : @"no-leader-improvement";
         [candidates addObject:@{@"slot":@(slot+1),@"catalog":@(m.catalogID),@"skill":@(m.activeSkill),
-            @"known":@(m.known),@"unsupportedEffect":@(m.unsupportedEffect),@"charge":@(a.charge),
-            @"cooldown":@(m.cooldown),@"projectedTier":@(projectedTier),@"benefitTier":@(benefit),@"projectedCapacity":@(capacity),
+            @"role":slot==PHOrbFourExtraSlot ? @"extra" : slot ? @"member" : @"leader",
+            @"extraRecord":slot==PHOrbFourExtraSlot ? @(skillState.leaderContext.extraRecord) : NSNull.null,
+            @"known":@(m.known),@"unsupportedEffect":@(m.unsupportedEffect),@"charge":missingState ? NSNull.null : @(a.charge),
+            @"cooldown":missingState ? NSNull.null : @(m.cooldown),@"projectedTier":@(projectedTier),
+            @"benefitTier":@(benefit),@"projectedCapacity":@(capacity),
             @"projectedRemainingColors":@(remainingColors),
             @"projectedLeaderComboCapacity":projection ? @(PHOrbFourGoalComboCapacity(after,leader.leaderGoals,capacity,remainingColors)) : (id)NSNull.null,
             @"comboBonus":@(comboBonus),@"reason":skip,
-            @"projectedHPGain":@(heal),@"healRateKnown":@(skillState.fourSkills.healRateKnown),@"healRate":@(skillState.fourSkills.healRate),
+            @"projectedHPGain":@(projectedHPGain),@"healingBenefit":@(heal),
+            @"healRateKnown":@(skillState.fourSkills.healRateKnown),@"healRate":@(skillState.fourSkills.healRate),
             @"capacityRecovery":@(capacityRecovery),@"linkRecovery":@(linkRecovery),@"wouldLoseHearts":@(wouldLoseHearts),
-            @"selection":@(int32_t(a.selection)),@"memberState":@(a.state)}];
+            @"selection":missingState ? NSNull.null : @(int32_t(a.selection)),@"memberState":@(a.state)}];
         const bool urgent=critical && heal;
-        if ((benefit || heal) && (!best || urgent>bestCritical || (urgent==bestCritical &&
+        if ((benefit || heal) && (best==PHOrbFourSkillSlots || urgent>bestCritical || (urgent==bestCritical &&
             (benefit>tier || (benefit==tier && (heal>bestHeal || (heal==bestHeal &&
             m.cooldown<skillState.fourSkills.members[best].cooldown))))))) {
             best=slot; tier=benefit; bestHeal=heal; bestCritical=urgent;
         }
     }
     trace[@"candidates"]=candidates;
-    if (!best || !skillState.automation.window || skillState.automation.busy || skillState.multiplayer.remainingSeconds<8) {
-        trace[@"status"]=best ? @"window-or-time-unavailable" : needsHealing ? @"no-beneficial-ready-skill" : @"no-beneficial-ready-conversion";
+    if (best==PHOrbFourSkillSlots || !skillState.automation.window || skillState.automation.busy || skillState.multiplayer.remainingSeconds<8) {
+        trace[@"status"]=best!=PHOrbFourSkillSlots ? @"window-or-time-unavailable" : needsHealing ? @"no-beneficial-ready-skill" : @"no-beneficial-ready-conversion";
         _fourRecoveryTrace=[trace copy];
         [_engine armFourRecovery:nullptr afterSearchFailure:NO]; return 0;
     }
@@ -327,12 +336,14 @@
         _fourRecoveryTrace=[trace copy];
         return 0;
     }
-    NSDictionary *selected=candidates[best-1];
+    NSDictionary *selected=candidates[best];
     [trace addEntriesFromDictionary:@{@"status":result==PHOrbSkillStarted ? @"started" : result==PHOrbSkillUnavailable ? @"unavailable" : @"rejected",
         @"attemptID":@(++_fourRecoveryAttemptID),@"slot":@(best+1),@"catalog":@(skillState.fourSkills.members[best].catalogID),
         @"skill":@(skillState.fourSkills.members[best].activeSkill),
         @"projectedTier":selected[@"projectedTier"],@"benefitTier":selected[@"benefitTier"],
-        @"purpose":_fourRecoveryHealing ? @"hp-recovery" : @"leader-conversion",@"projectedHPGain":@(bestHeal),
+        @"role":selected[@"role"],@"extraRecord":selected[@"extraRecord"],
+        @"purpose":_fourRecoveryHealing ? @"hp-recovery" : @"leader-conversion",
+        @"projectedHPGain":selected[@"projectedHPGain"],@"healingBenefit":@(bestHeal),
         @"nativeAttempt":nativeAttempt ?: @{},@"reason":nativeReason ?: @""}];
     _fourRecoveryTrace=[trace copy];
     if (result!=PHOrbSkillStarted) {
@@ -375,7 +386,7 @@
         _fourRetryBudgetLeft=std::max(0.0,_fourSolveDeadline-NSProcessInfo.processInfo.systemUptime);
         [self recordFourBoard:deferredHeal ? @"healing-review-requested" : @"combo-recovery-requested" state:&_live reason:status];
         [self requestFourBoardReview:&_live];
-        _message=@"4P：隊長條件求路未達標，先檢查隊員技能";
+        _message=@"4P：隊長條件求路未達標，先檢查六格主動技";
         return YES;
     }
     if (![self fourFallbackEnabled]) return NO;

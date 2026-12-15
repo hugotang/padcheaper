@@ -96,11 +96,11 @@ bool SkillPreference(uintptr_t save,uint32_t id,PHFourSkill &out,unsigned &budge
     PHOrbFourEffect effect{}; effect.type=r.type; std::memcpy(effect.params,r.p,sizeof(effect.params));
     ++recovery->effects;
     const bool random=r.type==71 || r.type==141;
-    const bool needsPositions=random || r.type==127 || r.type==128;
+    const bool needsPositions=random || r.type==127 || r.type==128 || r.type==176;
     out.recoveryCompatible=out.recoveryCompatible && recovery->effects<=16 && PHOrbFourEffectKnown(effect) &&
         !(recovery->randomized && needsPositions);
     recovery->randomized|=random;
-    out.converts|=r.type==9 || r.type==20 || r.type==154 || r.type==71 || r.type==127 || r.type==128 || r.type==141;
+    out.converts|=r.type==9 || r.type==20 || r.type==154 || needsPositions;
     if (r.type==71) {
         unsigned colors=0; bool ended=false;
         for (int c:p) {
@@ -123,6 +123,14 @@ bool SkillPreference(uintptr_t save,uint32_t id,PHFourSkill &out,unsigned &budge
         case 154:
             if (!tail(2) || !p[0] || p[0]>63 || !p[1] || p[1]>32 || (p[1]&(p[1]-1))) return false;
             out.generatedColors|=p[1]; out.consumedColors|=p[0]&~p[1]; return true;
+        case 176: {
+            if (!PHOrbFourEffectKnown(effect)) return false;
+            unsigned cells=0;
+            for (unsigned row=0;row<5;++row) cells+=__builtin_popcount(unsigned(p[row]));
+            out.generatedColors|=1u<<p[5];
+            out.generationSlots[p[5]]=uint8_t(cells);
+            return true;
+        }
         case 141: {
             if (!tail(3) || p[0]<1 || p[0]>30 || !p[1] || p[1]>63 || p[2]>63) return false;
             // Same ascending order as PHOrbFourProjectedCounts. A 12+12+12

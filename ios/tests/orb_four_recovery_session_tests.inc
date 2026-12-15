@@ -38,7 +38,7 @@
 - (PHOrbSkillResult)useFourConversion:(NSUInteger)slot expected:(const PHOrbSnapshot *)expected frame:(PHBattleFrame)frame
     diagnostics:(NSDictionary **)diagnostics reason:(NSString **)reason {
     ++conversionCalls;
-    if (!fourArmed || slot<1 || slot>4 || !PHOrbFourConversionBenefit(*expected,unsigned(slot),afterSearchFailure))
+    if (!fourArmed || !PHOrbFourConversionBenefit(*expected,unsigned(slot),afterSearchFailure))
         return PHOrbSkillRejected;
     if (reason) *reason=conversionResult==PHOrbSkillUnavailable ? @"fixture native unavailable" : nil;
     if (diagnostics) *diagnostics=@{@"reasonCode":conversionResult==PHOrbSkillUnavailable ? @"native-can-use-false" : @"started",
@@ -61,6 +61,11 @@ static void FourShortageBoard(SmartOnceTestEngine *engine,unsigned colors) {
     SmartMultiplayerBoard(engine,4);
     auto &s=engine->live; auto &e=s.assistRecovery;
     s.phase=2; s.moves=0; s.dragged=0; s.settled=true; s.boardTransition=false;
+    for (unsigned slot=1;slot<=4;++slot) {
+        auto &a=s.automation.members[slot];
+        a.sourceCatalogIDs[0]=a.number;
+        a.nativeCatalogIDs[0]=10000000u+a.number;
+    }
     for (unsigned i=0;i<30;++i) s.board.types[i]=uint8_t(i/6%colors);
     e.leaderGoals={}; e.leaderGoals.count=1; e.leaderGoals.items[0]={PHOrbGoalColors,31,4,0};
     e.leaderAttackGoals={}; e.leaderAttackGoals.count=1; e.leaderAttackGoals.items[0]={PHOrbGoalColors,31,3,0};
@@ -126,8 +131,8 @@ static void FourAlbertConversionSessionTests() {
         NSDictionary *trace=session.snapshot[@"fourSkillRecovery"];
         if (scenario<2) {
             Check(prepared==1 && e->conversionCalls==1 && !e->healingCalls && [trace[@"skill"] unsignedIntValue]==43558 &&
-                [trace[@"slot"] unsignedIntValue]==3 && [trace[@"candidates"][1][@"projectedRemainingColors"] unsignedIntValue]==33 &&
-                [trace[@"candidates"][1][@"projectedTier"] unsignedIntValue]==2 && [trace[@"candidates"][3][@"reason"] isEqual:@"not-charged"] &&
+                [trace[@"slot"] unsignedIntValue]==3 && [trace[@"candidates"][2][@"projectedRemainingColors"] unsignedIntValue]==33 &&
+                [trace[@"candidates"][2][@"projectedTier"] unsignedIntValue]==2 && [trace[@"candidates"][4][@"reason"] isEqual:@"not-charged"] &&
                 [trace[@"purpose"] isEqual:@"leader-conversion"],
                 "both recorded inventories lacking eight of one colour admit the charged fire/heart +3 conversion");
             s.phase=2; s.automation.busy=false; a.state=0; ++s.automation.skillUses;
@@ -159,8 +164,8 @@ static void FourAlbertConversionSessionTests() {
             if (scenario==2) Check([trace[@"needsHealing"] boolValue] && [trace[@"heartFourPreferred"] boolValue] &&
                 ![trace[@"healingDeferredForHeartFour"] boolValue] && [trace[@"status"] isEqual:@"no-beneficial-ready-skill"],
                 "critical HP checks for actual healing while retaining its separate four-heart puzzle preference");
-            if (scenario==4) Check([trace[@"candidates"][1][@"reason"] isEqual:@"projection-unavailable"] &&
-                trace[@"candidates"][1][@"projectedLeaderComboCapacity"]==NSNull.null,
+            if (scenario==4) Check([trace[@"candidates"][2][@"reason"] isEqual:@"projection-unavailable"] &&
+                trace[@"candidates"][2][@"projectedLeaderComboCapacity"]==NSNull.null,
                 "a locked random conversion still has no reliable projection");
         }
         [session queueStop:@"Albert skill fixture complete"];
@@ -224,7 +229,7 @@ static void FourSpatialConversionSessionTests() {
                 "native refusal retains its reason with a nil caller reason and never tries a second skill");
         } else {
             Check(prepared==1 && e->conversionCalls==1 && e->afterSearchFailure && !e->stages &&
-                [trace[@"candidates"][0][@"capacityRecovery"] boolValue],
+                [trace[@"candidates"][1][@"capacityRecovery"] boolValue],
                 "only the failed spatial search enables the ready capacity-improving plain conversion");
             s.phase=2; s.automation.busy=false; s.automation.members[1].state=0; ++s.automation.skillUses;
             s.fourReceipt={}; s.fourReceipt.valid=true; s.fourReceipt.slot=1;
@@ -454,18 +459,18 @@ static void FourCompoundHealingSessionTests() {
         Check([session readFourBattle:&state frame:Frame() reason:nil],"read compound healing fixture");
         const NSInteger prepared=[session prepareFourBoard:&state frame:Frame() reason:nil];
         NSDictionary *trace=session.snapshot[@"fourSkillRecovery"];
-        Check([trace[@"candidates"][0][@"reason"] isEqual:@"selection-override"] &&
-            ![trace[@"candidates"][0][@"benefitTier"] unsignedIntValue] && ![trace[@"candidates"][0][@"projectedHPGain"] unsignedIntValue],
+        Check([trace[@"candidates"][1][@"reason"] isEqual:@"selection-override"] &&
+            ![trace[@"candidates"][1][@"benefitTier"] unsignedIntValue] && ![trace[@"candidates"][1][@"projectedHPGain"] unsignedIntValue],
             "a non-body selection cannot win either the conversion or healing ranking");
         if (scenario==2) {
             Check(prepared==0 && !trace[@"attemptID"] && !e->healingCalls && !e->conversionCalls &&
-                [trace[@"candidates"][1][@"reason"] isEqual:@"selection-override"],
+                [trace[@"candidates"][2][@"reason"] isEqual:@"selection-override"],
                 "two unavailable body sources consume no native attempt");
         } else {
             Check(prepared==1 && e->healingCalls==1 && !e->conversionCalls && [trace[@"slot"] unsignedIntValue]==3 &&
                 [trace[@"skill"] unsignedIntValue]==43740 && [trace[@"purpose"] isEqual:@"hp-recovery"] &&
                 [trace[@"projectedTier"] isEqual:@2] && [trace[@"benefitTier"] isEqual:@2] &&
-                [trace[@"projectedHPGain"] unsignedIntValue]==200 && [trace[@"candidates"][1][@"benefitTier"] unsignedIntValue]==2,
+                [trace[@"projectedHPGain"] unsignedIntValue]==200 && [trace[@"candidates"][2][@"benefitTier"] unsignedIntValue]==2,
                 "the next body skill repairs the missing eight-link and requires healing readback even at 40% HP");
             s.phase=2; s.automation.busy=false; s.automation.members[2].state=0; ++s.automation.skillUses;
             s.fourReceipt={}; s.fourReceipt.valid=true; s.fourReceipt.slot=2;
@@ -498,6 +503,7 @@ static void FourDainSkillTraceSessionTests() {
         s.leaderContext.sourceCatalogIDs[0]=s.automation.members[0].sourceCatalogIDs[0]=14198;
         s.automation.members[0].nativeCatalogIDs[0]=9014198; s.automation.members[0].number=14098;
         auto &leader=s.assistRecovery; leader.leaderGoals=leader.leaderAttackGoals=FourDainGoals();
+        leader.leaderAttackGoals.items[1]={PHOrbGoalMatch,31,1,3};
         leader.heartFourKnown=true; leader.heartFourProviders=alternate ? 1u<<2 : 0;
         s.board.tapeMask=0; s.board.fixedStart=0; std::fill_n(s.board.flags,30,0);
         if (last) std::copy_n(board13,30,s.board.types);
@@ -514,10 +520,12 @@ static void FourDainSkillTraceSessionTests() {
             a.nativeCatalogIDs[0]=m.catalogID=catalog;
             a.sourceCatalogIDs[0]=uint16_t(catalog%1000000u);
             Check(PHBattleNumberForCatalogID(a.sourceCatalogIDs[0],&a.number),"Dain member has a valid display number");
-            a.active=true; a.assistCatalogID=0; a.selection=0; m.known=true; m.signature=m.sourceSlot=slot;
+            a.active=true; a.assistCatalogID=0; a.selection=0; m.known=true; m.signature=skill; m.sourceSlot=slot;
             m.activeSkill=m.rootSkill=skill; a.charge=m.cooldown=cooldown;
             return m;
         };
+        auto &dain=member(0,9014198,52011,6); dain.parameter=s.leaderContext.parameters[0];
+        dain.effectCount=1; dain.effects[0]={141,{15,40,0}};
         auto &heal=member(1,10002239,43746,5); heal.effectCount=2;
         if (last) s.automation.members[1].charge=3;
         heal.effects[0]={117,{0,0,0,20}}; heal.effects[1]={20,{5,4,3,4}};
@@ -534,6 +542,7 @@ static void FourDainSkillTraceSessionTests() {
         e->conversionResult=PHOrbSkillStarted;
         auto session=[[PHOrbSession alloc] initWithEngine:e]; Tick(session,e,Frame()); PHOrbSnapshot state{};
         Check([session readFourBattle:&state frame:Frame() reason:nil],"read Dain skill diagnostic fixture");
+        Check(PHOrbFourReadyMember(state,0),"the Dain fixture supplies a fully charged fixed leader before preparation");
         const NSInteger prepared=[session prepareFourBoard:&state frame:Frame() reason:nil];
         NSDictionary *trace=session.snapshot[@"fourSkillRecovery"];
         if (alternate && !last) {
@@ -542,7 +551,11 @@ static void FourDainSkillTraceSessionTests() {
             [session queueStop:@"Dain heart-four preparation complete"];
             continue;
         }
-        NSDictionary *bypass=trace[@"candidates"][2];
+        NSDictionary *fixed=trace[@"candidates"][0];
+        Check([fixed[@"skill"] isEqual:@52011] && [fixed[@"projectedTier"] isEqual:@1] &&
+            [fixed[@"reason"] isEqual:@"no-leader-improvement"],
+            "a charged Dain light/heart board loses the three attacking colours required for the shield");
+        NSDictionary *bypass=trace[@"candidates"][3];
         Check([bypass[@"reason"] isEqual:@"support-only"] && [bypass[@"projectedTier"] isEqual:@2] &&
             [bypass[@"benefitTier"] isEqual:@0] && [bypass[@"projectedLeaderComboCapacity"] isEqual:trace[@"leaderInventoryComboUpper"]],
             "36050 leaves the board intact and supplies no conversion or healing benefit");
@@ -556,17 +569,130 @@ static void FourDainSkillTraceSessionTests() {
                 "a charged 43740 can cover board 13 while 43746 recharges and all Dain clauses remain feasible");
         } else {
             Check(prepared==0 && !e->healingCalls && !e->conversionCalls && !trace[@"attemptID"] &&
-                [trace[@"candidates"][0][@"reason"] isEqual:@"not-charged"] &&
-                [trace[@"candidates"][1][@"reason"] isEqual:@"no-leader-improvement"] &&
-                [trace[@"candidates"][1][@"projectedLeaderComboCapacity"] isEqual:@7] &&
-                [trace[@"candidates"][3][@"reason"] isEqual:@"unsupported-skill"],
+                [trace[@"candidates"][1][@"reason"] isEqual:@"not-charged"] &&
+                [trace[@"candidates"][2][@"reason"] isEqual:@"no-leader-improvement"] &&
+                [trace[@"candidates"][2][@"projectedLeaderComboCapacity"] isEqual:@7] &&
+                [trace[@"candidates"][4][@"reason"] isEqual:@"unsupported-skill"],
                 "board 13 cannot dispatch the ready support skill while the healer recharges");
         }
         [session queueStop:@"Dain skill diagnostic fixture end"];
     }
 }
+static void FourAlbertActiveSkillTests() {
+    // 63bd4414, 0.5.98 run 1. Only counts survive for boards 5, 8 and 9.
+    // The leader and avatar charges are synthetic, as is the cell order.
+    struct Example { unsigned board,counts[6],hp,leaderCharge,patternCharge,extraCharge,slot; };
+    const Example examples[]={
+        {5,{5,6,3,6,3,7},8437,6,6,12,4},
+        {8,{3,7,4,3,7,6},10000,6,6,12,0},
+        {9,{7,4,5,6,4,4},6850,5,6,12,2},
+        {9,{7,4,5,6,4,4},6850,5,5,12,5}
+    };
+    for (const auto &sample:examples) for (bool wrongSlot:{false,true}) {
+        auto e=[FourConversionEngine new]; FourShortageBoard(e,2); auto &s=e->live;
+        SetLeaderContextFixture(&s,6657,43618,13834,0); SetExtraLeaderFixture(&s);
+        auto &context=s.leaderContext;
+        context.catalogIDs[0]=context.parameterIDs[0]=9006657;
+        context.extraRecord=context.extraSelection=10000041; context.parameterIDs[1]=1; context.extraSkill=45539;
+        auto &leader=s.assistRecovery;
+        leader.leaderGoals.items[0]={PHOrbGoalMatch,63,1,8}; leader.leaderMinimumTotalCombo=4;
+        leader.leaderAttackGoals=leader.leaderGoals;
+        leader.leaderAttackGoals.items[leader.leaderAttackGoals.count++]={PHOrbGoalMatch,31,1,3};
+        s.enemyCombo={}; s.enemyCombo.valid=s.enemyCombo.bonus.valid=true;
+        s.board.tapeMask=0; s.board.fixedStart=0; std::fill_n(s.board.flags,30,0);
+        unsigned cell=0;
+        for (unsigned c=0;c<6;++c) for (unsigned n=0;n<sample.counts[c];++n) s.board.types[cell++]=uint8_t(c);
+        s.automation.hpKnown=true; s.automation.hp=sample.hp; s.automation.maximumHP=10000;
+        s.fourSkills.valid=s.fourSkills.healRateKnown=true; s.fourSkills.healRateSignature=1; s.fourSkills.healRate=10000;
+        const uint32_t catalogs[]={9006657,10004413,20004013,10003509,10002239,10000000};
+        const uint32_t skills[]={43628,36051,46322,43558,43746,45539};
+        const unsigned cooldowns[]={6,8,6,6,5,12};
+        const unsigned charges[]={sample.leaderCharge,8,sample.patternCharge,sample.board==5 ? 6u : sample.board-7,
+            sample.board==5 ? 5u : sample.board-5,sample.extraCharge};
+        auto &members=s.fourSkills.members;
+        for (unsigned i=0;i<PHOrbFourSkillSlots;++i) {
+            auto &a=s.automation.members[i]; auto &m=members[i];
+            a.nativeCatalogIDs[0]=m.catalogID=catalogs[i]; a.sourceCatalogIDs[0]=uint16_t(catalogs[i]%1000000u);
+            a.active=i!=5; a.selection=0; a.charge=charges[i];
+            if (a.active) a.number=a.sourceCatalogIDs[0];
+            m.known=true; m.sourceSlot=i; m.signature=m.rootSkill=m.activeSkill=skills[i];
+            m.cooldown=cooldowns[i]; m.effectCount=2;
+        }
+        members[0].parameter=context.parameters[0]; members[5].parameter=context.parameters[1];
+        s.automation.members[5].sourceCatalogIDs[0]=context.sourceCatalogIDs[1];
+        members[0].effects[0]={173,{1,1}}; members[0].effects[1]={141,{9,4,4}};
+        members[1].effects[0]={173,{3,1,0,1}}; members[1].effects[1]={71,{0,1,2,3,4,5,-1}};
+        members[2].effectCount=1; members[2].effects[0]={176,{63,33,33,33,63,3}};
+        members[3].effects[0]={71,{0,5,-1}}; members[3].effects[1]={160,{1,3}};
+        members[4].effects[0]={117,{0,0,0,20}}; members[4].effects[1]={20,{5,4,3,4}};
+        members[5].effectCount=1; members[5].effects[0]={71,{0,4,5,-1}};
+        unsigned after[6]{};
+        Check(PHOrbFourProjectedCounts(s.board,members[0],after) && after[2]==sample.counts[2]+9,
+            "43628 preserves existing wood while generating nine more on the recorded inventories");
+        e->conversionResult=PHOrbSkillStarted;
+        auto session=[[PHOrbSession alloc] initWithEngine:e]; Tick(session,e,Frame()); PHOrbSnapshot state{};
+        Check([session readFourBattle:&state frame:Frame() reason:nil],"read Albert six-slot inventory");
+        const NSInteger prepared=[session prepareFourBoard:&state frame:Frame() reason:nil];
+        NSDictionary *trace=session.snapshot[@"fourSkillRecovery"]; const unsigned slot=sample.slot;
+        Check(prepared==1 && e->conversionCalls==1 && !e->healingCalls && [trace[@"candidates"] count]==6 &&
+            [trace[@"slot"] isEqual:@(slot+1)] && [trace[@"skill"] isEqual:@(skills[slot])] && [trace[@"benefitTier"] isEqual:@2] &&
+            [trace[@"candidates"][0][@"role"] isEqual:@"leader"] && [trace[@"candidates"][5][@"role"] isEqual:@"extra"] &&
+            [trace[@"candidates"][5][@"extraRecord"] isEqual:@10000041] && [trace[@"candidates"][5][@"skill"] isEqual:@45539],
+            "compare all six charged sources in display order and attempt just one full leader repair");
+        if (sample.board==5) Check([trace[@"projectedHPGain"] isEqual:@1563] && [trace[@"healingBenefit"] isEqual:@0] &&
+            [trace[@"purpose"] isEqual:@"leader-conversion"],"43746 restores missing HP incidentally at 8437/10000");
+        ++s.automation.skillUses;
+        s.fourReceipt={skills[slot],catalogs[slot],uint16_t(wrongSlot ? (slot+1)%6 : slot),0,true};
+        const NSInteger pending=[session prepareFourBoard:&state frame:Frame() reason:nil];
+        if (wrongSlot) {
+            Check(pending<0 && ![session.snapshot[@"fourSkillRecovery"][@"receipt"] boolValue] && e->conversionCalls==1 && !e->stages,
+                "a matching skill and catalog from another slot cannot settle during animation");
+            [session queueStop:@"wrong skill receipt"]; continue;
+        }
+        Check(pending==1 && [session.snapshot[@"fourSkillRecovery"][@"receipt"] boolValue] && !e->stages,
+            "the receipt alone cannot start a puzzle during the skill animation");
+        s.phase=2; s.automation.busy=false; s.automation.members[slot].state=0;
+        if (sample.board==5) s.automation.hp=10000;
+        unsigned wood=0;
+        for (unsigned i=0;i<30;++i) {
+            auto &c=s.board.types[i];
+            if (slot==0 && c!=2 && wood<9) { c=2; ++wood; }
+            if (slot==2 && (i<6 || i>=24 || i%6==0 || i%6==5)) c=3;
+            if (slot==4 && (c==5 || c==3)) c=4;
+            if (slot==5) c=i<10 ? 0 : i<20 ? 4 : 5;
+        }
+        const NSInteger finished=[session prepareFourBoard:&state frame:Frame() reason:nil];
+        trace=session.snapshot[@"fourSkillRecovery"];
+        Check(finished==0 && [trace[@"receipt"] boolValue] && [trace[@"boardReread"] boolValue] &&
+            [trace[@"actualHPGain"] isEqual:trace[@"projectedHPGain"]] && !std::memcmp(state.board.types,s.board.types,30) &&
+            [session prepareFourBoard:&state frame:Frame() reason:nil]==0,"one verified receipt hands back the supplied post-skill board");
+        Check(e->conversionCalls==1 && !e->healingCalls && !e->stages,"no follow-up attempt or gesture during preparation");
+        [session queueStop:@"Albert active skill fixture complete"];
+    }
+}
+static void FourShortClockSessionTest() {
+    // 63bd4414, generation 47 after native revival. The recorded path used
+    // a single swap. This checks the planning limit, not a particular route.
+    auto e=[SmartOnceTestEngine new]; FourShortageBoard(e,2); auto &s=e->live;
+    const uint8_t board12[]={0,0,1,4,2,0, 2,5,1,4,3,1, 3,0,4,1,4,1, 4,4,5,3,1,0, 2,3,4,4,5,0};
+    s.board.fixedStart=0; s.board.tapeMask=0; std::fill_n(s.board.flags,30,0); std::copy_n(board12,30,s.board.types);
+    s.fps=30; s.remainingFrames=480; s.multiplayer.remainingSeconds=1.15484619140625;
+    s.assistRecovery.leaderGoals.items[0]={PHOrbGoalMatch,63,1,8}; s.assistRecovery.leaderMinimumTotalCombo=4;
+    s.assistRecovery.leaderAttackGoals=s.assistRecovery.leaderGoals;
+    s.assistRecovery.leaderAttackGoals.items[s.assistRecovery.leaderAttackGoals.count++]={PHOrbGoalMatch,31,1,3};
+    auto session=[[PHOrbSession alloc] initWithEngine:e]; [session configureQuality:@"thorough"]; Tick(session,e,Frame());
+    PHOrbSnapshot current{};
+    Check([session readFourBattle:&current frame:Frame() reason:nil] && [session startFourBoard:&current frame:Frame() reason:nil] &&
+        UntilPhase(session,e,@"complete") && e->releases==1,"the short clock still permits one bounded post-revival gesture");
+    NSDictionary *search=session.snapshot[@"searchTrace"];
+    const unsigned selected=[search[@"selectedBudgetMS"] unsignedIntValue];
+    Check([search[@"stepLimit"] isEqual:@4] && selected && selected<=[search[@"budgetMS"] unsignedIntValue] &&
+        [search[@"budgetMS"] unsignedIntValue]<=101,"the shared search keeps four native-frame steps plus start and release margins");
+}
 static void FourConversionSessionTests() {
     FourAlbertConversionSessionTests();
+    FourAlbertActiveSkillTests();
+    FourShortClockSessionTest();
     FourLongMatchSessionTests();
     FourDeferredHealingSessionTests();
     FourCompoundHealingSessionTests();
@@ -602,7 +728,7 @@ static void FourConversionSessionTests() {
         } else {
             Check(prepared==1 && e->healingCalls==1 && !e->conversionCalls,"HP recovery can run independently of conversion recovery");
             NSDictionary *trace=session.snapshot[@"fourSkillRecovery"];
-            Check([trace[@"candidates"][0][@"reason"] isEqual:@"beneficial-healing"] &&
+            Check([trace[@"candidates"][1][@"reason"] isEqual:@"beneficial-healing"] &&
                 [trace[@"projectedTier"] isEqual:@2] && [trace[@"benefitTier"] isEqual:@0],
                 "pure healing projects the original inventory with zero conversion benefit");
             s.phase=2; s.automation.busy=false; a.state=0; ++s.automation.skillUses;

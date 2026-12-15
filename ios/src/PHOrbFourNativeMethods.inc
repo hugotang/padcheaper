@@ -3,7 +3,7 @@
     if (_fourRecoveryArmed || _staged || _multiplayerBegan || _multiplayerOnce || _eightAuto || _multiplayerDisabled ||
         !PHOrbCanPreview(state) || !state->automation.valid || !PHOrbLeaderContextReady(state) ||
         !state->leaderContext.extraHelper || !PHFourSameMatch(*state,_multiplayerArmCandidate) ||
-        !PHOrbSameTurn(state,&_multiplayerArmCandidate) ||
+        !PHOrbSameTurn(state,&_multiplayerArmCandidate) || !PHOrbSameLeaders(state,&_multiplayerArmCandidate) ||
         !PHOrbSamePlanBoard(&state->board,&_multiplayerArmCandidate.board)) return NO;
     _fourRecoveryArmed=true; _fourRecoverySpent=false; _fourRecoveryAfterSearch=afterSearchFailure;
     _fourRecoveryMatch=*state; return YES;
@@ -15,10 +15,18 @@
         state->multiplayer.finished || state->multiplayer.resolvePending ||
         state->multiplayer.turnSerial!=_fourRecoveryMatch.multiplayer.turnSerial ||
         (state->phase!=2 && state->phase!=22)) { _fourRecoveryArmed=false; return NO; }
-    // A skill animation retires the ordinary puzzle phase, not the local
-    // network/clock requirements. This copy is observation-only.
-    PHOrbSnapshot window=*state; window.phase=2; window.boardTransition=false;
-    if (!PHOrbMultiplayerWindow(&window) || !CheckCode(frame.header,reason) || !CheckObservationCode(frame.header)) return NO;
+    // Phase 22 supplies metadata only. Re-read both sources on an observation
+    // copy so a new private row cannot inherit the previous avatar's receipt.
+    auto verifyLeaders=[&](PHOrbSnapshot &sample) {
+        if (sample.phase==2 && !sample.boardTransition) return PHOrbSameLeaders(&_fourRecoveryMatch,&sample);
+        PHOrbSnapshot window=sample; window.phase=2; window.boardTransition=false;
+        if (!PHOrbMultiplayerWindow(&window)) return false;
+        window.leadersValid=ReadLeaders(window,window.identity.header+PHSaveRVA,window.identity.impl);
+        if (!PHOrbSameLeaders(&_fourRecoveryMatch,&window)) return false;
+        sample.leaderContext=window.leaderContext;
+        return true;
+    };
+    if (!CheckCode(frame.header,reason) || !CheckObservationCode(frame.header) || !verifyLeaders(*state)) return NO;
     PHOrbSnapshot first=*state,second=*state;
     for (PHOrbSnapshot *s:{&first,&second}) {
         s->automation={};
@@ -34,7 +42,7 @@
     PHOrbSnapshot final{};
     if (![self read:&final frame:frame reason:reason] || !PHFourSameMatch(first,final) ||
         first.phase!=final.phase || first.wave!=final.wave || first.moves!=final.moves || first.dragged!=final.dragged ||
-        !SameMultiplayerRead(first.multiplayer,final.multiplayer) || !PHInputIsQuiet(&final.input) ||
+        !SameMultiplayerRead(first.multiplayer,final.multiplayer) || !PHInputIsQuiet(&final.input) || !verifyLeaders(final) ||
         (first.phase==2 && (!PHOrbSameTurn(&first,&final) || !PHOrbSamePlanBoard(&first.board,&final.board) ||
          !PHOrbSameLeaders(&first,&final)))) return NO;
     *state=final; state->automation=first.automation; state->fourSkills=first.fourSkills; state->fourReceipt=first.fourReceipt;
@@ -69,7 +77,7 @@
             @"window":@(s.automation.window),@"busy":@(s.automation.busy),@"skillUses":@(s.automation.skillUses),
             @"remainingSeconds":std::isfinite(s.multiplayer.remainingSeconds) ? @(s.multiplayer.remainingSeconds) : NSNull.null};
     };
-    if (!_fourRecoveryArmed || _fourRecoverySpent || !expected || slot<1 || slot>4 || _staged ||
+    if (!_fourRecoveryArmed || _fourRecoverySpent || !expected || slot>=PHOrbFourSkillSlots || _staged ||
         _multiplayerOnce || _multiplayerBegan || !frame.ready || !frame.enabled || !NSThread.isMainThread)
         return finish(PHOrbSkillRejected,@"capability-invalid",@"4P 本盤技能授權或執行來源已失效");
     capture(*expected,@"expected");
@@ -95,7 +103,8 @@
         return finish(PHOrbSkillRejected,@"combo-evidence-changed",@"4P 開技前 Combo 條件已改變");
     const unsigned benefit=healing ? PHOrbFourHealingBenefit(live,unsigned(slot)) :
         PHOrbFourConversionBenefit(live,unsigned(slot),_fourRecoveryAfterSearch);
-    trace[healing ? @"projectedHPGain" : @"benefitTier"]=@(benefit);
+    trace[healing ? @"healingBenefit" : @"benefitTier"]=@(benefit);
+    trace[@"projectedHPGain"]=@(PHOrbFourHealAmount(live,live.fourSkills.members[slot]));
     if (!benefit) return finish(PHOrbSkillUnavailable,@"no-benefit",healing ? @"4P 回復技未達低血量與有效回復條件" : @"4P 轉色未能改善本盤隊長條件");
     if (!live.automation.window) return finish(PHOrbSkillUnavailable,@"window-closed",@"4P 技能操作窗口尚未開啟");
     if (live.automation.busy) return finish(PHOrbSkillUnavailable,@"members-busy",@"4P 隊員仍在動作中");

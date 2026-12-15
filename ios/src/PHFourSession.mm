@@ -186,7 +186,8 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
     if (!receipt && !reread && [_currentSkill[@"status"] isEqual:status]) return;
     NSMutableDictionary *row=[_currentSkill mutableCopy];
     row[@"status"]=status;
-    for (NSString *key in @[@"catalog",@"hpKnown",@"hpBefore",@"hpAfter",@"maximumHP",@"projectedHPGain",@"actualHPGain",
+    for (NSString *key in @[@"catalog",@"role",@"extraRecord",@"hpKnown",@"hpBefore",@"hpAfter",@"maximumHP",
+        @"projectedHPGain",@"healingBenefit",@"actualHPGain",
         @"confirmedComboBonus",@"projectedTier",@"benefitTier"])
         if (trace[key]) row[key]=trace[key];
     if (receipt) { row[@"receipt"]=@YES; ++_confirmedSkills; }
@@ -681,7 +682,7 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
     NSArray *skills=_currentSkill ? [_skillHistory arrayByAddingObject:[self currentSkillRecord]] : [_skillHistory copy];
     NSDictionary *attempt=_attempted ? @{@"action":ActionName(_action),@"button":@(PHFourButtonID(_action,_sent)),
         @"card":@(_pick),@"accepted":@(_accepted),@"source":PageSnapshot(_sent)} : @{};
-    return @{@"schema":@14,@"runID":@(_runID),@"active":@(_active),@"phase":RunName(_phase),@"message":_message ?: @"",
+    return @{@"schema":@15,@"runID":@(_runID),@"active":@(_active),@"phase":RunName(_phase),@"message":_message ?: @"",
         @"nativeSkillAttempts":@(_nativeSkillAttempts),@"confirmedSkills":@(_confirmedSkills),
         @"skillHistory":skills ?: @[],@"skillHistoryDropped":@(_skillHistoryDropped),
         @"matchMismatch":_matchMismatch ?: @{},@"revivalWaiting":@(_reviving),@"revivalHistory":[_revivalEvents copy] ?: @[],

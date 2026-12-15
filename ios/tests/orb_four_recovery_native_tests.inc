@@ -4,6 +4,7 @@
     bool changeComboDuringCanUse;
     bool changeHPDuringCanUse;
     bool enemyDueDuringCanUse;
+    bool replaceExtraDuringCanUse;
 }
 @end
 @implementation FourNativeSkillEngine
@@ -16,6 +17,7 @@
     }
     if (changeHPDuringCanUse) SetSurvivalHP(900,1000);
     if (enemyDueDuringCanUse) Protected(Impl+PHOrbEnemyOffset+296,0,0x766cfc6d);
+    if (replaceExtraDuringCanUse) Put<uint32_t>(Header+PHSaveRVA+PHOrbLeaderExtraSelectionOffset,42);
     return result;
 }
 @end
@@ -60,7 +62,82 @@ static void FourRecoveryNativeFixture() {
     Put<uint32_t>(Impl+PHOrbEightReceiptSkillOffset,0); Put<uint32_t>(Impl+PHOrbEightReceiptCatalogOffset,0);
     Put<uint16_t>(Impl+PHOrbEightReceiptSlotOffset,UINT16_MAX); Put<uint8_t>(Impl+PHOrbSkillSelectedSourceOffset,0);
 }
+static void FourLeaderAndExtraNativeTests() {
+    for (unsigned slot:{0u,5u}) for (unsigned fault=0;fault<5;++fault) {
+        FourRecoveryNativeFixture(); auto engine=[FourNativeSkillEngine new]; PHOrbSnapshot state{};
+        const uintptr_t address=Impl+PHBattleMemberOffset+slot*PHBattleMemberStride;
+        const uintptr_t parameter=Load<uintptr_t>(reinterpret_cast<uint8_t *>(address+PHBattleCardParamOffset));
+        const uint32_t skill=slot ? 45539 : 43628;
+        const uint16_t cd=slot ? 12 : 6;
+        if (slot) {
+            Put<uint32_t>(Header+PHSaveRVA+PHOrbLeaderExtraSelectionOffset,10000041);
+            Put<uint32_t>(parameter-8,10000041);
+            Put<uint32_t>(parameter,1); // Private row ID differs from the member's receipt catalog.
+            SetSkillRecord(skill,71,{0,4,5,-1});
+        } else {
+            SetSkillRecord(skill,116,{43629,43630}); SetSkillRecord(43629,173,{1,1}); SetSkillRecord(43630,141,{9,4,4});
+        }
+        // A minimum wood link for the leader, a heart link for the avatar.
+        SetSkillRecord(900,182,{slot ? 32 : 4,3,2000,0});
+        Put<uint32_t>(parameter+84,skill); Put<uint16_t>(address+1298,1);
+        ObservationSetCooldown(skill,1,cd,0); ObservationSetCharge(slot,cd-unsigned(fault==1));
+        readinessFixture={int32_t(skill),0,cd,cd};
+        if (fault==2) Put<uint32_t>(address+PHOrbSkillOverrideOffset,123);
+        if (fault==3) engine->replaceExtraDuringCanUse=true;
+        const bool read=[engine readSmartOnce:&state frame:Frame() reason:nil] &&
+            [engine armFourRecovery:&state afterSearchFailure:NO] && [engine readFourRecovery:&state frame:Frame() reason:nil] &&
+            [engine readAssistRecovery:&state frame:Frame() reason:nil];
+        const auto &m=state.fourSkills.members[slot];
+        Check(read && m.known && m.activeSkill==skill && m.cooldown==cd && m.parameter==parameter &&
+            m.sourceSlot==slot && !state.automation.members[5].active && !state.leaderContext.skillIDs[1],
+            "the fixed leader and inactive avatar retain separate native active skills");
+        if (!read) continue;
+        NSDictionary *trace=nil;
+        const auto result=[engine useFourConversion:slot expected:&state frame:Frame() diagnostics:&trace reason:nil];
+        if (fault==1 || fault==2) {
+            Check(result==PHOrbSkillUnavailable && !canUseCalls && !skillStartCalls &&
+                [trace[@"reasonCode"] isEqual:fault==1 ? @"no-benefit" : @"selection-override"],
+                "uncharged or overridden leader/extra sources never start the native attempt");
+        } else if (fault==3) {
+            Check(result==PHOrbSkillRejected && canUseCalls==1 && !skillStartCalls,
+                "replacing the private skill selection during eligibility cancels either dispatch");
+        } else {
+            Check(result==PHOrbSkillStarted && canUseCalls==1 && skillStartCalls==1 && effectiveStartedSkill==skill && !writes,
+                "the normal native dispatcher accepts slot zero and slot five once");
+            Check([engine useFourConversion:1 expected:&state frame:Frame() diagnostics:nil reason:nil]==PHOrbSkillRejected &&
+                canUseCalls==1,"one attempt is shared by all six sources");
+            Protected(Impl+PHOrbSkillUsesOffset,1,0x6a875a8b);
+            Put<uint16_t>(Impl+PHOrbEightReceiptSlotOffset,uint16_t(slot));
+            Put<uint32_t>(Impl+PHOrbEightReceiptCatalogOffset,m.catalogID);
+            Put<uint32_t>(Impl+PHOrbEightReceiptSkillOffset,skill);
+            if (fault==4) Put<uint32_t>(Header+PHSaveRVA+PHOrbLeaderExtraSelectionOffset,42);
+            PHOrbSnapshot pending{};
+            const BOOL observed=[engine readFourRecovery:&pending frame:Frame() reason:nil];
+            Check(fault==4 ? !observed : observed && pending.phase==22 && !pending.automation.window && !pending.leadersValid &&
+                pending.fourReceipt.valid && pending.fourReceipt.slot==slot && pending.fourReceipt.skill==skill &&
+                pending.fourReceipt.catalogID==m.catalogID && pending.automation.skillUses==1,
+                "metadata-only phase 22 checks the same private row and exact slot receipt without granting input");
+        }
+        [engine armFourRecovery:nullptr afterSearchFailure:NO];
+    }
+    for (unsigned fault=0;fault<3;++fault) {
+        FourRecoveryNativeFixture(); auto engine=[FourNativeSkillEngine new]; PHOrbSnapshot state{};
+        const uintptr_t extra=Impl+PHBattleMemberOffset+5*PHBattleMemberStride;
+        SetSkillRecord(36861,71,{0,2,3,-1}); ObservationSetCooldown(36861,1,12,0); ObservationSetCharge(5,12);
+        if (fault==0) Put<uint32_t>(extra+PHBattleChargeShadowOffset,11u^0x68fb65ceu);
+        if (fault==1) Put<uint32_t>(extra+344,0);
+        if (fault==2) ObservationSetCooldown(36861,0,0,0);
+        Check([engine readSmartOnce:&state frame:Frame() reason:nil] && state.automation.valid &&
+            [engine armFourRecovery:&state afterSearchFailure:NO] && [engine readFourRecovery:&state frame:Frame() reason:nil] &&
+            [engine readAssistRecovery:&state frame:Frame() reason:nil] && PHOrbCanPreview(&state) &&
+            !PHOrbFourReadyMember(state,5) && state.fourSkills.members[5].activeSkill==36861 &&
+            PHOrbFourConversionBenefit(state,1)==2 && !canUseCalls && !skillStartCalls,
+            "invalid avatar charge, stage or cooldown excludes only that skill while a member can still repair the board");
+        [engine armFourRecovery:nullptr afterSearchFailure:NO];
+    }
+}
 static void FourRecoveryNativeTests() {
+    FourLeaderAndExtraNativeTests();
     {
         FourRecoveryNativeFixture(); auto engine=[FourNativeSkillEngine new]; PHOrbSnapshot state{};
         const uintptr_t first=Impl+PHOrbEnemyOffset,second=first+PHOrbEnemyStride;

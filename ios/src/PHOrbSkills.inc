@@ -12,6 +12,40 @@ bool PositiveDuration(uint16_t value) {
 #include "PHOrbSurvival.inc"
 #include "PHOrbEnemyParts.inc"
 
+NSString *ReadMemberSkillFields(uintptr_t member, uint32_t key1, uint32_t key2, PHOrbSkillMember &m,
+                                bool strictCharge, bool bodyOnly) {
+    uint32_t bind = 0, charge = 0, shadow = 0, assistState = 0;
+    if (!SmallProtected(member + PHBattleChargeOffset, key1, key2, UINT16_MAX, charge) ||
+        !PHReadU32(member + PHBattleChargeShadowOffset, &shadow)) return @"蓄技受保護資料";
+    const uint32_t recordedCharge = shadow ^ 0x68fb65ceu;
+    // JP 23.6.1: 0x10056A118 caps +456 at body CD after assist loss,
+    // without changing +1512. Rebuild (0x1005A1588) and later assist
+    // restoration do not repair that bookkeeping copy. 0x100569F9C
+    // increments both independently, saturating at 9999. It can remain
+    // above the unanimous protected charge until a native reset/delay.
+    // Use only +456 for readiness. Never restore charge from the copy.
+    if (recordedCharge != charge && (strictCharge || recordedCharge < charge || recordedCharge > 9999))
+        return [NSString stringWithFormat:@"蓄技資料（目前 %u，副本 %u）", charge, recordedCharge];
+    if (!SmallProtected(member + PHOrbSkillBindOffset, key1, key2, UINT8_MAX, bind) ||
+        !PHReadU32(member + PHOrbSkillOverrideOffset, &m.selection) ||
+        !SmallProtected(member + PHBattleAssistStateOffset, key1, key2, UINT16_MAX, assistState))
+        return @"封鎖／技能選擇／武裝保留狀態";
+    m.bound = int8_t(uint8_t(bind)) > 0; m.charge = uint16_t(charge);
+    m.assistState = uint16_t(assistState);
+    // Can-use refreshes the derived cache only after basic readiness.
+    // Keep it separate from the authoritative protected stages and uses.
+    for (unsigned skill = 0; skill < (bodyOnly ? 1u : 2u); ++skill) {
+        uint32_t stage = 0, uses = 0;
+        if (!SmallProtected(member + 344 + 16 * skill, key1, key2, UINT8_MAX, stage) ||
+            !SmallProtected(member + 488 + 16 * skill, key1, key2, UINT16_MAX, uses) ||
+            !PHReadU8(member + 1290 + skill, &m.cachedSkillStage[skill]) ||
+            !PHReadU16(member + (skill ? PHBattleEffectiveAssistOffset + PHBattleAssistSkillLevelByte : 1298),
+                       &m.skillLevel[skill])) return skill ? @"武裝技能階段／次數／等級" : @"本體技能階段／次數／等級";
+        m.skillStage[skill] = uint8_t(stage); m.skillUses[skill] = uint16_t(uses);
+    }
+    return nil;
+}
+
 bool ReadAutomationFields(PHOrbSnapshot &state, bool eight = false, NSString **reason = nullptr) {
     auto &out = state.automation;
     out.valid = false;
@@ -40,46 +74,50 @@ bool ReadAutomationFields(PHOrbSnapshot &state, bool eight = false, NSString **r
     for (unsigned i = 0; i < 6; ++i) {
         const uintptr_t member = impl + PHBattleMemberOffset + i * PHBattleMemberStride;
         auto &m = out.members[i];
-        uint8_t flags = 0; uint32_t nativeState = 0, record = 0, bind = 0, charge = 0, shadow = 0, overrideID = 0, assistState = 0;
+        uint8_t flags = 0; uint32_t nativeState = 0, record = 0;
         uintptr_t parameter = 0;
         if (!PHReadU8(member, &flags) || !PHReadU32(member + PHOrbSkillMemberStateOffset, &nativeState) || nativeState > 7)
             return fail(@"隊員動作狀態", i);
         m.state = uint8_t(nativeState); out.busy |= nativeState != 0;
         m.active = (flags & 1u) != 0;
-        if (!m.active) continue;
+        // The local 4P avatar has an active skill on a private parameter row.
+        // Keep active=false and number=0 for attacks, awakenings and leaders.
+        const auto &leaders = state.leaderContext;
+        const bool extra = i == PHOrbFourExtraSlot && state.multiplayer.kind == PHOrbMultiplayerFour &&
+            !flags && leaders.extraHelper && leaders.known;
+        if (!m.active && !extra) continue;
         PHOrbLeaderReadDiagnostics diagnostic{};
         PHBattleMemberIdentity identity{};
         if (!PHReadBattleMemberIdentity(member, key1, key2, identity)) return fail(@"本體／武裝身分", i);
         const uint32_t id = identity.currentCatalogID;
-        if (id >= 1000000u && records == catalogCount &&
+        if (!extra && id >= 1000000u && records == catalogCount &&
             (!PHReadU32(save + PHOrbLeaderCatalogRecordsOffset,&records) || records<catalogCount || records>0x20000 ||
              catalog>UINTPTR_MAX-size_t(records)*PHBattleCatalogStride)) return fail(@"固定版本圖鑑範圍",i);
-        if (!id || id > INT32_MAX ||
+        if (!PHReadPointer(member + PHBattleCardParamOffset, &parameter)) return fail(@"本體圖鑑資料", i);
+        if (extra) {
+            if (id != 10000000u || id != leaders.catalogIDs[1] || identity.sourceBodyID != leaders.sourceCatalogIDs[1] ||
+                identity.persistentFormID || identity.temporaryFormID || identity.temporaryTurns ||
+                parameter != leaders.parameters[1]) return fail(@"4P 額外主動技來源", i);
+        } else if (!id || id > INT32_MAX ||
             (!eight && id >= 1000000u && (identity.temporaryTurns || id % 1000000u != PHBattleUnderlyingBodyID(&identity))) ||
             !PHBattleNumberForCatalogID(id % 1000000u, &m.number) ||
-            !PHReadPointer(member + PHBattleCardParamOffset, &parameter) ||
             !LeaderParameterMatches(catalog, catalogCount, records, id, parameter, diagnostic) ||
             !PHReadU32(parameter, &record) || record != id)
             return fail(@"本體圖鑑資料", i);
-        if (!SmallProtected(member + PHBattleChargeOffset, key1, key2, UINT16_MAX, charge) ||
-            !PHReadU32(member + PHBattleChargeShadowOffset, &shadow)) return fail(@"蓄技受保護資料", i);
-        const uint32_t recordedCharge = shadow ^ 0x68fb65ceu;
-        // JP 23.6.1: 0x10056A118 caps +456 at body CD after assist loss,
-        // without changing +1512. Rebuild (0x1005A1588) and later assist
-        // restoration do not repair that bookkeeping copy. 0x100569F9C
-        // increments both independently, saturating at 9999. It can remain
-        // above the unanimous protected charge until a native reset/delay.
-        // Use only +456 for readiness. Never restore charge from the copy,
-        // invoke a getter to normalize it, or weaken the separate 8P gate.
-        if (recordedCharge != charge && (eight || recordedCharge < charge || recordedCharge > 9999))
-            return fail([NSString stringWithFormat:@"蓄技資料（目前 %u，副本 %u）", charge, recordedCharge], i);
-        if (!SmallProtected(member + PHOrbSkillBindOffset, key1, key2, UINT8_MAX, bind) ||
-            !PHReadU32(member + PHOrbSkillOverrideOffset, &overrideID) ||
-            !SmallProtected(member + PHBattleAssistStateOffset, key1, key2, UINT16_MAX, assistState))
-            return fail(@"封鎖／技能選擇／武裝保留狀態", i);
-        m.bound = int8_t(uint8_t(bind)) > 0; m.charge = uint16_t(charge);
-        m.assistState = uint16_t(assistState);
-        if (m.bound) out.playerEffects |= PHOrbPlayerMemberBind;
+        float motion = 0, target = 0;
+        if (!PHReadMemory(member + 1116, &motion, sizeof(motion)) || !PHReadMemory(member + 1120, &target, sizeof(target)) ||
+            !std::isfinite(motion) || !std::isfinite(target)) return fail(@"隊員動畫資料", i);
+        out.window &= motion == target;
+        if (motion != target) out.windowBlocks |= PHOrbSkillWindowMemberAnimation;
+        out.busy |= motion != target;
+        if (NSString *field = ReadMemberSkillFields(member, key1, key2, m, eight || extra, extra)) {
+            if (!extra) return fail(field, i);
+            // Preserve the observed motion state, never a partial charge or
+            // selection. The verified avatar identity remains in leaderContext.
+            m = {}; m.state = uint8_t(nativeState);
+            continue;
+        }
+        if (m.active && m.bound) out.playerEffects |= PHOrbPlayerMemberBind;
         m.assistCatalogID = identity.effectiveAssistID;
         uint8_t assistVariant = 0;
         if (m.assistCatalogID && !PHReadU8(member + PHBattleEffectiveAssistOffset + PHBattleAssistVariantByte, &assistVariant))
@@ -103,27 +141,6 @@ bool ReadAutomationFields(PHOrbSnapshot &state, bool eight = false, NSString **r
             m.identityAssist = assist;
         }
         m.temporaryKnown = true;
-        // Keep authoritative stages/use counts and the derived stage cache
-        // separately: can-use refreshes the cache only after basic readiness.
-        for (unsigned skill = 0; skill < 2; ++skill) {
-            uint32_t stage = 0, uses = 0;
-            if (!SmallProtected(member + 344 + 16 * skill, key1, key2, UINT8_MAX, stage) ||
-                !SmallProtected(member + 488 + 16 * skill, key1, key2, UINT16_MAX, uses) ||
-                !PHReadU8(member + 1290 + skill, &m.cachedSkillStage[skill]) ||
-                !PHReadU16(member + (skill ? PHBattleEffectiveAssistOffset + PHBattleAssistSkillLevelByte : 1298),
-                           &m.skillLevel[skill])) return fail(skill ? @"武裝技能階段／次數／等級" : @"本體技能階段／次數／等級", i);
-            m.skillStage[skill] = uint8_t(stage); m.skillUses[skill] = uint16_t(uses);
-        }
-        float motion = 0, target = 0;
-        if (!PHReadMemory(member + 1116, &motion, sizeof(motion)) || !PHReadMemory(member + 1120, &target, sizeof(target)) ||
-            !std::isfinite(motion) || !std::isfinite(target)) return fail(@"隊員動畫資料", i);
-        // Native preparation clears an old choice when starting a new use.
-        // Keep its exact value for race checks; state, not this retained ID,
-        // tells us whether a selection dialog or skill is still in progress.
-        m.selection = overrideID;
-        out.window &= motion == target;
-        if (motion != target) out.windowBlocks |= PHOrbSkillWindowMemberAnimation;
-        out.busy |= motion != target;
     }
     uint16_t bindTurns = 0, sealTurns = 0, special = 0, timed = 0;
     uint8_t movement = 0, enemyTurn = 0;

@@ -69,8 +69,58 @@ static void FourDainDraftTests() {
     Check(PHFourMemberFit(s,s.candidates[3],31).awakenings==4,
         "a named light five gives full weight to one compatible shape");
 }
+static void FourAlbertPatternDraftTests() {
+    // 63bd4414, 0.5.98 run 1. The extra avatar is independent of the offers.
+    PHFourState s{}; s.leader=9006657; s.autoConversionPreference=s.autoHealingPreference=true;
+    s.preference.known=true; s.preference.length=8; s.preference.lengthColors=63;
+    s.preference.requiredColorCounts[63]=1; s.preference.combo=4;
+    s.leaderCard=RecordedFourCard(s.leader,12,4,109,43,43,43628,0,4,0,6,true);
+    s.leaderCard.skill.generationSlots[2]=9;
+    s.candidates[0]=RecordedFourCard(10012779,1,1,56,56,126,52015,0,1,0,6,true);
+    s.candidates[1]=RecordedFourCard(10004413,2,2,27,27,80,36051,63,0,0,8,true);
+    s.candidates[2]=RecordedFourCard(10006158,4,4,27,80,56,43645,31,0,0,3,true);
+    s.candidates[3]=RecordedFourCard(20004013,24,8,56,109,119,46322,0,8,0,6,true);
+    s.candidates[3].skill.generationSlots[3]=18;
+    s.candidates[4]=RecordedFourCard(10003903,24,16,61,125,124,43658,24,0,0,6,true);
+    const double leader=PHFourComposition(s,0).autoSkill;
+    const double backup=PHFourComposition(s,8).autoSkill-leader;
+    Check(leader>0 && backup>0 && backup<leader && PHFourChoose(s)==3,
+        "46322 backs up the leader's wood generator and takes the first HOLD");
+    auto manual=s; manual.autoConversionPreference=false;
+    Check(!PHFourComposition(manual,8).autoSkill && PHFourComposition(manual,8).manualSkill>leader,
+        "the conversion switch covers both the fixed leader and perimeter converter");
+    HoldRecordedFourCard(s,3);
+    Check(PHFourChoose(s)==1,"the second HOLD retains the water attacker");
+    HoldRecordedFourCard(s,1);
+    Check(PHFourChoose(s)==-2,"refresh after two confirmed members");
+
+    s.offerIndex=1;
+    s.candidates[0]=RecordedFourCard(10003509,3,1,56,60,45,43558,33,0,3,6,true);
+    s.candidates[1]=RecordedFourCard(10002236,18,2,117,122,43,43737,0,2,0,5,true);
+    s.candidates[1].skill.consumedColors=36; s.candidates[1].skill.healPercent=20;
+    s.candidates[2]=RecordedFourCard(10003414,6,4,56,79,78,36052,0,0,0,5,false);
+    s.candidates[3]=RecordedFourCard(10000812,10,8,56,78,60,36048,0,0,0,4,false);
+    s.candidates[3].skill.known=false; s.candidates[3].skill.partial=true;
+    s.candidates[3].skill.attackColors=8; s.candidates[3].skill.attackPercent=200;
+    s.candidates[4]=RecordedFourCard(10001949,18,16,27,80,78,43646,27,0,0,5,true);
+    Check(PHFourChoose(s)==1,"two eight-link sources leave room for the 20 percent heal in offer two");
+    HoldRecordedFourCard(s,1);
+    Check(PHFourChoose(s)==-2,"keep one slot for the final offer");
+
+    s.offerIndex=2;
+    s.candidates[0]=RecordedFourCard(10003747,5,1,56,104,78,36055,45,0,0,4,false);
+    s.candidates[1]=RecordedFourCard(10003510,6,2,56,60,45,43561,34,0,3,6,true);
+    s.candidates[2]=RecordedFourCard(10012781,4,4,56,56,126,52021,0,4,0,6,true);
+    s.candidates[3]=RecordedFourCard(10003522,12,8,124,123,45,46323,0,44,0,4,true);
+    s.candidates[3].skill.generationSlots[2]=s.candidates[3].skill.generationSlots[3]=12;
+    s.candidates[3].skill.generationSlots[5]=6; s.candidates[3].skill.consumedColors=19;
+    s.candidates[4]=RecordedFourCard(10002239,20,16,120,125,43,43746,0,16,0,5,true);
+    s.candidates[4].skill.healPercent=20; s.candidates[4].skill.consumedColors=40;
+    Check(PHFourChoose(s)==0,"the final offer adds fire coverage and the first heart-four awakening");
+}
 static void FourRecordedDraftTests() {
     FourDainDraftTests();
+    FourAlbertPatternDraftTests();
     {
         // a85ec684, 0.5.96: the three offers selected a single converter and
         // three manual attack boosts, passing a 20% heal in every offer.
@@ -87,8 +137,8 @@ static void FourRecordedDraftTests() {
         a.candidates[3]=RecordedFourCard(10002943,24,8,27,80,56,43644,63,0,0,3,true);
         a.candidates[4]=RecordedFourCard(10004740,24,16,109,119,120,46319,0,24,0,4,true);
         a.candidates[4].skill.generationSlots[3]=a.candidates[4].skill.generationSlots[4]=9;
-        Check(PHFourComposition(a,0).autoSkill==0 && PHFourChoose(a)==2,
-            "the fixed leader's generator stays manual and the first wood heart-four provider is retained");
+        Check(PHFourComposition(a,0).autoSkill>0 && PHFourChoose(a)==2,
+            "the fixed leader supplies wood and the first wood heart-four provider is retained");
         HoldRecordedFourCard(a,2);
         const auto generator=PHFourMemberFit(a,a.candidates[4],31);
         const auto shuffle=PHFourMemberFit(a,a.candidates[3],31);

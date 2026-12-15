@@ -569,6 +569,14 @@ int main() { @autoreleasepool {
         r.p[2]=32; Put(table+260,r); k={}; budget=32;
         Check(SkillPreference(save,5,k,budget) && k.generatedColors==12 && k.consumedColors==19 && !k.generationSlots[5],
             "excluded hearts remain possible even when the final generation request has zero slots");
+        r={}; r.type=176; r.p[0]=r.p[4]=63; r.p[1]=r.p[2]=r.p[3]=33; r.p[5]=3;
+        Put(table+260,r); k={}; budget=32;
+        Check(SkillPreference(save,5,k,budget) && k.recoveryCompatible && k.converts &&
+            k.generatedColors==8 && k.generationSlots[3]==18 && !k.consumedColors,
+            "46322 has eighteen light targets on an ordinary unlocked board");
+        r.p[5]=6; Put(table+260,r); k={}; budget=32;
+        Check(!SkillPreference(save,5,k,budget) && !k.recoveryCompatible,
+            "a non-basic pattern colour cannot claim conversion credit");
         for (unsigned type:{127u,128u}) {
             r={}; r.type=type;
             for (unsigned pair=0;pair<4;++pair) { r.p[pair*2]=1u<<pair; r.p[pair*2+1]=1u<<(pair+1); }

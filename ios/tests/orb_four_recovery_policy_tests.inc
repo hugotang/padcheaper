@@ -38,7 +38,7 @@ static void FourHealingPolicyTests() {
         if (fault==14) bad.assistRecovery.leaderGoalOverflow=true;
         Check(!PHOrbFourHealingBenefit(bad,1),"HP evidence, useful amount, charge and preserved leader conditions gate healing");
     }
-    Check(!PHOrbFourHealingBenefit(s,0) && !PHOrbFourHealingBenefit(s,5),"leader and extra helper cannot use the selected-member HP capability");
+    Check(!PHOrbFourHealingBenefit(s,0) && !PHOrbFourHealingBenefit(s,5),"empty leader and avatar evidence cannot authorize healing");
     e.heartFourKnown=true; e.heartFourProviders=2;
     Check(PHOrbFourPreferredHeartCount(s)==4,"low HP and effective recovery awakening prefer an available four-heart match");
     Check(!PHOrbFourOrdinaryHeartRecoveryPreferred(s),"effective heart-four preference keeps its distinct ranking");
@@ -253,8 +253,31 @@ static void FourRecoveryPolicyTests() {
         if (fault==7) { bad.fourSkills.members[1].effectCount=2; bad.fourSkills.members[1].effects[1]={999,{}}; }
         Check(!PHOrbFourConversionBenefit(bad,1),"unready, unknown, wrong-source or unpredictable conversion cannot authorize a skill");
     }
-    Check(!PHOrbFourConversionBenefit(s,0) && !PHOrbFourConversionBenefit(s,5),"only the four selected members are eligible");
+    Check(!PHOrbFourConversionBenefit(s,0) && !PHOrbFourConversionBenefit(s,5) && !PHOrbFourConversionBenefit(s,6),
+        "missing leader and extra evidence or an out-of-range slot cannot authorize conversion");
     unsigned counts[6]{};
+    {
+        auto board=s.board; std::fill_n(board.types,30,0);
+        auto pattern=m; pattern.effects[0]={176,{63,33,33,33,63,3}};
+        Check(PHOrbFourProjectedCounts(board,pattern,counts) && counts[3]==18 && counts[0]==12,
+            "46322 converts the 18 outer cells of an unlocked 6x5 board to light");
+        board.flags[0]=board.flags[7]=PHOrbFlagLocked;
+        Check(PHOrbFourProjectedCounts(board,pattern,counts) && counts[3]==17 && counts[0]==13,
+            "a locked corner is preserved while an interior lock has no effect");
+        pattern.effectCount=2; pattern.effects[1]=pattern.effects[0]; pattern.effects[0]={172,{}};
+        Check(PHOrbFourProjectedCounts(board,pattern,counts) && counts[3]==18,
+            "unlocking before a fixed pattern includes the protected corner");
+        board.flags[0]=board.flags[7]=0; pattern.effects[0]={71,{0,1,-1}};
+        Check(!PHOrbFourProjectedCounts(board,pattern,counts),"a pattern after a shuffle cannot assume exact positions");
+        board.types[1]=2; pattern.effectCount=1; pattern.effects[0]={176,{2,0,0,0,0,5}};
+        Check(PHOrbFourProjectedCounts(board,pattern,counts) && counts[5]==1 && !counts[2],
+            "the first mask starts at the top left and uses an index for the target colour");
+        board.types[1]=5;
+        Check(!PHOrbFourProjectedCounts(board,pattern,counts),"unchanged pattern cells give no conversion benefit");
+        for (const auto &bad:{PHOrbFourEffect{176,{}},PHOrbFourEffect{176,{64}},PHOrbFourEffect{176,{-1}},
+            PHOrbFourEffect{176,{1,0,0,0,0,6}},PHOrbFourEffect{176,{1,0,0,0,0,3,1}}})
+            Check(!PHOrbFourEffectKnown(bad),"reject empty, out-of-board, random, hazard or extended patterns");
+    }
     m.effects[0]={141,{12,44,0}};
     Check(PHOrbFourProjectedCounts(s.board,m,counts) && counts[2]==12 && counts[3]==12 && counts[5]==6,
         "native generation truncates in colour order at thirty positions, not twelve of every colour");

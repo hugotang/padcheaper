@@ -103,6 +103,13 @@ double TimeAvailable(const PHOrbSnapshot &state) {
 double StepDuration(const PHOrbSnapshot &state) {
     return state.fps >= 15 && state.fps <= 120 ? std::ceil(StepSeconds * state.fps) / state.fps : StepSeconds;
 }
+double MultiplayerSearchRoom(const PHOrbSnapshot &state, bool fourPuzzle) {
+    const double available=state.multiplayer.remainingSeconds-ArmDelay-TimeMargin;
+    const double room=available-StepDuration(state);
+    // A native revival can leave just over one second. Reserve most of the
+    // usable time for movement while retaining the 50 ms search minimum.
+    return fourPuzzle ? std::min(room,std::max(.05,available/4)) : room;
+}
 double RouteExecutionLimit(const PHOrbSnapshot &state, const PHOrbRoute &route) {
     const double settle = route.fishingExchangeCount && state.fps ?
         (route.fishingExchangeCount + 1) * std::max(2.0,std::ceil(0.20 * state.fps)) / state.fps : 0;
@@ -1063,7 +1070,7 @@ struct EightPreparationState {
     _skillWindowWaitAt = 0;
     const bool smartFour=_smartOnceActive && _preview.multiplayer.kind==PHOrbMultiplayerFour;
     if (smartFour && (_fourPuzzle || [self fourFallbackEnabled]) && !_fourSolveDeadline) {
-        const double room=_preview.multiplayer.remainingSeconds-ArmDelay-TimeMargin-StepDuration(_preview);
+        const double room=MultiplayerSearchRoom(_preview,_fourPuzzle);
         const double saved=deferredFourFallback ? _fourRetryBudgetLeft : 1.0;
         const double seconds=std::max(0.0,std::min({1.0,saved,double(options.milliseconds)/1000,room}));
         _fourSolveDeadline=NSProcessInfo.processInfo.systemUptime+seconds;
@@ -1407,7 +1414,7 @@ struct EightPreparationState {
             [self recordPlanningStatus:@"window-closed" reason:reason]; [self queueStop:reason]; return;
         }
         if (_live.multiplayer.kind != PHOrbMultiplayerThreeSolo) {
-            const double searchRoom = _live.multiplayer.remainingSeconds - ArmDelay - TimeMargin - StepDuration(_live);
+            const double searchRoom = MultiplayerSearchRoom(_live,_fourPuzzle);
             if (searchRoom < 0.05) {
                 NSString *reason = @"多人本機操作時間不足，未開始求路";
                 [self recordPlanningStatus:@"window-closed" reason:reason]; [self queueStop:reason]; return;

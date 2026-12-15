@@ -243,6 +243,7 @@ typedef struct {
 
 // 4P conversion/HP recovery is an independent, one-board capability. The exact
 // native effect sequence is retained; partial decoding cannot authorize use.
+enum { PHOrbFourExtraSlot = 5, PHOrbFourSkillSlots = 6 };
 typedef struct { uint16_t type; int32_t params[8]; } PHOrbFourEffect;
 typedef struct {
     uintptr_t parameter;
@@ -254,7 +255,7 @@ typedef struct {
     PHOrbFourEffect effects[16];
 } PHOrbFourMember;
 typedef struct {
-    PHOrbFourMember members[5];
+    PHOrbFourMember members[PHOrbFourSkillSlots];
     uintptr_t catalog, skills;
     uint32_t catalogCount, catalogRecords, skillCount;
     uint64_t healRateSignature;

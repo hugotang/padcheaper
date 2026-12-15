@@ -11,7 +11,7 @@ typedef struct {
     uint32_t id;
     uint64_t signature;
     uint8_t boardColors, generatedColors, consumedColors, combos, attackColors;
-    uint8_t generationSlots[6]; // Type 141 upper bounds before native exclusions on the actual board.
+    uint8_t generationSlots[6]; // Type 141/176 target counts before exclusions or locks on the actual board.
     uint16_t timeTenths, cooldown, attackPercent;
     uint32_t healFixed;
     uint16_t healPercent;
