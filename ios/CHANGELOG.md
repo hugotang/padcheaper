@@ -1,8 +1,9 @@
 # PADCheaper iOS 版本紀錄
 
-## 0.5.98-orbs（2026-12-15 編譯測試）
+## 0.5.98-orbs（2026-12-15 交付）
 
 - 調整 4P 恰好五消的選員評分，改善四心與備用回復技的取捨。schema 14 保留開技前的敵方狀態，分開列出隊長珠量條件和轉色效益。[版本說明](docs/release-0.5.98.md)
+- 提早回溯低血量時兼顧首消 Combo 和多組心珠的路徑。ダイン第 11 盤回復評分從 CI #291 的 72 升至 80，通過原盤門檻。完整測試、iPhoneOS 編譯與簽章、四輪模擬器 UI 通過。[CI #292](https://github.com/hugotang/padcheaper/actions/runs/49478774612) · [驗證收據](research/verification-0.5.98.json)
 
 ## 0.5.97-orbs（2026-12-15 交付）
 

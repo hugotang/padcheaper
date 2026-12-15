@@ -8,6 +8,10 @@
 - 低血量以普通心群回血時，若盤上至少有六心，會提早探索能拆成兩組三心、同時增加首消 Combo 的路徑。
 - 診斷 schema 14 在 `skillHistory` 保留原生開技判定前後的敵方狀態。`projectedTier` 記錄轉色後能達成的隊長珠量條件，`benefitTier` 記錄本盤轉色的補救效益。純輔助技能如 `36050` 會列為 `support-only`。
 
+## 編譯測試
+
+2026-12-15 交付，建置來源 `b64eedbc4f13a79485b6ae3f1c9227b31076ecc2`。macOS 的ダイン第 11 盤在 396 ms 內以 40 步達成恰好五消、三攻色、首消 7 Combo 和兩組三心。回復評分 80 來自首消珠組與 Combo，實際 HP 增量待真機驗收。[CI #292](https://github.com/hugotang/padcheaper/actions/runs/49478774612) · [驗證收據](../research/verification-0.5.98.json)
+
 ## 手機驗收
 
 載入後確認顯示 `0.5.98-orbs`，在 4P 大廳啟動「配對打一場」。本場結束後可從診斷核對三批選員、敵技等待、實際 HP 變化及放珠結果。手機驗收尚待進行。[開發及驗收紀錄](development.md)
