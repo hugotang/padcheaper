@@ -177,11 +177,14 @@ static void FourSkillHistoryTests() {
         e->live.page=PHFourBattle; b->live=Board(); b->live.wave=3; b->completed=20;
         NSDictionary *wait=@{@"seconds":@3.05,@"dueMask":@1,@"sawPhase8":@YES,@"sawFinishing":@YES,
             @"boardChanged":@YES,@"hpChanged":@NO};
+        NSDictionary *clear=@{@"enemyTimingKnown":@YES,@"enemyDueMask":@0,@"enemyFinishing":@NO};
         NSMutableDictionary *trace=[@{@"attemptID":@7,@"slot":@2,@"skill":@46319,@"purpose":@"leader-conversion",@"enemyWait":wait,@"status":@"started",
-            @"nativeAttempt":@{@"nativeCanUseCalled":@YES,@"nativeCanUseResult":@YES,@"nativeStartCalled":@YES,@"reasonCode":@"started"}} mutableCopy];
+            @"projectedTier":@2,@"benefitTier":@2,
+            @"nativeAttempt":@{@"nativeCanUseCalled":@YES,@"nativeCanUseResult":@YES,@"nativeStartCalled":@YES,@"reasonCode":@"started",
+                @"expected":clear,@"before":clear,@"afterCanUse":clear}} mutableCopy];
         if (scenario==3) {
             trace[@"skill"]=@43740; trace[@"purpose"]=@"hp-recovery"; trace[@"hpKnown"]=@YES; trace[@"hpBefore"]=@49;
-            trace[@"maximumHP"]=@10000; trace[@"projectedHPGain"]=@2000;
+            trace[@"maximumHP"]=@10000; trace[@"projectedHPGain"]=@2000; trace[@"benefitTier"]=@0;
         }
         b->skillTrace=[trace copy]; b->preparation=1; Tick(owner,e,12); Tick(owner,e,12.1);
         NSDictionary *pending=[owner.snapshot[@"skillHistory"] firstObject];
@@ -204,6 +207,7 @@ static void FourSkillHistoryTests() {
             NSDictionary *row=[owner.snapshot[@"lastRun"][@"skillHistory"] firstObject];
             Check(!owner.active && [pending[@"status"] isEqual:@"started"] && [row[@"status"] isEqual:@"healing-unconfirmed"] &&
                 [row[@"receipt"] boolValue] && [row[@"boardReread"] boolValue] && ![row[@"submitted"] boolValue] &&
+                [row[@"projectedTier"] isEqual:@2] && [row[@"benefitTier"] isEqual:@0] &&
                 [row[@"hpKnown"] boolValue] && [row[@"hpBefore"] isEqual:@49] && [row[@"hpAfter"] isEqual:@49] && [row[@"actualHPGain"] isEqual:@0] &&
                 [row[@"projectedHPGain"] isEqual:@2000] && [row[@"maximumHP"] isEqual:@10000],
                 "a receipt with no observed HP increase retains its own readback status and never claims healing");
@@ -252,6 +256,10 @@ static void FourSkillHistoryTests() {
             "retain the first attempt and last 31 independently of the eight detailed boards and native totals");
         if (history.count!=32) continue;
         NSDictionary *first=history.firstObject,*last=history.lastObject;
+        NSDictionary *sample=@{@"known":@YES,@"dueMask":@0,@"finishing":@NO};
+        Check([first[@"enemyTiming"] isEqual:@{@"expected":sample,@"before":sample,@"afterCanUse":sample}] &&
+            !last[@"enemyTiming"] && !last[@"projectedTier"] && !last[@"benefitTier"],
+            "enemy checks outlive board eviction and a skipped native call inherits no timing or tiers");
         Check([first[@"attemptID"] intValue]==7 && [first[@"seconds"] doubleValue]==11 && [first[@"wave"] intValue]==3 &&
             [first[@"board"] intValue]==1 && [first[@"skill"] intValue]==46319 && [first[@"slot"] intValue]==2 &&
             [first[@"status"] isEqual:@"confirmed"] && [first[@"confirmedComboBonus"] isEqual:@0] && [first[@"revivalSerial"] isEqual:@4] &&
@@ -334,7 +342,7 @@ int main() { @autoreleasepool {
         Check(s.active && e->sends==4 && e->action==PHFourPick,"settled verified draft resumes selection exactly once");
         NSArray<NSDictionary *> *history=s.snapshot[@"nativeHistory"];
         NSDictionary *first=history.lastObject[@"page"];
-        Check([s.snapshot[@"schema"] intValue]==13 && first[@"draftPhase"]!=nil && first[@"globalOverlay"]!=nil,
+        Check([s.snapshot[@"schema"] intValue]==14 && first[@"draftPhase"]!=nil && first[@"globalOverlay"]!=nil,
             "bounded transition history includes modal and phase diagnostics");
     }
     {

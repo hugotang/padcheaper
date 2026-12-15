@@ -159,6 +159,9 @@ static void FourAlbertConversionSessionTests() {
             if (scenario==2) Check([trace[@"needsHealing"] boolValue] && [trace[@"heartFourPreferred"] boolValue] &&
                 ![trace[@"healingDeferredForHeartFour"] boolValue] && [trace[@"status"] isEqual:@"no-beneficial-ready-skill"],
                 "critical HP checks for actual healing while retaining its separate four-heart puzzle preference");
+            if (scenario==4) Check([trace[@"candidates"][1][@"reason"] isEqual:@"projection-unavailable"] &&
+                trace[@"candidates"][1][@"projectedLeaderComboCapacity"]==NSNull.null,
+                "a locked random conversion still has no reliable projection");
         }
         [session queueStop:@"Albert skill fixture complete"];
     }
@@ -461,6 +464,7 @@ static void FourCompoundHealingSessionTests() {
         } else {
             Check(prepared==1 && e->healingCalls==1 && !e->conversionCalls && [trace[@"slot"] unsignedIntValue]==3 &&
                 [trace[@"skill"] unsignedIntValue]==43740 && [trace[@"purpose"] isEqual:@"hp-recovery"] &&
+                [trace[@"projectedTier"] isEqual:@2] && [trace[@"benefitTier"] isEqual:@2] &&
                 [trace[@"projectedHPGain"] unsignedIntValue]==200 && [trace[@"candidates"][1][@"benefitTier"] unsignedIntValue]==2,
                 "the next body skill repairs the missing eight-link and requires healing readback even at 40% HP");
             s.phase=2; s.automation.busy=false; s.automation.members[2].state=0; ++s.automation.skillUses;
@@ -482,11 +486,91 @@ static void FourCompoundHealingSessionTests() {
         [session queueStop:@"compound healing fixture end"];
     }
 }
+static void FourDainSkillTraceSessionTests() {
+    // 72adf0e0, 0.5.97 run 1. Board 10 retains counts only. Board 13
+    // retains the original positions, including one heart in the top row.
+    const unsigned counts10[]={5,4,4,7,3,7};
+    const uint8_t board13[]={1,5,2,2,4,1, 3,4,2,4,1,0, 5,0,1,0,4,3, 5,0,0,1,3,1, 2,3,4,3,0,3};
+    for (bool alternate:{false,true}) for (bool last:{false,true}) {
+        auto e=[FourConversionEngine new]; FourShortageBoard(e,5); auto &s=e->live;
+        SetLeaderContextFixture(&s,14098,52001,13834,0); SetExtraLeaderFixture(&s);
+        s.leaderContext.catalogIDs[0]=s.leaderContext.parameterIDs[0]=9014198;
+        s.leaderContext.sourceCatalogIDs[0]=s.automation.members[0].sourceCatalogIDs[0]=14198;
+        s.automation.members[0].nativeCatalogIDs[0]=9014198; s.automation.members[0].number=14098;
+        auto &leader=s.assistRecovery; leader.leaderGoals=leader.leaderAttackGoals=FourDainGoals();
+        leader.heartFourKnown=true; leader.heartFourProviders=alternate ? 1u<<2 : 0;
+        s.board.tapeMask=0; s.board.fixedStart=0; std::fill_n(s.board.flags,30,0);
+        if (last) std::copy_n(board13,30,s.board.types);
+        else {
+            unsigned cell=0;
+            for (unsigned c=0;c<6;++c) for (unsigned n=0;n<counts10[c];++n) s.board.types[cell++]=uint8_t(c);
+        }
+        s.automation.hpKnown=true; s.automation.hp=last ? 1890 : 4682; s.automation.maximumHP=10000;
+        s.fourSkills.valid=s.fourSkills.healRateKnown=true; s.fourSkills.healRate=10000; s.fourSkills.healRateSignature=1;
+        // For the alternate draft assume both new members are charged. Each
+        // board is an independent preparation, not a simulated match outcome.
+        auto member=[&](unsigned slot,uint32_t catalog,uint32_t skill,unsigned cooldown) -> PHOrbFourMember & {
+            auto &a=s.automation.members[slot]; auto &m=s.fourSkills.members[slot];
+            a.nativeCatalogIDs[0]=m.catalogID=catalog;
+            a.sourceCatalogIDs[0]=uint16_t(catalog%1000000u);
+            Check(PHBattleNumberForCatalogID(a.sourceCatalogIDs[0],&a.number),"Dain member has a valid display number");
+            a.active=true; a.assistCatalogID=0; a.selection=0; m.known=true; m.signature=m.sourceSlot=slot;
+            m.activeSkill=m.rootSkill=skill; a.charge=m.cooldown=cooldown;
+            return m;
+        };
+        auto &heal=member(1,10002239,43746,5); heal.effectCount=2;
+        if (last) s.automation.members[1].charge=3;
+        heal.effects[0]={117,{0,0,0,20}}; heal.effects[1]={20,{5,4,3,4}};
+        auto &support=member(3,10005991,36050,6); support.effectCount=1; support.effects[0]={173,{2,1,0,1}};
+        if (alternate) {
+            auto &boost=member(2,10002393,36061,6); boost.known=false; boost.unsupportedEffect=90;
+            auto &backup=member(4,10002237,43740,5); backup.effectCount=2;
+            backup.effects[0]={117,{0,0,0,20}}; backup.effects[1]={20,{5,2,0,2}};
+        } else {
+            auto &row=member(2,10012779,52015,6); row.effectCount=2;
+            row.effects[0]={128,{1,1}}; row.effects[1]={146,{1,1}};
+            auto &shield=member(4,10000812,36048,4); shield.known=false; shield.unsupportedEffect=3;
+        }
+        e->conversionResult=PHOrbSkillStarted;
+        auto session=[[PHOrbSession alloc] initWithEngine:e]; Tick(session,e,Frame()); PHOrbSnapshot state{};
+        Check([session readFourBattle:&state frame:Frame() reason:nil],"read Dain skill diagnostic fixture");
+        const NSInteger prepared=[session prepareFourBoard:&state frame:Frame() reason:nil];
+        NSDictionary *trace=session.snapshot[@"fourSkillRecovery"];
+        if (alternate && !last) {
+            Check(prepared==0 && !e->healingCalls && !e->conversionCalls && [trace[@"healingDeferredForHeartFour"] boolValue],
+                "at 4682 HP the alternate heart-four holder lets the original seven hearts take priority");
+            [session queueStop:@"Dain heart-four preparation complete"];
+            continue;
+        }
+        NSDictionary *bypass=trace[@"candidates"][2];
+        Check([bypass[@"reason"] isEqual:@"support-only"] && [bypass[@"projectedTier"] isEqual:@2] &&
+            [bypass[@"benefitTier"] isEqual:@0] && [bypass[@"projectedLeaderComboCapacity"] isEqual:trace[@"leaderInventoryComboUpper"]],
+            "36050 leaves the board intact and supplies no conversion or healing benefit");
+        if (!last) {
+            Check(prepared==1 && e->healingCalls==1 && !e->conversionCalls && [trace[@"skill"] isEqual:@43746] &&
+                [trace[@"projectedTier"] isEqual:@2] && [trace[@"benefitTier"] isEqual:@0] && [trace[@"projectedHPGain"] isEqual:@2000],
+                "43746 preserves full Dain inventory on board 10 and is chosen for HP recovery alone");
+        } else if (alternate) {
+            Check(prepared==1 && e->healingCalls==1 && !e->conversionCalls && [trace[@"skill"] isEqual:@43740] &&
+                [trace[@"projectedTier"] isEqual:@2] && [trace[@"projectedHPGain"] isEqual:@2000],
+                "a charged 43740 can cover board 13 while 43746 recharges and all Dain clauses remain feasible");
+        } else {
+            Check(prepared==0 && !e->healingCalls && !e->conversionCalls && !trace[@"attemptID"] &&
+                [trace[@"candidates"][0][@"reason"] isEqual:@"not-charged"] &&
+                [trace[@"candidates"][1][@"reason"] isEqual:@"no-leader-improvement"] &&
+                [trace[@"candidates"][1][@"projectedLeaderComboCapacity"] isEqual:@7] &&
+                [trace[@"candidates"][3][@"reason"] isEqual:@"unsupported-skill"],
+                "board 13 cannot dispatch the ready support skill while the healer recharges");
+        }
+        [session queueStop:@"Dain skill diagnostic fixture end"];
+    }
+}
 static void FourConversionSessionTests() {
     FourAlbertConversionSessionTests();
     FourLongMatchSessionTests();
     FourDeferredHealingSessionTests();
     FourCompoundHealingSessionTests();
+    FourDainSkillTraceSessionTests();
     for (unsigned fault=0;fault<10;++fault) {
         auto e=[FourConversionEngine new]; FourShortageBoard(e,5); auto &s=e->live;
         s.automation.hpKnown=fault!=4; s.automation.hp=fault==3 ? 1000 : fault==6 ? 400 : 200; s.automation.maximumHP=1000;
@@ -517,6 +601,10 @@ static void FourConversionSessionTests() {
             }
         } else {
             Check(prepared==1 && e->healingCalls==1 && !e->conversionCalls,"HP recovery can run independently of conversion recovery");
+            NSDictionary *trace=session.snapshot[@"fourSkillRecovery"];
+            Check([trace[@"candidates"][0][@"reason"] isEqual:@"beneficial-healing"] &&
+                [trace[@"projectedTier"] isEqual:@2] && [trace[@"benefitTier"] isEqual:@0],
+                "pure healing projects the original inventory with zero conversion benefit");
             s.phase=2; s.automation.busy=false; a.state=0; ++s.automation.skillUses;
             s.fourReceipt={}; s.fourReceipt.valid=true; s.fourReceipt.slot=1;
             s.fourReceipt.skill=fault==5 ? 1002 : 1001; s.fourReceipt.catalogID=m.catalogID;

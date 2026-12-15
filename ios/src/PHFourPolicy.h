@@ -301,10 +301,19 @@ static inline PHFourFit PHFourMemberFit(const PHFourState &s,const PHFourCandida
     f.awakenings+=(p.combo>=10 ? 5 : compact ? 1 : .25)*PHFourAwakening(c,61);
     if (p.combo>=15) f.awakenings+=8*PHFourAwakening(c,144);
     if (p.exact==4 && exact) f.awakenings+=4*PHFourAwakening(c,27);
-    const bool leaderL=(p.ellColors&c.colors) || (p.exact==5 && exact);
-    f.awakenings+=(leaderL ? 4 : rainbow ? .3 : .8)*PHFourAwakening(c,60);
-    if ((p.crossColors&c.colors) || (p.exact==5 && exact)) f.awakenings+=4*PHFourAwakening(c,78);
-    if (p.exact==5 && exact) f.awakenings+=5*PHFourAwakening(c,126);
+    const unsigned ell=PHFourAwakening(c,60),cross=PHFourAwakening(c,78),tee=PHFourAwakening(c,126);
+    const bool exactFive=p.exact==5 && exact;
+    if (exactFive && !p.ellColors && !p.crossColors) {
+        // One five-orb group has one shape. A dual-attribute member can
+        // benefit from either of its colours among the permitted choices.
+        const double share=double(__builtin_popcount(exact))/__builtin_popcount(p.exactColors);
+        f.awakenings+=share*std::max({4*ell,4*cross,5*tee});
+    } else {
+        const bool leaderL=(p.ellColors&c.colors) || exactFive;
+        f.awakenings+=(leaderL ? 4 : rainbow ? .3 : .8)*ell;
+        if ((p.crossColors&c.colors) || exactFive) f.awakenings+=4*cross;
+        f.awakenings+=(exactFive ? 5 : rainbow ? .5 : 1)*tee;
+    }
     // A single wildcard link can be spent on only one colour. Keep the full
     // shape weight for a named colour and share it across alternatives.
     const double linkWeight=length ? 1.0/__builtin_popcount(p.lengthColors) : 0;
@@ -321,7 +330,6 @@ static inline PHFourFit PHFourMemberFit(const PHFourState &s,const PHFourCandida
     // Optional geometry has a cost on a 30-orb rainbow board. Credit it
     // modestly, instead of zeroing every awakening not named by the leader.
     if (!(p.exact==4 && exact)) f.awakenings+=(rainbow ? .6 : 1)*PHFourAwakening(c,27);
-    if (!(p.exact==5 && exact)) f.awakenings+=(rainbow ? .5 : 1)*PHFourAwakening(c,126);
     if (!squareWeight) f.awakenings+=(rainbow ? .15 : .7)*PHFourAwakening(c,48);
     const auto &k=c.skill;
     if (k.known || k.partial) {
@@ -345,7 +353,9 @@ static inline PHFourFit PHFourMemberFit(const PHFourState &s,const PHFourCandida
             if (k.boardColors && ((needed|attackColors)&k.boardColors)) {
                 const bool suppliesLink=p.length<=3 || (!(k.boardColors&~p.lengthColors) &&
                     30>(p.length-1)*__builtin_popcount(k.boardColors));
-                if (suppliesLink) conversion+=2;
+                // A multicolour shuffle projects three of each colour. The
+                // minimum-link bound does not cover larger exact-size goals.
+                if (suppliesLink && p.exact<=3) conversion+=2;
                 else manual+=.5;
             }
             if (p.length>3) for (unsigned color=0;color<6;++color)

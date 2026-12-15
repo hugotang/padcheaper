@@ -266,11 +266,17 @@
     for (unsigned slot=1;slot<=4;++slot) {
         const auto &m=skillState.fourSkills.members[slot]; const auto &a=skillState.automation.members[slot];
         unsigned after[6]{},capacity=0,remainingColors=0;
-        const bool projection=PHOrbFourProjectedCounts(skillState.board,m,after,&capacity,true,&remainingColors);
-        const unsigned projectedTier=projection ? PHOrbFourInventoryTier(skillState,after,capacity,PHOrbFourSkillCombo(m),remainingColors) : 0;
+        // An unchanged inventory is a valid projection for a heal or support skill.
+        // Conversion eligibility separately requires a real change on this board.
+        const bool projection=PHOrbFourProjectedCounts(skillState.board,m,after,&capacity,false,&remainingColors);
+        const bool supportOnly=projection && std::all_of(m.effects,m.effects+m.effectCount,[](const PHOrbFourEffect &effect) {
+            return effect.type==146 || effect.type==160 || effect.type==172 || effect.type==173;
+        });
+        const unsigned comboBonus=PHOrbFourSkillCombo(m);
+        const unsigned projectedTier=projection ? PHOrbFourInventoryTier(skillState,after,capacity,comboBonus,remainingColors) : 0;
         bool capacityRecovery=false,linkRecovery=false,wouldLoseHearts=false;
         const bool bodySelection=a.selection==0 || a.selection==UINT32_MAX;
-        const bool eligible=bodySelection && (!PHOrbFourSkillCombo(m) || comboKnown);
+        const bool eligible=bodySelection && (!comboBonus || comboKnown);
         const unsigned benefit=conversionEnabled && eligible ?
             PHOrbFourConversionBenefit(skillState,slot,_fourRouteRecovery,&capacityRecovery,&linkRecovery,&wouldLoseHearts) : 0;
         const uint32_t heal=needsHealing && eligible ? PHOrbFourHealingBenefit(skillState,slot) : 0;
@@ -280,14 +286,14 @@
             !a.active || a.bound || a.state ? @"member-unavailable" :
             !bodySelection ? @"selection-override" :
             a.charge<m.cooldown ? @"not-charged" : heal ? @"beneficial-healing" : !projection ? @"projection-unavailable" :
-            PHOrbFourSkillCombo(m) && !comboKnown ? @"combo-evidence-unavailable" :
+            supportOnly ? @"support-only" : comboBonus && !comboKnown ? @"combo-evidence-unavailable" :
             wouldLoseHearts ? @"would-lose-hearts" : benefit ? @"beneficial" : @"no-leader-improvement";
         [candidates addObject:@{@"slot":@(slot+1),@"catalog":@(m.catalogID),@"skill":@(m.activeSkill),
             @"known":@(m.known),@"unsupportedEffect":@(m.unsupportedEffect),@"charge":@(a.charge),
             @"cooldown":@(m.cooldown),@"projectedTier":@(projectedTier),@"benefitTier":@(benefit),@"projectedCapacity":@(capacity),
             @"projectedRemainingColors":@(remainingColors),
             @"projectedLeaderComboCapacity":projection ? @(PHOrbFourGoalComboCapacity(after,leader.leaderGoals,capacity,remainingColors)) : (id)NSNull.null,
-            @"comboBonus":@(PHOrbFourSkillCombo(m)),@"reason":skip,
+            @"comboBonus":@(comboBonus),@"reason":skip,
             @"projectedHPGain":@(heal),@"healRateKnown":@(skillState.fourSkills.healRateKnown),@"healRate":@(skillState.fourSkills.healRate),
             @"capacityRecovery":@(capacityRecovery),@"linkRecovery":@(linkRecovery),@"wouldLoseHearts":@(wouldLoseHearts),
             @"selection":@(int32_t(a.selection)),@"memberState":@(a.state)}];
@@ -321,9 +327,11 @@
         _fourRecoveryTrace=[trace copy];
         return 0;
     }
+    NSDictionary *selected=candidates[best-1];
     [trace addEntriesFromDictionary:@{@"status":result==PHOrbSkillStarted ? @"started" : result==PHOrbSkillUnavailable ? @"unavailable" : @"rejected",
         @"attemptID":@(++_fourRecoveryAttemptID),@"slot":@(best+1),@"catalog":@(skillState.fourSkills.members[best].catalogID),
-        @"skill":@(skillState.fourSkills.members[best].activeSkill),@"projectedTier":@(tier),
+        @"skill":@(skillState.fourSkills.members[best].activeSkill),
+        @"projectedTier":selected[@"projectedTier"],@"benefitTier":selected[@"benefitTier"],
         @"purpose":_fourRecoveryHealing ? @"hp-recovery" : @"leader-conversion",@"projectedHPGain":@(bestHeal),
         @"nativeAttempt":nativeAttempt ?: @{},@"reason":nativeReason ?: @""}];
     _fourRecoveryTrace=[trace copy];

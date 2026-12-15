@@ -168,6 +168,16 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
             @"nativeStartCalled":native[@"nativeStartCalled"] ?: @NO,@"reasonCode":native[@"reasonCode"] ?: @"",
             @"receipt":@NO,@"boardReread":@NO,@"submitted":@NO,@"releaseConfirmed":@NO,@"boardEvents":@[]} mutableCopy];
         if (trace[@"enemyWait"]) row[@"enemyWait"]=[trace[@"enemyWait"] copy];
+        // Keep the three native checks after this board leaves boardHistory.
+        // A missing check is distinct from a known clear enemy window.
+        NSMutableDictionary *timing=[NSMutableDictionary new];
+        for (NSString *stage in @[@"expected",@"before",@"afterCanUse"]) {
+            NSDictionary *sample=native[stage];
+            if (sample[@"enemyTimingKnown"]) timing[stage]=@{
+                @"known":sample[@"enemyTimingKnown"],@"dueMask":sample[@"enemyDueMask"] ?: NSNull.null,
+                @"finishing":sample[@"enemyFinishing"] ?: NSNull.null};
+        }
+        if (timing.count) row[@"enemyTiming"]=[timing copy];
         _currentSkill=[row copy];
     }
     const bool receipt=[trace[@"receipt"] boolValue] && ![_currentSkill[@"receipt"] boolValue];
@@ -176,7 +186,8 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
     if (!receipt && !reread && [_currentSkill[@"status"] isEqual:status]) return;
     NSMutableDictionary *row=[_currentSkill mutableCopy];
     row[@"status"]=status;
-    for (NSString *key in @[@"catalog",@"hpKnown",@"hpBefore",@"hpAfter",@"maximumHP",@"projectedHPGain",@"actualHPGain",@"confirmedComboBonus"])
+    for (NSString *key in @[@"catalog",@"hpKnown",@"hpBefore",@"hpAfter",@"maximumHP",@"projectedHPGain",@"actualHPGain",
+        @"confirmedComboBonus",@"projectedTier",@"benefitTier"])
         if (trace[key]) row[key]=trace[key];
     if (receipt) { row[@"receipt"]=@YES; ++_confirmedSkills; }
     if (reread) row[@"boardReread"]=@YES;
@@ -651,6 +662,8 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
                 s.offerIndex+1,link,combo,s.preference.known ? @"" : @"（部分隊長條件未解析）"];
             if (_decisions.count<16) [_decisions addObject:@{@"offer":@(s.offerIndex+1),@"action":@"pick",@"card":@(s.candidates[pick].id),
                 @"leaderKnown":@(s.preference.known),@"combo":@(s.preference.combo),@"length":@(s.preference.length),
+                @"exact":@(s.preference.exact),@"exactColors":@(s.preference.exactColors),
+                @"colors":@(s.preference.colors),@"colorCount":@(s.preference.colorCount),
                 @"lengthColors":@(s.preference.lengthColors),@"candidates":CandidateSnapshot(s)}];
             [self send:PHFourPick index:NSUInteger(pick) state:&s time:time];
         } else if (s.timerActive && s.durationLowerBound-s.elapsed<=1) {
@@ -668,7 +681,7 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
     NSArray *skills=_currentSkill ? [_skillHistory arrayByAddingObject:[self currentSkillRecord]] : [_skillHistory copy];
     NSDictionary *attempt=_attempted ? @{@"action":ActionName(_action),@"button":@(PHFourButtonID(_action,_sent)),
         @"card":@(_pick),@"accepted":@(_accepted),@"source":PageSnapshot(_sent)} : @{};
-    return @{@"schema":@13,@"runID":@(_runID),@"active":@(_active),@"phase":RunName(_phase),@"message":_message ?: @"",
+    return @{@"schema":@14,@"runID":@(_runID),@"active":@(_active),@"phase":RunName(_phase),@"message":_message ?: @"",
         @"nativeSkillAttempts":@(_nativeSkillAttempts),@"confirmedSkills":@(_confirmedSkills),
         @"skillHistory":skills ?: @[],@"skillHistoryDropped":@(_skillHistoryDropped),
         @"matchMismatch":_matchMismatch ?: @{},@"revivalWaiting":@(_reviving),@"revivalHistory":[_revivalEvents copy] ?: @[],

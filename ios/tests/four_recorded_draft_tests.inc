@@ -1,5 +1,5 @@
-// Full fixed IDs, attributes, three effective awakenings and skill effects
-// from the 0.5.88 phone log (d115f63e) and matching raw fixed-variant records.
+// Fixed IDs, attributes, three effective awakenings and skill effects from
+// the phone offers and matching fixed-variant records.
 static PHFourCandidate RecordedFourCard(uint32_t id,uint8_t colors,uint8_t primary,
     uint16_t a,uint16_t b,uint16_t c,uint32_t skill,uint8_t board,uint8_t generated,
     uint8_t combos,uint16_t cooldown,bool automatic) {
@@ -10,7 +10,67 @@ static PHFourCandidate RecordedFourCard(uint32_t id,uint8_t colors,uint8_t prima
     out.skill.recoveryCompatible=automatic;
     return out;
 }
+static void HoldRecordedFourCard(PHFourState &s,unsigned index) {
+    const unsigned slot=PHFourSelected(s);
+    s.held[slot]=s.candidates[index]; s.selected[slot]=s.held[slot].id;
+    s.candidates[index].selectable=false;
+}
+static void FourDainDraftTests() {
+    // 72adf0e0, 0.5.97 run 1. Each offer is scored with only earlier HOLDs.
+    PHFourState s{}; s.leader=9014198; s.autoConversionPreference=s.autoHealingPreference=true;
+    s.preference.known=true; s.preference.colors=31; s.preference.colorCount=3;
+    s.preference.exact=5; s.preference.exactColors=63;
+    s.preference.requiredColorCounts[63]=1; s.preference.requiredColorCounts[31]=3;
+    s.leaderCard=RecordedFourCard(s.leader,8,8,126,78,60,52011,0,40,0,6,true);
+    s.leaderCard.skill.generationSlots[3]=s.leaderCard.skill.generationSlots[5]=15;
+    s.leaderCard.skill.consumedColors=23;
+    s.candidates[0]=RecordedFourCard(10012779,1,1,56,56,126,52015,0,1,0,6,true);
+    s.candidates[1]=RecordedFourCard(10002393,18,2,109,117,104,36061,0,0,0,6,false);
+    s.candidates[1].skill.attackPercent=200; s.candidates[1].skill.attackColors=18;
+    s.candidates[2]=RecordedFourCard(10003511,20,4,56,60,45,43564,36,0,3,6,true);
+    s.candidates[3]=RecordedFourCard(10012782,8,8,56,126,45,52024,0,8,0,6,true);
+    s.candidates[4]=RecordedFourCard(10002239,20,16,120,125,43,43746,0,16,0,5,true);
+    s.candidates[4].skill.healPercent=20; s.candidates[4].skill.consumedColors=40;
+    Check(PHFourChoose(s)==4,"Dain keeps the 20% heal covering wood and dark");
+    HoldRecordedFourCard(s,4);
+    Check(PHFourChoose(s)==1,"water and the first heart-four holder outrank an optional fire T");
+    HoldRecordedFourCard(s,1);
+    Check(PHFourChoose(s)==-2,"retain both first-offer members through refresh");
+
+    s.offerIndex=1;
+    s.candidates[0]=RecordedFourCard(10005991,17,1,56,45,60,36050,0,0,0,6,false);
+    s.candidates[1]=RecordedFourCard(10003510,6,2,56,60,45,43561,34,0,3,6,true);
+    s.candidates[2]=RecordedFourCard(10001346,12,4,109,118,104,36062,0,0,0,6,false);
+    s.candidates[2].skill.attackPercent=200; s.candidates[2].skill.attackColors=12;
+    s.candidates[3]=RecordedFourCard(10002943,24,8,27,80,56,43644,63,0,0,3,true);
+    s.candidates[4]=RecordedFourCard(10004740,24,16,109,119,120,46319,0,24,0,4,true);
+    s.candidates[4].skill.generationSlots[3]=s.candidates[4].skill.generationSlots[4]=9;
+    const auto shuffle=PHFourMemberFit(s,s.candidates[3],31);
+    Check(shuffle.autoSkill==0 && shuffle.manualSkill>0,"six-colour shuffle lacks an exact-five inventory projection");
+    auto shortGroup=s; shortGroup.preference.exact=3;
+    Check(PHFourMemberFit(shortGroup,s.candidates[3],31).autoSkill>0,
+        "the six-colour shuffle still supplies the three-orb inventory guaranteed for each colour");
+    Check(PHFourChoose(s)==0,"Polowne supplies the missing fire attribute without automatic skill credit");
+    HoldRecordedFourCard(s,0);
+    Check(PHFourChoose(s)==-2,"keep a slot for the final native offer");
+
+    s.offerIndex=2;
+    s.candidates[0]=RecordedFourCard(10001947,9,1,27,80,60,43640,29,0,0,5,true);
+    s.candidates[1]=RecordedFourCard(10002711,10,2,27,80,56,43641,31,0,0,6,true);
+    s.candidates[2]=RecordedFourCard(10002237,20,4,118,123,43,43740,0,4,0,5,true);
+    s.candidates[2].skill.healPercent=20; s.candidates[2].skill.consumedColors=33;
+    s.candidates[3]=RecordedFourCard(10000812,10,8,56,78,60,36048,0,0,0,4,false);
+    s.candidates[3].skill.known=false; s.candidates[3].skill.partial=true;
+    s.candidates[3].skill.attackColors=8; s.candidates[3].skill.attackPercent=200;
+    s.candidates[4]=RecordedFourCard(10001949,18,16,27,80,78,43646,27,0,0,5,true);
+    Check(PHFourChoose(s)==2 && PHFourComposition(s,4).healingSkill>PHFourComposition(s,0).healingSkill,
+        "Dain retains five attacking colours and picks a second 20% heal over alternate five-orb shapes");
+    s.preference.exactColors=8;
+    Check(PHFourMemberFit(s,s.candidates[3],31).awakenings==4,
+        "a named light five gives full weight to one compatible shape");
+}
 static void FourRecordedDraftTests() {
+    FourDainDraftTests();
     {
         // a85ec684, 0.5.96: the three offers selected a single converter and
         // three manual attack boosts, passing a 20% heal in every offer.
@@ -19,11 +79,6 @@ static void FourRecordedDraftTests() {
         a.autoConversionPreference=a.autoHealingPreference=true;
         a.leaderCard=RecordedFourCard(9006657,12,4,109,43,43,43628,0,4,0,6,true);
         a.leaderCard.skill.generationSlots[2]=9;
-        auto hold=[&](unsigned index) {
-            const unsigned slot=PHFourSelected(a);
-            a.held[slot]=a.candidates[index]; a.selected[slot]=a.held[slot].id;
-            a.candidates[index].selectable=false;
-        };
         a.candidates[0]=RecordedFourCard(10002235,9,1,116,121,43,43734,0,1,0,5,true);
         a.candidates[0].skill.healPercent=20; a.candidates[0].skill.consumedColors=34;
         a.candidates[1]=RecordedFourCard(10012780,2,2,56,56,126,52018,0,2,0,6,true);
@@ -34,7 +89,7 @@ static void FourRecordedDraftTests() {
         a.candidates[4].skill.generationSlots[3]=a.candidates[4].skill.generationSlots[4]=9;
         Check(PHFourComposition(a,0).autoSkill==0 && PHFourChoose(a)==2,
             "the fixed leader's generator stays manual and the first wood heart-four provider is retained");
-        hold(2);
+        HoldRecordedFourCard(a,2);
         const auto generator=PHFourMemberFit(a,a.candidates[4],31);
         const auto shuffle=PHFourMemberFit(a,a.candidates[3],31);
         Check(shuffle.manualSkill>0 && shuffle.autoSkill==0,
@@ -42,7 +97,7 @@ static void FourRecordedDraftTests() {
         Check(generator.autoSkill>shuffle.autoSkill &&
             generator.autoSkill>PHFourMemberFit(a,a.candidates[1],31).autoSkill && PHFourChoose(a)==4,
             "nine light and dark generation better covers the link than six-colour shuffle or one row");
-        hold(4);
+        HoldRecordedFourCard(a,4);
         Check(PHFourChoose(a)==-2,"keep two first-offer members through refresh");
         a.offerIndex=1;
         a.candidates[0]=RecordedFourCard(10012779,1,1,56,56,126,52015,0,1,0,6,true);
@@ -57,7 +112,7 @@ static void FourRecordedDraftTests() {
         Check(!PHFourComposition(a,4).healingSkill && PHFourChoose(a)==1,
             "turning off healing removes its automatic-use credit from the same offer");
         a.autoHealingPreference=true;
-        hold(2);
+        HoldRecordedFourCard(a,2);
         Check(PHFourChoose(a)==-2,"the first healer remains held into the third offer");
         a.offerIndex=2;
         a.candidates[0]=RecordedFourCard(10002392,3,1,109,116,104,36060,0,0,0,6,false);
@@ -172,8 +227,8 @@ static void FourRecordedDraftTests() {
     s.candidates[1]=RecordedFourCard(10000814,17,16,56,78,60,36049,0,0,0,4,false);
     s.candidates[1].skill.known=false; s.candidates[1].skill.partial=true;
     s.candidates[1].skill.attackColors=16; s.candidates[1].skill.attackPercent=200;
-    Check(PHFourMemberFit(s,s.candidates[0],31).awakenings==4 && PHFourMemberFit(s,s.candidates[1],31).awakenings==8,
-        "Dain's exact five credits each compatible L or cross once");
+    Check(PHFourMemberFit(s,s.candidates[0],31).awakenings==4.0/3 && PHFourMemberFit(s,s.candidates[1],31).awakenings==4.0/3,
+        "two permitted attributes give the same five-orb share to an L or a choice between L and cross");
     Check(PHFourChoose(s)==1,"recorded Dain three-colour coverage no longer lets a fifth colour dominate compatible awakenings");
     const auto base=PHFourComposition(s,0);
     auto &healer=s.candidates[2]; healer=RecordedFourCard(10000101,8,8,104,0,0,1001,0,0,0,4,true);
