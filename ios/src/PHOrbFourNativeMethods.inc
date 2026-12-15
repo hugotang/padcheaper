@@ -64,6 +64,8 @@
         const auto &a=s.automation.members[slot]; const auto &m=s.fourSkills.members[slot];
         trace[key]=@{@"selection":@(int32_t(a.selection)),@"state":@(a.state),@"charge":@(a.charge),
             @"cooldown":@(m.cooldown),@"catalog":@(m.catalogID),@"skill":@(m.activeSkill),
+            @"enemyTimingKnown":@(s.automation.fourEnemyTimingKnown),@"enemyDueMask":@(s.automation.fourEnemyDueMask),
+            @"enemyFinishing":@(s.automation.fourEnemyFinishing),
             @"window":@(s.automation.window),@"busy":@(s.automation.busy),@"skillUses":@(s.automation.skillUses),
             @"remainingSeconds":std::isfinite(s.multiplayer.remainingSeconds) ? @(s.multiplayer.remainingSeconds) : NSNull.null};
     };
@@ -71,7 +73,7 @@
         _multiplayerOnce || _multiplayerBegan || !frame.ready || !frame.enabled || !NSThread.isMainThread)
         return finish(PHOrbSkillRejected,@"capability-invalid",@"4P 本盤技能授權或執行來源已失效");
     capture(*expected,@"expected");
-    if (!CheckFourConversionCode(frame.header))
+    if (!CheckFourConversionCode(frame.header) || !CheckEnemyDispatchCode(frame.header))
         return finish(PHOrbSkillUnavailable,@"code-mismatch",@"4P 技能來源或效果校驗不符，略過技能");
     PHOrbSnapshot live{};
     if (![self readFourRecovery:&live frame:frame reason:reason] || !PHOrbCanPreview(&live) ||
@@ -79,6 +81,10 @@
         !PHOrbSamePlanBoard(&_fourRecoveryMatch.board,&live.board))
         return finish(PHOrbSkillRejected,@"board-or-source-changed",@"4P 開技前盤面或隊員來源已改變");
     capture(live,@"before");
+    if (PHFourEnemyPending(*expected) || PHFourEnemyPending(live))
+        return finish(PHOrbSkillUnavailable,@"enemy-not-clear",@"4P 敵方行動尚未確認結束，未判定開技");
+    if (!expected->automation.fourEnemyTimingKnown || !live.automation.fourEnemyTimingKnown)
+        return finish(PHOrbSkillUnavailable,@"enemy-timing-unavailable",@"4P 無法讀取敵方行動時機，略過技能");
     if (![self readAssistRecovery:&live frame:frame reason:reason] ||
         !PHOrbSameAssistRecovery(&expected->assistRecovery,&live.assistRecovery))
         return finish(PHOrbSkillRejected,@"leader-evidence-changed",@"4P 開技前隊長條件已改變");
@@ -125,6 +131,8 @@
     trace[@"selectedSource"]=sourceKnown ? @(source) : NSNull.null;
     if (!sourceKnown || source)
         return finish(PHOrbSkillRejected,@"selected-source-not-body",@"4P 原生選定來源未確認為本體技");
+    if (!checked.automation.fourEnemyTimingKnown || PHFourEnemyPending(checked))
+        return finish(PHOrbSkillUnavailable,@"enemy-not-clear-after-can-use",@"4P 原生判定後敵方行動尚未確認結束，未開技");
     if (![self readAssistRecovery:&checked frame:frame reason:reason] ||
         !PHOrbSameAssistRecovery(&live.assistRecovery,&checked.assistRecovery))
         return finish(PHOrbSkillRejected,@"leader-changed-after-can-use",@"4P 原生技能判定後隊長條件改變");

@@ -50,6 +50,23 @@ static void FourLongMatchPolicyTests() {
     auto value=Evaluate(BoardCells(row),MakeContext(row,goals,false)).result;
     Check(value.goalsMet && value.rowGroups[1]==1 && value.largestGroups[1]==8 && !value.squareGroups[1],
         "ordinary eight-plus row diagnostics count the connected eight, not only activity profiles");
+    {
+        // Both arrangements have eight connected water cells. Moving one
+        // orb off the row completes a column, increasing actual hits 6 -> 7.
+        auto partial=row;
+        std::swap(partial.types[17],partial.types[10]);
+        auto first=goals; first.bonusFirstWave=true;
+        const auto guided=MakeContext(partial,first,true,false,true,policy,-1,0,{}, {},attack);
+        const auto six=Evaluate(BoardCells(partial),guided);
+        std::swap(partial.types[5],partial.types[16]);
+        const auto seven=Evaluate(BoardCells(partial),guided);
+        Check(guided.longMatchColors[0]==2 && six.result.largestGroups[1]==6 && seven.result.largestGroups[1]==7 &&
+            !six.result.goalHits[0] && !seven.result.goalHits[0] && six.goalProgress[0]<seven.goalProgress[0],
+            "4P link guidance distinguishes a marked seven from a six with two loose neighbours");
+        auto neutral=policy; neutral.preferLongMatchAttack=false;
+        Check(!MakeContext(partial,first,true,false,true,neutral,-1,0,{}, {},attack).longMatchColors[0],
+            "ordinary boards retain their original match guidance without 4P long-link preference");
+    }
     value=Evaluate(BoardCells(shaped),MakeContext(shaped,goals,false)).result;
     Check(value.squareGroups[1]==1 && value.largestGroups[1]==9 && !value.rowGroups[1],
         "a true isolated square is recorded without confusing it with a horizontal row");

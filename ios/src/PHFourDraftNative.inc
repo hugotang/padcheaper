@@ -123,13 +123,23 @@ bool SkillPreference(uintptr_t save,uint32_t id,PHFourSkill &out,unsigned &budge
         case 154:
             if (!tail(2) || !p[0] || p[0]>63 || !p[1] || p[1]>32 || (p[1]&(p[1]-1))) return false;
             out.generatedColors|=p[1]; out.consumedColors|=p[0]&~p[1]; return true;
-        case 141:
+        case 141: {
             if (!tail(3) || p[0]<1 || p[0]>30 || !p[1] || p[1]>63 || p[2]>63) return false;
-            out.generatedColors|=p[1];
-            // Filling at least 30 slots consumes every eligible colour, even
-            // when native truncates the last requested colour (12+12+6).
-            if (p[0]*__builtin_popcount(unsigned(p[1]))>=30) out.consumedColors|=63&~p[2]&~p[1];
+            // Same ascending order as PHOrbFourProjectedCounts. A 12+12+12
+            // request fits at most 12+12+6. Later colours get no slots.
+            unsigned freeSlots=30,generated=0;
+            for (unsigned color=0;color<6 && freeSlots;++color) if (p[1]&(1u<<color)) {
+                out.generationSlots[color]=uint8_t(std::min(freeSlots,unsigned(p[0])));
+                freeSlots-=out.generationSlots[color];
+                generated|=1u<<color;
+            }
+            if (!freeSlots) {
+                out.generatedColors&=p[2];
+                out.consumedColors|=63&~p[2]&~generated;
+            }
+            out.generatedColors|=generated;
             return true;
+        }
         case 128: case 127: { // Native accepts up to four row/column pairs.
             unsigned colors=0;
             for (unsigned i=0;i<8;i+=2) {

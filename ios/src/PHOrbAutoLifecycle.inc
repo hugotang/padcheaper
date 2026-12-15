@@ -18,21 +18,32 @@
 }
 - (BOOL)startFourBoard:(const PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
     _fourStartWait=false;
-    if (!state || [self stageBusy] || !frame.ready || !frame.enabled) return NO;
+    if (!state || [self stageBusy] || !frame.ready || !frame.enabled ||
+        (_fourResubmitting && NSProcessInfo.processInfo.systemUptime>=_fourBoardDeadline)) return NO;
     PHOrbSnapshot live{};
     if (![self readSmartOnceState:&live frame:frame reason:reason]) return NO;
-    if (PHFourSameMatch(*state,live) && state->wave==live.wave &&
+    // An enemy can take the window between the two reads. The first read
+    // holds the full roster. A passive second read supplies only identity,
+    // input and clocks, and cannot authorize a skill or gesture.
+    const bool waitForEnemy=_fourWaitBeforePlan || PHFourEnemyPending(*state) || PHFourEnemyPending(live) ||
+        PHFourPassivePhase(live.phase);
+    if (waitForEnemy) {
+        if (!PHFourWaitContext(*state,live) || (live.phase!=2 && !PHFourPassivePhase(live.phase))) {
+            if (reason) *reason=@"4P 等待敵方行動的本機窗口已改變";
+            return NO;
+        }
+    } else if (PHFourSameMatch(*state,live) && state->wave==live.wave &&
         state->multiplayer.turnSerial==live.multiplayer.turnSerial && !live.moves && !live.dragged &&
         PHInputIsQuiet(&live.input) && !live.multiplayer.finished && !live.multiplayer.resolvePending &&
         (!PHOrbCanPreview(&live) || !live.automation.valid || live.automation.busy)) {
-        _fourStartWait=true; return NO; // No input, native skill or intent has been emitted.
+        _fourStartWait=true; return NO;
     }
-    if (live.multiplayer.kind!=PHOrbMultiplayerFour || !PHOrbCanPreview(&live) ||
-        !PHOrbSameTurn(state,&live) || !PHOrbSameAutomation(state,&live) ||
-        !PHOrbSamePlanBoard(&state->board,&live.board) || !PHOrbSameLeaders(state,&live) ||
-        live.identity.header!=frame.header || live.identity.player!=frame.player || live.identity.epoch!=frame.epoch ||
-        !live.automation.valid || !live.automation.statusKnown || live.automation.busy || live.moves || live.dragged ||
-        TimeAvailable(live)<=ArmDelay+TimeMargin+StepDuration(live)) {
+    const auto &origin=waitForEnemy ? *state : live;
+    if (origin.multiplayer.kind!=PHOrbMultiplayerFour || !PHOrbCanPreview(&origin) ||
+        (!waitForEnemy && !PHOrbSameAutomation(state,&live)) ||
+        origin.identity.header!=frame.header || origin.identity.player!=frame.player || origin.identity.epoch!=frame.epoch ||
+        !origin.automation.valid || !origin.automation.statusKnown || origin.automation.busy || origin.moves || origin.dragged ||
+        TimeAvailable(origin)<=ArmDelay+TimeMargin+StepDuration(origin)) {
         if (reason) *reason=@"4P 成對讀取的盤面、隊員、隊長或剩餘操作時間不一致，未開始手勢";
         return NO;
     }
@@ -40,14 +51,22 @@
     _hasLive=true; _live=live; _liveReadReason=@""; _lastReadUptime=_now;
     [self queueRead];
     _requiredWaitRules=0; _stageAvoidColors=0; _stageSkillsOnly=_stageLightQuick=false;
-    _oneShot=_oneShotBound=_smartOnceActive=_fourPuzzle=true; _fixedOnceActive=false; _oneShotOrigin=live;
-    _fourWaiting=_fourInputSent=false; _fourBoardOrigin=live;
-    _fourBoardAt=_now; _fourBoardDeadline=_now+45; _fourBoardEvents=[NSMutableArray new];
-    [self recordFourBoard:@"submitted" state:&live reason:nil];
+    _oneShot=_oneShotBound=_smartOnceActive=_fourPuzzle=true; _fixedOnceActive=false; _oneShotOrigin=origin;
+    _fourWaiting=_fourInputSent=false; _fourBoardOrigin=origin;
+    if (!_fourResubmitting) {
+        _fourBoardAt=_now; _fourBoardDeadline=_now+45; _fourBoardEvents=[NSMutableArray new];
+    }
+    [self recordFourBoard:_fourResubmitting ? @"resubmitted" : @"submitted" state:&origin reason:nil];
     _fourSolveDeadline=0; // A retained fallback starts its remaining budget when fresh planning begins.
-    _fourRouteRecoveryAllowed=!_fourRouteRecovery && ![_fourRecoveryTrace[@"nativeAttempt"] count] &&
+    _fourReviewAfterWait=_fourPreparationDone && !_fourRecoveryTrace[@"attemptID"] &&
+        ([self fourSkillRecoveryEnabled] || [self fourHPRecoveryEnabled]);
+    _fourRouteRecoveryAllowed=!_fourRouteRecovery && !_fourRecoveryTrace[@"attemptID"] &&
         [@[@"inventory-sufficient",@"no-beneficial-ready-skill"] containsObject:_fourRecoveryTrace[@"status"] ?: @""];
-    _fourRouteRecovery=false; _fourPreparationDone=false;
+    _fourRouteRecovery=_fourPreparationDone=_fourResubmitting=_fourWaitBeforePlan=false;
+    if (waitForEnemy) {
+        [self beginFourEnemyWait:&live];
+        return YES;
+    }
     [_engine armMultiplayerOnce:YES];
     _message=@"4P 本場：本機固定隊長與所選隊員求路";
     return YES;
@@ -221,6 +240,7 @@
     [_engine armEightPlayerAuto:nullptr];
     if ([_engine respondsToSelector:@selector(armFourRecovery:afterSearchFailure:)]) [_engine armFourRecovery:nullptr afterSearchFailure:NO];
     _fourRecoveryPending=_fourPreparationDone=_fourRecoveryRequested=_fourRouteRecovery=_fourRecoveryHealing=false;
+    _fourReviewAfterWait=_fourResubmitting=_fourWaitBeforePlan=false; _fourEnemyWait=nil;
     _fourRouteRecoveryAllowed=false; _fourRetryFallback=nil; _fourRecoveryFailure=nil; _fourSolveDeadline=0;
     [self openSpinnerCell:-1]; // A release is not a down step, so it still works.
     _auto.stop(); _oneShot = _oneShotBound = _fixedOnceActive = _smartOnceActive = _fourPuzzle = false;

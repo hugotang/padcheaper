@@ -58,6 +58,23 @@ bool AttackAlternativeGoals(const Context &context, PHOrbGoal target, AttackAlte
     return PHOrbGoalsValid(&out.goals);
 }
 
+bool LongRowWithHearts(const Context &context,const PHOrbEvaluation &retained,PHOrbGoalSet &paired) {
+    uint8_t rowColors=0;
+    for (unsigned c=0;c<5;++c) {
+        if (!retained.rowGroups[c] || context.attack.roster.rowBonus[c]<=0) continue;
+        for (unsigned g=0;g<context.goals.count;++g)
+            if ((context.longMatchColors[g]&(1u<<c)) && retained.largestGroups[c]>=context.goals.items[g].length)
+                rowColors|=1u<<c;
+    }
+    AttackAlternative row;
+    if (!rowColors || !AttackAlternativeGoals(context,{PHOrbGoalRow,rowColors,1,0},row) ||
+        row.goals.count==PHOrbMaxGoals) return false;
+    paired=row.goals;
+    paired.items[paired.count++]={PHOrbGoalMatch,32,1,3};
+    paired.firstWaveHearts=true;
+    return PHOrbGoalsValid(&paired);
+}
+
 std::vector<AttackAlternative> AttackAlternatives(const PHOrbBoard &board, const Context &context,
     const Node &retained, const std::atomic_bool &cancel, Clock::time_point deadline, unsigned *evaluationCalls=nullptr) {
     std::vector<AttackAlternative> choices;

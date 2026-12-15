@@ -3,6 +3,7 @@
     bool changeLeaderDuringCanUse;
     bool changeComboDuringCanUse;
     bool changeHPDuringCanUse;
+    bool enemyDueDuringCanUse;
 }
 @end
 @implementation FourNativeSkillEngine
@@ -14,11 +15,15 @@
         Protected(Impl+PHOrbEnemyComboAdjustmentOffset,4,0x6a875a8b);
     }
     if (changeHPDuringCanUse) SetSurvivalHP(900,1000);
+    if (enemyDueDuringCanUse) Protected(Impl+PHOrbEnemyOffset+296,0,0x766cfc6d);
     return result;
 }
 @end
 static void FourRecoveryNativeFixture() {
     SmartMultiplayerNativeFixture(4);
+    Protected(Impl+PHOrbEnemyOffset+296,1,0x766cfc6d);
+    Put<uint8_t>(Impl+601616,0);
+    for (const auto &guard:PHOrbEnemyDispatchTextGuards) std::memcpy(reinterpret_cast<void *>(Header+guard.rva),guard.bytes,64);
     for (const auto &guard:FourConversionGuards) std::memcpy(reinterpret_cast<void *>(Header+guard.rva),guard.bytes,64);
     for (const auto &guard:FourRevivalGuards) std::memcpy(reinterpret_cast<void *>(Header+guard.rva),guard.bytes,64);
     Put<uint32_t>(Header+FourRevivalSerialRVA,4^FourRevivalSerialKey);
@@ -56,6 +61,56 @@ static void FourRecoveryNativeFixture() {
     Put<uint16_t>(Impl+PHOrbEightReceiptSlotOffset,UINT16_MAX); Put<uint8_t>(Impl+PHOrbSkillSelectedSourceOffset,0);
 }
 static void FourRecoveryNativeTests() {
+    {
+        FourRecoveryNativeFixture(); auto engine=[FourNativeSkillEngine new]; PHOrbSnapshot state{};
+        const uintptr_t first=Impl+PHOrbEnemyOffset,second=first+PHOrbEnemyStride;
+        Protected(Impl+PHOrbEnemyCountOffset,2,0x766cfc6d);
+        std::memcpy(reinterpret_cast<void *>(second),reinterpret_cast<const void *>(first),PHOrbEnemyStride);
+        Put<uint32_t>(first+296,0); // Invalid countdown on the first enemy.
+        Protected(second+296,0,0x766cfc6d);
+        Check([engine readSmartOnce:&state frame:Frame() reason:nil] && !state.automation.fourEnemyTimingKnown &&
+            state.automation.fourEnemyDueMask==2 && PHFourEnemyPending(state),
+            "an unreadable countdown cannot hide another enemy's pending action");
+        Protected(first+296,2,0x766cfc6d); Protected(second+64,0,0x766cfc6d);
+        Put<uint16_t>(second+532,2); Put<uint8_t>(second+60,1);
+        Check([engine readSmartOnce:&state frame:Frame() reason:nil] && state.automation.fourEnemyTimingKnown &&
+            state.automation.fourEnemyDueMask==2,"the native survival pair can keep a zero-HP enemy in the scheduler");
+        Put<uint8_t>(second+60,0);
+        Check([engine readSmartOnce:&state frame:Frame() reason:nil] && state.automation.fourEnemyTimingKnown &&
+            !PHFourEnemyPending(state) && !canUseCalls && !skillStartCalls && !writes,
+            "an inactive enemy can no longer hold the next skill or puzzle");
+    }
+    for (unsigned scenario=0;scenario<8;++scenario) {
+        FourRecoveryNativeFixture(); auto engine=[FourNativeSkillEngine new]; PHOrbSnapshot state{};
+        const uintptr_t enemy=Impl+PHOrbEnemyOffset;
+        if (scenario<3) Protected(enemy+296,scenario==1 ? UINT32_MAX : 0,0x766cfc6d);
+        if (scenario==2) Put<uint16_t>(enemy+532,8); // Scheduler skips this enemy.
+        if (scenario==3) Put<uint8_t>(Impl+601616,1);
+        if (scenario==4) Put<uint8_t>(Impl+601616,2);
+        if (scenario==5 || scenario==7) engine->enemyDueDuringCanUse=true;
+        if (scenario==7) { SetSurvivalHP(200,1000); engine->changeHPDuringCanUse=true; }
+        if (scenario==6) Put<uint8_t>(Header+PHOrbEnemyDispatchTextGuards[0].rva,
+            uint8_t(PHOrbEnemyDispatchTextGuards[0].bytes[0]^1u));
+        Check([engine readSmartOnce:&state frame:Frame() reason:nil] && PHOrbCanPreview(&state) &&
+            [engine armFourRecovery:&state afterSearchFailure:NO] && [engine readFourRecovery:&state frame:Frame() reason:nil] &&
+            [engine readAssistRecovery:&state frame:Frame() reason:nil] && PHOrbFourConversionBenefit(state,1)==2,
+            "an ordinary preview can have a charged conversion while native enemy actions are still due");
+        Check(state.automation.fourEnemyTimingKnown==(scenario!=4) &&
+            PHFourEnemyPending(state)==(scenario<2 || scenario==3),
+            "zero or negative countdown and pending completion block preparation, flag 8 suppresses dispatch");
+        NSDictionary *trace=nil;
+        const auto result=[engine useFourConversion:1 expected:&state frame:Frame() diagnostics:&trace reason:nil];
+        Check(result==(scenario==2 ? PHOrbSkillStarted : scenario==7 ? PHOrbSkillRejected : PHOrbSkillUnavailable) && !writes &&
+            canUseCalls==unsigned(scenario==2 || scenario==5 || scenario==7) && skillStartCalls==unsigned(scenario==2),
+            "uncertain or pending enemy effects cannot reach native start, including a change during can-use");
+        if (scenario==7) Check([trace[@"reasonCode"] isEqual:@"source-changed-after-can-use"],
+            "a simultaneous HP change remains a rejection when the scheduler becomes pending");
+        if (scenario==5) Check([trace[@"reasonCode"] isEqual:@"enemy-not-clear-after-can-use"] &&
+            [trace[@"afterCanUse"][@"enemyDueMask"] unsignedIntValue]==1 &&
+            [engine useFourConversion:1 expected:&state frame:Frame() diagnostics:nil reason:nil]==PHOrbSkillRejected && canUseCalls==1,
+            "a native eligibility check still spends the single attempt if the scheduler changes");
+        [engine armFourRecovery:nullptr afterSearchFailure:NO];
+    }
     for (unsigned fault=0;fault<7;++fault) {
         FourRecoveryNativeFixture(); auto engine=[FourNativeSkillEngine new]; PHOrbSnapshot state{};
         SetSurvivalHP(fault==1 ? 1000 : 200,1000);

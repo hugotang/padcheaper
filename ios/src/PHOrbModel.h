@@ -182,6 +182,9 @@ typedef struct {
     bool valid, window, busy, enemiesKnown, boardKnown, hpKnown, statusKnown, awakeningRestricted;
     uint32_t windowBlocks; // Read-only reasons for the existing native window gates.
     bool windowBlocksKnown;
+    // Phase 2 also runs the enemy scheduler before accepting local actions.
+    uint8_t fourEnemyDueMask;
+    bool fourEnemyTimingKnown, fourEnemyFinishing;
 } PHOrbAutomationState;
 
 // Fresh single-player plan evidence. Target geometry belongs to the native

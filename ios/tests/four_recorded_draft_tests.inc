@@ -12,6 +12,70 @@ static PHFourCandidate RecordedFourCard(uint32_t id,uint8_t colors,uint8_t prima
 }
 static void FourRecordedDraftTests() {
     {
+        // a85ec684, 0.5.96: the three offers selected a single converter and
+        // three manual attack boosts, passing a 20% heal in every offer.
+        PHFourState a{}; a.preference.known=true; a.preference.length=8; a.preference.lengthColors=63;
+        a.preference.requiredColorCounts[63]=1; a.preference.combo=4;
+        a.autoConversionPreference=a.autoHealingPreference=true;
+        a.leaderCard=RecordedFourCard(9006657,12,4,109,43,43,43628,0,4,0,6,true);
+        a.leaderCard.skill.generationSlots[2]=9;
+        auto hold=[&](unsigned index) {
+            const unsigned slot=PHFourSelected(a);
+            a.held[slot]=a.candidates[index]; a.selected[slot]=a.held[slot].id;
+            a.candidates[index].selectable=false;
+        };
+        a.candidates[0]=RecordedFourCard(10002235,9,1,116,121,43,43734,0,1,0,5,true);
+        a.candidates[0].skill.healPercent=20; a.candidates[0].skill.consumedColors=34;
+        a.candidates[1]=RecordedFourCard(10012780,2,2,56,56,126,52018,0,2,0,6,true);
+        a.candidates[2]=RecordedFourCard(10001346,12,4,109,118,104,36062,0,0,0,6,false);
+        a.candidates[2].skill.attackPercent=200; a.candidates[2].skill.attackColors=12;
+        a.candidates[3]=RecordedFourCard(10002943,24,8,27,80,56,43644,63,0,0,3,true);
+        a.candidates[4]=RecordedFourCard(10004740,24,16,109,119,120,46319,0,24,0,4,true);
+        a.candidates[4].skill.generationSlots[3]=a.candidates[4].skill.generationSlots[4]=9;
+        Check(PHFourComposition(a,0).autoSkill==0 && PHFourChoose(a)==2,
+            "the fixed leader's generator stays manual and the first wood heart-four provider is retained");
+        hold(2);
+        const auto generator=PHFourMemberFit(a,a.candidates[4],31);
+        const auto shuffle=PHFourMemberFit(a,a.candidates[3],31);
+        Check(shuffle.manualSkill>0 && shuffle.autoSkill==0,
+            "43644 six-colour reshuffle cannot conservatively supply Albert's eight-link");
+        Check(generator.autoSkill>shuffle.autoSkill &&
+            generator.autoSkill>PHFourMemberFit(a,a.candidates[1],31).autoSkill && PHFourChoose(a)==4,
+            "nine light and dark generation better covers the link than six-colour shuffle or one row");
+        hold(4);
+        Check(PHFourChoose(a)==-2,"keep two first-offer members through refresh");
+        a.offerIndex=1;
+        a.candidates[0]=RecordedFourCard(10012779,1,1,56,56,126,52015,0,1,0,6,true);
+        a.candidates[1]=RecordedFourCard(10002393,18,2,109,117,104,36061,0,0,0,6,false);
+        a.candidates[1].skill.attackPercent=200; a.candidates[1].skill.attackColors=18;
+        a.candidates[2]=RecordedFourCard(10002237,20,4,118,123,43,43740,0,4,0,5,true);
+        a.candidates[2].skill.healPercent=20; a.candidates[2].skill.consumedColors=33;
+        a.candidates[3]=RecordedFourCard(10012782,8,8,56,126,45,52024,0,8,0,6,true);
+        a.candidates[4]=RecordedFourCard(10012783,16,16,56,126,45,52027,0,16,0,6,true);
+        Check(PHFourChoose(a)==2,"wood heal-convert fills the missing recovery role in offer two");
+        a.autoHealingPreference=false;
+        Check(!PHFourComposition(a,4).healingSkill && PHFourChoose(a)==1,
+            "turning off healing removes its automatic-use credit from the same offer");
+        a.autoHealingPreference=true;
+        hold(2);
+        Check(PHFourChoose(a)==-2,"the first healer remains held into the third offer");
+        a.offerIndex=2;
+        a.candidates[0]=RecordedFourCard(10002392,3,1,109,116,104,36060,0,0,0,6,false);
+        a.candidates[0].skill.attackPercent=200; a.candidates[0].skill.attackColors=3;
+        a.candidates[1]=RecordedFourCard(10001829,10,2,27,78,56,36056,30,0,0,4,false);
+        a.candidates[1].skill.known=false; a.candidates[1].skill.partial=true;
+        a.candidates[2]=RecordedFourCard(10003414,6,4,56,79,78,36052,0,0,0,5,false);
+        a.candidates[3]=RecordedFourCard(10002238,10,8,119,124,43,43743,0,8,0,5,true);
+        a.candidates[3].skill.healPercent=20; a.candidates[3].skill.consumedColors=48;
+        a.candidates[4]=RecordedFourCard(10002396,24,16,109,120,104,36064,0,0,0,6,false);
+        a.candidates[4].skill.attackPercent=200; a.candidates[4].skill.attackColors=24;
+        const auto held=PHFourComposition(a,0),pair=PHFourComposition(a,8);
+        Check(PHFourChoose(a)==3 && pair.healingSkill>held.healingSkill && pair.healingSkill<2*held.healingSkill,
+            "light heal-convert adds a second cooldown while retaining the first heart-four holder");
+        a.preference.lengthColors=1; a.preference.requiredColorCounts[1]=1;
+        Check(PHFourChoose(a)==0,"a required fire link keeps the fire square and row at full weight");
+    }
+    {
         // 8831d8f0, Albert's first offer. A long group accepts hearts or any
         // attacking colour, and the four-Combo shield is a separate clause.
         PHFourState a{}; a.preference.known=true; a.preference.length=8; a.preference.lengthColors=63;
@@ -25,6 +89,10 @@ static void FourRecordedDraftTests() {
         a.candidates[3]=RecordedFourCard(10002943,24,8,27,80,56,43644,63,0,0,3,true);
         auto &healer=a.candidates[4]; healer=RecordedFourCard(10002239,20,16,120,125,43,43746,0,16,0,5,true);
         healer.skill.healPercent=20; healer.skill.consumedColors=40;
+        auto withoutCombo=a.candidates[0]; withoutCombo.skill.combos=0;
+        Check(PHFourMemberFit(a,withoutCombo,31).autoSkill>0 &&
+            PHFourMemberFit(a,a.candidates[0],31).autoSkill>PHFourMemberFit(a,withoutCombo,31).autoSkill,
+            "43558's fire-heart board still supplies an eight-link with the Combo adjustment");
         Check(PHFourChoose(a)==2,"Albert first keeps the recorded wood attacker with an effective heart-four awakening");
         a.selected[0]=a.candidates[2].id; a.held[0]=a.candidates[2];
         Check(PHFourMemberFit(a,healer,31).healingSkill>0 && PHFourChoose(a)==4,
@@ -104,6 +172,8 @@ static void FourRecordedDraftTests() {
     s.candidates[1]=RecordedFourCard(10000814,17,16,56,78,60,36049,0,0,0,4,false);
     s.candidates[1].skill.known=false; s.candidates[1].skill.partial=true;
     s.candidates[1].skill.attackColors=16; s.candidates[1].skill.attackPercent=200;
+    Check(PHFourMemberFit(s,s.candidates[0],31).awakenings==4 && PHFourMemberFit(s,s.candidates[1],31).awakenings==8,
+        "Dain's exact five credits each compatible L or cross once");
     Check(PHFourChoose(s)==1,"recorded Dain three-colour coverage no longer lets a fifth colour dominate compatible awakenings");
     const auto base=PHFourComposition(s,0);
     auto &healer=s.candidates[2]; healer=RecordedFourCard(10000101,8,8,104,0,0,1001,0,0,0,4,true);

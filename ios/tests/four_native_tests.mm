@@ -555,9 +555,20 @@ int main() { @autoreleasepool {
         r={}; r.type=141; r.p[0]=3; r.p[1]=31; r.p[2]=32; Put(table+260,r); k={}; budget=32;
         Check(SkillPreference(save,5,k,budget) && k.generatedColors==31,
             "generation metadata preserves the native excluded-colour mask");
+        r.p[0]=9; r.p[1]=r.p[2]=24; Put(table+260,r); k={}; budget=32;
+        Check(SkillPreference(save,5,k,budget) && k.generationSlots[3]==9 && k.generationSlots[4]==9 && !k.consumedColors,
+            "46319 can supply nine light and dark even though its native exclusion mask preserves both colours");
         r.p[0]=12; r.p[1]=44; r.p[2]=0; Put(table+260,r); k={}; budget=32;
-        Check(SkillPreference(save,5,k,budget) && k.consumedColors==19,
-            "12+12+6 generation records the dark colour it consumes");
+        Check(SkillPreference(save,5,k,budget) && k.consumedColors==19 && k.generationSlots[2]==12 &&
+            k.generationSlots[3]==12 && k.generationSlots[5]==6,
+            "12+12+6 generation records the dark colour it consumes and caps the last colour at six");
+        r.p[0]=15; Put(table+260,r); k={}; budget=32;
+        Check(SkillPreference(save,5,k,budget) && k.generatedColors==12 && k.consumedColors==51 &&
+            k.generationSlots[2]==15 && k.generationSlots[3]==15 && !k.generationSlots[5],
+            "15 wood and 15 light fill every slot and consume hearts requested after the board fills");
+        r.p[2]=32; Put(table+260,r); k={}; budget=32;
+        Check(SkillPreference(save,5,k,budget) && k.generatedColors==12 && k.consumedColors==19 && !k.generationSlots[5],
+            "excluded hearts remain possible even when the final generation request has zero slots");
         for (unsigned type:{127u,128u}) {
             r={}; r.type=type;
             for (unsigned pair=0;pair<4;++pair) { r.p[pair*2]=1u<<pair; r.p[pair*2+1]=1u<<(pair+1); }

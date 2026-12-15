@@ -79,8 +79,83 @@ static void FourHealingPolicyTests() {
     s.board.unmatchableColors=0; s.board.types[27]=0;
     Check(PHOrbFourPreferredHeartCount(s)==0,"two remaining hearts cannot provide a first-wave triple");
 }
+static void FourAlbertLinkRecoveryTests() {
+    // 0.5.96 run 1, boards 10 and 13. These are inventory projections only.
+    const unsigned inventories[][6]={{7,3,1,4,6,9},{8,7,2,7,3,3}};
+    const unsigned hp[]={2167,1886};
+    PHOrbSnapshot s{}; s.board.width=6; s.board.height=5; s.board.minErase=3;
+    s.automation.valid=s.automation.hpKnown=true; s.automation.maximumHP=10000;
+    s.enemyCombo.valid=s.enemyCombo.bonus.valid=true;
+    auto &leader=s.assistRecovery;
+    leader.valid=leader.leaderGoalsKnown=leader.leaderAttackGoalsKnown=true; leader.leaderSignature=1;
+    leader.leaderGoals.count=1; leader.leaderGoals.items[0]={PHOrbGoalMatch,63,1,8};
+    leader.leaderMinimumTotalCombo=4; leader.leaderAttackGoals=leader.leaderGoals;
+    leader.leaderAttackGoals.items[leader.leaderAttackGoals.count++]={PHOrbGoalMatch,31,1,3};
+    leader.heartFourKnown=true; leader.heartFourProviders=28;
+    leader.attackRoster.known=true; leader.attackRoster.signature=1; leader.attackRoster.colors=31;
+    s.fourSkills.valid=s.fourSkills.healRateKnown=true; s.fourSkills.healRate=10000; s.fourSkills.healRateSignature=1;
+    auto &member=s.automation.members[1]; member.active=true;
+    auto &skill=s.fourSkills.members[1]; skill.known=true; skill.sourceSlot=1; skill.signature=1;
+    bool capacity=false,link=false,losesHearts=false;
+    for (unsigned i=0;i<2;++i) {
+        unsigned cell=0;
+        for (unsigned c=0;c<6;++c) for (unsigned n=0;n<inventories[i][c];++n) s.board.types[cell++]=uint8_t(c);
+        s.automation.hp=hp[i];
+        member.nativeCatalogIDs[0]=skill.catalogID=10004740; skill.activeSkill=skill.rootSkill=46319;
+        member.charge=skill.cooldown=4; skill.effectCount=2;
+        skill.effects[0]={173,{2,0,0,1}}; skill.effects[1]={141,{9,24,24}};
+        unsigned after[6]{},projected=0,colors=0;
+        Check(PHOrbFourProjectedCounts(s.board,skill,after,&projected,true,&colors) &&
+            after[3]==(i ? 16u : 13u) && after[4]==(i ? 12u : 15u) &&
+            PHOrbFourGoalComboCapacity(inventories[i],leader.leaderGoals)==7 &&
+            PHOrbFourGoalComboCapacity(after,leader.leaderGoals,projected,colors)==7,
+            "46319 guarantees two eight-link attack colours but leaves just two other cells");
+        Check(!PHOrbFourConversionBenefit(s,1,true,&capacity,&link,&losesHearts) && !capacity && !link && losesHearts,
+            "at recorded low HP retain the heart match instead of spending it for another possible link");
+        auto healthy=s; healthy.automation.hp=5001;
+        Check(!PHOrbFourConversionBenefit(healthy,1) &&
+            PHOrbFourConversionBenefit(healthy,1,true,&capacity,&link,&losesHearts)==2 && !capacity && link && !losesHearts,
+            "only a failed search can justify an extra attack link at equal Combo capacity");
+        healthy.assistRecovery.attackRoster.known=false;
+        Check(!PHOrbFourConversionBenefit(healthy,1,true),"unknown attack providers confer no extra link benefit");
+
+        // Substitute one of the real CD5 offers into the same inventory and HP.
+        struct Offer { unsigned card,skill; PHOrbFourEffect conversion; };
+        const Offer offers[]={
+            {10002235,43734,{20,{5,0,1,0}}},
+            {10002237,43740,{20,{5,2,0,2}}},
+            {10002238,43743,{20,{5,3,4,3}}}
+        };
+        member.charge=skill.cooldown=5; skill.effects[0]={117,{0,0,0,20}};
+        for (const auto &offer:offers) {
+            member.nativeCatalogIDs[0]=skill.catalogID=offer.card;
+            skill.activeSkill=skill.rootSkill=offer.skill; skill.effects[1]=offer.conversion;
+            Check(PHOrbFourProjectedCounts(s.board,skill,after) && !after[5] && PHOrbFourInventoryTier(s,after)==2 &&
+                PHOrbFourHealingBenefit(s,1)==2000,
+                "the actual 20% heals consume hearts but still supply the eight-link, attack and four Combo");
+        }
+    }
+    // A deterministic conversion of the three dark orbs on board 13 leaves
+    // the three hearts and adds light as a second eight-link attack colour.
+    member.nativeCatalogIDs[0]=skill.catalogID=10000101; skill.activeSkill=skill.rootSkill=1001;
+    skill.effectCount=1; skill.effects[0]={9,{4,3}};
+    Check(PHOrbFourConversionBenefit(s,1,true,&capacity,&link,&losesHearts)==2 && link && !capacity && !losesHearts,
+        "preserving three hearts permits extra link recovery even at low HP");
+    leader.attackRoster.colors=1;
+    Check(!PHOrbFourConversionBenefit(s,1,true),"a new link without an attacking member adds no recovery benefit");
+    leader.attackRoster.colors=31; leader.leaderGoals.items[0].kind=PHOrbGoalExact;
+    Check(!PHOrbFourConversionBenefit(s,1,true),"minimum-link recovery cannot justify an exact-size match");
+    leader.leaderGoals.items[0].kind=PHOrbGoalMatch;
+    // Exchange one light for an unlocked heart, then protect the three others.
+    s.board.types[17]=5;
+    for (unsigned cell=27;cell<30;++cell) s.board.flags[cell]=PHOrbFlagLocked;
+    skill.effects[0]={20,{5,3,4,3}};
+    Check(!PHOrbFourConversionBenefit(s,1,true,&capacity,&link,&losesHearts) && losesHearts,
+        "three protected hearts cannot replace the effective four-heart group at equal Combo capacity");
+}
 static void FourRecoveryPolicyTests() {
     FourHealingPolicyTests();
+    FourAlbertLinkRecoveryTests();
     {
         const unsigned lower[6]={3,0,0,0,0,3}; // One 30-cell fire/heart board, with unknown split.
         PHOrbGoalSet g{}; g.count=1; g.items[0]={PHOrbGoalMatch,63,1,15};

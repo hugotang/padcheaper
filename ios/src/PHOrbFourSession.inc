@@ -16,11 +16,43 @@
 - (void)limitFourBoardWaitUntil:(NSTimeInterval)deadline {
     if (_fourPuzzle && std::isfinite(deadline)) _fourBoardDeadline=std::min(_fourBoardDeadline,deadline);
 }
+- (void)requestFourBoardReview:(const PHOrbSnapshot *)state {
+    _fourReviewBoard=*state;
+    _fourRouteRecoveryAllowed=false;
+    _fourRecoveryRequested=true;
+    [self cancelWorker]; [self clearRoute]; [_engine armMultiplayerOnce:NO];
+    _oneShot=_oneShotBound=_smartOnceActive=_fourPuzzle=_readQueued=_hasStable=false;
+    _phase=PHOrbSessionPhase::Reading;
+}
+- (void)beginFourEnemyWait:(const PHOrbSnapshot *)state {
+    [self recordFourBoard:@"waiting-before-input" state:state reason:nil];
+    _fourEnemyWaitAt=_now;
+    _fourEnemyDueMask=_fourBoardOrigin.automation.fourEnemyDueMask | state->automation.fourEnemyDueMask;
+    _fourSawEnemyAnimation=state->phase==8;
+    _fourSawEnemyFinishing=_fourBoardOrigin.automation.fourEnemyFinishing || state->automation.fourEnemyFinishing;
+    if (_fourSawEnemyAnimation) [self recordFourBoard:@"enemy-animation" state:state reason:nil];
+    [self cancelWorker]; [self clearRoute]; [_engine armMultiplayerOnce:NO];
+    _readQueued=_hasStable=_recordingExecution=false;
+    _fourWaiting=true; _phase=PHOrbSessionPhase::Reading;
+    _message=@"4P：等待本盤敵方動作完成，再重新讀盤";
+}
+- (BOOL)resumeFourEnemyWait:(const PHOrbSnapshot *)state frame:(PHBattleFrame)frame time:(NSTimeInterval)time {
+    if (!state || !_fourRecoveryRequested || _fourRecoveryPending || _fourInputSent || _startSent || _ownedOrb ||
+        _staged || _releaseStaged || _inputFault || _oneShot || _auto.active() || !frame.ready || !frame.enabled ||
+        !std::isfinite(time) || time<_fourBoardAt || time>=_fourBoardDeadline ||
+        (!PHFourPassivePhase(state->phase) && !PHFourEnemyPending(*state)) ||
+        !PHFourWaitContext(_fourReviewBoard,*state) || !PHFourWaitContext(_fourBoardOrigin,*state)) return NO;
+    _now=time; _frame=frame; _fourRecoveryRequested=false;
+    _oneShot=_oneShotBound=_smartOnceActive=_fourPuzzle=true;
+    [self beginFourEnemyWait:state];
+    return YES;
+}
 // This is a suspension of an unstarted board, not a retry of a stopped run.
 // The original match, turn, deadline and roster survive; the route does not.
 - (BOOL)handleFourWait:(const PHOrbSnapshot *)state read:(BOOL)read {
     if (!_fourPuzzle || _fourInputSent || _startSent || _ownedOrb || _staged || _releaseStaged || _inputFault) return NO;
-    if (!_fourWaiting && (!read || !PHFourPassivePhase(state->phase))) return NO;
+    const bool pending=read && PHFourEnemyPending(*state);
+    if (!_fourWaiting && (!read || (!PHFourPassivePhase(state->phase) && !pending))) return NO;
     _hasLive=read; _live=*state;
     if (!read || !_frame.ready || !_frame.enabled || !_oneShot || !_oneShotBound || !_smartOnceActive ||
         _frame.header!=_fourBoardOrigin.identity.header || _frame.player!=_fourBoardOrigin.identity.player ||
@@ -31,16 +63,16 @@
             @"4P 等待期間本機來源、輸入或操作窗口已改變，已停止"];
         return YES;
     }
-    _hasLive=true; _live=*state;
-    if (!_fourWaiting) {
-        [self recordFourBoard:@"waiting-before-input" state:state reason:nil];
-        [self cancelWorker]; [self clearRoute]; [_engine armMultiplayerOnce:NO];
-        _readQueued=_hasStable=_recordingExecution=false;
-        _fourWaiting=true; _phase=PHOrbSessionPhase::Reading;
+    if (!_fourWaiting) [self beginFourEnemyWait:state];
+    if (state->phase==8 && !_fourSawEnemyAnimation) {
+        _fourSawEnemyAnimation=true;
+        [self recordFourBoard:@"enemy-animation" state:state reason:nil];
     }
-    if (state->phase!=2 || !PHOrbCanPreview(state) || !state->automation.valid || state->automation.busy) {
-        _message=@"4P：等待本盤敵方動作完成，再重新讀盤"; return YES;
+    if (pending) {
+        _fourEnemyDueMask|=state->automation.fourEnemyDueMask;
+        _fourSawEnemyFinishing|=state->automation.fourEnemyFinishing;
     }
+    if (pending || state->phase!=2 || !PHOrbCanPreview(state) || !state->automation.valid || state->automation.busy) return YES;
     if (!PHFourWaitRoster(_fourBoardOrigin,*state)) {
         [self queueStop:@"4P 等待後隊長、隊員或技能使用來源已改變，未重開手勢"]; return YES;
     }
@@ -48,10 +80,24 @@
     _fourWaiting=false; _oneShotOrigin=*state; _fourSolveDeadline=0;
     _preview={}; _goalPlan=@{}; _assistTrace=@{}; _unmatchableTrace=@{};
     _assistCheckedAt=_enemyComboCheckedAt=_unmatchableCheckedAt=0;
+    _fourRetryFallback=nil; _fourRecoveryFailure=nil;
+    [self recordFourBoard:@"resumed-fresh-board" state:state reason:nil];
+    if (_fourReviewAfterWait) {
+        // Only the match owner can prepare a skill. Retire the old search,
+        // including any fallback tied to its board, before returning control.
+        _fourEnemyWait=@{@"dueMask":@(_fourEnemyDueMask),@"sawPhase8":@(_fourSawEnemyAnimation),
+            @"sawFinishing":@(_fourSawEnemyFinishing),@"seconds":@(std::max(0.0,_now-_fourEnemyWaitAt)),
+            @"boardChanged":@(!PHOrbSamePlanBoard(&_fourBoardOrigin.board,&state->board)),
+            @"hpChanged":_fourBoardOrigin.automation.hpKnown && state->automation.hpKnown ?
+                @(_fourBoardOrigin.automation.hp!=state->automation.hp) : NSNull.null};
+        _fourRouteRecovery=false;
+        [self requestFourBoardReview:state];
+        _message=@"4P：敵方動作完成，重新核對本盤 HP、珠色及隊員技能";
+        return YES;
+    }
     _readQueued=_monitoring=true; _hasStable=false; _requestedAt=_now;
     _phase=PHOrbSessionPhase::Reading;
     [_engine armMultiplayerOnce:YES];
-    [self recordFourBoard:@"resumed-fresh-board" state:state reason:nil];
     _message=@"4P：動畫結束，重新核對隊長與盤面求路";
     return YES;
 }
@@ -68,11 +114,11 @@
     _frame=frame; _now=now;
     if (!state || !frame.ready || !frame.enabled || [self executing] || _oneShot || _auto.active() || _inputFault) return -1;
     if (_fourRecoveryRequested) {
-        if (!PHFourWaitContext(_fourFailedBoard,*state) || !PHOrbSameAutomation(&_fourFailedBoard,state) ||
-            !PHOrbSamePlanBoard(&_fourFailedBoard.board,&state->board) || !PHOrbSameLeaders(&_fourFailedBoard,state)) {
-            if (reason) *reason=@"4P 求路失敗後盤面或來源改變，未開技能"; return -1;
+        if (now>=_fourBoardDeadline || !PHFourWaitContext(_fourReviewBoard,*state) ||
+            !PHOrbSameAutomation(&_fourReviewBoard,state) || !PHFourWaitRoster(_fourBoardOrigin,*state)) {
+            if (reason) *reason=@"4P 重新檢查技能前盤面、來源或操作期限已改變"; return -1;
         }
-        _fourRecoveryRequested=false; _fourPreparationDone=false;
+        _fourRecoveryRequested=false; _fourPreparationDone=false; _fourResubmitting=true;
     }
     if (_fourRecoveryPending) {
         PHOrbSnapshot live{};
@@ -139,7 +185,14 @@
         if (!PHOrbSameAutomation(&_fourPrepared,state)) return -1;
         return 0;
     }
+    if (!_fourResubmitting) _fourEnemyWait=nil;
     _fourPreparationDone=true; _fourPrepared=*state;
+    _fourWaitBeforePlan=PHFourEnemyPending(*state);
+    if (_fourWaitBeforePlan) {
+        _fourRecoveryTrace=@{@"status":@"waiting-for-enemy",@"enemyDueMask":@(state->automation.fourEnemyDueMask),
+            @"enemyFinishing":@(state->automation.fourEnemyFinishing)};
+        return 0;
+    }
     _fourRecoveryTrace=@{@"status":@"capability-unavailable"};
     const bool conversionEnabled=[self fourSkillRecoveryEnabled],healingEnabled=[self fourHPRecoveryEnabled];
     if (!conversionEnabled && !healingEnabled) {
@@ -175,7 +228,7 @@
     const bool canReserveHearts=PHOrbFourCanReserveHeartFour(leader.leaderGoals,counts,fullCombo) &&
         (!leader.leaderAttackGoalsKnown || PHOrbFourCanReserveHeartFour(leader.leaderAttackGoals,counts,attackCombo));
     const bool heartFour=canReserveHearts && PHOrbFourPreferredHeartCount(evidence)==4;
-    const bool deferHealing=healingEnabled && !critical && heartFour;
+    const bool deferHealing=healingEnabled && !critical && heartFour && !_fourRouteRecovery;
     const bool needsHealing=healingEnabled && PHOrbFourLowHP(evidence) && !deferHealing &&
         [_engine respondsToSelector:@selector(useFourHealing:expected:frame:diagnostics:reason:)];
     const unsigned inventoryTier=PHOrbFourInventoryTier(evidence,counts);
@@ -189,6 +242,7 @@
         @"leaderInventoryComboUpper":@(PHOrbFourGoalComboCapacity(counts,leader.leaderGoals)),
         @"requiredActualCombo":@(fullCombo),@"requiredAttackActualCombo":@(attackCombo),
         @"inventoryTier":@(inventoryTier)} mutableCopy];
+    if (_fourEnemyWait) trace[@"enemyWait"]=_fourEnemyWait;
     if (_fourRouteRecovery) trace[@"routeFailure"]=_fourRecoveryFailure ?: @{};
     _fourRecoveryTrace=[trace copy];
     if ((!conversionEnabled || (!_fourRouteRecovery && inventoryTier==2)) && !needsHealing) {
@@ -199,6 +253,12 @@
         [_engine armFourRecovery:nullptr afterSearchFailure:NO]; return -1;
     }
     if (!PHOrbSameAutomationExceptWindow(state,&skillState)) { [_engine armFourRecovery:nullptr afterSearchFailure:NO]; return -1; }
+    _fourWaitBeforePlan=PHFourEnemyPending(skillState);
+    if (!state->automation.fourEnemyTimingKnown || !skillState.automation.fourEnemyTimingKnown || _fourWaitBeforePlan) {
+        trace[@"status"]=_fourWaitBeforePlan ? @"waiting-for-enemy" : @"enemy-timing-unavailable";
+        _fourRecoveryTrace=[trace copy];
+        [_engine armFourRecovery:nullptr afterSearchFailure:NO]; return 0;
+    }
     skillState.assistRecovery=evidence.assistRecovery;
     skillState.enemyCombo=evidence.enemyCombo;
     NSMutableArray *candidates=[NSMutableArray new];
@@ -208,17 +268,20 @@
         unsigned after[6]{},capacity=0,remainingColors=0;
         const bool projection=PHOrbFourProjectedCounts(skillState.board,m,after,&capacity,true,&remainingColors);
         const unsigned projectedTier=projection ? PHOrbFourInventoryTier(skillState,after,capacity,PHOrbFourSkillCombo(m),remainingColors) : 0;
-        bool capacityRecovery=false;
-        const unsigned benefit=conversionEnabled && (!PHOrbFourSkillCombo(m) || comboKnown) ?
-            PHOrbFourConversionBenefit(skillState,slot,_fourRouteRecovery,&capacityRecovery) : 0;
-        const uint32_t heal=needsHealing && (!PHOrbFourSkillCombo(m) || comboKnown) ? PHOrbFourHealingBenefit(skillState,slot) : 0;
+        bool capacityRecovery=false,linkRecovery=false,wouldLoseHearts=false;
+        const bool bodySelection=a.selection==0 || a.selection==UINT32_MAX;
+        const bool eligible=bodySelection && (!PHOrbFourSkillCombo(m) || comboKnown);
+        const unsigned benefit=conversionEnabled && eligible ?
+            PHOrbFourConversionBenefit(skillState,slot,_fourRouteRecovery,&capacityRecovery,&linkRecovery,&wouldLoseHearts) : 0;
+        const uint32_t heal=needsHealing && eligible ? PHOrbFourHealingBenefit(skillState,slot) : 0;
         NSString *skip=!m.known ? @"unsupported-skill" :
             !m.rootSkill || !m.signature || m.activeSkill!=m.rootSkill || m.sourceSlot!=slot || m.catalogID!=a.nativeCatalogIDs[0] ||
                 a.assistCatalogID || a.temporaryTurns ? @"skill-source-mismatch" :
             !a.active || a.bound || a.state ? @"member-unavailable" :
+            !bodySelection ? @"selection-override" :
             a.charge<m.cooldown ? @"not-charged" : heal ? @"beneficial-healing" : !projection ? @"projection-unavailable" :
             PHOrbFourSkillCombo(m) && !comboKnown ? @"combo-evidence-unavailable" :
-            benefit ? @"beneficial" : @"no-leader-improvement";
+            wouldLoseHearts ? @"would-lose-hearts" : benefit ? @"beneficial" : @"no-leader-improvement";
         [candidates addObject:@{@"slot":@(slot+1),@"catalog":@(m.catalogID),@"skill":@(m.activeSkill),
             @"known":@(m.known),@"unsupportedEffect":@(m.unsupportedEffect),@"charge":@(a.charge),
             @"cooldown":@(m.cooldown),@"projectedTier":@(projectedTier),@"benefitTier":@(benefit),@"projectedCapacity":@(capacity),
@@ -226,7 +289,8 @@
             @"projectedLeaderComboCapacity":projection ? @(PHOrbFourGoalComboCapacity(after,leader.leaderGoals,capacity,remainingColors)) : (id)NSNull.null,
             @"comboBonus":@(PHOrbFourSkillCombo(m)),@"reason":skip,
             @"projectedHPGain":@(heal),@"healRateKnown":@(skillState.fourSkills.healRateKnown),@"healRate":@(skillState.fourSkills.healRate),
-            @"capacityRecovery":@(capacityRecovery),@"selection":@(int32_t(a.selection)),@"memberState":@(a.state)}];
+            @"capacityRecovery":@(capacityRecovery),@"linkRecovery":@(linkRecovery),@"wouldLoseHearts":@(wouldLoseHearts),
+            @"selection":@(int32_t(a.selection)),@"memberState":@(a.state)}];
         const bool urgent=critical && heal;
         if ((benefit || heal) && (!best || urgent>bestCritical || (urgent==bestCritical &&
             (benefit>tier || (benefit==tier && (heal>bestHeal || (heal==bestHeal &&
@@ -242,13 +306,24 @@
     }
     // One chosen attempt for this board, never a chain of random rerolls.
     NSDictionary *nativeAttempt=nil; NSString *nativeReason=nil;
-    _fourRecoveryHealing=bestHeal && (!tier || critical);
+    _fourRecoveryHealing=bestHeal>0;
     const PHOrbSkillResult result=_fourRecoveryHealing ?
         [_engine useFourHealing:best expected:&skillState frame:frame diagnostics:&nativeAttempt reason:&nativeReason] :
         [_engine useFourConversion:best expected:&skillState frame:frame diagnostics:&nativeAttempt reason:&nativeReason];
     if (reason) *reason=nativeReason;
+    if (result==PHOrbSkillUnavailable && ![nativeAttempt[@"nativeCanUseCalled"] boolValue] &&
+        ([nativeAttempt[@"reasonCode"] isEqual:@"enemy-not-clear"] || [nativeAttempt[@"reasonCode"] isEqual:@"enemy-timing-unavailable"])) {
+        // No native attempt took place. The scheduler became pending between
+        // selection and its final read. Keep the one attempt for the new board.
+        [_engine armFourRecovery:nullptr afterSearchFailure:NO];
+        _fourWaitBeforePlan=[nativeAttempt[@"reasonCode"] isEqual:@"enemy-not-clear"];
+        trace[@"status"]=_fourWaitBeforePlan ? @"waiting-for-enemy" : @"enemy-timing-unavailable";
+        _fourRecoveryTrace=[trace copy];
+        return 0;
+    }
     [trace addEntriesFromDictionary:@{@"status":result==PHOrbSkillStarted ? @"started" : result==PHOrbSkillUnavailable ? @"unavailable" : @"rejected",
-        @"attemptID":@(++_fourRecoveryAttemptID),@"slot":@(best+1),@"skill":@(skillState.fourSkills.members[best].activeSkill),@"projectedTier":@(tier),
+        @"attemptID":@(++_fourRecoveryAttemptID),@"slot":@(best+1),@"catalog":@(skillState.fourSkills.members[best].catalogID),
+        @"skill":@(skillState.fourSkills.members[best].activeSkill),@"projectedTier":@(tier),
         @"purpose":_fourRecoveryHealing ? @"hp-recovery" : @"leader-conversion",@"projectedHPGain":@(bestHeal),
         @"nativeAttempt":nativeAttempt ?: @{},@"reason":nativeReason ?: @""}];
     _fourRecoveryTrace=[trace copy];
@@ -281,18 +356,18 @@
         (e.leaderMinimumTotalCombo!=e.leaderAttackMinimumCombo ||
         ![PHOrbGoalsJSON(&e.leaderGoals) isEqual:PHOrbGoalsJSON(&e.leaderAttackGoals)]) ? @"four-attack" : @"four-combo";
     NSDictionary *fallback=@{@"tier":next,@"status":status,@"goals":goals ?: @[],@"signature":@(e.leaderSignature)};
-    if (_fourPuzzle && _fourRouteRecoveryAllowed && [self fourSkillRecoveryEnabled] &&
-        (e.leaderMinimumTotalCombo || e.leaderAttackMinimumCombo) && !_fourInputSent && !_startSent &&
+    const bool retryConversion=[self fourSkillRecoveryEnabled] && (e.leaderMinimumTotalCombo || e.leaderAttackMinimumCombo);
+    const bool deferredHeal=[self fourHPRecoveryEnabled] && [_fourRecoveryTrace[@"healingDeferredForHeartFour"] boolValue];
+    if (_fourPuzzle && _fourRouteRecoveryAllowed && (retryConversion || deferredHeal) && !_fourInputSent && !_startSent &&
         !_ownedOrb && !_staged && !_releaseStaged && !_fourRecoveryPending && !_inputFault &&
         _live.multiplayer.remainingSeconds>=8 && PHFourWaitContext(_fourBoardOrigin,_live)) {
-        _fourRouteRecoveryAllowed=false; _fourRouteRecovery=true; _fourRecoveryRequested=true;
-        _fourFailedBoard=_live; _fourRecoveryFailure=@{@"status":status,@"tier":tier,@"goals":goals ?: @[]};
+        _fourRouteRecovery=true;
+        _fourRecoveryFailure=@{@"status":status,@"tier":tier,@"goals":goals ?: @[]};
         _fourRetryFallback=[self fourFallbackEnabled] ? fallback : @{@"tier":tier,@"status":status,@"goals":goals ?: @[],@"signature":@(e.leaderSignature)};
         _fourRetryBudgetLeft=std::max(0.0,_fourSolveDeadline-NSProcessInfo.processInfo.systemUptime);
-        [self recordFourBoard:@"combo-recovery-requested" state:&_live reason:status];
-        [self cancelWorker]; [self clearRoute]; [_engine armMultiplayerOnce:NO];
-        _oneShot=_oneShotBound=_smartOnceActive=_fourPuzzle=_readQueued=_hasStable=false;
-        _phase=PHOrbSessionPhase::Reading; _message=@"4P：隊長 Combo 求路未達標，先檢查隊員轉色技能";
+        [self recordFourBoard:deferredHeal ? @"healing-review-requested" : @"combo-recovery-requested" state:&_live reason:status];
+        [self requestFourBoardReview:&_live];
+        _message=@"4P：隊長條件求路未達標，先檢查隊員技能";
         return YES;
     }
     if (![self fourFallbackEnabled]) return NO;

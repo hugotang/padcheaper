@@ -1,6 +1,29 @@
 // The retained 0.5.88 run submitted a board then stopped in native phase 8.
 // Exercise the actual puzzle driver at both observation and pre-input edges.
 static void FourWaitSessionTests() {
+    {
+        auto e=[FourConversionEngine new]; FourShortageBoard(e,5);
+        auto session=[[PHOrbSession alloc] initWithEngine:e];
+        Tick(session,e,Frame()); PHOrbSnapshot initial{};
+        Check([session readFourBattle:&initial frame:Frame() reason:nil] &&
+            [session prepareFourBoard:&initial frame:Frame() reason:nil]==0,"the first preview needs no skill");
+        const auto ready=e->live;
+        e->live.phase=8; e->live.ordinary=e->live.settled=false; e->live.automation={};
+        Check([session startFourBoard:&initial frame:Frame() reason:nil] && !e->multiplayerArmed &&
+            [session.snapshot[@"fourBoardProgress"][@"waiting"] boolValue],
+            "an enemy animation on the paired read submits a passive board without arming a gesture");
+        now=NSProcessInfo.processInfo.systemUptime;
+        e->live=ready; e->live.automation.hpKnown=true; e->live.automation.hp=200; e->live.automation.maximumHP=1000;
+        std::fill_n(e->live.board.types,30,uint8_t(1)); Tick(session,e,Frame());
+        PHOrbSnapshot fresh{};
+        Check([session fourBoardRecoveryRequested] && [session readFourBattle:&fresh frame:Frame() reason:nil] &&
+            [session prepareFourBoard:&fresh frame:Frame() reason:nil]==0 && !e->stages && !e->conversionCalls,
+            "the enemy may change both the board and HP before the first puzzle handoff");
+        NSDictionary *trace=session.snapshot[@"fourSkillRecovery"];
+        Check([trace[@"enemyWait"][@"sawPhase8"] boolValue] && [trace[@"enemyWait"][@"boardChanged"] boolValue] &&
+            [trace[@"hpBefore"] intValue]==200,"paired-read waiting records the interruption and fresh HP");
+        [session queueStop:@"paired wait fixture complete"];
+    }
     for (unsigned boundary=0;boundary<3;++boundary) {
         auto e=[SmartOnceTestEngine new]; SmartMultiplayerBoard(e,4);
         auto session=[[PHOrbSession alloc] initWithEngine:e];

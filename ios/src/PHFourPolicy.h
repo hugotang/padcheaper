@@ -92,6 +92,7 @@ static inline bool PHFourSameCard(const PHFourCandidate &x,const PHFourCandidate
     return x.id==y.id && x.colors==y.colors && x.primaryColor==y.primaryColor && x.known==y.known && x.skill.id==y.skill.id &&
         x.skill.signature==y.skill.signature && x.skill.known==y.skill.known && x.skill.partial==y.skill.partial &&
         x.skill.converts==y.skill.converts && x.skill.recoveryCompatible==y.skill.recoveryCompatible &&
+        !std::memcmp(x.skill.generationSlots,y.skill.generationSlots,sizeof(x.skill.generationSlots)) &&
         x.skill.healFixed==y.skill.healFixed && x.skill.healPercent==y.skill.healPercent &&
         !std::memcmp(x.awakenings,y.awakenings,sizeof(x.awakenings));
 }
@@ -228,6 +229,11 @@ static inline bool PHFourReleased(const PHOrbSnapshot &held,const PHOrbSnapshot 
 static inline bool PHFourPassivePhase(uint32_t phase) {
     return phase==0 || phase==8 || phase==10 || phase==11;
 }
+static inline bool PHFourEnemyPending(const PHOrbSnapshot &state) {
+    const auto &team=state.automation;
+    return state.phase==2 && state.multiplayer.kind==PHOrbMultiplayerFour && team.valid &&
+        (team.fourEnemyDueMask || team.fourEnemyFinishing);
+}
 static inline bool PHFourWaitContext(const PHOrbSnapshot &origin,const PHOrbSnapshot &current) {
     const auto &m=current.multiplayer;
     return PHFourSameMatch(origin,current) && PHOrbSameTurn(&origin,&current) && current.fourWaitReady &&
@@ -295,12 +301,19 @@ static inline PHFourFit PHFourMemberFit(const PHFourState &s,const PHFourCandida
     f.awakenings+=(p.combo>=10 ? 5 : compact ? 1 : .25)*PHFourAwakening(c,61);
     if (p.combo>=15) f.awakenings+=8*PHFourAwakening(c,144);
     if (p.exact==4 && exact) f.awakenings+=4*PHFourAwakening(c,27);
-    if ((p.ellColors&c.colors) || (p.exact==5 && exact)) f.awakenings+=4*PHFourAwakening(c,60);
+    const bool leaderL=(p.ellColors&c.colors) || (p.exact==5 && exact);
+    f.awakenings+=(leaderL ? 4 : rainbow ? .3 : .8)*PHFourAwakening(c,60);
     if ((p.crossColors&c.colors) || (p.exact==5 && exact)) f.awakenings+=4*PHFourAwakening(c,78);
     if (p.exact==5 && exact) f.awakenings+=5*PHFourAwakening(c,126);
-    if ((p.length>=6 && p.length<=9 && length) || (p.exact==9 && exact)) f.awakenings+=4*PHFourAwakening(c,48);
-    if ((p.length>=12 && length) || (p.exact>=12 && exact)) f.awakenings+=6*PHFourAwakening(c,82);
-    if (p.length>=6) for (unsigned col=0;col<5;++col) if (length&(1u<<col)) f.awakenings+=2*PHFourAwakening(c,22+col);
+    // A single wildcard link can be spent on only one colour. Keep the full
+    // shape weight for a named colour and share it across alternatives.
+    const double linkWeight=length ? 1.0/__builtin_popcount(p.lengthColors) : 0;
+    const double exactWeight=exact ? 1.0/__builtin_popcount(p.exactColors) : 0;
+    const double squareWeight=std::max(p.length>=6 && p.length<=9 ? linkWeight : 0,p.exact==9 ? exactWeight : 0);
+    f.awakenings+=4*squareWeight*PHFourAwakening(c,48);
+    f.awakenings+=6*std::max(p.length>=12 ? linkWeight : 0,p.exact>=12 ? exactWeight : 0)*PHFourAwakening(c,82);
+    if (p.length>=6) for (unsigned col=0;col<5;++col) if (length&(1u<<col))
+        f.awakenings+=2*linkWeight*PHFourAwakening(c,22+col);
     if (p.colorCount>=3 && p.colorCount<=5) for (unsigned n=3;n<=p.colorCount;++n)
         f.awakenings+=4*PHFourAwakening(c,76+n);
     if (!rainbow) for (unsigned n=3;n<=5;++n) if (unsigned(__builtin_popcount(colors&31))>=n)
@@ -308,10 +321,8 @@ static inline PHFourFit PHFourMemberFit(const PHFourState &s,const PHFourCandida
     // Optional geometry has a cost on a 30-orb rainbow board. Credit it
     // modestly, instead of zeroing every awakening not named by the leader.
     if (!(p.exact==4 && exact)) f.awakenings+=(rainbow ? .6 : 1)*PHFourAwakening(c,27);
-    if (!(p.ellColors&c.colors)) f.awakenings+=(rainbow ? .3 : .8)*PHFourAwakening(c,60);
     if (!(p.exact==5 && exact)) f.awakenings+=(rainbow ? .5 : 1)*PHFourAwakening(c,126);
-    if (!(p.exact==9 && exact) && !(p.length>=6 && p.length<=9 && length))
-        f.awakenings+=(rainbow ? .15 : .7)*PHFourAwakening(c,48);
+    if (!squareWeight) f.awakenings+=(rainbow ? .15 : .7)*PHFourAwakening(c,48);
     const auto &k=c.skill;
     if (k.known || k.partial) {
         const unsigned needed=p.colors|p.lengthColors|p.exactColors|p.ellColors|p.crossColors;
@@ -328,9 +339,20 @@ static inline PHFourFit PHFourMemberFit(const PHFourState &s,const PHFourCandida
             double manual=std::min(2.0,k.timeTenths/10.0),conversion=0;
             const double comboValue=p.combo ? std::min(3.0,double(k.combos)) : 0;
             if ((needed|attackColors)&k.generatedColors) conversion+=1;
-            // A Combo-only leader still benefits from an attacking board.
-            // More colours do not imply that a particular route exists.
-            if (k.boardColors && ((needed|attackColors)&k.boardColors)) conversion+=2;
+            // A six-colour shuffle can leave every colour below eight. A
+            // two-colour shuffle or a nine-orb generator can supply a link.
+            // Native exclusions and the resulting Combo still need a board.
+            if (k.boardColors && ((needed|attackColors)&k.boardColors)) {
+                const bool suppliesLink=p.length<=3 || (!(k.boardColors&~p.lengthColors) &&
+                    30>(p.length-1)*__builtin_popcount(k.boardColors));
+                if (suppliesLink) conversion+=2;
+                else manual+=.5;
+            }
+            if (p.length>3) for (unsigned color=0;color<6;++color)
+                if ((p.lengthColors&(1u<<color)) && k.generationSlots[color]>=p.length) {
+                    conversion+=2;
+                    break;
+                }
             if (k.attackPercent>100 && (colors&k.attackColors)) manual+=std::min(2.0,(k.attackPercent-100)/100.0);
             const double discount=(k.known ? 1 : .5)/(1+k.cooldown/8.0);
             const bool recoveryGoal=p.known && (p.combo || p.colorCount || p.length || p.exact || p.ellColors || p.crossColors);
@@ -338,7 +360,7 @@ static inline PHFourFit PHFourMemberFit(const PHFourState &s,const PHFourCandida
             else manual+=conversion+comboValue;
             f.manualSkill=manual*discount;
             if (k.known && k.recoveryCompatible && (k.healFixed || k.healPercent))
-                f.healingSkill=(k.healPercent ? 1+std::min(2.0,k.healPercent/50.0) : 1)*discount;
+                f.healingSkill=(1+std::min(2.0,k.healPercent/10.0))*discount;
             f.skill=f.autoSkill+.25*f.manualSkill;
             // Meeting six Combo while removing the dark leader's attack is
             // not equivalent to a board that can activate its 7-Combo damage.
@@ -368,12 +390,17 @@ static inline PHFourFit PHFourComposition(const PHFourState &s,unsigned mask) {
     f.coverage=.2*__builtin_popcount(colors&31);
     if (required>=3) for (unsigned n=required;n<covered;++n)
         f.coverage+=(required==4 ? 2.5 : n==required ? 1.5 : .75);
-    double bestConversion=0,bestHealing=0; unsigned heartHolders=0;
+    double bestConversion=0,bestHealing=0,backupHealing=0; unsigned heartHolders=0;
     auto add=[&](const PHFourCandidate &c) {
         auto m=PHFourMemberFit(s,c,colors); f.awakenings+=m.awakenings; f.skill+=m.skill; f.attack+=m.attack;
         if (PHFourAwakening(c,29) || PHFourAwakening(c,104)) ++heartHolders;
-        const double heal=(&c!=&s.leaderCard && s.autoHealingPreference) ? m.healingSkill : .25*m.healingSkill;
-        f.skill+=heal; f.healingSkill+=heal; bestHealing=std::max(bestHealing,heal);
+        if (&c==&s.leaderCard || !s.autoHealingPreference) {
+            f.manualSkill+=m.healingSkill; f.skill+=.25*m.healingSkill;
+        } else {
+            f.skill+=m.healingSkill; f.healingSkill+=m.healingSkill;
+            backupHealing=std::max(backupHealing,std::min(bestHealing,m.healingSkill));
+            bestHealing=std::max(bestHealing,m.healingSkill);
+        }
         f.manualSkill+=m.manualSkill;
         // Only selected members can use conversion recovery. The leader's
         // skill remains manual utility, even if its effects are understood.
@@ -388,7 +415,9 @@ static inline PHFourFit PHFourComposition(const PHFourState &s,unsigned mask) {
     // utility, instead of filling every slot with the same kind of remedy.
     const double redundant=.75*(f.autoSkill-bestConversion);
     f.skill-=redundant; f.autoSkill-=redundant;
-    const double redundantHealing=.75*(f.healingSkill-bestHealing);
+    // Low HP can persist while the first heal recharges. Count the strongest
+    // two at full and three-quarter value, later copies at one quarter.
+    const double redundantHealing=.75*(f.healingSkill-bestHealing)-.5*backupHealing;
     f.skill-=redundantHealing; f.healingSkill-=redundantHealing;
     // One effective four-heart holder is useful; repeated holders must not
     // crowd out the leader's providers or the rest of the team's utility.

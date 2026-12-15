@@ -11,6 +11,7 @@ typedef struct {
     uint32_t id;
     uint64_t signature;
     uint8_t boardColors, generatedColors, consumedColors, combos, attackColors;
+    uint8_t generationSlots[6]; // Type 141 upper bounds before native exclusions on the actual board.
     uint16_t timeTenths, cooldown, attackPercent;
     uint32_t healFixed;
     uint16_t healPercent;
@@ -97,6 +98,8 @@ typedef NS_ENUM(uint8_t, PHFourAction) { PHFourOpen, PHFourFind, PHFourConfirm, 
 // The outer one-match owner alone may wait for native revival and rebind.
 - (BOOL)suspendFourForRevival:(const PHOrbSnapshot *)state;
 - (BOOL)fourBoardRecoveryRequested;
+// Another native enemy action interrupted an unconsumed review request.
+- (BOOL)resumeFourEnemyWait:(const PHOrbSnapshot *)state frame:(PHBattleFrame)frame time:(NSTimeInterval)time;
 @end
 
 // An explicit foreground intent, kept only in memory. Never persisted/rearmed.

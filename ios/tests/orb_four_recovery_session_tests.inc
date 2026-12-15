@@ -373,9 +373,120 @@ static void FourLongMatchSessionTests() {
         [session queueStop:@"long-match fixture end"];
     }
 }
+static void FourDeferredHealingSessionTests() {
+    for (bool changedHP:{false,true}) {
+        auto e=[FourConversionEngine new]; FourShortageBoard(e,5); auto &s=e->live;
+        for (unsigned i=26;i<30;++i) s.board.types[i]=5;
+        s.assistRecovery.heartFourKnown=true; s.assistRecovery.heartFourProviders=2;
+        s.automation.hpKnown=true; s.automation.hp=400; s.automation.maximumHP=1000;
+        s.fourSkills.valid=s.fourSkills.healRateKnown=true; s.fourSkills.healRate=10000; s.fourSkills.healRateSignature=1;
+        auto &a=s.automation.members[1]; a.charge=4; a.assistCatalogID=0; a.selection=0;
+        a.nativeCatalogIDs[0]=10000101; a.number=a.sourceCatalogIDs[0]=101;
+        auto &m=s.fourSkills.members[1]; m.known=true; m.sourceSlot=1; m.catalogID=a.nativeCatalogIDs[0];
+        m.activeSkill=m.rootSkill=1001; m.signature=1; m.cooldown=4; m.effectCount=1; m.effects[0]={117,{0,0,0,50}};
+        e->conversionResult=PHOrbSkillStarted;
+        auto session=[[PHOrbSession alloc] initWithEngine:e]; [session configureSettings:CommonTurnSettings()];
+        NSMutableDictionary *profiles=[PHOrbDefaultProfiles() mutableCopy];
+        profiles[@"fourSkillRecovery"]=@NO; profiles[@"fourHPRecovery"]=@YES;
+        [session configureProfiles:profiles]; Tick(session,e,Frame()); PHOrbSnapshot state{};
+        Check([session readFourBattle:&state frame:Frame() reason:nil] &&
+            [session prepareFourBoard:&state frame:Frame() reason:nil]==0 && !e->healingCalls &&
+            [session.snapshot[@"fourSkillRecovery"][@"healingDeferredForHeartFour"] boolValue] &&
+            [session startFourBoard:&state frame:Frame() reason:nil],
+            "at 40% HP the effective four-heart reserve allows a first puzzle attempt with only healing enabled");
+        // Inject failure before servicing the worker callback, with no leader Combo requirement.
+        now=NSProcessInfo.processInfo.systemUptime; [session beginSolve];
+        Check([session tryNextFourPlan:@"goals-unmet" goals:session.snapshot[@"goalPlan"][@"goals"]] &&
+            [session fourBoardRecoveryRequested] && !e->stages && !e->healingCalls && !e->conversionCalls,
+            "failed full leader search asks the match owner to reconsider the deferred heal before fallback");
+        if (changedHP) ++s.automation.hp;
+        Check([session readFourBattle:&state frame:Frame() reason:nil],"deferred heal rereads the local turn");
+        const NSInteger prepared=[session prepareFourBoard:&state frame:Frame() reason:nil];
+        if (changedHP) {
+            Check(prepared<0 && !e->healingCalls && !e->conversionCalls && !e->stages,
+                "HP drift revokes the same-board deferred healing request before any attempt");
+        } else {
+            NSDictionary *trace=session.snapshot[@"fourSkillRecovery"];
+            Check(prepared==1 && e->healingCalls==1 && e->afterSearchFailure && !e->conversionCalls && !e->stages &&
+                [trace[@"purpose"] isEqual:@"hp-recovery"] && [trace[@"routeFailure"][@"status"] isEqual:@"goals-unmet"] &&
+                ![trace[@"healingDeferredForHeartFour"] boolValue],
+                "the owned failed route admits one healing attempt even with four hearts still present");
+            s.phase=2; s.automation.busy=false; a.state=0; ++s.automation.skillUses; s.automation.hp=900;
+            s.fourReceipt={}; s.fourReceipt.valid=true; s.fourReceipt.slot=1;
+            s.fourReceipt.skill=m.activeSkill; s.fourReceipt.catalogID=m.catalogID;
+            Check([session prepareFourBoard:&state frame:Frame() reason:nil]==0 &&
+                [session.snapshot[@"fourSkillRecovery"][@"actualHPGain"] unsignedIntValue]==500 &&
+                [session startFourBoard:&state frame:Frame() reason:nil] && UntilPhase(session,e,@"complete") &&
+                e->healingCalls==1 && !e->conversionCalls && e->releases==1,
+                "confirmed deferred healing returns to a fresh leader plan with one release");
+        }
+        [session queueStop:@"deferred healing fixture end"];
+    }
+}
+static void FourCompoundHealingSessionTests() {
+    const uint32_t selections[]={0,UINT32_MAX,2};
+    for (unsigned scenario=0;scenario<3;++scenario) {
+        auto e=[FourConversionEngine new]; FourShortageBoard(e,5); auto &s=e->live;
+        // Each CD5 offer would supply 15 of one colour and 20% HP on this synthetic board.
+        for (unsigned i=0;i<30;++i) s.board.types[i]=uint8_t(i/5);
+        auto &leader=s.assistRecovery; leader.leaderGoals.items[0]={PHOrbGoalMatch,63,1,8};
+        leader.leaderAttackGoals=leader.leaderGoals; leader.leaderMinimumTotalCombo=4;
+        s.enemyCombo={}; s.enemyCombo.valid=s.enemyCombo.bonus.valid=true;
+        s.automation.hpKnown=true; s.automation.hp=400; s.automation.maximumHP=1000;
+        s.fourSkills.valid=s.fourSkills.healRateKnown=true; s.fourSkills.healRate=10000; s.fourSkills.healRateSignature=1;
+        for (unsigned slot:{1u,2u}) {
+            auto &a=s.automation.members[slot]; auto &m=s.fourSkills.members[slot];
+            a.active=true; a.bound=false; a.state=0; a.assistCatalogID=0; a.temporaryTurns=0;
+            a.nativeCatalogIDs[0]=m.catalogID=slot==1 ? 10002235 : 10002237;
+            a.number=a.sourceCatalogIDs[0]=uint16_t(m.catalogID%100000u);
+            a.charge=m.cooldown=5; m.known=true; m.signature=m.sourceSlot=slot;
+            m.activeSkill=m.rootSkill=slot==1 ? 43734 : 43740; m.effectCount=2;
+            m.effects[0]={117,{0,0,0,20}};
+            m.effects[1]=slot==1 ? PHOrbFourEffect{20,{5,0,1,0}} : PHOrbFourEffect{20,{5,2,0,2}};
+        }
+        s.automation.members[1].selection=1;
+        s.automation.members[2].selection=selections[scenario];
+        e->conversionResult=PHOrbSkillStarted;
+        auto session=[[PHOrbSession alloc] initWithEngine:e]; Tick(session,e,Frame()); PHOrbSnapshot state{};
+        Check([session readFourBattle:&state frame:Frame() reason:nil],"read compound healing fixture");
+        const NSInteger prepared=[session prepareFourBoard:&state frame:Frame() reason:nil];
+        NSDictionary *trace=session.snapshot[@"fourSkillRecovery"];
+        Check([trace[@"candidates"][0][@"reason"] isEqual:@"selection-override"] &&
+            ![trace[@"candidates"][0][@"benefitTier"] unsignedIntValue] && ![trace[@"candidates"][0][@"projectedHPGain"] unsignedIntValue],
+            "a non-body selection cannot win either the conversion or healing ranking");
+        if (scenario==2) {
+            Check(prepared==0 && !trace[@"attemptID"] && !e->healingCalls && !e->conversionCalls &&
+                [trace[@"candidates"][1][@"reason"] isEqual:@"selection-override"],
+                "two unavailable body sources consume no native attempt");
+        } else {
+            Check(prepared==1 && e->healingCalls==1 && !e->conversionCalls && [trace[@"slot"] unsignedIntValue]==3 &&
+                [trace[@"skill"] unsignedIntValue]==43740 && [trace[@"purpose"] isEqual:@"hp-recovery"] &&
+                [trace[@"projectedHPGain"] unsignedIntValue]==200 && [trace[@"candidates"][1][@"benefitTier"] unsignedIntValue]==2,
+                "the next body skill repairs the missing eight-link and requires healing readback even at 40% HP");
+            s.phase=2; s.automation.busy=false; s.automation.members[2].state=0; ++s.automation.skillUses;
+            s.fourReceipt={}; s.fourReceipt.valid=true; s.fourReceipt.slot=2;
+            s.fourReceipt.skill=43740; s.fourReceipt.catalogID=10002237;
+            for (unsigned i=0;i<30;++i) if (s.board.types[i]==5 || s.board.types[i]==0) s.board.types[i]=2;
+            if (!scenario) s.automation.hp=600;
+            const NSInteger finished=[session prepareFourBoard:&state frame:Frame() reason:nil];
+            trace=session.snapshot[@"fourSkillRecovery"];
+            Check([trace[@"receipt"] boolValue] && [trace[@"boardReread"] boolValue] && !std::memcmp(state.board.types,s.board.types,30) &&
+                e->healingCalls==1 && !e->conversionCalls && !e->stages,
+                "compound recovery confirms the exact selected source and rereads its converted cells once");
+            if (scenario==1) Check(finished<0 && [trace[@"status"] isEqual:@"healing-unconfirmed"] &&
+                [trace[@"actualHPGain"] isEqual:@0],"a converted board and receipt alone cannot confirm compound healing");
+            else Check(finished==0 && [trace[@"status"] isEqual:@"confirmed"] && [trace[@"actualHPGain"] isEqual:@200] &&
+                [session prepareFourBoard:&state frame:Frame() reason:nil]==0 && e->healingCalls==1 && !e->conversionCalls,
+                "actual HP gain completes the single compound attempt");
+        }
+        [session queueStop:@"compound healing fixture end"];
+    }
+}
 static void FourConversionSessionTests() {
     FourAlbertConversionSessionTests();
     FourLongMatchSessionTests();
+    FourDeferredHealingSessionTests();
+    FourCompoundHealingSessionTests();
     for (unsigned fault=0;fault<10;++fault) {
         auto e=[FourConversionEngine new]; FourShortageBoard(e,5); auto &s=e->live;
         s.automation.hpKnown=fault!=4; s.automation.hp=fault==3 ? 1000 : fault==6 ? 400 : 200; s.automation.maximumHP=1000;

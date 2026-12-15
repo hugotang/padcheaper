@@ -452,7 +452,9 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     self.fourStatus = [self label:13 weight:UIFontWeightRegular];
     self.fourStatus.accessibilityIdentifier=@"padcheaper.orbsFourStatus";
     UILabel *fourHelp=[self label:13 weight:UIFontWeightRegular];
-    fourHelp.text=@"先開啟 4 人對戰大廳。比較三批候選並確認四名隊員；host 等全員就緒後按開始，結算即停止。缺色或 Combo 不足時檢查隊員轉色技。HP 不高於 50% 時，有有效回復強化覺醒及四顆心珠便優先四心消；不高於 25% 或四心不足時，考慮能補回至少最大 HP 10% 的回復技。每盤最多嘗試一技，完成後重讀 HP 與盤面。保留隊長必要條件後，優先四心回復及首消 Combo。同場原生復活確認後重新規劃；手動「轉一次」不開技。可隨時停止。";
+    fourHelp.text=@"先開啟 4 人對戰大廳。Auto 比較三批候選，選四名隊員。房主等全員就緒後開始，結算即停止。\n"
+        @"敵方行動結束後重讀盤面與 HP。缺珠或 Combo 不足時檢查轉色技。HP ≤ 50% 時評估可補至少 10% 最大 HP 的回復技。若 HP 高於 25% 且能消有效四心，先求四心路線，隊長條件求路失敗再評估回血。\n"
+        @"每盤最多嘗試一技。手動「轉一次」只轉珠。可隨時停止。";
     self.fourComboFallback=[UISwitch new]; self.fourSkillRecovery=[UISwitch new];
     self.fourComboFallback.accessibilityIdentifier=@"padcheaper.orbsFourComboFallback";
     self.fourSkillRecovery.accessibilityIdentifier=@"padcheaper.orbsFourSkillRecovery";

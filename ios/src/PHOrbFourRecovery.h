@@ -298,34 +298,6 @@ static inline unsigned PHOrbFourInventoryTier(const PHOrbSnapshot &s,const unsig
         PHOrbFourInventoryFits(counts,e.leaderAttackGoals,attack,capacity,remainingColors)) return 1;
     return 0;
 }
-static inline unsigned PHOrbFourConversionBenefit(const PHOrbSnapshot &s,unsigned slot,bool afterSearchFailure=false,
-    bool *capacityRecovery=nullptr) {
-    if (capacityRecovery) *capacityRecovery=false;
-    if (!PHOrbFourReadyMember(s,slot)) return 0;
-    const auto &m=s.fourSkills.members[slot];
-    unsigned before[6]{},after[6]{},capacity=0,remainingColors=0;
-    if (!PHOrbFourCounts(s.board,before)) return 0;
-    const unsigned oldTier=PHOrbFourInventoryTier(s,before);
-    if (oldTier==2 && !afterSearchFailure) return 0;
-    if (!PHOrbFourProjectedCounts(s.board,m,after,&capacity,true,&remainingColors)) return 0;
-    const unsigned newTier=PHOrbFourInventoryTier(s,after,capacity,PHOrbFourSkillCombo(m),remainingColors);
-    if (newTier>oldTier) return newTier;
-    // A compound can lower the actual-Combo requirement. A plain conversion
-    // needs a failed search on this exact board and a strictly better lower
-    // bound on inventory capacity; neither condition proves a spatial route.
-    const unsigned bonus=PHOrbFourSkillCombo(m);
-    const auto &e=s.assistRecovery;
-    const auto &goals=newTier==2 ? e.leaderGoals : e.leaderAttackGoals;
-    const unsigned target=newTier==2 ? e.leaderMinimumTotalCombo : e.leaderAttackMinimumCombo;
-    if (!newTier || newTier<oldTier) return 0;
-    const unsigned required=PHOrbFourRequiredCombo(s,goals,target);
-    const unsigned replaced=PHOrbFourRequiredCombo(s,goals,target,bonus);
-    if (bonus && replaced<required) return newTier;
-    if (!afterSearchFailure || !target || replaced>required ||
-        PHOrbFourGoalComboCapacity(after,goals,capacity,remainingColors)<=PHOrbFourGoalComboCapacity(before,goals)) return 0;
-    if (capacityRecovery) *capacityRecovery=true;
-    return newTier;
-}
 static inline uint32_t PHOrbFourHealingBenefit(const PHOrbSnapshot &s,unsigned slot) {
     if (!PHOrbFourLowHP(s) || !PHOrbFourReadyMember(s,slot)) return 0;
     if (!s.assistRecovery.valid || !s.assistRecovery.leaderGoalsKnown || !s.assistRecovery.leaderSignature ||
@@ -355,6 +327,69 @@ static inline uint32_t PHOrbFourHealingBenefit(const PHOrbSnapshot &s,unsigned s
         }
     }
     return amount;
+}
+// Count only distinct, usable attack colours with a guaranteed supply for
+// the same minimum link. A random projection cannot promise an exact shape.
+static inline bool PHOrbFourAddsAttackLinks(const PHOrbGoalSet &goals,const PHOrbAttackRoster &roster,
+    const unsigned (&before)[6],const unsigned (&after)[6]) {
+    if (!roster.known || !roster.signature || goals.count>PHOrbMaxGoals) return false;
+    for (unsigned i=0;i<goals.count;++i) {
+        const auto &goal=goals.items[i];
+        if (goal.kind!=PHOrbGoalMatch || goal.length<8 || goal.count!=1) continue;
+        unsigned previous=0,projected=0;
+        for (unsigned c=0;c<5;++c) if (goal.colors&roster.colors&(1u<<c)) {
+            previous+=before[c]>=goal.length;
+            projected+=after[c]>=goal.length;
+        }
+        if (projected>previous) return true;
+    }
+    return false;
+}
+static inline unsigned PHOrbFourConversionBenefit(const PHOrbSnapshot &s,unsigned slot,bool afterSearchFailure=false,
+    bool *capacityRecovery=nullptr,bool *linkRecovery=nullptr,bool *wouldLoseHearts=nullptr) {
+    if (capacityRecovery) *capacityRecovery=false;
+    if (linkRecovery) *linkRecovery=false;
+    if (wouldLoseHearts) *wouldLoseHearts=false;
+    if (!PHOrbFourReadyMember(s,slot)) return 0;
+    const auto &m=s.fourSkills.members[slot];
+    unsigned before[6]{},after[6]{},capacity=0,remainingColors=0;
+    if (!PHOrbFourCounts(s.board,before)) return 0;
+    const unsigned oldTier=PHOrbFourInventoryTier(s,before);
+    if (oldTier==2 && !afterSearchFailure) return 0;
+    if (!PHOrbFourProjectedCounts(s.board,m,after,&capacity,true,&remainingColors)) return 0;
+    const unsigned newTier=PHOrbFourInventoryTier(s,after,capacity,PHOrbFourSkillCombo(m),remainingColors);
+    if (newTier>oldTier) return newTier;
+    if (!newTier || newTier<oldTier) return 0;
+    const unsigned bonus=PHOrbFourSkillCombo(m);
+    const auto &e=s.assistRecovery;
+    const auto &goals=newTier==2 ? e.leaderGoals : e.leaderAttackGoals;
+    const unsigned target=newTier==2 ? e.leaderMinimumTotalCombo : e.leaderAttackMinimumCombo;
+    const unsigned required=PHOrbFourRequiredCombo(s,goals,target);
+    const unsigned replaced=PHOrbFourRequiredCombo(s,goals,target,bonus);
+    if (bonus && replaced<required) return newTier;
+    if (!afterSearchFailure || !target || replaced>required) return 0;
+    const unsigned previous=PHOrbFourGoalComboCapacity(before,goals);
+    const unsigned projected=PHOrbFourGoalComboCapacity(after,goals,capacity,remainingColors);
+    if (projected>previous) {
+        if (capacityRecovery) *capacityRecovery=true;
+        return newTier;
+    }
+    // At equal Combo capacity an additional attack colour can rescue a failed
+    // eight-link search. Protect an existing low-HP heal on this optional path.
+    if (projected<previous || !PHOrbFourAddsAttackLinks(goals,e.attackRoster,before,after)) return 0;
+    if (PHOrbFourLowHP(s) && before[5]>=3) {
+        const bool protectFour=e.heartFourKnown && (e.heartFourProviders&31) &&
+            PHOrbFourCanReserveHeartFour(goals,before,required);
+        const bool losesHearts=after[5]<3 || (protectFour && !PHOrbFourCanReserveHeartFour(goals,after,replaced));
+        // A compound that spends the hearts can still qualify through the
+        // separate healing setting, with its mandatory HP readback.
+        if (losesHearts) {
+            if (wouldLoseHearts) *wouldLoseHearts=true;
+            return 0;
+        }
+    }
+    if (linkRecovery) *linkRecovery=true;
+    return newTier;
 }
 static inline bool PHOrbSameFourSkills(const PHOrbFourSkills &a,const PHOrbFourSkills &b) {
     return a.valid && b.valid && !std::memcmp(&a,&b,sizeof(a));

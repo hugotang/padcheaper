@@ -44,6 +44,7 @@ static void SmartMultiplayerBoard(SmartOnceTestEngine *e, unsigned players, bool
     e->live.enemyCombo.bonus.valid=true;
     if (players==4) {
         e->live.fourWaitReady=true;
+        e->live.automation.fourEnemyTimingKnown=true;
         SetExtraLeaderFixture(&e->live); e->live.automation.members[5]={};
         e->live.automation.hpKnown=false; // Competitive scoring has no solo HP recipe.
         e->live.assistRecovery.healing={};

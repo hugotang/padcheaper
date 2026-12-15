@@ -34,6 +34,7 @@ static void Check(bool ok,const char *why) { if (!ok) { ++failures; std::fprintf
     NSUInteger prepares;
     NSString *phase;
     NSDictionary *skillTrace;
+    NSArray *boardEvents;
 }
 @end
 @implementation FourBattle
@@ -51,7 +52,10 @@ static void Check(bool ok,const char *why) { if (!ok) { ++failures; std::fprintf
 - (NSInteger)prepareFourBoard:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
     ++prepares; preparing=preparation==1; if (!preparation) *state=live; return preparation;
 }
-- (NSDictionary *)snapshot { return @{@"phase":phase ?: @"idle",@"completed":@(completed),@"message":@"fixture stop",@"fourSkillRecovery":skillTrace ?: @{}}; }
+- (NSDictionary *)snapshot {
+    return @{@"phase":phase ?: @"idle",@"completed":@(completed),@"message":@"fixture stop",@"fourSkillRecovery":skillTrace ?: @{},
+        @"fourBoardProgress":@{@"events":boardEvents ?: @[]}};
+}
 - (void)queueStop:(NSString *)reason { ++stops; busy=false; phase=@"stopped"; }
 @end
 static PHBattleFrame Frame() { PHBattleFrame f{}; f.header=100; f.player=42; f.epoch=7; f.ready=f.enabled=true; return f; }
@@ -144,7 +148,134 @@ static void Picks(PHFourSession *s,FourEngine *e,bool retireOnLast=false) {
     }
 }
 #include "four_revival_session_tests.inc"
+static void FourSkillStopTests() {
+    for (unsigned completed:{20u,21u,22u}) {
+        auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu(); b->roster=true;
+        auto owner=[[PHFourSession alloc] initWithEngine:e battle:b]; Draft(owner,e); Picks(owner,e);
+        e->live.page=PHFourBattle; b->live=Board(); b->completed=20;
+        b->skillTrace=@{@"attemptID":@3,@"status":@"confirmed",@"receipt":@YES,@"boardReread":@YES,
+            @"nativeAttempt":@{@"nativeCanUseCalled":@YES,@"nativeStartCalled":@YES}};
+        Tick(owner,e,12);
+        // The native frame completes after the owner's poll. Stop arrives
+        // before the owner can observe the next scene or count the release.
+        b->completed=completed; b->busy=false; b->phase=@"complete";
+        b->boardEvents=@[@{@"event":@"released",@"seconds":@1.5,@"nativePhase":@3}];
+        [owner stop:@"manual stop between frames"];
+        [owner stop:@"repeated stop"];
+        NSDictionary *run=owner.snapshot[@"lastRun"],*row=[run[@"skillHistory"] firstObject];
+        Check([run[@"boards"] unsignedIntValue]==unsigned(completed==21) && [run[@"releaseConfirmed"] boolValue]==(completed==21) &&
+            [row[@"submitted"] boolValue] && [row[@"releaseConfirmed"] boolValue]==(completed==21) &&
+            [[row[@"boardEvents"] lastObject][@"event"] isEqual:@"released"],
+            "an immediate stop consumes only a single acknowledged completion even with a retained release event");
+    }
+}
+static void FourSkillHistoryTests() {
+    FourSkillStopTests();
+    for (unsigned scenario=0;scenario<5;++scenario) {
+        auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu(); b->roster=true;
+        auto owner=[[PHFourSession alloc] initWithEngine:e battle:b]; Draft(owner,e); Picks(owner,e);
+        e->live.page=PHFourBattle; b->live=Board(); b->live.wave=3; b->completed=20;
+        NSDictionary *wait=@{@"seconds":@3.05,@"dueMask":@1,@"sawPhase8":@YES,@"sawFinishing":@YES,
+            @"boardChanged":@YES,@"hpChanged":@NO};
+        NSMutableDictionary *trace=[@{@"attemptID":@7,@"slot":@2,@"skill":@46319,@"purpose":@"leader-conversion",@"enemyWait":wait,@"status":@"started",
+            @"nativeAttempt":@{@"nativeCanUseCalled":@YES,@"nativeCanUseResult":@YES,@"nativeStartCalled":@YES,@"reasonCode":@"started"}} mutableCopy];
+        if (scenario==3) {
+            trace[@"skill"]=@43740; trace[@"purpose"]=@"hp-recovery"; trace[@"hpKnown"]=@YES; trace[@"hpBefore"]=@49;
+            trace[@"maximumHP"]=@10000; trace[@"projectedHPGain"]=@2000;
+        }
+        b->skillTrace=[trace copy]; b->preparation=1; Tick(owner,e,12); Tick(owner,e,12.1);
+        NSDictionary *pending=[owner.snapshot[@"skillHistory"] firstObject];
+        trace[@"receipt"]=@YES; b->skillTrace=[trace copy]; Tick(owner,e,12.2); Tick(owner,e,12.3);
+        Check([owner.snapshot[@"skillHistory"] count]==1 && [owner.snapshot[@"nativeSkillAttempts"] intValue]==1 &&
+            [owner.snapshot[@"confirmedSkills"] intValue]==1 && ![pending[@"receipt"] boolValue] && ![pending[@"submitted"] boolValue],
+            "polling one attempt preserves the initial snapshot and counts eligibility and receipt once");
+        if (scenario==0) {
+            [owner stop:@"manual stop before reread"];
+            NSDictionary *row=[owner.snapshot[@"lastRun"][@"skillHistory"] firstObject];
+            Check([row[@"receipt"] boolValue] && ![row[@"boardReread"] boolValue] && ![row[@"submitted"] boolValue] &&
+                ![row[@"releaseConfirmed"] boolValue] && ![row[@"boardEvents"] count],
+                "stop during skill animation retains the receipt without attributing a board or release");
+            continue;
+        }
+        trace[@"boardReread"]=@YES; trace[@"confirmedComboBonus"]=@0;
+        if (scenario==3) {
+            trace[@"status"]=@"healing-unconfirmed"; trace[@"hpAfter"]=@49; trace[@"actualHPGain"]=@0;
+            b->skillTrace=[trace copy]; b->preparation=-1; Tick(owner,e,12.4);
+            NSDictionary *row=[owner.snapshot[@"lastRun"][@"skillHistory"] firstObject];
+            Check(!owner.active && [pending[@"status"] isEqual:@"started"] && [row[@"status"] isEqual:@"healing-unconfirmed"] &&
+                [row[@"receipt"] boolValue] && [row[@"boardReread"] boolValue] && ![row[@"submitted"] boolValue] &&
+                [row[@"hpKnown"] boolValue] && [row[@"hpBefore"] isEqual:@49] && [row[@"hpAfter"] isEqual:@49] && [row[@"actualHPGain"] isEqual:@0] &&
+                [row[@"projectedHPGain"] isEqual:@2000] && [row[@"maximumHP"] isEqual:@10000],
+                "a receipt with no observed HP increase retains its own readback status and never claims healing");
+            continue;
+        }
+        trace[@"status"]=@"confirmed"; b->skillTrace=[trace copy]; b->preparation=0;
+        b->startWait=true; Tick(owner,e,12.4); b->startWait=false; Tick(owner,e,12.5);
+        b->boardEvents=@[@{@"event":@"submitted",@"nativePhase":@2,@"seconds":@0},
+            @{@"event":@"waiting-before-input",@"nativePhase":@8,@"seconds":@0.02,@"reason":@"verbose"}];
+        if (scenario==1) {
+            [owner stop:@"manual stop after submission"];
+            NSDictionary *row=[owner.snapshot[@"lastRun"][@"skillHistory"] firstObject];
+            Check([row[@"submitted"] boolValue] && ![row[@"releaseConfirmed"] boolValue] &&
+                [[row[@"boardEvents"] lastObject][@"event"] isEqual:@"waiting-before-input"],
+                "a stopped submission preserves its final wait events without claiming a release");
+            continue;
+        }
+        if (scenario==4) {
+            b->live.phase=33; b->live.multiplayer.clockFlags=21; b->live.multiplayer.remainingSeconds=47.84;
+            Tick(owner,e,13);
+            NSDictionary *run=owner.snapshot,*row=[run[@"skillHistory"] firstObject],*board=[run[@"boardHistory"] firstObject];
+            Check([run[@"revivalWaiting"] boolValue] && ![run[@"boards"] intValue] && [board[@"board"] isEqual:@1] &&
+                [board[@"board"] isEqual:row[@"board"]] && [board[@"wave"] isEqual:row[@"wave"]] &&
+                [board[@"revivalSerial"] isEqual:@4] && [board[@"revivalSerial"] isEqual:row[@"revivalSerial"]] &&
+                ![board[@"releaseConfirmed"] boolValue] && ![row[@"releaseConfirmed"] boolValue],
+                "defeat before first input archives board one and its skill under the same pre-revival serial");
+            [owner stop:@"fixture stopped during revival"];
+            continue;
+        }
+        double time=13;
+        for (unsigned board=1;board<=34;++board) {
+            if (board>1) {
+                const bool blocked=board==34;
+                NSDictionary *native=blocked ? @{@"reasonCode":@"code-mismatch",@"nativeCanUseCalled":@NO} :
+                    @{@"reasonCode":@"native-can-use-false",@"nativeCanUseCalled":@YES,@"nativeCanUseResult":@NO};
+                b->skillTrace=@{@"attemptID":@(6+board),@"slot":@3,@"skill":@43740,@"purpose":@"hp-recovery",@"nativeAttempt":native};
+                b->live.phase=2; Tick(owner,e,time++);
+                b->boardEvents=@[];
+            }
+            ++b->completed; b->busy=false; b->phase=@"complete"; b->live.phase=board==34 ? 28 : 3;
+            Tick(owner,e,time++);
+        }
+        NSDictionary *run=owner.snapshot[@"lastRun"]; NSArray *history=run[@"skillHistory"];
+        Check(!owner.active && [run[@"phase"] isEqual:@"complete"] && history.count==32 && [run[@"skillHistoryDropped"] intValue]==2 &&
+            [run[@"nativeSkillAttempts"] intValue]==33 && [run[@"confirmedSkills"] intValue]==1 && [run[@"boardHistory"] count]==8,
+            "retain the first attempt and last 31 independently of the eight detailed boards and native totals");
+        if (history.count!=32) continue;
+        NSDictionary *first=history.firstObject,*last=history.lastObject;
+        Check([first[@"attemptID"] intValue]==7 && [first[@"seconds"] doubleValue]==11 && [first[@"wave"] intValue]==3 &&
+            [first[@"board"] intValue]==1 && [first[@"skill"] intValue]==46319 && [first[@"slot"] intValue]==2 &&
+            [first[@"status"] isEqual:@"confirmed"] && [first[@"confirmedComboBonus"] isEqual:@0] && [first[@"revivalSerial"] isEqual:@4] &&
+            [first[@"purpose"] isEqual:@"leader-conversion"] && [first[@"enemyWait"] isEqual:wait] && [first[@"receipt"] boolValue] &&
+            [first[@"nativeCanUseCalled"] boolValue] && [first[@"nativeCanUseResult"] boolValue] && [first[@"nativeStartCalled"] boolValue] &&
+            [first[@"boardReread"] boolValue] && [first[@"submitted"] boolValue] && [first[@"releaseConfirmed"] boolValue] &&
+            [first[@"boardEvents"] count]==2 && [first[@"boardEvents"][1] count]==3 && [first[@"boardEvents"][1][@"nativePhase"] intValue]==8 &&
+            [first[@"boardEvents"][1][@"seconds"] doubleValue]==.02,
+            "the first skill retains its original clock, pre-skill wait and compact post-submission phase sequence");
+        Check([history[1][@"board"] intValue]==4 && [history[1][@"nativeCanUseResult"] isEqual:@NO] &&
+            [history[1][@"reasonCode"] isEqual:@"native-can-use-false"] && ![history[1][@"nativeStartCalled"] boolValue] &&
+            [last[@"board"] intValue]==34 && [last[@"reasonCode"] isEqual:@"code-mismatch"] && last[@"nativeCanUseResult"]==NSNull.null &&
+            ![last[@"receipt"] boolValue] && [last[@"releaseConfirmed"] boolValue] && [NSJSONSerialization isValidJSONObject:run],
+            "native refusal, skipped eligibility and a final release on the results frame remain distinct");
+        e->live=Menu(); Draft(owner,e); Picks(owner,e); e->live.page=PHFourBattle; b->live=Board(); Tick(owner,e,12);
+        Check(owner.active && [owner.snapshot[@"runID"] intValue]==2 && ![owner.snapshot[@"skillHistory"] count] &&
+            ![owner.snapshot[@"skillHistoryDropped"] intValue] && ![owner.snapshot[@"nativeSkillAttempts"] intValue] &&
+            [owner.snapshot[@"lastRun"][@"skillHistory"] isEqual:history],
+            "a new run ignores the previous driver's retained attempt and preserves its separate immutable receipt");
+        [owner stop:@"fixture complete"];
+    }
+}
 int main() { @autoreleasepool {
+    FourSkillHistoryTests();
     FourRevivalSessionTests();
     FourRecordedDraftTests();
     FourRecoveryPolicyTests();
@@ -203,7 +334,7 @@ int main() { @autoreleasepool {
         Check(s.active && e->sends==4 && e->action==PHFourPick,"settled verified draft resumes selection exactly once");
         NSArray<NSDictionary *> *history=s.snapshot[@"nativeHistory"];
         NSDictionary *first=history.lastObject[@"page"];
-        Check([s.snapshot[@"schema"] intValue]==12 && first[@"draftPhase"]!=nil && first[@"globalOverlay"]!=nil,
+        Check([s.snapshot[@"schema"] intValue]==13 && first[@"draftPhase"]!=nil && first[@"globalOverlay"]!=nil,
             "bounded transition history includes modal and phase diagnostics");
     }
     {

@@ -177,6 +177,14 @@ bool ReadAutomationFields(PHOrbSnapshot &state, bool eight = false, NSString **r
     constexpr uintptr_t durationOffsets[]{2400, 2192, 2256, 2224};
     constexpr uintptr_t bypassOffsets[]{PHOrbDamageAbsorbBypassOffset, PHOrbAttributeAbsorbBypassOffset,
                                        PHOrbDamageVoidBypassOffset, PHOrbEnemyComboBypassOffset};
+    // The ordinary action byte stays negative until the phase-2 scheduler
+    // runs. Capture its earlier countdown gate on unmoved local 4P boards.
+    uint8_t finishing = 0;
+    out.fourEnemyDueMask = 0;
+    const bool checkFourTiming = state.multiplayer.kind == PHOrbMultiplayerFour && state.phase == 2 &&
+        !state.moves && !state.dragged && enemies;
+    out.fourEnemyTimingKnown = checkFourTiming && PHReadU8(impl + 601616, &finishing) && finishing <= 1;
+    out.fourEnemyFinishing = finishing == 1;
     bool partsCodeChecked = false;
     for (unsigned i = 0; i < enemies; ++i) {
         uintptr_t enemy = impl + PHOrbEnemyOffset + i * PHOrbEnemyStride;
@@ -195,7 +203,22 @@ bool ReadAutomationFields(PHOrbSnapshot &state, bool eight = false, NSString **r
         } else {
             if (!Decode(enemy + 64, key1, key2, 0x766cfc6du, low) ||
                 !Decode(enemy + 80, key1, key2, 0x766cfc6du, high)) return fail(@"敵人 HP");
-            if (int64_t((uint64_t(high) << 32) | low) <= 0) continue;
+            const int64_t life = int64_t((uint64_t(high) << 32) | low);
+            if (checkFourTiming && !(flags & 8u)) {
+                PHEnemyDispatch::Enemy actor{};
+                actor.flags = flags;
+                actor.hp = life > 0 ? uint64_t(life) : 0;
+                // One missing countdown disallows a skill but must not hide
+                // a later enemy whose own action is known to be due.
+                if (!actor.hp && (flags & 2u) && !PHReadU8(enemy + 60, &actor.survivalFlags))
+                    out.fourEnemyTimingKnown = false;
+                uint32_t countdown = 0;
+                if (PHEnemyDispatch::ActiveForDispatch(actor)) {
+                    if (!Decode(enemy + 296, key1, key2, 0x766cfc6du, countdown)) out.fourEnemyTimingKnown = false;
+                    else if (int32_t(countdown) <= 0) out.fourEnemyDueMask |= uint8_t(1u << i);
+                }
+            }
+            if (life <= 0) continue;
         }
         ++out.activeEnemies;
         // 0x1005B0268 checks action only for living ordinary enemies.

@@ -78,8 +78,77 @@ static PHOrbAttackObjective FourRecordedHeartAttack(bool run1=false) {
     return attack;
 }
 
+static void FourAlbertLongMatchRecoveryTests() {
+    // a85ec684, 0.5.96, board 13, HP 1886/10000. The same 30 cells were
+    // searched at generation 39 and released with Combo fallback at 40.
+    PHOrbBoard board{}; board.width=6; board.height=5; board.minErase=3;
+    const uint8_t cells[]{2,0,1,0,3,3, 4,5,3,5,0,0, 0,1,1,3,1,5, 3,2,1,1,0,0, 0,1,4,4,3,3};
+    std::copy_n(cells,30,board.types);
+    for (unsigned i=0;i<30;++i) board.tokens[i]=i+1;
+    for (unsigned i:{7u,9u,17u}) board.enhancement[i]=1031127695;
+    auto options=PHOrbOptionsForQuality(PHOrbSearchQuality::Thorough);
+    options.milliseconds=306; // Captured attack-tier budget, also used for the stricter full goal below.
+    options.diagonal=options.thornComboPriority=options.allowPoisonWithHeartFour=options.allowThornsWithHeartMatch=true;
+    auto &roster=options.attack.roster;
+    roster.known=true; roster.signature=11943995899845707384ULL; roster.colors=31;
+    const unsigned number[]{6657,4740,1346,2393,2392},main[]{2,4,2,1,0},sub[]{3,3,3,4,1};
+    for (unsigned i=0;i<5;++i) {
+        auto &m=roster.members[i]; m.number=number[i]; m.attribute[main[i]]=i ? 1000 : 1050;
+        m.attribute[sub[i]]=1000.0/3; m.square=12.25; roster.rowBonus[i]=.6;
+        m.four=m.ell=m.tee=m.cross=m.combo7=m.combo10=m.combo14=m.combo15=m.link12=1;
+        std::fill_n(m.rainbow,3,1); std::fill_n(m.paired,3,1); std::fill_n(m.column,5,1);
+    }
+    roster.members[0].combo7=roster.members[0].combo14=4;
+    options.goals=Goals(PHOrbGoalMatch,63,1,8);
+    options.goals.items[options.goals.count++]={PHOrbGoalCombo,0,4,0};
+    options.goals.comboFirstWave=true;
+    options.activity.preferFirstWaveCombos=options.activity.preferHeartThree=true;
+    options.activity.preferLongMatchAttack=PHOrbLongMatchAttackPreferred(board,options.goals,roster);
+    Check(options.activity.preferLongMatchAttack && options.steps==48 && options.beam==512,
+        "the actual five members enable 4P row preference on the sole colour with eight orbs");
+
+    // Two independently supplied drags. Neither is used to seed PHOrbSolve.
+    const uint8_t released[]{22,16,17,10,3,8,9,16,21,15,22,27,21,26,25,18,24,19,13,6,1,0,6,12,18,24,19,25,20,13,18};
+    const uint8_t witness[]{24,19,13,6,12,13,7,1,2,8,15,16,17,11,10,15,16,23,28,21,14,9,10,17,23,28,21,14,9,3,2,8,13,14,21,20,13,8};
+    PHOrbEvaluation value{}; uint32_t damage=0; uint8_t contacts=0;
+    PHOrbRoute drag{}; drag.diagonal=true; drag.count=uint8_t(std::size(released));
+    std::copy_n(released,drag.count,drag.cells);
+    Check(PHOrbEvaluateRoute(board,drag,options,value,damage,contacts) && !value.goalsMet &&
+        value.firstWaveCombos==8 && value.largestGroups[0]==4 && value.heartMatches,
+        "generation 40 released eight Combo and three hearts with the fire orbs split");
+    drag.count=uint8_t(std::size(witness)); std::copy_n(witness,drag.count,drag.cells);
+    Check(PHOrbEvaluateRoute(board,drag,options,value,damage,contacts) && value.goalsMet && value.hazardsSafe &&
+        value.firstWaveCombos==4 && value.largestGroups[0]==8 && value.rowGroups[0] && value.firstWaveHeartOrbs==3,
+        "a 37-swap witness forms an eight-fire row, light four, water triple and three hearts");
+
+    std::atomic_bool cancel{false};
+    for (bool full:{true,false}) {
+        if (!full) {
+            options.goals.comboFirstWave=false;
+            options.goals.items[1]={PHOrbGoalMatch,31,1,3}; // Original generation 39 attack goal.
+        }
+        PHOrbRoute route{}; PHOrbBoard replay{}; value={};
+        const auto status=PHOrbSolve(board,options,cancel,route);
+        const bool accepted=status==PHOrbSolveStatus::Solved && route.count>=2 && route.count<=options.steps+1 &&
+            PHOrbReplay(&board,&route,route.count-1,&replay) && PHOrbEvaluateRoute(board,route,options,value,damage,contacts) &&
+            value.goalsMet && value.hazardsSafe && !damage && value.largestGroups[0]==8 && value.firstWaveHeartOrbs==3 &&
+            (!full || value.firstWaveCombos>=4) && Oracle(replay,true).first==value.firstWaveCombos &&
+            route.backtracks<=options.backtrackLimit && route.attackAlternativePasses<=4;
+        std::printf("4P Albert link acceptance: {\"board\":13,\"tier\":\"%s\",\"status\":%u,\"budgetMS\":%u,\"elapsedMS\":%u,"
+            "\"firstCombo\":%u,\"fire\":%u,\"rows\":%u,\"hearts\":%u,\"heartGuides\":%u,\"path\":[",
+            full ? "full" : "attack",unsigned(status),options.milliseconds,route.elapsedMS,value.firstWaveCombos,
+            value.largestGroups[0],value.rowGroups[0],value.firstWaveHeartOrbs,route.heartThreeGuidePasses);
+        for (unsigned i=0;i<route.count;++i) std::printf("%s%u",i ? "," : "",unsigned(route.cells[i]));
+        std::printf("]}\n");
+        Check(accepted,
+            full ? "Albert board 13 preserves the eight-link, shield and three hearts in the bounded search" :
+                "Albert board 13 attack tier recovers the eight-link with hearts before pure Combo fallback");
+    }
+}
+
 static void FourRecordedHeartSolverTests() {
     FourDainHeartSolverTests();
+    FourAlbertLongMatchRecoveryTests();
     struct RecordedBoard {
         unsigned generation,hp,budgetMS,longColor;
         uint8_t types[30];

@@ -55,6 +55,10 @@ inline const char *RouteName(Route r) {
     }
     return "unknown";
 }
+// JP 23.6.1 sub_100562870 checks these before running any enemy selector.
+inline bool ActiveForDispatch(const Enemy &enemy) {
+    return enemy.hp || ((enemy.survivalFlags & 1u) && (enemy.flags & 2u));
+}
 inline Entry Classify(const Context &context, const Enemy &enemy, unsigned slot) {
     Entry out;
     if (!context.known || !enemy.known || slot >= EA::MaxEnemies) return out;
@@ -63,7 +67,7 @@ inline Entry Classify(const Context &context, const Enemy &enemy, unsigned slot)
     out.cacheCleared = !(context.cacheMode & 1u) && !(enemy.compound & 0x100u) && enemy.interpolationEqual;
     if (out.cacheCleared) out.selectedAfterClear = -1;
     if (enemy.flags & 0x100u) out.route = Route::Parts;
-    else if (!enemy.hp && !((enemy.survivalFlags & 1u) && (enemy.flags & 2u))) out.route = Route::Inactive;
+    else if (!ActiveForDispatch(enemy)) out.route = Route::Inactive;
     else if (enemy.countdown > 0) out.route = Route::Countdown;
     else if (enemy.flags & 8u) out.route = Route::FlagBlocked;
     else if (context.preDispatchHook == 1) out.route = Route::PreDispatchHook;

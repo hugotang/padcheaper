@@ -61,6 +61,95 @@ static void FourHandoffDraft(PHFourSession *owner,PHOrbSession *puzzle,FourHando
     Check(owner.active && PHFourSelected(s)==4,"real bridge finishes four acknowledged member picks across offers");
     for (unsigned i=0;i<4;++i) e->live.automation.members[i+1].nativeCatalogIDs[0]=s.selected[i];
 }
+static void FourEnemySkillTimingTests() {
+    // Run a85ec684 board 7 had a phase-2 preview immediately followed by
+    // phase 8. Supply synthetic before/after boards to test both directions.
+    for (unsigned scenario=0;scenario<7;++scenario) {
+        auto e=[FourConversionEngine new]; FourShortageBoard(e,scenario==1 ? 5 : 2);
+        auto &b=e->live;
+        auto puzzle=[[PHOrbSession alloc] initWithEngine:e]; [puzzle configureSettings:CommonTurnSettings()];
+        auto menu=[FourHandoffMenuEngine new];
+        auto owner=[[PHFourSession alloc] initWithEngine:menu battle:puzzle];
+        FourHandoffDraft(owner,puzzle,menu,e);
+        auto &m=b.fourSkills.members[1]; auto &member=b.automation.members[1];
+        b.fourSkills.valid=true; m.known=true; m.signature=1; m.sourceSlot=1;
+        m.catalogID=member.nativeCatalogIDs[0]; member.assistCatalogID=0; member.charge=m.cooldown=3;
+        m.activeSkill=m.rootSkill=43644; m.effectCount=1; m.effects[0]={71,{0,1,2,3,4,5,-1}};
+        e->conversionResult=scenario==4 ? PHOrbSkillUnavailable : PHOrbSkillStarted;
+        b.automation.fourEnemyDueMask=scenario==1 || scenario==5 ? 0 : 1;
+        if (scenario==5) b.automation.fourEnemyTimingKnown=false;
+        menu->live.page=PHFourBattle; FourHandoffTick(owner,puzzle,e);
+        Check(owner.active && !e->stages && !e->conversionCalls && !e->healingCalls,
+            "a due enemy, sufficient first board or unknown enemy timing cannot spend a skill");
+        if (scenario==5) {
+            Check([owner.snapshot[@"skillRecovery"][@"status"] isEqual:@"enemy-timing-unavailable"],
+                "unknown timing skips the skill while permitting ordinary board planning");
+            [owner stop:@"unknown timing fixture"]; continue;
+        }
+        const auto ready=b;
+        for (unsigned phase:{8u,10u,11u,0u}) {
+            b.phase=phase; b.settled=b.ordinary=false; b.automation={}; FourHandoffTick(owner,puzzle,e);
+        }
+        b=ready; b.automation.fourEnemyDueMask=0; b.automation.fourEnemyFinishing=true;
+        b.automation.hpKnown=true; b.automation.hp=6358; b.automation.maximumHP=10000;
+        for (unsigned i=0;i<30;++i) b.board.types[i]=uint8_t(i/6%(scenario==2 ? 5 : 2));
+        FourHandoffTick(owner,puzzle,e);
+        Check(owner.active && [puzzle.snapshot[@"fourBoardProgress"][@"waiting"] boolValue] &&
+            !e->conversionCalls && !e->stages,"phase 2 finishing enemy effects is still a passive wait");
+        b.automation.fourEnemyFinishing=false;
+        FourHandoffTick(owner,puzzle,e);
+        Check([puzzle fourBoardRecoveryRequested] && !e->stages,"fresh enemy board returns to its match owner before input");
+        if (scenario==3) ++b.automation.skillUses;
+        if (scenario==6) {
+            const auto second=b;
+            b.phase=8; b.ordinary=b.settled=false; b.automation={}; FourHandoffTick(owner,puzzle,e);
+            Check(owner.active && ![puzzle fourBoardRecoveryRequested] && !e->conversionCalls && !e->stages &&
+                [puzzle.snapshot[@"fourBoardProgress"][@"waiting"] boolValue],
+                "a second enemy animation before the owner consumes the request restores passive waiting");
+            b=second; b.automation.hp=4234;
+            for (unsigned i=0;i<30;++i) b.board.types[i]=uint8_t(i/6);
+            FourHandoffTick(owner,puzzle,e); FourHandoffTick(owner,puzzle,e);
+            NSDictionary *last=owner.snapshot[@"skillRecovery"];
+            Check(owner.active && [last[@"hpBefore"] intValue]==4234 && [last[@"inventoryTier"] intValue]==2 &&
+                [last[@"needsHealing"] boolValue] && [last[@"status"] isEqual:@"no-beneficial-ready-skill"] &&
+                !e->conversionCalls && !e->healingCalls && !e->stages,
+                "the final enemy board satisfies the leader while low HP still triggers a healing check");
+            [owner stop:@"second enemy fixture complete"]; continue;
+        }
+        FourHandoffTick(owner,puzzle,e);
+        if (scenario==3) {
+            Check(!owner.active && !e->conversionCalls && !e->stages,"a manual skill during handoff revokes the old intent");
+            continue;
+        }
+        NSDictionary *trace=owner.snapshot[@"skillRecovery"],*wait=trace[@"enemyWait"];
+        Check([wait[@"sawPhase8"] boolValue] && [wait[@"sawFinishing"] boolValue] &&
+            [wait[@"dueMask"] unsignedIntValue]==unsigned(scenario!=1) && [trace[@"hpBefore"] intValue]==6358 &&
+            e->conversionCalls==unsigned(scenario!=2) && !e->stages,
+            "only a shortage on the fresh inventory may trigger a skill after the enemy action");
+        if (scenario==2) {
+            Check([trace[@"status"] isEqual:@"inventory-sufficient"] && [wait[@"boardChanged"] boolValue],
+                "enemy replacement which repairs a shortage retains the ready conversion");
+        } else {
+            if (scenario!=4) {
+                b.phase=2; b.automation.busy=false; member.state=0; ++b.automation.skillUses;
+                b.fourReceipt={}; b.fourReceipt.valid=true; b.fourReceipt.skill=m.activeSkill;
+                b.fourReceipt.slot=1; b.fourReceipt.catalogID=m.catalogID;
+                for (unsigned i=0;i<30;++i) b.board.types[i]=uint8_t(i%6);
+                FourHandoffTick(owner,puzzle,e);
+            }
+            const auto settled=b;
+            b.phase=8; b.ordinary=b.settled=false; b.automation={}; FourHandoffTick(owner,puzzle,e);
+            b=settled; std::fill_n(b.board.types,30,uint8_t(1));
+            FourHandoffTick(owner,puzzle,e); FourHandoffTick(owner,puzzle,e);
+            NSDictionary *record=[owner.snapshot[@"skillHistory"] lastObject];
+            Check(owner.active && ![puzzle fourBoardRecoveryRequested] && e->conversionCalls==1 &&
+                [owner.snapshot[@"nativeSkillAttempts"] intValue]==1 && [record[@"enemyWait"] isEqual:wait] &&
+                [record[@"receipt"] boolValue]==(scenario!=4) && [record[@"boardReread"] boolValue]==(scenario!=4),
+                "a second animation preserves the first receipt or refusal and cannot rearm the same board");
+        }
+        [owner stop:@"enemy timing fixture complete"];
+    }
+}
 static void FourRecoveryHandoffTests() {
     for (unsigned fault=0;fault<7;++fault) {
         auto e=[FourConversionEngine new]; FourShortageBoard(e,2); auto &b=e->live;
@@ -200,6 +289,7 @@ static void FourBetweenBoardHandoffTests() {
     }
 }
 static void FourHandoffSessionTests() {
+    FourEnemySkillTimingTests();
     FourRecoveryHandoffTests();
     FourBetweenBoardHandoffTests();
     for (unsigned fault=0;fault<8;++fault) {
