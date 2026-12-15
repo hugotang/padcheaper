@@ -1546,7 +1546,6 @@ struct EightPreparationState {
         NSString *soloRetrySkipped = solo ? @"not-required" : @"not-single-player";
         NSString *singleNotAttempted = [singleFishingEligibility isEqual:@"eligible"] ?
             @"ordinary-route-satisfied" : singleFishingEligibility;
-        unsigned fishingRetries = 0;
         PHOrbFishingPlan fishingPlan;
         PHOrbMultiFishingResult multiResult;
         bool selectedMulti = false;
@@ -1654,7 +1653,6 @@ struct EightPreparationState {
             PHOrbSearchWithSoloRetry(trial, solo, assistCandidates.count != 0, *cancel,
                 [&](const PHOrbSolveOptions &fishOptions, PHOrbRoute &candidate, bool retry) {
                     singleNotAttempted = @"";
-                    if (retry) ++fishingRetries;
                     const auto status = solveAttempt(fishOptions, candidate, retry ? @{@"soloRetry":@YES} : @{});
                     if (PHOrbPreferSearchCandidate(status, candidate, result, route, &fishOptions.goals, &selectedOptions.goals)) {
                         route = candidate; result = status; selectedOptions = fishOptions;
@@ -1906,7 +1904,7 @@ struct EightPreparationState {
         NSDictionary *selectedAttempt = selectedAttemptIndex >= 0 ? attempts[NSUInteger(selectedAttemptIndex)] : @{};
         uint64_t totalEvaluated = 0, totalEvaluationCalls = 0, totalEvaluationCacheHits = 0;
         unsigned totalSearchPasses = 0, totalBacktracks = 0, maximumExploredDepth = 0;
-        unsigned ordinarySearchPasses = 0, ordinaryBacktracks = 0;
+        unsigned ordinarySearchPasses = 0, ordinaryBacktracks = 0, fishingRetries = 0;
         bool anyAttemptDeadlineReached = false, totalStatisticsComplete = true, anyFishingAttempt = false;
         for (NSDictionary *attempt in attempts) {
             totalEvaluated += [attempt[@"evaluated"] unsignedLongLongValue];
@@ -1916,8 +1914,11 @@ struct EightPreparationState {
             totalBacktracks += [attempt[@"backtracks"] unsignedIntValue];
             maximumExploredDepth = std::max(maximumExploredDepth, [attempt[@"exploredDepth"] unsignedIntValue]);
             anyAttemptDeadlineReached |= [attempt[@"deadline"] boolValue];
-            anyFishingAttempt |= [attempt[@"fishingRequested"] boolValue];
-            if (![attempt[@"fishingRequested"] boolValue]) {
+            if ([attempt[@"fishingRequested"] boolValue]) {
+                anyFishingAttempt = true;
+                // A multi-take retry can search several cells within a shared budget.
+                if ([attempt[@"soloRetry"] boolValue]) ++fishingRetries;
+            } else {
                 ordinarySearchPasses += [attempt[@"searchPasses"] unsignedIntValue];
                 ordinaryBacktracks += [attempt[@"backtracks"] unsignedIntValue];
             }
@@ -2153,8 +2154,7 @@ struct EightPreparationState {
                 route.deadlineReached ? @"候選已到時間上限" : @"候選未到時間上限",
                 [selectedAttempt[@"stepLimit"] unsignedIntValue]];
             if (fishingRetries) summary = [summary stringByAppendingFormat:
-                @"\n撈珠搜尋逾時後已追加 %u 次重試，每次預算 %u ms；上方統計為選中候選。",
-                fishingRetries, PHOrbSoloRetryMilliseconds];
+                @"\n撈珠搜尋逾時後共重試 %u 次，按各次搜尋紀錄計算。", fishingRetries];
             if (!route.goalsMet) {
                 NSArray<NSDictionary *> *goals = PHOrbGoalsJSON(&checkedOptions.goals);
                 NSMutableArray<NSString *> *missing = [NSMutableArray array];

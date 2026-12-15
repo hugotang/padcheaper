@@ -250,15 +250,17 @@ static void CheckSearchAttemptTrace(NSDictionary *trace) {
         [trace[@"selectedWallElapsedMS"] isEqual:chosen[@"wallElapsedMS"]] &&
         [trace[@"statisticsScope"] isEqual:@"selected-attempt"] && [trace[@"budgetMS"] isEqual:trace[@"initialBudgetMS"]],
         "initial job budget is distinct from the chosen attempt's budget and elapsed time");
-    Check([trace[@"totalElapsedMS"] unsignedLongLongValue] >= wallMS &&
-        [trace[@"totalEvaluated"] unsignedLongLongValue] == evaluated &&
+    Check([trace[@"fishingRetries"] isKindOfClass:NSNumber.class] &&
+        [trace[@"fishingRetries"] unsignedIntValue] == fishingRetries,
+        "fishingRetries counts each single-take and multi-take retry attempt, excluding ordinary retries");
+    Check([trace[@"totalElapsedMS"] unsignedLongLongValue] >= wallMS,
+        "the complete job covers the summed wall time of its search attempts");
+    Check([trace[@"totalEvaluated"] unsignedLongLongValue] == evaluated &&
         [trace[@"totalEvaluationCalls"] unsignedLongLongValue] == calls &&
         [trace[@"totalEvaluationCacheHits"] unsignedLongLongValue] == hits &&
         [trace[@"totalSearchPasses"] unsignedIntValue] == passes &&
         [trace[@"totalBacktracks"] unsignedIntValue] == backtracks &&
         [trace[@"maximumExploredDepth"] unsignedIntValue] == deepest &&
-        [trace[@"fishingRetries"] isKindOfClass:NSNumber.class] &&
-        [trace[@"fishingRetries"] unsignedIntValue] == fishingRetries &&
         [trace[@"anyAttemptDeadlineReached"] boolValue] == deadline &&
         [trace[@"totalStatisticsComplete"] boolValue] == complete,
         "whole-job totals include all attempts without claiming a complete count for candidate-free failures");
