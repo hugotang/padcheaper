@@ -2630,10 +2630,18 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                 AttackAlternative four;
                 if (context.activity.preferHeartThree && context.activity.preferLongMatchAttack && missingHeartGroup() &&
                     LongRowWithHearts(context,best.score.result,paired)) {
-                    const auto joint=MakeContext(board,paired,true,options.allowPoisonWithHeartFour,
+                    auto joint=MakeContext(board,paired,true,options.allowPoisonWithHeartFour,
                         options.diagonal,options.activity,-1,0,options.fixedBoard,options.healing,options.attack);
+                    // Reach distant triples early with the heart-distance hint.
+                    // Use the remaining time for layouts the narrow beam pruned.
+                    joint.guideHeartMatch=true;
                     beam=starts; ++heartGuidePasses;
-                    search(joint,startDepth,primaryFocus,until,false,false,false,true);
+                    search(joint,startDepth,primaryFocus,until,false,false,false,true,options.steps,64);
+                    if (!timedOut && !cancel.load(std::memory_order_relaxed) && Clock::now()<until) {
+                        joint.guideHeartMatch=false;
+                        beam=starts; ++heartGuidePasses;
+                        search(joint,startDepth,primaryFocus,until,false,false,false,true);
+                    }
                 } else if (context.activity.preferHeartFour && best.score.result.heartMatches>=2 && missingHeartGroup() &&
                     AttackAlternativeGoals(context,{PHOrbGoalFour,32,1,0},four)) {
                     const auto joint=MakeContext(board,four.goals,true,options.allowPoisonWithHeartFour,
