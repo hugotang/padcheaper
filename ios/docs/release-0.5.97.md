@@ -8,4 +8,8 @@
 - 長連搜尋優先追蹤珠數足夠的顏色和實際首消群，在原有時間與步數內嘗試符合隊員覺醒的形狀。最後仍須滿足原隊長條件和放珠安全檢查。
 - schema 13 增加 `skillHistory`，可查首次及最近 31 次技能紀錄，包括敵方等待、原生判定、實際回報、HP 讀回及放珠結果。[開發及驗收紀錄](development.md)
 
-手機實際開技時機、轉版後放珠、HP 變化與多人同步仍待實機驗收。
+## 2026-12-15 編譯測試與交付
+
+建置來源 `9eca992` 通過 macOS 原生、Session、求路、ASan／UBSan、iPhoneOS arm64 編譯及嚴格簽章、瀏覽器與四輪 iPhone 模擬器測試。[CI #290](https://github.com/hugotang/padcheaper/actions/runs/49464738142) · [驗證收據](../research/verification-0.5.97.json)
+
+妖精王第 13 盤在 macOS 以 306 ms、48 步上限重播。完整隊長條件用 31 步達成首消 4 Combo，攻擊備案用 45 步達成首消 6 Combo，兩條路徑均有火八連橫排及三心。手機實際開技時機、轉版後放珠、HP 變化與多人同步仍待實機驗收。

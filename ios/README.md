@@ -1,6 +1,8 @@
 # 編譯及載入 PADCheaper
 
-目前交付 **0.5.96-orbs**。分開核對總 Combo 與首消 Combo，加入期限內的多樣性回搜及獨立庫存上限。完整 native／Session／solver、sanitizer、iPhoneOS／簽章、瀏覽器與 Simulator UI 通過；真機路徑品質與時序待驗。[CI #288](https://github.com/hugotang/padcheaper/actions/runs/49104019809) · [版本說明](docs/release-0.5.96.md) · [驗證收據](research/verification-0.5.96.json)
+目前交付 **0.5.97-orbs**。4P 本場 Auto 等待敵技結算後重讀盤面，依隊長需求、轉色及回復能力選員。妖精王第 13 盤兩種求路均通過火八連橫排與三心重播。完整編譯測試通過，實機時序與 HP 回復待驗。[CI #290](https://github.com/hugotang/padcheaper/actions/runs/49464738142) · [版本說明](docs/release-0.5.97.md) · [驗證收據](research/verification-0.5.97.json)
+
+前次交付 **0.5.96-orbs**。分開核對總 Combo 與首消 Combo，加入期限內的多樣性回搜及獨立庫存上限。完整 native／Session／solver、sanitizer、iPhoneOS／簽章、瀏覽器與 Simulator UI 通過；真機路徑品質與時序待驗。[CI #288](https://github.com/hugotang/padcheaper/actions/runs/49104019809) · [版本說明](docs/release-0.5.96.md) · [驗證收據](research/verification-0.5.96.json)
 
 前次交付 **0.5.95-orbs**。修正妖精王缺八連的補技判定、首消四心求路和共用 solver 的珠量／相位判定。完整編譯測試通過，手機開技與回復效果待驗。[CI #285](https://github.com/hugotang/padcheaper/actions/runs/48357483758) · [版本說明](docs/release-0.5.95.md) · [驗證收據](research/verification-0.5.95.json)
 

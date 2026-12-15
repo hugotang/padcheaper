@@ -1,8 +1,9 @@
 # PADCheaper iOS 版本紀錄
 
-## 0.5.97-orbs（編譯測試中）
+## 0.5.97-orbs（2026-12-15 交付）
 
 - 4P 本場 Auto 等待敵方行動結束後重讀盤面及 HP，再評估當盤可用技能。修正任意色八連的選人評分、回復技選擇與首消長連搜尋。schema 13 獨立保存全場技能歷程。[版本說明](docs/release-0.5.97.md)
+- CI #289 漏消三心的兩條路徑已修正。CI #290 第一次通過完整編譯、簽章及四輪 Simulator UI，妖精王第 13 盤重播均有火八連橫排與三心。真機開技順序、HP 及同步待驗。[CI #290](https://github.com/hugotang/padcheaper/actions/runs/49464738142) · [驗證收據](research/verification-0.5.97.json)
 
 ## 0.5.96-orbs（2026-12-13 交付）
 
