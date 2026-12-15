@@ -2738,9 +2738,11 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                     if (target.comboRefinement) saved.clear();
                     const unsigned searchFocus=target.comboRefinement && context.activity.preferHeartRecovery ?
                         unsigned(PHOrbMaxGoals) : target.focus;
-                    // A compact Combo-only refinement can reach later swaps
-                    // even on slower hosts. Keep the wider combined heart beam.
-                    const unsigned refinementBeam=preferExactCombo ? 64u : 256u;
+                    // For split hearts, reach the middle checkpoint early so
+                    // the wider revisits can finish a second triple and Combo.
+                    const bool splitHearts=comboFrontiers && context.activity.preferHeartRecovery &&
+                        target.goals.firstWaveHearts && availableHearts>=6;
+                    const unsigned refinementBeam=preferExactCombo || splitHearts ? 64u : 256u;
                     const auto freshStart=Clock::now();
                     beam=starts;
                     search(guided,startDepth,searchFocus,comboFrontiers ? freshStart+(until-freshStart)*2/3 : until,

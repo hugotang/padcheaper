@@ -9,6 +9,12 @@
 - schema 14 的選員紀錄加入恰好消除數及攻色條件。技能紀錄保留選定來源的盤面預估 `projectedTier` 與轉色效益 `benefitTier`，第 10 盤應為 2 與 0。已識別的純輔助技 `36050` 會標為 `support-only`。`skillHistory` 保存原生可用性判定前後的敵方狀態，方便查閱已移出最後八盤的技能。轉色與回血共用每盤一次原生嘗試。[技能判定](../src/PHOrbFourSession.inc) · [本場紀錄](../src/PHFourSession.mm)
 - Windows 實跑選員 37 項、補救政策 140 項均通過。三批 15 人依序選出 `10002239`、`10002393`、`10005991`、`10002237`，每次選擇的邊際分數為 20,004.25、4.14、2.28、3.54。可攜 solver／模型、形狀引導、O2 API、九組 Python／JavaScript 測試及 Coral B4、B5 各 24 條路徑、144 相位通過。待 macOS 驗證技能、歷程淘汰、完整回歸、簽章及 UI。真機待驗收選員順序、有效四心、回血技交替、敵技後開技與多人同步。[技能案例](../tests/orb_four_recovery_session_tests.inc) · [歷程案例](../tests/four_session_tests.mm)
 
+### ダイン第 11 盤的回復評分
+
+- [CI #291](https://github.com/hugotang/padcheaper/actions/runs/49476364920) 的 `7857e66` 通過 4P Session 和 native，求路回歸在第 11 盤失敗。396 ms 內的 32 步路徑符合恰好五消和三攻色，首消 6 Combo、兩組三心，回復評分為 `(6+2)×(6+3)=72`，低於實錄的 80。[原盤測試](../tests/orb_four_heart_solver_tests.inc)
+- 低血量普通心群回復與首消 Combo 一起補搜、盤上至少六心且仍可回溯時，第一輪每層最多保留 64 條路徑，讓中段回溯有時間以 256 條候選繼續搜尋。放珠仍按原隊長條件、危險珠及回復評分選擇，共用 48 步、最多兩次回溯及原時限。[求路器](../src/PHOrbSolver.cpp)
+- Windows 以第 11 盤交替比較修正前後，每個時限各五次，獨立重播全部 60 條路徑。100、156、196、260、330、396 ms 下達到 80 的次數，修正前各為 1、0、3、5、5、5，修正後各為 4、4、5、5、5、5。待修正後完整 Windows 及 macOS 測試。
+
 ## 2026-12-15　0.5.97 4P 妖精王的開技時機、選員與八連求路（已交付）
 
 - [CI #290](https://github.com/hugotang/padcheaper/actions/runs/49464738142) 第 1 次以 `9eca992b22d5c177007ecb46463d6507b601239a` 通過 macOS native／Session／solver、ASan／UBSan、iPhoneOS arm64 編譯與嚴格簽章、瀏覽器和完整四輪 Simulator UI。已查看 scene／legacy 的入口及進行中畫面。4P 配對、三項技能及備案設定、HOLD 狀態與停止按鈕可辨識。[版本說明](release-0.5.97.md) · [驗證收據](../research/verification-0.5.97.json)
