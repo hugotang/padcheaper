@@ -103,7 +103,18 @@ std::vector<AttackAlternative> AttackAlternatives(const PHOrbBoard &board, const
                 candidate.goals.bonusFirstWave=paired.goals.bonusFirstWave;
                 candidate.goals.firstWaveHearts=true;
             }
+        } else if (comboRefinement && context.activity.preferHeartFour && retained.score.result.heartFours) {
+            Context paired=context; paired.goals=candidate.goals;
+            AttackAlternative withHeartFour;
+            if (AttackAlternativeGoals(paired,{PHOrbGoalFour,32,1,0},withHeartFour)) {
+                candidate.goals=withHeartFour.goals;
+                candidate.goals.bonusFirstWave=paired.goals.bonusFirstWave;
+                candidate.goals.firstWaveHearts=true;
+            }
         }
+        if (context.activity.preferFirstWaveCombos && !context.activity.preferLongMatchAttack &&
+            !comboRefinement && retained.score.result.firstWaveCombos>candidate.goals.minimumFirstWaveCombos)
+            candidate.goals.minimumFirstWaveCombos=uint8_t(retained.score.result.firstWaveCombos);
         if (context.activity.preferLongMatchAttack) for (unsigned g=0;g<context.goals.count;++g) {
             const auto &required=context.goals.items[g];
             if ((required.kind!=PHOrbGoalMatch && required.kind!=PHOrbGoalExact) || required.length<8 ||
@@ -157,15 +168,20 @@ std::vector<AttackAlternative> AttackAlternatives(const PHOrbBoard &board, const
         }
         choices.push_back(candidate);
     };
-    // Exact-group leaders can satisfy their clauses early but leave the
-    // ordinary beam trapped around an output shape. The existing optional
-    // directions can instead aim above the retained Combo, even without a
-    // Combo awakening. This is guidance only; canonical release keeps every
-    // required clause and the original low-HP recovery order.
-    if (context.activity.preferFirstWaveCombos && !context.activity.preferLongMatchAttack &&
-        !board.spinnerMask && (HasExactGroupGoal(context.goals) || context.activity.preferHeartRecovery)) {
-        const unsigned upper=InspectInventory(retained.cells,context).firstWaveComboUpper;
-        const unsigned target=upper;
+    // In 4P first-wave Combo priority, the ordinary beam can satisfy leader
+    // clauses early while leaving first-wave Combo below inventory capacity.
+    // Aim above the retained Combo even without a Combo awakening; canonical
+    // release keeps every required clause and the original low-HP order.
+    if (context.activity.preferFirstWaveCombos && !context.activity.preferLongMatchAttack && !board.spinnerMask) {
+        Context ceiling=context;
+        if (context.activity.preferHeartFour && retained.score.result.heartFours) {
+            AttackAlternative withHeartFour;
+            if (AttackAlternativeGoals(context,{PHOrbGoalFour,32,1,0},withHeartFour)) {
+                withHeartFour.goals.firstWaveHearts=true;
+                ceiling=MakeDerivedContext(board,context,withHeartFour.goals,false);
+            }
+        }
+        const unsigned target=InspectInventory(retained.cells,ceiling).firstWaveComboUpper;
         if (target>retained.score.result.firstWaveCombos)
             add({PHOrbGoalCombo,0,uint8_t(target),0},1,false,true);
     }

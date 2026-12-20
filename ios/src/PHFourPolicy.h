@@ -435,15 +435,18 @@ static inline PHFourFit PHFourComposition(const PHFourState &s,unsigned mask) {
     return f;
 }
 // -2: deliberately retain space and request the next native offer; -1: invalid.
-// Earlier offers retain at most two / three members. The final offer fills all
-// remaining slots, considering the full composition including prior HOLDs.
+// The first offer retains at most two members; the second offer can finish the
+// fourth slot early for a high-value or missing-provider candidate instead of
+// discarding it for a blind third offer. The final offer fills all remaining
+// slots, considering the full composition including prior HOLDs.
 static inline int PHFourChoose(const PHFourState &s) {
     const unsigned selected=PHFourSelected(s);
     if (selected>=4 || s.offerIndex>2 || s.preference.awakeningCount>32) return -1;
     for (unsigned i=0;i<4;++i) if (s.selected[i] && !PHFourHeld(s,i)) return -1;
-    if (s.offerIndex<2 && selected>=s.offerIndex+2) return -2;
+    if (s.offerIndex==0 && selected>=2) return -2;
     int best=-1; double bestScore=-1e100,bestMember=-1e100;
     const auto base=PHFourComposition(s,0);
+    const double earlyThreshold=s.offerIndex==0 ? 1.75 : selected==3 ? 2.5 : 1.25;
     for (unsigned mask=1;mask<32;++mask) {
         if (unsigned(__builtin_popcount(mask))!=(s.offerIndex<2 ? 1 : 4-selected)) continue;
         bool valid=true; int first=-1; double strongest=-1e100;
@@ -459,7 +462,7 @@ static inline int PHFourChoose(const PHFourState &s) {
         const auto fit=PHFourComposition(s,mask);
         if (s.offerIndex<2 && fit.providers<=base.providers &&
             (s.preference.colorCount<3 || fit.coverage-base.coverage<4) &&
-            fit.total()-base.total()<(s.offerIndex==0 ? 1.75 : 1.25)) continue;
+            fit.total()-base.total()<earlyThreshold) continue;
         const double score=fit.total();
         if (score>bestScore || (score==bestScore && strongest>bestMember)) {
             bestScore=score; bestMember=strongest; best=first;

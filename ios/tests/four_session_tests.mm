@@ -125,7 +125,10 @@ static void Draft(PHFourSession *s,FourEngine *e,uint32_t menu=261) {
 static void RefreshOffer(PHFourState &live) {
     ++live.offerIndex; ++live.clock; live.canRefresh=live.offerIndex<2;
     for (unsigned i=0;i<5;++i) {
-        auto &c=live.candidates[i]; c.id=9000100+10*live.offerIndex+i; c.selectable=c.known=true; c.awakenings[0]=43;
+        auto &c=live.candidates[i]; c.id=9000100+10*live.offerIndex+i; c.selectable=c.known=true;
+        // Keep offer 2's remainder below the early-finish threshold so the
+        // standard Picks() fixture continues to exercise both native refreshes.
+        c.awakenings[0]=live.offerIndex==1 && i>0 ? 27 : 43;
     }
 }
 static void Picks(PHFourSession *s,FourEngine *e,bool retireOnLast=false) {
@@ -256,9 +259,11 @@ static void FourSkillHistoryTests() {
             Tick(owner,e,time++);
         }
         NSDictionary *run=owner.snapshot[@"lastRun"]; NSArray *history=run[@"skillHistory"];
+        NSArray *boards=run[@"boardHistory"];
         Check(!owner.active && [run[@"phase"] isEqual:@"complete"] && history.count==32 && [run[@"skillHistoryDropped"] intValue]==2 &&
-            [run[@"nativeSkillAttempts"] intValue]==33 && [run[@"confirmedSkills"] intValue]==1 && [run[@"boardHistory"] count]==8,
-            "retain the first attempt and last 31 independently of the eight detailed boards and native totals");
+            [run[@"nativeSkillAttempts"] intValue]==33 && [run[@"confirmedSkills"] intValue]==1 &&
+            boards.count==16 && [boards.lastObject[@"board"] intValue]==34 && [boards.lastObject[@"releaseConfirmed"] boolValue],
+            "retain the first attempt and last 31 independently of the sixteen detailed boards including the winning final board");
         if (history.count!=32) continue;
         NSDictionary *first=history.firstObject,*last=history.lastObject;
         NSDictionary *sample=@{@"known":@YES,@"dueMask":@0,@"finishing":@NO};
@@ -531,9 +536,42 @@ int main() { @autoreleasepool {
         e->live=Menu(); e->live.menu=e->live.requestedMenu=266;
         [s start:Frame() time:20];
         Check(!s.active && [completed[@"phase"] isEqual:@"complete"] &&
+            [completed[@"boardHistory"] count]==2 && [completed[@"boardHistory"][1][@"board"] intValue]==2 &&
             [s.snapshot[@"lastRun"] isEqualToDictionary:completed] && e->sends==9,
-            "rejected start preserves a completed run without queuing or rematching");
+            "rejected start preserves a completed run including its final board without queuing or rematching");
         e->live=Menu(); Tick(s,e,21); Check(e->sends==9,"results never rematch");
+    }
+    {
+        // Offer 2 early-finish: two strong candidates on offer 2 fill slots 3
+        // and 4 without a second refresh, then confirm OK -> modal -> battle.
+        auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu(); b->roster=true;
+        auto s=[[PHFourSession alloc] initWithEngine:e battle:b]; Draft(s,e);
+        double time=6.01;
+        for (unsigned step=0;step<5 && s.active;++step) {
+            Tick(s,e,time); time+=.1;
+            if (e->action==PHFourRefresh) {
+                RefreshOffer(e->live);
+                for (unsigned i=0;i<5;++i) e->live.candidates[i].awakenings[0]=43;
+            } else {
+                const unsigned i=PHFourSelected(e->live);
+                e->live.selected[i]=e->live.candidates[e->pick].id;
+                e->live.held[i]=e->live.candidates[e->pick];
+                e->live.candidates[e->pick].selectable=false;
+            }
+            Tick(s,e,time); time+=.1;
+        }
+        Check(s.active && e->live.offerIndex==1 && PHFourSelected(e->live)==4 && e->sends==8,
+            "strong offer 2 candidates complete all four picks with one refresh");
+        e->live.implFlags|=0x800; e->live.canRefresh=false; e->live.canFinishDraft=true;
+        Tick(s,e,time); Tick(s,e,time+.01);
+        Check(s.active && e->action==PHFourFinishDraft && e->sends==9,
+            "offer 2 early-finish presses native draft OK without waiting for offer 3");
+        e->live.canFinishDraft=false; e->live.modal=60; e->live.modalKind=39; e->live.modalOwned=true;
+        e->live.interactive=false; e->live.canAcceptDraft=true;
+        Tick(s,e,time+.1); Tick(s,e,time+.11);
+        Check(s.active && e->action==PHFourAcceptDraft && e->sends==10,
+            "offer 2 early-finish accepts the native confirmation modal");
+        [s stop:@"early finish verified"];
     }
     for (unsigned failure=0;failure<6;++failure) {
         auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu(); b->roster=true;

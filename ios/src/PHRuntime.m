@@ -1158,7 +1158,21 @@ static NSDictionary *PHRuntimeSnapshot(void) {
     diagnostics = [diagnostics stringByAppendingFormat:@"\nRetained rule timing: %@",
         timingData ? [[NSString alloc] initWithData:timingData encoding:NSUTF8StringEncoding] : @"null"];
     for (NSString *key in @[@"skillEvidenceContext",@"skillUseHistory",@"requiredSkillStop",@"stageProgression",@"fourPlayerAuto"]) {
-        NSData *data = [NSJSONSerialization dataWithJSONObject:orbs[key] ?: @{} options:NSJSONWritingSortedKeys error:NULL];
+        id payload = orbs[key] ?: @{};
+        if ([key isEqualToString:@"fourPlayerAuto"] && [payload isKindOfClass:[NSDictionary class]]) {
+            NSDictionary *four = payload;
+            NSDictionary *lastRun = [four[@"lastRun"] isKindOfClass:[NSDictionary class]] ? four[@"lastRun"] : nil;
+            if (lastRun.count && ![four[@"active"] boolValue]) {
+                NSMutableDictionary *withoutLast = [four mutableCopy];
+                [withoutLast removeObjectForKey:@"lastRun"];
+                if ([lastRun isEqualToDictionary:withoutLast]) {
+                    NSMutableDictionary *compact = [four mutableCopy];
+                    compact[@"lastRun"] = @{@"sameAsCurrent": @YES, @"runID": lastRun[@"runID"] ?: @0, @"phase": lastRun[@"phase"] ?: @""};
+                    payload = compact;
+                }
+            }
+        }
+        NSData *data = [NSJSONSerialization dataWithJSONObject:payload options:NSJSONWritingSortedKeys error:NULL];
         diagnostics = [diagnostics stringByAppendingFormat:@"\nOrb %@: %@",key,
             data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : @"null"];
     }

@@ -287,4 +287,52 @@ static void FourRecordedDraftTests() {
     s.autoHealingPreference=false;
     Check(enabled.healingSkill>PHFourComposition(s,4).healingSkill && enabled.awakenings>base.awakenings,
         "usable healing and a first heart-four provider receive distinct draft utility without granting a skill intent");
+    {
+        // 0.5.99 run 3 (8030/3, fixed leader Gravis 9012803): offer 2 retains a
+        // strong fourth member instead of forcing a blind refresh into offer 3.
+        PHFourState g{}; g.leader=9012803; g.autoConversionPreference=g.autoHealingPreference=true;
+        g.preference.known=true; g.preference.colors=5; g.preference.colorCount=2;
+        g.preference.length=3; g.preference.lengthColors=63;
+        g.preference.requiredColorCounts[1]=1; g.preference.requiredColorCounts[4]=1;
+        g.preference.requiredColorCounts[63]=1;
+        g.leaderCard=RecordedFourCard(g.leader,5,4,27,56,45,43627,5,0,0,6,true);
+        g.candidates[0]=RecordedFourCard(10012779,1,1,56,56,126,52015,0,1,0,6,true);
+        g.candidates[1]=RecordedFourCard(10003510,6,2,56,60,45,43561,34,0,3,6,true);
+        g.candidates[2]=RecordedFourCard(10001346,12,4,109,118,104,36062,0,0,0,6,false);
+        g.candidates[2].skill.attackPercent=200; g.candidates[2].skill.attackColors=12;
+        g.candidates[3]=RecordedFourCard(20004013,24,8,56,109,119,46322,0,8,0,6,true);
+        g.candidates[3].skill.generationSlots[3]=18;
+        g.candidates[4]=RecordedFourCard(10012783,16,16,56,126,45,52027,0,16,0,6,true);
+        Check(PHFourChoose(g)==2,"Gravis offer 1 first retains the wood heart-four holder");
+        HoldRecordedFourCard(g,2);
+        Check(PHFourChoose(g)==3,"Gravis offer 1 second retains the light/dark coverage member");
+        HoldRecordedFourCard(g,3);
+        Check(PHFourChoose(g)==-2,"Gravis offer 1 still refreshes after two picks");
+
+        g.offerIndex=1;
+        g.candidates[0]=RecordedFourCard(10002392,3,1,109,116,104,36060,0,0,0,6,false);
+        g.candidates[0].skill.attackPercent=200; g.candidates[0].skill.attackColors=3;
+        g.candidates[1]=RecordedFourCard(10004413,2,2,27,27,80,36051,63,0,0,8,true);
+        g.candidates[2]=RecordedFourCard(10003511,20,4,56,60,45,43564,36,0,3,6,true);
+        g.candidates[3]=RecordedFourCard(10002238,10,8,119,124,43,43743,0,8,0,5,true);
+        g.candidates[3].skill.healPercent=20; g.candidates[3].skill.consumedColors=48;
+        g.candidates[4]=RecordedFourCard(10002239,20,16,120,125,43,43746,0,16,0,5,true);
+        g.candidates[4].skill.healPercent=20; g.candidates[4].skill.consumedColors=40;
+        Check(PHFourChoose(g)==4,"Gravis offer 2 first picks the CD5 20% healer");
+        HoldRecordedFourCard(g,4);
+        Check(PHFourChoose(g)==3,
+            "Gravis offer 2 finishes early with the second CD5 20% healer instead of discarding it for offer 3");
+        // 0.5.99 run 2 offer 2: 10002594 (+2.60, CD5 6-color shuffle + dark coverage)
+        // also clears the 2.5 early-finish bar instead of refreshing to offer 3.
+        g.candidates[1]=RecordedFourCard(10012779,1,1,56,56,126,52015,0,1,0,6,true);
+        g.candidates[3]=RecordedFourCard(10002594,20,4,27,80,56,36057,63,0,0,5,true);
+        g.held[1]=RecordedFourCard(10003414,6,4,56,79,78,36052,0,0,0,5,false); g.selected[1]=10003414;
+        g.held[2]=RecordedFourCard(10002235,9,1,116,121,43,43734,0,1,0,5,true); g.selected[2]=10002235;
+        g.held[2].skill.healPercent=20; g.held[2].skill.consumedColors=34;
+        Check(PHFourChoose(g)==3,
+            "Gravis run 2 offer 2 finishes early with the CD5 6-color shuffle covering dark");
+        // Without strong fourth-slot candidates, offer 2 still refreshes to offer 3.
+        g.candidates[3]=RecordedFourCard(10012783,16,16,56,126,45,52027,0,16,0,6,true);
+        Check(PHFourChoose(g)==-2,"mediocre offer 2 remainders below threshold still refresh into offer 3");
+    }
 }

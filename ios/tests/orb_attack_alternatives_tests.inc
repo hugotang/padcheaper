@@ -123,6 +123,80 @@ static void AttackAlternativePolicyTests() {
     context=MakeContext(board,{},true,false,false,{},-1,0,options.fixedBoard,{},options.attack);
     Check(AttackAlternatives(board,context,retained,cancel,Clock::now()+std::chrono::seconds(5)).empty(),
         "a fire-water awakening still requires both colours when water is forbidden");
+
+    // 4P first-wave Combo priority (0.5.99 run 3 boards 9 & 10):
+    // (1) Ordinary 4P leaders below first-wave capacity trigger comboRefinement,
+    //     preserving heart-four when preferHeartFour is already satisfied.
+    // (2) Optional shape alternatives that spend first-wave Combos below the
+    //     retained count are screened out instead of burning beam budget.
+    {
+        auto gravis=ShapeFixture(PHOrbGoalL);
+        // Recorded 0.5.99 run 3 board 9 (counts: 7, 8, 6, 1, 4, 4 -> capacity 8).
+        const uint8_t b9[]={2,2,2,2,0,1,4,5,5,5,5,1,4,0,1,0,2,1,4,0,1,0,3,1,1,0,1,0,2,4};
+        std::copy(std::begin(b9),std::end(b9),gravis.types);
+        PHOrbGoalSet leaderGoals{}; leaderGoals.count=2;
+        leaderGoals.items[0]={PHOrbGoalMatch,1,1,3};
+        leaderGoals.items[1]={PHOrbGoalMatch,4,1,3};
+        PHOrbActivityObjective act{};
+        act.preferFirstWaveCombos=true; act.preferHeartFour=true;
+        PHOrbAttackObjective atk{}; atk.roster=AttackRosterFixture();
+        atk.roster.members[0].attribute[0]=333; atk.roster.members[0].attribute[2]=1050;
+        atk.roster.members[0].four=1.7; atk.roster.members[1].attribute[2]=1000;
+        atk.roster.members[1].square=12.25; atk.roster.rowBonus[2]=0.6;
+        atk.roster.colors=31;
+        auto ctx=MakeContext(gravis,leaderGoals,true,false,true,act,-1,0,{},{},atk);
+        Node ret{}; ret.cells=BoardCells(gravis); ret.score=Evaluate(ret.cells,ctx);
+        Check(ret.score.result.goalsMet && ret.score.result.heartFours==1 && ret.score.result.firstWaveCombos==7,
+            "recorded run 3 board 9 retained layout satisfies leader + heart-four at 7 of 8 combos");
+        auto alts=AttackAlternatives(gravis,ctx,ret,cancel,Clock::now()+std::chrono::seconds(5));
+        const bool hasComboWithHeartFour=!alts.empty() && alts[0].comboRefinement &&
+            alts[0].goals.firstWaveHearts &&
+            std::any_of(alts[0].goals.items,alts[0].goals.items+alts[0].goals.count,[](const PHOrbGoal &g) {
+                return g.kind==PHOrbGoalCombo && g.count==8;
+            }) &&
+            std::any_of(alts[0].goals.items,alts[0].goals.items+alts[0].goals.count,[](const PHOrbGoal &g) {
+                return g.kind==PHOrbGoalFour && g.colors==32;
+            });
+        Check(hasComboWithHeartFour,
+            "4P first-wave priority refines ordinary leaders toward capacity while preserving retained heart-four");
+        // On a 6-heart board (counts 7,6,6,1,4,6 -> cap 9 without heart-four,
+        // 8 with heart-four), comboRefinement caps at 8 and stops once met.
+        auto sixHearts=gravis;
+        sixHearts.types[14]=5; sixHearts.types[20]=5;
+        Node ret6{}; ret6.cells=BoardCells(sixHearts); ret6.score=Evaluate(ret6.cells,ctx);
+        ret6.score.result.heartFours=1; ret6.score.result.firstWaveCombos=7;
+        auto alts6=AttackAlternatives(sixHearts,ctx,ret6,cancel,Clock::now()+std::chrono::seconds(5));
+        const bool capsAtEight=!alts6.empty() && alts6[0].comboRefinement &&
+            std::any_of(alts6[0].goals.items,alts6[0].goals.items+alts6[0].goals.count,[](const PHOrbGoal &g) {
+                return g.kind==PHOrbGoalCombo && g.count==8;
+            });
+        ret6.score.result.firstWaveCombos=8;
+        auto alts6AtCap=AttackAlternatives(sixHearts,ctx,ret6,cancel,Clock::now()+std::chrono::seconds(5));
+        const bool chasesImpossible=std::any_of(alts6AtCap.begin(),alts6AtCap.end(),[](const AttackAlternative &a) {
+            return a.comboRefinement;
+        });
+        Check(capsAtEight && !chasesImpossible,
+            "heart-four combo refinement respects the combo ceiling after reserving four hearts");
+
+        // Recorded 0.5.99 run 3 board 10 (counts: 5, 5, 7, 5, 4, 4 -> capacity 7).
+        const uint8_t b10[]={5,0,3,1,3,0,5,2,2,2,3,0,5,1,1,1,3,0,5,3,4,4,4,4,1,2,2,2,2,0};
+        std::copy(std::begin(b10),std::end(b10),gravis.types);
+        atk.roster.members[0].tee=8; atk.roster.members[1].tee=8;
+        ctx=MakeContext(gravis,leaderGoals,true,false,true,act,-1,0,{},{},atk);
+        ret.cells=BoardCells(gravis); ret.score=Evaluate(ret.cells,ctx);
+        Check(ret.score.result.goalsMet && ret.score.result.firstWaveCombos==7,
+            "recorded run 3 board 10 already hits its 7-combo first-wave ceiling");
+        alts=AttackAlternatives(gravis,ctx,ret,cancel,Clock::now()+std::chrono::seconds(5));
+        const bool hasComboDroppingWoodShape=std::any_of(alts.begin(),alts.end(),[](const AttackAlternative &a) {
+            const auto &g=a.goals.items[a.focus];
+            return g.colors==4 && (g.kind==PHOrbGoalRow || g.kind==PHOrbGoalT);
+        });
+        const bool allPreserveSeven=std::all_of(alts.begin(),alts.end(),[](const AttackAlternative &a) {
+            return a.goals.minimumFirstWaveCombos>=7;
+        });
+        Check(!hasComboDroppingWoodShape && allPreserveSeven,
+            "4P optional shapes that drop first-wave Combos below retained are pruned at screening time");
+    }
 }
 
 static void RecordedFourPlayerInventoryTests() {

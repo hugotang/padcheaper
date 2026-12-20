@@ -291,7 +291,7 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
         _currentSkill=nil;
     }
     if (!_submittedBoard) return;
-    if (_boardHistory.count>=8) [_boardHistory removeObjectAtIndex:0];
+    if (_boardHistory.count>=16) [_boardHistory removeObjectAtIndex:0];
     // Defeat can retire a submission before its first input. It still owns
     // the next board number, with the pre-revival serial identifying the turn.
     [_boardHistory addObject:@{@"board":@(_confirmedRelease ? _boards : _boards+1),@"wave":@(_submitted.wave),
@@ -432,6 +432,7 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
         }
         [_battle queueStop:@"4P 本場已結束"]; [_engine cancelInput];
         if (_submittedBoard) _battleProgress=[_battle snapshot][@"fourBoardProgress"] ?: @{};
+        [self archiveBoard];
         _active=_reviving=false; _phase=FourRun::Complete; _message=@"4P 本場已結束，已停止；不會再配對";
         _lastRun=[self runSnapshot];
         return;

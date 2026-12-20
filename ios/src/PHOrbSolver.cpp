@@ -2768,7 +2768,14 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                 // any time left after this direction and its two revisits.
                 const auto until=target.comboRefinement && (context.activity.preferHeartRecovery || preferExactCombo) ? deadline :
                     target.comboRefinement && shares>1 ? now+(deadline-now)*3/4 : now+(deadline-now)/shares;
-                const auto guided=MakeDerivedContext(board,context,target.goals);
+                auto targetGoals=target.goals;
+                if (context.activity.preferFirstWaveCombos && !context.activity.preferLongMatchAttack &&
+                    !target.comboRefinement && best.score.result.firstWaveCombos>targetGoals.minimumFirstWaveCombos) {
+                    targetGoals.minimumFirstWaveCombos=uint8_t(best.score.result.firstWaveCombos);
+                    if (InspectInventory(best.cells,MakeDerivedContext(board,context,targetGoals,false)).issue.kind!=PHOrbInventoryKind::None)
+                        continue;
+                }
+                const auto guided=MakeDerivedContext(board,context,targetGoals);
                 // Context setup and the retained-route check consume this
                 // direction's share too; an expired share starts no beam.
                 if (cancel.load(std::memory_order_relaxed) || Clock::now()>=until) continue;
@@ -2791,7 +2798,8 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                 if (!timedOut && !cancel.load(std::memory_order_relaxed) && Clock::now()<until) {
                     const bool comboFrontiers=target.comboRefinement && backtracks<options.backtrackLimit;
                     if (target.comboRefinement) saved.clear();
-                    const unsigned searchFocus=target.comboRefinement && context.activity.preferHeartRecovery ?
+                    const unsigned searchFocus=target.comboRefinement &&
+                        (context.activity.preferHeartRecovery || (context.activity.preferHeartFour && target.goals.firstWaveHearts)) ?
                         unsigned(PHOrbMaxGoals) : target.focus;
                     // For split hearts, reach the middle checkpoint early so
                     // the wider revisits can finish a second triple and Combo.
