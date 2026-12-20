@@ -1,6 +1,8 @@
 # 編譯及載入 PADCheaper
 
-目前交付 **0.5.99-orbs**。4P 本場 Auto 擴展至評估固定隊長、四名隊員與第六格的主動技，加入外周等固定圖案轉色與短倒數時間預留，並修正求解器鎖珠取色、無接觸備援、轉轉補搜與衍生形狀等邊界缺陷。完整編譯測試、ASan／UBSan、iPhoneOS 簽章、瀏覽器與四輪 Simulator UI 通過，實機充能、開技、HP、短倒數放珠與多人同步待驗。[CI #295](https://github.com/hugotang/padcheaper/actions/runs/50602699434) · [版本說明](docs/release-0.5.99.md) · [驗證收據](research/verification-0.5.99.json)
+目前交付 **0.5.100-orbs**。4P 選員第二批可依高門檻提前收尾，4P 首消替代搜尋補齊一般隊長／四心 `comboRefinement` 並過濾降低首消 Combo 的無效形狀，結算歸檔致勝末盤至 16 盤 `boardHistory` 並精簡文字診斷重複的 `lastRun`。完整編譯測試、ASan／UBSan、iPhoneOS 簽章、瀏覽器與四輪 Simulator UI 通過，實機二批提前收尾、第六格開技、固定圖案、短倒數與多人同步待驗。[CI #297](https://github.com/hugotang/padcheaper/actions/runs/50616783422) · [版本說明](docs/release-0.5.100.md) · [驗證收據](research/verification-0.5.100.json)
+
+前次交付 **0.5.99-orbs**。4P 本場 Auto 擴展至評估固定隊長、四名隊員與第六格的主動技，加入外周等固定圖案轉色與短倒數時間預留，並修正求解器鎖珠取色、無接觸備援、轉轉補搜與衍生形狀等邊界缺陷。完整編譯測試、ASan／UBSan、iPhoneOS 簽章、瀏覽器與四輪 Simulator UI 通過，實機充能、開技、HP、短倒數放珠與多人同步待驗。[CI #295](https://github.com/hugotang/padcheaper/actions/runs/50602699434) · [版本說明](docs/release-0.5.99.md) · [驗證收據](research/verification-0.5.99.json)
 
 前次交付 **0.5.98-orbs**。4P 本場 Auto 調整恰好五消的選員評分，並保留開技判定前後的敵方狀態。ダイン第 11 盤在 396 ms 內達到首消 7 Combo 和兩組三心。完整編譯測試通過，實機開技、HP 與多人同步待驗。[CI #292](https://github.com/hugotang/padcheaper/actions/runs/49478774612) · [版本說明](docs/release-0.5.98.md) · [驗證收據](research/verification-0.5.98.json)
 

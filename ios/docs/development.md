@@ -1,8 +1,11 @@
 # 分批開發與待驗證清單
 
-## 2026-12-20　0.5.99 真機紀錄對比修正（未編譯、待 `編譯測試`）
+## 2026-12-20　0.5.100 4P Offer 2 提前收尾、首消替代搜尋與結算歸檔（已交付）
 
-- 依 0.5.99 兩場 `8030/3`（固定隊長グラビス `9012803`、run 2 共 9 盤與 run 3 共 10 盤、皆零敗北通關）真機診斷紀錄修正三項缺口（僅原始碼與回歸案例，尚未觸發 macOS CI、未編譯 iPhoneOS dylib、未封裝新交付）：
+- [CI #297](https://github.com/hugotang/padcheaper/actions/runs/50616783422) 第 1 次以 `f164c3e2154ca07d3df0808e5b5bdd765d99e8cc` 通過完整 native／Session／solver、ASan／UBSan、iPhoneOS arm64 編譯與嚴格簽章、瀏覽器及四輪 Simulator UI（`ui_tests=full`）。已查看 overlay 與 legacy 的入口及進行中四張截圖，配對入口、三項設定、等待 HOLD 及停止按鈕均可辨識。[版本說明](release-0.5.100.md) · [驗證收據](../research/verification-0.5.100.json)
+- 註：前一次 [CI #296](https://github.com/hugotang/padcheaper/actions/runs/50616403435)（`a33df57`）於 `four_revival_session_tests.inc` 的 15 盤參考案例因舊斷言假設 8 盤上限會擠掉第 1 盤而失敗；已隨 16 盤上限改為核對 15 盤完整保留（並在 34 盤案例核對第 19..34 盤捲動淘汰與第 34 盤歸檔），隨即於 CI #297 全數通過。
+- 新不可變交付 `E:\ipa\PADCheaper-0.5.100-orbs` 已回讀核對 577 份檔案雜湊、578 個 ZIP 項目及前版 0.5.99 交付雜湊未變動。dylib SHA-256 為 `277afd6c2fe0e800dd7696fb4f9d756b3e44eccfe892973fb555dfd99a93980b`（13,380,832 bytes），ZIP SHA-256 為 `940eacc50453251149aed430a8baced995630c385031acc82a1fe49d0ba25cc9`。`deviceVerified=false`，真機仍待核對 Offer 2 提前選滿 4 人之原生 OK／確認流程、第六格額外技能實際施放、type 176 固定圖案開技、敗北復活後短倒數路線及多人同步。
+- 依 0.5.99 兩場 `8030/3`（固定隊長グラビス `9012803`、run 2 共 9 盤與 run 3 共 10 盤、皆零敗北通關）真機診斷紀錄修正三項缺口：
   1. **Offer 2 選滿 3 人改採高門檻提前收尾**（[PHFourPolicy.h](../src/PHFourPolicy.h)）：移除 `offerIndex == 1 && selected == 3` 的無條件 `-2` 換批上限，改以邊際增益門檻 `2.5`（或補齊隊長必要 provider／三色以上隊伍補滿四色覆蓋）決定是否在第二批直接選滿 4 人進入原生 OK／確認視窗；低於門檻仍換批至第三批。重播 run 3 第二批可保留第二張 CD5 20% 回血 `10002238`（`+3.74`），run 2 第二批可保留 CD5 六色洗版 `10002594`（`+2.60`），既有ダイン與アルバート三批案例維持原選擇。
   2. **4P 攻擊替代搜尋首消 Combo 保護與一般隊長精煉**（[PHOrbAttackAlternatives.inc](../src/PHOrbAttackAlternatives.inc)、[PHOrbSolver.cpp](../src/PHOrbSolver.cpp)）：
      - 在 `preferFirstWaveCombos && !preferLongMatchAttack` 下放寬 `comboRefinement` 至所有無轉轉盤 4P 盤面（不限精確珠數或 `preferHeartRecovery`），並於 `preferHeartFour` 已達標時一併保留首消四心目標與四心後的 Combo 上限。
@@ -10,13 +13,7 @@
   3. **4P 結算歸檔致勝末盤、擴充 `boardHistory` 上限與精簡 `lastRun` 文字輸出**（[PHFourSession.mm](../src/PHFourSession.mm)、[PHRuntime.m](../src/PHRuntime.m)）：
      - `PHOrbBattleEnded`／`multiplayer.finished` 結算前補呼叫 `[self archiveBoard]`，將致勝末盤寫入 `boardHistory` 與 `skillHistory`；並將 `boardHistory` 滾動上限由 8 盤擴充至 16 盤，涵蓋一般 9–12 盤 4P 完整對局。
      - 保留 `PHFourSession.snapshot[@"lastRun"]` 完整不可變結構不變；於 [PHRuntime.m](../src/PHRuntime.m) 輸出文字診斷時，若場次已結束且 `lastRun` 與頂層欄位完全相同，則以 `{"sameAsCurrent": true, "runID": ..., "phase": ...}` 避免整包 JSON 重複兩倍體積。
-- 本機 Windows 驗證結果（不代表 macOS Objective-C／iPhoneOS／真機驗證）：
-  - `BASELINE=HEAD bash ios/tools/windows-tests.sh` 全部通過（8P 模型、24 盤 solver／模型、Assist recovery、Magnard B5、私密形狀引導含新增 run 3 第 9／10 盤與六心四心上限回歸、O2 API、Coral B4／B5 各 24 路徑／144 相位）。
-  - Windows C++17 直接編譯執行 `FourRecordedDraftTests`（含新增グラビス run 2／run 3 Offer 2 回歸）與 `FourRecoveryPolicyTests` 共 202 項檢查全數通過。
-  - 9 組 Python／JavaScript 套件（27 項 Python unittest + 5 組 Node 測試）全數通過。
-- 待驗證項目（須等明確「編譯測試」後於 macOS CI 與真機完成）：
-  - Objective-C 端 `four_session_tests.mm`（含新增 Offer 2 提前收尾 Session 測試、16 盤上限與第 34 盤結算歸檔測試）、`PHRuntime.m` 文字精簡輸出、ASan／UBSan、iPhoneOS arm64 編譯簽章及四輪 Simulator UI。
-  - 真機仍待觀察：Offer 2 提前選滿 4 人時原生 OK／確認視窗流程、第六格額外技能實際施放、type 176 固定圖案開技、敗北復活後短倒數路線及多人同步。
+- Windows 本機可攜回歸（`ios/tools/windows-tests.sh`）、202 項 C++17 選員／補救政策測試與九組 Python／JavaScript 套件全部通過，Coral B4／B5 於雙平台皆獨立驗證 24 條路徑／144 個相位。
 
 ## 2026-12-20　0.5.99 4P 六格主動技、外周轉色、短倒數與 Solver 審查修正（已交付）
 

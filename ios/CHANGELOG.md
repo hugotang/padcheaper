@@ -1,5 +1,10 @@
 # PADCheaper iOS 版本紀錄
 
+## 0.5.100-orbs（2026-12-20 交付）
+
+- 4P 選員於第二批選滿 3 人時改以 2.5 邊際增益（或必要隊長 provider／四色覆蓋）提前收尾，不再無條件換批棄掉第二批高價值隊員。4P 首消 Combo 優先模式放寬 `comboRefinement` 至一般隊長並保留首消四心上限，一般形狀替代方向帶入首消 Combo 下限過濾無效搜尋。[版本說明](docs/release-0.5.100.md)
+- 4P 結算前補歸檔致勝末盤、將 `boardHistory` 上限由 8 盤擴充至 16 盤，並於文字診斷中精簡與頂層完全重複的 `lastRun`。完整測試、ASan／UBSan、iPhoneOS arm64 編譯與嚴格簽章、瀏覽器及四輪模擬器 UI 通過，真機待驗。[CI #297](https://github.com/hugotang/padcheaper/actions/runs/50616783422) · [驗證收據](research/verification-0.5.100.json) · [開發紀錄](docs/development.md)
+
 ## 0.5.99-orbs（2026-12-20 交付）
 
 - 4P 本場 Auto 比較固定隊長、四名隊員和第六格的主動技，加入外周等固定圖案轉色。選員計入隊長能用的技能，並保留第二個轉色來源的價值；短倒數時縮短搜尋並為起手、移動和放珠留時間。schema 15 記錄技能來源、預估 HP 增量及回復技選擇依據。[版本說明](docs/release-0.5.99.md)
