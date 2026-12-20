@@ -1,6 +1,12 @@
 # 分批開發與待驗證清單
 
-## 2026-12-20　Solver 審查修正（未建置，待編譯測試）
+## 2026-12-20　0.5.99 4P 六格主動技、外周轉色、短倒數與 Solver 審查修正（已交付）
+
+- [CI #295](https://github.com/hugotang/padcheaper/actions/runs/50602699434) 第 1 次以 `971a582fe8f48fa584b165d14abbdc4fcb88f76c` 通過完整 native／Session／solver、ASan／UBSan、iPhoneOS arm64 編譯與嚴格簽章、瀏覽器及四輪 Simulator UI（`ui_tests=full`）。已查看 overlay 與 legacy 的入口及進行中四張截圖，配對入口、三項設定、等待 HOLD 及停止按鈕均可辨識。[版本說明](release-0.5.99.md) · [驗證收據](../research/verification-0.5.99.json)
+- Windows 本機可攜回歸（`ios/tools/windows-tests.sh`）與九組 Python／JavaScript 套件全部通過，Coral B4／B5 於雙平台皆獨立驗證 24 條路徑／144 個相位。
+- 新不可變交付 `E:\ipa\PADCheaper-0.5.99-orbs` 已回讀核對 577 份檔案雜湊、578 個 ZIP 項目及前版 0.5.98 交付雜湊未變動。dylib SHA-256 為 `5fb63b7f9ad9842c5fe63531d12bcce886b6c2b3ff396857f0f690d6f5a3dbab`（13,380,832 bytes），ZIP SHA-256 為 `a3b48a8b024f53ae2b9752bffb69af484e7e67c9989593ae6a72b70853700939`。`deviceVerified=false`，真機仍待核對隊長與第六格充能、敵技結算後施放、實際轉色與 HP、短倒數放珠及多人同步。
+
+### 2026-12-20　Solver 審查修正與結構整理（已隨 0.5.99 交付）
 
 - 修正 `PHOrbSolver.cpp`、`PHOrbModel.c`、`PHOrbSixFourGuide.inc`、`PHOrbAttackAlternatives.inc`、`PHOrbAssistFishing.inc` 與 `PHOrbTimedFishing.inc` 審查發現的正確性與一致度缺陷：
   1. `PHOrbSolve` 提早中斷檢查（`targetColors && missingRecoveryFour()`）補上 `!noContacts && !scoring.guideHeartMatch`，避免 `noContacts` 備援搜尋在首顆候選即被中止。
@@ -10,9 +16,9 @@
   5. `SixFourGuide::color` 於膠帶隔絕或供珠不足時略過不可達模板，不再以低距離權重誤導。
   6. `PHOrbPlanFishing` 補齊 `ActivityValid`／`FixedBoardValid` 與參數傳遞；多次取色補搜於 `heartPending` 納入 `allowPoisonWithHeartFour`；離線計時取色列舉略過 `take == leave` 空交換。
 - 結構整理：於 [PHOrbSolver.cpp](../src/PHOrbSolver.cpp) 與 [PHOrbAttackAlternatives.inc](../src/PHOrbAttackAlternatives.inc) 抽出 `MakeContextFromOptions`、`MakeDerivedContext` 與具名 `SearchPass` 結構取代 11 參數 `search` lambda 與重複的 12 參數 `MakeContext` 呼叫，並由 `search()` 自動比對形狀引導權重差異以強制套用原盤評分，不改變任何外部 API 與搜尋語意。
-- 新增白箱與公開回歸案例於 [orb_shape_guidance_tests.cpp](../tests/orb_shape_guidance_tests.cpp) 與 [orb_solver_tests.cpp](../tests/orb_solver_tests.cpp)。Windows 本機可攜回歸（`ios/tools/windows-tests.sh`）已跑過；macOS native／Session／ASan／UBSan、iPhoneOS arm64 編譯與真機仍待後續「編譯測試」。
+- 新增白箱與公開回歸案例於 [orb_shape_guidance_tests.cpp](../tests/orb_shape_guidance_tests.cpp) 與 [orb_solver_tests.cpp](../tests/orb_solver_tests.cpp)，皆已通過 Windows 本機可攜回歸與 macOS [CI #295](https://github.com/hugotang/padcheaper/actions/runs/50602699434)（含 ASan／UBSan）。
 
-## 2026-12-15　0.5.99 4P 六格主動技、外周轉色與短倒數（編譯測試中）
+### 2026-12-15　0.5.99 4P 六格主動技、外周轉色與短倒數（已隨 0.5.99 交付）
 
 - [CI #293](https://github.com/hugotang/padcheaper/actions/runs/49502618104) 的 `0d87423` 通過 4P、求路、ASan／UBSan 及 Orb native，Orb Session 的求路統計總數檢查失敗，該次略過 iPhoneOS 編譯。原檢查合併多個欄位，日誌未列出失配欄位。核對程式發現 `fishingRetries` 僅累計單次取色的重試，多次取色在同一輪重試的各格共用時限，逐筆有 `soloRetry` 卻未列入總數。改為依所有候選的取色請求及重試標記累計，另列重試次數與耗時檢查，待完整複驗。[統計來源](../src/PHOrbSession.mm) · [Session 回歸](../tests/orb_search_attempt_session_tests.inc)
 - 手機附件 `Pasted text.txt` 的 SHA-256 為 `63bd441483f7ac6f3b8b1a7696fd365198cf531ae09a219bd00966ff60c8ba76`。第 572 行為 0.5.98、schema 14、run 1、8030／4，固定隊長妖精王アルバート `9006657`。12 盤共 3 次原生判定及 3 次確認，第 5、10 盤為 `43746`，第 7 盤為 `43558`，三次皆有實盤重讀與放手回報。第 303、304、308 行的 `leaderContext` 記錄第六格選擇與資料列 `10000041`、本體 catalog `10000000`、參數首字 `1`、主動技 `45539`（CD12，火暗心洗版）及隊長技 `0`。舊候選清單只有中間四格，隊長和第六格的逐盤充能未知。

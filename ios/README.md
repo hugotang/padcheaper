@@ -1,6 +1,8 @@
 # 編譯及載入 PADCheaper
 
-目前交付 **0.5.98-orbs**。4P 本場 Auto 調整恰好五消的選員評分，並保留開技判定前後的敵方狀態。ダイン第 11 盤在 396 ms 內達到首消 7 Combo 和兩組三心。完整編譯測試通過，實機開技、HP 與多人同步待驗。[CI #292](https://github.com/hugotang/padcheaper/actions/runs/49478774612) · [版本說明](docs/release-0.5.98.md) · [驗證收據](research/verification-0.5.98.json)
+目前交付 **0.5.99-orbs**。4P 本場 Auto 擴展至評估固定隊長、四名隊員與第六格的主動技，加入外周等固定圖案轉色與短倒數時間預留，並修正求解器鎖珠取色、無接觸備援、轉轉補搜與衍生形狀等邊界缺陷。完整編譯測試、ASan／UBSan、iPhoneOS 簽章、瀏覽器與四輪 Simulator UI 通過，實機充能、開技、HP、短倒數放珠與多人同步待驗。[CI #295](https://github.com/hugotang/padcheaper/actions/runs/50602699434) · [版本說明](docs/release-0.5.99.md) · [驗證收據](research/verification-0.5.99.json)
+
+前次交付 **0.5.98-orbs**。4P 本場 Auto 調整恰好五消的選員評分，並保留開技判定前後的敵方狀態。ダイン第 11 盤在 396 ms 內達到首消 7 Combo 和兩組三心。完整編譯測試通過，實機開技、HP 與多人同步待驗。[CI #292](https://github.com/hugotang/padcheaper/actions/runs/49478774612) · [版本說明](docs/release-0.5.98.md) · [驗證收據](research/verification-0.5.98.json)
 
 前次交付 **0.5.97-orbs**。4P 本場 Auto 等待敵技結算後重讀盤面，依隊長需求、轉色及回復能力選員。妖精王第 13 盤兩種求路均通過火八連橫排與三心重播。完整編譯測試通過，實機時序與 HP 回復待驗。[CI #290](https://github.com/hugotang/padcheaper/actions/runs/49464738142) · [版本說明](docs/release-0.5.97.md) · [驗證收據](research/verification-0.5.97.json)
 

@@ -1,9 +1,9 @@
 # PADCheaper iOS 版本紀錄
 
-## 0.5.99-orbs（2026-12-15 編譯測試中）
+## 0.5.99-orbs（2026-12-20 交付）
 
-- 4P 本場 Auto 比較固定隊長、四名隊員和第六格的主動技，加入外周等固定圖案轉色。選員計入隊長能用的技能，並保留第二個轉色來源的價值。[版本說明](docs/release-0.5.99.md)
-- 短倒數時縮短搜尋，為起手、移動和放珠留時間。schema 15 記錄技能來源、預估 HP 增量及回復技選擇依據。[開發紀錄](docs/development.md)
+- 4P 本場 Auto 比較固定隊長、四名隊員和第六格的主動技，加入外周等固定圖案轉色。選員計入隊長能用的技能，並保留第二個轉色來源的價值；短倒數時縮短搜尋並為起手、移動和放珠留時間。schema 15 記錄技能來源、預估 HP 增量及回復技選擇依據。[版本說明](docs/release-0.5.99.md)
+- 修正求解器邊界缺陷（無接觸備援誤中止、單次取色鎖珠一致性、轉轉形狀補搜分數一致性、無天降衍生 `cascadeShapes` 與 `firstWaveComboUpper`、膠帶隔絕模板過濾與多次取色補搜一致化），並整理 `SearchPass` 與衍生上下文建構。完整測試、ASan／UBSan、iPhoneOS arm64 編譯與嚴格簽章、瀏覽器及四輪模擬器 UI 通過，真機待驗。[CI #295](https://github.com/hugotang/padcheaper/actions/runs/50602699434) · [驗證收據](research/verification-0.5.99.json) · [開發紀錄](docs/development.md)
 
 ## 0.5.98-orbs（2026-12-15 交付）
 

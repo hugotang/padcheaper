@@ -1,0 +1,142 @@
+{
+  "version": "0.5.99-orbs",
+  "commit": "971a582fe8f48fa584b165d14abbdc4fcb88f76c",
+  "checkedOn": "2026-12-20",
+  "buildVerified": true,
+  "testSuitesExecuted": true,
+  "deviceVerified": false,
+  "artifacts": [
+    {
+      "name": "PADCheaper-iOS-arm64-295",
+      "id": 17357791276,
+      "createdAt": "2026-12-20T09:06:27Z",
+      "sha256": "c03678b4c0ff3536356cb01c5fd448e9c3c71f24518da50ccac1b09760f3a5de",
+      "sizeBytes": 10481089
+    },
+    {
+      "name": "PADCheaper-Coral-acceptance-295",
+      "id": 17357289056,
+      "createdAt": "2026-12-20T09:05:37Z",
+      "sha256": "587b98c7e960e45f4fa2f03276d1192ec44a98f5c13a5c997111edf346a1df94",
+      "sizeBytes": 3808
+    },
+    {
+      "name": "PADCheaper-Editor-browser-295",
+      "id": 17357836124,
+      "createdAt": "2026-12-20T09:06:20Z",
+      "sha256": "6d37b109b888ea8df7f4d1694033850b4d113edb6213392fa126ab04051f37c1",
+      "sizeBytes": 14368835
+    },
+    {
+      "name": "PADCheaper-GUI-probe-295",
+      "id": 17358146564,
+      "createdAt": "2026-12-20T09:16:21Z",
+      "sha256": "3e817d637036e3147c38771d1d40f22af0ed665c8cb5dacb7682d19eea55ac89",
+      "sizeBytes": 56349063
+    }
+  ],
+  "guiReports": {
+    "overlay-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full"
+    },
+    "overlay-restart-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full"
+    },
+    "legacy-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full"
+    },
+    "legacy-restart-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full"
+    }
+  },
+  "ci": {
+    "number": 295,
+    "id": "50602699434",
+    "attempt": 1,
+    "url": "https://github.com/hugotang/padcheaper/actions/runs/50602699434/attempts/1",
+    "job": 156141014434,
+    "runner": "macos-26",
+    "event": "workflow_dispatch",
+    "conclusion": "success",
+    "steps": {
+      "Set up job": "success",
+      "Checkout": "success",
+      "Show iOS SDK toolchain": "success",
+      "Validate target and run protocol tests": "success",
+      "Compile arm64 iPhoneOS dylib": "success",
+      "Record selected UI coverage": "success",
+      "Preserve Coral search acceptance results": "success",
+      "Verify editor save and mobile interactions": "success",
+      "Upload editor browser diagnostics": "success",
+      "Inspect Mach-O and signature": "success",
+      "Upload dylib and installation notes": "success",
+      "Verify floating GUI in iOS Simulator": "success",
+      "Upload GUI probe diagnostics": "success",
+      "Build summary": "success",
+      "Post Checkout": "success",
+      "Complete job": "success"
+    },
+    "ui": "full",
+    "skipped": [],
+    "logSHA256": "07167a15460347b6e7ad9d6d0839f3b872d25b31ee1134f2bc33c0bd29939d00",
+    "nativeMarkers": [
+      "B4 ordinary acceptance passed",
+      "B5 recorded route acceptance passed",
+      "four session failures: 0",
+      "four native failures: 0",
+      "Orb solver/model tests: passed",
+      "Private shape guidance tests: passed",
+      "Sanitized solve tests: 0 failures",
+      "Orb native tests: passed",
+      "Orb session tests: passed",
+      "Editor browser checks passed:",
+      "solver replay browser checks passed",
+      "codesign --verify --strict build/ios/PADCheaper.dylib"
+    ]
+  },
+  "binary": {
+    "sha256": "5fb63b7f9ad9842c5fe63531d12bcce886b6c2b3ff396857f0f690d6f5a3dbab",
+    "size": 13380832,
+    "architecture": "arm64",
+    "platform": "iPhoneOS",
+    "minimumIOS": "15.0",
+    "signatureVerified": true,
+    "signatureSizeBytes": 121888
+  },
+  "package": {
+    "folder": "E:\\ipa\\PADCheaper-0.5.99-orbs",
+    "zip": "E:\\ipa\\PADCheaper-0.5.99-orbs.zip",
+    "zipSHA256": "a3b48a8b024f53ae2b9752bffb69af484e7e67c9989593ae6a72b70853700939",
+    "manifestSHA256": "9d8356ef1ec76db7dbd330672035de9f86576b47ebf84f3a813afe87ef7a692a",
+    "packageFileHashesVerified": 577,
+    "zipEntriesVerified": 578
+  },
+  "priorRelease": {
+    "version": "0.5.98-orbs",
+    "files": {
+      "verification.json": "2e1bd61bde02ecf9c3279c440516ff78ac6e2d3f44c04db9eae320099aaff29d",
+      "PADCheaper.dylib": "7b7b0dbc0285535d67cfafb9d18cdf8218a25d7222b4f5e5270f121d18fe8385",
+      "PACKAGE_SHA256SUMS": "1623f4207c3ea37d9fd630951bc9812e9074f7b665a0729a5ab5502d464c5c53",
+      "PADCheaper-0.5.98-orbs.zip": "d9c44126e2ca5d784bec71b9a3faf64e7fc9cfb483a4926af439f7ed98833714",
+      "PADCheaper-0.5.98-orbs.zip.sha256": "c52a1ee7efcdd686dda74ba0b249a170606ef23e553ba5bcc8f77396ebbbb419"
+    },
+    "zipSHA256": "d9c44126e2ca5d784bec71b9a3faf64e7fc9cfb483a4926af439f7ed98833714",
+    "manifestSHA256": "1623f4207c3ea37d9fd630951bc9812e9074f7b665a0729a5ab5502d464c5c53"
+  },
+  "browserChecks": {
+    "test-result.json": 33,
+    "dungeon-test-result.json": 14
+  }
+}

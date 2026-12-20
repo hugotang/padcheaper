@@ -8,9 +8,13 @@
 - 短倒數時為起手、移動及放珠預留時間。以復活後剩 1.154846 秒的盤面為例，搜尋預算上限為 101 ms，步數上限由 1 步增至 4 步。
 - 診斷 schema 15 用 `role` 及 `extraRecord` 辨識技能來源。`projectedHPGain` 記錄預估 HP 增量，`healingBenefit` 記錄本盤是否值得為了回血開技。用於轉色的技能也可能帶來 HP 增量。
 
+## 求解器修正
+
+- 修正 `PHOrbSolver.cpp`、`PHOrbModel.c`、`PHOrbSixFourGuide.inc`、`PHOrbAttackAlternatives.inc`、`PHOrbAssistFishing.inc` 與 `PHOrbTimedFishing.inc` 的邊界缺陷：包含無接觸備援誤觸提早中斷、單次取色鎖珠進出轉轉格與重播一致性、轉轉形狀補搜引導權重分數一致性、驗證無天降衍生 `cascadeShapes` 保留與 `firstWaveComboUpper`、膠帶隔絕模板過濾、`PHOrbPlanFishing` 策略檢查及多次取色毒珠四心條件。
+
 ## 編譯測試
 
-Windows 已通過 44 項選員與 151 項補救政策檢查，完整編譯測試進行中。[開發及驗收紀錄](development.md)
+2026-12-20 交付，建置來源 `971a582fe8f48fa584b165d14abbdc4fcb88f76c`。Windows 可攜回歸、九組 Python／JavaScript 資料與模型測試，以及 macOS 完整 native／Session／solver、ASan／UBSan、iPhoneOS arm64 編譯與嚴格簽章、瀏覽器與四輪 Simulator UI 均通過。Coral B4／B5 獨立驗證各 24 路徑／144 相位。[CI #295](https://github.com/hugotang/padcheaper/actions/runs/50602699434) · [驗證收據](../research/verification-0.5.99.json) · [開發及驗收紀錄](development.md)
 
 ## 手機驗收
 
