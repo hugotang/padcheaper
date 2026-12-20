@@ -2250,8 +2250,19 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             !context.activity.preferLongMatchAttack && !guideHearts && !board.spinnerMask && HasExactGroupGoal(context.goals);
         const auto attackGuideStart=context.activity.preferHeartRecovery ? heartGuideStart :
             preferExactCombo ? start+(deadline-start)/3 : twoThirds;
+        bool linkRescueEligible = false;
+        if (options.recoveryPasses && options.fishCell < 0 &&
+            context.fixedBoard.mode == PHOrbFixedBoardMode::Normal && !context.fixedBoard.unmatchableRecoveryColors)
+            for (unsigned g = 0; g < context.goals.count; ++g) {
+                const auto &goal = context.goals.items[g];
+                linkRescueEligible |= context.longMatchColors[g] != 0 ||
+                    (goal.kind == PHOrbGoalMatch && goal.length >= context.width && goal.length >= 8 && goal.count == 1 &&
+                     context.matchSupplyColors[g] != 0);
+            }
         const auto primaryDeadline = std::min(primarySearchDeadline,
-            (context.cascadeShapes && options.recoveryPasses) || sixFourRepair || (recover && !context.colorRecovery &&
+            linkRescueEligible ? start + (deadline - start) / 2 :
+            (context.cascadeShapes && options.recoveryPasses) || sixFourRepair ||
+            (recover && !context.colorRecovery &&
             context.fixedBoard.mode != PHOrbFixedBoardMode::FourAttack) ? twoThirds : deadline);
         const auto colorFocus = [&](const Context &scoring) {
             if (!found || !scoring.colorGuidance) return unsigned(PHOrbBasicTypes);
@@ -2602,14 +2613,31 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             }
         }
         if (!linkRescued && !met() && suppliedLinkColors && !timedOut && !cancel.load(std::memory_order_relaxed) && Clock::now()<deadline) {
-            AttackAlternative row{};
-            if (AttackAlternativeGoals(context,{PHOrbGoalRow,uint8_t(suppliedLinkColors),1,0},row)) {
-                const auto now=Clock::now();
-                const auto until=now+(deadline-now)*2/3;
-                const auto guided=MakeDerivedContext(board,context,row.goals);
-                if (!cancel.load(std::memory_order_relaxed) && Clock::now()<until) {
-                    beam=starts;
-                    search(guided, SearchPass{startDepth, row.focus, until}.forQualityGoal().withLimits(options.steps, options.beam));
+            const auto now=Clock::now();
+            const auto linkUntil=guideHearts ? now+(deadline-now)*2/3 : now+(deadline-now)*5/6;
+            Context linkGuided=context;
+            for (unsigned g=0;g<context.goals.count;++g) {
+                const auto &goal=context.goals.items[g];
+                if (goal.kind==PHOrbGoalMatch && goal.length>=context.width && goal.length>=8 && goal.count==1)
+                    linkGuided.longMatchColors[g]=context.matchSupplyColors[g];
+            }
+            beam=starts;
+            search(linkGuided, SearchPass{startDepth, primaryFocus, linkUntil}.withLimits(options.steps, options.beam));
+            if (!met() && !timedOut && !cancel.load(std::memory_order_relaxed) && Clock::now()<deadline) {
+                AttackAlternative row{};
+                if (AttackAlternativeGoals(context,{PHOrbGoalRow,uint8_t(suppliedLinkColors),1,0},row)) {
+                    const auto rowNow=Clock::now();
+                    const auto until=rowNow+(deadline-rowNow)*2/3;
+                    auto guided=MakeDerivedContext(board,context,row.goals);
+                    for (unsigned g=0;g<context.goals.count;++g) {
+                        const auto &goal=context.goals.items[g];
+                        if (goal.kind==PHOrbGoalMatch && goal.length>=context.width && goal.length>=8 && goal.count==1)
+                            guided.longMatchColors[g]=context.matchSupplyColors[g];
+                    }
+                    if (!cancel.load(std::memory_order_relaxed) && Clock::now()<until) {
+                        beam=starts;
+                        search(guided, SearchPass{startDepth, row.focus, until}.forQualityGoal().withLimits(options.steps, 128));
+                    }
                 }
             }
         }
@@ -2734,7 +2762,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                 } else if (context.activity.preferHeartFour && missingHeartGroup() &&
                     AttackAlternativeGoals(context,{PHOrbGoalFour,32,1,0},four)) {
                     four.goals.firstWaveHearts=true;
-                    const auto joint=MakeDerivedContext(board,context,four.goals);
+                    auto joint=MakeDerivedContext(board,context,four.goals);
                     const bool allowHeartStarts=best.score.result.heartMatches<2;
                     if (InspectInventory(best.cells,joint).issue.kind==PHOrbInventoryKind::None && Clock::now()<until) {
                         const auto jointNow=Clock::now();
@@ -2742,6 +2770,11 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                         beam=starts; ++heartGuidePasses;
                         const unsigned focus=allowHeartStarts ? unsigned(PHOrbMaxGoals) : four.focus;
                         search(joint, SearchPass{startDepth, focus, jointUntil}.forQualityGoal().withLimits(options.steps, 128));
+                        if (missingHeartGroup() && !timedOut && !cancel.load(std::memory_order_relaxed) && Clock::now()<until) {
+                            joint.guideHeartMatch=true;
+                            beam=starts; ++heartGuidePasses;
+                            search(joint, SearchPass{startDepth, unsigned(PHOrbMaxGoals), until}.forQualityGoal().withLimits(options.steps, 128));
+                        }
                     }
                     if (allowHeartStarts && missingHeartGroup() && !timedOut && !cancel.load(std::memory_order_relaxed) &&
                         Clock::now()<until) {
