@@ -197,6 +197,42 @@ static void AttackAlternativePolicyTests() {
         Check(!hasComboDroppingWoodShape && allPreserveSeven,
             "4P optional shapes that drop first-wave Combos below retained are pruned at screening time");
     }
+
+    // Recorded 0.5.100 run 2 (8030/4) board 12: when preferHeartFour is active
+    // and retained already holds a first-wave heart-four, long-match shape
+    // alternatives (Wood 3x3 square, Wood row) must pair {PHOrbGoalFour, 32, 1}
+    // so an improved attack shape does not lose release rank by dropping hearts.
+    {
+        auto b12=ShapeFixture(PHOrbGoalL);
+        const uint8_t cells[]={1,4,2,5,5,1, 4,2,4,0,4,3, 2,3,0,2,0,4, 5,4,2,5,0,2, 2,2,4,4,5,2};
+        std::copy(std::begin(cells),std::end(cells),b12.types);
+        PHOrbGoalSet goals{}; goals.count=2; goals.comboFirstWave=true;
+        goals.items[0]={PHOrbGoalMatch,63,1,8};
+        goals.items[1]={PHOrbGoalCombo,0,4,0};
+        PHOrbActivityObjective act{};
+        act.preferFirstWaveCombos=true; act.preferHeartFour=true; act.preferLongMatchAttack=true;
+        PHOrbAttackObjective atk{}; atk.roster=AttackRosterFixture();
+        atk.roster.members[0].attribute[2]=1050; atk.roster.members[0].attribute[3]=1000.0/3;
+        atk.roster.members[0].combo7=atk.roster.members[0].combo14=4; atk.roster.members[0].square=12.25;
+        atk.roster.members[1].attribute[1]=1000; atk.roster.members[1].attribute[4]=1000.0/3;
+        atk.roster.members[1].square=12.25;
+        atk.roster.rowBonus[1]=atk.roster.rowBonus[2]=0.6;
+        atk.roster.colors=31;
+        auto ctx=MakeContext(b12,goals,true,false,true,act,-1,0,{},{},atk);
+        Node ret{}; ret.cells=BoardCells(b12); ret.score=Evaluate(ret.cells,ctx);
+        ret.score.result.heartFours=1; ret.score.result.firstWaveFourColors=32;
+        auto alts=AttackAlternatives(b12,ctx,ret,cancel,Clock::now()+std::chrono::seconds(5));
+        const bool woodSquareFirst=!alts.empty() && alts[0].longMatchShape &&
+            alts[0].goals.items[alts[0].focus].kind==PHOrbGoalSquare &&
+            alts[0].goals.items[alts[0].focus].colors==4;
+        const bool allPairHeartFour=!alts.empty() && std::all_of(alts.begin(),alts.end(),[](const AttackAlternative &a) {
+            return a.goals.firstWaveHearts && std::any_of(a.goals.items,a.goals.items+a.goals.count,[](const PHOrbGoal &g) {
+                return g.kind==PHOrbGoalFour && g.colors==32 && g.count==1;
+            });
+        });
+        Check(woodSquareFirst && allPairHeartFour,
+            "4P preferHeartFour pairs first-wave heart-four onto long-match and optional shape alternatives");
+    }
 }
 
 static void RecordedFourPlayerInventoryTests() {

@@ -1,5 +1,15 @@
 # 分批開發與待驗證清單
 
+## 2026-12-20　4P 長連供珠橫排補搜、低血四心聯合引導與形狀保留四心（尚未編譯／待驗證）
+
+- 依 `0.5.100-orbs` 兩場真機實測紀錄（`8030/5` run 1 零敗北通關剩 90.92s；`8030/4` run 2 固定隊長アルバート `9006657` 共 13 盤，確認 Offer 2 正反門檻、13 盤完整保留、房主開戰與原生復活扣時歸零停機），修正 run 2 暴露的三項 Solver 缺口：
+  1. **長連目標供珠橫排補搜**（[PHOrbSolver.cpp](../src/PHOrbSolver.cpp)）：在 `Context` 新增 `matchSupplyColors` 記錄無轉轉盤／無取色下庫存達標（`count >= goal.length`）的珠色；當 `PHOrbGoalMatch`（`length >= 8` 且未啟用 `longMatchColors` 補搜）於主搜尋未達標（`!met()`）時，於回溯前補跑一次帶 `{PHOrbGoalRow, suppliedLinkColors, 1, 0}` 模板的 `forQualityGoal()` 補搜，不改動一般主搜尋與 8P 評估規則。實錄 run 2 第 6 盤（`[8火,3水,5木,4光,3暗,7心]`）由原本 168 ms `goals-unmet` 修正為 `status=0 / firstCombo=5 / link=8 / 34 steps`（396 ms 內）。
+  2. **低血量四心聯合搜尋不受 `heartMatches >= 2` 門檻限制**（[PHOrbSolver.cpp](../src/PHOrbSolver.cpp)）：在 `preferHeartFour && missingHeartGroup()` 階段，先以 `{PHOrbGoalFour, 32, 1, 0}`（`firstWaveHearts=true`、`beam=128`）進行全起點聯合搜尋（`heartMatches < 2` 時以 `PHOrbMaxGoals` 兼顧隊長條件與四心，並保留一半餘時給原本的純心起點 `guided` 備援）。實錄 run 2 第 13 盤（HP 794/10000、`[8火,5水,4木,4光,3暗,6心]`）由 `heartFours=0` 修正為 `status=0 / firstCombo=4 / heartFour=1 / link=8 / 39 steps`。
+  3. **保留四心套用至全部 `AttackAlternatives` 形狀分支並調整長連首方向預算**（[PHOrbAttackAlternatives.inc](../src/PHOrbAttackAlternatives.inc)、[PHOrbSolver.cpp](../src/PHOrbSolver.cpp)）：`preferHeartFour && retained.heartFours > 0` 時，將 `{PHOrbGoalFour, 32, 1, 0}`（`firstWaveHearts=true`）配對至所有攻擊替代方向（含 `longMatchShape` 如 3×3 方塊與橫排，不再只限 `comboRefinement`）；並於 `AttackAlternatives` 給予首個 `longMatchShape` 最多一半剩餘時間，且當已保留路徑超過步數上限 3/4 時縮減延續種子比例為 1/4。實錄 run 2 第 12 盤（HP 2920、`[4火,2水,9木,2光,8暗,5心]`）維持 `heartFour=1` 並由 `4C / atk 14,736.5` 提升至 `5C / atk 20,416.7`。
+- 新增回歸案例於 [orb_attack_alternatives_tests.inc](../tests/orb_attack_alternatives_tests.inc)（run 2 第 12 盤長連形狀保留四心篩選）與 [orb_four_heart_solver_tests.inc](../tests/orb_four_heart_solver_tests.inc)（run 2 第 6／12／13 盤完整重播驗證）。
+- 本機 Windows 可攜回歸（`bash ios/tools/windows-tests.sh` 與 `BASELINE=HEAD` 對照）全部通過，0 失敗；**尚未**進行 macOS Objective-C／iPhoneOS 編譯、GitHub Actions CI 與打包（待使用者明確指示「編譯測試」）。
+- 備註：4P 傷害吸收對策技（type `173`）目前原生已讀取 `enemyEffects`／`playerBypass` 且 4P 技能解碼已支援 type `173`，但依 `AGENTS.md` 既有邊界（4P 自動開技僅授權隊長轉色補救與固定／百分比回血），[PHOrbFourSession.inc](../src/PHOrbFourSession.inc) 仍將 type `173` 歸類為 `support-only` 不自動施放；若需擴充至 4P 傷害吸收對策技，須先明確授權。
+
 ## 2026-12-20　0.5.100 4P Offer 2 提前收尾、首消替代搜尋與結算歸檔（已交付）
 
 - [CI #297](https://github.com/hugotang/padcheaper/actions/runs/50616783422) 第 1 次以 `f164c3e2154ca07d3df0808e5b5bdd765d99e8cc` 通過完整 native／Session／solver、ASan／UBSan、iPhoneOS arm64 編譯與嚴格簽章、瀏覽器及四輪 Simulator UI（`ui_tests=full`）。已查看 overlay 與 legacy 的入口及進行中四張截圖，配對入口、三項設定、等待 HOLD 及停止按鈕均可辨識。[版本說明](release-0.5.100.md) · [驗證收據](../research/verification-0.5.100.json)

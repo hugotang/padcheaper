@@ -216,4 +216,77 @@ static void FourRecordedHeartSolverTests() {
             std::printf("]}\n");
         }
     }
+
+    // Recorded 0.5.100 run 2 (8030/4, leader 9006657):
+    // - Board 6 (gen 64, 8 Fire + 7 Heart, preferLongMatchAttack=false): failed
+    //   with goals-unmet before supplied-colour row rescue was added.
+    // - Board 12 (gen 85, 9 Wood + 5 Heart, HP 2920): retains heart-four while
+    //   allowing long-match alternatives to improve output.
+    // - Board 13 (gen 87, 8 Fire + 6 Heart, HP 794): missed heart-four when the
+    //   retained base route had only one heart triple (heartMatches==1).
+    {
+        PHOrbAttackObjective attack{};
+        auto &r=attack.roster; r.known=true; r.signature=7669734072832482509ULL; r.colors=31;
+        for (unsigned i=0;i<5;++i) {
+            auto &m=r.members[i];
+            m.four=m.ell=m.tee=m.cross=m.square=m.link12=1;
+            m.combo7=m.combo10=m.combo14=m.combo15=1;
+            std::fill_n(m.rainbow,3,1.0); std::fill_n(m.paired,3,1.0); std::fill_n(m.column,5,1.0);
+        }
+        r.members[0].number=6657; r.members[0].attribute[2]=1050; r.members[0].attribute[3]=1000.0/3;
+        r.members[0].combo7=r.members[0].combo14=4; r.members[0].square=12.25;
+        r.members[1].number=2393; r.members[1].attribute[1]=1000; r.members[1].attribute[4]=1000.0/3;
+        r.members[1].square=12.25;
+        r.members[2].number=2237; r.members[2].attribute[2]=1000; r.members[2].attribute[4]=1000.0/3;
+        r.members[2].combo7=r.members[2].combo14=2;
+        r.members[3].number=1947; r.members[3].attribute[0]=1000; r.members[3].attribute[3]=1000.0/3;
+        r.members[3].four=1.7; r.members[3].ell=2.2; r.members[3].rainbow[1]=4.5;
+        r.members[4].number=6158; r.members[4].attribute[2]=1100;
+        r.members[4].four=1.7; r.members[4].rainbow[1]=4.5;
+        r.rowBonus[1]=r.rowBonus[2]=0.6;
+        attack.four[0]=attack.four[2]=attack.four[3]=1;
+
+        struct Run2Board {
+            unsigned board,hp,longColor;
+            bool preferHeartFour;
+            uint8_t types[30];
+        };
+        const Run2Board run2Boards[]{
+            {6,9914,0,false,{0,0,2,4,0,0, 5,3,2,5,3,5, 0,5,3,3,5,2, 4,2,2,0,5,0, 1,5,4,1,0,1}},
+            {12,2920,2,true,{1,4,2,5,5,1, 4,2,4,0,4,3, 2,3,0,2,0,4, 5,4,2,5,0,2, 2,2,4,4,5,2}},
+            {13,794,0,true,{0,4,3,0,5,2, 1,0,0,1,5,2, 4,2,5,0,3,0, 3,1,1,4,0,1, 5,2,0,5,5,3}},
+        };
+        for (const auto &rec:run2Boards) {
+            PHOrbBoard b{}; b.width=6; b.height=5; b.minErase=3;
+            std::copy_n(rec.types,30,b.types);
+            for (unsigned i=0;i<30;++i) b.tokens[i]=i+1;
+            auto o=PHOrbOptionsForQuality(PHOrbSearchQuality::Thorough);
+            o.milliseconds=396;
+            o.diagonal=o.thornComboPriority=o.allowPoisonWithHeartFour=o.allowThornsWithHeartMatch=true;
+            o.goals=Goals(PHOrbGoalMatch,63,1,8);
+            o.goals.items[o.goals.count++]={PHOrbGoalCombo,0,4,0};
+            o.goals.comboFirstWave=true;
+            o.attack=attack;
+            o.activity.preferFirstWaveCombos=true;
+            o.activity.preferHeartFour=rec.preferHeartFour;
+            o.activity.preferLongMatchAttack=PHOrbLongMatchAttackPreferred(b,o.goals,o.attack.roster);
+            Check(o.activity.preferLongMatchAttack==(rec.board==12),
+                "0.5.100 run 2 boards enable long-match output only when the supplied colour has a long-match awakening");
+            std::atomic_bool cancel{false}; PHOrbRoute route{}; PHOrbBoard replay{};
+            PHOrbEvaluation v{}; uint32_t damage=0; uint8_t contacts=0;
+            const auto status=PHOrbSolve(b,o,cancel,route);
+            const bool valid=status==PHOrbSolveStatus::Solved && route.count>=2 && route.count<=49 &&
+                PHOrbReplay(&b,&route,route.count-1,&replay) && PHOrbEvaluateRoute(b,route,o,v,damage,contacts);
+            const bool accepted=valid && v.goalsMet && v.hazardsSafe && !damage &&
+                v.largestGroups[rec.longColor]>=8 && v.firstWaveCombos>=4 &&
+                (!rec.preferHeartFour || (v.firstWaveFourColors&32)) &&
+                Oracle(replay,true).first==v.firstWaveCombos;
+            std::fprintf(accepted ? stdout : stderr,
+                "4P 0.5.100 run2 board %u status=%u firstCombo=%u heartFour=%u link=%u atk=%.1f steps=%u elapsedMS=%u\n",
+                rec.board,unsigned(status),unsigned(v.firstWaveCombos),unsigned((v.firstWaveFourColors&32)!=0),
+                unsigned(v.largestGroups[rec.longColor]),v.attackBaseline,
+                route.count ? unsigned(route.count-1) : 0u,unsigned(route.elapsedMS));
+            Check(accepted,"0.5.100 run 2 recorded board solves its eight-link, four-Combo and low-HP heart-four within 396 ms");
+        }
+    }
 }

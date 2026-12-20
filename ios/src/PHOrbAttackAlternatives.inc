@@ -103,7 +103,7 @@ std::vector<AttackAlternative> AttackAlternatives(const PHOrbBoard &board, const
                 candidate.goals.bonusFirstWave=paired.goals.bonusFirstWave;
                 candidate.goals.firstWaveHearts=true;
             }
-        } else if (comboRefinement && context.activity.preferHeartFour && retained.score.result.heartFours) {
+        } else if (context.activity.preferHeartFour && retained.score.result.heartFours) {
             Context paired=context; paired.goals=candidate.goals;
             AttackAlternative withHeartFour;
             if (AttackAlternativeGoals(paired,{PHOrbGoalFour,32,1,0},withHeartFour)) {

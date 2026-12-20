@@ -135,6 +135,7 @@ struct Context {
     unsigned shapeGoals = 0;
     unsigned impossibleShape = PHOrbMaxGoals;
     unsigned colorPatternGoal = PHOrbMaxGoals;
+    std::array<uint8_t,PHOrbMaxGoals> matchSupplyColors{};
     std::array<uint8_t,PHOrbMaxGoals> longMatchColors{};
     // Ordinary multi-colour recovery may avoid spinner cells. It never opens
     // a spinner or changes exact goals; the primary objective/beam is retained.
@@ -378,16 +379,21 @@ Context MakeContext(const PHOrbBoard &board, const PHOrbGoalSet &goals, bool gui
             context.hasStableLayouts[g] |= (pattern.stableColors & goals.items[g].colors & ~context.unmatchable) != 0;
     for (unsigned g = 0; g < goals.count; ++g) {
         const auto &goal = goals.items[g];
-        // Only 4P Auto opts into long-match output. Without a spinner or
-        // exchange, an undersupplied colour can never complete this link.
-        if (guidance && activity.preferLongMatchAttack && context.attack.roster.known &&
-            !board.spinnerMask && fishCell<0 && !fixedBoard.unmatchableRecoveryColors &&
-            goal.kind==PHOrbGoalMatch && goal.length>=8 && goal.count==1) {
+        // Without a spinner or exchange, an undersupplied colour can never
+        // complete a match or exact-size goal. Filtering guidance prevents
+        // chasing impossible clusters (e.g. seven hearts for an eight-link).
+        if (guidance && !board.spinnerMask && fishCell<0 && !fixedBoard.unmatchableRecoveryColors &&
+            (goal.kind==PHOrbGoalMatch || goal.kind==PHOrbGoalExact) && goal.length>=4) {
             for (unsigned c=0;c<PHOrbBasicTypes;++c)
                 if ((goal.colors&~context.unmatchable&~fixedBoard.forbiddenMatchColors&(1u<<c)) &&
                     std::count(board.types,board.types+w*h,c)>=goal.length)
-                    context.longMatchColors[g]|=uint8_t(1u<<c);
+                    context.matchSupplyColors[g]|=uint8_t(1u<<c);
         }
+        // Only 4P Auto opts into long-match output.
+        if (guidance && activity.preferLongMatchAttack && context.attack.roster.known &&
+            !board.spinnerMask && fishCell<0 && !fixedBoard.unmatchableRecoveryColors &&
+            goal.kind==PHOrbGoalMatch && goal.length>=8 && goal.count==1)
+            context.longMatchColors[g]=context.matchSupplyColors[g];
         if (goal.kind == PHOrbGoalColors || (context.colorRecovery && goal.kind == PHOrbGoalMatch))
             context.wantedColors |= goal.colors & ~context.unmatchable;
         if (context.colorRecovery && PHOrbGoalNeedsFirstWaveHearts(&goals,&goal)) context.guideFirstWaveHearts = true;
@@ -1399,13 +1405,16 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
                 if ((seen & (Bits(1) << start)) || !(eligible & (1u << initial[start])) ||
                     (context.unmatchable & (1u << initial[start])) || (used[g] & (Bits(1) << start))) continue;
                 std::array<unsigned, PHOrbMaxCells> queue{};
-                unsigned head = 0, tail = 1; queue[0] = start; seen |= Bits(1) << start;
+                unsigned head = 0, tail = 1; queue[0] = start;
+                Bits component = Bits(1) << start;
+                seen |= component;
                 while (head < tail) {
                     unsigned index = queue[head++];
                     for (int next : {int(index) - int(width), int(index) + int(width), int(index) - 1, int(index) + 1}) {
                         if (next < 0 || !PHOrbAdjacent(index, unsigned(next), width, height) ||
                             (seen & (Bits(1) << next)) || (used[g] & (Bits(1) << next)) || initial[next] != initial[start]) continue;
-                        seen |= Bits(1) << next; queue[tail++] = unsigned(next);
+                        const Bits bit = Bits(1) << next;
+                        seen |= bit; component |= bit; queue[tail++] = unsigned(next);
                     }
                 }
                 const unsigned filled = std::min(tail, unsigned(goal.length));
@@ -2558,10 +2567,20 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         // A minimum link alone has no shape-recovery pass. Try one supported
         // row/square/link direction before the remaining backtracks, while
         // there is still time to improve hearts on a newly legal route.
-        unsigned missingLinkColors=0;
-        if (attackAlternatives && found && !met()) for (unsigned g=0;g<context.goals.count;++g)
-            if (!best.score.result.goalHits[g]) missingLinkColors|=context.longMatchColors[g];
-        if (missingLinkColors && !timedOut && !cancel.load(std::memory_order_relaxed) && Clock::now()<deadline) {
+        // When no long-match awakening applies, a horizontal row on a supplied
+        // colour still provides template/BFS guidance to assemble the link
+        // cleanly along an edge with room left for companion Combo/heart goals.
+        unsigned missingLinkColors=0, suppliedLinkColors=0;
+        if (found && !met() && options.recoveryPasses && options.fishCell<0 &&
+            context.fixedBoard.mode==PHOrbFixedBoardMode::Normal && !context.fixedBoard.unmatchableRecoveryColors)
+            for (unsigned g=0;g<context.goals.count;++g) {
+                const auto &goal=context.goals.items[g];
+                if (!best.score.result.goalHits[g]) missingLinkColors|=context.longMatchColors[g];
+                if (goal.kind==PHOrbGoalMatch && goal.length>=context.width && goal.length>=8 && goal.count==1)
+                    suppliedLinkColors|=context.matchSupplyColors[g];
+            }
+        bool linkRescued=false;
+        if (attackAlternatives && missingLinkColors && !timedOut && !cancel.load(std::memory_order_relaxed) && Clock::now()<deadline) {
             const auto now=Clock::now();
             const auto until=now+(deadline-now)*2/3;
             const auto choices=AttackAlternatives(board,context,best,cancel,until,&evaluationCache.calls);
@@ -2578,7 +2597,20 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                 search(guided, SearchPass{startDepth, target.focus, until}.forQualityGoal().withLimits(options.steps, 256));
                 attackAlternativeCandidates+=evaluated-before;
                 attackAlternativeImprovements+=met();
+                linkRescued=true;
                 break;
+            }
+        }
+        if (!linkRescued && !met() && suppliedLinkColors && !timedOut && !cancel.load(std::memory_order_relaxed) && Clock::now()<deadline) {
+            AttackAlternative row{};
+            if (AttackAlternativeGoals(context,{PHOrbGoalRow,uint8_t(suppliedLinkColors),1,0},row)) {
+                const auto now=Clock::now();
+                const auto until=now+(deadline-now)*2/3;
+                const auto guided=MakeDerivedContext(board,context,row.goals);
+                if (!cancel.load(std::memory_order_relaxed) && Clock::now()<until) {
+                    beam=starts;
+                    search(guided, SearchPass{startDepth, row.focus, until}.forQualityGoal().withLimits(options.steps, options.beam));
+                }
             }
         }
         while (!saved.empty() && (!met() || improveFours() || (comboSearch && best.score.result.firstWaveCombos < comboUpper)) &&
@@ -2699,11 +2731,30 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                         beam=starts; ++heartGuidePasses;
                         search(joint, SearchPass{startDepth, primaryFocus, until}.forQualityGoal());
                     }
-                } else if (context.activity.preferHeartFour && best.score.result.heartMatches>=2 && missingHeartGroup() &&
+                } else if (context.activity.preferHeartFour && missingHeartGroup() &&
                     AttackAlternativeGoals(context,{PHOrbGoalFour,32,1,0},four)) {
+                    four.goals.firstWaveHearts=true;
                     const auto joint=MakeDerivedContext(board,context,four.goals);
-                    beam=starts; ++heartGuidePasses;
-                    search(joint, SearchPass{startDepth, four.focus, until}.forQualityGoal().withLimits(options.steps, 128));
+                    const bool allowHeartStarts=best.score.result.heartMatches<2;
+                    if (InspectInventory(best.cells,joint).issue.kind==PHOrbInventoryKind::None && Clock::now()<until) {
+                        const auto jointNow=Clock::now();
+                        const auto jointUntil=allowHeartStarts ? jointNow+(until-jointNow)/2 : until;
+                        beam=starts; ++heartGuidePasses;
+                        const unsigned focus=allowHeartStarts ? unsigned(PHOrbMaxGoals) : four.focus;
+                        search(joint, SearchPass{startDepth, focus, jointUntil}.forQualityGoal().withLimits(options.steps, 128));
+                    }
+                    if (allowHeartStarts && missingHeartGroup() && !timedOut && !cancel.load(std::memory_order_relaxed) &&
+                        Clock::now()<until) {
+                        // Carrying a heart can still bridge a distant pair when
+                        // the narrower joint search misses.
+                        beam.clear();
+                        std::copy_if(starts.begin(), starts.end(), std::back_inserter(beam), [](const Node &node) {
+                            return node.cells[node.path[0]] == 5;
+                        });
+                        if (beam.empty()) beam=starts;
+                        ++heartGuidePasses;
+                        search(guided, SearchPass{startDepth, primaryFocus, until});
+                    }
                 } else {
                     // Carrying a heart can bridge a distant pair in one drag.
                     // Keep a fixed non-heart start when that is the only choice.
@@ -2767,7 +2818,8 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                 // direction use the remaining time. Shapes can still use
                 // any time left after this direction and its two revisits.
                 const auto until=target.comboRefinement && (context.activity.preferHeartRecovery || preferExactCombo) ? deadline :
-                    target.comboRefinement && shares>1 ? now+(deadline-now)*3/4 : now+(deadline-now)/shares;
+                    target.comboRefinement && shares>1 ? now+(deadline-now)*3/4 :
+                    target.longMatchShape && i==0 && shares>2 ? now+(deadline-now)/2 : now+(deadline-now)/shares;
                 auto targetGoals=target.goals;
                 if (context.activity.preferFirstWaveCombos && !context.activity.preferLongMatchAttack &&
                     !target.comboRefinement && best.score.result.firstWaveCombos>targetGoals.minimumFirstWaveCombos) {
@@ -2791,8 +2843,9 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                 // the original starts. Neither path gets a new deadline/cap.
                 if (target.longMatchShape && retained.length<=std::min(options.steps,target.stepLimit)) {
                     const auto seedStart=Clock::now();
+                    const unsigned seedDivisor=retained.length-1u>options.steps*3/4 ? 4u : 2u;
                     beam.assign(1,retained);
-                    search(guided, SearchPass{retained.length - 1u, target.focus, seedStart + (until - seedStart) / 2}
+                    search(guided, SearchPass{retained.length - 1u, target.focus, seedStart + (until - seedStart) / seedDivisor}
                         .forQualityGoal().withLimits(target.stepLimit));
                 }
                 if (!timedOut && !cancel.load(std::memory_order_relaxed) && Clock::now()<until) {
