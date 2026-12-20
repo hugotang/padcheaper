@@ -158,9 +158,11 @@ static void FourRevivalSessionTests() {
     Check(!owner.active && [owner.snapshot[@"phase"] isEqual:@"complete"] &&
         [owner.snapshot[@"boards"] unsignedIntegerValue]==15 && b->starts==15 && b->completed==35 && e->sends==9,
         "successful reference completes fifteen owned boards and results without rematching or counting previous gestures");
-    Check([owner.snapshot[@"boardHistory"][0][@"board"] unsignedIntegerValue]>1 &&
+    Check([owner.snapshot[@"boardHistory"] count]==15 &&
+        [owner.snapshot[@"boardHistory"][0][@"board"] unsignedIntegerValue]==1 &&
+        [[owner.snapshot[@"boardHistory"] lastObject][@"board"] unsignedIntegerValue]==15 &&
         [owner.snapshot[@"nativeSkillAttempts"] unsignedIntegerValue]==1 && [owner.snapshot[@"confirmedSkills"] unsignedIntegerValue]==1,
-        "a first-board skill receipt remains counted after its detailed board leaves the retained history");
+        "a fifteen-board reference retains every board including the final clear and preserves its first-board skill receipt");
     e->live=Menu(); [owner start:Frame() time:time];
     Check(owner.active && [owner.snapshot[@"runID"] unsignedIntegerValue]==2 &&
         ![owner.snapshot[@"nativeSkillAttempts"] unsignedIntegerValue] && ![owner.snapshot[@"confirmedSkills"] unsignedIntegerValue],

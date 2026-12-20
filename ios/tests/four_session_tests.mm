@@ -262,7 +262,8 @@ static void FourSkillHistoryTests() {
         NSArray *boards=run[@"boardHistory"];
         Check(!owner.active && [run[@"phase"] isEqual:@"complete"] && history.count==32 && [run[@"skillHistoryDropped"] intValue]==2 &&
             [run[@"nativeSkillAttempts"] intValue]==33 && [run[@"confirmedSkills"] intValue]==1 &&
-            boards.count==16 && [boards.lastObject[@"board"] intValue]==34 && [boards.lastObject[@"releaseConfirmed"] boolValue],
+            boards.count==16 && [boards.firstObject[@"board"] intValue]==19 &&
+            [boards.lastObject[@"board"] intValue]==34 && [boards.lastObject[@"releaseConfirmed"] boolValue],
             "retain the first attempt and last 31 independently of the sixteen detailed boards including the winning final board");
         if (history.count!=32) continue;
         NSDictionary *first=history.firstObject,*last=history.lastObject;
