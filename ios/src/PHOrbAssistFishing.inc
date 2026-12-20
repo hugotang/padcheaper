@@ -816,7 +816,8 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
                 child.drag.score = scoring.score(child.drag.cells); ++out.evaluated;
                 child.drag.masterTakes=child.entries; child.drag.masterMulti=true;
                 child.drag.score.result.goalsMet &= complete;
-                const bool heartPending = child.drag.thornContacts && !PHOrbThornRecoverySatisfied(child.drag.score.result,options);
+                const bool heartPending = (child.drag.thornContacts && !PHOrbThornRecoverySatisfied(child.drag.score.result,options)) ||
+                    (options.allowPoisonWithHeartFour && child.drag.score.result.poisonErased && !child.drag.score.result.heartFours);
                 if (heartPending) child.drag.score.result.hazardsSafe = false;
                 if (complete && (!found || Better(child.drag,best.drag,options.thornComboPriority,
                         options.allowPoisonWithHeartFour,{},true,options.fixedBoard,options.attack.masterTiming))) {

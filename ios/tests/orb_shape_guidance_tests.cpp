@@ -444,7 +444,105 @@ static void FixedFourQualityPolicyTests() {
 #include "orb_healing_policy_tests.inc"
 #include "orb_attack_policy_tests.inc"
 
+static void SolverAuditRegressionTests() {
+    // 1. SixFourGuide::color must reject templates whose holes are unreachable
+    // across a tape wall instead of charging distanceDepth[cell] as low cost.
+    {
+        PHOrbBoard board{}; board.width = 6; board.height = 5;
+        for (unsigned i = 0; i < 30; ++i) {
+            board.types[i] = uint8_t(1 + (i % 6 + 2 * (i / 6)) % 5);
+            board.tokens[i] = i + 1;
+        }
+        // Tape wall at column 3 separates columns 0..2 from columns 4..5.
+        for (unsigned y = 0; y < 5; ++y) {
+            const unsigned cell = y * 6 + 3;
+            board.flags[cell] = PHOrbFlagTape; board.tapeMask |= Bits(1) << cell;
+        }
+        // Three fire orbs on the left, one fire orb isolated on the right.
+        board.types[0] = board.types[6] = board.types[12] = board.types[5] = 0;
+        PHOrbGoalSet goals{}; goals.count = 6;
+        for (unsigned c = 0; c < 6; ++c) goals.items[c] = {PHOrbGoalFour, uint8_t(1u << c), 1, 0};
+        const auto context = MakeContext(board, goals, true);
+        SixFourGuide guide(context);
+        SixFourGuideNode node{};
+        std::copy_n(board.types, 30, node.cells.begin());
+        for (unsigned i = 0; i < 30; ++i) node.colors[node.cells[i]] |= Bits(1) << i;
+        guide.color(node, 0);
+        Check(node.values[0] == 0 && !(node.mask & 1u),
+            "SixFourGuide rejects four-line templates whose remaining donors are walled off by tape");
+    }
+
+    // 2. DerivedCascadeShapes preserves allowCascadeShapes in AttackAlternatives
+    // so cascade-completed exact/shape goals are not treated as unmet.
+    {
+        PHOrbBoard board{}; board.width = 6; board.height = 5;
+        for (unsigned i = 0; i < 30; ++i) {
+            board.types[i] = uint8_t(2 + (i % 6 + 2 * (i / 6)) % 3);
+            board.tokens[i] = i + 1;
+        }
+        // Wave 0 clears water {24,25,26}; fire {19,20} drop to {25,26} to form
+        // an exact four-orb fire line {25,26,27,28} in wave 1.
+        board.types[24] = board.types[25] = board.types[26] = 1;
+        board.types[19] = board.types[20] = board.types[27] = board.types[28] = 0;
+        PHOrbSolveOptions options;
+        options.allowCascadeShapes = true;
+        options.goals = Goal(PHOrbGoalExact, 1, 1); options.goals.items[0].length = 4;
+        options.attack.roster.known = true; options.attack.roster.signature = 1; options.attack.roster.colors = 1;
+        options.attack.roster.members[0].attribute[0] = 1000;
+        options.attack.roster.members[0].four = 2.0;
+        for (auto &m : options.attack.roster.members) {
+            if (!m.four) m.four = 1;
+            m.ell = m.tee = m.cross = m.square = m.combo7 = m.combo10 = m.combo14 = m.combo15 = m.link12 = 1;
+            for (double &v : m.rainbow) v = 1;
+            for (double &v : m.paired) v = 1;
+            for (double &v : m.column) v = 1;
+        }
+        const auto context = MakeContext(board, options.goals, true, false, false, {}, -1, 0, {}, {}, options.attack, true);
+        Node retained{}; retained.cells = BoardCells(board); retained.length = 2;
+        retained.score = Evaluate(retained.cells, context);
+        Check(retained.score.result.goalsMet && retained.score.result.cascadeGoalHits[0] == 1,
+            "cascade fixture meets exact-4 fire goal only in wave 1");
+        PHOrbGoalSet bonus = options.goals; bonus.bonusFirstWave = true;
+        PHOrbGoalSet hearts = options.goals; hearts.firstWaveHearts = true;
+        Check(DerivedCascadeShapes(context, options.goals) &&
+            !DerivedCascadeShapes(context, bonus) && !DerivedCascadeShapes(context, hearts),
+            "DerivedCascadeShapes preserves cascade mode unless first-wave contracts disable it");
+        std::atomic_bool cancel{false};
+        const auto choices = AttackAlternatives(board, context, retained, cancel, Clock::now() + std::chrono::seconds(1));
+        bool proposedFireFour = false;
+        for (const auto &choice : choices)
+            if (choice.goals.items[choice.focus].kind == PHOrbGoalFour && choice.goals.items[choice.focus].colors == 1)
+                proposedFireFour = true;
+        Check(!proposedFireFour,
+            "AttackAlternatives recognizes cascade-satisfied Fire Four on retained board instead of re-searching it");
+    }
+
+    // 3. Spinner recovery passes changing borderRepairWeight or stableHints
+    // inflate shape progress relative to primary scoring, requiring canonical
+    // normalization via alternateShapeHints.
+    {
+        auto board = PartialSquare();
+        board.spinnerMask = Bits(1) << 14; board.spinnerColors = 63;
+        board.types[14] = 0;
+        auto goals = Goal(PHOrbGoalSquare, 1, 1);
+        goals.items[goals.count++] = {PHOrbGoalFour, 32, 1, 0};
+        const auto primary = MakeContext(board, goals, true);
+        auto relaxedBorder = primary; relaxedBorder.borderRepairWeight = 1;
+        auto unstable = primary; unstable.stableHints = false;
+        const auto cells = BoardCells(board);
+        const auto baseScore = Evaluate(cells, primary);
+        const auto unstableScore = Evaluate(cells, unstable);
+        Check(!baseScore.result.goalsMet && unstableScore.progress >= baseScore.progress &&
+            SameEvaluation(baseScore.result, unstableScore.result),
+            "disabling stableHints on spinner shapes changes partial progress without altering exact evaluation");
+        const auto borderScore = Evaluate(cells, relaxedBorder);
+        Check(borderScore.progress >= baseScore.progress && SameEvaluation(baseScore.result, borderScore.result),
+            "reducing borderRepairWeight on spinner shapes changes partial progress without altering exact evaluation");
+    }
+}
+
 int main() {
+    SolverAuditRegressionTests();
     FourHeartGroupGuidanceTests();
     AttackPolicyTests();
     HealingPolicyTests();

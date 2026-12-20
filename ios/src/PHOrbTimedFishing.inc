@@ -88,7 +88,7 @@ PHOrbTimedFishingInventory TimedInventoryPlans(const PHOrbBoard &board, const PH
         if (count == maxExchanges) return;
         for (unsigned leave = 0; leave < PHOrbBasicTypes; ++leave) if (fixed[leave] && (board.spinnerColors & (1u << leave))) {
             --fixed[leave];
-            for (unsigned take = 0; take < PHOrbBasicTypes; ++take) if (board.spinnerColors & (1u << take)) {
+            for (unsigned take = 0; take < PHOrbBasicTypes; ++take) if (take != leave && (board.spinnerColors & (1u << take))) {
                 ++fixed[take]; plan.exchanges[count] = {uint8_t(take), uint8_t(leave)};
                 self(self, count + 1);
                 --fixed[take]; plan.exchanges[count] = {};

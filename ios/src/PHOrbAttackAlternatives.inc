@@ -126,8 +126,7 @@ std::vector<AttackAlternative> AttackAlternatives(const PHOrbBoard &board, const
         }
         // No guidance graph needed for screening. All shared spinner phases
         // must have enough inventory; this still does not prove a layout exists.
-        const auto probe=MakeContext(board,candidate.goals,false,context.allowPoisonWithHeartFour,
-            context.diagonal,context.activity,-1,0,context.fixedBoard,context.healing,context.attack);
+        const auto probe=MakeDerivedContext(board,context,candidate.goals,false);
         if (interrupted()) return;
         if (InspectInventory(retained.cells,probe).issue.kind!=PHOrbInventoryKind::None) return;
         if (interrupted()) return;
@@ -165,7 +164,7 @@ std::vector<AttackAlternative> AttackAlternatives(const PHOrbBoard &board, const
     // required clause and the original low-HP recovery order.
     if (context.activity.preferFirstWaveCombos && !context.activity.preferLongMatchAttack &&
         !board.spinnerMask && (HasExactGroupGoal(context.goals) || context.activity.preferHeartRecovery)) {
-        const unsigned upper=InspectInventory(retained.cells,context).comboUpper;
+        const unsigned upper=InspectInventory(retained.cells,context).firstWaveComboUpper;
         const unsigned target=upper;
         if (target>retained.score.result.firstWaveCombos)
             add({PHOrbGoalCombo,0,uint8_t(target),0},1,false,true);

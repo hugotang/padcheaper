@@ -105,6 +105,8 @@ public:
                 if (value<=best) continue;
                 unsigned cost=_borderWeight*Count(MarkedRuns(orbs|pattern.cells|_possible[color],_context)&pattern.border);
                 Bits supply=orbs&~pattern.cells&~_context.blocked;
+                if (Count(supply)<missing) continue;
+                bool reachable=true;
                 while (holes && cost<value-best) {
                     unsigned cell=unsigned(__builtin_ctzll(holes));
                     if (_holeWeight) {
@@ -123,12 +125,14 @@ public:
                     unsigned distance=1;
                     while (distance<=_context.distanceDepth[cell] &&
                         !(supply&_context.distanceMasks[cell][distance])) ++distance;
+                    if (distance>_context.distanceDepth[cell]) { reachable=false; break; }
                     cost+=_distanceWeight*(distance-1);
-                    if (_holeWeight && distance<=_context.distanceDepth[cell]) {
+                    if (_holeWeight) {
                         const Bits nearest=supply&_context.distanceMasks[cell][distance];
                         supply&=~(nearest&(~nearest+1));
                     }
                 }
+                if (!reachable) continue;
                 value-=std::min(value,cost);
                 if (value>best) { best=value; layout=p; }
             }

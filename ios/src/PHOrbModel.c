@@ -896,11 +896,14 @@ bool PHOrbReplay(const PHOrbBoard *board, const PHOrbRoute *route, unsigned thro
         if (!PHOrbMoveAdjacent(a, b, board->width, board->height, route->diagonal)) return false;
         if (blocked & (UINT64_C(1) << b)) {
             // One entry only. Orbs entering the cell must be in its colour
-            // table, or the native read rejects the board until they cycle in.
+            // table and unlocked, or the native read rejects or freezes it.
             if (!route->fishing || b != route->fishCell || fished ||
-                !(board->spinnerColors & (1u << result->types[a]))) return false;
+                !(board->spinnerColors & (1u << result->types[a])) ||
+                (result->flags[a] & PHOrbFlagLocked)) return false;
             fished = true; result->types[b] = route->fishColor;
-        } else if (route->fishing && a == route->fishCell && !(board->spinnerColors & (1u << result->types[b]))) return false;
+        } else if (route->fishing && a == route->fishCell &&
+            (!(board->spinnerColors & (1u << result->types[b])) ||
+             (result->flags[b] & PHOrbFlagLocked))) return false;
 #define PH_ORB_SWAP(field, type) do { type temp = result->field[a]; result->field[a] = result->field[b]; result->field[b] = temp; } while (0)
         PH_ORB_SWAP(types, uint8_t);
         PH_ORB_SWAP(flags, uint32_t);

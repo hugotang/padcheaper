@@ -233,7 +233,118 @@ static void ShapeTests() {
 #include "orb_coral_b5_solver_tests.inc"
 #include "orb_coral_b15_solver_tests.inc"
 
+static void SolverBugFixTests() {
+    std::atomic_bool cancel{false};
+
+    // 1. Single-take fishing must never move a PHOrbFlagLocked orb into fishCell
+    // (on entry or exit), keeping PHOrbSolve and PHOrbEvaluateRoute consistent.
+    {
+        auto board = ShapeBoard(6, 5, {});
+        board.spinnerMask = UINT64_C(1) << 7; board.spinnerColors = 63;
+        board.types[7] = 1;
+        board.flags[6] = PHOrbFlagLocked;
+        PHOrbBoard replay{};
+        PHOrbRoute enterLocked{}; enterLocked.count = 2; enterLocked.fishing = true;
+        enterLocked.fishCell = 7; enterLocked.fishColor = 0;
+        enterLocked.cells[0] = 6; enterLocked.cells[1] = 7;
+        Check(!PHOrbReplay(&board, &enterLocked, 1, &replay),
+            "PHOrbReplay rejects entering fishCell while holding a locked orb");
+
+        PHOrbRoute exitToLocked{}; exitToLocked.count = 3; exitToLocked.fishing = true;
+        exitToLocked.fishCell = 7; exitToLocked.fishColor = 0;
+        exitToLocked.cells[0] = 1; exitToLocked.cells[1] = 7; exitToLocked.cells[2] = 6;
+        Check(!PHOrbReplay(&board, &exitToLocked, 2, &replay),
+            "PHOrbReplay rejects exiting fishCell into a locked orb");
+
+        // Force start at locked cell 6: solver must not fish through cell 7.
+        auto forced = board; forced.fixedStart = 7;
+        forced.types[0] = forced.types[1] = 0; // Only 2 fire fixed orbs; fishing would reach 3.
+        PHOrbSolveOptions opts; opts.steps = 6; opts.beam = 64; opts.milliseconds = 200;
+        opts.fishCell = 7; opts.fishColor = 0;
+        opts.goals = Goals(PHOrbGoalMatch, 1, 1, 3);
+        PHOrbRoute route{};
+        const auto forcedStatus = PHOrbSolve(forced, opts, cancel, route);
+        Check(!route.fishing && forcedStatus != PHOrbSolveStatus::Solved,
+            "PHOrbSolve never enters fishCell with a locked held orb even under fixedStart");
+
+        // Unrestricted start with locked neighbor 6: solver fishes using unlocked orbs
+        // and PHOrbEvaluateRoute agrees with PHOrbSolve without locking fishCell.
+        auto freeBoard = board;
+        freeBoard.types[2] = freeBoard.types[3] = 0;
+        route = {};
+        const auto freeStatus = PHOrbSolve(freeBoard, opts, cancel, route);
+        PHOrbEvaluation eval{}; uint32_t thornDmg = 0; uint8_t thornHits = 0;
+        Check(freeStatus == PHOrbSolveStatus::Solved && route.fishing &&
+            PHOrbReplay(&freeBoard, &route, route.count - 1, &replay) &&
+            !(replay.flags[7] & PHOrbFlagLocked) &&
+            PHOrbEvaluateRoute(freeBoard, route, opts, eval, thornDmg, thornHits) &&
+            eval.goalsMet == route.goalsMet && eval.combos == route.combos && eval.erased == route.erased,
+            "PHOrbSolve fishes around a locked neighbor without freezing fishCell or disagreeing with PHOrbEvaluateRoute");
+    }
+
+    // 2. PHOrbPlanFishing validates fixedBoard/activity and applies OneCombo capacity.
+    {
+        auto board = Board(6, 5, 11);
+        board.spinnerMask = UINT64_C(1) << 7; board.spinnerColors = 63;
+        PHOrbSolveOptions opts; opts.fishCell = 7;
+        opts.fixedBoard.mode = PHOrbFixedBoardMode::OneCombo;
+        opts.goals.minimumFirstWaveCombos = 2;
+        const auto issue = PHOrbInspectInventory(board, opts);
+        const auto plan = PHOrbPlanFishing(board, opts);
+        Check(issue.kind == PHOrbInventoryKind::FirstWaveComboCapacity && plan.valid && plan.selectedCount == 0,
+            "PHOrbPlanFishing matches PHOrbInspectInventory under OneCombo first-wave combo capacity");
+
+        auto badFixed = opts; badFixed.fixedBoard.firstColors = 64;
+        Check(!PHOrbPlanFishing(board, badFixed).valid,
+            "PHOrbPlanFishing rejects invalid fixedBoard policies");
+        auto badActivity = opts; badActivity.fixedBoard = {}; badActivity.activity.linkLength = 2;
+        Check(!PHOrbPlanFishing(board, badActivity).valid,
+            "PHOrbPlanFishing rejects invalid activity policies");
+    }
+
+    // 3. TimedInventoryPlans never emits no-op take == leave exchanges.
+    {
+        auto board = ShapeBoard(6, 5, {});
+        board.spinnerMask = UINT64_C(1) << 6; board.spinnerColors = 63;
+        PHOrbSolveOptions opts; opts.fishCell = 6;
+        opts.goals = Goals(PHOrbGoalMatch, 1, 1, 3);
+        const auto inv = PHOrbInspectTimedFishing(board, opts, 2);
+        bool noopExchange = false;
+        for (unsigned p = 0; p < inv.count; ++p)
+            for (unsigned e = 0; e < inv.plans[p].count; ++e)
+                noopExchange |= inv.plans[p].exchanges[e].take == inv.plans[p].exchanges[e].leave;
+        Check(inv.valid && inv.count > 0 && !noopExchange,
+            "PHOrbInspectTimedFishing omits no-op take == leave exchanges");
+    }
+
+    // 4. noContacts pass still runs when minimal recovery-four search fails to
+    // find an unreachable four (targetColors && missingRecoveryFour()).
+    {
+        auto board = ShapeBoard(6, 5, {});
+        // Four fire orbs pinned on separate taped cells: inventory has 4 fire
+        // so RecoveryFourGoals creates a target, but no route can connect them.
+        for (unsigned cell : {0u, 2u, 4u, 24u}) {
+            board.types[cell] = 0; board.flags[cell] = PHOrbFlagTape;
+            board.tapeMask |= UINT64_C(1) << cell;
+        }
+        // Hearts: {7,8,15} (1 step from a match) and thorn at 13 (survivable).
+        board.types[7] = board.types[8] = board.types[15] = 5;
+        board.flags[13] = PHOrbFlagThorn; board.thornDamage[13] = 5;
+        PHOrbSolveOptions opts; opts.steps = 8; opts.beam = 64; opts.milliseconds = 200;
+        opts.recoveryPasses = 1;
+        opts.allowThornsWithHeartMatch = true;
+        opts.thorns = {1000, 1000, 0, true};
+        opts.attack.minimal = true; opts.attack.four[0] = 1;
+        opts.goals = Goals(PHOrbGoalMatch, 32, 1, 3); opts.goals.firstWaveHearts = true;
+        PHOrbRoute route{};
+        const auto status = PHOrbSolve(board, opts, cancel, route);
+        Check(status == PHOrbSolveStatus::Solved && route.thornContacts == 0 && route.thornDamage == 0,
+            "minimal recovery with unachievable attack four still completes zero-thorn route");
+    }
+}
+
 int main() {
+    SolverBugFixTests();
     FirstSolutionTests();
     CoralB5FailureCorpusTests();
     CoralB15PanelFourTests();
