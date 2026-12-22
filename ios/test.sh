@@ -15,6 +15,8 @@ python3 ios/tools/generate_stage.py
 python3 ios/tools/generate_four.py
 python3 ios/tools/generate_editor.py
 python3 ios/tools/generate_leaders.py
+python3 ios/tools/check_target_consistency.py --require-generated
+python3 ios/tests/target_consistency_tests.py
 python3 ios/tests/release_metadata_tests.py
 python3 ios/tests/package_coverage_tests.py
 python3 ios/tests/leader_catalog_tests.py

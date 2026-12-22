@@ -18,6 +18,9 @@ fi
 build_dir="${BUILD_DIR:-$repo_dir/build/win-tests}"
 mkdir -p "$build_dir"
 
+python3 ios/tools/check_target_consistency.py
+python3 ios/tests/target_consistency_tests.py
+
 for model in PHOrbModel PHBattleModel PHInputModel; do
     gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Iios/src -c "ios/src/$model.c" -o "$build_dir/$model.o"
 done

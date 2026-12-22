@@ -102,6 +102,10 @@
 - [PHDataTarget.h](../src/PHDataTarget.h) 改為走訪 `PHCompatibleDataTargets[]`（含 `23.7.0-108626`、`23.6.1-107553`、`23.6.0-106878`），新匯出與執行期驗證均嚴格使用當前 `PHTargetID`。
 - [team-dungeon.js](../editor/team-dungeon.js) 在 Node 環境直接讀取 `ios/targets/current.json`，在內嵌編輯器由 [generate_editor.py](../tools/generate_editor.py) 透過 [editor.html](../editor/editor.html) 注入 `PH_COMPATIBLE_DATA_TARGETS`。
 - 原本散落在 `ios/src/` 與 `ios/tests/` 的裸 RVA 與版本相關結構位移（`PHOrbFixed*`、`PHOrbAttackFixedOffset`、`PHOrbMasterSpecialOffset`、`PHOrbEnemyTurn*`、`PHOrbHealing*`（含以 `PHOrbHealingEnvelopeBeginOffset` 為基底的相對偏移）、`PHOrbFourHealGuardRVA`、`PHStageListFilterOffset`、`PHStageResultAnimBaseOffset`、`PHStageRankSkipAlphaOffset`、`PHStageSaleAlphaOffset`、`PHStageDropInstanceOffset`、`PHStageDetail*Offset`、`PHStageRevealActorOffset`、`PHStage*GuardRVA`、`PHFour*RVA`、`PHFour*Offset`）已全部收錄入對應 target JSON 並以具名生成常數替換。
+- 新增兩支可重用工具與單元測試：
+  - [check_target_consistency.py](../tools/check_target_consistency.py)：靜態核對 `current.json`／五份 target JSON／`ios/release.json`／生成標頭同步狀態、確認無殘留舊 guard header 或未定義符號，並提供 `--binary <pad>` 逐 byte 核對全部 1,679 組指紋與 Mach-O UUID／SHA-256／`__TEXT` 大小；已接進 [windows-tests.sh](../tools/windows-tests.sh) 與 [test.sh](../test.sh)。
+  - [migrate_target.py](../tools/migrate_target.py)：純 Python 標準函式庫離線半自動遷移工具（直接解析 Mach-O `LC_FUNCTION_STARTS`、LIS 單調錨點、多層指令雜湊與 shingle 比對、跨函式短窗滑動採樣、`ADRP` 全域 RVA 投票與大偏移差分），以 `23.6.1 → 23.7.0` 實機二進位回測達 541/541 函式（0 非單調）、683/687 JSON 指紋完全命中（其餘 4 組 100% 標入 `manual_review_required`）、41/41 已解析全域 RVA 與 156/156 已解析大結構偏移 100% 準確。
+  - [target_consistency_tests.py](../tests/target_consistency_tests.py)：以合成 arm64 Mach-O 驗證解析、ARM64 正規化、`ADRP`／`MOVZ+MOVK`／`ADD` 解碼、短函式跨邊界 guard 滑動與本庫一致性（7 tests OK）。
 
 ## 已完成本機檢查與待驗證項目
 

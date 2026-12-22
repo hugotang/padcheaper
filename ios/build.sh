@@ -126,8 +126,14 @@ cp ios/docs/uryu-byakuya-0.5.2.md "$build_dir/uryu-byakuya-0.5.2.md"
 cp ios/docs/development.md "$build_dir/development.md"
 cp ios/docs/stage-progression.md "$build_dir/"
 cp ios/docs/stage-teams.md "$build_dir/"
-cp ios/docs/address-update-23.6.1.md "$build_dir/address-update-23.6.1.md"
-cp ios/docs/address-update-23.7.0.md "$build_dir/address-update-23.7.0.md"
+for hist_ver in $(python3 -c 'import json; print(" ".join(json.load(open("ios/targets/current.json", encoding="utf-8"))["historical_versions"]))'); do
+    if [ -f "ios/docs/address-update-${hist_ver}.md" ]; then
+        cp "ios/docs/address-update-${hist_ver}.md" "$build_dir/address-update-${hist_ver}.md"
+    fi
+done
+if [ -f "ios/docs/address-update-${pad_version}.md" ]; then
+    cp "ios/docs/address-update-${pad_version}.md" "$build_dir/address-update-${pad_version}.md"
+fi
 cp ios/docs/member-state.md ios/docs/auto-session-state.md ios/docs/diagnostics-release.md "$build_dir/"
 cp ios/docs/enemy-aware-automation.md "$build_dir/enemy-aware-automation.md"
 cp ios/docs/battle-observation.md "$build_dir/battle-observation.md"
