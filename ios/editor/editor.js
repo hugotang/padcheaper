@@ -15,6 +15,7 @@
   // placeholder can never replace the stored library or its backup.
   let loadBlocked = '';
   let nativeCatalogInfo = null;
+  let useLocalCards = false;
   let sequence = 0, saveTimer, toastTimer, lastSaveError = '', savePromise = Promise.resolve({ok:true}), resolveSave;
   const teamView = PHTeamView.create(model,()=>team,portrait,()=>{
     showWorkspace('calculator');
@@ -89,10 +90,18 @@
       // equal tiles. Clip one portrait so neighboring artwork cannot bleed in.
       p.style.setProperty('--portrait-column',index%10);p.style.setProperty('--portrait-row',Math.floor(index/10));
       const fallback=text('portrait-fallback','#'+id),image=document.createElement('img');
+      const padded=String(page).padStart(3,'0');
+      const remoteSrc='https://mapaler.github.io/PADDashFormation/images/cards_ja/CARDS_'+padded+'.PNG';
+      const localSrc='padcard://cards/'+padded+'.png';
       image.alt='';image.decoding='async';image.referrerPolicy='no-referrer';
       image.onload=()=>{p.classList.add('loaded');p.classList.remove('unavailable');p.title=description;};
-      image.onerror=()=>{p.classList.remove('loaded');p.classList.add('unavailable');p.title=description+' · 角色圖示暫時無法載入';};
-      image.src='https://mapaler.github.io/PADDashFormation/images/cards_ja/CARDS_'+String(page).padStart(3,'0')+'.PNG';
+      image.onerror=()=>{
+        if(useLocalCards&&!image.dataset.fallbackTried){
+          image.dataset.fallbackTried='1';image.src=remoteSrc;return;
+        }
+        p.classList.remove('loaded');p.classList.add('unavailable');p.title=description+' · 角色圖示暫時無法載入';
+      };
+      image.src=useLocalCards?localSrc:remoteSrc;
       p.append(fallback,image);
     }
     return p;
@@ -383,6 +392,7 @@
     receive(value) {
       guarded(()=>{
         const first=!this.initialized;
+        if(value.localCards!==undefined)useLocalCards=Boolean(value.localCards);
         if(value.nativeCatalog) {
           try {
             const info=PHTeamModel.mergeCatalog(PH_CATALOG,PH_TEAM_CATALOG,model,value.nativeCatalog);

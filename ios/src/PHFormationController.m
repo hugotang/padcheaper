@@ -1,9 +1,155 @@
 #import "PHFormationController.h"
 #import "PHFormationModel.h"
 #import "PHBattleSession.h"
+#import "PHBCTexture.h"
 #import "PHOrbEditorUI.h"
+#import <CoreGraphics/CoreGraphics.h>
 #import <WebKit/WebKit.h>
 #include "PHFormationGenerated.h"
+
+static NSCache<NSString *, NSDictionary *> *PHSharedCardAtlasCache(void) {
+    static NSCache<NSString *, NSDictionary *> *cache = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        cache = [NSCache new];
+        cache.countLimit = 24;
+        cache.totalCostLimit = 24u * 1024u * 1024u;
+    });
+    return cache;
+}
+
+static dispatch_queue_t PHSharedCardDecodeQueue(void) {
+    static dispatch_queue_t queue = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        dispatch_queue_attr_t attr = dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INITIATED, 0);
+        queue = dispatch_queue_create("padcheaper.card-atlas-decoder", attr);
+    });
+    return queue;
+}
+
+static BOOL PHParseCardAtlasPage(NSURL *url, NSUInteger *outPage) {
+    if (!url || !outPage) return NO;
+    if (![url.scheme.lowercaseString isEqualToString:@"padcard"] ||
+        ![url.host.lowercaseString isEqualToString:@"cards"]) return NO;
+    NSString *path = url.path;
+    if (![path hasPrefix:@"/"] || ![path hasSuffix:@".png"]) return NO;
+    NSString *digits = [path substringWithRange:NSMakeRange(1, path.length - 5)];
+    if (digits.length < 3 || digits.length > 4) return NO;
+    NSUInteger page = 0;
+    for (NSUInteger i = 0; i < digits.length; ++i) {
+        unichar ch = [digits characterAtIndex:i];
+        if (ch < '0' || ch > '9') return NO;
+        page = page * 10u + (NSUInteger)(ch - '0');
+    }
+    if (page < 1 || page > 999) return NO;
+    *outPage = page;
+    return YES;
+}
+
+static NSString *PHResolveCardAtlasPath(NSUInteger page) {
+    NSArray<NSString *> *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES);
+    if (!docs.count) return nil;
+    NSString *mon2 = [docs.firstObject stringByAppendingPathComponent:@"mon2"];
+    NSFileManager *fm = NSFileManager.defaultManager;
+    NSString *lower = [mon2 stringByAppendingPathComponent:[NSString stringWithFormat:@"cards_%03lu.bc", (unsigned long)page]];
+    if ([fm fileExistsAtPath:lower]) return lower;
+    NSString *upper = [mon2 stringByAppendingPathComponent:[NSString stringWithFormat:@"CARDS_%03lu.BC", (unsigned long)page]];
+    return [fm fileExistsAtPath:upper] ? upper : nil;
+}
+
+static NSData *PHEncodeRGBAAsPNG(const PHBCImage *image) {
+    if (!image || image->format != PHBCImageFormatRGBA8888 || !image->bytes || !image->width || !image->height) return nil;
+    CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
+    if (!colorSpace) return nil;
+    CGDataProviderRef provider = CGDataProviderCreateWithData(NULL, image->bytes, image->byteLength, NULL);
+    CGImageRef cgImage = provider ? CGImageCreate(image->width, image->height, 8, 32, (size_t)image->width * 4u,
+        colorSpace, kCGBitmapByteOrderDefault | kCGImageAlphaLast, provider, NULL, false, kCGRenderingIntentDefault) : NULL;
+    NSData *png = cgImage ? UIImagePNGRepresentation([UIImage imageWithCGImage:cgImage]) : nil;
+    if (cgImage) CGImageRelease(cgImage);
+    if (provider) CGDataProviderRelease(provider);
+    CGColorSpaceRelease(colorSpace);
+    return png;
+}
+
+@interface PHCardSchemeHandler : NSObject <WKURLSchemeHandler>
+@property(nonatomic, strong) NSMutableSet<id<WKURLSchemeTask>> *activeTasks;
+@end
+
+@implementation PHCardSchemeHandler
+- (instancetype)init {
+    if ((self = [super init])) {
+        _activeTasks = [NSMutableSet set];
+    }
+    return self;
+}
+- (void)webView:(WKWebView *)webView startURLSchemeTask:(id<WKURLSchemeTask>)urlSchemeTask {
+    NSURL *url = urlSchemeTask.request.URL;
+    NSUInteger page = 0;
+    if (!PHParseCardAtlasPage(url, &page)) {
+        [urlSchemeTask didFailWithError:[NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorBadURL userInfo:nil]];
+        return;
+    }
+    [self.activeTasks addObject:urlSchemeTask];
+    dispatch_async(PHSharedCardDecodeQueue(), ^{
+        @autoreleasepool {
+            NSData *encoded = nil;
+            NSString *mime = @"image/png";
+            NSInteger errorCode = NSURLErrorFileDoesNotExist;
+            NSString *path = PHResolveCardAtlasPath(page);
+            if (path.length) {
+                NSDictionary *attrs = [NSFileManager.defaultManager attributesOfItemAtPath:path error:NULL];
+                NSNumber *fileSize = attrs[NSFileSize];
+                NSDate *modDate = attrs[NSFileModificationDate];
+                NSNumber *mtime = @(modDate ? modDate.timeIntervalSinceReferenceDate : 0.0);
+                if (fileSize.unsignedLongLongValue > 0 && fileSize.unsignedLongLongValue <= 16u * 1024u * 1024u) {
+                    NSString *cacheKey = [NSString stringWithFormat:@"cards_%03lu.bc", (unsigned long)page];
+                    NSCache *cache = PHSharedCardAtlasCache();
+                    NSDictionary *cached = [cache objectForKey:cacheKey];
+                    if (cached && [cached[@"size"] isEqual:fileSize] && [cached[@"mtime"] isEqual:mtime]) {
+                        encoded = cached[@"data"];
+                        mime = cached[@"mime"] ?: @"image/png";
+                    } else {
+                        errorCode = NSURLErrorCannotDecodeContentData;
+                        NSData *raw = [NSData dataWithContentsOfFile:path options:NSDataReadingMappedIfSafe error:NULL];
+                        PHBCImage image = {0};
+                        if (raw.length && PHBCDecodeTexture((const uint8_t *)raw.bytes, raw.length, 0, &image)) {
+                            if (image.format == PHBCImageFormatJPEG) {
+                                encoded = [NSData dataWithBytes:image.bytes length:image.byteLength];
+                                mime = @"image/jpeg";
+                            } else {
+                                encoded = PHEncodeRGBAAsPNG(&image);
+                                mime = @"image/png";
+                            }
+                            PHBCImageFree(&image);
+                            if (encoded.length) {
+                                [cache setObject:@{@"size":fileSize, @"mtime":mtime, @"mime":mime, @"data":encoded}
+                                          forKey:cacheKey cost:encoded.length];
+                            }
+                        }
+                    }
+                }
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (![self.activeTasks containsObject:urlSchemeTask]) return;
+                [self.activeTasks removeObject:urlSchemeTask];
+                if (encoded.length) {
+                    NSURLResponse *response = [[NSURLResponse alloc] initWithURL:url MIMEType:mime
+                        expectedContentLength:(NSInteger)encoded.length textEncodingName:nil];
+                    [urlSchemeTask didReceiveResponse:response];
+                    [urlSchemeTask didReceiveData:encoded];
+                    [urlSchemeTask didFinish];
+                } else {
+                    [urlSchemeTask didFailWithError:[NSError errorWithDomain:NSURLErrorDomain code:errorCode userInfo:nil]];
+                }
+            });
+        }
+    });
+}
+- (void)webView:(WKWebView *)webView stopURLSchemeTask:(id<WKURLSchemeTask>)urlSchemeTask {
+    [self.activeTasks removeObject:urlSchemeTask];
+}
+@end
 
 static NSArray<NSNumber *> *PHFormationCollectCardNumbers(NSDictionary *library, NSDictionary *team, NSArray *recent) {
     NSMutableOrderedSet<NSNumber *> *ids = [NSMutableOrderedSet orderedSet];
@@ -147,6 +293,7 @@ static BOOL PHFormationGuidesValid(id value) {
     [self.loadingSpinner startAnimating];
     WKWebViewConfiguration *configuration = [WKWebViewConfiguration new];
     [configuration.userContentController addScriptMessageHandler:self name:@"formation"];
+    [configuration setURLSchemeHandler:[PHCardSchemeHandler new] forURLScheme:@"padcard"];
     self.web = [[WKWebView alloc] initWithFrame:CGRectZero configuration:configuration];
     self.web.navigationDelegate = self;
     self.web.accessibilityIdentifier = @"padcheaper.formationWeb";
@@ -240,6 +387,7 @@ static BOOL PHFormationGuidesValid(id value) {
         NSDictionary *current = self.snapshot ? self.snapshot() : nil;
         initial[@"stored"] = current[@"formationLibraryStored"] ?: @NO;
         initial[@"recent"] = [NSUserDefaults.standardUserDefaults arrayForKey:@"PADCheaper.formationRecent"] ?: @[];
+        initial[@"localCards"] = @YES;
         id nativeCatalog = [current[@"nativeCatalog"] isKindOfClass:NSDictionary.class] ? current[@"nativeCatalog"] :
             PHReadNativeCatalogDelta(PHFormationBundledCardMask, sizeof(PHFormationBundledCardMask),
                 PHFormationCollectCardNumbers(self.library, self.team, initial[@"recent"]));

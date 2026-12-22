@@ -28,6 +28,8 @@ gcc -std=gnu11 -Wall -Wextra -Werror -Iios/src ios/tests/orb_eight_model_tests.c
 "$build_dir/orb-eight-model-tests.exe"
 g++ -std=c++17 -O2 -Wall -Wextra -Werror -Iios/src ios/tests/native_catalog_decoder_tests.cpp "$build_dir/PHBattleModel.o" "$build_dir/PHInputModel.o" -o "$build_dir/native-catalog-decoder-tests.exe"
 "$build_dir/native-catalog-decoder-tests.exe"
+gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Iios/src ios/src/PHBCTexture.c ios/tests/bc_texture_tests.c -lz -o "$build_dir/bc-texture-tests.exe"
+"$build_dir/bc-texture-tests.exe"
 
 solver_tests() {
     local root="$1" out="$2"

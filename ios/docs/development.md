@@ -1,5 +1,15 @@
 # 分批開發與待驗證清單
 
+## 2026-12-22　隊伍編輯器本機 `.BC` 頭像解碼與 `WKURLSchemeHandler` 離線載入（來源已實作、尚未編譯交付）
+
+- 來源變更（僅原始碼、尚未建置 iOS dylib、未派發 macOS CI）：
+  - [PHBCTexture.h](../src/PHBCTexture.h)／[PHBCTexture.c](../src/PHBCTexture.c)：新增可攜 C11 唯讀紋理解碼器（零遊戲記憶體偏移依賴），支援 JP PAD 23.7.0 `IOSC` 外層容器（XOR 混淆＋去頭 gzip 解壓＋CRC-16-CCITT 驗證，含 `method=0` 純 XOR 與未壓縮 `TEX1`/`TEX2`）以及內層 `TEX1`/`TEX2` 多種像素格式（`RGBA4444` 含透明像素 RGB 清零、`RGBA8888`、`RGB888`、`RGB565`、`RGBA5551`、`L8`/`A8`/`LA88`、平面 `RGBA8888` 與 `JPEG` 直出）。
+  - [PHFormationController.m](../src/PHFormationController.m)：新增獨立生命週期之 `PHCardSchemeHandler`（`WKURLSchemeHandler`），為 `WKWebViewConfiguration` 註冊 `padcard://cards/<page>.png` 處理器；於背景串列佇列讀取 `Documents/mon2/cards_%03lu.bc`、轉成 PNG（或 JPEG）並依檔案大小與 `mtime` 做 `NSCache` 快取（24 頁／24 MiB 上限），同時於主執行緒追蹤 `activeTasks` 防止 `stopURLSchemeTask:` 後回呼崩潰，並於 `ready` 握手傳入 `localCards: @YES`。
+  - [editor.html](../editor/editor.html)／[editor.js](../editor/editor.js)：CSP 擴充 `img-src padcard: https://mapaler.github.io data:`；原生 `localCards` 啟用時優先載入 `padcard://cards/XXX.png`，該頁尚未下載或環境無 `mon2/` 時由 `onerror` 自動退回線上圖床，離線時顯示 `#id` 佔位（不影響既有 Playwright 瀏覽器測試與獨立 HTML 預覽）。
+  - [build.sh](../build.sh)／[gui-test.sh](../gui-test.sh)／[test.sh](../test.sh)／[windows-tests.sh](../tools/windows-tests.sh)／[bc_texture_tests.c](../tests/bc_texture_tests.c)：將 `PHBCTexture.c` 與系統內建 `-lz` 納入 iPhoneOS、Simulator、macOS 與 Windows 測試建置。
+- 已完成本機驗證：`generate_editor.py`、`bash -n ios/build.sh ios/gui-test.sh ios/test.sh ios/tools/windows-tests.sh`、`node ios/tests/formation_tests.js`、`node ios/tests/team_model_tests.js`、`bash ios/tools/windows-tests.sh`（含 `bc_texture_tests.c` 與全部可攜回歸），以及以 JP PAD 23.7.0 IPA 實檔（`cardFrame2.btex`、`block2.btex`、`font.btex`）驗證 `PHBCDecodeTexture` 真實紋理解碼。
+- 待驗證（需使用者明確要求「編譯測試」後在 macOS CI 與實機進行）：macOS Objective-C／C 編譯與 `ios/test.sh`（含 `bc-texture-tests` 與 ASan／UBSan）、Simulator GUI（`ios/gui-test.sh`）、iPhoneOS arm64 編譯簽章，以及真機登入下載 `Documents/mon2/cards_*.bc` 後在飛航離線模式驗證新舊角色頭像顯示、熱更新覆寫快取失效與快速開關編輯器取消任務無崩潰。
+
 ## 2026-12-22　隊伍編輯器執行期原生圖鑑增量注入（來源已實作、尚未編譯交付）
 
 - 來源變更（僅原始碼、尚未建置 iOS dylib、未派發 macOS CI）：
