@@ -1,5 +1,18 @@
 # 分批開發與待驗證清單
 
+## 2026-12-22　PHOrbSolver 確定性多執行緒 Beam 展開（來源已實作、尚未編譯交付）
+
+- 來源變更（尚未建置 iOS dylib、未派發 macOS CI）：
+  - [PHOrbSolver.h](../src/PHOrbSolver.h)：在 `PHOrbSolveOptions` 新增 `unsigned threads = 0`（`0`＝自動上限 4 worker、`1`＝強制單執行緒、`> 8` 拒絕為 `PHOrbSolveStatus::Invalid`）。
+  - [PHOrbSolver.cpp](../src/PHOrbSolver.cpp)：
+    - 新增匿名命名空間的 `SolverThreadPool`（延遲啟動背景 worker，最多建立 `workers - 1` 條輔助執行緒，由 `std::atomic_bool` 租約保護；若同時有第二個執行緒呼叫 `PHOrbSolve`，自動平滑退回單執行緒執行，避免競爭與死鎖）。
+    - 在 `search()` 的 beam 展開階段，當 `maxWorkers > 1 && beam.size() >= 16` 時以 `min(maxWorkers, beam.size() / 8)` 條 worker 平行展開父節點、於每 worker 獨立執行 local `VisitedSet` 去重、獨立 `EvaluationCache`（2048 格）與 `canonicalScore` 預估，並在合併階段嚴格按 `tid = 0..workers-1` 順序去重、更新 `best` 與記帳（只計算採納候選，維持 `evaluationCalls + evaluationCacheHits == evaluated` 契約及無超時下的確定性）。
+    - 保留 `cancel`、`deadline`、`pass.deadline`、`twoThirds`、`heartGuideStart` 與 `attackGuideStart` 的層中檢查與主執行緒觸發。
+  - [core/CMakeLists.txt](../../core/CMakeLists.txt)：補齊 `find_package(Threads REQUIRED)` 與 `Threads::Threads` 連結以維持跨平台 CMake 相容。
+  - [orb_solver_tests.cpp](../tests/orb_solver_tests.cpp)：新增執行緒上限檢核、普通盤／6 相位轉轉盤 `threads=1` 與 `threads=4` 確定性及快取記帳比對、3 執行緒同時呼叫 `PHOrbSolve` 的租約／退回測試，以及平行搜尋中途取消測試。
+- 已完成本機 Windows 可攜回歸（`BASELINE=HEAD bash ios/tools/windows-tests.sh`）：8P 模型、`orb_solver_tests`、`verify_assist_recovery.py`、私有形狀引導、O2 公開 API 煙霧及 Coral B4／B5（各 24 條路徑／144 相位）全部通過、零退化；對照 `HEAD` 實測：`4P 0.5.100 run2` 第 12 盤 `396 ms / atk 20,416.7 → 321 ms / atk 81,729.2`、第 13 盤 `4C / atk 11,200.0 → 5C / atk 27,250.0`、`Reported single spinner stage take=0/2` 由 `goals-unmet (4/5)` 提升為 `Solved (5/5)`、`Stage double-spinner L` 由 `112 ms → 51 ms`、`Magnard B5` 由 `408/205 ms → 152/85 ms`。
+- 待驗證：macOS `ios/test.sh`（含 ASan／UBSan 與 Objective-C Session／native 套件）、iPhoneOS arm64 編譯與簽章、以及 iPhone XS／iPad Pro 真機多執行緒求路功耗、掉幀與實際時限表現（待使用者明確指示「編譯測試」後執行）。
+
 ## 2026-12-22　0.5.101 4P 長連供珠補搜、低血四心聯合引導與形狀保留四心（已交付）
 
 - [CI #300](https://github.com/hugotang/padcheaper/actions/runs/50959079148) 第 1 次以 `0526804a5cb6c14b5663d90c9da71edd2b79fd1a` 通過完整 native／Session／solver、ASan／UBSan、iPhoneOS arm64 編譯與嚴格簽章、瀏覽器及四輪 Simulator UI（`ui_tests=full`）。已查看 overlay 與 legacy 的入口及進行中四張截圖，配對入口、三項設定、等待 HOLD 及停止按鈕均可辨識。[版本說明](release-0.5.101.md) · [驗證收據](../research/verification-0.5.101.json)

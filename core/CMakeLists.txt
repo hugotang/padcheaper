@@ -4,12 +4,14 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
+find_package(Threads REQUIRED)
 # Incremental extraction: files stay at their verified iOS paths for now.
 set(PH_SOURCE "${CMAKE_CURRENT_LIST_DIR}/../ios/src")
 add_library(padcheaper_core STATIC
     "${PH_SOURCE}/PHInputModel.c" "${PH_SOURCE}/PHBattleModel.c"
     "${PH_SOURCE}/PHOrbModel.c" "${PH_SOURCE}/PHOrbSolver.cpp")
 target_include_directories(padcheaper_core PUBLIC "${PH_SOURCE}")
+target_link_libraries(padcheaper_core PUBLIC Threads::Threads)
 target_compile_options(padcheaper_core PRIVATE -Wall -Wextra -Werror)
 # Match the established solver verification optimization. GCC 15's -O3 reports
 # an array-bound warning in EvaluateStatic despite public goal-count validation;

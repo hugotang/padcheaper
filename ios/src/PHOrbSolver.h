@@ -128,6 +128,8 @@ struct PHOrbSolveOptions {
     // Diagnostic/execution contract: a prediction made with unknown refill
     // does not acquire a native no-skyfall lease. The solver uses known orbs.
     bool cascadeRefillPossible = false;
+    // 0 = auto (up to 4 workers when the shared pool is idle); 1 = single-threaded; >8 invalid.
+    unsigned threads = 0;
 };
 
 // Structural gate only; solo/recovery eligibility and optional native

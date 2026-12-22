@@ -9,12 +9,16 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <condition_variable>
 #include <cstdlib>
 #include <cstring>
+#include <exception>
 #include <functional>
 #include <iterator>
+#include <mutex>
 #include <numeric>
 #include <optional>
+#include <thread>
 #include <unordered_set>
 #include <vector>
 
@@ -1703,25 +1707,28 @@ class EvaluationCache {
     uint32_t _pass = 0;
 public:
     unsigned calls = 0, hits = 0;
-    explicit EvaluationCache(bool enabled) : _entries(enabled ? 4096 : 0) {}
+    explicit EvaluationCache(bool enabled, size_t capacity = 4096) : _entries(enabled ? capacity : 0) {}
     void nextPass() { ++_pass; }
     // evaluate() must depend only on the color layout for the current pass.
     // Call nextPass() before the first lookup and whenever that changes.
-    template <typename Evaluator> Score scoreFor(uint32_t scope, const Cells &cells, unsigned size, Evaluator &&evaluate) {
-        if (_entries.empty()) { ++calls; return evaluate(); }
+    template <typename Evaluator> Score scoreFor(uint32_t scope, const Cells &cells, unsigned size,
+                                                 Evaluator &&evaluate, bool *wasHit = nullptr) {
+        if (_entries.empty()) { if (wasHit) *wasHit = false; ++calls; return evaluate(); }
         uint64_t hash = 14695981039346656037ULL;
         for (unsigned i = 0; i < size; ++i) { hash ^= cells[i]; hash *= 1099511628211ULL; }
         Entry &entry = _entries[(hash + scope) & (_entries.size() - 1)];
-        if (entry.pass == scope && entry.cells == cells) { ++hits; return entry.score; }
+        if (entry.pass == scope && entry.cells == cells) { if (wasHit) *wasHit = true; ++hits; return entry.score; }
+        if (wasHit) *wasHit = false;
         ++calls;
         entry.cells = cells; entry.score = evaluate(); entry.pass = scope;
         return entry.score;
     }
-    template <typename Evaluator> Score score(const Cells &cells, unsigned size, Evaluator &&evaluate) {
-        return scoreFor(_pass,cells,size,evaluate);
+    template <typename Evaluator> Score score(const Cells &cells, unsigned size, Evaluator &&evaluate,
+                                              bool *wasHit = nullptr) {
+        return scoreFor(_pass, cells, size, std::forward<Evaluator>(evaluate), wasHit);
     }
-    Score score(const Cells &cells, const Context &context) {
-        return score(cells, context.width * context.height, [&]() { return Evaluate(cells, context); });
+    Score score(const Cells &cells, const Context &context, bool *wasHit = nullptr) {
+        return score(cells, context.width * context.height, [&]() { return Evaluate(cells, context); }, wasHit);
     }
 };
 
@@ -1809,6 +1816,120 @@ bool InferiorHeartRecoveryCandidate(const Node &candidate, const Node &retained,
     return activity.preferHeartRecovery && best.goalsMet && best.hazardsSafe &&
         !best.unmatchedBombs && !best.poisonErased && !retained.thornDamage &&
         candidate.score.result.heartRecoveryUnits<best.heartRecoveryUnits;
+}
+
+constexpr unsigned kMaxSolverWorkers = 8;
+constexpr unsigned kDefaultMaxSolverWorkers = 4;
+
+// Reusable worker pool for parallel beam expansion. Helper threads start lazily
+// on the first multi-worker call, and an atomic lease ensures concurrent
+// PHOrbSolve() calls never race on shared pool state (a second concurrent solve
+// falls back cleanly to single-threaded execution on its caller thread).
+class SolverThreadPool {
+    std::vector<std::thread> _threads;
+    std::mutex _mtx;
+    std::condition_variable _cvStart;
+    std::condition_variable _cvDone;
+    std::function<void(unsigned)> _task;
+    std::exception_ptr _error;
+    unsigned _activeWorkers = 0;
+    unsigned _remaining = 0;
+    uint64_t _generation = 0;
+    bool _stop = false;
+    std::atomic_bool _inUse{false};
+
+    void ensureStarted(unsigned workers) {
+        const unsigned needed = workers > 1 ? std::min(workers, kMaxSolverWorkers) - 1u : 0u;
+        while (_threads.size() < needed) {
+            const unsigned tid = unsigned(_threads.size()) + 1u;
+            _threads.emplace_back([this, tid]() {
+                uint64_t seenGen = 0;
+                for (;;) {
+                    std::function<void(unsigned)> fn;
+                    {
+                        std::unique_lock<std::mutex> lock(_mtx);
+                        _cvStart.wait(lock, [&]() { return _stop || _generation != seenGen; });
+                        if (_stop) return;
+                        seenGen = _generation;
+                        if (tid >= _activeWorkers) continue;
+                        fn = _task;
+                    }
+                    std::exception_ptr caught;
+                    try { fn(tid); } catch (...) { caught = std::current_exception(); }
+                    {
+                        std::lock_guard<std::mutex> lock(_mtx);
+                        if (caught && !_error) _error = caught;
+                        if (--_remaining == 0) _cvDone.notify_one();
+                    }
+                }
+            });
+        }
+    }
+public:
+    struct Lease {
+        SolverThreadPool *pool = nullptr;
+        Lease() = default;
+        explicit Lease(SolverThreadPool *p) : pool(p) {}
+        Lease(const Lease &) = delete;
+        Lease &operator=(const Lease &) = delete;
+        Lease(Lease &&o) noexcept : pool(o.pool) { o.pool = nullptr; }
+        Lease &operator=(Lease &&o) noexcept {
+            if (this != &o) { if (pool) pool->release(); pool = o.pool; o.pool = nullptr; }
+            return *this;
+        }
+        ~Lease() { if (pool) pool->release(); }
+        explicit operator bool() const noexcept { return pool != nullptr; }
+        SolverThreadPool *operator->() const noexcept { return pool; }
+    };
+
+    Lease tryAcquire() noexcept {
+        return !_inUse.exchange(true, std::memory_order_acquire) ? Lease(this) : Lease{};
+    }
+    void release() noexcept { _inUse.store(false, std::memory_order_release); }
+
+    ~SolverThreadPool() {
+        if (_threads.empty()) return;
+        {
+            std::lock_guard<std::mutex> lock(_mtx);
+            _stop = true;
+            ++_generation;
+        }
+        _cvStart.notify_all();
+        for (auto &th : _threads) if (th.joinable()) th.join();
+    }
+
+    template <typename Fn>
+    void run(unsigned workers, Fn &&fn) {
+        const unsigned clamped = std::min(workers, kMaxSolverWorkers);
+        if (clamped <= 1) { fn(0); return; }
+        ensureStarted(clamped);
+        {
+            std::lock_guard<std::mutex> lock(_mtx);
+            _task = std::ref(fn);
+            _error = nullptr;
+            _activeWorkers = clamped;
+            _remaining = clamped - 1u;
+            ++_generation;
+        }
+        _cvStart.notify_all();
+        std::exception_ptr callerError;
+        try { fn(0); } catch (...) { callerError = std::current_exception(); }
+        std::exception_ptr workerError;
+        {
+            std::unique_lock<std::mutex> lock(_mtx);
+            _cvDone.wait(lock, [&]() { return _remaining == 0; });
+            _task = nullptr;
+            workerError = _error;
+            _error = nullptr;
+        }
+        if (callerError) std::rethrow_exception(callerError);
+        if (workerError) std::rethrow_exception(workerError);
+    }
+};
+
+SolverThreadPool &SharedSolverPool() {
+    static SolverThreadPool pool;
+    return pool;
 }
 
 // Exact membership of 64-bit candidate keys within one depth. Unlike
@@ -2060,7 +2181,8 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
     route = {};
     if (!PHOrbBoardValid(&board) || !PHOrbGoalsValid(&options.goals) || !options.steps || options.steps > PHOrbMaxSteps ||
         !options.beam || options.beam > 512 || !options.milliseconds || options.milliseconds > PHOrbMaxSearchMilliseconds ||
-        options.recoveryPasses > 1 || options.backtrackLimit > 2 || !ActivityValid(board,options.activity) || !FixedBoardValid(board,options.fixedBoard)) return PHOrbSolveStatus::Invalid;
+        options.recoveryPasses > 1 || options.backtrackLimit > 2 || options.threads > kMaxSolverWorkers ||
+        !ActivityValid(board,options.activity) || !FixedBoardValid(board,options.fixedBoard)) return PHOrbSolveStatus::Invalid;
     if (!FishingOptionsValid(board, options.fishCell, options.fishColor)) return PHOrbSolveStatus::Invalid;
     if (options.fixedBoard.unmatchableRecoveryColors &&
         (options.fishCell>=0 || options.activity.firstWaveOnly || options.goals.bonusFirstWave)) return PHOrbSolveStatus::Invalid;
@@ -2151,8 +2273,36 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         bool collectRepairSeeds = sixFourRepair;
         EvaluationCache evaluationCache(UseEvaluationCache(context));
         // A beam holds at most max(beam, starts, saved frontier) parents.
-        VisitedSet visited(size_t(std::max<unsigned>({options.beam, size, 128u})) * (options.diagonal ? 8 : 4));
-        BeamSelectionScratch selection(size_t(std::max<unsigned>({options.beam,size,128u})) * (options.diagonal ? 8 : 4));
+        const size_t maxLayerCandidates = size_t(std::max<unsigned>({options.beam, size, 128u})) * (options.diagonal ? 8 : 4);
+        VisitedSet visited(maxLayerCandidates);
+        BeamSelectionScratch selection(maxLayerCandidates);
+        const unsigned hwThreads = std::thread::hardware_concurrency();
+        const unsigned desiredWorkers = options.threads ? options.threads :
+            (hwThreads <= 1 ? 1u : std::min(hwThreads, kDefaultMaxSolverWorkers));
+        SolverThreadPool::Lease poolLease = desiredWorkers > 1 ? SharedSolverPool().tryAcquire() : SolverThreadPool::Lease{};
+        const unsigned maxWorkers = poolLease ? desiredWorkers : 1u;
+        struct WorkerCandidate {
+            Node node;
+            Score canonical;
+            uint64_t key = 0;
+            bool primaryHit = false;
+            bool hasCanonical = false;
+        };
+        std::vector<std::vector<WorkerCandidate>> workerCands;
+        std::vector<VisitedSet> workerVisited;
+        std::vector<EvaluationCache> workerCaches;
+        if (maxWorkers > 1) {
+            const size_t perWorkerCap = maxLayerCandidates / maxWorkers + 64;
+            const size_t workerCacheSize = UseEvaluationCache(context) ? 2048u : 0u;
+            workerCands.resize(maxWorkers);
+            workerVisited.reserve(maxWorkers);
+            workerCaches.reserve(maxWorkers);
+            for (unsigned w = 0; w < maxWorkers; ++w) {
+                workerCands[w].reserve(perWorkerCap);
+                workerVisited.emplace_back(perWorkerCap);
+                workerCaches.emplace_back(workerCacheSize != 0, workerCacheSize);
+            }
+        }
         const auto met = [&]() { return found && best.score.result.goalsMet && best.score.result.hazardsSafe; };
         const unsigned fourUpper = context.fixedBoard.mode == PHOrbFixedBoardMode::FourAttack ?
             FixedFourUpperBound(initial,context) : 0;
@@ -2297,6 +2447,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             // Recovery changes hint policy/repair weights, so it must not
             // inherit another pass's scores. Exact validation is unchanged.
             evaluationCache.nextPass();
+            for (auto &wc : workerCaches) wc.nextPass();
             Context cachedScoring = scoring;
             // These starts have different stationary-thorn graphs. Cache only
             // their common evaluation, then compute the appropriate hints once.
@@ -2315,134 +2466,310 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                 scoring.guideHeartMatch ? 0u : deadlineMask;
             // A narrower beam lets the heart pass explore longer drags.
             const unsigned beamWidth=std::min({options.beam,pass.beamLimit,scoring.guideHeartMatch ? 128u : 512u});
+            auto checkMainClock = [&]() -> bool {
+                if (cancel.load(std::memory_order_relaxed)) return false;
+                const auto now = Clock::now();
+                if (now >= deadline) { timedOut = true; return false; }
+                // A successful main search can spend the remaining
+                // budget improving combos. Otherwise reserve time
+                // for a different score or a discarded frontier.
+                // Optional row passes run only after a feasible
+                // route exists, so they must honor their own share.
+                if (now >= pass.deadline && (!met() || pass.activityRows || pass.qualityGoal || scoring.cascadeGuidance || scoring.guideHeartMatch)) {
+                    if (!pass.strictDeadline || (found && !met()) || pass.activityRows || pass.qualityGoal ||
+                        scoring.cascadeGuidance || scoring.guideHeartMatch) { passEnded = true; return false; }
+                }
+                // A legal recovery is already retained. Give a missing
+                // attack four its share even on slower devices.
+                if (targetColors && !scoring.guideHeartMatch && !pass.qualityGoal && !pass.noContacts && now >= twoThirds && missingRecoveryFour()) { passEnded = true; return false; }
+                if (guideHearts && !scoring.guideHeartMatch && !pass.qualityGoal && !pass.noContacts && now>=heartGuideStart &&
+                    improveHeartRoute()) { passEnded=true; return false; }
+                if (attackAlternatives && !scoring.guideHeartMatch && !pass.qualityGoal && !pass.noContacts && met() &&
+                    now>=attackGuideStart) {
+                    if (!attackTargetsPrepared) {
+                        attackTargets=AttackAlternatives(board,context,best,cancel,deadline,&evaluationCache.calls);
+                        attackTargetsPrepared=true;
+                        if (cancel.load(std::memory_order_relaxed)) return false;
+                        if (Clock::now()>=deadline) { timedOut=true; return false; }
+                    }
+                    // No useful feasible alternative: keep using the
+                    // main beam's remaining time for ordinary output.
+                    if (!attackTargets.empty()) { passEnded=true; return false; }
+                }
+                return true;
+            };
             for (unsigned depth = pass.firstDepth; depth < std::min(options.steps,pass.stepLimit) && !passEnded && !timedOut; ++depth) {
                 if (cannotImprove(depth)) break;
                 next.clear(); visited.clear();
-                for (const Node &parent : beam) {
-                    unsigned current = parent.path[parent.length - 1];
-                    const int width = int(board.width);
-                    const int neighbors[] = {int(current) - width, int(current) + width, int(current) - 1, int(current) + 1,
-                        int(current) - width - 1, int(current) - width + 1, int(current) + width - 1, int(current) + width + 1};
-                    for (unsigned direction = 0; direction < (options.diagonal ? 8u : 4u); ++direction) {
-                        const int cell = neighbors[direction];
-                        if (cancel.load(std::memory_order_relaxed)) return;
-                        if ((evaluated & passClockMask) == 0) {
-                            const auto now = Clock::now();
-                            if (now >= deadline) { timedOut = true; break; }
-                            // A successful main search can spend the remaining
-                            // budget improving combos. Otherwise reserve time
-                            // for a different score or a discarded frontier.
-                            // Optional row passes run only after a feasible
-                            // route exists, so they must honor their own share.
-                            if (now >= pass.deadline && (!met() || pass.activityRows || pass.qualityGoal || scoring.cascadeGuidance || scoring.guideHeartMatch)) {
-                                if (!pass.strictDeadline || (found && !met()) || pass.activityRows || pass.qualityGoal ||
-                                    scoring.cascadeGuidance || scoring.guideHeartMatch) { passEnded = true; break; }
+                const size_t beamSize = beam.size();
+                const unsigned workers = (maxWorkers > 1 && beamSize >= 16)
+                    ? std::min<unsigned>(maxWorkers, unsigned(beamSize / 8))
+                    : 1u;
+                if (workers <= 1) {
+                    for (const Node &parent : beam) {
+                        unsigned current = parent.path[parent.length - 1];
+                        const int width = int(board.width);
+                        const int neighbors[] = {int(current) - width, int(current) + width, int(current) - 1, int(current) + 1,
+                            int(current) - width - 1, int(current) - width + 1, int(current) + width - 1, int(current) + width + 1};
+                        for (unsigned direction = 0; direction < (options.diagonal ? 8u : 4u); ++direction) {
+                            const int cell = neighbors[direction];
+                            if (cancel.load(std::memory_order_relaxed)) return;
+                            if ((evaluated & passClockMask) == 0 && !checkMainClock()) {
+                                if (cancel.load(std::memory_order_relaxed)) return;
+                                break;
                             }
-                            // A legal recovery is already retained. Give a missing
-                            // attack four its share even on slower devices.
-                            if (targetColors && !scoring.guideHeartMatch && !pass.qualityGoal && !pass.noContacts && now >= twoThirds && missingRecoveryFour()) { passEnded = true; break; }
-                            if (guideHearts && !scoring.guideHeartMatch && !pass.qualityGoal && !pass.noContacts && now>=heartGuideStart &&
-                                improveHeartRoute()) { passEnded=true; break; }
-                            if (attackAlternatives && !scoring.guideHeartMatch && !pass.qualityGoal && !pass.noContacts && met() &&
-                                now>=attackGuideStart) {
-                                if (!attackTargetsPrepared) {
-                                    attackTargets=AttackAlternatives(board,context,best,cancel,deadline,&evaluationCache.calls);
-                                    attackTargetsPrepared=true;
-                                    if (cancel.load(std::memory_order_relaxed)) return;
-                                    if (Clock::now()>=deadline) { timedOut=true; break; }
+                            if (cell < 0 || !PHOrbMoveAdjacent(current, unsigned(cell), board.width, board.height, options.diagonal) ||
+                                (parent.length > 1 && unsigned(cell) == parent.path[parent.length - 2])) continue;
+                            const bool entersFish = fishBit && (fishBit & (Bits(1) << cell)) && !parent.fished &&
+                                !(parent.locked & (Bits(1) << current)) &&
+                                (board.spinnerColors & (1u << parent.cells[current]));
+                            if ((blocked & (Bits(1) << cell)) && !entersFish) continue;
+                            if (fishBit && (fishBit & (Bits(1) << current)) &&
+                                ((parent.locked & (Bits(1) << cell)) ||
+                                 !(board.spinnerColors & (1u << parent.cells[cell])))) continue;
+                            Node child = parent;
+                            child.fished |= entersFish;
+                            if (child.thorns[cell]) {
+                                const uint32_t damage = damageTable[child.thorns[cell]];
+                                if (pass.noContacts || !budgetKnown || uint64_t(child.thornDamage) + damage > thornBudget) continue;
+                                child.thornDamage += damage; ++child.thornContacts;
+                            }
+                            child.path[child.length++] = uint8_t(cell);
+                            std::swap(child.cells[current], child.cells[cell]);
+                            std::swap(child.thorns[current], child.thorns[cell]);
+                            if (child.locked) {
+                                const Bits aBit = Bits(1) << current, bBit = Bits(1) << cell;
+                                if (bool(child.locked & aBit) != bool(child.locked & bBit)) child.locked ^= aBit | bBit;
+                            }
+                            if (!visited.insert(Hash(child, size))) continue;
+                            if (depth > pass.firstDepth && child.cells[current] == child.cells[cell]) {
+                                // Parents past the first depth were scored by this
+                                // pass with this context. Only hazardsSafe may have
+                                // been relaxed for a pending heart four; restore the
+                                // exact value Evaluate() assigns.
+                                child.score = parent.score;
+                                child.score.result.hazardsSafe =
+                                    ReleaseHazardsSafe(child.score.result, scoring.allowPoisonWithHeartFour);
+                                ++evaluationCache.hits;
+                            } else child.score = evaluationCache.score(child.cells, cachedScoring);
+                            if (scoring.colorGuidance && scoring.thornColorGuidance) {
+                                std::array<Bits,PHOrbTypes> colors{};
+                                for (unsigned i = 0; i < size; ++i) colors[child.cells[i]] |= Bits(1) << i;
+                                // Cache entries remain endpoint/start-independent.
+                                // Reapply only hint fields after every score reuse,
+                                // including same-colour swaps carrying a thorn.
+                                ColorGuidance(child.score,colors,scoring,movementFor(child,scoring));
+                            }
+                            const Score guidedScore = child.score;
+                            // A changed hint scale must never displace the primary
+                            // candidate just because it inflates partial progress.
+                            // Once a safe solution exists, an unmet candidate cannot
+                            // beat it. With all goals met, hole/distance weights are
+                            // unused; only a winning candidate needs normalization.
+                            const bool inferiorRecovery = pass.qualityGoal && found &&
+                                InferiorHeartRecoveryCandidate(child,best,context.activity);
+                            const bool canonicalScore = pass.activityRows || (pass.qualityGoal && !inferiorRecovery) || (alternateShapeHints &&
+                                !child.score.result.goalsMet && !met());
+                            if (canonicalScore) { child.score = Evaluate(child.cells,context); ++evaluationCache.calls; }
+                            hadContactCandidates |= child.thornContacts != 0;
+                            ++evaluated; exploredDepth = std::max(exploredDepth, depth + 1);
+                            // A branch can finish its required heart group later. Keep the
+                            // exact poison/heart and thorn gates on released candidates,
+                            // without using it to discard intermediate repairs.
+                            const bool heartPending = (child.thornContacts && !PHOrbThornRecoverySatisfied(child.score.result,options)) ||
+                                (options.allowPoisonWithHeartFour && child.score.result.poisonErased && !child.score.result.heartFours);
+                            if (heartPending) child.score.result.hazardsSafe = false;
+                            if (firstSolution && child.score.result.goalsMet && child.score.result.hazardsSafe) {
+                                // Exact goals and release hazards are already checked. Do not
+                                // stretch this solved gesture merely to collect extra Combo.
+                                if (alternateShapeHints && !canonicalScore) {
+                                    child.score = Evaluate(child.cells,context); ++evaluationCache.calls;
                                 }
-                                // No useful feasible alternative: keep using the
-                                // main beam's remaining time for ordinary output.
-                                if (!attackTargets.empty()) { passEnded=true; break; }
+                                if (child.score.result.goalsMet && child.score.result.hazardsSafe) {
+                                    best = child; found = true; return;
+                                }
                             }
-                        }
-                        if (cell < 0 || !PHOrbMoveAdjacent(current, unsigned(cell), board.width, board.height, options.diagonal) ||
-                            (parent.length > 1 && unsigned(cell) == parent.path[parent.length - 2])) continue;
-                        const bool entersFish = fishBit && (fishBit & (Bits(1) << cell)) && !parent.fished &&
-                            !(parent.locked & (Bits(1) << current)) &&
-                            (board.spinnerColors & (1u << parent.cells[current]));
-                        if ((blocked & (Bits(1) << cell)) && !entersFish) continue;
-                        if (fishBit && (fishBit & (Bits(1) << current)) &&
-                            ((parent.locked & (Bits(1) << cell)) ||
-                             !(board.spinnerColors & (1u << parent.cells[cell])))) continue;
-                        Node child = parent;
-                        child.fished |= entersFish;
-                        if (child.thorns[cell]) {
-                            const uint32_t damage = damageTable[child.thorns[cell]];
-                            if (pass.noContacts || !budgetKnown || uint64_t(child.thornDamage) + damage > thornBudget) continue;
-                            child.thornDamage += damage; ++child.thornContacts;
-                        }
-                        child.path[child.length++] = uint8_t(cell);
-                        std::swap(child.cells[current], child.cells[cell]);
-                        std::swap(child.thorns[current], child.thorns[cell]);
-                        if (child.locked) {
-                            const Bits aBit = Bits(1) << current, bBit = Bits(1) << cell;
-                            if (bool(child.locked & aBit) != bool(child.locked & bBit)) child.locked ^= aBit | bBit;
-                        }
-                        if (!visited.insert(Hash(child, size))) continue;
-                        if (depth > pass.firstDepth && child.cells[current] == child.cells[cell]) {
-                            // Parents past the first depth were scored by this
-                            // pass with this context. Only hazardsSafe may have
-                            // been relaxed for a pending heart four; restore the
-                            // exact value Evaluate() assigns.
-                            child.score = parent.score;
-                            child.score.result.hazardsSafe =
-                                ReleaseHazardsSafe(child.score.result, scoring.allowPoisonWithHeartFour);
-                            ++evaluationCache.hits;
-                        } else child.score = evaluationCache.score(child.cells, cachedScoring);
-                        if (scoring.colorGuidance && scoring.thornColorGuidance) {
-                            std::array<Bits,PHOrbTypes> colors{};
-                            for (unsigned i = 0; i < size; ++i) colors[child.cells[i]] |= Bits(1) << i;
-                            // Cache entries remain endpoint/start-independent.
-                            // Reapply only hint fields after every score reuse,
-                            // including same-colour swaps carrying a thorn.
-                            ColorGuidance(child.score,colors,scoring,movementFor(child,scoring));
-                        }
-                        const Score guidedScore = child.score;
-                        // A changed hint scale must never displace the primary
-                        // candidate just because it inflates partial progress.
-                        // Once a safe solution exists, an unmet candidate cannot
-                        // beat it. With all goals met, hole/distance weights are
-                        // unused; only a winning candidate needs normalization.
-                        const bool inferiorRecovery = pass.qualityGoal && found &&
-                            InferiorHeartRecoveryCandidate(child,best,context.activity);
-                        const bool canonicalScore = pass.activityRows || (pass.qualityGoal && !inferiorRecovery) || (alternateShapeHints &&
-                            !child.score.result.goalsMet && !met());
-                        if (canonicalScore) { child.score = Evaluate(child.cells,context); ++evaluationCache.calls; }
-                        hadContactCandidates |= child.thornContacts != 0;
-                        ++evaluated; exploredDepth = std::max(exploredDepth, depth + 1);
-                        // A branch can finish its required heart group later. Keep the
-                        // exact poison/heart and thorn gates on released candidates,
-                        // without using it to discard intermediate repairs.
-                        const bool heartPending = (child.thornContacts && !PHOrbThornRecoverySatisfied(child.score.result,options)) ||
-                            (options.allowPoisonWithHeartFour && child.score.result.poisonErased && !child.score.result.heartFours);
-                        if (heartPending) child.score.result.hazardsSafe = false;
-                        if (firstSolution && child.score.result.goalsMet && child.score.result.hazardsSafe) {
-                            // Exact goals and release hazards are already checked. Do not
-                            // stretch this solved gesture merely to collect extra Combo.
-                            if (alternateShapeHints && !canonicalScore) {
-                                child.score = Evaluate(child.cells,context); ++evaluationCache.calls;
+                            if (!inferiorRecovery && (!found || Better(child, best, options.thornComboPriority, options.allowPoisonWithHeartFour, options.activity, true, options.fixedBoard,options.attack.masterTiming))) {
+                                if (alternateShapeHints && !canonicalScore) {
+                                    child.score = Evaluate(child.cells,context); ++evaluationCache.calls;
+                                    if (heartPending) child.score.result.hazardsSafe = false;
+                                }
+                                best = child; found = true;
+                                if (guideHearts && !scoring.guideHeartMatch &&
+                                    best.length-1u<=options.steps*3/4 && met()) heartSeed=best;
                             }
-                            if (child.score.result.goalsMet && child.score.result.hazardsSafe) {
-                                best = child; found = true; return;
-                            }
+                            if (collectRepairSeeds) repairSeeds.offer(child,context);
+                            if (pass.activityRows || pass.qualityGoal || alternateShapeHints) child.score = guidedScore;
+                            if (heartPending) child.score.result.hazardsSafe =
+                                ReleaseHazardsSafe(child.score.result, options.allowPoisonWithHeartFour, false);
+                            next.push_back(child);
                         }
-                        if (!inferiorRecovery && (!found || Better(child, best, options.thornComboPriority, options.allowPoisonWithHeartFour, options.activity, true, options.fixedBoard,options.attack.masterTiming))) {
-                            if (alternateShapeHints && !canonicalScore) {
-                                child.score = Evaluate(child.cells,context); ++evaluationCache.calls;
-                                if (heartPending) child.score.result.hazardsSafe = false;
-                            }
-                            best = child; found = true;
-                            if (guideHearts && !scoring.guideHeartMatch &&
-                                best.length-1u<=options.steps*3/4 && met()) heartSeed=best;
-                        }
-                        if (collectRepairSeeds) repairSeeds.offer(child,context);
-                        if (pass.activityRows || pass.qualityGoal || alternateShapeHints) child.score = guidedScore;
-                        if (heartPending) child.score.result.hazardsSafe =
-                            ReleaseHazardsSafe(child.score.result, options.allowPoisonWithHeartFour, false);
-                        next.push_back(child);
+                        if (passEnded || timedOut) break;
                     }
-                    if (passEnded || timedOut) break;
+                } else {
+                    if (!checkMainClock()) {
+                        if (cancel.load(std::memory_order_relaxed)) return;
+                        break;
+                    }
+                    std::atomic_bool layerStop{false}, layerTimedOut{false}, layerPassEnded{false}, layerCheckTrigger{false};
+                    const bool metBeforeLayer = met(), foundBeforeLayer = found;
+                    const Node bestSnap = best;
+                    const bool watchRecoveryFour = targetColors && !scoring.guideHeartMatch && !pass.qualityGoal && !pass.noContacts && missingRecoveryFour();
+                    const bool watchHeartGuide = guideHearts && !scoring.guideHeartMatch && !pass.qualityGoal && !pass.noContacts && improveHeartRoute();
+                    const bool watchAttackGuide = attackAlternatives && !scoring.guideHeartMatch && !pass.qualityGoal && !pass.noContacts && metBeforeLayer && !attackTargetsPrepared;
+                    const int width = int(board.width);
+                    const unsigned dirCount = options.diagonal ? 8u : 4u;
+                    auto workerFn = [&](unsigned tid) {
+                        const size_t b0 = (beamSize * tid) / workers;
+                        const size_t b1 = (beamSize * (tid + 1)) / workers;
+                        auto &localOut = workerCands[tid];
+                        auto &localVis = workerVisited[tid];
+                        auto &localCache = workerCaches[tid];
+                        localOut.clear();
+                        localVis.clear();
+                        unsigned localEvaluated = 0;
+                        for (size_t pi = b0; pi < b1; ++pi) {
+                            if (cancel.load(std::memory_order_relaxed) || layerStop.load(std::memory_order_relaxed)) break;
+                            const Node &parent = beam[pi];
+                            const unsigned current = parent.path[parent.length - 1];
+                            const int neighbors[] = {int(current) - width, int(current) + width, int(current) - 1, int(current) + 1,
+                                int(current) - width - 1, int(current) - width + 1, int(current) + width - 1, int(current) + width + 1};
+                            for (unsigned direction = 0; direction < dirCount; ++direction) {
+                                const int cell = neighbors[direction];
+                                if (cancel.load(std::memory_order_relaxed) || layerStop.load(std::memory_order_relaxed)) break;
+                                if ((localEvaluated & passClockMask) == 0) {
+                                    const auto now = Clock::now();
+                                    if (now >= deadline) {
+                                        layerTimedOut.store(true, std::memory_order_relaxed);
+                                        layerStop.store(true, std::memory_order_relaxed);
+                                        break;
+                                    }
+                                    if (now >= pass.deadline && (!metBeforeLayer || pass.activityRows || pass.qualityGoal || scoring.cascadeGuidance || scoring.guideHeartMatch)) {
+                                        if (!pass.strictDeadline || (foundBeforeLayer && !metBeforeLayer) || pass.activityRows || pass.qualityGoal ||
+                                            scoring.cascadeGuidance || scoring.guideHeartMatch) {
+                                            layerPassEnded.store(true, std::memory_order_relaxed);
+                                            layerStop.store(true, std::memory_order_relaxed);
+                                            break;
+                                        }
+                                    }
+                                    if ((watchRecoveryFour && now >= twoThirds) ||
+                                        (watchHeartGuide && now >= heartGuideStart) ||
+                                        (watchAttackGuide && now >= attackGuideStart)) {
+                                        layerCheckTrigger.store(true, std::memory_order_relaxed);
+                                        layerStop.store(true, std::memory_order_relaxed);
+                                        break;
+                                    }
+                                }
+                                if (cell < 0 || !PHOrbMoveAdjacent(current, unsigned(cell), board.width, board.height, options.diagonal) ||
+                                    (parent.length > 1 && unsigned(cell) == parent.path[parent.length - 2])) continue;
+                                const bool entersFish = fishBit && (fishBit & (Bits(1) << cell)) && !parent.fished &&
+                                    !(parent.locked & (Bits(1) << current)) &&
+                                    (board.spinnerColors & (1u << parent.cells[current]));
+                                if ((blocked & (Bits(1) << cell)) && !entersFish) continue;
+                                if (fishBit && (fishBit & (Bits(1) << current)) &&
+                                    ((parent.locked & (Bits(1) << cell)) ||
+                                     !(board.spinnerColors & (1u << parent.cells[cell])))) continue;
+                                Node child = parent;
+                                child.fished |= entersFish;
+                                if (child.thorns[cell]) {
+                                    const uint32_t damage = damageTable[child.thorns[cell]];
+                                    if (pass.noContacts || !budgetKnown || uint64_t(child.thornDamage) + damage > thornBudget) continue;
+                                    child.thornDamage += damage; ++child.thornContacts;
+                                }
+                                child.path[child.length++] = uint8_t(cell);
+                                std::swap(child.cells[current], child.cells[cell]);
+                                std::swap(child.thorns[current], child.thorns[cell]);
+                                if (child.locked) {
+                                    const Bits aBit = Bits(1) << current, bBit = Bits(1) << cell;
+                                    if (bool(child.locked & aBit) != bool(child.locked & bBit)) child.locked ^= aBit | bBit;
+                                }
+                                const uint64_t key = Hash(child, size);
+                                if (!localVis.insert(key)) continue;
+                                bool primaryHit = false;
+                                if (depth > pass.firstDepth && child.cells[current] == child.cells[cell]) {
+                                    child.score = parent.score;
+                                    child.score.result.hazardsSafe =
+                                        ReleaseHazardsSafe(child.score.result, scoring.allowPoisonWithHeartFour);
+                                    primaryHit = true;
+                                } else child.score = localCache.score(child.cells, cachedScoring, &primaryHit);
+                                if (scoring.colorGuidance && scoring.thornColorGuidance) {
+                                    std::array<Bits,PHOrbTypes> colors{};
+                                    for (unsigned i = 0; i < size; ++i) colors[child.cells[i]] |= Bits(1) << i;
+                                    ColorGuidance(child.score,colors,scoring,movementFor(child,scoring));
+                                }
+                                Score canon{};
+                                bool hasCanon = false;
+                                const bool infRec = pass.qualityGoal && foundBeforeLayer &&
+                                    InferiorHeartRecoveryCandidate(child, bestSnap, context.activity);
+                                const bool needCanon = pass.activityRows || (pass.qualityGoal && !infRec) ||
+                                    (alternateShapeHints && !child.score.result.goalsMet && !metBeforeLayer);
+                                if (needCanon) { canon = Evaluate(child.cells, context); hasCanon = true; }
+                                ++localEvaluated;
+                                localOut.push_back({child, canon, key, primaryHit, hasCanon});
+                                if (firstSolution) {
+                                    const auto &r = (hasCanon ? canon : child.score).result;
+                                    const bool pending = (child.thornContacts && !PHOrbThornRecoverySatisfied(r, options)) ||
+                                        (options.allowPoisonWithHeartFour && r.poisonErased && !r.heartFours);
+                                    if (r.goalsMet && r.hazardsSafe && !pending) {
+                                        layerStop.store(true, std::memory_order_relaxed);
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    };
+                    poolLease->run(workers, workerFn);
+                    if (cancel.load(std::memory_order_relaxed)) return;
+                    if (layerTimedOut.load(std::memory_order_relaxed)) timedOut = true;
+                    if (layerPassEnded.load(std::memory_order_relaxed)) passEnded = true;
+                    // Deterministic merge in worker order (0..workers-1) preserves
+                    // single-threaded parent order, dedup semantics and accounting.
+                    for (unsigned tid = 0; tid < workers; ++tid) {
+                        for (auto &wc : workerCands[tid]) {
+                            if (!visited.insert(wc.key)) continue;
+                            Node &child = wc.node;
+                            if (wc.primaryHit) ++evaluationCache.hits; else ++evaluationCache.calls;
+                            const Score guidedScore = child.score;
+                            const bool inferiorRecovery = pass.qualityGoal && found &&
+                                InferiorHeartRecoveryCandidate(child,best,context.activity);
+                            const bool canonicalScore = pass.activityRows || (pass.qualityGoal && !inferiorRecovery) || (alternateShapeHints &&
+                                !child.score.result.goalsMet && !met());
+                            if (canonicalScore) {
+                                child.score = wc.hasCanonical ? wc.canonical : Evaluate(child.cells,context);
+                                ++evaluationCache.calls;
+                            }
+                            hadContactCandidates |= child.thornContacts != 0;
+                            ++evaluated; exploredDepth = std::max(exploredDepth, depth + 1);
+                            const bool heartPending = (child.thornContacts && !PHOrbThornRecoverySatisfied(child.score.result,options)) ||
+                                (options.allowPoisonWithHeartFour && child.score.result.poisonErased && !child.score.result.heartFours);
+                            if (heartPending) child.score.result.hazardsSafe = false;
+                            if (firstSolution && child.score.result.goalsMet && child.score.result.hazardsSafe) {
+                                if (alternateShapeHints && !canonicalScore) {
+                                    child.score = Evaluate(child.cells,context); ++evaluationCache.calls;
+                                }
+                                if (child.score.result.goalsMet && child.score.result.hazardsSafe) {
+                                    best = child; found = true; return;
+                                }
+                            }
+                            if (!inferiorRecovery && (!found || Better(child, best, options.thornComboPriority, options.allowPoisonWithHeartFour, options.activity, true, options.fixedBoard,options.attack.masterTiming))) {
+                                if (alternateShapeHints && !canonicalScore) {
+                                    child.score = Evaluate(child.cells,context); ++evaluationCache.calls;
+                                    if (heartPending) child.score.result.hazardsSafe = false;
+                                }
+                                best = child; found = true;
+                                if (guideHearts && !scoring.guideHeartMatch &&
+                                    best.length-1u<=options.steps*3/4 && met()) heartSeed=best;
+                            }
+                            if (collectRepairSeeds) repairSeeds.offer(child,context);
+                            if (pass.activityRows || pass.qualityGoal || alternateShapeHints) child.score = guidedScore;
+                            if (heartPending) child.score.result.hazardsSafe =
+                                ReleaseHazardsSafe(child.score.result, options.allowPoisonWithHeartFour, false);
+                            next.push_back(child);
+                        }
+                    }
+                    if (!timedOut && !passEnded && layerCheckTrigger.load(std::memory_order_relaxed)) {
+                        if (!checkMainClock() && cancel.load(std::memory_order_relaxed)) return;
+                    }
                 }
                 if (next.empty() || passEnded || timedOut || depth + 1 == std::min(options.steps,pass.stepLimit)) break;
                 // Keep at most two small frontiers from early and middle

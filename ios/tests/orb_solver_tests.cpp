@@ -17,6 +17,7 @@
 #include <numeric>
 #include <random>
 #include <set>
+#include <thread>
 #include <vector>
 
 static unsigned failures;
@@ -454,6 +455,87 @@ int main() {
     PHOrbSolve(board, {4,32,1000}, cancel, first); PHOrbSolve(board, {4,32,1000}, cancel, second);
     Check(first.count == second.count && !std::memcmp(first.cells, second.cells, first.count) && first.combos == second.combos,
           "sequential solves have no retained board/counter state");
+    {
+        // Multi-threaded beam expansion: bounds, determinism, accounting, and concurrent lease fallback.
+        PHOrbSolveOptions badThreads{}; badThreads.threads = 9;
+        Check(PHOrbSolve(board, badThreads, cancel, route) == PHOrbSolveStatus::Invalid,
+              "thread limit above cap rejected");
+
+        auto detBoard = Board(6, 5, 77);
+        PHOrbSolveOptions opt1{};
+        opt1.steps = 16; opt1.beam = 64; opt1.milliseconds = 2500;
+        opt1.goals.count = 2;
+        opt1.goals.items[0] = {PHOrbGoalL, 63, 1, 0};
+        opt1.goals.items[1] = {PHOrbGoalColors, 31, 4, 0};
+        opt1.threads = 1;
+        PHOrbSolveOptions opt4 = opt1; opt4.threads = 4;
+        PHOrbRoute r1{}, r4{};
+        const auto s1 = PHOrbSolve(detBoard, opt1, cancel, r1);
+        const auto s4 = PHOrbSolve(detBoard, opt4, cancel, r4);
+        Check(s1 == s4 && r1.count == r4.count && !std::memcmp(r1.cells, r4.cells, r1.count) &&
+              r1.combos == r4.combos && r1.firstWaveCombos == r4.firstWaveCombos &&
+              r1.evaluated == r4.evaluated && !r1.deadlineReached && !r4.deadlineReached &&
+              r4.evaluationCalls + r4.evaluationCacheHits >= r4.evaluated,
+              "parallel beam expansion is deterministic with respect to single-threaded search");
+
+        auto spinBoard = Board(6, 5, 88);
+        spinBoard.spinnerMask = UINT64_C(1) << 14; spinBoard.spinnerColors = 63;
+        PHOrbSolveOptions sp1{};
+        sp1.steps = 12; sp1.beam = 64; sp1.milliseconds = 2500; sp1.recoveryPasses = 0;
+        sp1.goals.count = 2;
+        sp1.goals.items[0] = {PHOrbGoalL, 63, 1, 0};
+        sp1.goals.items[1] = {PHOrbGoalColors, 31, 4, 0};
+        sp1.threads = 1;
+        PHOrbSolveOptions sp4 = sp1; sp4.threads = 4;
+        PHOrbRoute sr1{}, sr4{};
+        const auto ss1 = PHOrbSolve(spinBoard, sp1, cancel, sr1);
+        const auto ss4 = PHOrbSolve(spinBoard, sp4, cancel, sr4);
+        Check(ss1 == ss4 && sr1.count == sr4.count && !std::memcmp(sr1.cells, sr4.cells, sr1.count) &&
+              sr1.combos == sr4.combos && sr1.evaluated == sr4.evaluated && !sr1.deadlineReached && !sr4.deadlineReached &&
+              sr4.evaluationCalls + sr4.evaluationCacheHits == sr4.evaluated,
+              "parallel spinner expansion preserves deterministic path and exact cache accounting");
+
+        // Concurrent PHOrbSolve calls must safely lease or fall back without races.
+        std::array<PHOrbSolveStatus, 3> cStatus{};
+        std::array<PHOrbRoute, 3> cRoute{};
+        std::array<PHOrbBoard, 3> cBoard{Board(6, 5, 11), Board(6, 5, 22), Board(6, 5, 33)};
+        std::array<std::thread, 3> callers;
+        for (unsigned k = 0; k < 3; ++k) {
+            callers[k] = std::thread([&, k]() {
+                PHOrbSolveOptions co{};
+                co.steps = 14; co.beam = 64; co.milliseconds = 1500; co.threads = 4;
+                std::atomic_bool localCancel{false};
+                cStatus[k] = PHOrbSolve(cBoard[k], co, localCancel, cRoute[k]);
+            });
+        }
+        for (auto &th : callers) th.join();
+        for (unsigned k = 0; k < 3; ++k) {
+            PHOrbBoard cReplay{};
+            const bool ok = cStatus[k] == PHOrbSolveStatus::Solved &&
+                PHOrbReplay(&cBoard[k], &cRoute[k], cRoute[k].count - 1, &cReplay);
+            Check(ok && Oracle(cReplay).first == cRoute[k].combos,
+                  "concurrent multi-threaded solves complete with valid replayed routes");
+        }
+
+        // Mid-flight cancellation under multi-threaded solve stops promptly.
+        std::atomic_bool midCancel{false};
+        PHOrbSolveOptions cancelOpt{};
+        cancelOpt.steps = 48; cancelOpt.beam = 512; cancelOpt.diagonal = true;
+        cancelOpt.milliseconds = 2500; cancelOpt.threads = 4;
+        PHOrbRoute cancelRoute{};
+        PHOrbSolveStatus cancelStatus = PHOrbSolveStatus::Failed;
+        const auto cStart = std::chrono::steady_clock::now();
+        std::thread canceller([&]() {
+            std::this_thread::sleep_for(std::chrono::milliseconds(15));
+            midCancel.store(true, std::memory_order_relaxed);
+        });
+        cancelStatus = PHOrbSolve(Board(7, 6, 99), cancelOpt, midCancel, cancelRoute);
+        canceller.join();
+        const auto cElapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - cStart).count();
+        Check(cancelStatus == PHOrbSolveStatus::Cancelled && cancelRoute.count == 0 && cElapsed < 500,
+              "mid-flight cancellation stops parallel search promptly without publishing a route");
+    }
     std::printf("Orb solver/model tests: %s (24 seeded boards; independent oracle; bounds, stale tokens, cancellation, deadline)\n", failures ? "FAILED" : "passed");
     return failures ? 1 : 0;
 }
