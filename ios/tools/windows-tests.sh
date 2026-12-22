@@ -26,6 +26,8 @@ for model in PHOrbModel PHBattleModel PHInputModel; do
 done
 gcc -std=gnu11 -Wall -Wextra -Werror -Iios/src ios/tests/orb_eight_model_tests.c -o "$build_dir/orb-eight-model-tests.exe"
 "$build_dir/orb-eight-model-tests.exe"
+g++ -std=c++17 -O2 -Wall -Wextra -Werror -Iios/src ios/tests/native_catalog_decoder_tests.cpp "$build_dir/PHBattleModel.o" "$build_dir/PHInputModel.o" -o "$build_dir/native-catalog-decoder-tests.exe"
+"$build_dir/native-catalog-decoder-tests.exe"
 
 solver_tests() {
     local root="$1" out="$2"

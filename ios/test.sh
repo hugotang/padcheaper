@@ -48,6 +48,9 @@ for model in PHInputModel PHBattleModel PHBattlePreset PHOrbModel; do
     "$clang_path" -isysroot "$sdk_path" -std=gnu11 -Wall -Wextra -Werror -Iios/src \
         -c "ios/src/$model.c" -o "$build_dir/$model.o"
 done
+"$clang_path" -isysroot "$sdk_path" -std=c++17 -O2 -Wall -Wextra -Werror -Iios/src \
+    ios/tests/native_catalog_decoder_tests.cpp "$build_dir/PHBattleModel.o" "$build_dir/PHInputModel.o" -lc++ -o "$build_dir/native-catalog-decoder-tests"
+"$build_dir/native-catalog-decoder-tests"
 "$clang_path" -isysroot "$sdk_path" -std=gnu11 -fobjc-arc -fblocks -Wall -Wextra -Werror -Iios/src -Iios/generated \
     -c ios/src/PHOrbPlanning.m -o "$build_dir/PHOrbPlanning.o"
 "$clang_path" -isysroot "$sdk_path" -std=gnu11 -fobjc-arc -fblocks -Wall -Wextra -Werror -Iios/src \

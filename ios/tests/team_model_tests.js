@@ -232,6 +232,46 @@ check('dungeon awakening contexts and active super selection',()=>{
  assert.equal(m.evaluate(team,{benefit:'sun',floor:10,parts:1}).totals.hp,4800);
  team.slots[0].body.superAwakening=138;team.slots[0].assist=body(3);assert.equal(m.evaluate(team).totals.hp,3300);
 });
+check('native catalog delta merges new transform cards, clears stale publicFacts, and stays atomic on invalid input',()=>{
+ const edCopy=JSON.parse(JSON.stringify(catalog)), factsCopy=JSON.parse(JSON.stringify(facts));
+ factsCopy.publicFacts={'14999':{stats:{level:99},cooldown:null,active:[],leader:[]}};
+ const formCopy=require('../editor/formation.js').createModel(edCopy);
+ const summary=moduleModel.mergeCatalog(edCopy, factsCopy, formCopy, {
+  schema:1, region:'ja', numbering:'encyclopedia', catalogVersion:2370, skillVersion:4201,
+  cards:[
+   [14999, '原生變身前', [0, 3], 99, 1, [21, 21], [], 0, false, 8, ''],
+   [15000, '原生變身後', [0, 3, 0], 99, 1, [46, 46], [], 0, false, 8, '']
+  ],
+  teamCards:[
+   [14999, [4], 99, 0, [1000, 4000, 1], [500, 2000, 1], [100, 400, 1], 0, [15000], 9, 0, 90001],
+   [15000, [4], 99, 0, [1500, 8000, 1], [800, 4000, 1], [150, 600, 1], 0, [], 9, 0, 90002]
+  ],
+  skills:[],
+  activeSkills:[
+   [90001, 202, [15000], 1, 20, '變身', '變身成 #15000'],
+   [90002, 3, [3, 35], 1, 5, '原生盾', '3回合減傷35%']
+  ]
+ });
+ assert.equal(summary.added, 2);
+ assert.equal(factsCopy.publicFacts['14999'], undefined, 'stale supplement publicFacts cleared');
+ const mergedCalc=moduleModel.createModel(edCopy, factsCopy, formCopy);
+ let t=formCopy.empty();
+ t=formCopy.selectCard(t, 0, 'body', 14999);
+ t.slots[0].body.plus=[0,0,0];
+ const current=mergedCalc.evaluate(t, {phase:'current'});
+ const finalState=mergedCalc.evaluate(t, {phase:'final', activeSkills:[{key:'0:body:0', elapsed:0}]});
+ assert.equal(current.totals.hp, 4000);
+ assert.equal(finalState.members[0].id, 15000);
+ assert.equal(finalState.totals.hp, 8800, 'transformed HP includes two Team HP awakenings (+10%)');
+ assert.equal(finalState.shield.active, 0.35);
+ assert.throws(()=>moduleModel.mergeCatalog(edCopy, factsCopy, formCopy, {
+  schema:1, region:'ja', numbering:'encyclopedia',
+  cards:[[15001, '壞資料', [0], 99, 1, [], [], 0, false, 6, '']],
+  teamCards:[[15001, [4], 99, 0, [1, 2, NaN], [1, 2, 1], [1, 2, 1], 0, [], 7, 0, 0]],
+  skills:[], activeSkills:[]
+ }), /卡片資料/);
+ assert.equal(formCopy.cards.has(15001), false, 'failed team catalog merge must not mutate formation cards');
+});
 const report={checks,revision:facts.revision,recordedCurrentHP:397834,finalHP:409219,deviceVerified:false,survivalAuthorized:false};
 fs.mkdirSync('build/team-model',{recursive:true});fs.writeFileSync('build/team-model/test-result.json',JSON.stringify(report,null,2)+'\n');
 console.log('Solo team model: '+checks+' checks passed.');

@@ -1,8 +1,39 @@
 #import "PHFormationController.h"
 #import "PHFormationModel.h"
+#import "PHBattleSession.h"
 #import "PHOrbEditorUI.h"
 #import <WebKit/WebKit.h>
 #include "PHFormationGenerated.h"
+
+static NSArray<NSNumber *> *PHFormationCollectCardNumbers(NSDictionary *library, NSDictionary *team, NSArray *recent) {
+    NSMutableOrderedSet<NSNumber *> *ids = [NSMutableOrderedSet orderedSet];
+    void (^addTeam)(NSDictionary *) = ^(NSDictionary *t) {
+        NSArray *slots = [t isKindOfClass:NSDictionary.class] ? t[@"slots"] : nil;
+        if (![slots isKindOfClass:NSArray.class]) return;
+        for (id slot in slots) {
+            if (![slot isKindOfClass:NSDictionary.class]) continue;
+            for (NSString *kind in @[@"body", @"assist"]) {
+                NSDictionary *member = [slot[kind] isKindOfClass:NSDictionary.class] ? slot[kind] : nil;
+                NSNumber *num = [member[@"id"] isKindOfClass:NSNumber.class] ? member[@"id"] : nil;
+                if (num.integerValue > 0 && num.integerValue <= 65435 && ids.count < 256) [ids addObject:num];
+            }
+        }
+    };
+    addTeam(team);
+    NSArray *teams = [library isKindOfClass:NSDictionary.class] ? library[@"teams"] : nil;
+    if ([teams isKindOfClass:NSArray.class]) {
+        for (id entry in teams) {
+            if ([entry isKindOfClass:NSDictionary.class]) addTeam(entry[@"team"]);
+        }
+    }
+    if ([recent isKindOfClass:NSArray.class]) {
+        for (id num in recent) {
+            if ([num isKindOfClass:NSNumber.class] && [num integerValue] > 0 && [num integerValue] <= 65435 && ids.count < 256)
+                [ids addObject:num];
+        }
+    }
+    return ids.array;
+}
 
 static NSURL *PHFormationGuidesURL(void) {
     return [NSURL fileURLWithPath:[NSHomeDirectory() stringByAppendingPathComponent:@"Library/Application Support/PADHelper/dungeon-guides.json"]];
@@ -209,6 +240,10 @@ static BOOL PHFormationGuidesValid(id value) {
         NSDictionary *current = self.snapshot ? self.snapshot() : nil;
         initial[@"stored"] = current[@"formationLibraryStored"] ?: @NO;
         initial[@"recent"] = [NSUserDefaults.standardUserDefaults arrayForKey:@"PADCheaper.formationRecent"] ?: @[];
+        id nativeCatalog = [current[@"nativeCatalog"] isKindOfClass:NSDictionary.class] ? current[@"nativeCatalog"] :
+            PHReadNativeCatalogDelta(PHFormationBundledCardMask, sizeof(PHFormationBundledCardMask),
+                PHFormationCollectCardNumbers(self.library, self.team, initial[@"recent"]));
+        if ([nativeCatalog isKindOfClass:NSDictionary.class]) initial[@"nativeCatalog"] = nativeCatalog;
         NSFileHandle *guideFile = [NSFileHandle fileHandleForReadingFromURL:PHFormationGuidesURL() error:NULL];
         NSData *guideData = [guideFile readDataUpToLength:1000001 error:NULL]; [guideFile closeAndReturnError:NULL];
         id guides = guideData.length && guideData.length <= 1000000 ? [NSJSONSerialization JSONObjectWithData:guideData options:0 error:NULL] : nil;

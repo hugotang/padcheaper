@@ -339,6 +339,65 @@
     }
     return Object.freeze({evaluate,forms,cards,effectiveCount});
   }
-  const api=Object.freeze({createModel,context,round,effectiveCount,attrNames});
+  function mergeCatalog(editorCatalog, teamCatalog, formation, delta) {
+    if (!delta || typeof delta !== 'object' || delta.schema !== 1 ||
+        delta.region !== 'ja' || delta.numbering !== 'encyclopedia' ||
+        !Array.isArray(delta.cards) || !Array.isArray(delta.teamCards) ||
+        !Array.isArray(delta.skills) || !Array.isArray(delta.activeSkills)) {
+      throw new Error('原生隊伍圖鑑增量格式不正確');
+    }
+    const validCurves = c => Array.isArray(c) && c.length === 3 && c.every(n => typeof n === 'number' && Number.isFinite(n));
+    for (const r of delta.teamCards) {
+      if (!Array.isArray(r) || r.length < 12 || !Number.isInteger(r[0]) || r[0] < 1 || r[0] > 65435 ||
+          !Array.isArray(r[1]) || r[1].length > 3 || !r[1].every(t => Number.isInteger(t) && t >= 0 && t <= 15) ||
+          !Number.isInteger(r[2]) || r[2] < 1 || r[2] > 120 || !Number.isInteger(r[3]) || r[3] < 0 ||
+          !validCurves(r[4]) || !validCurves(r[5]) || !validCurves(r[6]) ||
+          !Number.isInteger(r[7]) || r[7] < 0 || !Array.isArray(r[8]) || !r[8].every(t => Number.isInteger(t) && t >= 1 && t <= 65435) ||
+          !Number.isInteger(r[9]) || r[9] < 0 || !Number.isInteger(r[10]) || r[10] < 0 ||
+          !Number.isInteger(r[11]) || r[11] < 0) {
+        throw new Error('原生隊伍卡片資料格式不正確');
+      }
+    }
+    for (const s of delta.skills) {
+      if (!Array.isArray(s) || s.length < 3 || !Number.isInteger(s[0]) || s[0] < 1 ||
+          !Number.isInteger(s[1]) || !Array.isArray(s[2]) || !s[2].every(Number.isInteger)) {
+        throw new Error('原生隊長技資料格式不正確');
+      }
+    }
+    for (const s of delta.activeSkills) {
+      if (!Array.isArray(s) || s.length < 7 || !Number.isInteger(s[0]) || s[0] < 1 ||
+          !Number.isInteger(s[1]) || !Array.isArray(s[2]) || !s[2].every(Number.isInteger) ||
+          !Number.isInteger(s[3]) || s[3] < 1 || !Number.isInteger(s[4]) || s[4] < 0 ||
+          typeof s[5] !== 'string' || typeof s[6] !== 'string') {
+        throw new Error('原生主動技資料格式不正確');
+      }
+    }
+    const summary = formation.mergeCatalog(delta);
+    const upsertRows = (list, incoming) => {
+      const indexById = new Map(list.map((row, idx) => [row[0], idx]));
+      for (const row of incoming) {
+        const copy = JSON.parse(JSON.stringify(row));
+        const existing = indexById.get(copy[0]);
+        if (existing !== undefined) list[existing] = copy;
+        else { indexById.set(copy[0], list.length); list.push(copy); }
+      }
+    };
+    if (editorCatalog && Array.isArray(editorCatalog.cards)) {
+      const mergedEditorRows = delta.cards.map(r => {
+        const c = formation.cards.get(r[0]);
+        return [c.id, c.name, c.attrs.slice(), c.maxLevel, c.maxSkill, c.awakenings.slice(),
+          c.supers.slice(), c.sync, c.canAssist, c.latentSlots, c.aliases];
+      });
+      upsertRows(editorCatalog.cards, mergedEditorRows);
+    }
+    upsertRows(teamCatalog.cards, delta.teamCards);
+    if (teamCatalog.publicFacts && typeof teamCatalog.publicFacts === 'object') {
+      for (const r of delta.teamCards) delete teamCatalog.publicFacts[String(r[0])];
+    }
+    upsertRows(teamCatalog.skills, delta.skills);
+    upsertRows(teamCatalog.activeSkills, delta.activeSkills);
+    return {...summary, catalogVersion: delta.catalogVersion ?? null, skillVersion: delta.skillVersion ?? null};
+  }
+  const api=Object.freeze({createModel,mergeCatalog,context,round,effectiveCount,attrNames});
   if(typeof module==='object'&&module.exports)module.exports=api;else root.PHTeamModel=api;
 })(typeof globalThis==='object'?globalThis:this);

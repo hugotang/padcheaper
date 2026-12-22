@@ -117,6 +117,28 @@ for(const field of ['level','skill','awakenings','superAwakening']) {
 }
 const changedLatent=structuredClone(team.slots[0]);changedLatent.body.latents=[11];
 assert.equal(model.matchesRecipe(changedLatent,team.slots[0]),false,'latents are included in applied identity');
+
+const mergeModel=require('../editor/formation.js').createModel(JSON.parse(JSON.stringify(catalog)));
+const beforeCount=mergeModel.cards.size;
+const existingAliases=mergeModel.cards.get(14238).aliases;
+const merged=mergeModel.mergeCatalog({
+  schema:1, region:'ja', numbering:'encyclopedia',
+  cards:[
+    [14999, '原生新角色', [0, 3, 0], 120, 6, [52, 116, 144], [142, 153], 0, true, 8, 'げんせい しんきゃら'],
+    [14238, '猫猫', [2, 4, 2], 120, 6, [52, 145, 148, 104, 104, 151, 144, 130, 63], [111, 153, 70, 142], 0, false, 8, 'まおまお 新別名']
+  ]
+});
+assert.equal(merged.added, 1);
+assert.equal(merged.updated, 1);
+assert.equal(mergeModel.cards.size, beforeCount + 1);
+assert.equal(mergeModel.cards.get(14999).name, '原生新角色');
+assert.equal(mergeModel.search('原生新角色', true)[0].id, 14999);
+assert.equal(mergeModel.cards.get(14238).maxSkill, 6);
+assert.equal(mergeModel.cards.get(14238).aliases.includes(existingAliases.split(' ')[0]), true, 'existing community aliases retained');
+assert.equal(mergeModel.cards.get(14238).aliases.includes('新別名'), true, 'new native alias appended');
+assert.throws(()=>mergeModel.mergeCatalog({schema:1, region:'en', numbering:'encyclopedia', cards:[]}), /原生圖鑑/);
+assert.throws(()=>mergeModel.mergeCatalog({schema:1, region:'ja', numbering:'encyclopedia', cards:[[15001, '', [0], 99, 1, [], [], 0, false, 6, '']]}), /名稱/);
+assert.equal(mergeModel.cards.has(15001), false, 'failed merge is atomic');
 const changedAssist=structuredClone(team.slots[0]);changedAssist.assist.level=98;
 assert.equal(model.matchesRecipe(changedAssist,team.slots[0]),false,'assist training is included in applied identity');
 assert.equal(model.matchesRecipe(team.slots[0],{}),false,'a bare native lease is insufficient to claim this recipe applied');

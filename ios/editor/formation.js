@@ -304,9 +304,53 @@
         (!query || String(c.id) === query || (c.name+' '+c.aliases).toLowerCase().includes(query)));
       return matches.sort((a,b)=>Number(String(b.id)===query)-Number(String(a.id)===query) || b.id-a.id).slice(0,60);
     }
+    function mergeAliases(existing, incoming) {
+      const tokens = [];
+      const seen = new Set();
+      for (const source of [existing, incoming]) {
+        for (const token of String(source || '').split(/\s+/).filter(Boolean)) {
+          if (!seen.has(token)) { seen.add(token); tokens.push(token); }
+        }
+      }
+      return tokens.join(' ').slice(0, 400);
+    }
+    function mergeCatalog(delta) {
+      if (!delta || typeof delta !== 'object' || delta.schema !== 1 ||
+          delta.region !== 'ja' || delta.numbering !== 'encyclopedia' || !Array.isArray(delta.cards)) {
+        throw new Error('原生圖鑑增量格式不正確');
+      }
+      const parsed = [];
+      for (const r of delta.cards) {
+        if (!Array.isArray(r) || r.length < 11) throw new Error('原生圖鑑角色列格式不正確');
+        const id = integer(r[0], 1, 65435, '圖鑑編號');
+        if (typeof r[1] !== 'string' || !r[1].length) throw new Error('角色名稱格式不正確');
+        if (!Array.isArray(r[2]) || r[2].length > 3 || !r[2].every(a => Number.isInteger(a) && a >= -1 && a <= 6))
+          throw new Error('角色屬性格式不正確');
+        const maxLevel = integer(r[3], 1, 120, '最大等級');
+        const maxSkill = integer(r[4], 1, 999, '最大技能等級');
+        if (!Array.isArray(r[5]) || r[5].length > 10 || !r[5].every(a => Number.isInteger(a) && a >= 1 && a <= 255))
+          throw new Error('覺醒格式不正確');
+        if (!Array.isArray(r[6]) || r[6].length > 16 || !r[6].every(a => Number.isInteger(a) && a >= 1 && a <= 255))
+          throw new Error('超覺醒格式不正確');
+        const sync = integer(r[7] || 0, 0, 255, '同步覺醒');
+        const canAssist = Boolean(r[8]);
+        const latentSlots = r[9] === 8 ? 8 : 6;
+        const aliases = typeof r[10] === 'string' ? r[10] : '';
+        parsed.push({id,name:r[1],attrs:r[2].slice(),maxLevel,maxSkill,awakenings:r[5].slice(),
+          supers:r[6].slice(),sync,canAssist,latentSlots,aliases});
+      }
+      let added = 0, updated = 0;
+      for (const next of parsed) {
+        const prev = cards.get(next.id);
+        if (prev) { next.aliases = mergeAliases(prev.aliases, next.aliases); ++updated; }
+        else ++added;
+        cards.set(next.id, next);
+      }
+      return {added, updated, total: cards.size};
+    }
     return {cards,empty,normalize,selectBadge,selectCard,moveSlot,matchesRecipe,parseImport,exportLink,payload,search,validateCard,latentCost,
       latentName,latentNames,awakeningName,awakeningNames,libraryCapacity,createLibrary,normalizeLibrary,selectedTeam,updateLibraryTeam,
-      selectLibraryTeam,addLibraryTeam,deleteLibraryTeam,libraryTeamOptions};
+      selectLibraryTeam,addLibraryTeam,deleteLibraryTeam,libraryTeamOptions,mergeCatalog};
   }
   const api = {createModel,latentCost,latentName,latentNames,awakeningName,awakeningNames,libraryCapacity};
   if (typeof module !== 'undefined') module.exports = api;

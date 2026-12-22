@@ -1,5 +1,17 @@
 # 分批開發與待驗證清單
 
+## 2026-12-22　隊伍編輯器執行期原生圖鑑增量注入（來源已實作、尚未編譯交付）
+
+- 來源變更（僅原始碼、尚未建置 iOS dylib、未派發 macOS CI）：
+  - [battle-23.7.0.json](../targets/battle-23.7.0.json)：新增經 JP PAD 23.7.0 反編譯確認的四個 `Save` 唯讀偏移（`PHBattleCatalogVersionOffset = 0x5ef1dc`、`PHBattleSkillVersionOffset = 0xc76238`、`PHBattleSkillCountOffset = 0xc7623c`、`PHBattleSkillPoolOffset = 0xc76250`）。
+  - [PHNativeCatalogDecoder.h](../src/PHNativeCatalogDecoder.h)：新增可攜 C++17 唯讀解碼器，解析遊戲記憶體中 840-byte `Card`、52-byte `Skill` 與 24-byte `StringPool`（含 `PHBattleNumberForCatalogID` 圖鑑編號換算、跳過 `9900..9999` 與未啟用／NaN 異常列、保留原始覺醒 ID `116..120`、裁切技能 `params` 尾零並保留中間 `0`、遞迴展開 `138` 隊長技與 `116/118/232/233/248` 主動技、由 `202/236` 推導 `henshinTo` 並傳遞補齊變身目標、UTF-8 清洗與 `altName` 管線轉空白）。
+  - [PHBattleSession.h](../src/PHBattleSession.h)／[PHBattleNative.mm](../src/PHBattleNative.mm)：新增 `PHReadNativeCatalogDelta`，驗證 `PHValidateGuest`、`PHBattleTextGuards` 與四段 `VM_PROT_READ` 記憶體保護，採前後版本／指標雙重讀取確保一致性並以 `(catalogVersion, skillVersion, refreshNumbers)` 雜湊快取；未處於已載入的目標遊戲時安全回傳 `nil`。
+  - [generate_editor.py](../tools/generate_editor.py)／[PHFormationController.m](../src/PHFormationController.m)：於 `PHFormationGenerated.h` 輸出 8 KB `PHFormationBundledCardMask` 位元遮罩；編輯器 `ready` 握手時自動讀取原生增量（所有內建底圖缺漏之新卡＋使用者隊伍庫／最近使用之強化卡）並注入 `initial[@"nativeCatalog"]`（仍支援測試 fixture 由 `snapshot[@"nativeCatalog"]` 注入）。
+  - [formation.js](../editor/formation.js)／[team-skills.js](../editor/team-skills.js)／[team-model.js](../editor/team-model.js)／[team-view.js](../editor/team-view.js)／[editor.js](../editor/editor.js)：新增原子驗證之 `mergeCatalog` 合併接口，於 `PHFormationUI.receive()` 正規化隊伍庫前先合併原生圖鑑（保留內建社群別名、清除過期 `publicFacts`、重置 `PHTeamModel`/`PHTeamSkills` 快取並更新稀有度表）；格式異常時安全略過並退回內建底圖。
+  - [native_catalog_decoder_tests.cpp](../tests/native_catalog_decoder_tests.cpp)、[formation_tests.js](../tests/formation_tests.js)、[team_model_tests.js](../tests/team_model_tests.js)、[windows-tests.sh](../tools/windows-tests.sh)、[test.sh](../test.sh)：新增 C++17 與 Node.js 回歸案例並接入雙平台測試腳本。
+- 已完成本機驗證：`generate_battle.py`、`generate_editor.py`、`check_target_consistency.py --require-generated --binary build/ios-address-23.7.0/23.7.0/pad`、`node ios/tests/formation_tests.js`、`node ios/tests/team_model_tests.js`、`node ios/tests/team_dungeon_tests.js`、`node ios/tests/catalog_update_tests.js`、`bash -n ios/test.sh ios/tools/windows-tests.sh`，以及 `bash ios/tools/windows-tests.sh`（含 `native_catalog_decoder_tests.cpp` 與全套 Solver／8P／一致性回歸）。
+- 待驗證（需使用者明確要求「編譯測試」後在 macOS CI 與實機進行）：macOS Objective-C／Objective-C++ 編譯與 `ios/test.sh`（含 `battle_native_tests.mm` 連結與 ASan／UBSan）、Simulator GUI（`ios/gui-test.sh`）、iPhoneOS arm64 編譯簽章，以及 JP PAD 23.7.0 真機登入載入 `data021.bin`／`data036.bin` 後於編輯器實際驗證新卡搜尋、三圍／技能試算、變身鏈與隊員強化即時反映。
+
 ## 2026-12-22　轉珠頁軌跡漸層繪製與設定頁單展開手風琴收合（來源已實作、尚未編譯交付）
 
 - 來源變更（僅原始碼、尚未建置 iOS dylib、未派發 macOS CI）：

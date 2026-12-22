@@ -93,7 +93,8 @@
       }
       return {effects,selected};
     }
-    return Object.freeze({describe,project});
+    function reset() { skills = null; }
+    return Object.freeze({describe,project,reset});
   }
   const api={createModel};if(typeof module==='object'&&module.exports)module.exports=api;else root.PHTeamSkills=api;
 })(typeof globalThis==='object'?globalThis:this);

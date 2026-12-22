@@ -233,7 +233,11 @@
       if(card)card.awakenings.forEach((a,i)=>$('selected-awakenings').append(iconButton(a,false,'selected-icon-info',
         ' · 第 '+(i+1)+' 個'+(value.awakenings>=0&&i>=value.awakenings?' · 未開啟':''),value.awakenings>=0&&i>=value.awakenings)));
     }
-    return {render,renderSelection,icon,iconButton,getResult:()=>lastResult,dungeon:dungeonView};
+    function resetCatalog() {
+      model=null; skillModel.reset();
+      lastKey=''; overviewKey=''; skillRosterKey=''; formationKey=''; lastResult=null;
+    }
+    return {render,renderSelection,resetCatalog,icon,iconButton,getResult:()=>lastResult,dungeon:dungeonView};
   }
   root.PHTeamView={create,icon};
 })(globalThis);

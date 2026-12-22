@@ -1,4 +1,4 @@
-/* global PHFormation, PH_CATALOG, PH_TEAM_CATALOG, PH_BADGE_CATALOG, PHTeamView */
+/* global PHFormation, PH_CATALOG, PH_TEAM_CATALOG, PH_BADGE_CATALOG, PHTeamModel, PHTeamView */
 (() => {
   'use strict';
   const model = PHFormation.createModel(PH_CATALOG), $ = id => document.getElementById(id);
@@ -14,6 +14,7 @@
   // than the bundled catalog). Every library write is refused so the empty
   // placeholder can never replace the stored library or its backup.
   let loadBlocked = '';
+  let nativeCatalogInfo = null;
   let sequence = 0, saveTimer, toastTimer, lastSaveError = '', savePromise = Promise.resolve({ok:true}), resolveSave;
   const teamView = PHTeamView.create(model,()=>team,portrait,()=>{
     showWorkspace('calculator');
@@ -382,6 +383,14 @@
     receive(value) {
       guarded(()=>{
         const first=!this.initialized;
+        if(value.nativeCatalog) {
+          try {
+            const info=PHTeamModel.mergeCatalog(PH_CATALOG,PH_TEAM_CATALOG,model,value.nativeCatalog);
+            for(const row of value.nativeCatalog.teamCards)rarities.set(row[0],row[9]);
+            teamView.resetCatalog();
+            nativeCatalogInfo=info;
+          } catch(_) {}
+        }
         if(value.library||value.team) {
           let loaded=null;
           try {loaded=value.library?model.normalizeLibrary(value.library):model.createLibrary(value.team);loadBlocked='';}
@@ -422,6 +431,7 @@
       requestAnimationFrame(()=>$('calc-dungeon-details').scrollIntoView({block:'start'}));
     },
     getLibrary() {return model.updateLibraryTeam(library,team);},
+    getCatalogInfo() {return {count:model.cards.size,nativeCatalog:nativeCatalogInfo?clone(nativeCatalogInfo):null};},
     getSaveState() {return {pending:Boolean(pending),dirty:dirty(),error:lastSaveError,savedLibrary:clone(savedLibrary)};},
     whenSaved() {return savePromise;},
     notify:toast

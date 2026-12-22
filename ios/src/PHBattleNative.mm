@@ -5,6 +5,7 @@
 #include "PHTargetGenerated.h"
 #include "PHBattleGenerated.h"
 #include "PHBattleMemberReader.h"
+#include "PHNativeCatalogDecoder.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -581,3 +582,201 @@ static BOOL Perform(const PHBattleState *state, NSUInteger slot, uint16_t form, 
 @end
 
 id<PHBattleEngine> PHCreateBattleEngine(void) { return [PHBattleNative new]; }
+
+[[maybe_unused]] static NSDictionary * _Nullable PHReadNativeCatalogDeltaFromHeader(
+    uintptr_t header,
+    const uint8_t * _Nullable bundledMask,
+    size_t bundledMaskBytes,
+    NSArray<NSNumber *> * _Nullable refreshNumbers) {
+    if (!header || !CheckCode(header, NULL)) return nil;
+    const uintptr_t save = header + PHSaveRVA;
+    auto readView = [&](ph_native_catalog::MemoryView &view) -> bool {
+        uint32_t rawCatVer = 0, rawSkillVer = 0, cardCount = 0, skillCount = 0;
+        uintptr_t cardsPtr = 0, cardPoolObj = 0, skillsPtr = 0, skillPoolObj = 0;
+        if (!PHReadU32(save + PHBattleCatalogVersionOffset, &rawCatVer) ||
+            !PHReadU32(save + PHBattleCatalogCountOffset, &cardCount) ||
+            !PHReadPointer(save + PHBattleCatalogPointerOffset, &cardsPtr) ||
+            !PHReadPointer(save + PHBattleCardPoolOffset, &cardPoolObj) ||
+            !PHReadU32(save + PHBattleSkillVersionOffset, &rawSkillVer) ||
+            !PHReadU32(save + PHBattleSkillCountOffset, &skillCount) ||
+            !PHReadPointer(save + PHBattleSkillPointerOffset, &skillsPtr) ||
+            !PHReadPointer(save + PHBattleSkillPoolOffset, &skillPoolObj)) return false;
+        const int32_t catVer = static_cast<int32_t>(rawCatVer);
+        const int32_t skillVer = static_cast<int32_t>(rawSkillVer);
+        if (catVer < 0 || skillVer < 0 || !cardCount || cardCount > ph_native_catalog::kMaxCatalogCount ||
+            !skillCount || skillCount > ph_native_catalog::kMaxSkillCount ||
+            !cardsPtr || !cardPoolObj || !skillsPtr || !skillPoolObj ||
+            (cardsPtr & 3u) || (skillsPtr & 3u) || (cardPoolObj & 7u) || (skillPoolObj & 7u)) return false;
+        uint32_t cardPoolUsed = 0, skillPoolUsed = 0;
+        uintptr_t cardPoolBuf = 0, skillPoolBuf = 0;
+        if (!PHReadU32(cardPoolObj, &cardPoolUsed) || !PHReadPointer(cardPoolObj + 16, &cardPoolBuf) ||
+            !PHReadU32(skillPoolObj, &skillPoolUsed) || !PHReadPointer(skillPoolObj + 16, &skillPoolBuf)) return false;
+        if (!cardPoolUsed || cardPoolUsed > ph_native_catalog::kMaxPoolBytes || !cardPoolBuf ||
+            !skillPoolUsed || skillPoolUsed > ph_native_catalog::kMaxPoolBytes || !skillPoolBuf) return false;
+        const size_t cardBytes = static_cast<size_t>(cardCount) * ph_native_catalog::kCardStride;
+        const size_t skillBytes = static_cast<size_t>(skillCount) * ph_native_catalog::kSkillStride;
+        if (cardsPtr > UINTPTR_MAX - cardBytes || cardPoolBuf > UINTPTR_MAX - cardPoolUsed ||
+            skillsPtr > UINTPTR_MAX - skillBytes || skillPoolBuf > UINTPTR_MAX - skillPoolUsed) return false;
+        if (!PHMemoryHasProtection(cardsPtr, cardBytes, VM_PROT_READ, VM_PROT_EXECUTE) ||
+            !PHMemoryHasProtection(cardPoolBuf, cardPoolUsed, VM_PROT_READ, VM_PROT_EXECUTE) ||
+            !PHMemoryHasProtection(skillsPtr, skillBytes, VM_PROT_READ, VM_PROT_EXECUTE) ||
+            !PHMemoryHasProtection(skillPoolBuf, skillPoolUsed, VM_PROT_READ, VM_PROT_EXECUTE)) return false;
+        view.catalogVersion = catVer;
+        view.skillVersion = skillVer;
+        view.cards = reinterpret_cast<const uint8_t *>(cardsPtr);
+        view.cardCount = cardCount;
+        view.cardPool = reinterpret_cast<const char *>(cardPoolBuf);
+        view.cardPoolBytes = cardPoolUsed;
+        view.skills = reinterpret_cast<const uint8_t *>(skillsPtr);
+        view.skillCount = skillCount;
+        view.skillPool = reinterpret_cast<const char *>(skillPoolBuf);
+        view.skillPoolBytes = skillPoolUsed;
+        return true;
+    };
+
+    ph_native_catalog::MemoryView before{};
+    if (!readView(before)) return nil;
+
+    std::vector<uint16_t> refresh;
+    refresh.reserve(refreshNumbers.count);
+    for (NSNumber *num in refreshNumbers) {
+        if (![num isKindOfClass:NSNumber.class]) continue;
+        const long long v = num.longLongValue;
+        if (v > 0 && v <= 65435) refresh.push_back(static_cast<uint16_t>(v));
+    }
+    std::sort(refresh.begin(), refresh.end());
+    refresh.erase(std::unique(refresh.begin(), refresh.end()), refresh.end());
+
+    // Hash cache key (versions + refresh list + bundledMask size) so repeated
+    // editor opens in the same session skip rescanning native memory.
+    uint64_t keyHash = UINT64_C(14695981039346656037);
+    auto mix = [&](uint64_t v) {
+        for (unsigned i = 0; i < 8; ++i) {
+            keyHash ^= static_cast<uint8_t>(v >> (8 * i));
+            keyHash *= UINT64_C(1099511628211);
+        }
+    };
+    mix(static_cast<uint64_t>(before.catalogVersion));
+    mix(static_cast<uint64_t>(before.skillVersion));
+    mix(static_cast<uint64_t>(before.cardCount));
+    mix(static_cast<uint64_t>(before.skillCount));
+    mix(static_cast<uint64_t>(bundledMask ? bundledMaskBytes : 0));
+    for (uint16_t id : refresh) mix(id);
+
+    static NSLock *cacheLock = [NSLock new];
+    static uint64_t cachedKey = 0;
+    static NSDictionary *cachedPayload = nil;
+    [cacheLock lock];
+    if (cachedKey == keyHash && cachedPayload) {
+        NSDictionary *hit = cachedPayload;
+        [cacheLock unlock];
+        return hit;
+    }
+    [cacheLock unlock];
+
+    ph_native_catalog::Query query{};
+    query.bundledMask = bundledMask;
+    query.bundledMaskBytes = bundledMaskBytes;
+    query.refreshNumbers = refresh.empty() ? nullptr : refresh.data();
+    query.refreshCount = refresh.size();
+
+    ph_native_catalog::Delta delta{};
+    if (!ph_native_catalog::DecodeDelta(before, query, delta)) return nil;
+
+    // Confirm pointers and versions stayed stable throughout the read.
+    ph_native_catalog::MemoryView after{};
+    if (!readView(after) || after.catalogVersion != before.catalogVersion || after.skillVersion != before.skillVersion ||
+        after.cards != before.cards || after.cardCount != before.cardCount ||
+        after.cardPool != before.cardPool || after.cardPoolBytes != before.cardPoolBytes ||
+        after.skills != before.skills || after.skillCount != before.skillCount ||
+        after.skillPool != before.skillPool || after.skillPoolBytes != before.skillPoolBytes) {
+        return nil;
+    }
+
+    if (delta.cards.empty()) return nil;
+
+    auto toNSString = [](const std::string &s) -> NSString * {
+        NSString *ns = [[NSString alloc] initWithBytes:s.data() length:s.size() encoding:NSUTF8StringEncoding];
+        return ns ?: @"";
+    };
+    auto intArray = [](const std::vector<int> &values) -> NSArray<NSNumber *> * {
+        NSMutableArray<NSNumber *> *arr = [NSMutableArray arrayWithCapacity:values.size()];
+        for (int v : values) [arr addObject:@(v)];
+        return arr;
+    };
+    auto i32Array = [](const std::vector<int32_t> &values) -> NSArray<NSNumber *> * {
+        NSMutableArray<NSNumber *> *arr = [NSMutableArray arrayWithCapacity:values.size()];
+        for (int32_t v : values) [arr addObject:@(v)];
+        return arr;
+    };
+
+    NSMutableArray *editorCards = [NSMutableArray arrayWithCapacity:delta.cards.size()];
+    NSMutableArray *teamCards = [NSMutableArray arrayWithCapacity:delta.cards.size()];
+    for (const auto &c : delta.cards) {
+        NSString *name = toNSString(c.name);
+        if (!name.length) continue;
+        [editorCards addObject:@[
+            @(c.id), name, intArray(c.attrs), @(c.editorMaxLevel), @(c.maxSkill),
+            intArray(c.awakenings), intArray(c.superAwakenings), @(c.syncAwakening),
+            @(c.canAssist), @(c.latentSlots), toNSString(c.aliases)
+        ]];
+        NSMutableArray *henshin = [NSMutableArray arrayWithCapacity:c.henshinTo.size()];
+        for (uint16_t target : c.henshinTo) [henshin addObject:@(target)];
+        [teamCards addObject:@[
+            @(c.id), intArray(c.types), @(c.baseMaxLevel), @(c.limitBreakIncr),
+            @[@(c.hpMin), @(c.hpMax), @(static_cast<double>(c.hpScale))],
+            @[@(c.atkMin), @(c.atkMax), @(static_cast<double>(c.atkScale))],
+            @[@(c.rcvMin), @(c.rcvMax), @(static_cast<double>(c.rcvScale))],
+            @(c.leaderSkillId), henshin, @(c.rarity), @(c.collabId), @(c.activeSkillId)
+        ]];
+    }
+    if (!editorCards.count) return nil;
+
+    NSMutableArray *leaderSkills = [NSMutableArray arrayWithCapacity:delta.leaderSkills.size()];
+    for (const auto &s : delta.leaderSkills) {
+        [leaderSkills addObject:@[@(s.id), @(s.type), i32Array(s.params)]];
+    }
+    NSMutableArray *activeSkills = [NSMutableArray arrayWithCapacity:delta.activeSkills.size()];
+    for (const auto &s : delta.activeSkills) {
+        [activeSkills addObject:@[
+            @(s.id), @(s.type), i32Array(s.params), @(s.maxLevel), @(s.initialCooldown),
+            toNSString(s.name), toNSString(s.description)
+        ]];
+    }
+
+    NSDictionary *payload = @{
+        @"schema": @1,
+        @"source": @"native-memory",
+        @"region": @"ja",
+        @"numbering": @"encyclopedia",
+        @"catalogVersion": @(delta.catalogVersion),
+        @"skillVersion": @(delta.skillVersion),
+        @"totalNativeCards": @(delta.totalNativeCards),
+        @"truncated": @(delta.truncated),
+        @"cards": editorCards,
+        @"teamCards": teamCards,
+        @"skills": leaderSkills,
+        @"activeSkills": activeSkills
+    };
+
+    [cacheLock lock];
+    cachedKey = keyHash;
+    cachedPayload = payload;
+    [cacheLock unlock];
+    return payload;
+}
+
+NSDictionary * _Nullable PHReadNativeCatalogDelta(
+    const uint8_t * _Nullable bundledMask,
+    size_t bundledMaskBytes,
+    NSArray<NSNumber *> * _Nullable refreshNumbers) {
+#ifdef PH_BATTLE_NATIVE_TESTS
+    (void)bundledMask; (void)bundledMaskBytes; (void)refreshNumbers;
+    return nil;
+#else
+    const struct mach_header_64 *header = PHResolveGuestHeader();
+    if (!header) return nil;
+    return PHReadNativeCatalogDeltaFromHeader(reinterpret_cast<uintptr_t>(header),
+                                              bundledMask, bundledMaskBytes, refreshNumbers);
+#endif
+}
