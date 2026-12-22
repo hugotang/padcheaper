@@ -153,7 +153,7 @@ static void HimmelPlanTests(void) {
     if (!formation || !plan || !profile) return;
     const unsigned bodies[] = {13412,14084,13919,13922,13922,13922};
     const unsigned assists[] = {14031,13402,13391,13853,13617,13437};
-    Check([plan[@"target"] isEqual:@(PHTargetID)] && [formation isEqual:plan[@"formation"]] &&
+    Check([plan[@"target"] isEqual:@"jp.gungho.pad-ios-23.6.1-107553"] && [formation isEqual:plan[@"formation"]] &&
         [formation[@"badge"] isEqual:@89] && ![plan[@"dungeon"] unsignedIntValue] && ![plan[@"floor"] unsignedIntValue],
         "Himmel full package preserves the reviewed formation and badge without binding an invented dungeon");
     for (unsigned i = 0; i < 6; ++i) Check(
@@ -162,7 +162,8 @@ static void HimmelPlanTests(void) {
         [formation[@"slots"][i][@"body"][@"superAwakening"] unsignedIntValue] == (i ? 139u : 142u),
         "Himmel's six bodies, assists and super/sync awakenings retain article-selected identities");
     NSDictionary *roundtrip = PHOrbPlanFromProfile(profile);
-    Check([PHOrbProfileFromPlan(roundtrip,NULL) isEqual:profile] && [roundtrip[@"formation"][@"badge"] isEqual:@89],
+    Check([PHOrbProfileFromPlan(roundtrip,NULL) isEqual:profile] && [roundtrip[@"target"] isEqual:@(PHTargetID)] &&
+        [roundtrip[@"formation"][@"badge"] isEqual:@89],
         "Himmel complete-plan roundtrip retains its badge, ordered opening and canonical rules");
     NSDictionary *savedFormations = PHOrbFormationsSelectingProfile(PHFormationLibraryFromTeam(nil),profile);
     NSDictionary *selectedFormation = nil; BOOL badgeSpecified = NO; uint8_t badge = 0;
@@ -194,7 +195,7 @@ static void HimmelPlanTests(void) {
     NSData *postData = post ? [NSJSONSerialization dataWithJSONObject:post options:0 error:NULL] : nil;
     NSDictionary *postLibrary = PHOrbProfilesImportingData(PHOrbDefaultProfiles(),postData,NULL);
     NSDictionary *postProfile = [postLibrary[@"profiles"] count] == 1 ? postLibrary[@"profiles"][0] : nil;
-    Check([post[@"format"] isEqual:@"padcheaper-orb-profile"] && [post[@"target"] isEqual:@(PHTargetID)] &&
+    Check([post[@"format"] isEqual:@"padcheaper-orb-profile"] && [post[@"target"] isEqual:@"jp.gungho.pad-ios-23.6.1-107553"] &&
         postProfile && !postProfile[@"formation"] && !postProfile[@"opening"] &&
         [postProfile[@"team"] isEqual:@[@13413,@14084,@13919,@13922,@13922,@13922]] &&
         [postProfile[@"settings"] isEqual:settings] && ![postLibrary[@"autoSelect"] boolValue],
