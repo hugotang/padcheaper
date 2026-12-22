@@ -1,7 +1,6 @@
-// Optional awakening 141 clock, JP23.6.1. The HUD uses a live derived elapsed
+// Optional awakening 141 clock, JP23.7.0. The HUD uses a live derived elapsed
 // time; +603030 is finalized on release and must not be treated as a live timer.
 // See master-rainbow-20261206.json. No native getter or timer write is used.
-#include "PHOrbMasterGuards.h"
 bool ReadMasterClock(PHOrbSnapshot &state) {
     state.masterClock={};
     if (state.fps<15 || state.fps>120) return false;
@@ -13,7 +12,7 @@ bool ReadMasterClock(PHOrbSnapshot &state) {
     }
     int16_t clocks[7]{}, special=0; uint8_t started=0; uint32_t mode=0;
     if (!PHReadMemory(impl+603020,clocks,sizeof(clocks)) ||
-        !PHReadMemory(impl+753334,&special,sizeof(special)) ||
+        !PHReadMemory(impl+PHOrbMasterSpecialOffset,&special,sizeof(special)) ||
         !PHReadU8(impl+600476,&started) || !PHReadU32(impl+600632,&mode) ||
         started>1 || special>0 || mode==525190 || clocks[0]<=0 || clocks[0]>30000 ||
         clocks[2]<0 || clocks[2]!=state.remainingFrames || clocks[6]<=0 || clocks[6]>5*state.fps) return false;

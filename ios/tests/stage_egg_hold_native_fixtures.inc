@@ -59,7 +59,7 @@ static void StageEggHoldNativeCases() {
         if (changed==3) Put<uintptr_t>(Menu+10128,Objects+2048);
         if (changed==4) Put<uint16_t>(Header+PHStageViewportRVA,768);
         if (changed==5) Put<uintptr_t>(Header+PHStageRevealOwnerRVA,Objects+8100);
-        if (changed==6) Put<uint32_t>(Menu+3035848,9002);
+        if (changed==6) Put<uint32_t>(Menu+PHStageDropInstanceOffset,9002);
         if (changed==7) Put<uint16_t>(Menu+3792,3);
         if (changed==8) Put<uint16_t>(Menu+3790,87);
         if (changed==9) { Put<uint16_t>(Menu+3790,81); Put<uint16_t>(Menu+3792,40); }
@@ -79,7 +79,7 @@ static void StageEggHoldNativeCases() {
         if (invalid==3) Put<uint16_t>(Menu+8012,18);
         if (invalid==4) Put<float>(Header+PHStageRevealClockRVA,std::nanf(""));
         if (invalid==5) Put<uintptr_t>(Header+PHStageRevealOwnerRVA,Objects+8100);
-        if (invalid==6) Put<uint8_t>(Header+0x3de99c,0);
+        if (invalid==6) Put<uint8_t>(Header+PHStageEggHoldGuardRVA,0);
         if (invalid==7) Put<float>(Header+PHStageRevealClockRVA,0);
         PHStageState bad{};
         const BOOL read=[engine read:&bad frame:Frame() reason:&reason];

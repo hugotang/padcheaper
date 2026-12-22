@@ -78,7 +78,7 @@ bool SaleRead(PHStageState &s) {
     }
     if (s.result == 40) {
         uint32_t flags=0; float alpha=0, target=0; int16_t selected=0;
-        if (!Read(s.impl+9964,flags) || !Read(s.impl+3035196,alpha) || !Read(s.impl+3035200,target) ||
+        if (!Read(s.impl+9964,flags) || !Read(s.impl+PHStageSaleAlphaOffset,alpha) || !Read(s.impl+PHStageSaleAlphaOffset+4,target) ||
             !std::isfinite(alpha) || !std::isfinite(target) || !Read(s.impl+10038,selected)) return false;
         sale.openReady=(flags&8u) && alpha == 1 && target == 1 && selected < 0;
     } else {

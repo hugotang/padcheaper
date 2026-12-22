@@ -302,7 +302,7 @@ uintptr_t Button(uintptr_t window, uint16_t action) {
 bool Dungeons(PHStageState &s) {
     const uintptr_t save=s.frame.header+PHSaveRVA;
     uint16_t first=0, count=0;
-    if (!ParentListRange(s,first,count) || !Read(save+5436252+2u*s.category,s.listFilter)) return false;
+    if (!ParentListRange(s,first,count) || !Read(save+PHStageListFilterOffset+2u*s.category,s.listFilter)) return false;
     std::array<uintptr_t,PHStageMaxDungeons> buttons{};
     if (!Buttons(s.window,9626,PHStageMaxDungeons,buttons.data())) return false;
     for (unsigned i=count;i<buttons.size();++i) if (buttons[i]) return false;
@@ -499,7 +499,7 @@ bool Capture(PHStageState &s, PHBattleFrame frame, NSString **reason) {
                 if (s.blocked && reason) *reason = @"入場頁有確認視窗或體力加倍選項，請手動處理";
             }
             if (!parents && s.interactive && !s.blocked && s.category == PHStageSpecialCategory &&
-                (!SpecialListedParent(s,Parent(save,s.dungeon)) || !Read(save+5436252+2u*s.category,s.listFilter))) {
+                (!SpecialListedParent(s,Parent(save,s.dungeon)) || !Read(save+PHStageListFilterOffset+2u*s.category,s.listFilter))) {
                 if (reason) *reason=@"無法確認此 Special 地下城仍在目前的一般單人清單，請手動處理";
                 return false;
             }
@@ -548,14 +548,14 @@ bool Capture(PHStageState &s, PHBattleFrame frame, NSString **reason) {
         if (PHStageDungeonMenu(s) && s.interactive) {
             uint16_t filter=0;
             if (!Read(s.handler+640,check) || check != s.window ||
-                !Read(save+5436252+2u*s.category,filter) || filter != s.listFilter) return false;
+                !Read(save+PHStageListFilterOffset+2u*s.category,filter) || filter != s.listFilter) return false;
         } else if (s.menu == 77) {
             uint16_t source=0;
             if (!Read(s.impl+43586,source) || source != s.entrySource) return false;
         }
         if (s.category == PHStageSpecialCategory && s.interactive && !PHStageDungeonMenu(s)) {
             uint16_t filter=0;
-            if (!Read(save+5436252+2u*s.category,filter) || filter != s.listFilter) return false;
+            if (!Read(save+PHStageListFilterOffset+2u*s.category,filter) || filter != s.listFilter) return false;
         }
     }
     if (PHStageBoundResultPhase(s.phase) && !s.blocked) {
@@ -844,8 +844,11 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
             if (!s.interactive) return PHStageActionDeferred;
             button=8193; // Reviewed rank-up summary's single acknowledgement.
         }
-        uintptr_t animation = s.result == 16 ? 758344u*4u : s.result == 21 ? 758359u*4u :
-            s.result == 24 ? 758369u*4u : s.result == 85 ? 758409u*4u : s.result == 88 ? 758419u*4u : 0;
+        uintptr_t animation = s.result == 16 ? PHStageResultAnimBaseOffset :
+            s.result == 21 ? PHStageResultAnimBaseOffset + 60u :
+            s.result == 24 ? PHStageResultAnimBaseOffset + 100u :
+            s.result == 85 ? PHStageResultAnimBaseOffset + 260u :
+            s.result == 88 ? PHStageResultAnimBaseOffset + 300u : 0;
         if (animation) {
             float current=0, target=0;
             if (!Read(s.impl+animation,current) || !Read(s.impl+animation+4,target) ||
@@ -875,7 +878,7 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
             // 0x100464520 lays out drop icons in six columns. Reject a
             // bottom tap that overlaps a scrolled icon; never long-press it.
             int16_t drops=0, scroll=0;
-            if (!Read(s.frame.header+PHSaveRVA+0x5ca2fe,drops) || drops < 0 || drops > 64 ||
+            if (!Read(s.frame.header+PHSaveRVA+PHStageDropCountOffset,drops) || drops < 0 || drops > 64 ||
                 !Read(s.impl+10060,scroll)) return PHStageActionRejected;
             const int columns=std::min(6,int(drops)), pitch=12*(6-columns)+102;
             for (int i=0; i<drops; ++i) {

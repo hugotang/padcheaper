@@ -16,12 +16,12 @@ static void EnemyTurnFixture(unsigned enemies=1) {
         Put<uint32_t>(row+PHOrbLeaderSkillOffset,900);
         Protected(member+PHBattleSourceSlotOffset,slot,0x6a875a8b);
     }
-    Protected(Impl+736656,0,0x6a875a8b);
+    Protected(Impl+PHOrbEnemyTurnReductionDurationOffset,0,0x6a875a8b);
     for (unsigned c=0;c<5;++c) {
-        Protected(Impl+736776+36*c,0,0x6a875a8b);
-        Put<float>(Impl+741536+4*c,1);
+        Protected(Impl+PHOrbEnemyTurnAttrReductionBaseOffset+36*c,0,0x6a875a8b);
+        Put<float>(Impl+PHOrbEnemyTurnIncomingAttrOffset+4*c,1);
     }
-    Put<float>(Impl+741640,1);
+    Put<float>(Impl+PHOrbEnemyTurnIncomingAllOffset,1);
     Protected(Impl+PHOrbEnemyCountOffset,enemies,0x766cfc6d);
     std::memset(reinterpret_cast<void *>(EnemyActionParameterAddress()+PHOrbEnemyActionsRowsOffset),0,EA::Rows*8);
     Put<int32_t>(enemy+1680,-1);
@@ -68,7 +68,7 @@ static void EnemyTurnNativeTests() {
         if (fault==1) Put<uint16_t>(Header+PHOrbDungeonDumpCountAddress,2);
         if (fault==2) Put<uint32_t>(Header+PHOrbDungeonDumpWavesAddress+12,401);
         if (fault==3) Put<uint8_t>(Impl+PHOrbStageNoSkyfallOffset,0);
-        if (fault==4) Put<float>(Impl+741640,1.01f);
+        if (fault==4) Put<float>(Impl+PHOrbEnemyTurnIncomingAllOffset,1.01f);
         if (fault==5) Protected(enemy+2320,1,0x6a875a8b);
         if (fault==6) Put<uint8_t>(Header+EnemyTurnGuards[0].rva,EnemyTurnGuards[0].bytes[0]^1u);
         if (fault==7) changeDungeonDuringRead=true;

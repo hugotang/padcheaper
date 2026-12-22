@@ -82,7 +82,7 @@ NSString *PHGuestBundleIdentifier(void) {
 
 BOOL PHAddressIsGuestCode(uintptr_t address, const struct mach_header_64 *header) {
     uintptr_t start = (uintptr_t)header + 0x4000u;
-    uintptr_t end = (uintptr_t)header + 0x1110000u;
+    uintptr_t end = (uintptr_t)header + PHTargetTextSize;
     return address >= start && address < end &&
            PHMemoryHasProtection(address, 4, VM_PROT_READ | VM_PROT_EXECUTE, 0);
 }

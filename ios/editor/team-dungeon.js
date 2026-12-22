@@ -4,10 +4,13 @@
   'use strict';
   const guides=typeof module==='object'&&module.exports?require('./dungeon-guides.json'):
     typeof PH_DUNGEON_GUIDES==='object'?PH_DUNGEON_GUIDES:null;
+  const compatibleTargets=typeof module==='object'&&module.exports?
+    require('../targets/current.json').compatible_data_targets:
+    typeof PH_COMPATIBLE_DATA_TARGETS==='object'&&Array.isArray(PH_COMPATIBLE_DATA_TARGETS)?
+      PH_COMPATIBLE_DATA_TARGETS:[];
   // Offline report parsing only. Preserve the source version; accepting an old
   // report never identifies the current game or authorizes a native operation.
-  const f32=Math.fround,MAX=0x7fffffff,REPORT_TARGETS=new Set([
-    'jp.gungho.pad-ios-23.6.1-107553','jp.gungho.pad-ios-23.6.0-106878']);
+  const f32=Math.fround,MAX=0x7fffffff,REPORT_TARGETS=new Set(compatibleTargets);
   const controls=new Set([21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,43,44,45,91]);
   const supported=new Set([15,17,18,19,47,50,82,88,89,107,140,141]);
   const effectNames={88:'覺醒無效',89:'技能延遲',107:'不可消',140:'指定位置技能延遲',141:'武裝無效'};

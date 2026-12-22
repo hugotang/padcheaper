@@ -48,9 +48,9 @@ BOOL PHReadMemory(uintptr_t p,void *out,size_t length) {
     }
     if (presentationChangeOnTransform && p == Header+PHOrbTransformEnabledRVA) {
         const unsigned change=presentationChangeOnTransform; presentationChangeOnTransform=0;
-        if (change == 1) Put<uint32_t>(Menu+3035848,9002);
+        if (change == 1) Put<uint32_t>(Menu+PHStageDropInstanceOffset,9002);
         if (change == 2) Put<uint32_t>(Menu+9964,0x1007);
-        if (change == 3) Put<float>(Menu+3035856+620,1);
+        if (change == 3) Put<float>(Menu+PHStageDetailBaseOffset+620,1);
         if (change == 4) Put<uint8_t>(Header+PHBattleEntryHashRVA,2);
         if (change == 5) StageTestInputTime=101.25;
         if (change == 6) Put<uintptr_t>(Header+PHStageRevealOwnerRVA,Objects+8100);

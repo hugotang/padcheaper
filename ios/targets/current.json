@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "version": "23.7.0",
+  "target_id": "jp.gungho.pad-ios-23.7.0-108626",
+  "compatible_data_targets": [
+    "jp.gungho.pad-ios-23.7.0-108626",
+    "jp.gungho.pad-ios-23.6.1-107553",
+    "jp.gungho.pad-ios-23.6.0-106878"
+  ],
+  "historical_versions": [
+    "23.6.1",
+    "23.6.0"
+  ]
+}

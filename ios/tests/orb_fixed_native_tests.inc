@@ -5,7 +5,7 @@ static void FixedNativeFixture() {
     const uintptr_t a=Impl+PHOrbEnemyOffset;
     Protected(Impl+PHOrbEnemyCountOffset,2,0x766cfc6d);
     std::memcpy(reinterpret_cast<void *>(a+PHOrbEnemyStride),reinterpret_cast<void *>(a),PHOrbEnemyStride);
-    Put<int16_t>(Impl+753336,-1); Put<int16_t>(Impl+603008,-1);
+    Put<int16_t>(Impl+PHOrbFixedTargetOffset,-1); Put<int16_t>(Impl+603008,-1);
     for (unsigned i=0;i<2;++i) {
         const uintptr_t e=a+i*PHOrbEnemyStride;
         Put<uint32_t>(e+580,42+i); Put<uint8_t>(e+1,1);
@@ -148,7 +148,7 @@ static void FixedNativeTests() {
     Check([engine readAutomation:&state frame:Frame() reason:nil] && [engine readFixedPlan:&state frame:Frame() reason:nil],
         "a held local token retains readable fixed-step evidence");
     state.verifyFixedRelease=true;
-    Put<int16_t>(Impl+753336,state.fixedPlan.target==1 ? 0 : 1);
+    Put<int16_t>(Impl+PHOrbFixedTargetOffset,state.fixedPlan.target==1 ? 0 : 1);
     const unsigned beforeFixedRelease=writes;
     Check(![engine stageCell:0 down:NO beginning:NO expected:&state frame:Frame() reason:nil] && writes==beforeFixedRelease,
         "changed fixed target cannot authorize a normal template release");
@@ -172,7 +172,7 @@ static void FixedNativeTests() {
     for (unsigned scenario=0;scenario<6;++scenario) {
         FixedNativeFixture(); engine=[FixtureSkillEngine new];
         Check([engine readAutomation:&state frame:Frame() reason:nil] && [engine readFixedPlan:&state frame:Frame() reason:nil],"fresh fixed fixture");
-        if (scenario==0) Put<uint16_t>(Impl+739544,1); // Forced target.
+        if (scenario==0) Put<uint16_t>(Impl+PHOrbFixedForcedTargetTurnsOffset,1); // Forced target.
         if (scenario==1) Put<uint8_t>(Impl+600479,1); // Native debounce.
         if (scenario==2) Put<uint32_t>(Impl+PHOrbEnemyOffset+64,0); // Protected disagreement.
         if (scenario==3) Put<uint8_t>(Header+PHOrbFixedTextGuards[0].rva,0);

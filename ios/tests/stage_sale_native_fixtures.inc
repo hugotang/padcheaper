@@ -4,7 +4,7 @@ static void SeedSale(bool dialog=false) {
     Put<uint16_t>(Menu+3790,81); Put<uint16_t>(Menu+3792,dialog ? 81 : 40);
     Put<int16_t>(Menu+10038,-1); Put<uint16_t>(save+PHBattleDungeonOffset,700);
     Put<uint16_t>(save+PHBattleDungeonOffset+2,3); Put<uint8_t>(Header+PHBattleEntryHashRVA,1);
-    Put<uint32_t>(Menu+9964,0x78); Put<float>(Menu+3035196,1); Put<float>(Menu+3035200,1);
+    Put<uint32_t>(Menu+9964,0x78); Put<float>(Menu+PHStageSaleAlphaOffset,1); Put<float>(Menu+PHStageSaleAlphaOffset+4,1);
     Put<int16_t>(save+PHStageDropCountOffset,3); Put<uint16_t>(save+PHStageOwnedCountOffset,3);
     Put<uint32_t>(save+PHBattleCatalogCountOffset,128);
     Put<uintptr_t>(save+PHBattleCatalogPointerOffset,Header+0x1000000);
@@ -63,7 +63,7 @@ static void StageSaleNativeCases() {
     [engine finishInput:&reason]; Put<uint32_t>(Menu+9964,0x18);
     Check([engine continueInput:Frame() reason:&reason],"sale open release requires native pressed flag");
     [engine finishInput:&reason]; Check(input==original && writes==4,"sale never writes BOX, request buffers or original input");
-    SeedSale(); engine=PHCreateStageEngine(); Put<float>(Menu+3035196,0.5); s=ReadSalePage(engine);
+    SeedSale(); engine=PHCreateStageEngine(); Put<float>(Menu+PHStageSaleAlphaOffset,0.5); s=ReadSalePage(engine);
     Check([engine perform:PHStageSaleOpen floor:3 expected:&s reason:&reason]==PHStageActionDeferred && !writes,"sale waits for native button animation");
 
     SeedSale(true); engine=PHCreateStageEngine();

@@ -195,7 +195,7 @@ static void FourRecoveryNativeTests() {
         SetSurvivalOptions(fault==2 ? "regendn:0" : fault==3 ? "regendn:bad" : "ReGeNdN:5000|regendn:10000");
         if (fault==4) engine->changeHPDuringCanUse=true;
         if (fault==5) skillAvailable=false;
-        if (fault==6) Put<uint8_t>(Header+0x5cb584,0);
+        if (fault==6) Put<uint8_t>(Header+PHOrbFourHealGuardRVA,0);
         Check([engine readSmartOnce:&state frame:Frame() reason:nil] &&
             [engine armFourRecovery:&state afterSearchFailure:NO] && [engine readFourRecovery:&state frame:Frame() reason:nil] &&
             [engine readAssistRecovery:&state frame:Frame() reason:nil],"native healing reads the fixed roster and protected HP");

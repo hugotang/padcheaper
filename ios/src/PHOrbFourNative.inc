@@ -1,6 +1,4 @@
 // Read-only evidence for dedicated 4P conversion and HP recovery.
-#include "PHOrbFourGuards.h"
-#include "PHOrbFourRevivalGuards.h"
 void ReadFourRevivalFields(PHOrbSnapshot &state) {
     state.fourRevivalKnown=false; state.fourRevivalSerial=0;
     if (state.multiplayer.kind!=PHOrbMultiplayerFour || !state.valid || !state.present ||

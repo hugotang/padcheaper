@@ -1,7 +1,7 @@
 static void AttackNativeFixture() {
     HealingNativeFixture();
     for (const auto &g:AttackGuards) std::memcpy(reinterpret_cast<void *>(Header+g.rva),g.bytes,64);
-    Protected(Impl+753360,0,0x766cfc6d);
+    Protected(Impl+PHOrbAttackFixedOffset,0,0x766cfc6d);
     for (unsigned slot=0;slot<6;++slot) {
         const uintptr_t m=Impl+PHBattleMemberOffset+slot*PHBattleMemberStride;
         Put<uint8_t>(m+1285,0); Put<uint64_t>(m+1304,slot ? 100 : 1200);
@@ -29,7 +29,7 @@ static void AttackNativeTests() {
     state=CaptureAssist(engine);
     Check(state.assistRecovery.attackRoster.members[0].attribute[0]==1200,
         "protected 64-bit ATK uses +1304/+1320 with the proper stat selector");
-    Protected(Impl+753360,300,0x766cfc6d); state=CaptureAssist(engine);
+    Protected(Impl+PHOrbAttackFixedOffset,300,0x766cfc6d); state=CaptureAssist(engine);
     Check(state.assistRecovery.attackRoster.members[0].attribute[0]==300 &&
         state.assistRecovery.attackRoster.members[0].attribute[1]==100,
         "native fixed ATK overrides the captured member value before attribute fractions");

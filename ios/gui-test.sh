@@ -71,7 +71,8 @@ import plistlib
 import sys
 
 app = Path(sys.argv[1])
-target = json.loads(Path('ios/targets/pad-23.6.1.json').read_text(encoding='utf-8'))['target']
+current = json.loads(Path('ios/targets/current.json').read_text(encoding='utf-8'))
+target = json.loads(Path(f"ios/targets/pad-{current['version']}.json").read_text(encoding='utf-8'))['target']
 info = {
     "CFBundleIdentifier": target['bundle_id'],
     "CFBundleName": "PADCheaper GUI Probe",

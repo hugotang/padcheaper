@@ -1,0 +1,548 @@
+{
+  "schema": 1,
+  "target_id": "jp.gungho.pad-ios-23.7.0-108626",
+  "prototype_version": "0.5.36-orbs",
+  "device_verified": false,
+  "server_acceptance_verified": false,
+  "provenance": "IDA Pro & binary comparison of 23.6.1/107553 and 23.7.0/108626; new executable SHA256 56faf797c17d7ba77529720e0ec7634990df927e2a491e4dfec65034cdf0d7d3.",
+  "gate": {
+    "entry_categories": "all-except-multiplayer",
+    "source_modes_default": [
+      0
+    ],
+    "multiplayer_modes_default": [
+      0
+    ],
+    "write_scope": "single-player-only",
+    "excluded_entry_modes": [
+      7,
+      10,
+      11
+    ],
+    "multiplayer_override": false,
+    "multiplayer_latch": "until-battle-exit",
+    "unsupported_banked_multiplayer": [
+      1,
+      4
+    ],
+    "supported_banked_multiplayer": [],
+    "runtime_configuration": "battle",
+    "player_input_phase": 2,
+    "automatic_entry_phase": 0,
+    "automatic_entry_window": "fresh-wave-zero-intro"
+  },
+  "fields": {
+    "PHBattleInputRVA": "0x2ad46d8",
+    "PHBattleDragPointerOffset": "0x988b8",
+    "PHBattleImplRVA": "0x2aca578",
+    "PHBattleModeRVA": "0x2127e38",
+    "PHBattleMultiplayerRVA": "0x1b5a74c",
+    "PHBattleEntryHashRVA": "0x21274a2",
+    "PHBattleKey1RVA": "0x2c973f0",
+    "PHBattleKey2RVA": "0x1be2a48",
+    "PHBattlePRNGRVA": "0x2c973f4",
+    "PHBattleScaleRVA": "0x1b5c458",
+    "PHBattleDungeonOffset": "0x5c87f4",
+    "PHBattleSourceModeOffset": "0x5c87f8",
+    "PHBattleAuditOffset": "0x5ca144",
+    "PHBattleCatalogCountOffset": "0x5ef1e0",
+    "PHBattleCatalogPointerOffset": "0x5ef1f0",
+    "PHBattleCatalogStride": "0x348",
+    "PHBattleMemberOffset": "0xb11f0",
+    "PHBattleMemberStride": "0x5f8",
+    "PHBattlePhaseOffset": "0x92978",
+    "PHBattleHPOffset": "0xb7ec8",
+    "PHBattleHPShadowOffset": "0xb7f74",
+    "PHBattleDigestShadowOffset": "0xb7f80",
+    "PHBattleDungeonPointerOffset": "0xb0f20",
+    "PHBattleFormOffset": "0x118",
+    "PHBattleTempIDOffset": "0xf8",
+    "PHBattleTempTurnsOffset": "0x108",
+    "PHBattleSourceSlotOffset": "0xb8",
+    "PHBattleScriptSlotOffset": "0x128",
+    "PHBattleChargeOffset": "0x1c8",
+    "PHBattleCardParamOffset": "0x4e0",
+    "PHBattleCatalogIDOffset": "0x50c",
+    "PHBattleBaseIDOffset": "0x5b0",
+    "PHBattleAssistIDOffset": "0x5b2",
+    "PHBattleEffectiveAssistOffset": "0x59e",
+    "PHBattleAssistStateOffset": "0x1d8",
+    "PHBattleDungeonMemberFlagsOffset": "0x21",
+    "PHBattleScriptRVA": "0x2ac5d00",
+    "PHBattleParameterOffset": "0x4048",
+    "PHBattleScriptRunnerOffset": "0x4200",
+    "PHBattleScriptEventsOffset": "0x658",
+    "PHBattleSkillPointerOffset": "0xc76248",
+    "PHBattleCardPoolOffset": "0x5ef1f8",
+    "PHBattleEnemyCountOffset": "0xbdd10",
+    "PHBattleEnemyFlagsOffset": "0xb81dc",
+    "PHBattleEnemyStride": "0xba8",
+    "PHBattleIntroOffset": "0xb35c0",
+    "PHBattleResumeFlagsOffset": "0x48",
+    "PHBattleWaveOffset": "0x92f68",
+    "PHBattleWaveCopyOffset": "0x92a10",
+    "PHBattleWaveBackupOffset": "0x92988",
+    "PHBattleSpecialEntryOffset": "0x92a38",
+    "PHBattleChargeShadowOffset": "0x5ec",
+    "PHBattleTeamCountOffset": "0xa3e54",
+    "PHBattleCurrentTeamOffset": "0xa3e58",
+    "PHBattleSharedTeamOffset": "0xa3e5c",
+    "PHBattlePlayerTeamOffset": "0xa3e4c",
+    "PHBattleTurnSerialOffset": "0xa3e48",
+    "PHBattleTeamHPOffset": "0x6cd8",
+    "PHBattleTeamDescriptorOffset": "0xad270",
+    "PHBattleTeamDescriptorStride": "0x70",
+    "PHBattleTeamPointerOffset": "0x40",
+    "PHBattleTeamStorageRVA": "0x137a930",
+    "PHBattleTeamStorageStride": "0x6e08",
+    "PHBattleTeamBusyOffset": "0xafe76",
+    "PHBattleDungeonRulesOffset": "0x7c",
+    "PHBattleDungeonRulePoolOffset": "0xc76230",
+    "PHBattleAwakeningStateOffset": "0xb46ec",
+    "PHBattleHPControllerOffset": "0xb35c0",
+    "PHBattleDungeonTypeOffset": "0x24",
+    "PHBattleMemberExperienceOffset": "0xe8",
+    "PHBattleCatalogExperienceOffset": "0x48",
+    "PHBattleCatalogExperienceCurveOffset": "0x4c"
+  },
+  "guards": [
+    {
+      "name": "PHBattleScriptCompileGuardRVA",
+      "va": "0x10059f938",
+      "rva": "0x59f938",
+      "length": 64,
+      "bytes": "ff0302d1fc6f02a9fa6703a9f85f04a9f65705a9f44f06a9fd7b07a9fdc30191fb0301aaf50300aa180040b96bffff970003231e01102f1e0008211e0000391e",
+      "sha256": "5933a7e3e361c40ff6f696f1787d86ca59deb9234bb070bb9de97bb60d11e332"
+    },
+    {
+      "name": "PHBattleScriptDispatchGuardRVA",
+      "va": "0x1005a5e1c",
+      "rva": "0x5a5e1c",
+      "length": 64,
+      "bytes": "f40308aa9c164038740621f99f4f0071000100549c140034e9e25a3949010837fc2204799f17007101020054ae000014e826447908050011e8260479e80314aa",
+      "sha256": "55328ca7d89cd497f8a436f77c655a0b1b1d078204af0849a0c53edd1a312839"
+    },
+    {
+      "name": "PHBattleScriptPartyGuardRVA",
+      "va": "0x1005a50e8",
+      "rva": "0x5a50e8",
+      "length": 64,
+      "bytes": "ff0302d1fc6f02a9fa6703a9f85f04a9f65705a9f44f06a9fd7b07a9fdc30191f30300aa1810409108abd8391f050071cb000054085b8c79094588526902098b",
+      "sha256": "c6d03ea2d00b6f2624669d01cfba01f8e33f2a455a590f7215e5e2bfd9dd4c6a"
+    },
+    {
+      "name": "PHBattleAllocatorLayoutGuardRVA",
+      "va": "0x100599f90",
+      "rva": "0x599f90",
+      "length": 64,
+      "bytes": "fa67bba9f85f01a9f65702a9f44f03a9fd7b04a9fd030191f30304aaf70303aaf80302aaf90301aaf60300aa3a008052ba29a972083c0011086d1c1208210111",
+      "sha256": "ec58e72377f1ed74a933af0ae49dcc9ca22afaa4a40bddb6cc830577b883b0a1"
+    },
+    {
+      "name": "PHBattleSwitchTeamRVA",
+      "va": "0x10000ce58",
+      "rva": "0xce58",
+      "length": 64,
+      "bytes": "ffc301d1fc6f01a9fa6702a9f85f03a9f65704a9f44f05a9fd7b06a9fd830191f40302aaf50301aaf30300aa083840f909cb87524901a072166969b8016929b8",
+      "sha256": "1a1d698d3e11a994ccb7ab2c9b00b0322ba229d48ac205dba7b5c3ca98909f9e"
+    },
+    {
+      "name": "PHBattleSet16RVA",
+      "va": "0x100578304",
+      "rva": "0x578304",
+      "length": 64,
+      "bytes": "e83801f008f143b949b300d029494ab90801094a0801014a080800b9a8008052e90301aa297d891308050071c1ffff5468518b52e850ad722801084ae93801f0",
+      "sha256": "318d940ba5aeceae9ab31a7c29dc0214c58e415143ec82fae82bcb8afee957c5"
+    },
+    {
+      "name": "PHBattleRebuildMemberRVA",
+      "va": "0x1005abba8",
+      "rva": "0x5abba8",
+      "length": 64,
+      "bytes": "ff0305d1fc6f0ea9fa670fa9f85f10a9f65711a9f44f12a9fd7b13a9fdc30491f50302aaf30301aaf40300aabf0319f80820a052a88318b8bfe318383f140039",
+      "sha256": "72617ce560d71427ec64858d7b2098f5de2ec8b3d26f56933e8c601e77176232"
+    },
+    {
+      "name": "PHBattleRefreshTeamRVA",
+      "va": "0x100070380",
+      "rva": "0x70380",
+      "length": 64,
+      "bytes": "e923ba6dfa6701a9f85f02a9f65703a9f44f04a9fd7b05a9fd430191f30301aaf40300aab5d600b0b5c2149188438a522800a072a86a68b81f1100710419417a",
+      "sha256": "c72da2b226e713a09c2634826a32674ec010c38f2f7e9770672caafe3bd7e019"
+    },
+    {
+      "name": "PHBattleDigestRVA",
+      "va": "0x1005ad36c",
+      "rva": "0x5ad36c",
+      "length": 64,
+      "bytes": "fc6fbaa9fa6701a9f85f02a9f65703a9f44f04a9fd7b05a9fd430191f30300aac9ac009029c1149188438a522800a072286968b81f0500712101005400008052",
+      "sha256": "4417f381c2de13ad3bed3827024937123ffae03cf124976d8c3f77dd1f735107"
+    },
+    {
+      "name": "PHBattleDecode32RVA",
+      "va": "0x10057c4c4",
+      "rva": "0x57c4c4",
+      "length": 64,
+      "bytes": "090840b9c83801f00af143b928b300d00b494ab9080040b9ac8d9f528ccdae7208010c4aac008052080588138c050071c1ffff544901094a29010b4a0a0440b9",
+      "sha256": "034824e8e886cdf9a96620657b9bc4dfa08daffd291a612915817cb40bc71fe5"
+    },
+    {
+      "name": "PHBattleMaxChargeRVA",
+      "va": "0x1005aa1e8",
+      "rva": "0x5aa1e8",
+      "length": 64,
+      "bytes": "f657bda9f44f01a9fd7b02a9fd830091f30301aaf40300aa0829019008211491003940f959000094f50300aa883ecb791f010071f6d79f1a80821391e10313aa",
+      "sha256": "1e4cd43d83ec45b0106721fabf724fb5a6a94f826fbdedb1c859952685b3c552"
+    },
+    {
+      "name": "PHBattleRadiusRVA",
+      "va": "0x1005a9640",
+      "rva": "0x5a9640",
+      "length": 64,
+      "bytes": "a8ad00b008c1339100102e1e29f291520969693869012037fd7bbfa9fd0300910821579100c11b91c4ffff971f00007200102e1e01102d1e201c201efd7bc1a8",
+      "sha256": "e3b9195b5f39a6397de5834e15d45f7a251b1b65f8a9eba831bc28cf61a7fd67"
+    },
+    {
+      "name": "PHBattleSet32RVA",
+      "va": "0x10057c524",
+      "rva": "0x57c524",
+      "length": 64,
+      "bytes": "c83801f008f143b929b300d029494ab90801094a0801014a080800b9a8008052e90301aa297d891308050071c1ffff54a88d9f5288cdae722801084ac93801f0",
+      "sha256": "5a2fca628e63635ef4ada2c56571172f7f09b50e61d4ce4a922f1f74ad9e5fec"
+    },
+    {
+      "name": "PHBattleDismissDialogRVA",
+      "va": "0x1006278a8",
+      "rva": "0x6278a8",
+      "length": 64,
+      "bytes": "f44fbea9fd7b01a9fd4300910140201ef30300aa085841b90879141208011f32085801b900b00591e003271ed36bef97685a41b908011e32685a01b9fd7b41a9",
+      "sha256": "b9adaba8138463cb94365fc45d8af5fc7864301d428e07a7b86cd52e95035012"
+    },
+    {
+      "name": "PHBattleWaitTimerRVA",
+      "va": "0x100594c2c",
+      "rva": "0x594c2c",
+      "length": 64,
+      "bytes": "f44fbea9fd7b01a9fd430091f30300aa083840f9094b9d526901a072006969f86b570294a8b884521f00086bc1050054683a40f9144b9d527401a072006974f8",
+      "sha256": "e2163783b6ee6ba5f6e5be249f04755b62d69589f7380d4b114a5eb98a991cf2"
+    },
+    {
+      "name": "PHBattleSetByteRVA",
+      "va": "0x10057c820",
+      "rva": "0x57c820",
+      "length": 64,
+      "bytes": "281c0012c93801f029f143b92ab300d04a494ab929010a4a2901084a090800b9a9008052ea0308aa4a7d8a1329050071c1ffff5469518b52e950ad724901094a",
+      "sha256": "5e868c904b24051143451b3f591ae659d28ff9f4f2ee81583da338bddbf0669c"
+    },
+    {
+      "name": "PHBattleAllocateRVA",
+      "va": "0x100599f84",
+      "rva": "0x599f84",
+      "length": 64,
+      "bytes": "030080520400805201000014fa67bba9f85f01a9f65702a9f44f03a9fd7b04a9fd030191f30304aaf70303aaf80302aaf90301aaf60300aa3a008052ba29a972",
+      "sha256": "8ad11bcb41c12c74dbf65bd801dbe06acbff280b9e2fb241446eb140e0697ac8"
+    },
+    {
+      "name": "PHBattleReleaseRVA",
+      "va": "0x10059a1ec",
+      "rva": "0x59a1ec",
+      "length": 64,
+      "bytes": "ff0301d1f65701a9f44f02a9fd7b03a9fdc30091f50302aaf60301aaf40300aa13e000d108a05c78083d1053a929a9521f01096b0001005429cda9521f01096b",
+      "sha256": "8ab15771656fa2323af6daa28654054b8047ad83a70ba415a2fcfb2b2d473512"
+    },
+    {
+      "name": "PHBattleTeamAwakeningRVA",
+      "va": "0x1005a9b34",
+      "rva": "0x5a9b34",
+      "length": 64,
+      "bytes": "ff8302d1fc6f04a9fa6705a9f85f06a9f65707a9f44f08a9fd7b09a9fd430291e3130329f60301aaf70300aae21b00f95f0000393f50007160000054dfce0171",
+      "sha256": "27c22c1930b98566eb3465e10b28e18960a26fba9babdf8e0f3d184cb6af1937"
+    },
+    {
+      "name": "PHBattleTeamLatentRVA",
+      "va": "0x1005ab030",
+      "rva": "0x5ab030",
+      "length": 64,
+      "bytes": "fc6fbaa9fa6701a9f85f02a9f65703a9f44f04a9fd7b05a9fd4301915f000039410c0034f50300aa083840f909e481526901a072096969f8292140b9690b5037",
+      "sha256": "8ecb6fe2546571e7313e645320416041d7f79f4017d87d58a9b35e89135a630d"
+    },
+    {
+      "name": "PHBattleCurrentBadgeRVA",
+      "va": "0x1005aac94",
+      "rva": "0x5aac94",
+      "length": 64,
+      "bytes": "f657bda9f44f01a9fd7b02a9fd830091f30300aac48dfe9700010037b5ad0090b5c23391a822579100c11b9191b5fa971f140071c100005400008052fd7b42a9",
+      "sha256": "e5c0d49b3f4b6b5e7351d69a1789a7eb44b7b8446323f3e56211dccdb45409ee"
+    },
+    {
+      "name": "PHBattleBadgeBoostRVA",
+      "va": "0x100578cc8",
+      "rva": "0x578cc8",
+      "length": 64,
+      "bytes": "f44fbea9fd7b01a9fd430091f30300aa20af00d000c03391e10313aa0200805203008052c4fdff971f5c0071a0010054e80300aa000080521f1d007161030054",
+      "sha256": "8342c7e480be12550aed3536e43cfaf5e0bd95c25afcab92f7be636038edbe3d"
+    },
+    {
+      "name": "PHBattleAdvanceTeamRVA",
+      "va": "0x1006117a4",
+      "rva": "0x6117a4",
+      "length": 64,
+      "bytes": "ff0302d1fc6f02a9fa6703a9f85f04a9f65705a9f44f06a9fd7b07a9fdc30191f30302aaf40301aaf50300aa083840f909e481526901a072086969f8680000b4",
+      "sha256": "dd177594144b248c5378212fbd1588ee6d3278640b9e43156eb06fb863b06ba5"
+    },
+    {
+      "name": "PHBattleAdvanceMemberRVA",
+      "va": "0x100575670",
+      "rva": "0x575670",
+      "length": 64,
+      "bytes": "e923bc6df65701a9f44f02a9fd7b03a9fdc30091f40301aaf30300aa00200791e01c0094f50300aae00313aa01008052d2d200941f00156b2d040054d5b98c52",
+      "sha256": "03b6d2534205c5191e007e5eb636b36c955dc73e42f533170b208526fa900bc7"
+    },
+    {
+      "name": "PHBattleMemberHasSkillRVA",
+      "va": "0x100019fe4",
+      "rva": "0x19fe4",
+      "length": 64,
+      "bytes": "f44fbea9fd7b01a9fd430091f30300aa00801391b5d21194c0000034e00313aa01008052784016941f000071e0d79f1afd7b41a9f44fc2a8c0035fd6f85fbca9",
+      "sha256": "64d1fc562dd48edcd08faeb13819a4b7af6ed5d358035997953457c3f53f2dc3"
+    },
+    {
+      "name": "PHBattleTeamSizeRVA",
+      "va": "0x10001959c",
+      "rva": "0x1959c",
+      "length": 64,
+      "bytes": "fd7bbfa9fd0300910000805273d314946000003782d3149460000036c00080520900001428da00b008c133910821579100c11b914dfb10941f1c0071a8008052",
+      "sha256": "e1ad2a991ce4c5cdf08d0cfebc9927175e1c41f81406b3b2115634618cb25b23"
+    },
+    {
+      "name": "PHBattleSoloRulesRVA",
+      "va": "0x10054e374",
+      "rva": "0x54e374",
+      "length": 64,
+      "bytes": "f44fbea9fd7b01a9fd430091f30300aa88b0009008c133910821579100c11b91dc27fc971f2c007168020052e813881a1f28007100159f1afd7b41a9f44fc2a8",
+      "sha256": "5e4193b3c1399610f3197aad1a56c4ff63dc3afafd13338ee53b1fd35d529011"
+    },
+    {
+      "name": "PHBattleSharedHelperRVA",
+      "va": "0x100242c30",
+      "rva": "0x242c30",
+      "length": 64,
+      "bytes": "f657bda9f44f01a9fd7b02a9fd830091147c40b994010034e8c8009008c1339109468c52e918a072086969f8150940f9a002148b61028052020080d257feff97",
+      "sha256": "742163faab9e84fc3f80741f7e967da57f5b26e539dd9790f44fc9821c4bdcb6"
+    },
+    {
+      "name": "PHBattleSharedLeaderRVA",
+      "va": "0x100242cf8",
+      "rva": "0x242cf8",
+      "length": 64,
+      "bytes": "f657bda9f44f01a9fd7b02a9fd830091147c40b914050034e8c8009008c1339109468c52e918a072086969f8150940f9a002148b61028052020080d225feff97",
+      "sha256": "fdea9894a10123a88a6d32526211c721acd840c769fe3c422320cefb608f9c79"
+    },
+    {
+      "name": "PHBattleMaximumHPRVA",
+      "va": "0x1006062c0",
+      "rva": "0x6062c0",
+      "length": 64,
+      "bytes": "e923bc6df65701a9f44f02a9fd7b03a9fdc30091f30300aa2826019008211491083940f909e481526901a072006969f8c1ecf09740010034f40300aa1f000071",
+      "sha256": "35ecda57c8d39103470f6c18a2a436cbde2fe742a8038b55dbb8537c226c1f27"
+    },
+    {
+      "name": "PHBattleAdjustHPRVA",
+      "va": "0x100611f84",
+      "rva": "0x611f84",
+      "length": 64,
+      "bytes": "e923bb6df85f01a9f65702a9f44f03a9fd7b04a9fd030191f40302aaf60301aaf30300aa172189520000178b45a9fd97f50300aae00313aac1d0ff971f00166b",
+      "sha256": "05fe32ece9f4efba205e26da33ed96b522a0047ac5f21579ba8748e252a7a610"
+    },
+    {
+      "name": "PHBattleAssistBuildGuardRVA",
+      "va": "0x10053d394",
+      "rva": "0x53d394",
+      "length": 64,
+      "bytes": "f44fbea9fd7b01a9fd430091f30301aa0820a052280000b93f180039012840b9e10300340200805251faff97082040796802007908284079680a007908484039",
+      "sha256": "c887fe31adb10d8ca149d2f63c234075afe2e1b6e0ec370257cb3fd2cf7471f0"
+    },
+    {
+      "name": "PHBattleAssistCopyGuardRVA",
+      "va": "0x10048d0cc",
+      "rva": "0x48d0cc",
+      "length": 64,
+      "bytes": "c92200b9c006803d02000014080080d2c80600f90820a052c8e20bb8df120339650000b4a80040f9c8e20bf888b600b008c1339109f091520001098bffb80294",
+      "sha256": "6cae6440c7fb8b46c888fbfdd95c81098316265a1cbe6220b626c202e964c31d"
+    },
+    {
+      "name": "PHBattleAssistInitGuardRVA",
+      "va": "0x1005abbd4",
+      "rva": "0x5abbd4",
+      "length": 64,
+      "bytes": "bf0319f80820a052a88318b8bfe318383f140039083840f909e481526901a072006969f8ba5af29797ad00f0f7c23391400c003460e20291e742ff97f50300aa",
+      "sha256": "a548ae75831c9cfda96bd579453c394eab5f4f56d684beb11f4e23538399def7"
+    },
+    {
+      "name": "PHBattleAssistDisableGuardRVA",
+      "va": "0x1005ac534",
+      "rva": "0x5ac534",
+      "length": 64,
+      "bytes": "08e481526801a072276968f8c70000b4e8844039880018360820a052a88318b8bfe31838b9e37329ba0359f8a8e301d1e80300f960821391e6a30091e10315aa",
+      "sha256": "9ec632c6fc7b61bc4d91eac00b87d0d047824c1f54abd3a14a2eff4724dbfe0e"
+    },
+    {
+      "name": "PHBattleSpecialLevelRuleGuardRVA",
+      "va": "0x1005fd520",
+      "rva": "0x5fd520",
+      "length": 64,
+      "bytes": "fd7bbfa9fd030091083840f909e481526901a072006969f89d0df1971f2c0071e0179f1afd7bc1a8c0035fd6eb2bb86de923016dfc6f02a9fa6703a9f85f04a9",
+      "sha256": "0a1ecffecfb89445304bd8750994c1b40006e00e68e2fb3dbc58c89832d08aab"
+    },
+    {
+      "name": "PHBattleDungeonTypeGuardRVA",
+      "va": "0x100240bac",
+      "rva": "0x240bac",
+      "length": 64,
+      "bytes": "00484079c0035fd6087c40b9c8010034ff8300d1fd7b01a9fd430091bfc31fb8a21300d1c1058052e1fdff97a8c35fb81f00007100119f1afd7b41a9ff830091",
+      "sha256": "8bf360170ad3f9e36a496bae29343f6bde869a8b84f7b19477839f5d800169d0"
+    },
+    {
+      "name": "PHBattleSpecialLevelBranchGuardRVA",
+      "va": "0x1005ac35c",
+      "rva": "0x5ac35c",
+      "length": 64,
+      "bytes": "e00314aa70440194c00a003460220491a941ff97600a003508f09152e002088be10315aa613cfe970880c6791f0500714b070054a8035ab81f8d0171c90d8052",
+      "sha256": "fa237ca1fc60604badfe4ab006eafa87814965402f2a03fdd61ac3227a883c7f"
+    },
+    {
+      "name": "PHBattleSpecialLevelRebuildGuardRVA",
+      "va": "0x1005ac480",
+      "rva": "0x5ac480",
+      "length": 64,
+      "bytes": "60a203912a2eff97e503002ae8a30091e80300f960821391e10315aa22008052e30318aae40319aae60317aa070080d20d8cfb9768224a79a8031ab860a20191",
+      "sha256": "585990a1ccdc176cd9599cbe7ffcba2c2d25f1a7dbbdbe71758eea216d56e257"
+    },
+    {
+      "name": "PHBattleMemberExperienceGuardRVA",
+      "va": "0x100577d2c",
+      "rva": "0x577d2c",
+      "length": 64,
+      "bytes": "090840b9083901900af143b948b300f00b494ab9080040b96c518b52ec50ad7208010c4aac008052080588138c050071c1ffff544901094a29010b4a0a0440b9",
+      "sha256": "48543e012bb570fdbe3cd15e7834363ff48d092f1505375b5d47eb0fc5bc0bde"
+    },
+    {
+      "name": "PHBattleExperienceLevelGuardRVA",
+      "va": "0x10048f4e4",
+      "rva": "0x48f4e4",
+      "length": 64,
+      "bytes": "fa67bba9f85f01a9f65702a9f44f03a9fd7b04a9fd030191f70306aaf50305aaf30303aaf60302aaf80301aaf40300aaa60b40f908008012bf0008ebb930889a",
+      "sha256": "a09a4ffe5ef8b711aedce89925dab3a23cfd9417b0ebfdbe1446ce06636f8f3a"
+    },
+    {
+      "name": "PHBattleExperienceThresholdGuardRVA",
+      "va": "0x1002b6704",
+      "rva": "0x2b6704",
+      "length": 64,
+      "bytes": "3f0800716a000054000080d2c0035fd63f900171c3010054080040f90881c6791f0500714b0100543fbc01718303005408a085522826a0722808081b09509352",
+      "sha256": "69dac0148f9d18a1bf5ac1796806d55fe8a859a18ad361fa068f500ee7137570"
+    }
+  ],
+  "input": {
+    "manager_pointer_rva": "0x2ad46d8",
+    "slots_per_bank": 5,
+    "record_bytes": 264,
+    "frame_bank_offset": 1320,
+    "snapshot_bytes": 2642,
+    "event_bytes_offset": 213,
+    "frame_tracking_offset": 219,
+    "raw_deferred_tap_offset": 220,
+    "raw_touch_pointer_offset": 248,
+    "raw_count_offset": 2640,
+    "frame_count_offset": 2641,
+    "drag_pointer_impl_offset": "0x988b8"
+  },
+  "badge": {
+    "table_save_offset": "0xa0",
+    "table_end_save_offset": "0xb0",
+    "count_save_offset": "0x24e8",
+    "record_bytes": 180,
+    "owned_save_offset": "0x52f39c",
+    "owned_xor": "0x9a69f65a",
+    "device_verified": false
+  },
+  "timer": {
+    "phase_impl_offset": "0x92978",
+    "pending_impl_offset": "0x92a00",
+    "flags_impl_offset": "0xafef0",
+    "countdown_pointer_impl_offset": "0xb0f20",
+    "popup_pointer_impl_offset": "0xbea58",
+    "hold_impl_offset": "0xb35c2",
+    "automatic_phases": [
+      2,
+      30
+    ],
+    "manual_popup_phase": 58,
+    "manual_popup_pending": 32,
+    "manual_resume_phase": 2,
+    "device_verified": false
+  },
+  "automatic_entry": {
+    "timing": "Single player only; first eligible completed drawFrame after constructor, during a fresh wave-zero intro",
+    "resume_flag_mask": "0x80000000",
+    "skill_boost_awakenings": {
+      "21": 1,
+      "56": 2,
+      "145": 2,
+      "105": -1
+    },
+    "latent": {
+      "id": 47,
+      "boost": 3
+    },
+    "badge": "Native current badge and native badge boost",
+    "charging": "Native 0x100606bdc loop; owned charge mirrors reset before the loop",
+    "failure_recovery": "Restore changed profiles, original charges and HP only while the live battle remains single player; preserve audit flags; stop if selectors change",
+    "awakening_rules": "Apply the constructor zero-SB-awakening rule at dungeon+33 bit 4 or impl+0xb466c bits 4..9",
+    "banked_teams": "Disabled; no bank selection, replacement, charging, HP update, restoration or profile release",
+    "current_hp": "Single player only: after the full team/SB batch, native maximum 0x1005fba18 plus 0x1006073a4(..., maximum, 1) initializes current HP and its display",
+    "rebind_timing": "Disabled; multiplayer rebind implementation removed",
+    "board_limit": "Constructor-generated board dimensions and opening board are not regenerated by the team refresh."
+  },
+  "banked_teams": {
+    "multiplayer": [
+      1,
+      4
+    ],
+    "capacity": 8,
+    "visible_slots": 6,
+    "native_storage_stride": "0x6d88",
+    "source_key": [
+      "team",
+      "native-source-slot"
+    ],
+    "synchronization": "Native 0x10006f800 calls 0x10000efd8 before selecting stored teams; no account-owned card record is modified",
+    "helper": "Other team leader; special shared leader/helper rules follow 0x100019ba8",
+    "restore": "Disabled; discard local intent and leave attached allocations to native scene cleanup",
+    "device_verified": false,
+    "enabled": false
+  },
+  "multiplayer_device_report": "2026-10-28: local team appeared replaced, other players retained original team; derived values did not appear rebuilt and disconnects occurred. Exact server rejection reason unverified.",
+  "assist_comparison": {
+    "descriptor_offset": "0x59e",
+    "bytes": 8,
+    "padding_byte": 7,
+    "no_assist_unused_bytes": [
+      4,
+      5
+    ],
+    "other_fields": "compared-exactly",
+    "dungeon_assist_disabled": {
+      "flag": "dungeon+33 bit 3 (0x08)",
+      "source_id": "member+1458 remains the profile assist ID and is compared exactly",
+      "effective_descriptor": "member+1438 must be 00 00 00 01 00 00 00 after normalizing unused bytes",
+      "rule_check": "same dungeon pointer and flags before and after the profile transaction"
+    }
+  },
+  "migration": {
+    "from_target_id": "jp.gungho.pad-ios-23.6.1-107553",
+    "to_target_id": "jp.gungho.pad-ios-23.7.0-108626",
+    "date": "2026-12-22",
+    "device_verified": false
+  }
+}

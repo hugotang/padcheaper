@@ -1,5 +1,4 @@
 // Fresh protected evidence for a bound single-player plan. No diagnostic cache.
-#include "PHOrbFixedNativeGuards.h"
 bool CheckFixedCode(uintptr_t header) {
     for (const auto &g : PHOrbFixedTextGuards) {
         uint8_t bytes[64];
@@ -24,11 +23,11 @@ bool ReadFixedFields(PHOrbSnapshot &state) {
     uint8_t movement=0,immediate=0,popup=0; uintptr_t overlayA=0,overlayB=0;
     if (!PHReadU32(h+PHBattleKey1RVA,&k1) || !PHReadU32(h+PHBattleKey2RVA,&k2) ||
         !Decode(p+PHOrbEnemyCountOffset,k1,k2,0x766cfc6du,count) || count>8 ||
-        !PHReadU16(p+753336,&target) || int16_t(target)<-1 || int16_t(target)>=int(count) ||
-        !PHReadU32(p+601584,&out.targetInputMode) || !PHReadU16(p+739544,&out.forcedTargetTurns) ||
+        !PHReadU16(p+PHOrbFixedTargetOffset,&target) || int16_t(target)<-1 || int16_t(target)>=int(count) ||
+        !PHReadU32(p+601584,&out.targetInputMode) || !PHReadU16(p+PHOrbFixedForcedTargetTurnsOffset,&out.forcedTargetTurns) ||
         !PHReadU16(p+603008,&selection) || !PHReadU8(p+600479,&out.targetDebounce) ||
-        !PHReadU8(p+734608,&movement) || !PHReadU8(p+601627,&immediate) || !PHReadU8(p+600488,&popup) ||
-        !PHReadPointer(h+0x2ab8e60,&overlayA) || !PHReadPointer(h+0x2abd058,&overlayB)) return false;
+        !PHReadU8(p+PHOrbFixedMovementOffset,&movement) || !PHReadU8(p+601627,&immediate) || !PHReadU8(p+600488,&popup) ||
+        !PHReadPointer(h+PHOrbFixedOverlayARVA,&overlayA) || !PHReadPointer(h+PHOrbFixedOverlayBRVA,&overlayB)) return false;
     out.target=int8_t(int16_t(target)); out.targetKnown=true; out.memberSelection=int16_t(selection);
     out.count=uint8_t(count); unsigned living=0;
     for (unsigned i=0;i<count;++i) {

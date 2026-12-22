@@ -6,6 +6,7 @@
 #include "PHFourPolicy.h"
 #include "PHOrbFourRecovery.h"
 #include "PHFourGenerated.h"
+#include "PHBattleGenerated.h"
 #include "PHStageGenerated.h"
 #include "PHOrbGenerated.h"
 #include <array>
@@ -75,21 +76,21 @@ uintptr_t Button(uintptr_t header,uintptr_t w,uint16_t id) {
 
 bool Draft(PHFourState &s) {
     s.readStage="draft-header";
-    uintptr_t h=s.frame.header,save=h+PHSaveRVA,shared=h+0x1b38890;
+    uintptr_t h=s.frame.header,save=h+PHSaveRVA,shared=h+PHFourSharedRVA;
     float fade=0,offset=0,target=0,offerPosition=0,offerTarget=0; int32_t velocity=0;
     uint8_t active=0;
-    if (!Read(s.handler+32,s.data) || !Range(s.data,81600) || !Read(h+0x2acfbec,s.seat) || s.seat>=4 ||
-        !Read(h+0x13ba78e,s.draftPhase) || !Read(h+0x13ba792,s.draftStep) ||
+    if (!Read(s.handler+32,s.data) || !Range(s.data,81600) || !Read(h+PHFourSeatRVA,s.seat) || s.seat>=4 ||
+        !Read(h+PHFourDraftPhaseRVA,s.draftPhase) || !Read(h+PHFourDraftStepRVA,s.draftStep) ||
         !Read(s.data+81428,s.modalKind) || !Read(s.data+81432,s.modal) ||
         !Read(s.data+81456,s.hostFlags) || !Read(s.data+81444,s.request) || !Read(s.impl+46036,s.implFlags) ||
         !Read(s.data+81260,offset) || !Read(s.data+81264,target) || !Read(s.data+81392,velocity) ||
-        !Read(h+0x13ba910,fade) || !Read(s.data+80760,s.clock) || !Read(s.data+80768,active) || active>1 ||
+        !Read(h+PHFourDraftFadeRVA,fade) || !Read(s.data+80760,s.clock) || !Read(s.data+80768,active) || active>1 ||
         !PHReadMemory(shared+85064+16u*s.seat,s.selected,sizeof(s.selected))) return false;
     s.timerActive=active;
     s.readStage="draft-event";
-    s.hostKnown=WindowSource(s.window,s.impl,h+0x13ba748);
+    s.hostKnown=WindowSource(s.window,s.impl,h+PHFourDraftCallbackRVA);
     if (!s.hostKnown || !PHFourDraftRole(s) || !DraftEventSource(save,shared,s)) return false;
-    s.modalOwned=s.modal && WindowSource(s.modal,s.impl,h+0x13ba748);
+    s.modalOwned=s.modal && WindowSource(s.modal,s.impl,h+PHFourDraftCallbackRVA);
     const bool draftDialog=s.draftPhase==7 && s.draftStep==0 && PHFourSelected(s)==4 &&
         (s.implFlags&0x800u) && s.modalOwned && (s.modalKind==39 || s.modalKind==40);
     s.blocked|=((s.modal || s.modalKind) && !draftDialog) || (s.hostFlags&0x100u) || s.draftPhase>9;
@@ -136,14 +137,14 @@ bool Draft(PHFourState &s) {
     s.readStage="draft-layout";
     uint16_t size[2]{}; uint32_t layout=0,display=0; uint8_t tall=0;
     if (!Viewport(h,size) || !Read(h+PHStageLayoutRVA,layout) || !Read(h+PHStageTallLayoutRVA,tall) || tall>1 ||
-        !Read(h+0x1b4efb8,display)) return false;
+        !Read(h+PHFourDisplayModeRVA,display)) return false;
     if (s.draftPhase==9) {
         s.readStage="draft-ready";
         // 0x100353BA0: at least two present players, every present player's
         // four native HOLD slots populated. The host's ready bit is separate.
         unsigned present=0; bool ready=true; float targetStart=0,currentStart=0;
         if (!Read(shared+9408u*s.seat+24,s.localFlags) ||
-            !Read(h+0x13ba974,targetStart) || !Read(h+0x13ba978,currentStart)) return false;
+            !Read(h+PHFourStartTargetRVA,targetStart) || !Read(h+PHFourStartCurrentRVA,currentStart)) return false;
         for (unsigned i=0;i<4;++i) {
             if (!Read(shared+9408u*i+28,s.participants[i]) ||
                 !PHReadMemory(shared+85064+16u*i,s.readyMembers[i],sizeof(s.readyMembers[i]))) return false;
@@ -160,7 +161,7 @@ bool Draft(PHFourState &s) {
         else {
             // Native 0x10056E6F8 -> sprite1209 height, not a guessed screen offset.
             uintptr_t resources=0,table=0; uint16_t spriteHeight=0;
-            if (!Read(h+0x2c97f08,resources) || !Range(resources,64) || !Read(resources+16,table) ||
+            if (!Read(h+PHFourResourcesRVA,resources) || !Range(resources,64) || !Read(resources+16,table) ||
                 !table || table>UINTPTR_MAX-16u*1210 || !Read(table+16u*1209+10,spriteHeight)) return true;
             s.startY=float(spriteHeight+(layout==2 ? 804 : 923));
         }
@@ -168,12 +169,12 @@ bool Draft(PHFourState &s) {
         return true;
     }
     if (draftDialog) {
-        s.canAcceptDraft=controls && timeReady && Window(s.modal,s.impl,h+0x13ba748);
+        s.canAcceptDraft=controls && timeReady && Window(s.modal,s.impl,h+PHFourDraftCallbackRVA);
         return true;
     }
     s.interactive=controls && !s.modal && !s.modalKind && (s.draftStep==0 || s.draftStep==3) && fade==1 && timeReady;
     s.readStage="draft-animation";
-    if (!Read(h+0x13ba924,offerPosition) || !Read(h+0x13ba928,offerTarget) ||
+    if (!Read(h+PHFourOfferPositionRVA,offerPosition) || !Read(h+PHFourOfferTargetRVA,offerTarget) ||
         !std::isfinite(offerPosition) || !std::isfinite(offerTarget)) return false;
     s.refreshX=float(size[0]>>1); s.refreshY=layout==2 ? 850 : display==3 ? 1052 : 1023;
     const int height=tall ? (layout==2 && size[1]>960 ? 2*int(size[1])-1512 : int(size[1])-552) :
@@ -245,35 +246,35 @@ bool Capture(PHFourState &s,PHBattleFrame frame,NSString **reason) {
         if (s.phase==50 || s.phase==61) s.blocked=true;
         return true;
     }
-    const uintptr_t expected=s.menu==260 ? h+0x2acc5a0 : s.menu==267 ? h+0x2acc650 : PHFourDraftMenu(s.menu) ? h+0x2acc5d0 : 0;
+    const uintptr_t expected=s.menu==260 ? h+PHFourLobbyHandlerRVA : s.menu==267 ? h+PHFourOverviewHandlerRVA : PHFourDraftMenu(s.menu) ? h+PHFourDraftHandlerRVA : 0;
     if (!expected) return true;
     uintptr_t node=0,vt=0;
     s.readStage="dispatch-owner";
     // Verify the native dispatch table as well as the current host. Adjacent
-    // menu266 uses 0x2acc638, not the Auto Match handler at 0x2acc650.
-    if (!Read(h+0x12af788+8u*s.menu,check) || check!=expected ||
+    // menu266 uses PHFourRoomHandlerRVA, not the Auto Match handler at PHFourOverviewHandlerRVA.
+    if (!Read(h+PHFourDispatchTableRVA+8u*s.menu,check) || check!=expected ||
         !Read(s.impl+3704,node) || !Range(node,32) || !Read(node+16,s.window) || !Read(node+24,s.handler) ||
         s.handler!=expected || !Read(s.handler,vt) ||
-        vt!=h+(s.menu==260 ? 0x113e230 : s.menu==267 ? 0x113e9a8 : 0x113e4b0)) return false;
+        vt!=h+(s.menu==260 ? PHFourLobbyVtableRVA : s.menu==267 ? PHFourOverviewVtableRVA : PHFourDraftVtableRVA)) return false;
     uintptr_t callback=0;
     s.readStage="window-source";
     if (s.menu==260) {
         uintptr_t window=0; uint8_t enabled=0; uint32_t onboarding=0;
         if (!Read(s.handler+32,window) || window!=s.window || !Read(s.handler+24,s.modalKind) ||
             !Read(s.handler+40,enabled) || !Read(s.handler+16,onboarding)) return false;
-        callback=h+0x12ae8f8;
+        callback=h+PHFourLobbyCallbackRVA;
         s.page=PHFourLobby; s.blocked|=s.modalKind || onboarding; s.interactive=(enabled&1u)!=0;
     } else if (s.menu==267) {
         uintptr_t data=0,window=0;
         if (!Read(s.handler+40,window) || window!=s.window || !Read(s.handler+24,data) || !Range(data,16) ||
             !Read(data,s.modalKind) || !Read(data+8,s.modal)) return false;
-        s.data=data; s.page=PHFourOverview; callback=h+0x13bad00; s.interactive=true;
+        s.data=data; s.page=PHFourOverview; callback=h+PHFourOverviewCallbackRVA; s.interactive=true;
         if (s.modal || s.modalKind) {
             if (s.modal && s.modalKind==3) { s.page=PHFourQueueConfirm; s.window=s.modal; }
             else s.blocked=true;
         }
     } else {
-        callback=h+0x13ba748; s.interactive=true;
+        callback=h+PHFourDraftCallbackRVA; s.interactive=true;
     }
     s.interactive &= !s.nativeInputBlocked && !s.blocked && Window(s.window,s.impl,callback);
     if (!Read(s.window+338,s.serial)) return false;

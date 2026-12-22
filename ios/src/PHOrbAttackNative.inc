@@ -1,7 +1,6 @@
-// Read-only JP23.6.1 baseline. See attack-planning-20261204.json and
+// Read-only JP23.7.0 baseline. See attack-planning-20261204.json and
 // attack-shapes-20261205.json for native
 // consumers; no previous-removal +924/+928/+932 caches or native getters.
-#include "PHOrbAttackGuards.h"
 #include "PHOrbAttackScore.h"
 bool CheckAttackCode(uintptr_t header) {
     const size_t count=sizeof(AttackGuards)/sizeof(*AttackGuards);
@@ -31,7 +30,7 @@ bool CollectAttackRoster(const PHOrbSnapshot &state, uint32_t key1, uint32_t key
     uint64_t signature=UINT64_C(14695981039346656037);
     auto mix=[&](uint64_t value) { for (unsigned i=0;i<8;++i) { signature^=uint8_t(value>>(8*i)); signature*=UINT64_C(1099511628211); } };
     uint32_t fixed=0;
-    if (!Decode(state.identity.impl+753360,key1,key2,0x766cfc6du,fixed) || fixed>INT32_MAX) return false;
+    if (!Decode(state.identity.impl+PHOrbAttackFixedOffset,key1,key2,0x766cfc6du,fixed) || fixed>INT32_MAX) return false;
     mix(fixed);
     for (unsigned slot=0;slot<6;++slot) {
         const auto &member=state.automation.members[slot];

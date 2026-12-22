@@ -1,4 +1,4 @@
-// Result-only presentation controls, mapped from JP 23.6.1. No animation,
+// Result-only presentation controls, mapped from JP 23.7.0. No animation,
 // rank, inventory or acquisition flags are written by the automation.
 bool PresentationRead(PHStageState &s) {
     auto &p=s.presentation; p={};
@@ -14,20 +14,20 @@ bool PresentationRead(PHStageState &s) {
     if (s.phase == 81 || s.phase == 83) {
         if (s.phase == 81 && PHStageRankSkipPhase(s.result) && !p.rankSkipDone) {
             float alpha=0, target=0;
-            if (!Read(s.impl+3033396,alpha) || !Read(s.impl+3033400,target) ||
+            if (!Read(s.impl+PHStageRankSkipAlphaOffset,alpha) || !Read(s.impl+PHStageRankSkipAlphaOffset+4,target) ||
                 !std::isfinite(alpha) || !std::isfinite(target) || alpha < 0 || alpha > 1 || target < 0 || target > 1) return false;
             p.rankSkipVisible=alpha == 1 && target == 1;
         }
         return true;
     }
-    // 0x10045D86C supplies the current drop to 0x10022CF68 with return87.
+    // 0x1004694AC supplies the current drop to 0x10022E998 with return87.
     // Gacha and other acquisition callers have different return routes.
     int16_t count=0, index=-1;
     uint32_t drop=0;
     if (!Read(s.impl+8012,p.returnPhase) || p.returnPhase != 87 ||
         !Read(save+PHStageDropCountOffset,count) || count <= 0 || count > PHStageMaxDrops ||
         !Read(s.impl+10036,index) || index < 0 || index >= count ||
-        !Read(s.impl+3035848,p.instance) || !p.instance ||
+        !Read(s.impl+PHStageDropInstanceOffset,p.instance) || !p.instance ||
         !Read(save+PHStageDropInstancesOffset+4u*unsigned(index),drop) || drop != p.instance ||
         !Read(s.impl+8444+40u*unsigned(index),p.catalog) || !p.catalog) return false;
     p.dropCount=uint16_t(count); p.dropIndex=uint16_t(index); p.known=true;
@@ -35,7 +35,7 @@ bool PresentationRead(PHStageState &s) {
     if (s.result == 1) {
         uint8_t ready=0, started=0, rarity=0; uint16_t number=0;
         float current=0, target=0, initial=0;
-        if (!Read(s.impl+3038192,p.actor) || !Range(p.actor,112) ||
+        if (!Read(s.impl+PHStageRevealActorOffset,p.actor) || !Range(p.actor,112) ||
             !Read(p.actor+88,number) || number != p.catalog || !Read(p.actor+86,rarity) || rarity > 20 ||
             !Read(p.actor+108,ready) || ready > 1 || !Read(p.actor+109,started) || started > 1 ||
             !Read(p.actor,initial) || !Read(p.actor+60,current) || !Read(p.actor+64,target) ||
@@ -69,16 +69,16 @@ bool PresentationRead(PHStageState &s) {
         }
         p.revealReady=readyForTap && !started && current == 0 && target == 0;
     } else if (s.result == 3) {
-        const uintptr_t detail=s.impl+3035856;
+        const uintptr_t detail=s.impl+PHStageDetailBaseOffset;
         uintptr_t record=0, modal=0, extra=0; uint32_t instance=0, recordID=0, tracking=0, flags=0, mode=0;
         uint16_t number=0; uint8_t owned=0; int8_t depth=0;
         float alpha=0, target=0, highlight=0, highlightTarget=0, expanded=0, expandedTarget=0;
-        if (!Read(detail+2088,p.detailPhase) || !Read(detail+1144,instance) || instance != p.instance ||
-            !Read(detail+1509,owned) || owned != 1 || !Read(detail+1528,mode) || mode != 1 ||
-            !Read(detail+2264,record) || !Range(record,72) ||
+        if (!Read(detail+PHStageDetailPhaseOffset,p.detailPhase) || !Read(detail+PHStageDetailInstanceOffset,instance) || instance != p.instance ||
+            !Read(detail+PHStageDetailOwnedOffset,owned) || owned != 1 || !Read(detail+PHStageDetailModeOffset,mode) || mode != 1 ||
+            !Read(detail+PHStageDetailRecordOffset,record) || !Range(record,72) ||
             !Read(record+8,recordID) || recordID != p.instance || !Read(record+16,number) || number != p.catalog ||
-            !Read(detail+2112,modal) || !Read(detail+2120,extra) || !Read(detail+1964,depth) ||
-            !Read(detail+1316,tracking) || !Read(detail+1976,flags) ||
+            !Read(detail+PHStageDetailModalOffset,modal) || !Read(detail+PHStageDetailExtraOffset,extra) || !Read(detail+PHStageDetailDepthOffset,depth) ||
+            !Read(detail+PHStageDetailTrackingOffset,tracking) || !Read(detail+PHStageDetailFlagsOffset,flags) ||
             !Read(detail+420,alpha) || !Read(detail+424,target) ||
             !Read(detail+520,highlight) || !Read(detail+524,highlightTarget) ||
             !Read(detail+620,expanded) || !Read(detail+624,expandedTarget)) return false;

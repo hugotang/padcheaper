@@ -1,13 +1,44 @@
 #!/usr/bin/env python3
-"""Generate the reviewed 23.6.1 orb/input layout, with independent code guards."""
+"""Generate the reviewed orb/input layout, with independent code guards."""
 import hashlib
 import json
 from pathlib import Path
 import re
 
+from target_config import load_current, load_pad_manifest, manifest_path, pad_text_limit
 
-def generate(manifest):
-    if manifest['schema'] != 1 or manifest['target_id'] != 'jp.gungho.pad-ios-23.6.1-107553':
+
+EXTRA_GUARD_SPECS = (
+    ('fixed', 'PHOrbFixedTextGuards', 9),
+    ('healing', 'HealingGuards', 161),
+    ('enemy_turn', 'EnemyTurnGuards', 9),
+    ('attack', 'AttackGuards', 738),
+    ('master', 'MasterGuards', 45),
+    ('four_conversion', 'FourConversionGuards', 18),
+    ('four_revival', 'FourRevivalGuards', 12),
+)
+
+
+def emit_guard_table(lines, array_name, entries, text_limit, with_count=False):
+    lines.append(f'static const PHOrbTextGuard {array_name}[] = {{')
+    for entry in entries:
+        raw = bytes.fromhex(entry['bytes'])
+        rva = int(entry['rva'], 0)
+        if (len(raw) != 64 or entry['length'] != 64 or not 0x4000 <= rva < text_limit or
+                hashlib.sha256(raw).hexdigest() != entry['sha256']):
+            raise ValueError(f'Invalid guard in {array_name}: {entry.get("rva")}')
+        lines.append('    {0x%xu, {%s}},' % (rva, ', '.join(f'0x{x:02x}' for x in raw)))
+    if with_count:
+        lines += ['};', f'static const size_t {array_name[:-1]}Count = sizeof({array_name}) / sizeof({array_name}[0]);']
+    else:
+        lines.append('};')
+
+
+def generate(manifest, current=None, pad_manifest=None):
+    current = current or load_current()
+    pad_manifest = pad_manifest or load_pad_manifest(current['version'])
+    text_limit = pad_text_limit(pad_manifest)
+    if manifest['schema'] != 1 or manifest['target_id'] != current['target_id']:
         raise ValueError('Unsupported orb target')
     if manifest['scope'] != {'multiplayer': {
                                  'input': 'explicit-local-once', 'modes': [7, 11, 10], 'selector': 1,
@@ -360,10 +391,6 @@ def generate(manifest):
     enemy_combo_guards = {'PHOrbEnemyCombo' + name + 'RVA' for name in (
         'Threshold', 'Bypass', 'Adjustment', 'AdjustmentSubtract', 'AdjustmentSkip', 'AdjustmentRecord', 'ActualCount', 'UpperThreshold')}
     stage_absorb_guards = {'PHOrbStageNoSkyfallPredicateRVA', 'PHOrbStageNoSkyfallDropRVA'}
-    if int(manifest['fields']['PHOrbStageNoSkyfallOffset'], 0) != 0xb629a:
-        raise ValueError('Unreviewed Stage no-skyfall layout')
-    if int(manifest['fields']['PHOrbNoSkyfallDurationOffset'], 0) != 0xb48ec:
-        raise ValueError('Unreviewed temporary no-skyfall duration')
     enemy_threat_guards = {'PHOrbEnemyThreat' + name + 'RVA' for name in (
         'PrepareAttached', 'PrepareOrder', 'MultiRange', 'MultiClamp', 'MultiHit', 'PercentParam', 'PercentExecute',
         'Gravity', 'DamageEnrage', 'DamageAddition', 'FloatRound', 'LayerRound', 'GravityFloor',
@@ -375,183 +402,175 @@ def generate(manifest):
     required |= stage_absorb_guards
     if {g['name'] for g in manifest['guards']} != required or len(manifest['guards']) != len(required):
         raise ValueError('Incomplete orb guards')
-    multiplayer_fields = {
-        'PHOrbMultiClockNumeratorRVA': 0x2c6fe74, 'PHOrbMultiClockDenominatorRVA': 0x2c6fe78,
-        'PHOrbMultiConnectionRVA': 0x1b37ab8, 'PHOrbMultiNetworkFlagsOffset': 0xafe70,
-        'PHOrbMultiSyncStateOffset': 0xa6398, 'PHOrbMultiSyncStepOffset': 0xa639c,
-        'PHOrbMultiDisconnectSeatOffset': 0xad6ec, 'PHOrbMultiResolveOffset': 0x9299a,
-        'PHOrbMultiTurnClockOffset': 0xa6368, 'PHOrbMultiMatchClockOffset': 0xafed8,
-        'PHOrbMultiCountdownOffset': 0xafc81, 'PHOrbMultiFinishedOffset': 0xb7e18,
-        'PHOrbMultiRecoverySourceOffset': 0xafe78, 'PHOrbMultiRecoveryFlagsOffset': 0xafe74,
-        'PHOrbMultiDialogOffset': 0xbe9e0,
+
+    required_field_groups = {
+        'PHOrbMulti': {
+            'PHOrbMultiClockNumeratorRVA', 'PHOrbMultiClockDenominatorRVA',
+            'PHOrbMultiConnectionRVA', 'PHOrbMultiNetworkFlagsOffset',
+            'PHOrbMultiSyncStateOffset', 'PHOrbMultiSyncStepOffset',
+            'PHOrbMultiDisconnectSeatOffset', 'PHOrbMultiResolveOffset',
+            'PHOrbMultiTurnClockOffset', 'PHOrbMultiMatchClockOffset',
+            'PHOrbMultiCountdownOffset', 'PHOrbMultiFinishedOffset',
+            'PHOrbMultiRecoverySourceOffset', 'PHOrbMultiRecoveryFlagsOffset',
+            'PHOrbMultiDialogOffset',
+        },
+        'PHOrbLeader': {
+            'PHOrbLeaderSkillOffset', 'PHOrbLeaderCatalogNextOffset',
+            'PHOrbLeaderCatalogRecordsOffset',
+            'PHOrbLeaderExtraFlagOffset', 'PHOrbLeaderExtraRegistryRVA',
+            'PHOrbLeaderExtraSelectionOffset', 'PHOrbLeaderExtraStride',
+            'PHOrbLeaderExtraSkillOffset',
+        },
+        'PHOrbObservation': {
+            'PHOrbObservationCooldownOffset', 'PHOrbObservationAssistVoidOffset',
+            'PHOrbObservationAddedAwakeningsOffset', 'PHOrbObservationProfileOffset',
+            'PHOrbObservationAwakeningGrantsOffset',
+        },
+        'PHOrbAssistRecovery': {
+            'PHOrbAssistRecoveryQueueOffset',
+            'PHOrbAssistRecoveryQueueCountOffset', 'PHOrbAssistRecoveryDispatchOffset',
+        },
+        'PHOrbEnemyCombo': {
+            'PHOrbEnemyComboThresholdOffset', 'PHOrbEnemyComboDurationOffset',
+            'PHOrbEnemyComboBypassOffset', 'PHOrbEnemyComboAdjustmentOffset',
+            'PHOrbEnemyComboSubtractOffset', 'PHOrbEnemyComboUpperDurationOffset',
+        },
+        'PHOrbComboBonus': {
+            'PHOrbComboBonusLeaderOffset', 'PHOrbComboBonusBadgeOffset',
+            'PHOrbComboBonusColorsOffset', 'PHOrbComboBonusAllLinksOffset',
+        },
+        'PHOrbDungeonDump': {
+            'PHOrbDungeonDumpCountAddress', 'PHOrbDungeonDumpWavesAddress',
+            'PHOrbDungeonDumpSpawnPointerOffset', 'PHOrbDungeonDumpSpawnWaveOffset',
+        },
+        'PHOrbEnemyActions': {
+            'PHOrbEnemyActionsMetadataRVA', 'PHOrbEnemyActionsCountRVA',
+            'PHOrbEnemyActionsPointerRVA', 'PHOrbEnemyActionsParameterOffset',
+            'PHOrbEnemyActionsCatalogIDOffset', 'PHOrbEnemyActionsRowsOffset',
+        },
+        'PHOrbEnemyDispatch': {
+            'PHOrbEnemyDispatchCacheOffset', 'PHOrbEnemyDispatchHookOffset',
+            'PHOrbEnemyDispatchSpecialOffset', 'PHOrbEnemyDispatchLoopOffset',
+            'PHOrbEnemyDispatchRedirectOffset',
+        },
+        'PHOrbEnemyDamage': {
+            'PHOrbEnemyDamageImmediateOffset', 'PHOrbEnemyDamageSpecialOffset',
+            'PHOrbEnemyDamageCallbackOffset',
+        },
+        'PHOrbEightReceipt': {
+            'PHOrbEightReceiptSkillOffset',
+            'PHOrbEightReceiptCatalogOffset', 'PHOrbEightReceiptSlotOffset',
+        },
+        'PHOrbFixed': {
+            'PHOrbFixedStartOffset', 'PHOrbFixedStartYOffset',
+            'PHOrbFixedOverlayARVA', 'PHOrbFixedOverlayBRVA',
+            'PHOrbFixedTargetOffset', 'PHOrbFixedForcedTargetTurnsOffset',
+            'PHOrbFixedMovementOffset',
+        },
+        'PHOrbAttack': {'PHOrbAttackFixedOffset'},
+        'PHOrbMaster': {'PHOrbMasterSpecialOffset'},
+        'PHOrbEnemyTurn': {
+            'PHOrbEnemyTurnReductionDurationOffset',
+            'PHOrbEnemyTurnAttrReductionBaseOffset',
+            'PHOrbEnemyTurnPackedStatusOffset',
+            'PHOrbEnemyTurnIncomingAttrOffset',
+            'PHOrbEnemyTurnIncomingAllOffset',
+        },
+        'PHOrbHealing': {
+            'PHOrbHealingEnvelopeBeginOffset', 'PHOrbHealingEnvelopeEndOffset',
+            'PHOrbHealingFixedOffset', 'PHOrbHealingBuffMultiplierOffset',
+            'PHOrbHealingBuffDurationOffset', 'PHOrbHealingBuffDelayOffset',
+            'PHOrbHealingTeamRCVLowOffset', 'PHOrbHealingTeamRCVHighOffset',
+            'PHOrbHealingTeamRCVAdjustOffset',
+        },
+        'PHOrbFour': {
+            'PHOrbFourRevivalSerialRVA', 'PHOrbFourRevivalSerialKey',
+            'PHOrbFourHealGuardRVA',
+        },
     }
-    if {name: int(value, 0) for name, value in manifest['fields'].items()
-            if name.startswith('PHOrbMulti')} != multiplayer_fields:
-        raise ValueError('Unreviewed multiplayer layout')
-    leader_fields = {
-        'PHOrbLeaderSkillOffset': 0x5c, 'PHOrbLeaderCatalogNextOffset': 0x33c,
-        'PHOrbLeaderCatalogRecordsOffset': 0x5ef164,
-        'PHOrbLeaderExtraFlagOffset': 0x44, 'PHOrbLeaderExtraRegistryRVA': 0x27c93e8,
-        'PHOrbLeaderExtraSelectionOffset': 0x5cc200, 'PHOrbLeaderExtraStride': 0x350,
-        'PHOrbLeaderExtraSkillOffset': 0x54,
-    }
-    if {name: int(value, 0) for name, value in manifest['fields'].items()
-            if name.startswith('PHOrbLeader')} != leader_fields:
-        raise ValueError('Unreviewed multiplayer leader layout')
-    observation_fields = {
-        'PHOrbObservationCooldownOffset': 0xb3a00, 'PHOrbObservationAssistVoidOffset': 0xb4a9c,
-        'PHOrbObservationAddedAwakeningsOffset': 520, 'PHOrbObservationProfileOffset': 1256,
-        'PHOrbObservationAwakeningGrantsOffset': 0xb5d2c,
-    }
-    if {name: int(value, 0) for name, value in manifest['fields'].items()
-            if name.startswith('PHOrbObservation')} != observation_fields:
-        raise ValueError('Unreviewed optional observation layout')
-    assist_recovery_fields = {'PHOrbAssistRecoveryQueueOffset': 47056,
-        'PHOrbAssistRecoveryQueueCountOffset': 47080, 'PHOrbAssistRecoveryDispatchOffset': 600632}
-    if {name: int(value, 0) for name, value in manifest['fields'].items()
-            if name.startswith('PHOrbAssistRecovery')} != assist_recovery_fields:
-        raise ValueError('Unreviewed assist recovery layout')
-    enemy_combo_fields = {'PHOrbEnemyComboThresholdOffset': 2208, 'PHOrbEnemyComboDurationOffset': 2224,
-        'PHOrbEnemyComboBypassOffset': 0xb4778, 'PHOrbEnemyComboAdjustmentOffset': 0xb46dc,
-        'PHOrbEnemyComboSubtractOffset': 0xb4ab0, 'PHOrbEnemyComboUpperDurationOffset': 2432}
-    if {name: int(value, 0) for name, value in manifest['fields'].items()
-            if name.startswith('PHOrbEnemyCombo')} != enemy_combo_fields:
-        raise ValueError('Unreviewed enemy Combo layout')
-    combo_bonus_fields = {'PHOrbComboBonusLeaderOffset': 0xb5d44, 'PHOrbComboBonusBadgeOffset': 0xb6004, 'PHOrbComboBonusColorsOffset': 0xb62b0, 'PHOrbComboBonusAllLinksOffset': 0xb62f8}
-    if {name: int(value, 0) for name, value in manifest['fields'].items()
-            if name.startswith('PHOrbComboBonus')} != combo_bonus_fields:
-        raise ValueError('Unreviewed Combo bonus layout')
-    dungeon_dump_fields = {'PHOrbDungeonDumpCountAddress': 0x2a9da44, 'PHOrbDungeonDumpWavesAddress': 0x2a9da48,
-        'PHOrbDungeonDumpSpawnPointerOffset': 1672, 'PHOrbDungeonDumpSpawnWaveOffset': 516}
-    if {name: int(value, 0) for name, value in manifest['fields'].items()
-            if name.startswith('PHOrbDungeonDump')} != dungeon_dump_fields:
-        raise ValueError('Unreviewed dungeon report layout')
-    enemy_action_fields = {
-        'PHOrbEnemyActionsMetadataRVA': 0x27c81e8,
-        'PHOrbEnemyActionsCountRVA': 0x27c81f0,
-        'PHOrbEnemyActionsPointerRVA': 0x27c81f8,
-        'PHOrbEnemyActionsParameterOffset': 0x218,
-        'PHOrbEnemyActionsCatalogIDOffset': 0x244,
-        'PHOrbEnemyActionsRowsOffset': 0xec,
-    }
-    if {name: int(value, 0) for name, value in manifest['fields'].items()
-            if name.startswith('PHOrbEnemyActions')} != enemy_action_fields:
-        raise ValueError('Unreviewed optional enemy action layout')
-    enemy_dispatch_fields = {
-        'PHOrbEnemyDispatchCacheOffset': 601588, 'PHOrbEnemyDispatchHookOffset': 0xb3670,
-        'PHOrbEnemyDispatchSpecialOffset': 0xb3678, 'PHOrbEnemyDispatchLoopOffset': 600632,
-        'PHOrbEnemyDispatchRedirectOffset': 0xb506c,
-    }
-    if {name: int(value, 0) for name, value in manifest['fields'].items()
-            if name.startswith('PHOrbEnemyDispatch')} != enemy_dispatch_fields:
-        raise ValueError('Unreviewed optional enemy dispatch layout')
-    enemy_damage_fields = {
-        'PHOrbEnemyDamageImmediateOffset': 601627, 'PHOrbEnemyDamageSpecialOffset': 0xb3678,
-        'PHOrbEnemyDamageCallbackOffset': 0xbea00,
-    }
-    if {name: int(value, 0) for name, value in manifest['fields'].items()
-            if name.startswith('PHOrbEnemyDamage')} != enemy_damage_fields:
-        raise ValueError('Unreviewed optional enemy damage layout')
-    receipt_fields = {'PHOrbEightReceiptSkillOffset': 0x92e20,
-        'PHOrbEightReceiptCatalogOffset': 0x92e28, 'PHOrbEightReceiptSlotOffset': 0xb7ec6}
-    if {name: int(value, 0) for name, value in manifest['fields'].items()
-            if name.startswith('PHOrbEightReceipt')} != receipt_fields:
-        raise ValueError('Unreviewed native 8P skill receipt layout')
-    if any(manifest['thorn_budget'][key] != int(manifest['fields'][name], 0)
+    fields = manifest['fields']
+    for prefix, expected_names in required_field_groups.items():
+        actual = {name for name in fields if name.startswith(prefix)}
+        if actual != expected_names:
+            raise ValueError(f'Incomplete {prefix} field set: missing={expected_names - actual}, extra={actual - expected_names}')
+    if 'PHOrbStageNoSkyfallOffset' not in fields or 'PHOrbNoSkyfallDurationOffset' not in fields:
+        raise ValueError('Missing Stage no-skyfall offsets')
+    if int(fields['PHOrbHealingEnvelopeEndOffset'], 0) - int(fields['PHOrbHealingEnvelopeBeginOffset'], 0) != 4564:
+        raise ValueError('Unexpected HealingModifierEnvelope span')
+    if any(manifest['thorn_budget'][key] != int(fields[name], 0)
            for key, name in (('pending_damage', 'PHOrbPendingDamageOffset'),
                              ('pending_thorn_damage', 'PHOrbPendingThornDamageOffset'))):
         raise ValueError('Thorn budget offsets differ from the native field map')
-    lines = ['// Generated from ios/targets/orbs-23.6.1.json. Do not edit.', '#pragma once',
+
+    extra_guards = manifest.get('extra_guards')
+    if not isinstance(extra_guards, dict) or set(extra_guards) != {spec[0] for spec in EXTRA_GUARD_SPECS}:
+        raise ValueError('Incomplete extra_guards groups in orbs manifest')
+    for key, _, min_count in EXTRA_GUARD_SPECS:
+        if not isinstance(extra_guards[key], list) or len(extra_guards[key]) < min_count:
+            raise ValueError(f'Incomplete extra_guards[{key}]')
+    if int(fields['PHOrbFourHealGuardRVA'], 0) not in {int(g['rva'], 0) for g in extra_guards['four_conversion']}:
+        raise ValueError('PHOrbFourHealGuardRVA must match a guard in extra_guards[four_conversion]')
+
+    lines = [f"// Generated from ios/targets/orbs-{current['version']}.json. Do not edit.", '#pragma once',
              '#include <stdint.h>', '#include <stddef.h>']
-    for name, value in manifest['fields'].items():
+    for name, value in fields.items():
         number = int(value, 0)
-        if not re.fullmatch(r'PHOrb[A-Za-z0-9]+', name) or not 0 < number < 0x3000000:
-            raise ValueError('Invalid orb field')
-        lines.append(f'static const uintptr_t {name} = 0x{number:x}u;')
+        limit = 0x100000000 if name == 'PHOrbFourRevivalSerialKey' else 0x3000000
+        if not re.fullmatch(r'PHOrb[A-Za-z0-9]+', name) or not 0 < number < limit:
+            raise ValueError(f'Invalid orb field: {name}')
+        ctype = 'uint32_t' if name == 'PHOrbFourRevivalSerialKey' else 'uintptr_t'
+        lines.append(f'static const {ctype} {name} = 0x{number:x}u;')
     for guard in manifest['guards']:
         raw, rva = bytes.fromhex(guard['bytes']), int(guard['rva'], 0)
-        if len(raw) != 64 or guard['length'] != 64 or not 0x4000 < rva < 0x1110000 or \
+        if len(raw) != 64 or guard['length'] != 64 or not 0x4000 < rva < text_limit or \
                 int(guard['va'], 0) != rva + 0x100000000 or hashlib.sha256(raw).hexdigest() != guard['sha256']:
             raise ValueError('Invalid orb fingerprint')
         lines.append(f"static const uintptr_t {guard['name']} = 0x{rva:x}u;")
     lines += ['typedef struct { uintptr_t rva; uint8_t bytes[64]; } PHOrbTextGuard;',
               'static const PHOrbTextGuard PHOrbTextGuards[] = {']
+    optional_sets = (observation_guards | assist_recovery_guards | unmatchable_recovery_guards |
+                     enemy_action_guards | enemy_selector_guards | enemy_dispatch_guards |
+                     enemy_damage_guards | enemy_combo_guards | combo_bonus_guards |
+                     enemy_parts_guards | enemy_threat_guards | dungeon_dump_guards | stage_absorb_guards)
     for guard in manifest['guards']:
-        if guard['name'] in observation_guards | assist_recovery_guards | unmatchable_recovery_guards | enemy_action_guards | enemy_selector_guards | enemy_dispatch_guards | enemy_damage_guards | enemy_combo_guards | combo_bonus_guards | enemy_parts_guards | enemy_threat_guards | dungeon_dump_guards | stage_absorb_guards:
+        if guard['name'] in optional_sets:
             continue
         lines.append('    {0x%xu, {%s}},' % (int(guard['rva'], 0), ', '.join(f'0x{x:02x}' for x in bytes.fromhex(guard['bytes']))))
     lines += ['};', 'static const size_t PHOrbTextGuardCount = sizeof(PHOrbTextGuards) / sizeof(PHOrbTextGuards[0]);']
-    lines.append('static const PHOrbTextGuard PHOrbEnemyPartsTextGuards[] = {')
-    for guard in manifest['guards']:
-        if guard['name'] in enemy_parts_guards:
-            lines.append('    {0x%xu, {%s}},' % (int(guard['rva'], 0), ', '.join(f'0x{x:02x}' for x in bytes.fromhex(guard['bytes']))))
-    lines += ['};', 'static const size_t PHOrbEnemyPartsTextGuardCount = sizeof(PHOrbEnemyPartsTextGuards) / sizeof(PHOrbEnemyPartsTextGuards[0]);']
-    lines.append('static const PHOrbTextGuard PHOrbObservationTextGuards[] = {')
-    for guard in manifest['guards']:
-        if guard['name'] in observation_guards:
-            lines.append('    {0x%xu, {%s}},' % (int(guard['rva'], 0), ', '.join(f'0x{x:02x}' for x in bytes.fromhex(guard['bytes']))))
-    lines += ['};', 'static const size_t PHOrbObservationTextGuardCount = sizeof(PHOrbObservationTextGuards) / sizeof(PHOrbObservationTextGuards[0]);']
-    lines.append('static const PHOrbTextGuard PHOrbAssistRecoveryTextGuards[] = {')
-    for guard in manifest['guards']:
-        if guard['name'] in assist_recovery_guards:
-            lines.append('    {0x%xu, {%s}},' % (int(guard['rva'], 0), ', '.join(f'0x{x:02x}' for x in bytes.fromhex(guard['bytes']))))
-    lines += ['};', 'static const size_t PHOrbAssistRecoveryTextGuardCount = sizeof(PHOrbAssistRecoveryTextGuards) / sizeof(PHOrbAssistRecoveryTextGuards[0]);']
-    lines.append('static const PHOrbTextGuard PHOrbUnmatchableRecoveryTextGuards[] = {')
-    for guard in manifest['guards']:
-        if guard['name'] in unmatchable_recovery_guards:
-            lines.append('    {0x%xu, {%s}},' % (int(guard['rva'], 0), ', '.join(f'0x{x:02x}' for x in bytes.fromhex(guard['bytes']))))
-    lines.append('};')
-    lines.append('static const PHOrbTextGuard PHOrbEnemyActionsTextGuards[] = {')
-    for guard in manifest['guards']:
-        if guard['name'] in enemy_action_guards:
-            lines.append('    {0x%xu, {%s}},' % (int(guard['rva'], 0), ', '.join(f'0x{x:02x}' for x in bytes.fromhex(guard['bytes']))))
-    lines += ['};', 'static const size_t PHOrbEnemyActionsTextGuardCount = sizeof(PHOrbEnemyActionsTextGuards) / sizeof(PHOrbEnemyActionsTextGuards[0]);']
-    lines.append('static const PHOrbTextGuard PHOrbEnemySelectorTextGuards[] = {')
-    for guard in manifest['guards']:
-        if guard['name'] in enemy_selector_guards:
-            lines.append('    {0x%xu, {%s}},' % (int(guard['rva'], 0), ', '.join(f'0x{x:02x}' for x in bytes.fromhex(guard['bytes']))))
-    lines += ['};', 'static const size_t PHOrbEnemySelectorTextGuardCount = sizeof(PHOrbEnemySelectorTextGuards) / sizeof(PHOrbEnemySelectorTextGuards[0]);']
-    lines.append('static const PHOrbTextGuard PHOrbEnemyDispatchTextGuards[] = {')
-    for guard in manifest['guards']:
-        if guard['name'] in enemy_dispatch_guards:
-            lines.append('    {0x%xu, {%s}},' % (int(guard['rva'], 0), ', '.join(f'0x{x:02x}' for x in bytes.fromhex(guard['bytes']))))
-    lines += ['};', 'static const size_t PHOrbEnemyDispatchTextGuardCount = sizeof(PHOrbEnemyDispatchTextGuards) / sizeof(PHOrbEnemyDispatchTextGuards[0]);']
-    lines.append('static const PHOrbTextGuard PHOrbEnemyDamageTextGuards[] = {')
-    for guard in manifest['guards']:
-        if guard['name'] in enemy_damage_guards:
-            lines.append('    {0x%xu, {%s}},' % (int(guard['rva'], 0), ', '.join(f'0x{x:02x}' for x in bytes.fromhex(guard['bytes']))))
-    lines += ['};', 'static const size_t PHOrbEnemyDamageTextGuardCount = sizeof(PHOrbEnemyDamageTextGuards) / sizeof(PHOrbEnemyDamageTextGuards[0]);']
-    lines.append('static const PHOrbTextGuard PHOrbComboBonusTextGuards[] = {')
-    for guard in manifest['guards']:
-        if guard['name'] in combo_bonus_guards:
-            lines.append('    {0x%xu, {%s}},' % (int(guard['rva'], 0), ', '.join(f'0x{x:02x}' for x in bytes.fromhex(guard['bytes']))))
-    lines.append('};')
-    lines.append('static const PHOrbTextGuard PHOrbEnemyComboTextGuards[] = {')
-    for guard in manifest['guards']:
-        if guard['name'] in enemy_combo_guards:
-            lines.append('    {0x%xu, {%s}},' % (int(guard['rva'], 0), ', '.join(f'0x{x:02x}' for x in bytes.fromhex(guard['bytes']))))
-    lines += ['};', 'static const size_t PHOrbEnemyComboTextGuardCount = sizeof(PHOrbEnemyComboTextGuards) / sizeof(PHOrbEnemyComboTextGuards[0]);']
-    lines.append('static const PHOrbTextGuard PHOrbStageAbsorbTextGuards[] = {')
-    for guard in manifest['guards']:
-        if guard['name'] in stage_absorb_guards:
-            lines.append('    {0x%xu, {%s}},' % (int(guard['rva'], 0), ', '.join(f'0x{x:02x}' for x in bytes.fromhex(guard['bytes']))))
-    lines.append('};')
-    lines.append('static const PHOrbTextGuard PHOrbEnemyThreatTextGuards[] = {')
-    for guard in manifest['guards']:
-        if guard['name'] in enemy_threat_guards:
-            lines.append('    {0x%xu, {%s}},' % (int(guard['rva'], 0), ', '.join(f'0x{x:02x}' for x in bytes.fromhex(guard['bytes']))))
-    lines += ['};', 'static const size_t PHOrbEnemyThreatTextGuardCount = sizeof(PHOrbEnemyThreatTextGuards) / sizeof(PHOrbEnemyThreatTextGuards[0]);']
-    lines.append('static const PHOrbTextGuard PHOrbDungeonDumpTextGuards[] = {')
-    for guard in manifest['guards']:
-        if guard['name'] in dungeon_dump_guards:
-            lines.append('    {0x%xu, {%s}},' % (int(guard['rva'], 0), ', '.join(f'0x{x:02x}' for x in bytes.fromhex(guard['bytes']))))
-    lines += ['};', 'static const size_t PHOrbDungeonDumpTextGuardCount = sizeof(PHOrbDungeonDumpTextGuards) / sizeof(PHOrbDungeonDumpTextGuards[0]);']
+    for array_name, group_set, with_count in (
+        ('PHOrbEnemyPartsTextGuards', enemy_parts_guards, True),
+        ('PHOrbObservationTextGuards', observation_guards, True),
+        ('PHOrbAssistRecoveryTextGuards', assist_recovery_guards, True),
+        ('PHOrbUnmatchableRecoveryTextGuards', unmatchable_recovery_guards, False),
+        ('PHOrbEnemyActionsTextGuards', enemy_action_guards, True),
+        ('PHOrbEnemySelectorTextGuards', enemy_selector_guards, True),
+        ('PHOrbEnemyDispatchTextGuards', enemy_dispatch_guards, True),
+        ('PHOrbEnemyDamageTextGuards', enemy_damage_guards, True),
+        ('PHOrbComboBonusTextGuards', combo_bonus_guards, False),
+        ('PHOrbEnemyComboTextGuards', enemy_combo_guards, True),
+        ('PHOrbStageAbsorbTextGuards', stage_absorb_guards, False),
+        ('PHOrbEnemyThreatTextGuards', enemy_threat_guards, True),
+        ('PHOrbDungeonDumpTextGuards', dungeon_dump_guards, True),
+    ):
+        lines.append(f'static const PHOrbTextGuard {array_name}[] = {{')
+        for guard in manifest['guards']:
+            if guard['name'] in group_set:
+                lines.append('    {0x%xu, {%s}},' % (int(guard['rva'], 0), ', '.join(f'0x{x:02x}' for x in bytes.fromhex(guard['bytes']))))
+        if with_count:
+            lines += ['};', f'static const size_t {array_name[:-1]}Count = sizeof({array_name}) / sizeof({array_name}[0]);']
+        else:
+            lines.append('};')
+    for key, array_name, _ in EXTRA_GUARD_SPECS:
+        emit_guard_table(lines, array_name, extra_guards[key], text_limit)
+    lines.append('static const uint32_t FourRevivalSerialRVA = (uint32_t)PHOrbFourRevivalSerialRVA;')
+    lines.append('static const uint32_t FourRevivalSerialKey = PHOrbFourRevivalSerialKey;')
     return '\n'.join(lines) + '\n'
 
 
 if __name__ == '__main__':
-    manifest = json.loads(Path('ios/targets/orbs-23.6.1.json').read_text(encoding='utf-8'))
+    current = load_current()
+    manifest = json.loads(manifest_path('orbs', current['version']).read_text(encoding='utf-8'))
     output = Path('ios/generated/PHOrbGenerated.h')
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(generate(manifest), encoding='utf-8', newline='\n')
+    output.write_text(generate(manifest, current), encoding='utf-8', newline='\n')
     print(f'Generated {output}')

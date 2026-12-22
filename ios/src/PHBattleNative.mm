@@ -127,7 +127,7 @@ static BOOL CatalogValid(uint32_t target, const PHBattleState *state) {
 
 static BOOL ReadMember(uintptr_t address, const PHBattleState *state, uint32_t key1, uint32_t key2,
                        PHBattleMember *member, BOOL *chargeValid) {
-    uint8_t bytes[0x5f0];
+    uint8_t bytes[PHBattleMemberStride];
     *member = {};
     *chargeValid = YES;
     if (!PHReadMemory(address, bytes, sizeof(bytes))) return NO;

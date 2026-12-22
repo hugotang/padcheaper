@@ -82,14 +82,18 @@ int main(void) { @autoreleasepool {
     NSData *json=[NSJSONSerialization dataWithJSONObject:account options:0 error:NULL];
     NSDictionary *loaded=PHDeckAccountBanks([NSJSONSerialization JSONObjectWithData:json options:0 error:NULL],42);
     Check([loaded isEqual:saved] && !PHDeckAccountBanks(account,43).count,"restart restores only the same account snapshot");
-    NSMutableDictionary *legacy=[account mutableCopy]; legacy[@"target"]=@"jp.gungho.pad-ios-23.6.0-106878";
-    json=[NSJSONSerialization dataWithJSONObject:legacy options:0 error:NULL];
-    loaded=PHDeckAccountBanks([NSJSONSerialization JSONObjectWithData:json options:0 error:NULL],42);
-    Check([loaded isEqual:saved] && !PHDeckAccountBanks(legacy,43).count &&
-        [legacy[@"target"] isEqual:@"jp.gungho.pad-ios-23.6.0-106878"],
-        "legacy schema-1 semantic deck choices retain same-player identity without relabeling the source");
-    for (id wrongTarget in @[@"jp.gungho.pad-ios-23.6.1-107554", @"jp.gungho.pad-ios-23.6.0-106879",
-        @"jp.gungho.pad-ios-23.5.0-106878", @"jp.gungho.pad-android-23.6.1", @YES, NSNull.null]) {
+    for (NSString *legacyTarget in @[@"jp.gungho.pad-ios-23.6.1-107553", @"jp.gungho.pad-ios-23.6.0-106878"]) {
+        NSMutableDictionary *legacy=[account mutableCopy]; legacy[@"target"]=legacyTarget;
+        json=[NSJSONSerialization dataWithJSONObject:legacy options:0 error:NULL];
+        loaded=PHDeckAccountBanks([NSJSONSerialization JSONObjectWithData:json options:0 error:NULL],42);
+        Check([loaded isEqual:saved] && !PHDeckAccountBanks(legacy,43).count &&
+            [legacy[@"target"] isEqual:legacyTarget],
+            "legacy schema-1 semantic deck choices retain same-player identity without relabeling the source");
+    }
+    NSMutableDictionary *legacy=[account mutableCopy]; legacy[@"target"]=@"jp.gungho.pad-ios-23.6.1-107553";
+    for (id wrongTarget in @[@"jp.gungho.pad-ios-23.7.0-108627", @"jp.gungho.pad-ios-23.6.1-107554",
+        @"jp.gungho.pad-ios-23.6.0-106879", @"jp.gungho.pad-ios-23.5.0-106878",
+        @"jp.gungho.pad-android-23.7.0", @YES, NSNull.null]) {
         NSMutableDictionary *bad=[account mutableCopy]; bad[@"target"]=wrongTarget;
         Check(!PHDeckAccountBanks(bad,42).count,"unknown game build or malformed target cannot restore account choices");
     }

@@ -16,7 +16,7 @@ static void SeedParents(uint16_t category=12) {
     Put<uint16_t>(Header+PHStageDungeonsHandlerRVA+632,category);
     Put<uintptr_t>(Header+PHStageDungeonsHandlerRVA+640,window);
     Put<uint32_t>(window+344,1); Put<float>(window+364,1);
-    Put<uint16_t>(save+5436252+2u*category,9999);
+    Put<uint16_t>(save+PHStageListFilterOffset+2u*category,9999);
     Put<uint16_t>(Menu+42958+8u*category,0); Put<uint16_t>(Menu+42960+8u*category,3);
     Put<uint16_t>(Menu+10188,3); Put<uint32_t>(save+PHStageParentCountOffset,3);
     std::memset(reinterpret_cast<void *>(save+PHStageParentBucketsOffset),0xff,2048);
@@ -65,7 +65,7 @@ static void StageParentNativeCases() {
             "parent selection sends one paired gesture and restores the real manager");
     }
     SeedParents(); engine=PHCreateStageEngine();
-    Put<uint16_t>(save+5436252+24,5);
+    Put<uint16_t>(save+PHStageListFilterOffset+24,5);
     Put<uintptr_t>(Objects+2800+8,Objects+2400); s=ReadPage(engine);
     Check(PHStageNextDungeon(s)==900 && !s.dungeons[1].eligible && s.listFilter==5,
         "an ALL/Stage filter excludes absent rows without inventing a selection");
@@ -99,7 +99,7 @@ static void StageParentNativeCases() {
     Put<uint16_t>(Menu+42960+96,PHStageMaxDungeons+1);
     Check(![engine read:&bad frame:Frame() reason:&reason],"oversized parent list rejects");
     SeedParents(); engine=PHCreateStageEngine(); s=ReadPage(engine);
-    Put<uint16_t>(save+5436252+24,5);
+    Put<uint16_t>(save+PHStageListFilterOffset+24,5);
     Check([engine perform:PHStageSelectDungeon floor:800 expected:&s reason:&reason]==PHStageActionRejected && !writes,
         "filter change after capture revokes parent tap");
     SeedParents(); engine=PHCreateStageEngine(); s=ReadPage(engine);

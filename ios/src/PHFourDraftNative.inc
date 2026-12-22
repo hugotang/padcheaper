@@ -31,18 +31,18 @@ bool DurationText(const std::string &text, double &lower,const char *key="v4mp="
 bool DurationLower(uintptr_t save,double &lower,bool starting=false) {
     lower=starting ? 10 : 20; const char *durationKey=starting ? "v4as=" : "v4mp=";
     uint32_t offset=0,count=0; uintptr_t strings=0,events=0; std::string text;
-    if (!Read(save+0x5c8664,offset)) return false;
-    if (offset && (!Read(save+0x5cc1f0,strings) || !Text(strings,offset,text) || !DurationText(text,lower,durationKey))) return false;
-    if (!Read(save+0xc77418,count) || count>32768 || !Read(save+0xc77c28,events)) return false;
+    if (!Read(save+PHFourConfigTextOffset,offset)) return false;
+    if (offset && (!Read(save+PHFourConfigStringsOffset,strings) || !Text(strings,offset,text) || !DurationText(text,lower,durationKey))) return false;
+    if (!Read(save+PHFourEventCountOffset,count) || count>32768 || !Read(save+PHStageEventsOffset,events)) return false;
     uint16_t index=UINT16_MAX;
-    if (!Read(save+13071400+22,index)) return false; // hash(0) = 11
+    if (!Read(save+PHStageEventBucketsOffset+22,index)) return false; // hash(0) = 11
     std::array<uint16_t,512> seen{};
     for (unsigned n=0;index!=UINT16_MAX;++n) {
         if (n>=seen.size() || index>=count || !events || events>UINTPTR_MAX-56u*(index+1u)) return false;
         for (unsigned j=0;j<n;++j) if (seen[j]==index) return false;
         seen[n]=index; const uintptr_t row=events+56u*index; uint16_t key=0,type=0;
         if (!Range(row,56) || !Read(row+32,key) || !Read(row+36,type) || !Read(row+44,offset)) return false;
-        if (!key && type==23 && offset && (!Read(save+0xc77420,strings) || !Text(strings,offset,text) ||
+        if (!key && type==23 && offset && (!Read(save+PHFourEventStringsOffset,strings) || !Text(strings,offset,text) ||
             !DurationText(text,lower,durationKey))) return false;
         if (!Read(row+48,index)) return false;
     }
@@ -50,7 +50,7 @@ bool DurationLower(uintptr_t save,double &lower,bool starting=false) {
 }
 uintptr_t Catalog(uintptr_t save,uint32_t id) {
     uintptr_t table=0; uint32_t count=0,records=0,index=id%100000;
-    if (!id || id>INT32_MAX || id==10000000 || !Read(save+0x5ef170,table) || !Read(save+0x5ef160,count) || !Read(save+0x5ef164,records) ||
+    if (!id || id>INT32_MAX || id==10000000 || !Read(save+PHBattleCatalogPointerOffset,table) || !Read(save+PHBattleCatalogCountOffset,count) || !Read(save+PHOrbLeaderCatalogRecordsOffset,records) ||
         !count || count>65536 || records<count || records>0x20000 || !table || table>UINTPTR_MAX-840u*records ||
         (id>=count && id<=100000)) return 0;
     for (unsigned n=0;n<128;++n) {
@@ -66,7 +66,7 @@ struct FourSkillRecord { uint32_t text[3]; uint16_t type,level,cooldown; int16_t
 static_assert(sizeof(FourSkillRecord)==52,"native skill size");
 bool SkillRecord(uintptr_t save,uint32_t id,FourSkillRecord &r,uint64_t &signature) {
     uintptr_t table=0; uint32_t count=0;
-    if (!id || !Read(save+0xc761c8,table) || !Read(save+0xc761bc,count) || count>100000 || id>=count ||
+    if (!id || !Read(save+PHFourSkillTableOffset,table) || !Read(save+PHFourSkillCountOffset,count) || count>100000 || id>=count ||
         !table || table>UINTPTR_MAX-52u*count || !PHReadMemory(table+52u*id,&r,sizeof(r))) return false;
     if (!signature) signature=UINT64_C(14695981039346656037);
     auto mix=[&](uint32_t v) { for (unsigned i=0;i<4;++i) { signature^=uint8_t(v>>(8*i)); signature*=UINT64_C(1099511628211); } };
@@ -205,11 +205,11 @@ bool Card(uintptr_t save,PHFourCandidate &card) {
 }
 uintptr_t Parent(uintptr_t save,uint16_t dungeon) {
     uint32_t count=0,index=0; uintptr_t parent=0;
-    if (!dungeon || !Read(save+13066656,count) || !count || count>16384 ||
-        !Read(save+7182740+4u*(dungeon&511),index)) return 0;
+    if (!dungeon || !Read(save+PHStageParentCountOffset,count) || !count || count>16384 ||
+        !Read(save+PHStageParentBucketsOffset+4u*(dungeon&511),index)) return 0;
     for (unsigned n=0;n<128 && index!=UINT32_MAX;++n) {
         if (index>=count) return 0;
-        uintptr_t row=save+7184788+84u*index; uint16_t id=0;
+        uintptr_t row=save+PHStageParentsOffset+84u*index; uint16_t id=0;
         if (!Read(row+30,id)) return 0;
         if (id==dungeon) { parent=row; break; }
         if (!Read(row+20,index)) return 0;
@@ -240,12 +240,12 @@ bool Leader(uintptr_t save,PHFourState &s) {
     uint16_t first=0,floors=0; uintptr_t floor=0;
     if (!s.floor || !parent || !Read(parent+36,floors) || !floors || floors>128 || !Read(parent+38,first) || unsigned(first)+floors>20480) return false;
     for (unsigned i=0;i<floors;++i) {
-        uintptr_t row=save+8561044+220u*(first+i); uint16_t id=0;
+        uintptr_t row=save+PHStageFloorsOffset+220u*(first+i); uint16_t id=0;
         if (!Read(row+18,id)) return false;
         if (id==s.floor) { floor=row; break; }
     }
     uint32_t offset=0; uintptr_t strings=0; std::string text;
-    if (!floor || !Read(floor+124,offset) || !Read(save+0xc761b0,strings) || !Text(strings,offset,text)) return false;
+    if (!floor || !Read(floor+124,offset) || !Read(save+PHFourFloorStringsOffset,strings) || !Text(strings,offset,text)) return false;
     for (size_t start=0;start<text.size();) {
         size_t end=text.find('|',start); if (end==std::string::npos) end=text.size();
         const std::string part=text.substr(start,end-start); start=end+1;

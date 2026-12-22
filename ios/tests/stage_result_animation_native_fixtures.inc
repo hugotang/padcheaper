@@ -5,15 +5,15 @@ static void StagePresentationSeed(uint16_t phase=117, uint16_t subphase=1) {
     Put<uint16_t>(save+PHBattleDungeonOffset,700); Put<uint16_t>(save+PHBattleDungeonOffset+2,3);
     Put<uint8_t>(Header+PHBattleEntryHashRVA,1);
     Put<uint16_t>(Menu+8012,87); Put<int16_t>(save+PHStageDropCountOffset,2);
-    Put<int16_t>(Menu+10036,1); Put<uint32_t>(Menu+3035848,9001);
+    Put<int16_t>(Menu+10036,1); Put<uint32_t>(Menu+PHStageDropInstanceOffset,9001);
     Put<uint32_t>(save+PHStageDropInstancesOffset+4,9001); Put<uint16_t>(Menu+8444+40,193);
-    Put<uintptr_t>(Menu+3038192,Objects+8000);
+    Put<uintptr_t>(Menu+PHStageRevealActorOffset,Objects+8000);
     Put<uint16_t>(Objects+8000+88,193); Put<uint8_t>(Objects+8000+86,3);
     Put<float>(Objects+8000,1); Put<uint8_t>(Objects+8000+108,1);
-    const uintptr_t detail=Menu+3035856, record=Objects+9000;
-    Put<uint8_t>(detail+2088,1); Put<uint32_t>(detail+1144,9001);
-    Put<uint8_t>(detail+1509,1); Put<uint32_t>(detail+1528,1);
-    Put<uintptr_t>(detail+2264,record); Put<uint32_t>(record+8,9001); Put<uint16_t>(record+16,193);
+    const uintptr_t detail=Menu+PHStageDetailBaseOffset, record=Objects+9000;
+    Put<uint8_t>(detail+PHStageDetailPhaseOffset,1); Put<uint32_t>(detail+PHStageDetailInstanceOffset,9001);
+    Put<uint8_t>(detail+PHStageDetailOwnedOffset,1); Put<uint32_t>(detail+PHStageDetailModeOffset,1);
+    Put<uintptr_t>(detail+PHStageDetailRecordOffset,record); Put<uint32_t>(record+8,9001); Put<uint16_t>(record+16,193);
     Put<float>(detail+420,1); Put<float>(detail+424,1);
 }
 static void StageResultAnimationNativeCases() {
@@ -76,13 +76,13 @@ static void StageResultAnimationNativeCases() {
     Check(writes==4 && input==realInput,"presentation input never changes the real touch records");
     for (unsigned invalid=0;invalid<6;++invalid) {
         StagePresentationSeed(117,3); engine=PHCreateStageEngine();
-        const uintptr_t detail=Menu+3035856;
-        if (invalid==0) Put<uintptr_t>(detail+2112,Objects+10000);
-        if (invalid==1) Put<int8_t>(detail+1964,1);
-        if (invalid==2) Put<uint32_t>(detail+1316,19);
+        const uintptr_t detail=Menu+PHStageDetailBaseOffset;
+        if (invalid==0) Put<uintptr_t>(detail+PHStageDetailModalOffset,Objects+10000);
+        if (invalid==1) Put<int8_t>(detail+PHStageDetailDepthOffset,1);
+        if (invalid==2) Put<uint32_t>(detail+PHStageDetailTrackingOffset,19);
         if (invalid==3) { Put<float>(detail+620,1); Put<float>(detail+624,1); }
         if (invalid==4) Put<uint16_t>(Header+PHStageViewportRVA+2,800);
-        if (invalid==5) { Put<float>(detail+420,0.5); Put<uint8_t>(detail+2088,0); }
+        if (invalid==5) { Put<float>(detail+420,0.5); Put<uint8_t>(detail+PHStageDetailPhaseOffset,0); }
         s=ReadPage(engine);
         Check([engine perform:PHStageMonsterDismiss floor:3 expected:&s reason:&reason]!=PHStageActionSent && !writes,
             "nested detail/held control/expanded layout/short viewport/entrance cannot receive close");
@@ -92,13 +92,13 @@ static void StageResultAnimationNativeCases() {
         "detail layout changes during conversion cancel close");
     StagePresentationSeed(117,3); engine=PHCreateStageEngine(); s=ReadPage(engine);
     [engine perform:PHStageMonsterDismiss floor:3 expected:&s reason:&reason]; [engine finishInput:&reason];
-    Put<uint32_t>(Menu+3035856+1316,19);
+    Put<uint32_t>(Menu+PHStageDetailBaseOffset+PHStageDetailTrackingOffset,19);
     Check(![engine continueInput:Frame() reason:&reason] && writes==2,"unexpected native detail down tracking never gets an up");
     [engine cancelInput];
 
     for (uint16_t phase : {15,16,17,21,24}) {
         StagePresentationSeed(81,phase); engine=PHCreateStageEngine();
-        Put<float>(Menu+3033396,1); Put<float>(Menu+3033400,1); Put<uint32_t>(Menu+9964,7);
+        Put<float>(Menu+PHStageRankSkipAlphaOffset,1); Put<float>(Menu+PHStageRankSkipAlphaOffset+4,1); Put<uint32_t>(Menu+9964,7);
         s=ReadPage(engine);
         Check(s.presentation.rankSkipVisible && [engine perform:PHStageRankSkip floor:3 expected:&s reason:&reason]==PHStageActionSent,
             "reviewed rank phase targets visible native Skip");
@@ -107,14 +107,14 @@ static void StageResultAnimationNativeCases() {
         [engine finishInput:&reason];
     }
     StagePresentationSeed(81,16); engine=PHCreateStageEngine();
-    Put<float>(Menu+3033396,0.5); Put<float>(Menu+3033400,1); Put<uint32_t>(Menu+9964,7); s=ReadPage(engine);
+    Put<float>(Menu+PHStageRankSkipAlphaOffset,0.5); Put<float>(Menu+PHStageRankSkipAlphaOffset+4,1); Put<uint32_t>(Menu+9964,7); s=ReadPage(engine);
     Check([engine perform:PHStageRankSkip floor:3 expected:&s reason:&reason]==PHStageActionDeferred && !writes,
         "Skip appearance animation is waited out");
-    Put<float>(Menu+3033396,1); s=ReadPage(engine); presentationChangeOnTransform=2;
+    Put<float>(Menu+PHStageRankSkipAlphaOffset,1); s=ReadPage(engine); presentationChangeOnTransform=2;
     Check([engine perform:PHStageRankSkip floor:3 expected:&s reason:&reason]==PHStageActionRejected && !writes,
         "Skip completion during conversion revokes the old action");
     StagePresentationSeed(81,16); engine=PHCreateStageEngine();
-    Put<float>(Menu+3033396,1); Put<float>(Menu+3033400,1); Put<uint32_t>(Menu+9964,7); s=ReadPage(engine);
+    Put<float>(Menu+PHStageRankSkipAlphaOffset,1); Put<float>(Menu+PHStageRankSkipAlphaOffset+4,1); Put<uint32_t>(Menu+9964,7); s=ReadPage(engine);
     [engine perform:PHStageRankSkip floor:3 expected:&s reason:&reason]; [engine finishInput:&reason];
     Check(![engine continueInput:Frame() reason:&reason] && writes==2,"unacknowledged Skip down is never released or retried");
     [engine cancelInput];
@@ -122,7 +122,7 @@ static void StageResultAnimationNativeCases() {
     Check([engine perform:PHStageRankSkip floor:3 expected:&s reason:&reason]==PHStageActionRejected && !writes,
         "top-right sale position cannot be mistaken for rank Skip");
     StagePresentationSeed(81,16); engine=PHCreateStageEngine();
-    Put<float>(Menu+3033396,1); Put<float>(Menu+3033400,1); Put<uint32_t>(Menu+9964,7);
+    Put<float>(Menu+PHStageRankSkipAlphaOffset,1); Put<float>(Menu+PHStageRankSkipAlphaOffset+4,1); Put<uint32_t>(Menu+9964,7);
     Put<uint32_t>(Header+PHStageLayoutRVA,2); Put<uint16_t>(Header+PHStageViewportRVA,768); s=ReadPage(engine);
     Check([engine perform:PHStageRankSkip floor:3 expected:&s reason:&reason]==PHStageActionSent,
         "Skip uses viewport width for native layout2");

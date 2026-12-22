@@ -44,23 +44,27 @@ static void SharingTests(void) {
         [library[@"selected"] isEqual:@"portable"], "ordinary profile shares with the current target without automatic start");
     Check([PHOrbExportProfileData(library[@"profiles"][0],NULL) isEqual:data], "portable profile preserves canonical settings after roundtrip");
     Check(!PHOrbProfilesImportingData(library,data,&reason) && [reason containsString:@"ID"], "duplicate file import never overwrites existing settings");
-    NSMutableDictionary *legacy=[package mutableCopy]; legacy[@"target"]=@"jp.gungho.pad-ios-23.6.0-106878";
-    NSData *legacyData=[NSJSONSerialization dataWithJSONObject:legacy options:0 error:NULL];
-    NSDictionary *legacyLibrary=PHOrbProfilesImportingData(PHOrbDefaultProfiles(),legacyData,&reason);
-    Check([legacyLibrary isEqual:library] && !reason &&
-        [PHOrbExportProfileData(legacyLibrary[@"profiles"][0],NULL) isEqual:data] &&
-        [legacy[@"target"] isEqual:@"jp.gungho.pad-ios-23.6.0-106878"],
-        "exact legacy profile data imports unchanged and only a new export uses the current target");
-    Check(!PHOrbProfilesImportingData(library,legacyData,&reason) && [reason containsString:@"ID"],
-        "legacy target cannot bypass duplicate profile protection");
+    for (NSString *legacyTarget in @[@"jp.gungho.pad-ios-23.6.1-107553", @"jp.gungho.pad-ios-23.6.0-106878"]) {
+        NSMutableDictionary *legacy=[package mutableCopy]; legacy[@"target"]=legacyTarget;
+        NSData *legacyData=[NSJSONSerialization dataWithJSONObject:legacy options:0 error:NULL];
+        NSDictionary *legacyLibrary=PHOrbProfilesImportingData(PHOrbDefaultProfiles(),legacyData,&reason);
+        Check([legacyLibrary isEqual:library] && !reason &&
+            [PHOrbExportProfileData(legacyLibrary[@"profiles"][0],NULL) isEqual:data] &&
+            [legacy[@"target"] isEqual:legacyTarget],
+            "exact legacy profile data imports unchanged and only a new export uses the current target");
+        Check(!PHOrbProfilesImportingData(library,legacyData,&reason) && [reason containsString:@"ID"],
+            "legacy target cannot bypass duplicate profile protection");
+    }
+    NSMutableDictionary *legacy=[package mutableCopy]; legacy[@"target"]=@"jp.gungho.pad-ios-23.6.1-107553";
     NSDictionary *planProfile = PHOrbProfileFromPlan(ReadPlanFixture(),NULL);
     NSData *planData = PHOrbExportProfileData(planProfile,NULL);
     NSDictionary *planLibrary = PHOrbProfilesImportingData(PHOrbDefaultProfiles(),planData,NULL);
     Check([planLibrary[@"profiles"][0] isEqual:planProfile], "shared full package preserves all formation, opening, rotation and goal data");
     for (NSDictionary *supported in @[package,legacy]) {
         for (NSDictionary *changes in @[@{@"schema":@2},@{@"schema":@YES},@{@"target":@"foreign"},
-            @{@"target":@"jp.gungho.pad-ios-23.6.1-107554"},@{@"target":@"jp.gungho.pad-ios-23.6.0-106879"},
-            @{@"target":@"jp.gungho.pad-android-23.6.1"},@{@"target":@YES},@{@"target":NSNull.null},@{@"format":@"other"},
+            @{@"target":@"jp.gungho.pad-ios-23.7.0-108627"},@{@"target":@"jp.gungho.pad-ios-23.6.1-107554"},
+            @{@"target":@"jp.gungho.pad-ios-23.6.0-106879"},
+            @{@"target":@"jp.gungho.pad-android-23.7.0"},@{@"target":@YES},@{@"target":NSNull.null},@{@"format":@"other"},
             @{@"apiHosts":@[@"example.invalid"]},@{@"profile":NSNull.null}]) {
             NSMutableDictionary *bad=[supported mutableCopy]; [bad addEntriesFromDictionary:changes];
             NSData *encoded=[NSJSONSerialization dataWithJSONObject:bad options:0 error:NULL];

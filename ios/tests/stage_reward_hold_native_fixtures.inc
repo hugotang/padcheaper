@@ -115,7 +115,7 @@ static void StageRewardHoldNativeCases() {
     StagePresentationSeed(81,10); engine=PHCreateStageEngine(); s=ReadPage(engine); presentationChangeOnTransform=4;
     Check([engine perform:PHStageRewardHold floor:3 expected:&s reason:&reason]==PHStageActionRejected && !writes,
         "hold rechecks entry hash after coordinate conversion before its first down");
-    for (uintptr_t rva : {uintptr_t(0x69d14),uintptr_t(0x6a124)}) {
+    for (uintptr_t rva : {PHStageRewardHoldUpdateGuardRVA,PHStageRewardHoldDurationGuardRVA}) {
         StagePresentationSeed(81,10); engine=PHCreateStageEngine(); s=ReadPage(engine);
         Put<uint8_t>(Header+rva,0);
         Check([engine perform:PHStageRewardHold floor:3 expected:&s reason:&reason]==PHStageActionRejected && !writes,

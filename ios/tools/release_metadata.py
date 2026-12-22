@@ -109,8 +109,29 @@ def verify_release_snapshot(metadata, release):
     validate_minimum(metadata.get("minimum_ios"))
 
 
+from target_config import load_current
+
+def _target_link_rewrites():
+    current = load_current()
+    ver = current["version"]
+    rewrites = [
+        (f"pad-{ver}.json", "target.json"),
+        (f"battle-{ver}.json", "battle-target.json"),
+        (f"orbs-{ver}.json", "orb-target.json"),
+        (f"stage-{ver}.json", "stage-target.json"),
+        (f"four-{ver}.json", "four-target.json"),
+    ]
+    for hist in current["historical_versions"]:
+        for kind in ("pad", "battle", "orbs", "stage", "four"):
+            name = f"{kind}-{hist}.json"
+            if (ROOT / "ios/targets" / name).is_file():
+                rewrites.append((name, f"targets/{name}"))
+    return rewrites
+
+
 def rewrite_artifact_links(directory, commit=None):
     # Packaged notes are flattened by build.sh. Source documents stay untouched.
+    target_rewrites = _target_link_rewrites()
     for notes in directory.glob("*.md"):
         content = notes.read_text(encoding="utf-8")
         for old, new in (("](docs/", "]("), ("](../research/", "](research/"),
@@ -122,14 +143,7 @@ def rewrite_artifact_links(directory, commit=None):
                          ("](../.github/workflows/ios-dylib.yml)",
                           "](https://github.com/hugotang/padcheaper/actions/workflows/ios-dylib.yml)")):
             content = content.replace(old, new)
-        for source, target in (("pad-23.6.1.json", "target.json"),
-                               ("battle-23.6.1.json", "battle-target.json"),
-                               ("orbs-23.6.1.json", "orb-target.json"),
-                               ("stage-23.6.1.json", "stage-target.json"),
-                               ("four-23.6.1.json", "four-target.json"),
-                               ("pad-23.6.0.json", "targets/pad-23.6.0.json"),
-                               ("battle-23.6.0.json", "targets/battle-23.6.0.json"),
-                               ("orbs-23.6.0.json", "targets/orbs-23.6.0.json")):
+        for source, target in target_rewrites:
             content = content.replace("](../targets/" + source + ")", "](" + target + ")")
         if commit:
             # Implementation links refer to the source actually compiled; source

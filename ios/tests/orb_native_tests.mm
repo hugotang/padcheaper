@@ -299,7 +299,7 @@ BOOL PHWriteData(uintptr_t address, const void *input, size_t length) {
     return YES;
 }
 BOOL PHValidateGuest(const mach_header_64 *header, NSString **reason) { ++guardChecks; return codeValid; }
-BOOL PHAddressIsGuestCode(uintptr_t address, const mach_header_64 *header) { return address >= Header && address < Header + 0x1110000; }
+BOOL PHAddressIsGuestCode(uintptr_t address, const mach_header_64 *header) { return address >= Header && address < Header + PHTargetTextSize; }
 template<typename T> static void Put(uintptr_t address, T value) { std::memcpy(reinterpret_cast<void *>(address), &value, sizeof(value)); }
 static void Protected(uintptr_t address, uint32_t value, uint32_t salt) {
     uint32_t raw[4] = {uint32_t((value << 5) | (value >> 27)) ^ salt, 0, value ^ 17u ^ 42u, value};

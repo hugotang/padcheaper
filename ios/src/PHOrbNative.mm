@@ -404,7 +404,6 @@ void ReadNoSkyfall(PHOrbSnapshot &state) {
     if (flag[0] != flag[1] || turns[0] != turns[1] || turns[0] > 511) return;
     state.noSkyfall = {turns[0],flag[0],true};
 }
-#include "PHOrbEnemyTurnGuards.h"
 #include "PHOrbEnemyTurn.inc"
 #include "PHOrbEightNative.inc"
 #include "PHFourPolicy.h"

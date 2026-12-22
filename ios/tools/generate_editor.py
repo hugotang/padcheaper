@@ -5,7 +5,10 @@ import hashlib
 import json
 from pathlib import Path
 
+from target_config import load_current
+
 root = Path("ios/editor")
+compatible_targets = load_current()["compatible_data_targets"]
 catalog = json.loads((root / "catalog.json").read_text(encoding="utf-8"))
 assert catalog["region"] == "ja" and catalog["numbering"] == "encyclopedia"
 assert len(catalog["cards"]) > 14000
@@ -35,6 +38,7 @@ for marker, text in [
     ("/*__TEAM_MODEL__*/", (root / "team-model.js").read_text(encoding="utf-8")),
     ("/*__TEAM_DUNGEON__*/", (root / "team-dungeon.js").read_text(encoding="utf-8")),
     ("/*__DUNGEON_GUIDES__*/", json.dumps(json.loads((root / "dungeon-guides.json").read_text(encoding="utf-8")), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")),
+    ("/*__COMPATIBLE_DATA_TARGETS__*/", json.dumps(compatible_targets, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")),
     ("/*__TEAM_DUNGEON_VIEW__*/", (root / "team-dungeon-view.js").read_text(encoding="utf-8")),
     ("/*__TEAM_CATALOG__*/", json.dumps(team_catalog, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")),
     ("/*__TEAM_VIEW__*/", (root / "team-view.js").read_text(encoding="utf-8")),

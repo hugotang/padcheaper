@@ -37,7 +37,7 @@ static void MasterNativeTests() {
     state.phase=2; state.fps=60; state.remainingFrames=600;
     Put<int16_t>(Impl+603020,600); Put<int16_t>(Impl+603022,0); Put<int16_t>(Impl+603024,600);
     Put<int16_t>(Impl+603030,999); Put<int16_t>(Impl+603032,300);
-    Put<int16_t>(Impl+753334,0); Put<uint8_t>(Impl+600476,0); Put<uint32_t>(Impl+600632,0);
+    Put<int16_t>(Impl+PHOrbMasterSpecialOffset,0); Put<uint8_t>(Impl+600476,0); Put<uint32_t>(Impl+600632,0);
     Check(ReadMasterClock(state) && !state.masterClock.elapsedFrames && state.masterClock.limitFrames==300,
         "before-touch planning ignores the previous finalized elapsed value");
     state.dragged=123; Put<uint8_t>(Impl+600476,1);
@@ -53,11 +53,11 @@ static void MasterNativeTests() {
         "resolution metadata labels finalized native elapsed separately");
     state.phase=2;
     for (unsigned fault=0;fault<6;++fault) {
-        Put<int16_t>(Impl+603032,180); Put<int16_t>(Impl+753334,0); Put<uint32_t>(Impl+600632,0);
+        Put<int16_t>(Impl+603032,180); Put<int16_t>(Impl+PHOrbMasterSpecialOffset,0); Put<uint32_t>(Impl+600632,0);
         Put<uint8_t>(Impl+600476,1); state.fps=60;
         if (!fault) Put<int16_t>(Impl+603032,-1);
         if (fault==1) Put<int16_t>(Impl+603032,301);
-        if (fault==2) Put<int16_t>(Impl+753334,1);
+        if (fault==2) Put<int16_t>(Impl+PHOrbMasterSpecialOffset,1);
         if (fault==3) Put<uint32_t>(Impl+600632,525190);
         if (fault==4) Put<uint8_t>(Impl+600476,0);
         if (fault==5) state.fps=0;

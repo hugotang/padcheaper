@@ -1,7 +1,6 @@
-// PAD 23.6.1, optional read-only baseline. See healing-planning-20261201.json.
+// PAD 23.7.0, optional read-only baseline. See healing-planning-20261201.json.
 // Never borrow the last-turn member +924/+928/+932 multiplier caches: those
 // are produced during removal and may describe a different board/leader.
-#include "PHOrbHealingGuards.h"
 
 bool CheckHealingCode(uintptr_t header) {
     // Coalesce consecutive slices: six bounded reads instead of one native
@@ -84,13 +83,13 @@ struct HealingLeaderReader {
     }
 };
 
-// These are the RCV lanes consumed by 0x1005AC76C/0x10061176C,
+// These are the RCV lanes consumed by 0x1005B6CEC/0x10061C614,
 // including dormant conditional lanes. Extra positive multipliers are not
 // credited. An unmodelled reduction (even on a currently inactive clause)
 // makes the optional baseline unavailable. Do not read member +924/928/932:
 // those are previous-removal caches, not current-board evidence.
 bool HealingModifierEnvelope(uintptr_t impl, HealingLeaderReader &reader) {
-    constexpr unsigned begin=741668, end=746232;
+    constexpr unsigned begin=PHOrbHealingEnvelopeBeginOffset, end=PHOrbHealingEnvelopeEndOffset;
     uint8_t bytes[end-begin]{};
     if (!PHReadMemory(impl+begin,bytes,sizeof(bytes))) return false;
     auto factor=[&](unsigned offset, bool zeroInactive=false) {
@@ -99,7 +98,7 @@ bool HealingModifierEnvelope(uintptr_t impl, HealingLeaderReader &reader) {
         reader.mix(offset); reader.mix(bits);
         if (value>1) {
             // Repeated native RCV triggers raise a factor to a run-time power.
-            const bool repeats = offset==744772+332 || offset==744772+352+332 || offset==745472+40;
+            const bool repeats = offset==begin+3104+332 || offset==begin+3104+352+332 || offset==begin+3804+40;
             reader.floorScale *= repeats ? HUGE_VAL : double(value);
         }
         return std::isfinite(value) && ((zeroInactive && value==0) || (value>=1 && value<=1000));
@@ -116,25 +115,25 @@ bool HealingModifierEnvelope(uintptr_t impl, HealingLeaderReader &reader) {
     // These two lanes multiply even when their value is zero; zero is neutral
     // only if the corresponding descriptor itself is inactive. Other optional
     // lanes below explicitly require a positive factor in the native consumer.
-    if (!factor(741668) || !factor(745844,!word(745840)) || !factor(745980) || !factor(746000)) return false;
-    for (unsigned i=0;i<16;++i) if (!factor(741756+4*i)) return false;
-    for (unsigned i=0;i<5;++i) if (!factor(741944+4*i)) return false;
+    if (!factor(begin) || !factor(begin+4176,!word(begin+4172)) || !factor(begin+4312) || !factor(begin+4332)) return false;
+    for (unsigned i=0;i<16;++i) if (!factor(begin+88+4*i)) return false;
+    for (unsigned i=0;i<5;++i) if (!factor(begin+276+4*i)) return false;
     for (unsigned lane=0;lane<2;++lane) {
-        for (unsigned i=0;i<5;++i) if (!factor(742044+20*lane+4*i)) return false;
-        if (!factor(742152+8*lane)) return false;
-        for (unsigned base:{742292u,742592u,742892u,743192u,743492u,743792u})
-            if (!factor(base+16*lane)) return false;
-        for (unsigned base:{744076u,744716u}) if (!factor(base+16*lane+12)) return false;
-        for (unsigned i=0;i<2;++i) if (!factor(744108+304*lane+104+16*i)) return false;
-        const unsigned leader=744772+352*lane;
-        if (!percent(leader+40) || !percent(leader+78) || !percent(745600+40*lane+28) ||
+        for (unsigned i=0;i<5;++i) if (!factor(begin+376+20*lane+4*i)) return false;
+        if (!factor(begin+484+8*lane)) return false;
+        for (unsigned base:{624u,924u,1224u,1524u,1824u,2124u})
+            if (!factor(begin+base+16*lane)) return false;
+        for (unsigned base:{2408u,3048u}) if (!factor(begin+base+16*lane+12)) return false;
+        for (unsigned i=0;i<2;++i) if (!factor(begin+2440+304*lane+104+16*i)) return false;
+        const unsigned leader=begin+3104+352*lane;
+        if (!percent(leader+40) || !percent(leader+78) || !percent(begin+3932+40*lane+28) ||
             !factor(leader+228) || !factor(leader+88) || !factor(leader+36) ||
-            !factor(745600+40*lane+24) || !factor(746192+20*lane+8)) return false;
+            !factor(begin+3932+40*lane+24) || !factor(begin+4524+20*lane+8)) return false;
         if (!factor(leader+120,!word(leader+116))) return false;
         for (unsigned offset:{276u,304u,332u}) if (!factor(leader+offset,true)) return false;
-        if (!factor(745880+16*lane+12,true) || !factor(745912+16*lane+8,true)) return false;
+        if (!factor(begin+4212+16*lane+12,true) || !factor(begin+4244+16*lane+8,true)) return false;
     }
-    for (unsigned i=0;i<3;++i) if (!factor(745472+28*i+12,true)) return false;
+    for (unsigned i=0;i<3;++i) if (!factor(begin+3804+28*i+12,true)) return false;
     return true;
 }
 
@@ -182,13 +181,13 @@ bool CollectHealingBaseline(const PHOrbSnapshot &state, uint32_t key1, uint32_t 
         tables.catalogCount!=catalog.catalogCount || tables.catalogRecords!=catalog.catalogRecords) return false;
     uint8_t colors[6]{}; uint16_t types[6]{}; int64_t rcv[6]{}; unsigned team=0;
     uint32_t fixed=0, duration=0, multiplier=0; uint16_t delay=0;
-    if (!Decode(impl+753240,key1,key2,0x766cfc6du,fixed) || int32_t(fixed)>0 ||
-        !Decode(impl+737248,key1,key2,0x6a875a8bu,duration) || int16_t(duration)<0 ||
-        !PHReadU16(impl+737264,&delay)) return false;
+    if (!Decode(impl+PHOrbHealingFixedOffset,key1,key2,0x766cfc6du,fixed) || int32_t(fixed)>0 ||
+        !Decode(impl+PHOrbHealingBuffDurationOffset,key1,key2,0x6a875a8bu,duration) || int16_t(duration)<0 ||
+        !PHReadU16(impl+PHOrbHealingBuffDelayOffset,&delay)) return false;
     double effect=1;
     if (int16_t(duration)>0 && int16_t(uint16_t(delay<<6))<=63) {
         float value=0;
-        if (!Decode(impl+737232,key1,key2,0x6a875a8bu,multiplier)) return false;
+        if (!Decode(impl+PHOrbHealingBuffMultiplierOffset,key1,key2,0x6a875a8bu,multiplier)) return false;
         std::memcpy(&value,&multiplier,4);
         if (!std::isfinite(value) || value<0 || value>1000) return false;
         effect=value;
@@ -245,9 +244,9 @@ bool CollectHealingBaseline(const PHOrbSnapshot &state, uint32_t key1, uint32_t 
     if (ordinaryMembers && nonreducing && members>0 && members<=0x100000 &&
         !(state.board.unmatchableColors&32) && !(PHOrbBoardObstacles(&state)&PHOrbObstacleWeakened) &&
         reader.floorScale*result.four<=double(UINT32_MAX) &&
-        Decode(impl+753424,key1,key2,0x766cfc6du,low) && low && low<=0x100000 &&
-        Decode(impl+753440,key1,key2,0x766cfc6du,high) && !high &&
-        PHReadU32(impl+753280,&adjustment) && !adjustment) {
+        Decode(impl+PHOrbHealingTeamRCVLowOffset,key1,key2,0x766cfc6du,low) && low && low<=0x100000 &&
+        Decode(impl+PHOrbHealingTeamRCVHighOffset,key1,key2,0x766cfc6du,high) && !high &&
+        PHReadU32(impl+PHOrbHealingTeamRCVAdjustOffset,&adjustment) && !adjustment) {
         out.oneHeartHealLower=uint32_t(std::min<int64_t>(low,members));
         reader.mix(low);
         out.heartFloorSignature=reader.signature;

@@ -52,19 +52,19 @@ bool CollectEnemyTurnBound(const PHOrbSnapshot &s, uint32_t k1, uint32_t k2, PHO
         context.specialMarker==ED::SpecialMarker || context.loopState==ED::TickExcludedState ||
         context.redirect!=ED::Redirect::Inactive || src.damage.context.callbackPresent || src.damage.context.immediate) return false;
 
-    // 23.6.1 sub_10056A178. The ordinary damage consumer also reads active
-    // incoming-damage modifiers. A raw attack bound is valid only if those
-    // layers can at most preserve the damage. Check every attack attribute.
+    // 23.7.0 sub_10057584C (23.6.1 sub_10056A178). The ordinary damage consumer
+    // also reads active incoming-damage modifiers. A raw attack bound is valid
+    // only if those layers can at most preserve the damage. Check every attack attribute.
     int16_t duration=0; uint16_t packed=0;
     auto inactive=[&](unsigned offset) {
         uint32_t words[4]{};
         return PHReadMemory(impl+offset,words,sizeof(words)) &&
             EnemyActionShort(reinterpret_cast<const uint8_t *>(words),0,k1,k2,duration) && !duration;
     };
-    if (!inactive(736656) || !PHReadU16(impl+738282,&packed) || PositiveDuration(packed) ||
-        !PHReadMemory(impl+741536,src.incoming,5*sizeof(float)) ||
-        !PHReadMemory(impl+741640,src.incoming+5,sizeof(float))) return false;
-    for (unsigned color=0;color<5;++color) if (!inactive(736776+36*color)) return false;
+    if (!inactive(PHOrbEnemyTurnReductionDurationOffset) || !PHReadU16(impl+PHOrbEnemyTurnPackedStatusOffset,&packed) || PositiveDuration(packed) ||
+        !PHReadMemory(impl+PHOrbEnemyTurnIncomingAttrOffset,src.incoming,5*sizeof(float)) ||
+        !PHReadMemory(impl+PHOrbEnemyTurnIncomingAllOffset,src.incoming+5,sizeof(float))) return false;
+    for (unsigned color=0;color<5;++color) if (!inactive(PHOrbEnemyTurnAttrReductionBaseOffset+36*color)) return false;
     for (float factor : src.incoming) if (!std::isfinite(factor) || factor<0 || factor>1) return false;
 
     uint64_t total=0;

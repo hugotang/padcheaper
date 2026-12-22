@@ -66,52 +66,52 @@ static void Seed(uint32_t page=260) {
     Put<int16_t>(Menu+10184,-1); Put<uintptr_t>(Menu+3704,Objects); Put<uintptr_t>(Objects+16,w);
     Put<uint16_t>(Header+PHStageViewportRVA,640); Put<uint16_t>(Header+PHStageViewportRVA+2,960);
     // Independent native dispatch entries: 266 is Room Match, 267 Auto Match.
-    Put<uintptr_t>(Header+0x12affa8,Header+0x2acc5a0);
-    Put<uintptr_t>(Header+0x12affb0,Header+0x2acc5d0);
-    Put<uintptr_t>(Header+0x12affb8,Header+0x2acc5d0);
-    Put<uintptr_t>(Header+0x12affd8,Header+0x2acc638);
-    Put<uintptr_t>(Header+0x12affe0,Header+0x2acc650);
-    const uintptr_t handler=Header+(page==260 ? 0x2acc5a0 : page==266 ? 0x2acc638 : 0x2acc650);
+    Put<uintptr_t>(Header+PHFourDispatchTableRVA+8u*260,Header+PHFourLobbyHandlerRVA);
+    Put<uintptr_t>(Header+PHFourDispatchTableRVA+8u*261,Header+PHFourDraftHandlerRVA);
+    Put<uintptr_t>(Header+PHFourDispatchTableRVA+8u*262,Header+PHFourDraftHandlerRVA);
+    Put<uintptr_t>(Header+PHFourDispatchTableRVA+8u*266,Header+PHFourRoomHandlerRVA);
+    Put<uintptr_t>(Header+PHFourDispatchTableRVA+8u*267,Header+PHFourOverviewHandlerRVA);
+    const uintptr_t handler=Header+(page==260 ? PHFourLobbyHandlerRVA : page==266 ? PHFourRoomHandlerRVA : PHFourOverviewHandlerRVA);
     Put<uintptr_t>(Objects+24,handler);
-    Put<uintptr_t>(handler,Header+(page==260 ? 0x113e230 : page==266 ? 0x113e7c8 : 0x113e9a8));
+    Put<uintptr_t>(handler,Header+(page==260 ? PHFourLobbyVtableRVA : page==266 ? PHFourRoomVtableRVA : PHFourOverviewVtableRVA));
     if (page==260) {
         Put<uintptr_t>(handler+32,w); Put<uint8_t>(handler+40,1);
-        WindowSeed(w,Header+0x12ae8f8,9627,Objects+1024);
+        WindowSeed(w,Header+PHFourLobbyCallbackRVA,9627,Objects+1024);
         ButtonSeed(w,Objects+1024,9627,500,Objects+1536);
         ButtonSeed(w,Objects+1280,9625,640,Objects+1024);
         ButtonSeed(w,Objects+1536,9628,780);
         Put<uintptr_t>(w+416,Objects+1280); // List order must not choose Room Match.
     } else if (page==266) {
-        Put<uint8_t>(handler+20,1); WindowSeed(w,Header+0x12ae908,9625,Objects+1024);
+        Put<uint8_t>(handler+20,1); WindowSeed(w,Header+PHFourRoomCallbackRVA,9625,Objects+1024);
     } else {
         Put<uintptr_t>(handler+40,w); Put<uintptr_t>(handler+24,Objects+2048);
-        WindowSeed(w,Header+0x13bad00,41,Objects+1024);
+        WindowSeed(w,Header+PHFourOverviewCallbackRVA,41,Objects+1024);
     }
 }
 static void DraftSeed(uint32_t page=261) {
-    Seed(); const uintptr_t save=Header+PHSaveRVA,h=Header+0x2acc5d0,data=Menu+60000,shared=Header+0x1b38890;
+    Seed(); const uintptr_t save=Header+PHSaveRVA,h=Header+PHFourDraftHandlerRVA,data=Menu+60000,shared=Header+PHFourSharedRVA;
     Put<uint16_t>(Menu+7756,11);
     Put<uint32_t>(save+0x88c0,23);
     // Recorded extra-skill selection; it is independent of floor 4vslc.
-    Put<uint32_t>(save+0x5cc200,10000051);
+    Put<uint32_t>(save+PHOrbLeaderExtraSelectionOffset,10000051);
     Put<uint32_t>(Menu+7644,page); Put<uint32_t>(Menu+7648,page); Put<uintptr_t>(Objects+24,h);
-    Put<uintptr_t>(h,Header+0x113e4b0); Put<uintptr_t>(h+32,data); Put<uintptr_t>(Objects+256+480,Header+0x13ba748);
-    Put<uint8_t>(Header+0x2acfbec,1); Put<uint16_t>(Header+0x13ba78e,7); Put<uint16_t>(Header+0x13ba792,0);
+    Put<uintptr_t>(h,Header+PHFourDraftVtableRVA); Put<uintptr_t>(h+32,data); Put<uintptr_t>(Objects+256+480,Header+PHFourDraftCallbackRVA);
+    Put<uint8_t>(Header+PHFourSeatRVA,1); Put<uint16_t>(Header+PHFourDraftPhaseRVA,7); Put<uint16_t>(Header+PHFourDraftStepRVA,0);
     Put<uint16_t>(data+81456,page==261 ? 3 : 1); Put<int16_t>(data+81444,-1); Put<int32_t>(data+81388,-1);
-    Put<float>(Header+0x13ba910,1); Put<uint8_t>(data+80768,1); Put<uint64_t>(data+80760,mach_absolute_time());
+    Put<float>(Header+PHFourDraftFadeRVA,1); Put<uint8_t>(data+80768,1); Put<uint64_t>(data+80760,mach_absolute_time());
     mach_timebase_info_data_t tb{}; mach_timebase_info(&tb);
     Put<uint32_t>(Header+PHOrbMultiClockNumeratorRVA,tb.numer); Put<uint32_t>(Header+PHOrbMultiClockDenominatorRVA,tb.denom);
-    Put<uint16_t>(save+13071400+22,UINT16_MAX);
-    Put<uint32_t>(save+13066656,1); Put<uint32_t>(save+7182740+4u*(777&511),0);
-    Put<uint16_t>(save+7184788+30,777); Put<uint16_t>(save+7184788+36,1); Put<uint16_t>(save+7184788+38,0);
+    Put<uint16_t>(save+PHStageEventBucketsOffset+22,UINT16_MAX);
+    Put<uint32_t>(save+PHStageParentCountOffset,1); Put<uint32_t>(save+PHStageParentBucketsOffset+4u*(777&511),0);
+    Put<uint16_t>(save+PHStageParentsOffset+30,777); Put<uint16_t>(save+PHStageParentsOffset+36,1); Put<uint16_t>(save+PHStageParentsOffset+38,0);
     Put<uint16_t>(save+0x88ca,777); Put<uint32_t>(shared+0x14bf8,777); Put<uint32_t>(shared+0x14bf4,123);
     Put<uintptr_t>(shared+0x14c40,Objects+5500); Put<uint32_t>(Objects+5524,1); Put<uint16_t>(Objects+5500,1);
-    Put<uint16_t>(save+8561044+18,1); Put<uint32_t>(save+8561044+124,1);
+    Put<uint16_t>(save+PHStageFloorsOffset+18,1); Put<uint32_t>(save+PHStageFloorsOffset+124,1);
     // Keep the string object away from the native window at +256..+743;
     // its pointer would otherwise overwrite the window's alpha/target fields.
-    Put<uintptr_t>(save+0xc761b0,Objects+3000); Put<uintptr_t>(Objects+3016,Objects+3200);
+    Put<uintptr_t>(save+PHFourFloorStringsOffset,Objects+3000); Put<uintptr_t>(Objects+3016,Objects+3200);
     const char option[]="|4vslc:9000100"; std::memcpy(reinterpret_cast<void *>(Objects+3201),option,sizeof(option));
-    Put<uint32_t>(save+0x5ef160,110); Put<uint32_t>(save+0x5ef164,110); Put<uintptr_t>(save+0x5ef170,Objects+6000);
+    Put<uint32_t>(save+PHBattleCatalogCountOffset,110); Put<uint32_t>(save+PHOrbLeaderCatalogRecordsOffset,110); Put<uintptr_t>(save+PHBattleCatalogPointerOffset,Objects+6000);
     for (unsigned i=0;i<6;++i) {
         const uintptr_t row=Objects+6000+840u*(100+i);
         Put<uint32_t>(row,9000100+i); Put<int8_t>(row+12,i%5); Put<int8_t>(row+204,-1); Put<int8_t>(row+216,-1);
@@ -124,28 +124,28 @@ static void DraftSeed(uint32_t page=261) {
 static void IntroSeed(uint32_t kind=25,uint16_t phase=0,uint32_t page=261) {
     DraftSeed(page); const uintptr_t data=Menu+60000;
     Put<uint16_t>(data+81456,page==261 ? 2 : 0); // Constructor: input flag is not set yet.
-    Put<uint16_t>(Header+0x13ba78e,phase);
+    Put<uint16_t>(Header+PHFourDraftPhaseRVA,phase);
     Put<uint8_t>(data+80768,0); Put<uint64_t>(data+80760,0);
     Put<uint32_t>(Header+PHOrbMultiClockDenominatorRVA,0);
     // Before the roulette finishes, the queued floor differs from list[0].
-    Put<uint16_t>(Header+PHSaveRVA+7184788+36,3);
+    Put<uint16_t>(Header+PHSaveRVA+PHStageParentsOffset+36,3);
     Put<uint32_t>(Objects+5524,3); Put<uint16_t>(Objects+5500,3);
     Put<uint32_t>(data+81428,kind); Put<uintptr_t>(data+81432,kind ? Objects+4096 : 0);
     if (kind) {
-        WindowSeed(Objects+4096,Header+0x13ba748,0,Objects+5000);
+        WindowSeed(Objects+4096,Header+PHFourDraftCallbackRVA,0,Objects+5000);
         Put<float>(Objects+4096+364,.25f); // Fading wait overlay is not an input target.
     }
-    Put<float>(Objects+256+364,.5f); Put<float>(Header+0x13ba910,0);
-    for (unsigned i=0;i<5;++i) Put<uint32_t>(Header+0x1b38890+85720+140u*i+8,0);
+    Put<float>(Objects+256+364,.5f); Put<float>(Header+PHFourDraftFadeRVA,0);
+    for (unsigned i=0;i<5;++i) Put<uint32_t>(Header+PHFourSharedRVA+85720+140u*i+8,0);
 }
 static void ReadySeed(uint32_t page=261,uint32_t layout=2,uint32_t display=0) {
-    DraftSeed(page); const uintptr_t data=Menu+60000,shared=Header+0x1b38890;
-    Put<uint16_t>(Header+0x13ba78e,9); Put<uint32_t>(Menu+46036,0x811);
-    Put<float>(Header+0x13ba974,1); Put<float>(Header+0x13ba978,1);
-    Put<uint32_t>(Header+PHStageLayoutRVA,layout); Put<uint32_t>(Header+0x1b4efb8,display);
+    DraftSeed(page); const uintptr_t data=Menu+60000,shared=Header+PHFourSharedRVA;
+    Put<uint16_t>(Header+PHFourDraftPhaseRVA,9); Put<uint32_t>(Menu+46036,0x811);
+    Put<float>(Header+PHFourStartTargetRVA,1); Put<float>(Header+PHFourStartCurrentRVA,1);
+    Put<uint32_t>(Header+PHStageLayoutRVA,layout); Put<uint32_t>(Header+PHFourDisplayModeRVA,display);
     Put<uint16_t>(Header+PHStageViewportRVA+2,1200);
     // Runtime sprite table: native 1209 height, independent of button fixtures.
-    Put<uintptr_t>(Header+0x2c97f08,Menu+200000); Put<uintptr_t>(Menu+200016,Menu+210000);
+    Put<uintptr_t>(Header+PHFourResourcesRVA,Menu+200000); Put<uintptr_t>(Menu+200016,Menu+210000);
     Put<uint16_t>(Menu+210000+16*1209+10,24);
     for (unsigned seat=0;seat<4;++seat) {
         Put<uint32_t>(shared+9408u*seat+28,seat+1);
@@ -155,7 +155,7 @@ static void ReadySeed(uint32_t page=261,uint32_t layout=2,uint32_t display=0) {
 }
 int main() { @autoreleasepool {
     for (uint32_t page:{261u,262u}) for (uint32_t modal:{39u,40u}) {
-        DraftSeed(page); const uintptr_t data=Menu+60000,shared=Header+0x1b38890;
+        DraftSeed(page); const uintptr_t data=Menu+60000,shared=Header+PHFourSharedRVA;
         Put<uint32_t>(Header+PHStageLayoutRVA,2); Put<uint16_t>(Header+PHStageViewportRVA+2,1200);
         Put<uint32_t>(Menu+46036,0x800);
         for (unsigned i=0;i<4;++i) Put<uint32_t>(shared+85064+16+4*i,9000101+i);
@@ -168,7 +168,7 @@ int main() { @autoreleasepool {
         Put<int32_t>(Objects+256,-1);
         Put<uint32_t>(data+81428,modal); Put<uintptr_t>(data+81432,Objects+4096);
         Put<uint16_t>(data+81456,page==261 ? 2 : 0);
-        WindowSeed(Objects+4096,Header+0x13ba748,modal==39 ? 9721 : 9722,Objects+5000);
+        WindowSeed(Objects+4096,Header+PHFourDraftCallbackRVA,modal==39 ? 9721 : 9722,Objects+5000);
         Check([engine read:&s frame:Frame() reason:nil] && !s.blocked && s.canAcceptDraft &&
             !s.canFinishDraft && !s.canRefresh && [engine perform:PHFourAcceptDraft candidate:0 expected:&s reason:nil] &&
             [engine finishInput:nil],"owned native dialog remains usable after main host input flag is cleared");
@@ -204,7 +204,7 @@ int main() { @autoreleasepool {
     }
     {
         DraftSeed(); auto engine=PHCreateFourEngine(); PHFourState s{}; NSString *reason=nil;
-        Put<uint32_t>(Header+0x1b38890+85720+4*140+8,0);
+        Put<uint32_t>(Header+PHFourSharedRVA+85720+4*140+8,0);
         Check(![engine read:&s frame:Frame() reason:&reason] && !std::strcmp(s.readStage,"draft-candidate") &&
             s.readIndex==4 && s.candidates[0].id==9000101 && s.candidates[4].id==0 &&
             [reason containsString:@"draft-candidate"] && !writes,
@@ -235,19 +235,19 @@ int main() { @autoreleasepool {
         if (failure==0) Put<uint32_t>(data+81428,19); // native network error
         if (failure==1) Put<uint32_t>(data+81428,43); // user-opened details
         if (failure==2) Put<uintptr_t>(Objects+4096+192,Menu+8);
-        if (failure==3) Put<uintptr_t>(Objects+4096+480,Header+0x13bad00);
+        if (failure==3) Put<uintptr_t>(Objects+4096+480,Header+PHFourOverviewCallbackRVA);
         if (failure==4) Put<uintptr_t>(Menu+10128,Objects+4096);
         if (failure==5) Put<int16_t>(Menu+10184,0);
         if (failure==6) Put<uint16_t>(data+81456,0x103);
         if (failure==7) Put<uint32_t>(Menu+46036,0x40);
         if (failure==8) Put<uintptr_t>(data+81432,0);
-        if (failure==9) Put<uint8_t>(Header+0x1b38890+0x14c30,1);
+        if (failure==9) Put<uint8_t>(Header+PHFourSharedRVA+0x14c30,1);
         if (failure==10) Put<uint8_t>(Input+214,1);
-        if (failure==11) Put<uint32_t>(Header+0x1b38890+85064+16,9000101);
+        if (failure==11) Put<uint32_t>(Header+PHFourSharedRVA+85064+16,9000101);
         if (failure==12) Put<uintptr_t>(Objects+256+192,Menu+8);
-        if (failure==13) Put<uint16_t>(Header+0x13ba78e,2); // wait modal must be gone before roulette
+        if (failure==13) Put<uint16_t>(Header+PHFourDraftPhaseRVA,2); // wait modal must be gone before roulette
         if (failure==14) Put<uint16_t>(data+81456,page==261 ? 0 : 2);
-        if (failure==15) Put<uintptr_t>(Header+0x12af788+8u*page,Header+0x2acc638);
+        if (failure==15) Put<uintptr_t>(Header+PHFourDispatchTableRVA+8u*page,Header+PHFourRoomHandlerRVA);
         const bool ok=[engine read:&s frame:Frame() reason:nil];
         Check((!ok || s.wait==PHFourWaitNone) && !writes,
             "error, foreign modal, context change, user touch and unknown host cannot borrow passive waiting");
@@ -274,7 +274,7 @@ int main() { @autoreleasepool {
     {
         Seed(267); auto engine=PHCreateFourEngine(); PHFourState s{};
         Put<uint32_t>(Objects+2048,3); Put<uintptr_t>(Objects+2056,Objects+4096);
-        WindowSeed(Objects+4096,Header+0x13bad00,42,Objects+5000);
+        WindowSeed(Objects+4096,Header+PHFourOverviewCallbackRVA,42,Objects+5000);
         Check([engine read:&s frame:Frame() reason:nil] && s.page==PHFourQueueConfirm && s.interactive,"only kind-3 queue modal accepted");
         Put<uint32_t>(Objects+2048,2);
         Check([engine read:&s frame:Frame() reason:nil] && s.blocked,"information dialog is never queue confirmation");
@@ -286,7 +286,7 @@ int main() { @autoreleasepool {
         Check(![engine perform:PHFourFind candidate:0 expected:&s reason:nil] && !writes,"Room Match never emits find-opponents input");
         Seed(267); Put<uint32_t>(Header+PHSaveRVA+0x88c0,16);
         Check([engine read:&s frame:Frame() reason:nil] && !s.interactive,"Auto Match page with stale lobby variant cannot act");
-        Seed(267); Put<uintptr_t>(Header+0x12affe0,Header+0x2acc638);
+        Seed(267); Put<uintptr_t>(Header+PHFourDispatchTableRVA+8u*267,Header+PHFourRoomHandlerRVA);
         Check(![engine read:&s frame:Frame() reason:nil] && !writes,"wrong native dispatch table is not accepted as Auto Match");
     }
     {
@@ -339,14 +339,14 @@ int main() { @autoreleasepool {
     }
     for (uint32_t page:{261u,262u}) {
         DraftSeed(page); auto engine=PHCreateFourEngine(); PHFourState s{};
-        Check(Window(Objects+256,Menu,Header+0x13ba748),"draft metadata does not overlap the native window fixture");
+        Check(Window(Objects+256,Menu,Header+PHFourDraftCallbackRVA),"draft metadata does not overlap the native window fixture");
         Check([engine read:&s frame:Frame() reason:nil] && s.page==PHFourDraft && s.interactive && s.leader==9000100 &&
             s.candidates[4].id==9000105 && s.candidates[4].selectable,"draft uses fixed leader, native candidate centres and live timer");
         Check([engine perform:PHFourPick candidate:4 expected:&s reason:nil] && [engine inputStaged] &&
             [engine finishInput:nil] && [engine inputPending],"candidate uses private native down");
         Put<int32_t>(Menu+60000+81388,800);
         Check([engine continueInput:Frame() reason:nil] && [engine finishInput:nil],"draft drag origin permits only its paired short release");
-        Put<uint32_t>(Header+0x1b38890+85064+16,9000105);
+        Put<uint32_t>(Header+PHFourSharedRVA+85064+16,9000105);
         Check([engine read:&s frame:Frame() reason:nil] && !s.candidates[4].selectable,"selected card can never be tapped again");
         Put<uint8_t>(Menu+60000+80768,0);
         Check([engine read:&s frame:Frame() reason:nil] && !s.interactive,"retired timer closes selection window");
@@ -356,14 +356,14 @@ int main() { @autoreleasepool {
     for (uint32_t page:{261u,262u}) for (uint32_t extra:{0u,10000051u}) {
         DraftSeed(page); auto engine=PHCreateFourEngine(); PHFourState s{};
         const uintptr_t save=Header+PHSaveRVA,skills=Menu+310000;
-        Put<uint32_t>(save+0x5cc200,extra);
-        Put<uintptr_t>(save+0xc761c8,skills); Put<uint32_t>(save+0xc761bc,3);
+        Put<uint32_t>(save+PHOrbLeaderExtraSelectionOffset,extra);
+        Put<uintptr_t>(save+PHFourSkillTableOffset,skills); Put<uint32_t>(save+PHFourSkillCountOffset,3);
         FourSkillRecord r{}; r.type=169; r.p[0]=8; r.p[1]=2000; r.p[2]=25;
         Put(skills+52*2,r); Put<uint32_t>(Objects+6000+840*100+92,2);
-        Put<uint16_t>(Header+0x13ba78e,6); Put<uint16_t>(Header+0x13ba792,5);
+        Put<uint16_t>(Header+PHFourDraftPhaseRVA,6); Put<uint16_t>(Header+PHFourDraftStepRVA,5);
         Check([engine read:&s frame:Frame() reason:nil] && s.wait==PHFourWaitIntro && !s.leader && !writes,
             "last intro phase does not bind the extra-skill selection as leader");
-        Put<uint16_t>(Header+0x13ba78e,7); Put<uint16_t>(Header+0x13ba792,3);
+        Put<uint16_t>(Header+PHFourDraftPhaseRVA,7); Put<uint16_t>(Header+PHFourDraftStepRVA,3);
         Check([engine read:&s frame:Frame() reason:nil] && s.interactive && s.draftSourceKnown &&
             s.leader==9000100 && s.leaderCard.known && s.preference.known && s.preference.combo==8 && !writes,
             "first draft read uses floor leader and its skill when extra-skill selection differs or is absent");
@@ -375,7 +375,7 @@ int main() { @autoreleasepool {
     }
     for (const char *option:{"", "|4vslc:9000100|4vslc:9000101", "|4vslc:9000999"}) {
         DraftSeed(); auto engine=PHCreateFourEngine(); PHFourState s{};
-        Put<uint32_t>(Header+PHSaveRVA+0x5cc200,9000100);
+        Put<uint32_t>(Header+PHSaveRVA+PHOrbLeaderExtraSelectionOffset,9000100);
         std::strcpy(reinterpret_cast<char *>(Objects+3201),option);
         Check(![engine read:&s frame:Frame() reason:nil] && !std::strcmp(s.readStage,"draft-leader") && !writes,
             "missing, ambiguous or uncatalogued floor leader cannot fall back to the extra-skill selection");
@@ -383,21 +383,21 @@ int main() { @autoreleasepool {
     for (unsigned failure=0;failure<4;++failure) {
         DraftSeed(); auto engine=PHCreateFourEngine(); PHFourState s{};
         if (failure==0) Put<uint16_t>(Objects+5500,2);
-        if (failure==1) Put<uint8_t>(Header+0x1b38890+0x14c30,1);
-        if (failure==2) Put<uint32_t>(Header+0x1b38890+0x14bf8,778);
+        if (failure==1) Put<uint8_t>(Header+PHFourSharedRVA+0x14c30,1);
+        if (failure==2) Put<uint32_t>(Header+PHFourSharedRVA+0x14bf8,778);
         if (failure==3) Put<uint32_t>(Objects+5524,13);
         Check(![engine read:&s frame:Frame() reason:nil] && !writes,"native floor list and event origin are required before selecting");
     }
     {
         DraftSeed(); auto engine=PHCreateFourEngine(); PHFourState s{};
-        Put<int32_t>(Header+0x1b38890+85720+16,1);
+        Put<int32_t>(Header+PHFourSharedRVA+85720+16,1);
         Check([engine read:&s frame:Frame() reason:nil] && !s.interactive,
             "unsettled candidate waits before ranking any offered card");
-        Put<uint16_t>(Header+0x13ba78e,8); Put<uint8_t>(Menu+60000+80768,0);
+        Put<uint16_t>(Header+PHFourDraftPhaseRVA,8); Put<uint8_t>(Menu+60000+80768,0);
         Put<uint64_t>(Menu+60000+80760,0);
         Put<uint32_t>(Header+PHOrbMultiClockDenominatorRVA,0);
-        for (unsigned i=0;i<5;++i) Put<uint32_t>(Header+0x1b38890+85720+140u*i+8,0);
-        for (unsigned i=0;i<4;++i) Put<uint32_t>(Header+0x1b38890+85064+16+4u*i,9000101+i);
+        for (unsigned i=0;i<5;++i) Put<uint32_t>(Header+PHFourSharedRVA+85720+140u*i+8,0);
+        for (unsigned i=0;i<4;++i) Put<uint32_t>(Header+PHFourSharedRVA+85064+16+4u*i,9000101+i);
         Check([engine read:&s frame:Frame() reason:nil] && s.page==PHFourWaiting && !s.interactive &&
             PHFourSelected(s)==4 && s.leader==9000100 && !s.candidates[0].id,
             "waiting reads bound roster without requiring retired candidates or timer conversion");
@@ -410,16 +410,16 @@ int main() { @autoreleasepool {
         lower=10;
         Check(DurationText("v4mp=2,v4as=6",lower,"v4as=") && lower==6,"host timer uses v4as independently of member-pick duration");
         Seed(); const uintptr_t save=Header+PHSaveRVA;
-        Put<uint16_t>(save+13071400+22,UINT16_MAX);
+        Put<uint16_t>(save+PHStageEventBucketsOffset+22,UINT16_MAX);
         Check(DurationLower(save,lower) && lower==20,"verified absent overrides preserve native default");
-        Put<uint16_t>(save+13071400+22,0); Put<uint32_t>(save+0xc77418,1); Put<uintptr_t>(save+0xc77c28,Objects+6000);
+        Put<uint16_t>(save+PHStageEventBucketsOffset+22,0); Put<uint32_t>(save+PHFourEventCountOffset,1); Put<uintptr_t>(save+PHStageEventsOffset,Objects+6000);
         Check(!DurationLower(save,lower),"event list cycle is bounded and rejected");
         unsigned budget=0; PHFourPreference p{};
         Check(!Preference(save,1,p,budget) && budget==0,"exhausted leader tree budget never underflows");
     }
     for (uint32_t layout:{0u,2u}) for (uint32_t display:{0u,3u}) {
         DraftSeed(); auto engine=PHCreateFourEngine(); PHFourState s{};
-        Put<uint32_t>(Header+PHStageLayoutRVA,layout); Put<uint32_t>(Header+0x1b4efb8,display);
+        Put<uint32_t>(Header+PHStageLayoutRVA,layout); Put<uint32_t>(Header+PHFourDisplayModeRVA,display);
         Put<uint16_t>(Header+PHStageViewportRVA+2,1200);
         Check([engine read:&s frame:Frame() reason:nil] && s.canRefresh && PHFourButtonID(PHFourRefresh,s)==9720,
             "initial offer has a native custom refresh target without a cWP button");
@@ -441,8 +441,8 @@ int main() { @autoreleasepool {
         Check([engine perform:PHFourRefresh candidate:0 expected:&s reason:nil] && [engine finishInput:nil],"refresh stages down once");
         Put<int32_t>(Objects+256,9720);
         if (fault==0) Put<int32_t>(Objects+256,9890); // adjacent extra-skill info control
-        if (fault==1) Put<uint32_t>(Header+0x1b38890+0x14d88,1);
-        if (fault==2) Put<uint32_t>(Header+0x1b38890+85064+16,9000101);
+        if (fault==1) Put<uint32_t>(Header+PHFourSharedRVA+0x14d88,1);
+        if (fault==2) Put<uint32_t>(Header+PHFourSharedRVA+85064+16,9000101);
         if (fault==3) Put<uint32_t>(Menu+46036,0x800);
         if (fault==4) Put<uint8_t>(Menu+60000+80768,0);
         if (fault==5) std::strcpy(reinterpret_cast<char *>(Objects+3201),"|4vslc:9000102");
@@ -453,12 +453,12 @@ int main() { @autoreleasepool {
     }
     {
         DraftSeed(); auto engine=PHCreateFourEngine(); PHFourState s{};
-        const uintptr_t shared=Header+0x1b38890;
-        Put<uint32_t>(shared+0x14d88,1); Put<uint16_t>(Header+0x13ba792,2);
-        Put<float>(Header+0x13ba924,1.5); Put<float>(Header+0x13ba928,2);
+        const uintptr_t shared=Header+PHFourSharedRVA;
+        Put<uint32_t>(shared+0x14d88,1); Put<uint16_t>(Header+PHFourDraftStepRVA,2);
+        Put<float>(Header+PHFourOfferPositionRVA,1.5); Put<float>(Header+PHFourOfferTargetRVA,2);
         for (unsigned i=0;i<5;++i) Put<int32_t>(shared+85720+140u*i+16,1);
         Check([engine read:&s frame:Frame() reason:nil] && !s.interactive,"refresh step2 waits for the slide animation");
-        Put<uint16_t>(Header+0x13ba792,0); Put<float>(Header+0x13ba924,2);
+        Put<uint16_t>(Header+PHFourDraftStepRVA,0); Put<float>(Header+PHFourOfferPositionRVA,2);
         Check([engine read:&s frame:Frame() reason:nil] && s.interactive && s.candidates[0].selectable,
             "settled refreshed row remains state1 and is still selectable");
         Check([engine perform:PHFourPick candidate:0 expected:&s reason:nil] && [engine finishInput:nil],"refreshed state1 card accepts down");
@@ -481,14 +481,14 @@ int main() { @autoreleasepool {
     for (unsigned fault=0;fault<9;++fault) {
         ReadySeed(); auto engine=PHCreateFourEngine(); PHFourState s{};
         if (fault==0) ReadySeed(262);
-        if (fault==1) Put<uint32_t>(Header+0x1b38890+85064+16*2,0);
-        if (fault==2) Put<uint16_t>(Header+0x1b38890+9408+24,0x2000);
+        if (fault==1) Put<uint32_t>(Header+PHFourSharedRVA+85064+16*2,0);
+        if (fault==2) Put<uint16_t>(Header+PHFourSharedRVA+9408+24,0x2000);
         if (fault==3) Put<uint16_t>(Menu+60000+81456,7);
-        if (fault==4) Put<float>(Header+0x13ba974,.5);
+        if (fault==4) Put<float>(Header+PHFourStartTargetRVA,.5);
         if (fault==5) Put<uint8_t>(Menu+60000+80768,0);
         if (fault==6) Put<uint32_t>(Menu+46036,0x810);
-        if (fault==7) for (unsigned i:{0u,2u,3u}) Put<uint32_t>(Header+0x1b38890+9408u*i+28,0);
-        if (fault==8) Put<uintptr_t>(Header+0x2c97f08,0);
+        if (fault==7) for (unsigned i:{0u,2u,3u}) Put<uint32_t>(Header+PHFourSharedRVA+9408u*i+28,0);
+        if (fault==8) Put<uintptr_t>(Header+PHFourResourcesRVA,0);
         Check([engine read:&s frame:Frame() reason:nil] && !s.canStart &&
             ![engine perform:PHFourStart candidate:0 expected:&s reason:nil] && !writes,
             "client, incomplete rosters, departed host, started match, animation, clock, hidden button or unknown geometry waits without input");
@@ -497,14 +497,14 @@ int main() { @autoreleasepool {
         ReadySeed(); auto engine=PHCreateFourEngine(); PHFourState s{};
         Check([engine read:&s frame:Frame() reason:nil] && [engine perform:PHFourStart candidate:0 expected:&s reason:nil] &&
             [engine finishInput:nil],"host readiness lease down");
-        Put<int32_t>(Objects+256,9708); Put<uint32_t>(Header+0x1b38890+9408*2+28,999);
+        Put<int32_t>(Objects+256,9708); Put<uint32_t>(Header+PHFourSharedRVA+9408*2+28,999);
         const unsigned before=writes;
         Check(![engine continueInput:Frame() reason:nil] && writes==before,"participant identity change revokes Start even if all slots remain filled");
         [engine cancelInput];
     }
     {
         Seed(); const uintptr_t save=Header+PHSaveRVA,table=Objects+6000;
-        Put<uintptr_t>(save+0xc761c8,table); Put<uint32_t>(save+0xc761bc,20);
+        Put<uintptr_t>(save+PHFourSkillTableOffset,table); Put<uint32_t>(save+PHFourSkillCountOffset,20);
         FourSkillRecord r{}; r.type=138; r.p[0]=2; r.p[1]=3; Put(table+52,r);
         r={}; r.type=169; r.p[0]=8; r.p[1]=2000; r.p[2]=25; Put(table+104,r);
         r={}; r.type=999; Put(table+156,r);

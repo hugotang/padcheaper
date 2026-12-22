@@ -277,8 +277,9 @@ static void PlanTests(void) {
     linked[@"formationID"] = @"deleted";
     Check(!PHOrbFormationsSelectingProfile(trainedLibrary, linked), "a missing local link cannot restore an old imported team");
     for (NSDictionary *change in @[@{@"format":@"other"}, @{@"schema":@2}, @{@"schema":@YES}, @{@"target":@"unknown"},
-        @{@"target":@"jp.gungho.pad-ios-23.6.1-107554"}, @{@"target":@"jp.gungho.pad-ios-23.6.0-106879"},
-        @{@"target":@"jp.gungho.pad-android-23.6.1"}, @{@"target":@YES}, @{@"target":NSNull.null},
+        @{@"target":@"jp.gungho.pad-ios-23.7.0-108627"}, @{@"target":@"jp.gungho.pad-ios-23.6.1-107554"},
+        @{@"target":@"jp.gungho.pad-ios-23.6.0-106879"},
+        @{@"target":@"jp.gungho.pad-android-23.7.0"}, @{@"target":@YES}, @{@"target":NSNull.null},
         @{@"opening":@[@{@"action":@"tap"}]}, @{@"unknown":@YES}, @{@"rotation":@[@{@"action":@"use"}]}]) {
         NSMutableDictionary *bad = ReadPlanFixture(); [bad addEntriesFromDictionary:change];
         Check(!PHOrbProfileFromPlan(bad,NULL), "unsupported format, version, action or conditions reject the entire import");

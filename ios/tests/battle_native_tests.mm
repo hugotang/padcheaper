@@ -18,8 +18,8 @@ static Fixture *fixture;
 struct Fixture {
     std::vector<uint8_t> image, implementation, catalog, input, dungeon, skills;
     std::map<uintptr_t, size_t> allocations;
-    uint8_t originals[6][0x5f0] = {};
-    uint8_t bankOriginals[PHBattleTeamCapacity][6][0x5f0] = {};
+    uint8_t originals[6][PHBattleMemberStride] = {};
+    uint8_t bankOriginals[PHBattleTeamCapacity][6][PHBattleMemberStride] = {};
     bool bankedTeams = false, soloRule = false, sharedHelperRule = false, sharedLeaderRule = false;
     unsigned nativeTeamSize = 5;
     bool changeOtherBankOnRefresh = false;
@@ -530,7 +530,7 @@ BOOL PHValidateGuest(const mach_header_64 *header, NSString **reason) {
 }
 BOOL PHAddressIsGuestCode(uintptr_t address, const mach_header_64 *header) {
     return fixture && (uintptr_t)header == fixture->header() && address >= fixture->header() + 0x4000 &&
-           address < fixture->header() + 0x1110000;
+           address < fixture->header() + PHTargetTextSize;
 }
 
 static PHBattleLoadout Loadout(unsigned slot = 0) {
@@ -572,7 +572,7 @@ int main() {
                 Check(plus[0] == 297 && plus[1] == 297 && plus[2] == 297, "full native profile carries +891");
             }
             Check(f.allocated == 1 && f.released == 0, "six leases share one valid event-free program");
-            uint8_t swapped[0x5f0]; std::memcpy(swapped, (void *)f.member(0), sizeof(swapped));
+            uint8_t swapped[PHBattleMemberStride]; std::memcpy(swapped, (void *)f.member(0), sizeof(swapped));
             std::memcpy((void *)f.member(0), (void *)f.member(5), sizeof(swapped));
             std::memcpy((void *)f.member(5), swapped, sizeof(swapped));
             Fixture::Set16(f.member(5) + PHBattleFormOffset, 250);

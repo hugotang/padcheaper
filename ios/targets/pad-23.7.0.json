@@ -1,0 +1,1504 @@
+{
+  "schema_version": 1,
+  "target_id": "jp.gungho.pad-ios-23.7.0-108626",
+  "purpose": "Static-analysis target description and implementation design. Not a runtime-verified offset pack.",
+  "analysis": {
+    "date": "2026-12-22",
+    "timezone": "Asia/Hong_Kong",
+    "scope": "23.6.0/23.6.1 IPA metadata and full IDA instruction/call/field comparison; source-only migration",
+    "dylib_compiled": false,
+    "device_tested": false,
+    "server_acceptance_verified": false,
+    "source_archive": "reference/パズル＆ドラゴンズ_23.7.0_decrypted.ipa",
+    "status": "static_verified_device_unverified"
+  },
+  "target": {
+    "bundle_id": "jp.gungho.pad",
+    "executable": "pad",
+    "marketing_version": "23.7.0",
+    "ios_build": "108626",
+    "minimum_os": "15.0",
+    "architecture": "arm64",
+    "cpu_type": 16777228,
+    "cpu_subtype": 0,
+    "uuid": "6EE82E70-9DA0-36FB-B869-6E06191511B5",
+    "preferred_image_base": "0x100000000",
+    "original_file_type": "MH_EXECUTE",
+    "original_executable_size_bytes": 21625360,
+    "cryptid": 0,
+    "original_executable_sha256": "56faf797c17d7ba77529720e0ec7634990df927e2a491e4dfec65034cdf0d7d3",
+    "minimum_os_version": "15.0",
+    "text_segment_size": "0x111c000"
+  },
+  "environment": {
+    "reported_ios_version": "27",
+    "reported_jit_enabled": false,
+    "reported_unmodified_game_runs": true,
+    "livecontainer_source_root": "https://github.com/hugotang/lc",
+    "livecontainer_source_commit": "94eb52a296b13c80bb82fb4515d073294035fc96",
+    "installed_livecontainer_build_verified": false
+  },
+  "provenance": "Static binary and IDA Pro comparison of JP 23.6.1/107553 against 23.7.0/108626 (SHA-256 56faf797c17d7ba77529720e0ec7634990df927e2a491e4dfec65034cdf0d7d3, UUID 6EE82E70-9DA0-36FB-B869-6E06191511B5). Device verification pending.",
+  "address_model": {
+    "va": "unslid IDA virtual address",
+    "rva": "va - preferred_image_base",
+    "runtime": "validated_guest_header + rva",
+    "file_offset": "segment.fileoff + (va - segment.vmaddr), only within file-backed range",
+    "guest_header_resolution": [
+      "optional dlsym getGuestAppHeader only when export exists",
+      "loaded-image UUID match, deduplicate headers, tolerate LiveContainer index/name translation"
+    ],
+    "image_index_zero_assumption": false
+  },
+  "runtime_gate": {
+    "required": [
+      "bundle_id",
+      "marketing_version",
+      "ios_build",
+      "arm64",
+      "uuid",
+      "all applicable __TEXT guards",
+      "mapped readable/writable target ranges",
+      "plausible initialized counts and pointer targets"
+    ],
+    "original_sha256_role": "input provenance only; LiveContainer patching and signing change whole-file bytes",
+    "allowed_header_file_types": [
+      "MH_DYLIB",
+      "MH_EXECUTE"
+    ],
+    "on_failure": "disable feature writes and log reason",
+    "runtime_verified": false,
+    "guards": [
+      {
+        "id": "skin_bgm_predicate",
+        "va": "0x100466ec4",
+        "rva": "0x466ec4",
+        "file_offset": "0x45b288",
+        "length_bytes": 64,
+        "bytes_hex": "e8e184122800080bc9b7009029c133912ac554914a410d9129c55491294109910be284523f000b6b29b18a9a28b0881a0a7d00111f0100714ab1881a4a7d0513",
+        "sha256": "743ada8ad98c871c5078d26dd1abd0032f102cdbac8739ccd02d5d10a4a1c60c"
+      },
+      {
+        "id": "network_submit",
+        "va": "0x10046732c",
+        "rva": "0x46732c",
+        "file_offset": "0x45b6f0",
+        "length_bytes": 64,
+        "bytes_hex": "483501f008310391004105f8014500b900e6072f004100fc1f1500b91f4100391f1d007989008052090100b905c105f803310039e20800b4ff8301d1f65703a9",
+        "sha256": "c17c9eac9178df76c584268215612d58e306a60a71d4c1f4d5c018161cd0151d"
+      },
+      {
+        "id": "deck_record_parser",
+        "va": "0x1006a8438",
+        "rva": "0x6a8438",
+        "file_offset": "0x69d2f4",
+        "length_bytes": 64,
+        "bytes_hex": "ffc302d1fc6f05a9fa6706a9f85f07a9f65708a9f44f09a9fd7b0aa9fd830291f50302aaf30301aaf40300aaa85300d008b142f9080140f9e82700f9c3000034",
+        "sha256": "d5bc88a9a37f25db3742fefaf3b423a14d2401a29f3cdea637efcdd6a95a6f04"
+      },
+      {
+        "id": "scene_resume",
+        "va": "0x1005c35d8",
+        "rva": "0x5c35d8",
+        "file_offset": "0x5b8ec8",
+        "length_bytes": 64,
+        "bytes_hex": "f44fbea9fd7b01a9fd430091f30300aa083840f909de9f524901a0720a6969384a011b320a69293885f5ff97683a40f90849429100413d9163030294683a40f9",
+        "sha256": "7161118b312a7dcd4b9a199b8668e58d3435bc30c6838586ee95b776293f3ea4"
+      },
+      {
+        "id": "view_draw_frame",
+        "va": "0x100220274",
+        "rva": "0x220274",
+        "file_offset": "0x21e870",
+        "length_bytes": 64,
+        "bytes_hex": "f44fbea9fd7b01a9fd430091f30300aa748300b080e644f965a9319480000034e00313aa822d329474980094888300b008d185b9606a68f8400000b40c773194",
+        "sha256": "7f4be4fe76b33d7e8d36648eddd8f8b41b02c04bcd85f44cb293e7299cf9ec50"
+      },
+      {
+        "id": "save_decks_request",
+        "va": "0x1006a3990",
+        "rva": "0x6a3990",
+        "length_bytes": 64,
+        "bytes_hex": "ff0302d1fc6f02a9fa6703a9f85f04a9f65705a9f44f06a9fd7b07a9fdc30191f30300aa170040f9351040f9000084525adafb97f40300aad8a500f018c33391",
+        "sha256": "be44996320612b54749a906d3e491b5bb95ec69d9d77ce65d67f43799cf8beb2",
+        "file_offset": "0x698850"
+      },
+      {
+        "id": "save_decks_record",
+        "va": "0x1006a3bb8",
+        "rva": "0x6a3bb8",
+        "length_bytes": 64,
+        "bytes_hex": "ff8301d1fa6701a9f85f02a9f65703a9f44f04a9fd7b05a9fd430191f40302aaf30300aa180080d237040011680b805208c82138080c8052480c289b16310091",
+        "sha256": "20ced5d87610d40346ad3e8578f58daef3d20d97a4f922b8ff16ea27fe912810",
+        "file_offset": "0x698a78"
+      },
+      {
+        "id": "send_dispatch",
+        "va": "0x1006c674c",
+        "rva": "0x6c674c",
+        "length_bytes": 64,
+        "bytes_hex": "f44fbea9fd7b01a9fd430091130040f948b786520802a0727f6a2838290040b928008052290500513f010371282e00540a4300904a8925918b0000104c796978",
+        "sha256": "dbea089add0e98e26d4532a5575479d6e5466244674579d3b3963afef3d989e5",
+        "file_offset": "0x6bb520"
+      },
+      {
+        "id": "response_dispatch",
+        "va": "0x1006c6ddc",
+        "rva": "0x6c6ddc",
+        "length_bytes": 64,
+        "bytes_hex": "ff8301d1fa6701a9f85f02a9f65703a9f44f04a9fd7b05a9fd430191f40300aa280040b91f01037121010054e00314aafd7b45a9f44f44a9f65743a9f85f42a9",
+        "sha256": "e8930cc000e7b6a3a51002b78b517810201ef7da4112ef81552239f9de86a78c",
+        "file_offset": "0x6bbba4"
+      },
+      {
+        "id": "save_decks_commit",
+        "va": "0x1006a3d40",
+        "rva": "0x6a3d40",
+        "length_bytes": 64,
+        "bytes_hex": "ffc301d1fc6f01a9fa6702a9f85f03a9f65704a9f44f05a9fd7b06a9fd830191080040f909e982520902a072136969b8f3000034c8a500f008c1339109f09152",
+        "sha256": "e68019b31d78426efb8ce8a93fe50515a4360cd90574e64ed03c6ed23430efac",
+        "file_offset": "0x698c00"
+      },
+      {
+        "id": "music_selection",
+        "va": "0x1005af5c0",
+        "rva": "0x5af5c0",
+        "length_bytes": 64,
+        "bytes_hex": "ffc301d1fc6f01a9fa6702a9f85f03a9f65704a9f44f05a9fd7b06a9fd83019176ad00f0d6c2339188f69152c86a6838c81f1037f40300aa083840f909e38152",
+        "sha256": "fb4369d5acd186428d0e44f49aef112aa6571f2d1c1bc84b64bc24a756716580",
+        "file_offset": "0x5a5020"
+      },
+      {
+        "id": "music_refresh",
+        "va": "0x1005af4dc",
+        "rva": "0x5af4dc",
+        "length_bytes": 64,
+        "bytes_hex": "f657bda9f44f01a9fd7b02a9fd830091f30300aa083840f989bd86526901a072156969b80849429100a13d9120e9ff97f40300aabf02006be1c79f1ae00313aa",
+        "sha256": "ac97916ef8bd10f4a7b3b9977ab1a52f465675d230a4384c528c7abd1cf42f96",
+        "file_offset": "0x5a4f3c"
+      },
+      {
+        "id": "music_set_override",
+        "va": "0x1005afbec",
+        "rva": "0x5afbec",
+        "length_bytes": 64,
+        "bytes_hex": "f657bda9f44f01a9fd7b02a9fd830091f50302aaf40301aaf30300aae201f837b5060051683a40f90849429100a13d915be7ff97bf02006b6c030054683a40f9",
+        "sha256": "88b1990c0e6e4711d6f6de4bdc05098852f9dd5f34a9a1a67be5d1fe99d75530",
+        "file_offset": "0x5a564c"
+      },
+      {
+        "id": "music_clear_predicate",
+        "va": "0x10023cf7c",
+        "rva": "0x23cf7c",
+        "length_bytes": 64,
+        "bytes_hex": "487c011b091d001208c900d008c133910945298b0a968a52ea0aa0722d696a78e9ff9f52bf01096b40020054eaff89528b0180520c9692526c0aa072ad21ab9b",
+        "sha256": "923c1a4521506ba4efe9d36260576052b7f081b8a7cf02b7a11a601e73abece8",
+        "file_offset": "0x23b25c"
+      },
+      {
+        "id": "music_dungeon_policy",
+        "va": "0x1002427b4",
+        "rva": "0x2427b4",
+        "length_bytes": 64,
+        "bytes_hex": "f44fbea9fd7b01a9fd430091137c40b9d3040034e8c8009008c1339109468c52e918a072086969f8140940f98002138b61028052020080d277ffff9760030034",
+        "sha256": "28d804902d2603c48423c2b3fad6c6b0c1ee6e6b157d83e6ae5c9e6aafa66971",
+        "file_offset": "0x2409b8"
+      },
+      {
+        "id": "music_resource",
+        "va": "0x1004fac3c",
+        "rva": "0x4fac3c",
+        "length_bytes": 64,
+        "bytes_hex": "f657bda9f44f01a9fd7b02a9fd830091f5310190a84e40f909314079e9010034f40300aa130080d216018052080940f9016976f8e00314aad3f1f49700010034",
+        "sha256": "df95a2fe1e4746af35ac7c6bab5c86e4e94ddb0dfde8a63be2fb862f6d342fd9",
+        "file_offset": "0x4eeff4"
+      },
+      {
+        "id": "music_resource_compare",
+        "va": "0x1002373c0",
+        "rva": "0x2373c0",
+        "length_bytes": 64,
+        "bytes_hex": "0800403988020034f657bda9f44f01a9fd7b02a9fd830091f30301aaf40300aa8002c03928db3094081c085388010034157d18136016c0389406009122db3094",
+        "sha256": "4b7c92e122b5a51a2fff7cb528a67a757cc13228d9d64f0d5ab614f11803cde9",
+        "file_offset": "0x23574c"
+      }
+    ]
+  },
+  "macho": {
+    "segments": [
+      {
+        "name": "__TEXT",
+        "vmaddr": "0x100000000",
+        "vmsize": "0x111c000",
+        "fileoff": "0x0",
+        "filesize": "0x111c000",
+        "initprot": 5,
+        "maxprot": 5
+      },
+      {
+        "name": "__DATA_CONST",
+        "vmaddr": "0x10111c000",
+        "vmsize": "0xdc000",
+        "fileoff": "0x111c000",
+        "filesize": "0xdc000",
+        "initprot": 3,
+        "maxprot": 3
+      },
+      {
+        "name": "__DATA",
+        "vmaddr": "0x1011f8000",
+        "vmsize": "0x1b10000",
+        "fileoff": "0x11f8000",
+        "filesize": "0x184000",
+        "initprot": 3,
+        "maxprot": 3
+      },
+      {
+        "name": "__LINKEDIT",
+        "vmaddr": "0x102d08000",
+        "vmsize": "0x124000",
+        "fileoff": "0x137c000",
+        "filesize": "0x123a10",
+        "initprot": 1,
+        "maxprot": 1
+      }
+    ],
+    "load_command_free_bytes": "0x1848",
+    "load_command_segment_count": 5,
+    "chained_fixup_segment_count": 5,
+    "chained_pointer_format": 6,
+    "chained_pointer_format_name": "DYLD_CHAINED_PTR_64_OFFSET",
+    "chained_page_size": "0x4000",
+    "data_const_runtime_writable_assumption": false,
+    "never_request_text_writable_for_primary_route": true
+  },
+  "globals": {
+    "save_object": {
+      "va": "0x101b5ecf0",
+      "rva": "0x1b5ecf0",
+      "kind": "static_object_not_pointer_slot",
+      "static_confirmed": true,
+      "runtime_verified": false
+    },
+    "game_main": {
+      "va": "0x102aca508",
+      "rva": "0x2aca508",
+      "kind": "static_object_not_pointer_slot",
+      "impl_pointer_offset": "0x70",
+      "static_confirmed": true,
+      "runtime_verified": false
+    },
+    "scene_table": {
+      "va": "0x1012fec50",
+      "rva": "0x12fec50",
+      "entry_stride": "0x10",
+      "name_pointer_offset": "0x0",
+      "object_pointer_offset": "0x8",
+      "game_main_scene_index": 1,
+      "scene_guard": {
+        "current_scene_save_offset": "0x0",
+        "requested_scene_save_offset": "0x1",
+        "type": "i8/u8; check nonnegative before indexing",
+        "requires_equal": true
+      },
+      "static_confirmed": true,
+      "runtime_verified": false
+    },
+    "save_fields": [
+      {
+        "name": "player_id_candidate",
+        "save_offset": "0x83d58",
+        "va": "0x101be2a48",
+        "rva": "0x1be2a48",
+        "type": "u32",
+        "static_confirmed": true,
+        "runtime_verified": false,
+        "note": "used as pid in save_decks query; account stability and login timing need device verification"
+      },
+      {
+        "name": "badge_parameter_table_pointer",
+        "save_offset": "0xa0",
+        "va": "0x101b5ed90",
+        "rva": "0x1b5ed90",
+        "type": "pointer_u64",
+        "static_confirmed": true,
+        "runtime_verified": false,
+        "note": "0xB4 stride; correlated parameter values; do not overwrite blindly"
+      },
+      {
+        "name": "badge_owned_bitmap",
+        "save_offset": "0x52f39c",
+        "va": "0x10208e08c",
+        "rva": "0x208e08c",
+        "type": "8*u32",
+        "verified_span_bytes": 32,
+        "static_confirmed": true,
+        "runtime_verified": false,
+        "note": "decodedWord = rawWord XOR 0x9A69F65A; predicate ID must also have valid parameter"
+      },
+      {
+        "name": "max_decks",
+        "save_offset": "0x52f40c",
+        "va": "0x10208e0fc",
+        "rva": "0x208e0fc",
+        "type": "u16",
+        "static_confirmed": true,
+        "runtime_verified": false,
+        "note": "parser clamps to 32; allocated capacity is not active count"
+      },
+      {
+        "name": "secondary_deck_count",
+        "save_offset": "0x52f416",
+        "va": "0x10208e106",
+        "rva": "0x208e106",
+        "type": "u8",
+        "static_confirmed": true,
+        "runtime_verified": false,
+        "note": "parser stores count, at most 16"
+      },
+      {
+        "name": "primary_deck_count",
+        "save_offset": "0x52f417",
+        "va": "0x10208e107",
+        "rva": "0x208e107",
+        "type": "u8",
+        "static_confirmed": true,
+        "runtime_verified": false,
+        "note": "serializer clamps primary count to 32"
+      },
+      {
+        "name": "primary_decks",
+        "save_offset": "0x52f41c",
+        "va": "0x10208e10c",
+        "rva": "0x208e10c",
+        "type": "record_array",
+        "verified_span_bytes": 3072,
+        "static_confirmed": true,
+        "runtime_verified": false,
+        "note": "allocated 32*0x60, valid count must be checked"
+      },
+      {
+        "name": "secondary_decks",
+        "save_offset": "0x530034",
+        "va": "0x10208ed24",
+        "rva": "0x208ed24",
+        "type": "record_array",
+        "verified_span_bytes": 1536,
+        "static_confirmed": true,
+        "runtime_verified": false,
+        "note": "allocated 16*0x60; bank-local badge encoding; do not add both capacities as active count"
+      },
+      {
+        "name": "editing_structure",
+        "save_offset": "0x530634",
+        "va": "0x10208f324",
+        "rva": "0x208f324",
+        "type": "structure",
+        "static_confirmed": true,
+        "runtime_verified": false,
+        "note": "record header +8 observed; badge +0x67 relative to structure; complete bank mapping pending"
+      },
+      {
+        "name": "skin_owned_bitmap",
+        "save_offset": "0x531250",
+        "va": "0x10208ff40",
+        "rva": "0x208ff40",
+        "type": "bitmap_u32_words",
+        "verified_span_bytes": 128,
+        "static_confirmed": true,
+        "runtime_verified": false,
+        "note": "ID < 10000; confirmed login-clear span 0x80; adjacent New region is separate"
+      },
+      {
+        "name": "skin_new_related_bitmap",
+        "save_offset": "0x5312d0",
+        "va": "0x10208ffc0",
+        "rva": "0x208ffc0",
+        "type": "bitmap",
+        "static_confirmed": true,
+        "runtime_verified": false,
+        "note": "login explicitly clears skin default New bits; full semantics/span not independently established"
+      },
+      {
+        "name": "bgm_owned_bitmap",
+        "save_offset": "0x531350",
+        "va": "0x102090040",
+        "rva": "0x2090040",
+        "type": "bitmap_u32_words",
+        "verified_span_bytes": 128,
+        "static_confirmed": true,
+        "runtime_verified": false,
+        "note": "ID >= 10000; index=id-10000; confirmed login-clear span 0x80"
+      },
+      {
+        "name": "skin_bgm_descriptor",
+        "save_offset": "0xc77560",
+        "va": "0x1027d6250",
+        "rva": "0x27d6250",
+        "type": "structure",
+        "static_confirmed": true,
+        "runtime_verified": false,
+        "note": "entry lookup receives this descriptor"
+      },
+      {
+        "name": "skin_bgm_entry_count",
+        "save_offset": "0xc77564",
+        "va": "0x1027d6254",
+        "rva": "0x27d6254",
+        "type": "u32",
+        "static_confirmed": true,
+        "runtime_verified": false,
+        "note": "descriptor +4"
+      },
+      {
+        "name": "skin_bgm_entry_pointer",
+        "save_offset": "0xc77568",
+        "va": "0x1027d6258",
+        "rva": "0x27d6258",
+        "type": "pointer_u64",
+        "static_confirmed": true,
+        "runtime_verified": false,
+        "note": "descriptor +8; range-check count*0x34"
+      },
+      {
+        "name": "skin_bgm_string_table_pointer",
+        "save_offset": "0xc77570",
+        "va": "0x1027d6260",
+        "rva": "0x27d6260",
+        "type": "pointer_u64",
+        "static_confirmed": true,
+        "runtime_verified": false,
+        "note": "resource/name table"
+      }
+    ]
+  },
+  "structures": {
+    "skin_bgm_entry": {
+      "stride_bytes": 52,
+      "fields": {
+        "id": {
+          "offset": "0x0",
+          "type": "u16"
+        },
+        "eligibility_flags": {
+          "offset": "0xe",
+          "type": "u16"
+        }
+      },
+      "eligibility": "flags == 0 || (flags & 1) != 0",
+      "recommended_flag_update": "leave flags==0 alone; otherwise OR bit 0 without changing other bits",
+      "bitmap": {
+        "verified_owned_span_bytes": 128,
+        "conservative_max_index_exclusive": 1024,
+        "skin_id_rule": "0 <= id < 10000, index=id",
+        "bgm_id_rule": "id >= 10000, index=id-10000",
+        "set_only_existing_validated_entries": true,
+        "do_not_copy_android_256_byte_write": true
+      },
+      "evidence": [
+        {
+          "artifact": "decomp-10045abe0.c",
+          "note": "entry lookup"
+        },
+        {
+          "artifact": "decomp-10045b0b4.c",
+          "note": "ownership/eligibility"
+        },
+        {
+          "artifact": "decomp-10003a3a4.c",
+          "note": "descriptor and stride"
+        },
+        {
+          "artifact": "decomp-10069d1e0.c",
+          "note": "8*16-byte clear per ownership bitmap, skdr/skbgm"
+        }
+      ]
+    },
+    "persisted_deck_record": {
+      "stride_bytes": 96,
+      "primary_capacity": 32,
+      "secondary_capacity": 16,
+      "fields": {
+        "card_ids": {
+          "offset": "0x0",
+          "type": "5*u32"
+        },
+        "extra_u32": {
+          "offset": "0x14",
+          "type": "u32",
+          "semantics": "unresolved; preserve"
+        },
+        "bgm1": {
+          "offset": "0x18",
+          "type": "u16"
+        },
+        "bgm2": {
+          "offset": "0x1a",
+          "type": "u16"
+        },
+        "skin": {
+          "offset": "0x1c",
+          "type": "u16"
+        },
+        "badge_raw": {
+          "offset": "0x5f",
+          "type": "u8"
+        }
+      },
+      "badge_encoding": "decoded = raw XOR uint8(15*bank_local_index+0x61); re-encode if index changes",
+      "editing": {
+        "save_base_offset": "0x5305b4",
+        "record_header_offset": "0x8",
+        "badge_offset_from_structure": "0x67",
+        "complete_bank_mapping_verified": false
+      },
+      "evidence": [
+        {
+          "artifact": "decomp-10069cc78.c",
+          "note": "fmt=1 parse and record fields"
+        },
+        {
+          "artifact": "decomp-10069c5e0.c",
+          "note": "primary/secondary capacity, counts"
+        },
+        {
+          "artifact": "decomp-10003f5c0.c",
+          "note": "editing badge record +8 header observed"
+        }
+      ]
+    },
+    "request_deck_records": {
+      "request_pointer_offset": "0x20",
+      "record_header_bytes": 12,
+      "stride_bytes": 96,
+      "serializer_record_pointer": "*(request+0x20)+index*0x60+0x0c",
+      "fields_relative_to_array_record": {
+        "bgm1": "0x24",
+        "bgm2": "0x26",
+        "skin": "0x28",
+        "badge_raw": "0x6b"
+      },
+      "request_and_persisted_bank_mapping_verified": false
+    },
+    "badge_parameters": {
+      "pointer_save_offset": "0xa0",
+      "stride_bytes": 180,
+      "prerequisite_location": "table + id*0xb4 - 4, u16",
+      "value_lookup": "0x10056cccc; effective ID may change with prerequisite ownership",
+      "secure_decode": "0x10056c5fc; correlated XOR and rotate values",
+      "owned_bitmap_save_offset": "0x52f31c",
+      "owned_word_count": 8,
+      "owned_word_xor": "0x9a69f65a",
+      "all_owned_raw_word": "0x659609a5",
+      "bitmap_alone_sufficient": false,
+      "evidence": [
+        {
+          "artifact": "decomp-100453cf4.c",
+          "note": "two-stage predicate"
+        },
+        {
+          "artifact": "decomp-10056ca88.c",
+          "note": "parameter table and prerequisite"
+        },
+        {
+          "artifact": "decomp-10056c3b8.c",
+          "note": "secure value decode"
+        }
+      ]
+    },
+    "timer": {
+      "game_main_impl_pointer_offset": "0x70",
+      "flags_impl_offset": "0xafef0",
+      "flags_type": "u8",
+      "resume_sets_mask": "0x20",
+      "render_invalid_mask": "0x22",
+      "primary_candidate_clear_mask": "0x20",
+      "do_not_copy_android_bit1_or_bit6_writes": true,
+      "other_render_conditions_exist": true,
+      "affected_timer_mode_guard_verified": false,
+      "vtable": {
+        "va": "0x101157b70",
+        "rva": "0x1157b70",
+        "resume_slot_va": "0x10114b850",
+        "resume_slot_rva": "0x114b850",
+        "slot_offset": "0x38",
+        "target_va": "0x1005b8ec8",
+        "primary_route_requires_vtable_write": false
+      }
+    }
+  },
+  "functions": [
+    {
+      "role": "skin_bgm_entry_lookup",
+      "va": "0x1004669f0",
+      "rva": "0x4669f0",
+      "ida_name": "sub_1004669F0",
+      "end_va": "0x100466a1c",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "descriptor.count at +4; descriptor.entries pointer at +8; entry stride 0x34"
+    },
+    {
+      "role": "skin_bgm_ownership_and_eligibility",
+      "va": "0x100466ec4",
+      "rva": "0x466ec4",
+      "ida_name": "sub_100466EC4",
+      "end_va": "0x100466f58",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "ownership bit AND table entry AND (flags == 0 OR (flags & 1) != 0)"
+    },
+    {
+      "role": "random_bgm_selection",
+      "va": "0x10003a544",
+      "rva": "0x3a544",
+      "ida_name": "sub_10003A544",
+      "end_va": "0x10003a7a8",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "independent corroboration of descriptor, stride and flag semantics"
+    },
+    {
+      "role": "bgm_resource_lookup",
+      "va": "0x100466b70",
+      "rva": "0x466b70",
+      "ida_name": "sub_100466B70",
+      "end_va": "0x100466d34",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "resource names and availability are a separate condition"
+    },
+    {
+      "role": "av_audio_player_load",
+      "va": "0x10021f034",
+      "rva": "0x21f034",
+      "ida_name": "sub_10021F034",
+      "end_va": "0x10021f1a4",
+      "dispatch": "objective_c_boundary",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "AVAudioPlayer initWithContentsOfURL:error:; resources must be available"
+    },
+    {
+      "role": "save_decks_serializer",
+      "va": "0x1006a3990",
+      "rva": "0x6a3990",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "body has decksb/decksbs JSON, URL query action save_decks; a2+0x20 is request-record pointer",
+      "end_va": "0x1006a3bb8",
+      "ida_name": "sub_1006A3990"
+    },
+    {
+      "role": "deck_record_serializer",
+      "va": "0x1006a3bb8",
+      "rva": "0x6a3bb8",
+      "ida_name": "sub_1006A3BB8",
+      "end_va": "0x1006a3d40",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "9 JSON values; hasBadge predicate may already reduce badge to zero before network hook"
+    },
+    {
+      "role": "query_action_wrapper",
+      "va": "0x10059c09c",
+      "rva": "0x59c09c",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "adds action, r and m to query",
+      "end_va": "0x10059c114",
+      "ida_name": "sub_10059C09C"
+    },
+    {
+      "role": "request_url_and_key",
+      "va": "0x10059c114",
+      "rva": "0x59c114",
+      "ida_name": "sub_10059C114",
+      "end_va": "0x10059c220",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "key input is query; body is passed separately; server acceptance unverified"
+    },
+    {
+      "role": "post_request_wrapper",
+      "va": "0x1004676f8",
+      "rva": "0x4676f8",
+      "ida_name": "sub_1004676F8",
+      "end_va": "0x100467708",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "forwards body to native network submit"
+    },
+    {
+      "role": "network_submit",
+      "va": "0x10046732c",
+      "rva": "0x46732c",
+      "ida_name": "sub_10046732C",
+      "end_va": "0x100467588",
+      "dispatch": "objective_c_boundary",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "NSMutableURLRequest HTTPBody; sharedSession dataTaskWithRequest:completionHandler:"
+    },
+    {
+      "role": "network_completion",
+      "va": "0x100467588",
+      "rva": "0x467588",
+      "ida_name": "sub_100467588",
+      "end_va": "0x1004676e8",
+      "dispatch": "block_invoke",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "copies NSData to native receive buffer; this precedes native response parsing"
+    },
+    {
+      "role": "response_json_parse",
+      "va": "0x10059be00",
+      "rva": "0x59be00",
+      "ida_name": "sub_10059BE00",
+      "end_va": "0x10059c020",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "passes byte range to JSON parser 0x100591E20"
+    },
+    {
+      "role": "response_status_parse",
+      "va": "0x10069327c",
+      "rva": "0x69327c",
+      "ida_name": "sub_10069327C",
+      "end_va": "0x100693530",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "looks for res field; HTTP 200 alone is insufficient"
+    },
+    {
+      "role": "response_variant_decode",
+      "va": "0x100692d10",
+      "rva": "0x692d10",
+      "ida_name": "sub_100692D10",
+      "end_va": "0x100692ed4",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "requires a parsed object variant, then copies it to caller"
+    },
+    {
+      "role": "response_deck_object_get",
+      "va": "0x1006a74bc",
+      "rva": "0x6a74bc",
+      "ida_name": "sub_1006A74BC",
+      "end_va": "0x1006a75d8",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "retrieves named object from decoded response"
+    },
+    {
+      "role": "deck_all_parse",
+      "va": "0x1006a7da0",
+      "rva": "0x6a7da0",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "writes primary and secondary persisted records from parsed data; called by login and recv_team; save_decks commits editing records separately",
+      "end_va": "0x1006a83d0",
+      "ida_name": "sub_1006A7DA0"
+    },
+    {
+      "role": "deck_record_parse",
+      "va": "0x1006a8438",
+      "rva": "0x6a8438",
+      "ida_name": "sub_1006A8438",
+      "end_va": "0x1006a883c",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "fmt=1 mapping; badge XOR uses parser bank-local index"
+    },
+    {
+      "role": "login_player_parse",
+      "va": "0x1006a89a0",
+      "rva": "0x6a89a0",
+      "ida_name": "sub_1006A89A0",
+      "end_va": "0x1006abc64",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "clears 0x80-byte ownership spans and reads skdr/skbgm"
+    },
+    {
+      "role": "recv_team_response_handler",
+      "va": "0x1006bf2a4",
+      "rva": "0x6bf2a4",
+      "ida_name": "sub_1006BF2A4",
+      "end_va": "0x1006bf624",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "request 122 recv_team calls deck_all_parse; this was mislabeled as save_decks before 0.5.8"
+    },
+    {
+      "role": "save_decks_response_handler",
+      "va": "0x1006a3d40",
+      "rva": "0x6a3d40",
+      "ida_name": "sub_1006A3D40",
+      "end_va": "0x1006a3fe4",
+      "dispatch": "native_direct",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "request 58 commits native editing records, re-encodes secondary badge with bank-local index, and clears dirty only on native success",
+      "evidence_file": "ios/docs/address-update-23.7.0.md"
+    },
+    {
+      "role": "request_response_dispatch",
+      "va": "0x1006c6ddc",
+      "rva": "0x6c6ddc",
+      "ida_name": "sub_1006C6DDC",
+      "end_va": "0x1006c7cd8",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "request IDs 33 (login/player parse), 58 (save_decks), 122 (recv_team); corrected by dispatcher cross-check in 0.5.8"
+    },
+    {
+      "role": "request_pump",
+      "va": "0x10059ce94",
+      "rva": "0x59ce94",
+      "ida_name": "sub_10059CE94",
+      "end_va": "0x10059d364",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "dispatches received request response synchronously"
+    },
+    {
+      "role": "game_frame_update",
+      "va": "0x10057f70c",
+      "rva": "0x57f70c",
+      "ida_name": "sub_10057F70C",
+      "end_va": "0x10057fca8",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "calls request_pump before further scene processing"
+    },
+    {
+      "role": "game_frame_update_wrapper",
+      "va": "0x1005801c0",
+      "rva": "0x5801c0",
+      "ida_name": "sub_1005801C0",
+      "end_va": "0x1005801e4",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "passes static save/global object to game_frame_update"
+    },
+    {
+      "role": "frame_body",
+      "va": "0x1004f8458",
+      "rva": "0x4f8458",
+      "ida_name": "sub_1004F8458",
+      "end_va": "0x1004f85c4",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "calls game_frame_update_wrapper"
+    },
+    {
+      "role": "view_draw_frame",
+      "va": "0x100220274",
+      "rva": "0x220274",
+      "ida_name": "-[ViewController drawFrame]",
+      "end_va": "0x100220304",
+      "dispatch": "objective_c_method",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "ViewController.drawFrame; after-original observation point; thread and same-frame UI effects unverified"
+    },
+    {
+      "role": "view_metal_draw",
+      "va": "0x100222ce0",
+      "rva": "0x222ce0",
+      "ida_name": "-[ViewController drawInMTKView:]",
+      "end_va": "0x100222ce4",
+      "dispatch": "objective_c_method",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "ViewController.drawInMTKView: calls drawFrame"
+    },
+    {
+      "role": "badge_ownership",
+      "va": "0x10045fb2c",
+      "rva": "0x45fb2c",
+      "ida_name": "sub_10045FB2C",
+      "end_va": "0x10045fbb4",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "requires nonzero parameter before ownership bitmap; direct BL/B callers observed"
+    },
+    {
+      "role": "badge_parameter",
+      "va": "0x1005783fc",
+      "rva": "0x5783fc",
+      "ida_name": "sub_1005783FC",
+      "end_va": "0x100578490",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "parameter table +0xA0; 0xB4 stride; prerequisite handling"
+    },
+    {
+      "role": "badge_secure_value_decode",
+      "va": "0x100577d2c",
+      "rva": "0x577d2c",
+      "ida_name": "sub_100577D2C",
+      "end_va": "0x100577d8c",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "multiple correlated XOR/rotate values"
+    },
+    {
+      "role": "badge_name_lookup",
+      "va": "0x100578534",
+      "rva": "0x578534",
+      "ida_name": "sub_100578534",
+      "end_va": "0x100578618",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "name table lookup can depend on prerequisite ownership"
+    },
+    {
+      "role": "badge_byte_decode",
+      "va": "0x1004517b4",
+      "rva": "0x4517b4",
+      "ida_name": "sub_1004517B4",
+      "end_va": "0x1004517d0",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "raw ^ uint8(15*index+0x61)"
+    },
+    {
+      "role": "scene_resume",
+      "va": "0x1005c35d8",
+      "rva": "0x5c35d8",
+      "ida_name": "sub_1005C35D8",
+      "end_va": "0x1005c36d0",
+      "dispatch": "vtable_slot",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "sets impl timer flags bit 5 (0x20)"
+    },
+    {
+      "role": "view_restore_from_background",
+      "va": "0x10022012c",
+      "rva": "0x22012c",
+      "ida_name": "-[ViewController restoreFromBackground]",
+      "end_va": "0x100220164",
+      "dispatch": "objective_c_method",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "after-original candidate for conditional timer flag handling"
+    },
+    {
+      "role": "app_foreground",
+      "va": "0x1003b3140",
+      "rva": "0x3b3140",
+      "ida_name": "-[AppDelegate applicationWillEnterForeground:]",
+      "end_va": "0x1003b3154",
+      "dispatch": "objective_c_method",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "calls restoreFromBackground"
+    },
+    {
+      "role": "scene_resume_wrapper",
+      "va": "0x10057fe94",
+      "rva": "0x57fe94",
+      "ida_name": "sub_10057FE94",
+      "end_va": "0x10057fedc",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "only resumes confirmed scene if current/requested scene indices match"
+    },
+    {
+      "role": "timer_render_a",
+      "va": "0x1004adf3c",
+      "rva": "0x4adf3c",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "checks flags mask 0x22 plus other conditions",
+      "end_va": "0x1004ae130",
+      "ida_name": "sub_1004ADF3C"
+    },
+    {
+      "role": "timer_render_b",
+      "va": "0x1004ae130",
+      "rva": "0x4ae130",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "checks flags mask 0x22 plus other conditions",
+      "end_va": "0x1004ae3b4",
+      "ida_name": "sub_1004AE130"
+    },
+    {
+      "role": "timer_render_c",
+      "va": "0x1004af0ec",
+      "rva": "0x4af0ec",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "mask 0x22 displays ---.--",
+      "end_va": "0x1004af3b0",
+      "ida_name": "sub_1004AF0EC"
+    },
+    {
+      "role": "credential_file_load",
+      "va": "0x10044f468",
+      "rva": "0x44f468",
+      "ida_name": "sub_10044F468",
+      "end_va": "0x10044f524",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "data048.bin exists; actual iOS directory unverified"
+    },
+    {
+      "role": "credential_file_write",
+      "va": "0x10044f538",
+      "rva": "0x44f538",
+      "ida_name": "sub_10044F538",
+      "end_va": "0x10044f5d4",
+      "dispatch": "native_direct",
+      "evidence_file": "ios/docs/address-update-23.7.0.md",
+      "static_confirmed": true,
+      "runtime_verified": false,
+      "notes": "writes through game helpers; credential-file hash stability unverified"
+    }
+  ],
+  "objective_c_hooks": [
+    {
+      "class": "NSURLSession sharedSession concrete runtime class",
+      "selector": "dataTaskWithRequest:completionHandler:",
+      "mode": "capture compatible original IMP and use compiled replacement; add class-local override for inherited method",
+      "filter": "validated target + POST + exact action=save_decks + verified API host/path + account epoch",
+      "concrete_class_name_verified": false,
+      "method_encoding_verified": false
+    },
+    {
+      "class": "ViewController",
+      "selector": "drawFrame",
+      "expected_original_va": "0x10021e870",
+      "expected_original_rva": "0x21e870",
+      "mode": "call original exactly once, then check pending restore/initialized data",
+      "source_class_image_must_match_target": true,
+      "callback_thread_verified": false
+    },
+    {
+      "class": "ViewController",
+      "selector": "restoreFromBackground",
+      "expected_original_va": "0x10021e728",
+      "expected_original_rva": "0x21e728",
+      "mode": "call original first, conditionally handle GameMain flags",
+      "source_class_image_must_match_target": true,
+      "callback_thread_verified": false
+    }
+  ],
+  "network": {
+    "action": "save_decks",
+    "transport": "NSMutableURLRequest.HTTPBody via NSURLSession sharedSession",
+    "observed_content_type": "application/x-www-form-urlencoded",
+    "body_value_encoding": "raw JSON objects inside decksb/decksbs body parameters; not Android custom base64",
+    "body_keys": [
+      "decksb",
+      "decksbs"
+    ],
+    "fmt": 1,
+    "record_length": 9,
+    "json_record": [
+      {
+        "index": 0,
+        "name": "card0",
+        "preserve": true
+      },
+      {
+        "index": 1,
+        "name": "card1",
+        "preserve": true
+      },
+      {
+        "index": 2,
+        "name": "card2",
+        "preserve": true
+      },
+      {
+        "index": 3,
+        "name": "card3",
+        "preserve": true
+      },
+      {
+        "index": 4,
+        "name": "card4",
+        "preserve": true
+      },
+      {
+        "index": 5,
+        "name": "badge",
+        "default_value": 0,
+        "feature": "badge"
+      },
+      {
+        "index": 6,
+        "name": "extra_u32",
+        "preserve": true,
+        "semantics_verified": false
+      },
+      {
+        "index": 7,
+        "name": "bgm1_plus_100000_times_bgm2",
+        "default_value": 0,
+        "feature": "bgm"
+      },
+      {
+        "index": 8,
+        "name": "skin",
+        "default_value": 0,
+        "feature": "skin"
+      }
+    ],
+    "query_key": {
+      "input_observed": "URL query; request body sent separately",
+      "body_mutation_server_acceptance_verified": false
+    },
+    "badge_json_loss_warning": "serializer may emit zero if native badge predicate fails; snapshot verified local record instead of learning zero as user selection",
+    "request_change": "mutableCopy; replace only target JSON values; preserve unknown body bytes; reset Content-Length; call original IMP once",
+    "account_id_candidate": {
+      "query_key": "pid",
+      "save_offset": "0x83d58",
+      "type": "u32",
+      "stable_account_identity_verified": false
+    },
+    "response": {
+      "observed_decoder": "native JSON byte-range parser, with deck object lookup",
+      "status_key": "res",
+      "raw_nsurlsession_json_runtime_verified": false,
+      "body_gzip_runtime_behavior_verified": false,
+      "http_200_proves_game_success": false
+    },
+    "other_actions_audited": false
+  },
+  "restore": {
+    "strategy": "transaction snapshot before send, observe native parse after original ViewController.drawFrame, then restore only enabled fields on the same verified game thread",
+    "static_frame_chain": [
+      "0x10021e870",
+      "0x1004ec810",
+      "0x100574a98",
+      "0x100573fdc",
+      "0x100591730",
+      "0x1006bbba4"
+    ],
+    "static_parser_chain": [
+      "0x1006bbba4",
+      "0x10069d85c",
+      "0x10069cc5c",
+      "0x10069d2f4"
+    ],
+    "request_ids": {
+      "login_player_data": 33,
+      "save_decks": 58,
+      "recv_team": 122
+    },
+    "state_machine": [
+      "snapshotted",
+      "submitted",
+      "network_completed",
+      "native_parse_observed_success",
+      "restored"
+    ],
+    "requires": [
+      "verified account epoch and bank/slot mapping",
+      "game business success, not merely HTTP status",
+      "matching card/deck summary",
+      "preserve explicit user selection changes including zero",
+      "one restoration per matching transaction",
+      "handle restart/login/timeout/retry without learning defaults as local selection"
+    ],
+    "no_immediate_memory_restore_in_network_completion": true,
+    "native_parser_success_observer_implemented": true,
+    "runtime_verified": false,
+    "evidence": [
+      {
+        "artifact": "ida-query-frame.json",
+        "note": "Objective-C frame boundary"
+      },
+      {
+        "artifact": "ida-query-frame-path.json",
+        "note": "native frame calls request pump"
+      },
+      {
+        "artifact": "ida-query-frame-final.json",
+        "note": "static save/global frame wrapper"
+      },
+      {
+        "artifact": "ida-query-dispatch.json",
+        "note": "request IDs"
+      },
+      {
+        "artifact": "ida-query-delivery.json",
+        "note": "response parser and deck-all xrefs"
+      }
+    ],
+    "static_save_commit_chain": [
+      "0x1006bbba4",
+      "0x100698c00"
+    ],
+    "request_snapshot": {
+      "record_pointer": "queue_node+0x28 (request=q=node+8, q+0x20)",
+      "records_offset": 12,
+      "stride": 96,
+      "badge_index": "primary plus secondary local index for requests; bank-local for persisted banks",
+      "secondary_count": "max_decks - primary_count",
+      "native_save_decks_id": 58,
+      "recv_team_id": 122,
+      "wait_for_resources": true
+    }
+  },
+  "persistence": {
+    "directory": "NSHomeDirectory()/Library/Application Support/PADHelper",
+    "container_isolation_from_livecontainer": true,
+    "account_isolation_required_within_container": true,
+    "format": "own versioned format storing decoded selection fields, bank/slot and matching digest; atomic writes",
+    "credential_file": "data048.bin",
+    "credential_file_ios_path_verified": false,
+    "credential_file_hash_stability_verified": false,
+    "direct_game_save_file_write_recommended": false
+  },
+  "livecontainer": {
+    "primary_route": "signed arm64 dylib + Objective-C IMP replacement + verified writable data fields",
+    "runtime_text_modification_required": false,
+    "reference_root": "https://github.com/hugotang/lc",
+    "references": [
+      {
+        "file": "TweakLoader/TweakLoader.m",
+        "line": 7,
+        "finding": "dlopen dylib/framework loader"
+      },
+      {
+        "file": "TweakLoader/TweakLoader.m",
+        "line": 85,
+        "finding": "dontInjectTweakLoader can disable injection"
+      },
+      {
+        "file": "TweakLoader/TweakLoader.m",
+        "line": 95,
+        "finding": "LCTweakFolder per-app folder selection; .disabled skipped"
+      },
+      {
+        "file": "LiveContainerSwiftUI/Utilities/LCUtilsExtensions.swift",
+        "line": 13,
+        "finding": "signTweaks only gathers immediate dylib/framework children; requires certificatePassword"
+      },
+      {
+        "file": "LiveContainerSwiftUI/Utilities/LCUtilsExtensions.swift",
+        "line": 73,
+        "finding": "signFilesWithZSign"
+      },
+      {
+        "file": "LiveContainerSwiftUI/Models/LCAppModel.swift",
+        "line": 456,
+        "finding": "selected tweaks signing"
+      },
+      {
+        "file": "LiveContainer/LCMachOUtils.m",
+        "line": 112,
+        "finding": "MH_EXECUTE converted to MH_DYLIB; loader commands added"
+      },
+      {
+        "file": "LiveContainer/LCBootstrap.m",
+        "line": 472,
+        "finding": "guest HOME changed before app execution"
+      },
+      {
+        "file": "LiveContainer/Tweaks/Dyld.m",
+        "line": 396,
+        "finding": "getGuestAppHeader uses original dyld accessor; export visibility not yet verified"
+      }
+    ],
+    "substrate_load_does_not_prove_jitless_native_inline_hooks": true,
+    "recommended_dylib_placement": "direct child of selected LCTweakFolder",
+    "helper_export_verified": false
+  },
+  "feasibility": [
+    {
+      "feature": "skin",
+      "result": "strong_static_case_for_jitless_prototype",
+      "runtime_verified": false
+    },
+    {
+      "feature": "bgm",
+      "result": "strong_static_case_for_jitless_prototype_with_resource_availability_condition",
+      "runtime_verified": false
+    },
+    {
+      "feature": "upload_defaults",
+      "result": "strong_static_case_for_objc_json_rewrite; server acceptance pending",
+      "runtime_verified": false
+    },
+    {
+      "feature": "local_restore",
+      "result": "usable after-frame boundary; success observer and mapping must be validated",
+      "runtime_verified": false
+    },
+    {
+      "feature": "account_persistence",
+      "result": "container isolation confirmed; stable identity timing pending",
+      "runtime_verified": false
+    },
+    {
+      "feature": "timer_resume",
+      "result": "basic bit5 handling possible; mode and full timer semantics pending",
+      "runtime_verified": false
+    },
+    {
+      "feature": "badges",
+      "result": "conditional; parameter gate prevents bitmap-only completeness",
+      "runtime_verified": false
+    }
+  ],
+  "pending_runtime_validation": [
+    "signed dylib load without JIT on reported iOS27/custom LC",
+    "guest resolution under hidden LC mode and optional helper export",
+    "initialized memory permissions/ranges and table bounds",
+    "game frame/lifecycle thread",
+    "raw NSURLSession response shape and status semantics",
+    "API host/path filter",
+    "request/persisted/editing bank mapping and badge local index",
+    "native parse success signal",
+    "user changes to zero, retries, deck reorder and duplicate deck matching",
+    "stable account identity and A-B-A switching",
+    "resource download availability",
+    "timer mode/bit1/bit6 meanings and background elapsed time",
+    "badge valid parameters and gameplay effects",
+    "other network action coverage if claiming complete upload defaulting"
+  ],
+  "build": {
+    "recommended": "GitHub Actions macos-26 / Xcode iPhoneOS SDK; arm64 dylib",
+    "windows_path_ios_toolchain_found": false,
+    "dylib_built": false,
+    "release_ready": false,
+    "prototype_sources_added": true
+  },
+  "prototype": {
+    "runtime_notes": "ios/docs/runtime.md",
+    "default_mode": "diagnostic; experimental writes disabled",
+    "badge_implemented": true,
+    "runtime_verified": false,
+    "battle_replacement_implemented": true,
+    "manual_timer_popup_implemented": true,
+    "additional_target_manifest": "ios/targets/battle-23.6.1.json"
+  },
+  "music_playback": {
+    "implemented": true,
+    "default_enabled": false,
+    "device_verified": false,
+    "single_player_only": true,
+    "named_tracks_only": true,
+    "resource_matching": "native ASCII case-insensitive prefix, first registered match; resource registry is not loaded-file status",
+    "writes": "temporary native music override; no cleared flag, rewards, or network changes",
+    "native_script_precedence": true,
+    "symbols": {
+      "PHMusicSetRVA": "0x5afbec",
+      "PHMusicRefreshRVA": "0x5af4dc",
+      "PHMusicAudioRVA": "0x2b36098",
+      "PHMusicDescriptorOffset": "0xc77560",
+      "PHMusicStringObjectOffset": "0xc77570",
+      "PHMusicSelectedDeckOffset": "0x52f412",
+      "PHMusicClearBucketsOffset": "0x5754b0",
+      "PHMusicClearRecordsOffset": "0x5394b0",
+      "PHMusicBossWaveOffset": "0xb35ec",
+      "PHMusicEffectOffset": "0xb5094",
+      "PHMusicOverrideOffset": "0x933a4",
+      "PHMusicTargetOffset": "0x933a6"
+    }
+  },
+  "runtime_fields": {
+    "PHAPIContextPointerOffset": "0xf65808",
+    "PHAPIActiveRequestOffset": "0xe08",
+    "PHAPIErrorOffset": "0x101748",
+    "PHNetworkStateRVA": "0x2b120c8",
+    "PHNetworkPhaseRVA": "0x2b120cc",
+    "PHEditDirtyOffset": "0x530634",
+    "PHBadgeTableOffset": "0xa0",
+    "PHBadgeEndOffset": "0xb0",
+    "PHBadgeCountOffset": "0x24e8",
+    "PHBadgeOwnedOffset": "0x52f39c",
+    "PHTimerPendingOffset": "0x92a00",
+    "PHTimerDialogOffset": "0xbea58",
+    "PHTimerHoldOffset": "0xb35c2",
+    "PHTimerSceneIDOffset": "0x92a38"
+  },
+  "migration": {
+    "from_target_id": "jp.gungho.pad-ios-23.6.1-107553",
+    "to_target_id": "jp.gungho.pad-ios-23.7.0-108626",
+    "date": "2026-12-22",
+    "device_verified": false,
+    "summary": "Migrated all globals, Save/Battle-impl/Member/Menu offsets, function VAs, and text guards from 23.6.1 to 23.7.0 via binary + IDA Pro analysis."
+  }
+}

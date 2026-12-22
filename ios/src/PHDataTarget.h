@@ -6,7 +6,8 @@
 // account deck records. This must never be used to identify a running game or
 // authorize a native read/write; those require the exact current runtime gate.
 static inline BOOL PHDataTargetIsSupported(id target) {
-    return [target isKindOfClass:NSString.class] &&
-        ([target isEqualToString:@(PHTargetID)] ||
-         [target isEqualToString:@"jp.gungho.pad-ios-23.6.0-106878"]);
+    if (![target isKindOfClass:NSString.class]) return NO;
+    for (size_t i = 0; i < PHCompatibleDataTargetCount; ++i)
+        if ([target isEqualToString:@(PHCompatibleDataTargets[i])]) return YES;
+    return NO;
 }

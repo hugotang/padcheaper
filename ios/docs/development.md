@@ -1,5 +1,20 @@
 # 分批開發與待驗證清單
 
+## 2026-12-22　iOS 23.7.0（108626）目標遷移與單一來源地址／指紋整併（來源已實作、尚未編譯交付）
+
+- 來源變更（僅原始碼、尚未建置 iOS dylib、未派發 macOS CI；詳見 [23.7.0 地址遷移紀錄](address-update-23.7.0.md)）：
+  - 新增單一版本宣告 [current.json](../targets/current.json) 與共用載入工具 [target_config.py](../tools/target_config.py)，統一提供 `version`、`target_id`、`compatible_data_targets` 與 `historical_versions` 給五支 target 生成器、`generate_editor.py`、`release_metadata.py`、`build.sh`、`gui-test.sh`、[PHDataTarget.h](../src/PHDataTarget.h) 與 [team-dungeon.js](../editor/team-dungeon.js)（由 [editor.html](../editor/editor.html) 注入 `PH_COMPATIBLE_DATA_TARGETS`）。
+  - 新增五份 23.7.0 target manifest（`target_id = jp.gungho.pad-ios-23.7.0-108626`，UUID `6EE82E70-9DA0-36FB-B869-6E06191511B5`，executable SHA-256 `56faf797c17d7ba77529720e0ec7634990df927e2a491e4dfec65034cdf0d7d3`，`text_segment_size = 0x111c000`）：[pad-23.7.0.json](../targets/pad-23.7.0.json)、[battle-23.7.0.json](../targets/battle-23.7.0.json)、[orbs-23.7.0.json](../targets/orbs-23.7.0.json)、[stage-23.7.0.json](../targets/stage-23.7.0.json)、[four-23.7.0.json](../targets/four-23.7.0.json)，並保留 23.6.1／23.6.0 歷史 manifest。
+  - 將原七份獨立指紋標頭（`ios/src/PHOrb{Attack,EnemyTurn,FixedNative,Four,FourRevival,Healing,Master}Guards.h`，共 992 組指紋）全數整併入 [orbs-23.7.0.json](../targets/orbs-23.7.0.json) 的 `extra_guards`，由 [generate_orbs.py](../tools/generate_orbs.py) 驗證 SHA-256 與 `PHTargetTextSize` 後直接產生至 `ios/generated/PHOrbGenerated.h`，並刪除原七份獨立標頭。五份 JSON 與五份生成標頭內全部 1,679 組指紋對照 23.7.0 Mach-O 原始 bytes 逐 byte 核對 0 不符。
+  - 將散落於 `ios/src/` 與 `ios/tests/` 的裸 RVA、`__TEXT` 上界與結構位移全數收進對應 target JSON 並改用生成常數，同時反映 23.7.0 四項經 IDA Hex-Rays 與指令差分確認的非均勻結構位移：
+    1. [PHTarget.m](../src/PHTarget.m)（改用 `PHTargetTextSize`）、[PHDataTarget.h](../src/PHDataTarget.h)（改走訪 `PHCompatibleDataTargets`）。
+    2. [PHBattleNative.mm](../src/PHBattleNative.mm)（`PHBattleMemberStride` `0x5f0 → 0x5f8`、`PHBattleChargeShadowOffset` `0x5e8 → 0x5ec`、`PHBattleTeamHPOffset`／`StorageStride` `+0x80`）。
+    3. Battle `impl` 分段位移（`+0`／`+0x30`／`+0x50`／`+0x60`／`+0x80`）：[PHOrbFixedNative.inc](../src/PHOrbFixedNative.inc)、[PHOrbHealingNative.inc](../src/PHOrbHealingNative.inc)（envelope 改為相對 `PHOrbHealingEnvelopeBeginOffset`）、[PHOrbAttackNative.inc](../src/PHOrbAttackNative.inc)、[PHOrbMasterNative.inc](../src/PHOrbMasterNative.inc)、[PHOrbEnemyTurn.inc](../src/PHOrbEnemyTurn.inc)、[PHOrbFourNative.inc](../src/PHOrbFourNative.inc)、[PHOrbNative.mm](../src/PHOrbNative.mm)。
+    4. `Save` 分段位移（`+0`／`+0x84`／`+0x80`／`+0x1c8`）及 Menu `impl`／Monster Detail 擴充（`+744`、`actor 3038192 → 3095312`、detail 欄位 `+40/+504/+512` 與 `record 2264 → 58640`）：[PHStageNative.mm](../src/PHStageNative.mm)、[PHStageSaleNative.inc](../src/PHStageSaleNative.inc)、[PHStageResultNative.inc](../src/PHStageResultNative.inc)、[PHFourNative.mm](../src/PHFourNative.mm)、[PHFourDraftNative.inc](../src/PHFourDraftNative.inc)。
+  - 更新建置／包裝／編輯器／測試：`ios/build.sh`、`ios/gui-test.sh`、`ios/tools/release_metadata.py`、`ios/tools/generate_editor.py`、`ios/release.json`（不改 `dylib_version`）、`ios/editor/editor.html`、`ios/editor/team-dungeon.js`，以及 `ios/tests/` 對應測試檔案（全數改用生成常數，移除裸 RVA／偏移）。
+- 已完成本機驗證：五支 target 生成器＋`release_metadata.py header`＋`generate_editor.py`＋`generate_leaders.py`、1,679 組指紋在五份 JSON 與五份生成標頭雙重對照 23.7.0 Mach-O（0 不符）、`release_metadata_tests.py`（7 tests OK）、`package_coverage_tests.py`（3 tests OK）、`leader_catalog_tests.py`（11 tests OK）、`editor_supplement_tests.py`（6 tests OK）、`formation_tests.js`、`team_model_tests.js`（33 checks）、`team_dungeon_tests.js`（14 checks）、`solver_replay_tests.js`、`bash -n ios/build.sh ios/gui-test.sh`，以及 `bash ios/tools/windows-tests.sh`（8P／Solver／Assist recovery／Magnard B5／形狀引導／Sanitized／Coral B4 & B5 全數通過）。
+- 待驗證（需使用者明確要求「編譯測試」後在 macOS CI 與實機進行）：macOS Objective-C／Objective-C++ 原生測試套件（`ios/test.sh`、ASan／UBSan）、iPhoneOS arm64 編譯與簽章、Simulator GUI（`ios/gui-test.sh`），以及 JP PAD 23.7.0／108626 真機的 UUID／指紋通過、隊員替換（新 stride `0x5f8`）、轉珠／技能／結算動畫與販售（新 Monster Detail 布局）、4P 選員／轉色／回血／復活與多人同步；原 `ios/tools/generate_{healing,attack}_guards.py` 為 23.6.1 歷史輔助腳本，現已由 `orbs-<ver>.json` 的 `extra_guards` 與 `generate_orbs.py` 取代。
+
 ## 2026-12-22　PHOrbSolver 確定性多執行緒 Beam 展開（來源已實作、尚未編譯交付）
 
 - 來源變更（尚未建置 iOS dylib、未派發 macOS CI）：
