@@ -1,5 +1,15 @@
 # 分批開發與待驗證清單
 
+## 2026-12-22　轉珠頁軌跡漸層繪製與設定頁單展開手風琴收合（來源已實作、尚未編譯交付）
+
+- 來源變更（僅原始碼、尚未建置 iOS dylib、未派發 macOS CI）：
+  - [PHOrbController.m](../src/PHOrbController.m)：
+    - **盤面軌跡漸層繪製（`PHOrbBoardView::drawRect:`）**：由原本單一白線改為兩階段繪製（底層暗色光暈＋表層高對比綠→黃→橘→玫紅光譜漸層線段），依節點進度套用漸進位移 `((step / drawSteps) - 0.5) * cell * 0.14` 保持折角連續並拉開來回重疊線段；每段中點加繪方向箭頭、斜轉步驟加標白點；起點標示綠色「起」、終點標示玫紅「終」（拖曳步數滑桿檢視中途時改標青色「現」，步數為 0 時直接顯示完整規劃軌跡）。
+    - **設定頁手風琴收合（`PHOrbAccordionCard`）**：保留最常用之「本場」、「策略選用」與「單人未通關推進」常駐展開；將「4 人オートマッチ · 一場」、「8 人自動開始 · 全域」、「盤面與求路」、「技能與回復」、「關卡資料」與「說明與診斷」六張卡片收合為單展開互斥手風琴（預設皆收合），標題列含 44pt+ 點擊區、展開／收合狀態無障礙標籤、展開邊框高亮及即時摘要徽章（`padcheaper.orbsSectionSummary-<key>`，於 `-refresh` 與 `-toggleHelp` 同步顯示設定摘要、執行中狀態與儲存錯誤提示）。
+  - [overlay_probe.m](../tests/overlay_probe.m)：新增手風琴預設收合、摘要徽章、點擊展開、單展開互斥收合與 4P 執行中摘要更新檢查，並在需驗證展開區段捲動／點擊／截圖的步驟前透過 `PHProbeExpandOrbSection` 展開對應卡片。
+- 已完成本機檢查：原始碼審查（確認純 Objective-C `-std=gnu11 -fobjc-arc -Wall -Wextra -Werror` 相容性、`<math.h>` 匯入、步數與陣列邊界保護）與 Windows 可攜回歸（`bash ios/tools/windows-tests.sh`）。
+- 待驗證（需使用者明確要求「編譯測試」後在 macOS CI 與實機進行）：macOS Objective-C 編譯與 `ios/test.sh`、Simulator GUI（`ios/gui-test.sh` 實測 `overlay_probe.m` 新手風琴斷言並人工檢視盤面漸層軌跡／折疊卡片截圖）、iPhoneOS arm64 編譯與簽章，以及 iPad Pro／iPhone XS 真機上不同盤面尺寸（5×4／6×5／7×6）的漸層軌跡清晰度與手風琴動畫流暢度。
+
 ## 2026-12-22　iOS 23.7.0（108626）目標遷移與單一來源地址／指紋整併（來源已實作、尚未編譯交付）
 
 - 來源變更（僅原始碼、尚未建置 iOS dylib、未派發 macOS CI；詳見 [23.7.0 地址遷移紀錄](address-update-23.7.0.md)）：

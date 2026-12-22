@@ -215,6 +215,14 @@ static UIScrollView *PHProbeScrollParent(UIView *view) {
     return (UIScrollView *)parent;
 }
 
+static void PHProbeExpandOrbSection(UIWindow *orbWindow, NSString *key) {
+    UIButton *header = (UIButton *)PHProbeFind(orbWindow, [@"padcheaper.orbsSection-" stringByAppendingString:key]);
+    if (header && ![header.accessibilityValue isEqualToString:@"已展開"]) {
+        [header sendActionsForControlEvents:UIControlEventTouchUpInside];
+        [orbWindow layoutIfNeeded];
+    }
+}
+
 static void PHProbeRevealBoard(UIWindow *overlay) {
     [overlay layoutIfNeeded];
     UIView *board = PHProbeFind(overlay, @"padcheaper.orbsBoard");
@@ -761,6 +769,14 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
             @"Enabled poison-policy text explicitly includes mortal poison");
     }
     PHProbeRender(self.window, orbWindow, @"orbs-poison-heart-four");
+    UIButton *boardSection = (UIButton *)PHProbeFind(orbWindow, @"padcheaper.orbsSection-board");
+    UILabel *boardSummary = (UILabel *)PHProbeFind(orbWindow, @"padcheaper.orbsSectionSummary-board");
+    PHProbeCheck(boardSection && [boardSection.accessibilityValue isEqualToString:@"已收合"] &&
+        boardSummary && [boardSummary.text containsString:@"高 C"],
+        @"Orb settings accordion starts collapsed with a live summary badge");
+    PHProbeExpandOrbSection(orbWindow, @"board");
+    PHProbeCheck([boardSection.accessibilityValue isEqualToString:@"已展開"],
+        @"Tapping an accordion header expands its settings card");
     UISwitch *diagonal = (UISwitch *)PHProbeFind(orbWindow, @"padcheaper.orbsDiagonal");
     UISwitch *cascadeShapes = (UISwitch *)PHProbeFind(orbWindow, @"padcheaper.orbsCascadeShapes");
     PHProbeCheck(cascadeShapes.enabled && !cascadeShapes.on,@"Cascade shapes default off without enabling input");
@@ -986,6 +1002,12 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
                 fourState[@"canStartFour"]=@YES;
                 fourState[@"fourPlayerAuto"]=@{@"active":@NO,@"message":@"到 4 人對戰大廳，按配對打一場"};
                 orbFixture=@{@"orbState":fourState}; [orbController refresh];
+                PHProbeExpandOrbSection(orbWindow, @"four");
+                UIButton *fourSection = (UIButton *)PHProbeFind(orbWindow, @"padcheaper.orbsSection-four");
+                UIButton *boardSectionAfterFour = (UIButton *)PHProbeFind(orbWindow, @"padcheaper.orbsSection-board");
+                PHProbeCheck([fourSection.accessibilityValue isEqualToString:@"已展開"] &&
+                    [boardSectionAfterFour.accessibilityValue isEqualToString:@"已收合"],
+                    @"Expanding another accordion card automatically collapses the previous one");
                 UIButton *fourStart=(UIButton *)PHProbeFind(orbWindow,@"padcheaper.orbsFourStart");
                 UILabel *fourStatus=(UILabel *)PHProbeFind(orbWindow,@"padcheaper.orbsFourStatus");
                 UIScrollView *fourScroll=PHProbeScrollParent(fourStart);
@@ -1031,6 +1053,9 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
                 PHProbeCheck(closes==1,@"accepted 4P start closes the panel once");
                 fourState[@"canStartFour"]=@NO; fourState[@"canStop"]=@YES; fourState[@"busy"]=@YES;
                 [orbController refresh];
+                UILabel *fourSummary = (UILabel *)PHProbeFind(orbWindow, @"padcheaper.orbsSectionSummary-four");
+                PHProbeCheck(fourSummary && [fourSummary.text isEqualToString:@"執行中"],
+                    @"4P accordion summary updates live while a 4P match is active");
                 PHProbeCheck(!fourStart.enabled && [fourStatus.text containsString:@"HOLD"] &&
                     [fourStatus.text containsString:@"覺醒"],@"4P running state prevents duplicate entry and shows selection evidence");
                 PHProbeCheck(![(UISwitch *)PHProbeFind(orbWindow,@"padcheaper.orbsFourSkillRecovery") isEnabled] &&
@@ -1190,6 +1215,7 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
                         [NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES]) : @{};
                 }
             } copy] forKey:@"action"];
+            PHProbeExpandOrbSection(orbWindow, @"dungeon");
             [orbController.view layoutIfNeeded];
             UIScrollView *dumpScroll = PHProbeScrollParent(exportDungeon);
             [dumpScroll scrollRectToVisible:[exportDungeon convertRect:exportDungeon.bounds toView:dumpScroll] animated:NO];
@@ -1273,6 +1299,7 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
             PHProbeCheck(!observationLabel.hidden && [observationLabel.text containsString:@"位置 3：光 L"] &&
                 [observationLabel.text containsString:@"尚未解析"] && [observationLabel.text containsString:@"尚未啟用"],
                 @"Read-only battle details show L/charge facts with unresolved survival and automation limitations");
+            PHProbeExpandOrbSection(orbWindow, @"dungeon");
             [orbController.view layoutIfNeeded];
             [orbScroll scrollRectToVisible:[observationLabel convertRect:observationLabel.bounds toView:orbScroll] animated:NO];
             PHProbeRender(self.window, orbWindow, @"orbs-battle-observation");
@@ -2296,6 +2323,7 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
             UILabel *temporaryWarning = (UILabel *)PHProbeFind(orbWindow, @"padcheaper.orbsGoalDescription");
             PHProbeCheck([temporaryWarning.text containsString:@"暫時變身"] && [temporaryWarning.text containsString:@"減傷"],
                 @"Manual goals display the temporary leader warning instead of hiding all non-leader-mode warnings");
+            PHProbeExpandOrbSection(orbWindow, @"board");
             [orbController.view layoutIfNeeded];
             UIScrollView *warningScroll = PHProbeScrollParent(temporaryWarning);
             [warningScroll scrollRectToVisible:[temporaryWarning convertRect:temporaryWarning.bounds toView:warningScroll] animated:NO];

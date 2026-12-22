@@ -276,23 +276,201 @@
         }
     }
     if (!self.path.count || self.path[0].unsignedIntegerValue >= cells) return;
-    UIBezierPath *line = [UIBezierPath bezierPath];
-    for (NSUInteger i = 0; i <= through; ++i) {
-        NSUInteger index = self.path[i].unsignedIntegerValue;
-        if (index >= cells) return;
-        CGPoint center = CGPointMake(origin.x + (index % width + 0.5) * cell, origin.y + (index / width + 0.5) * cell);
-        if (i == 0) [line moveToPoint:center]; else [line addLineToPoint:center];
+    // At step 0 show the full planned trajectory on the initial board; while
+    // scrubbing (through > 0) draw the traversed prefix matching the swapped orbs.
+    const NSUInteger totalSteps = self.path.count - 1;
+    const NSUInteger drawSteps = through > 0 ? through : totalSteps;
+    CGPoint (^cellCenter)(NSUInteger) = ^CGPoint(NSUInteger idx) {
+        return CGPointMake(origin.x + (idx % width + 0.5) * cell, origin.y + (idx / width + 0.5) * cell);
+    };
+    UIColor *(^segmentColor)(CGFloat) = ^UIColor *(CGFloat t) {
+        // High-luminance spectrum: emerald green (130°) -> gold -> orange -> rose (335°).
+        CGFloat deg = 130.0 - t * 155.0;
+        if (deg < 0.0) deg += 360.0;
+        return [UIColor colorWithHue:deg / 360.0 saturation:0.88 brightness:1.0 alpha:0.95];
+    };
+    const CGFloat minX = origin.x + 3.0, maxX = origin.x + width * cell - 3.0;
+    const CGFloat minY = origin.y + 3.0, maxY = origin.y + height * cell - 3.0;
+    CGPoint (^shiftedPoint)(CGPoint, CGFloat) = ^CGPoint(CGPoint base, CGFloat shift) {
+        return CGPointMake(MIN(maxX, MAX(minX, base.x + shift)), MIN(maxY, MAX(minY, base.y + shift)));
+    };
+    // Validate every drawn waypoint upfront before stroking.
+    for (NSUInteger i = 0; i <= drawSteps; ++i) if (self.path[i].unsignedIntegerValue >= cells) return;
+    const CGFloat shadowWidth = MAX(5.0, cell * 0.14);
+    const CGFloat strokeWidth = MAX(2.8, cell * 0.085);
+    const CGFloat arrowLen = MAX(5.5, MIN(10.0, cell * 0.17));
+    const CGFloat maxShift = cell * 0.14;
+    CGFloat (^waypointShift)(NSUInteger) = ^CGFloat(NSUInteger step) {
+        if (drawSteps == 0) return 0.0;
+        return ((CGFloat)step / (CGFloat)drawSteps - 0.5) * maxShift;
+    };
+    // Pass 1: dark outline halo for every segment so shadows never bisect colored lines.
+    [[UIColor colorWithWhite:0 alpha:0.72] setStroke];
+    for (NSUInteger i = 0; i < drawSteps; ++i) {
+        CGPoint p1 = shiftedPoint(cellCenter(self.path[i].unsignedIntegerValue), waypointShift(i));
+        CGPoint p2 = shiftedPoint(cellCenter(self.path[i + 1].unsignedIntegerValue), waypointShift(i + 1));
+        UIBezierPath *halo = [UIBezierPath bezierPath];
+        [halo moveToPoint:p1]; [halo addLineToPoint:p2];
+        halo.lineWidth = shadowWidth; halo.lineCapStyle = kCGLineCapRound; halo.lineJoinStyle = kCGLineJoinRound;
+        [halo stroke];
     }
-    line.lineWidth = 5; line.lineCapStyle = kCGLineCapRound; line.lineJoinStyle = kCGLineJoinRound;
-    [[UIColor colorWithWhite:0 alpha:0.65] setStroke]; [line stroke];
-    line.lineWidth = 2.5; [UIColor.whiteColor setStroke]; [line stroke];
-    for (NSNumber *position in @[@0, @(through)]) {
-        NSUInteger step = position.unsignedIntegerValue, index = self.path[step].unsignedIntegerValue;
-        CGPoint center = CGPointMake(origin.x + (index % width + 0.5) * cell, origin.y + (index / width + 0.5) * cell);
-        [UIColor.whiteColor setStroke];
-        UIBezierPath *ring = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(center.x - 10, center.y - 10, 20, 20)];
-        ring.lineWidth = 3; [ring stroke];
+    // Pass 2: gradient-colored segments, midpoint direction arrows, and diagonal markers.
+    for (NSUInteger i = 0; i < drawSteps; ++i) {
+        const NSUInteger a = self.path[i].unsignedIntegerValue, b = self.path[i + 1].unsignedIntegerValue;
+        const CGFloat t = drawSteps > 1 ? (CGFloat)i / (CGFloat)(drawSteps - 1) : 0.0;
+        CGPoint p1 = shiftedPoint(cellCenter(a), waypointShift(i));
+        CGPoint p2 = shiftedPoint(cellCenter(b), waypointShift(i + 1));
+        UIColor *segColor = segmentColor(t);
+        [segColor setStroke];
+        UIBezierPath *seg = [UIBezierPath bezierPath];
+        [seg moveToPoint:p1]; [seg addLineToPoint:p2];
+        seg.lineWidth = strokeWidth; seg.lineCapStyle = kCGLineCapRound; seg.lineJoinStyle = kCGLineJoinRound;
+        [seg stroke];
+        CGPoint mid = CGPointMake((p1.x + p2.x) * 0.5, (p1.y + p2.y) * 0.5);
+        const CGFloat angle = atan2(p2.y - p1.y, p2.x - p1.x);
+        const CGFloat wing = 0.54;
+        UIBezierPath *arrow = [UIBezierPath bezierPath];
+        [arrow moveToPoint:CGPointMake(mid.x + arrowLen * 0.45 * cos(angle), mid.y + arrowLen * 0.45 * sin(angle))];
+        [arrow addLineToPoint:CGPointMake(mid.x - arrowLen * 0.55 * cos(angle - wing), mid.y - arrowLen * 0.55 * sin(angle - wing))];
+        [arrow addLineToPoint:CGPointMake(mid.x - arrowLen * 0.55 * cos(angle + wing), mid.y - arrowLen * 0.55 * sin(angle + wing))];
+        [arrow closePath];
+        [[UIColor colorWithWhite:0 alpha:0.65] setStroke];
+        arrow.lineWidth = 1.4; [arrow stroke];
+        [segColor setFill]; [arrow fill];
+        const NSInteger dr = (NSInteger)(b / width) - (NSInteger)(a / width);
+        const NSInteger dc = (NSInteger)(b % width) - (NSInteger)(a % width);
+        if ((dr == 1 || dr == -1) && (dc == 1 || dc == -1)) {
+            const CGFloat dR = MAX(2.8, cell * 0.065);
+            UIBezierPath *dot = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(mid.x - dR, mid.y - dR, 2 * dR, 2 * dR)];
+            [UIColor.whiteColor setFill]; [dot fill];
+            [[UIColor colorWithWhite:0 alpha:0.75] setStroke]; dot.lineWidth = 1.2; [dot stroke];
+        }
     }
+    // Start marker (green "起") and end/current marker (rose "終" or cyan "現").
+    void (^drawMarker)(CGPoint, CGFloat, UIColor *, NSString *) = ^(CGPoint center, CGFloat radius, UIColor *fillColor, NSString *glyph) {
+        UIBezierPath *circle = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(center.x - radius, center.y - radius, 2 * radius, 2 * radius)];
+        [fillColor setFill]; [circle fill];
+        [UIColor.whiteColor setStroke]; circle.lineWidth = 2.0; [circle stroke];
+        NSDictionary *attrs = @{NSFontAttributeName:[UIFont systemFontOfSize:MAX(9.5, radius * 1.05) weight:UIFontWeightBold],
+            NSForegroundColorAttributeName:UIColor.whiteColor};
+        CGSize glyphSize = [glyph sizeWithAttributes:attrs];
+        [glyph drawAtPoint:CGPointMake(center.x - glyphSize.width * 0.5, center.y - glyphSize.height * 0.5) withAttributes:attrs];
+    };
+    const CGFloat startR = MAX(9.0, MIN(16.0, cell * 0.21));
+    drawMarker(shiftedPoint(cellCenter(self.path[0].unsignedIntegerValue), waypointShift(0)), startR,
+        [UIColor colorWithRed:0.08 green:0.74 blue:0.36 alpha:0.95], @"起");
+    if (drawSteps > 0) {
+        const BOOL atFinal = (through == 0 || through == totalSteps);
+        UIColor *endColor = atFinal ? [UIColor colorWithRed:0.92 green:0.18 blue:0.44 alpha:0.95] :
+            [UIColor colorWithRed:0.10 green:0.68 blue:0.90 alpha:0.95];
+        drawMarker(shiftedPoint(cellCenter(self.path[drawSteps].unsignedIntegerValue), waypointShift(drawSteps)),
+            MAX(8.5, MIN(15.0, cell * 0.19)), endColor, atFinal ? @"終" : @"現");
+    }
+}
+@end
+
+@interface PHOrbAccordionCard : UIStackView
+@property(nonatomic, copy) NSString *sectionKey;
+@property(nonatomic, strong) UIButton *headerButton;
+@property(nonatomic, strong) UILabel *titleLabel;
+@property(nonatomic, strong) UILabel *summaryLabel;
+@property(nonatomic, strong) UIImageView *chevronView;
+@property(nonatomic, strong) UIView *divider;
+@property(nonatomic, strong) UIStackView *bodyStack;
+@property(nonatomic) BOOL expanded;
+- (instancetype)initWithKey:(NSString *)key title:(NSString *)title views:(NSArray<UIView *> *)views
+                     target:(id)target action:(SEL)action;
+- (void)setSummary:(NSString *)text color:(UIColor *)color;
+@end
+
+@implementation PHOrbAccordionCard
+- (instancetype)initWithKey:(NSString *)key title:(NSString *)title views:(NSArray<UIView *> *)views
+                     target:(id)target action:(SEL)action {
+    if ((self = [super initWithFrame:CGRectZero])) {
+        _sectionKey = [key copy];
+        self.axis = UILayoutConstraintAxisVertical;
+        self.spacing = 10;
+        self.layoutMargins = UIEdgeInsetsMake(8, 12, 8, 12);
+        self.layoutMarginsRelativeArrangement = YES;
+        self.backgroundColor = UIColor.secondarySystemBackgroundColor;
+        self.layer.cornerRadius = 14;
+        self.layer.cornerCurve = kCACornerCurveContinuous;
+        self.layer.borderWidth = 1.0;
+
+        _headerButton = [UIButton buttonWithType:UIButtonTypeCustom];
+        _headerButton.accessibilityIdentifier = [NSString stringWithFormat:@"padcheaper.orbsSection-%@", key];
+        _headerButton.accessibilityLabel = title;
+        _headerButton.accessibilityTraits = UIAccessibilityTraitButton | UIAccessibilityTraitHeader;
+        [_headerButton.heightAnchor constraintGreaterThanOrEqualToConstant:44].active = YES;
+        [_headerButton addTarget:target action:action forControlEvents:UIControlEventTouchUpInside];
+
+        _titleLabel = [UILabel new];
+        _titleLabel.text = title;
+        _titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
+        _titleLabel.textColor = UIColor.labelColor;
+        _titleLabel.numberOfLines = 1;
+        [_titleLabel setContentHuggingPriority:UILayoutPriorityDefaultHigh forAxis:UILayoutConstraintAxisHorizontal];
+        [_titleLabel setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+
+        _summaryLabel = [UILabel new];
+        _summaryLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+        _summaryLabel.textColor = UIColor.secondaryLabelColor;
+        _summaryLabel.textAlignment = NSTextAlignmentRight;
+        _summaryLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+        _summaryLabel.numberOfLines = 1;
+        _summaryLabel.accessibilityIdentifier = [NSString stringWithFormat:@"padcheaper.orbsSectionSummary-%@", key];
+        [_summaryLabel setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
+
+        _chevronView = [UIImageView new];
+        _chevronView.tintColor = UIColor.secondaryLabelColor;
+        _chevronView.contentMode = UIViewContentModeScaleAspectFit;
+        [_chevronView setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+        [_chevronView setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+
+        UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:@[_titleLabel, _summaryLabel, _chevronView]];
+        row.axis = UILayoutConstraintAxisHorizontal;
+        row.alignment = UIStackViewAlignmentCenter;
+        row.spacing = 8;
+        row.userInteractionEnabled = NO;
+        row.translatesAutoresizingMaskIntoConstraints = NO;
+        [_headerButton addSubview:row];
+        [NSLayoutConstraint activateConstraints:@[
+            [row.topAnchor constraintEqualToAnchor:_headerButton.topAnchor constant:4],
+            [row.bottomAnchor constraintEqualToAnchor:_headerButton.bottomAnchor constant:-4],
+            [row.leadingAnchor constraintEqualToAnchor:_headerButton.leadingAnchor],
+            [row.trailingAnchor constraintEqualToAnchor:_headerButton.trailingAnchor]
+        ]];
+
+        _divider = [UIView new];
+        _divider.backgroundColor = [UIColor colorWithWhite:1 alpha:0.08];
+        [_divider.heightAnchor constraintEqualToConstant:1.0 / MAX(1.0, UIScreen.mainScreen.scale)].active = YES;
+
+        _bodyStack = [[UIStackView alloc] initWithArrangedSubviews:views];
+        _bodyStack.axis = UILayoutConstraintAxisVertical;
+        _bodyStack.spacing = 10;
+
+        [self addArrangedSubview:_headerButton];
+        [self addArrangedSubview:_divider];
+        [self addArrangedSubview:_bodyStack];
+        _expanded = YES;
+        self.expanded = NO;
+    }
+    return self;
+}
+- (void)setExpanded:(BOOL)expanded {
+    if (_expanded == expanded && self.chevronView.image != nil) return;
+    _expanded = expanded;
+    if (self.divider.hidden != !expanded) self.divider.hidden = !expanded;
+    if (self.bodyStack.hidden != !expanded) self.bodyStack.hidden = !expanded;
+    UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:12 weight:UIFontWeightSemibold];
+    self.chevronView.image = [UIImage systemImageNamed:expanded ? @"chevron.up" : @"chevron.down" withConfiguration:cfg];
+    self.layer.borderColor = expanded ? [UIColor.systemTealColor colorWithAlphaComponent:0.42].CGColor :
+        [UIColor colorWithWhite:1 alpha:0.08].CGColor;
+    self.headerButton.accessibilityValue = expanded ? @"已展開" : @"已收合";
+}
+- (void)setSummary:(NSString *)text color:(UIColor *)color {
+    self.summaryLabel.text = text ?: @"";
+    self.summaryLabel.textColor = color ?: UIColor.secondaryLabelColor;
 }
 @end
 
@@ -359,7 +537,8 @@
 @property(nonatomic, strong) UILabel *eightDescription, *helpNote;
 @property(nonatomic, strong) UIButton *helpButton, *diagnosticsCopyButton;
 @property(nonatomic, strong) UIStackView *actionBar;
-@property(nonatomic, strong) UIStackView *skillCard, *dungeonCard;
+@property(nonatomic, strong) PHOrbAccordionCard *fourCard, *eightCard, *boardCard, *skillCard, *dungeonCard, *helpCard;
+@property(nonatomic, strong) NSArray<PHOrbAccordionCard *> *accordionCards;
 @property(nonatomic, strong) NSTimer *timer;
 @property(nonatomic) NSUInteger generation;
 - (void)editGoalSettings;
@@ -644,24 +823,30 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     UIStackView *helpActions = [[UIStackView alloc] initWithArrangedSubviews:@[self.helpButton,self.diagnosticsCopyButton]];
     helpActions.spacing = 10; helpActions.distribution = UIStackViewDistributionFillEqually;
     // What matters during a battle (state, preview, why it stopped) comes
-    // first; settings that are changed between battles follow.
+    // first; settings that are changed between battles fold into single-open
+    // accordion cards with live summary badges to keep scrolling compact.
+    self.fourCard = [self accordion:@"four" title:@"4 人オートマッチ · 一場"
+                              views:@[self.fourButton,fourSkillRow,fourHPRow,fourComboRow,fourHelp,self.fourStatus]];
+    self.eightCard = [self accordion:@"eight" title:@"8 人自動開始 · 全域"
+                               views:@[autoStartRow, autoStartHelp, self.autoStartNotice]];
+    self.boardCard = [self accordion:@"board" title:@"盤面與求路" views:@[qualityTitle, self.qualityControl,
+        self.qualityDescription, diagonalRow, self.diagonalDescription, cascadeRow, self.cascadeShapesDescription, thornRow, self.thornDescription,
+        thornRecoveryRow, self.thornRecoveryDescription, thornFishingRow, self.thornFishingDescription, poisonRow,
+        self.poisonDescription, comboRow, self.comboAbsorbDescription, self.goalMode, self.editGoals, self.goalDescription,
+        onceTitle, self.onceSource, self.onceSourceNote]];
+    self.skillCard = [self accordion:@"skill" title:@"技能與回復" views:@[self.editRules, self.ruleDescription, waitRow,
+        self.waitRequiredSkillDescription, self.editRecovery, self.recoveryDescription, self.playerDescription, assistRow,
+        self.assistRecoveryDescription]];
+    self.dungeonCard = [self accordion:@"dungeon" title:@"關卡資料" views:@[self.dungeonCaptureButton, dungeonActions,
+        self.dungeonDescription, self.dungeonNotice, self.battleObservationDescription]];
+    self.helpCard = [self accordion:@"help" title:@"說明與診斷" views:@[helpActions, note]];
+    self.accordionCards = @[self.fourCard, self.eightCard, self.boardCard, self.skillCard, self.dungeonCard, self.helpCard];
     UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[subtitle,
         [self section:@"本場" views:@[self.status, self.boardView, self.slider, self.position, self.availability,
             self.eightDescription, self.decisionDescription]],
         [self section:@"策略選用" views:@[self.editProfiles, self.profileDescription]],
         [self section:@"單人未通關推進" views:@[stageOpen]],
-        [self section:@"4 人オートマッチ · 一場" views:@[self.fourButton,fourSkillRow,fourHPRow,fourComboRow,fourHelp,self.fourStatus]],
-        [self section:@"8 人自動開始 · 全域" views:@[autoStartRow, autoStartHelp, self.autoStartNotice]],
-        [self section:@"盤面與求路" views:@[qualityTitle, self.qualityControl,
-            self.qualityDescription, diagonalRow, self.diagonalDescription, cascadeRow, self.cascadeShapesDescription, thornRow, self.thornDescription,
-            thornRecoveryRow, self.thornRecoveryDescription, thornFishingRow, self.thornFishingDescription, poisonRow,
-            self.poisonDescription, comboRow, self.comboAbsorbDescription, self.goalMode, self.editGoals, self.goalDescription,
-            onceTitle, self.onceSource, self.onceSourceNote]],
-        self.skillCard = [self section:@"技能與回復" views:@[self.editRules, self.ruleDescription, waitRow, self.waitRequiredSkillDescription, self.editRecovery, self.recoveryDescription,
-            self.playerDescription, assistRow, self.assistRecoveryDescription]],
-        self.dungeonCard = [self section:@"關卡資料" views:@[self.dungeonCaptureButton, dungeonActions, self.dungeonDescription, self.dungeonNotice,
-            self.battleObservationDescription]],
-        [self section:@"說明與診斷" views:@[helpActions, note]]]];
+        self.fourCard, self.eightCard, self.boardCard, self.skillCard, self.dungeonCard, self.helpCard]];
     stack.axis = UILayoutConstraintAxisVertical; stack.spacing = 16; stack.translatesAutoresizingMaskIntoConstraints = NO;
     [scroll addSubview:stack];
     UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
@@ -696,6 +881,27 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     card.backgroundColor = UIColor.secondarySystemBackgroundColor;
     card.layer.cornerRadius = 14; card.layer.cornerCurve = kCACornerCurveContinuous;
     return card;
+}
+- (PHOrbAccordionCard *)accordion:(NSString *)key title:(NSString *)title views:(NSArray<UIView *> *)views {
+    return [[PHOrbAccordionCard alloc] initWithKey:key title:title views:views target:self action:@selector(toggleAccordion:)];
+}
+- (void)toggleAccordion:(UIButton *)sender {
+    PHOrbAccordionCard *tapped = nil;
+    for (PHOrbAccordionCard *card in self.accordionCards) {
+        if (card.headerButton == sender) { tapped = card; break; }
+    }
+    if (!tapped) return;
+    const BOOL willExpand = !tapped.expanded;
+    void (^apply)(void) = ^{
+        for (PHOrbAccordionCard *card in self.accordionCards) card.expanded = (card == tapped && willExpand);
+        [self.view layoutIfNeeded];
+    };
+    if (self.view.window) {
+        [UIView animateWithDuration:0.20 delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionCurveEaseInOut
+                         animations:apply completion:nil];
+    } else {
+        apply();
+    }
 }
 - (void)viewWillLayoutSubviews {
     [super viewWillLayoutSubviews];
@@ -938,6 +1144,55 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     NSString *goalMessage = state[@"goalMessage"];
     self.goalDescription.text = goalMessage.length ? goalMessage : [goalLines componentsJoinedByString:@"\n"];
     self.goalDescription.textColor = goalMessage.length ? UIColor.systemRedColor : UIColor.secondaryLabelColor;
+    // Update live summary badges on all collapsible accordion cards.
+    if ([four[@"active"] boolValue]) {
+        [self.fourCard setSummary:@"執行中" color:UIColor.systemGreenColor];
+    } else {
+        NSMutableArray *fourTags = [NSMutableArray array];
+        if (self.fourSkillRecovery.on) [fourTags addObject:@"補技"];
+        if (self.fourHPRecovery.on) [fourTags addObject:@"回血"];
+        if (self.fourComboFallback.on) [fourTags addObject:@"備案"];
+        [self.fourCard setSummary:fourTags.count ? [fourTags componentsJoinedByString:@"·"] : @"全關" color:UIColor.secondaryLabelColor];
+    }
+    if (self.autoStartNotice.text.length) {
+        [self.eightCard setSummary:self.eightAutoStart.on ? @"已開 · 提示" : @"已關 · 提示" color:UIColor.systemOrangeColor];
+    } else {
+        [self.eightCard setSummary:self.eightAutoStart.on ? @"已開啟" : @"已關閉"
+                             color:self.eightAutoStart.on ? UIColor.systemGreenColor : UIColor.secondaryLabelColor];
+    }
+    const BOOL boardError = qualityMessage.length || diagonalMessage.length || cascadeMessage.length ||
+        thornMessage.length || poisonMessage.length || comboMessage.length || goalMessage.length;
+    if (boardError) {
+        [self.boardCard setSummary:@"未能儲存" color:UIColor.systemRedColor];
+    } else {
+        NSArray *qNames = @[@"快速", @"平衡", @"深入"];
+        NSArray *mNames = @[@"高 C", @"自訂", @"隊長"];
+        NSMutableArray *boardTags = [NSMutableArray arrayWithObjects:qNames[quality], mNames[modeIndex == NSNotFound ? 0 : modeIndex], nil];
+        if (self.diagonal.on) [boardTags addObject:@"斜轉"];
+        if (self.cascadeShapes.on) [boardTags addObject:@"掉落"];
+        if (self.poisonWithHeartFour.on) [boardTags addObject:@"毒4心"];
+        if (self.ignoreComboAbsorb.on) [boardTags addObject:@"無視C吸"];
+        [self.boardCard setSummary:[boardTags componentsJoinedByString:@" · "] color:UIColor.secondaryLabelColor];
+    }
+    const BOOL skillError = ruleMessage.length || recoveryMessage.length || assistMessage.length || waitMessage.length;
+    if (skillError) {
+        [self.skillCard setSummary:@"未能儲存" color:UIColor.systemRedColor];
+    } else {
+        NSUInteger enabledRules = 0;
+        for (NSDictionary *rule in state[@"rules"]) if ([rule[@"enabled"] boolValue]) ++enabledRules;
+        NSMutableArray *skillTags = [NSMutableArray arrayWithObject:enabledRules ?
+            [NSString stringWithFormat:@"%lu 條啟用", (unsigned long)enabledRules] : @"無規則"];
+        if (self.assistRecoveryL.on) [skillTags addObject:@"補 L"];
+        if (self.waitRequiredSkill.on) [skillTags addObject:@"耐久"];
+        [self.skillCard setSummary:[skillTags componentsJoinedByString:@" · "] color:UIColor.secondaryLabelColor];
+    }
+    if ([dungeon[@"available"] boolValue]) {
+        [self.dungeonCard setSummary:[NSString stringWithFormat:@"%@／%@ 層", dungeon[@"capturedFloors"] ?: @0, dungeon[@"totalFloors"] ?: @0]
+                               color:[dungeon[@"allDefinitionsCaptured"] boolValue] ? UIColor.systemGreenColor : UIColor.secondaryLabelColor];
+    } else {
+        [self.dungeonCard setSummary:@"待收集" color:UIColor.secondaryLabelColor];
+    }
+    [self.helpCard setSummary:self.helpNote.hidden ? @"說明 · 複製診斷" : @"說明展開中" color:UIColor.secondaryLabelColor];
     self.availability.text = [state[@"inputFault"] boolValue] ? @"輸入恢復未通過，請完整重啟遊戲後再試。" :
         ![state[@"canRead"] boolValue] && ![state[@"busy"] boolValue] ? @"等待遊戲校驗與登入後即可讀盤。" :
         ![state[@"enabled"] boolValue] ? @"預覽可使用；執行需要先開啟 PC 面板的功能總開關。" :
@@ -1274,6 +1529,7 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     UIButtonConfiguration *configuration = self.helpButton.configuration;
     configuration.title = self.helpNote.hidden ? @"顯示使用說明" : @"隱藏使用說明";
     self.helpButton.configuration = configuration;
+    [self.helpCard setSummary:self.helpNote.hidden ? @"說明 · 複製診斷" : @"說明展開中" color:UIColor.secondaryLabelColor];
 }
 - (void)copyDiagnostics {
     // The same text as the PC panel's diagnostics, including eightProgress.
