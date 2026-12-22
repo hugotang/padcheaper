@@ -1,6 +1,6 @@
 # iOS 23.7.0 地址遷移與資料相容性
 
-2026-12-22。iOS JP PAD 23.7.0／108626 的單一版本宣告（[current.json](../targets/current.json)）、五份 target manifest（已整併原七份獨立指紋標頭與全部裸 RVA／結構位移）、生成器、原生實作、建置／測試腳本與資料相容入口已完成遷移及靜態複查。全部 1,679 組指紋與新版 executable 的原始 bytes 全部吻合；尚未編譯 macOS／iPhoneOS dylib、執行 Objective-C native／Session／GUI 測試套件、派發 CI 或在真機實測，不能當作新版本已可使用的證明。
+2026-12-22。iOS JP PAD 23.7.0／108626 的單一版本宣告（[current.json](../targets/current.json)）、五份 target manifest（已整併原七份獨立指紋標頭與全部裸 RVA／結構位移）、生成器、原生實作、建置／測試腳本與資料相容入口已完成遷移及靜態複查。全部 1,679 組指紋與新版 executable 的原始 bytes 全部吻合。2026-12-23 已完成 0.5.103-orbs 編譯測試與交付，真機驗收待完成。[版本說明](release-0.5.103.md)
 
 ## 輸入身分
 
@@ -98,7 +98,7 @@
 
 ## 僅資料版本相容與可維護性整併
 
-- [current.json](../targets/current.json) 集中宣告 `version`、`target_id`、`compatible_data_targets` 與 `historical_versions`；[PHTargetGenerated.h](../generated/PHTargetGenerated.h) 據此產生 `PHTargetTextSize` 與 `PHCompatibleDataTargets[]`。
+- `current.json` 集中宣告 `version`、`target_id`、`compatible_data_targets` 與 `historical_versions`。生成器據此產生 `PHTargetGenerated.h` 內的 `PHTargetTextSize` 與 `PHCompatibleDataTargets[]`。[版本宣告](../targets/current.json) · [生成器](../tools/generate_target.py)
 - [PHDataTarget.h](../src/PHDataTarget.h) 改為走訪 `PHCompatibleDataTargets[]`（含 `23.7.0-108626`、`23.6.1-107553`、`23.6.0-106878`），新匯出與執行期驗證均嚴格使用當前 `PHTargetID`。
 - [team-dungeon.js](../editor/team-dungeon.js) 在 Node 環境直接讀取 `ios/targets/current.json`，在內嵌編輯器由 [generate_editor.py](../tools/generate_editor.py) 透過 [editor.html](../editor/editor.html) 注入 `PH_COMPATIBLE_DATA_TARGETS`。
 - 原本散落在 `ios/src/` 與 `ios/tests/` 的裸 RVA 與版本相關結構位移（`PHOrbFixed*`、`PHOrbAttackFixedOffset`、`PHOrbMasterSpecialOffset`、`PHOrbEnemyTurn*`、`PHOrbHealing*`（含以 `PHOrbHealingEnvelopeBeginOffset` 為基底的相對偏移）、`PHOrbFourHealGuardRVA`、`PHStageListFilterOffset`、`PHStageResultAnimBaseOffset`、`PHStageRankSkipAlphaOffset`、`PHStageSaleAlphaOffset`、`PHStageDropInstanceOffset`、`PHStageDetail*Offset`、`PHStageRevealActorOffset`、`PHStage*GuardRVA`、`PHFour*RVA`、`PHFour*Offset`）已全部收錄入對應 target JSON 並以具名生成常數替換。
@@ -114,8 +114,8 @@
   - 五份 JSON manifest 與五份 `ios/generated/PH*Generated.h` 內全部 1,679 組 23.7.0 指紋與 `build/ios-address-23.7.0/23.7.0/pad` 逐 byte 核對 0 不符。
   - `python3 ios/tests/release_metadata_tests.py`（7 tests OK）、`package_coverage_tests.py`（3 tests OK）、`leader_catalog_tests.py`（11 tests OK）、`editor_supplement_tests.py`（6 tests OK）、`node ios/tests/formation_tests.js`、`team_model_tests.js`（33 checks）、`team_dungeon_tests.js`（14 checks）、`solver_replay_tests.js`、`bash -n ios/build.sh`／`ios/gui-test.sh`。
   - `bash ios/tools/windows-tests.sh`（8P 模型、Orb solver／model、Assist recovery、Magnard B5、私有形狀引導、Sanitized solve、Coral B4／B5 各 24 條路徑／144 相位）全數通過。
-- 尚未驗證（待使用者明確要求「編譯測試」後在 macOS CI 與實機進行）：
+- 2026-12-23 的 CI #311 已通過以下檢查。[驗證收據](../research/verification-0.5.103.json)
   - macOS Objective-C／Objective-C++ 編譯與原生單元測試套件（`battle_native_tests.mm`、`orb_native_tests.mm`、`stage_native_tests.mm`、`four_native_tests.mm`、`deck_persistence_tests.m`、`orb_profiles_tests.m` 等）與 ASan／UBSan。
   - iPhoneOS arm64 `PADCheaper.dylib` 編譯、簽章與 Simulator GUI（`ios/gui-test.sh`）。
-  - 真機安裝於 JP PAD 23.7.0／108626 的完整執行期檢查：UUID 與 1,679 組指紋通過、隊員替換與復原（新 stride `0x5f8`／shadow `+0x5ec`）、受保護 HP／ATK／RCV／轉珠輸入、結算動畫與販售（新 Monster Detail `+58640`／actor `+3095312`）、4P 選員／轉色／回血／復活與多人同步。
-  - `ios/tools/generate_healing_guards.py` 與 `ios/tools/generate_attack_guards.py` 為 23.6.1 歷史輔助腳本，已由 `orbs-<ver>.json` 的 `extra_guards` 與 `generate_orbs.py` 取代，保留供歷史研究檔對照。
+- 真機仍待驗證 JP PAD 23.7.0／108626 的 UUID 與 1,679 組指紋、隊員替換與復原（新 stride `0x5f8`／shadow `+0x5ec`）、受保護 HP／ATK／RCV／轉珠輸入、結算動畫與販售（新 Monster Detail `+58640`／actor `+3095312`）、4P 選員／轉色／回血／復活與多人同步。
+- `ios/tools/generate_healing_guards.py` 與 `ios/tools/generate_attack_guards.py` 為 23.6.1 歷史輔助腳本，已由 `orbs-<ver>.json` 的 `extra_guards` 與 `generate_orbs.py` 取代，保留供歷史研究檔對照。

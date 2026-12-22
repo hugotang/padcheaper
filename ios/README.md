@@ -1,6 +1,8 @@
 # 編譯及載入 PADCheaper
 
-目前交付 **0.5.101-orbs**。4P 長連目標新增供珠色橫排／供珠色長連補搜與半程預算預留，低血量四心聯合搜尋放寬 `heartMatches < 2` 門檻，且 `AttackAlternatives` 全形狀分支皆保留既有首消四心並調整長連首方向預算。完整編譯測試、ASan／UBSan、iPhoneOS 簽章、瀏覽器與四輪 Simulator UI 通過，實機長連補搜、低血四心、第六格開技、固定圖案與多人同步待驗。[CI #300](https://github.com/hugotang/padcheaper/actions/runs/50959079148) · [版本說明](docs/release-0.5.101.md) · [驗證收據](research/verification-0.5.101.json)
+目前交付 **0.5.103-orbs**，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。iPhone 17 Pro 自動求路上限為六條執行緒，其他機型為四條。可在「轉珠 → 盤面與求路」切換本次啟動的上限。兩張 4P 偏色尾盤重播均達首消 8C。完整編譯、簽章和四輪 Simulator UI 通過，真機時限與多人同步待驗。[CI #311](https://github.com/hugotang/padcheaper/actions/runs/51130729534) · [版本說明](docs/release-0.5.103.md) · [驗證收據](research/verification-0.5.103.json)
+
+前次交付 **0.5.101-orbs**。4P 長連目標新增供珠色橫排／供珠色長連補搜與半程預算預留，低血量四心聯合搜尋放寬 `heartMatches < 2` 門檻，且 `AttackAlternatives` 全形狀分支皆保留既有首消四心並調整長連首方向預算。完整編譯測試、ASan／UBSan、iPhoneOS 簽章、瀏覽器與四輪 Simulator UI 通過，實機長連補搜、低血四心、第六格開技、固定圖案與多人同步待驗。[CI #300](https://github.com/hugotang/padcheaper/actions/runs/50959079148) · [版本說明](docs/release-0.5.101.md) · [驗證收據](research/verification-0.5.101.json)
 
 前次交付 **0.5.100-orbs**。4P 選員第二批可依高門檻提前收尾，4P 首消替代搜尋補齊一般隊長／四心 `comboRefinement` 並過濾降低首消 Combo 的無效形狀，結算歸檔致勝末盤至 16 盤 `boardHistory` 並精簡文字診斷重複的 `lastRun`。完整編譯測試、ASan／UBSan、iPhoneOS 簽章、瀏覽器與四輪 Simulator UI 通過，實機二批提前收尾、第六格開技、固定圖案、短倒數與多人同步待驗。[CI #297](https://github.com/hugotang/padcheaper/actions/runs/50616783422) · [版本說明](docs/release-0.5.100.md) · [驗證收據](research/verification-0.5.100.json)
 

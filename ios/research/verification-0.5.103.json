@@ -1,0 +1,566 @@
+{
+  "version": "0.5.103-orbs",
+  "commit": "c3ffd9473d067cda34fd4c9aeec7291a9cb2389b",
+  "target": "jp.gungho.pad-ios-23.7.0-108626",
+  "checkedOn": "2026-12-23",
+  "buildVerified": true,
+  "testSuitesExecuted": true,
+  "deviceVerified": false,
+  "artifacts": [
+    {
+      "name": "PADCheaper-iOS-arm64-311",
+      "id": 17579189498,
+      "createdAt": "2026-12-22T18:33:38Z",
+      "sha256": "198e17adbc88920cef7545368627a76d7c36aba05eb55de4554e053542e76f40",
+      "sizeBytes": 10754255,
+      "extractedFiles": 440
+    },
+    {
+      "name": "PADCheaper-Coral-acceptance-311",
+      "id": 17580792953,
+      "createdAt": "2026-12-22T18:32:56Z",
+      "sha256": "bd8d4e761e0672a3aa955bcbe0e48555981c20267e7338c95adb6d493dfa2a7e",
+      "sizeBytes": 3829,
+      "extractedFiles": 4
+    },
+    {
+      "name": "PADCheaper-Editor-browser-311",
+      "id": 17581540795,
+      "createdAt": "2026-12-22T18:33:35Z",
+      "sha256": "14aff4bad279b87dd81d1665ef9a67a281a41b1f0bcf1cff64ede88a9724ef63",
+      "sizeBytes": 14390032,
+      "extractedFiles": 19
+    },
+    {
+      "name": "PADCheaper-GUI-probe-311",
+      "id": 17581183940,
+      "createdAt": "2026-12-22T18:42:03Z",
+      "sha256": "0d675cacd98849c55c8671e37bcc9eb78c2cd5a69cb3236df08835a7b27d344f",
+      "sizeBytes": 37976312,
+      "extractedFiles": 125
+    }
+  ],
+  "guiReports": {
+    "overlay-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full"
+    },
+    "overlay-restart-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full"
+    },
+    "legacy-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full"
+    },
+    "legacy-restart-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full"
+    }
+  },
+  "ci": {
+    "number": 311,
+    "id": "51130729534",
+    "attempt": 1,
+    "url": "https://github.com/hugotang/padcheaper/actions/runs/51130729534/attempts/1",
+    "job": 157900473912,
+    "runner": "macos-15",
+    "event": "workflow_dispatch",
+    "conclusion": "success",
+    "steps": {
+      "Set up job": "success",
+      "Checkout": "success",
+      "Show iOS SDK toolchain": "success",
+      "Validate target and run protocol tests": "success",
+      "Compile arm64 iPhoneOS dylib": "success",
+      "Record selected UI coverage": "success",
+      "Preserve Coral search acceptance results": "success",
+      "Verify editor save and mobile interactions": "success",
+      "Upload editor browser diagnostics": "success",
+      "Inspect Mach-O and signature": "success",
+      "Upload dylib and installation notes": "success",
+      "Verify floating GUI in iOS Simulator": "success",
+      "Upload GUI probe diagnostics": "success",
+      "Build summary": "success",
+      "Post Checkout": "success",
+      "Complete job": "success"
+    },
+    "ui": "full",
+    "skipped": [],
+    "logSHA256": "58703da6b49c00c52b7389eeff682b2669f4a304e7916749bd5fe67965fe4a89",
+    "nativeMarkers": [
+      "B4 ordinary acceptance passed",
+      "B5 recorded route acceptance passed",
+      "Orb profiles tests: passed",
+      "four session failures: 0",
+      "four native failures: 0",
+      "Orb solver/model tests: passed (24 seeded boards",
+      "Private shape guidance tests: passed",
+      "Sanitized solve tests: 0 failures",
+      "Orb native tests: passed",
+      "Orb session tests: passed",
+      "Editor browser checks passed:",
+      "solver replay browser checks passed",
+      "codesign --verify --strict build/ios/PADCheaper.dylib"
+    ]
+  },
+  "binary": {
+    "sha256": "f329df9f89c2863feac0581b4377ceaafffdbba56fdea11f7bae28a97affa271",
+    "size": 13514672,
+    "architecture": "arm64",
+    "platform": "iPhoneOS",
+    "minimumIOS": "15.0",
+    "signatureVerified": true,
+    "signatureSizeBytes": 122912
+  },
+  "priorRelease": {
+    "version": "0.5.101-orbs",
+    "files": {
+      "verification.json": "aa330a42d906432b20d4db18b891f2a2425e0567288a43932eac88c9ec1f4f6b",
+      "PADCheaper.dylib": "747e2ba3cb631a0100ebd4ba7e6c20ecacb1f96c70dae5e2b659aac24246b768",
+      "PACKAGE_SHA256SUMS": "27840c64d4ec4c8f43ef65e4fe85324d8f531cc99cddb918a016e709be74cfc8",
+      "PADCheaper-0.5.101-orbs.zip": "82f47f00017c9945a4e4c25e2e13579a49335333ec3904c92047244953a2c374",
+      "PADCheaper-0.5.101-orbs.zip.sha256": "ea6b18659e04ae8765ca95d351c12679349e813a6a18aa87b4c0cfd07fbec552"
+    }
+  },
+  "earlierRuns": [],
+  "browserChecks": {
+    "test-result.json": 34,
+    "dungeon-test-result.json": 14
+  },
+  "recordedBoardsMacOS": {
+    "wood": {
+      "budget": 362,
+      "elapsed": 325,
+      "passes": 1,
+      "candidates": 29751,
+      "improved": 1,
+      "first": 8,
+      "steps": 32
+    },
+    "fire": {
+      "budget": 395,
+      "elapsed": 322,
+      "passes": 1,
+      "candidates": 23171,
+      "improved": 1,
+      "first": 8,
+      "steps": 22
+    }
+  },
+  "coralMacOS": {
+    "B4": {
+      "floor": 4,
+      "routes": 24,
+      "phases": 144,
+      "passed": true,
+      "scope": "legal paths and exact first-removal groups; no damage or native timing"
+    },
+    "B5": {
+      "floor": 5,
+      "routes": 24,
+      "phases": 144,
+      "passed": true,
+      "scope": "legal paths and exact first-removal groups; no damage or native timing"
+    }
+  },
+  "windows": {
+    "sourceCommit": "c3ffd9473d067cda34fd4c9aeec7291a9cb2389b",
+    "suites": [
+      "catalog_update_tests.js",
+      "editor_supplement_tests.py",
+      "formation_tests.js",
+      "leader_catalog_tests.py",
+      "package_coverage_tests.py",
+      "release_metadata_tests.py",
+      "solver_replay_tests.js",
+      "team_dungeon_tests.js",
+      "team_model_tests.js"
+    ],
+    "portablePassed": true,
+    "windowsSanitizer": false,
+    "draftChecks": 51,
+    "recoveryChecks": 156,
+    "fourPlayerWorkerTrials": [
+      {
+        "color": "wood",
+        "workers": 1,
+        "peak": 1,
+        "budgetMS": 362,
+        "eight": 5,
+        "medianMS": 353,
+        "maxMS": 362,
+        "steps": [
+          32
+        ],
+        "medianEvaluated": 304703
+      },
+      {
+        "color": "wood",
+        "workers": 2,
+        "peak": 2,
+        "budgetMS": 362,
+        "eight": 5,
+        "medianMS": 269,
+        "maxMS": 359,
+        "steps": [
+          32
+        ],
+        "medianEvaluated": 320464
+      },
+      {
+        "color": "wood",
+        "workers": 4,
+        "peak": 4,
+        "budgetMS": 362,
+        "eight": 5,
+        "medianMS": 193,
+        "maxMS": 208,
+        "steps": [
+          32
+        ],
+        "medianEvaluated": 320464
+      },
+      {
+        "color": "wood",
+        "workers": 6,
+        "peak": 6,
+        "budgetMS": 362,
+        "eight": 5,
+        "medianMS": 159,
+        "maxMS": 199,
+        "steps": [
+          32
+        ],
+        "medianEvaluated": 320464
+      },
+      {
+        "color": "fire",
+        "workers": 1,
+        "peak": 1,
+        "budgetMS": 395,
+        "eight": 5,
+        "medianMS": 395,
+        "maxMS": 395,
+        "steps": [
+          22
+        ],
+        "medianEvaluated": 318235
+      },
+      {
+        "color": "fire",
+        "workers": 2,
+        "peak": 2,
+        "budgetMS": 395,
+        "eight": 5,
+        "medianMS": 328,
+        "maxMS": 385,
+        "steps": [
+          22
+        ],
+        "medianEvaluated": 370850
+      },
+      {
+        "color": "fire",
+        "workers": 4,
+        "peak": 4,
+        "budgetMS": 395,
+        "eight": 5,
+        "medianMS": 225,
+        "maxMS": 352,
+        "steps": [
+          22
+        ],
+        "medianEvaluated": 370850
+      },
+      {
+        "color": "fire",
+        "workers": 6,
+        "peak": 6,
+        "budgetMS": 395,
+        "eight": 5,
+        "medianMS": 177,
+        "maxMS": 189,
+        "steps": [
+          22
+        ],
+        "medianEvaluated": 370850
+      }
+    ],
+    "matchedWindows": {
+      "sources": {
+        "ci309": "4c90f334ef10c0a5e2d78c90d5d9b12f3b65f84d",
+        "v103": "c3ffd9473d067cda34fd4c9aeec7291a9cb2389b"
+      },
+      "compiler": "g++ (Rev8, Built by MSYS2 project) 15.2.0",
+      "summary": [
+        {
+          "color": "wood",
+          "workers": 4,
+          "source": "ci309",
+          "first": [
+            6,
+            6,
+            6,
+            6,
+            6
+          ],
+          "originalGoals": 0,
+          "medianMS": 45,
+          "steps": [
+            27,
+            27,
+            27,
+            27,
+            27
+          ]
+        },
+        {
+          "color": "wood",
+          "workers": 4,
+          "source": "v103",
+          "first": [
+            8,
+            8,
+            8,
+            8,
+            8
+          ],
+          "originalGoals": 5,
+          "medianMS": 191,
+          "steps": [
+            32,
+            32,
+            32,
+            32,
+            32
+          ]
+        },
+        {
+          "color": "wood",
+          "workers": 6,
+          "source": "ci309",
+          "first": [
+            6,
+            6,
+            6,
+            6,
+            6
+          ],
+          "originalGoals": 0,
+          "medianMS": 40,
+          "steps": [
+            27,
+            27,
+            27,
+            27,
+            27
+          ]
+        },
+        {
+          "color": "wood",
+          "workers": 6,
+          "source": "v103",
+          "first": [
+            8,
+            8,
+            8,
+            8,
+            8
+          ],
+          "originalGoals": 5,
+          "medianMS": 156,
+          "steps": [
+            32,
+            32,
+            32,
+            32,
+            32
+          ]
+        },
+        {
+          "color": "fire",
+          "workers": 4,
+          "source": "ci309",
+          "first": [
+            7,
+            7,
+            7,
+            7,
+            7
+          ],
+          "originalGoals": 5,
+          "medianMS": 214,
+          "steps": [
+            16,
+            16,
+            16,
+            16,
+            16
+          ]
+        },
+        {
+          "color": "fire",
+          "workers": 4,
+          "source": "v103",
+          "first": [
+            8,
+            8,
+            8,
+            8,
+            8
+          ],
+          "originalGoals": 5,
+          "medianMS": 222,
+          "steps": [
+            22,
+            22,
+            22,
+            22,
+            22
+          ]
+        },
+        {
+          "color": "fire",
+          "workers": 6,
+          "source": "ci309",
+          "first": [
+            7,
+            7,
+            7,
+            7,
+            7
+          ],
+          "originalGoals": 5,
+          "medianMS": 178,
+          "steps": [
+            16,
+            16,
+            16,
+            16,
+            16
+          ]
+        },
+        {
+          "color": "fire",
+          "workers": 6,
+          "source": "v103",
+          "first": [
+            8,
+            8,
+            8,
+            8,
+            8
+          ],
+          "originalGoals": 5,
+          "medianMS": 180,
+          "steps": [
+            22,
+            22,
+            22,
+            22,
+            22
+          ]
+        }
+      ]
+    },
+    "recordedBoards": {
+      "wood": {
+        "budget": 362,
+        "elapsed": 195,
+        "passes": 1,
+        "candidates": 29751,
+        "improved": 1,
+        "first": 8,
+        "steps": 32
+      },
+      "fire": {
+        "budget": 395,
+        "elapsed": 220,
+        "passes": 1,
+        "candidates": 23171,
+        "improved": 1,
+        "first": 8,
+        "steps": 22
+      }
+    },
+    "coral": {
+      "B4": {
+        "floor": 4,
+        "routes": 24,
+        "phases": 144,
+        "passed": true,
+        "scope": "legal paths and exact first-removal groups; no damage or native timing"
+      },
+      "B5": {
+        "floor": 5,
+        "routes": 24,
+        "phases": 144,
+        "passed": true,
+        "scope": "legal paths and exact first-removal groups; no damage or native timing"
+      }
+    }
+  },
+  "screenshots": {
+    "overlay-orbs-four-entry.png": {
+      "sha256": "cd8b163bb5c34ada7d1fd6dc72d4d474d82266d9b2ebdc3cc87a089a2de736e4",
+      "sizeBytes": 227548,
+      "width": 1179,
+      "height": 2556
+    },
+    "overlay-orbs-four-running.png": {
+      "sha256": "d3ca720c4d250bd3129609696f2c7ee1b41deb9fda1071adcfb87e28135550ee",
+      "sizeBytes": 330717,
+      "width": 1179,
+      "height": 2556
+    },
+    "legacy-orbs-four-entry.png": {
+      "sha256": "cd8b163bb5c34ada7d1fd6dc72d4d474d82266d9b2ebdc3cc87a089a2de736e4",
+      "sizeBytes": 227548,
+      "width": 1179,
+      "height": 2556
+    },
+    "legacy-orbs-four-running.png": {
+      "sha256": "d3ca720c4d250bd3129609696f2c7ee1b41deb9fda1071adcfb87e28135550ee",
+      "sizeBytes": 330717,
+      "width": 1179,
+      "height": 2556
+    }
+  },
+  "b15": {
+    "macOS": {
+      "focus": 5,
+      "status": 0,
+      "goals": 6,
+      "steps": 44,
+      "elapsedMS": 1099
+    },
+    "windows": {
+      "focus": 5,
+      "status": 0,
+      "goals": 6,
+      "steps": 44,
+      "elapsedMS": 867
+    }
+  },
+  "screenshotsVisuallyReviewed": true,
+  "buildVerificationSHA256": "5437ece6969405e011847ae56475e4e2a3566d602918de8cd4ce22df769e07fa",
+  "package": {
+    "folder": "E:\\ipa\\PADCheaper-0.5.103-orbs",
+    "zip": "E:\\ipa\\PADCheaper-0.5.103-orbs.zip",
+    "localLinksVerified": 1485,
+    "priorUnchanged": true,
+    "zipSHA256": "e52715dc40b7a1d5f5d9ea2f2d1668c31f98ef7934035e6b1ca93f66745d603e",
+    "manifestSHA256": "f6f7fd96091b77a5b6af64a5d1cce3472333ee92dd3bd9c1e7a2d05f908c426e",
+    "packageFileHashesVerified": 671,
+    "zipEntriesVerified": 672
+  }
+}

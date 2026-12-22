@@ -1,9 +1,13 @@
 # 分批開發與待驗證清單
 
-## 2026-12-23　0.5.103-orbs 編譯測試（Windows 通過，待完整手動 CI）
+## 2026-12-23　0.5.103-orbs 編譯測試完成並交付
 
 - 本批合併以下偏色補搜、回血轉色、平行求路、執行緒選擇與浮動介面測試修正。Windows 可攜回歸、四組 Python 及五組 JavaScript 測試通過。抽出 4P 選員與回復策略以原 C 模型執行，分別通過 51 與 156 項檢查。Coral B4、B5 各重播 24 條路徑、144 相位，B15 達成 6/6。
 - Windows 首輪重播的 18 木盤在 362 ms 預算內用 195 ms、32 步，16 火盤在 395 ms 預算內用 220 ms、22 步。兩盤均在第一次偏色補搜達成首消 8C 並通過獨立驗算。
+- 兩盤在 Windows 上交錯測試 1／2／4／6 條執行緒，每種上限各五次，40 次都達到指定峰值和首消 8C。18 木中位數依序為 353／269／193／159 ms，16 火為 395／328／225／177 ms。另以相同測試程式重建 CI #309 與本版，在四條與六條各跑五次。原版木盤攻擊層為 6C、火盤 7C，本版均為 8C。詳細紀錄見交付包的 `verification/worker_trials.json`、`verification/matched.json`。
+- 建置來源 `c3ffd9473d067cda34fd4c9aeec7291a9cb2389b`，日服 PAD 23.7.0（108626）。CI #310 在 `macos-26` 排隊期間取消，同一來源改派 `macos-15`，`solver_only=false`、`ui_tests=full`。CI #311 第一次執行完整通過，含 macOS 原生、Profiles、Session、Solver、ASan／UBSan、iPhoneOS arm64 編譯、嚴格簽章、瀏覽器與四輪 Simulator UI。[CI #311](https://github.com/hugotang/padcheaper/actions/runs/51130729534)
+- macOS 的 18 木盤為 325／362 ms、32 步，16 火盤為 322／395 ms、22 步。兩者均在第一次補搜達成首消 8C。Coral B4、B5 各重播 24 條路徑、144 相位，B15 達成 6/6、44 步，Windows 867 ms、macOS 1,099 ms。
+- 已驗證四份原始 artifact ZIP 的來源、建立時段、SHA-256 及 CRC，逐一核對四份 GUI 報告並檢視兩種啟動模式下的 4P 入口及執行中截圖。交付目錄 `E:\ipa\PADCheaper-0.5.103-orbs` 與同名 ZIP 核對 671 個檔案雜湊、672 個 ZIP 項目與 1,485 個包內連結。真機驗收待完成。[版本說明](release-0.5.103.md) · [驗證收據](../research/verification-0.5.103.json)
 
 ## 2026-12-23　4P 偏色盤補搜、首消上限及回血轉色
 
@@ -13,11 +17,11 @@
 - [4P 診斷](../src/PHOrbFourSession.inc) 更新至 schema 16。`inventoryBefore`、`projectedInventory`、`actualInventory` 對照技能前、預估及確認回報後實際重讀的心珠、最大單色數、首消上限與四心相容性，以同一組隊長和覺醒條件比較。`wouldLoseHearts` 表示預估心珠數減少，未知分佈為 `null`，原先低血量長連保護另記於候選的 `linkBlockedByHeartLoss`。實際盤只在回報及重讀後寫入，選定技能的三份資料亦存入 [skillHistory](../src/PHFourSession.mm)。
 - [Session](../src/PHOrbSession.mm) 的 `fiveGroupGuide` 記錄首消目標、補搜輪數、比較次數及有否改善。`fourLeaderOutcome` 以重播盤和同一搜尋代次的加減算證據重算原隊長條件，分列所選層級的 `tierGoalsMet`、原隊長的 `originalLeaderMet`、原目標及實需首消數。證據不足時以 `null` 和原因標示。兩項診斷寫入搜尋、執行紀錄和每盤放手事件，供比對預測結果。
 - [回歸案例](../tests/orb_four_combo_solver_tests.inc) 包括獨立枚舉 38 個橫直三連位置、分組上限、固定起點及膠帶、22 光缺珠及下列兩張尾盤。驗收要求從原盤獨立求路，普通包 395 ms、LiveContainer 原攻擊條件 362 ms，均為 48 步、斜移、Beam 512，在放寬條件前取得首消 8C 並通過重播。另寫入相同回血量的選技、預估與實際不同、隨機分佈、原生技能資格、受限盤首消 7C 備案及首消 5C 加已確認 3C 的案例。
-- 待完整手動 CI 執行 macOS 回歸、ASan／UBSan、Objective-C++ Session、Simulator UI 及 iPhoneOS arm64 建置。兩張尾盤的真機限時求解率、舊機耗時、放手及技能回報待驗。
+- 兩張尾盤的真機限時求解率、舊機耗時、放手及技能回報待驗。
 
-## 2026-12-23　CI #309 浮動介面失敗與 4P 真機對照（診斷與測試來源已改，待驗證）
+## 2026-12-23　CI #309 浮動介面失敗與 4P 真機對照（CI #311 四輪 UI 通過，真機待驗）
 
-- [CI #309](https://github.com/hugotang/padcheaper/actions/runs/51085358032) 使用 `4c90f33`，iPhoneOS arm64 建置、簽章檢查與上傳完成。Simulator 的 `overlay-probe.json` 到達 `done`，五個失敗為盤內掉落開關、4P 入口及三個 4P 開關。兩張截圖可見展開的卡片與目標開關或入口。[測試](../tests/overlay_probe.m) 原先在 0.20 秒展開動畫開始的同一個回呼測點擊，本批僅在測試中同步完成展開，再做捲動與原有點擊斷言，另檢查求路執行緒選項可點擊。待重跑 Simulator 確認原因與修正效果。
+- [CI #309](https://github.com/hugotang/padcheaper/actions/runs/51085358032) 使用 `4c90f33`，iPhoneOS arm64 建置、簽章檢查與上傳完成。Simulator 的 `overlay-probe.json` 到達 `done`，五個失敗為盤內掉落開關、4P 入口及三個 4P 開關。兩張截圖可見展開的卡片與目標開關或入口。[測試](../tests/overlay_probe.m) 原先在 0.20 秒展開動畫開始的同一個回呼測點擊，本批僅在測試中同步完成展開，再做捲動與原有點擊斷言，另檢查求路執行緒選項可點擊。CI #311 的 Scene／Legacy 首啟與重啟均通過五項原點擊檢查和新增的執行緒選項檢查。
 - [Session](../src/PHOrbSession.mm) 在 `solveWindow.machine` 記錄自動上限採用的機型代號。[4P 每盤放手事件](../src/PHOrbFourSession.inc) 加入同一搜尋代次的路徑步數、首消、策略層級、時間與執行緒摘要。待以實機對照 `boardHistory[].progress.events[]` 的 `released.search` 和最近三筆完整執行紀錄。0.5.102 兩份舊紀錄缺少機型及實際執行緒數。
 - 兩份 0.5.102 的 4P 記錄均為 schema 15、runID 1。普通包 `d75f8f07`（第 388、652 行）12 盤及 LiveContainer `b8e6377c`（第 308、572 行）8 盤均確認放手，合共五次技能完成回執及重讀。兩場最後三盤的交換重播與預測盤面、首消組數一致。以下以左上 0、逐列編號、允許斜移、上限 48 步獨立重播替代路徑，僅作後續求路驗收對照。
   - 普通包第 12 盤，代次 50，`403300/242040/030004/020300/220040`。原路徑 16 步首消 7C、隊長要求 6C、395 ms。25 步可首消 8C，`11,17,23,28,27,26,19,14,8,3,9,2,7,6,12,13,8,15,14,9,16,22,15,9,2,7`。
@@ -25,7 +29,7 @@
   - 兩盤的 8C 都用五組同色三連，五行左右交錯。普通包第 7 盤（第 384 行，代次 31）22 光加其餘顏色最多一組三連，逐一填入七顆額外光珠都會破壞五組分隔，首消 6C 無法達成。
 - 兩場尾盤第 4 格均收到回復技能回執。普通包技能 43734 將 HP 由 1851 回復至 3851，心珠由 8 顆變 0 顆。LiveContainer 技能 43740 將 HP 由 4044 回復至 6044，心珠由 6 顆變 0 顆。schema 15 的 `wouldLoseHearts` 均為 false，該欄當時只記錄等容量長連轉色的低血量保護。schema 16 起另有三階段供珠紀錄。
 
-## 2026-12-22　平行求路首解、補搜時限與 iPhone 17 Pro 六執行緒（原始碼已修改，待建置及驗證）
+## 2026-12-22　平行求路首解、補搜時限與 iPhone 17 Pro 六執行緒（0.5.103 已交付）
 
 - [PHOrbSolver.cpp](../src/PHOrbSolver.cpp) 的通用 Beam 以連續父節點分區，每區找到首個安全解後只結束該區，再照父節點及移動方向的原順序選首解。到達預留補搜時間時，求路端檢查該層已產生的候選與可行攻擊方向。若主搜尋可繼續，各區從下一個未處理方向恢復，保留區內去重及評分，再按順序合併。總時限、取消與放手條件仍適用，超時時各分區實際完成的候選可能有別。
 - 自動上限取可用 CPU 數與機型上限的較小值。iPhone 17 Pro（`iPhone18,1`）上限 6，其餘機型上限 4，取不到 CPU 數時用 1。每層按每 8 個父節點分配一條，至少 1 條，48 個起可用 6 條（求路端加 5 條輔助執行緒）。共用執行緒池忙碌時用求路端單獨處理。C++ 呼叫端可明確指定 1 至 8。
@@ -33,22 +37,22 @@
 - [搜尋診斷](../src/PHOrbSession.mm) 在每次嘗試、選定候選及執行紀錄保留 `beamExpansion`，包含上限、峰值、執行緒池忙碌、平行層數、恢復層數、跨區重複候選及平行展開耗時（微秒，扣除合併及篩選）。`evaluationCallsIncludingExtras` 與 `cacheHitsIncludingExtras` 加計合併時捨棄的評分及快取命中。未進行通用展開時標示 `known=false`。獨立使用 [PHOrbRoute](../src/PHOrbModel.h) 的程式需以新標頭重建。
 - `searchTrace.solveWindow` 涵蓋這次排隊求路至結果回傳，含重試。記錄要求上限（0 為自動）、畫面回呼取樣數、最大相鄰回呼間距（少於兩次為 `null`）與起訖系統熱狀態（`NSProcessInfo.thermalState`）。兩個指標用於對照流暢度與熱負載，實際掉幀及功耗需另行量測。
 - 已在 [CMake](../../core/CMakeLists.txt) 補上私有形狀測試的 `Threads::Threads`。已撰寫光 L 多起點首解、同層續搜與切換補搜、總時限、普通盤與轉轉盤的單／多執行緒對照、額外評分、機型與共用池回退、Session 預覽失效、歷史診斷及 Simulator 選項切換案例。
-- 本批僅完成來源審查、GCC／G++ 的 `-fsyntax-only`（求路器、盤面模型、求路與形狀測試來源）及 `git diff --check`。待「編譯測試」後執行 Windows／macOS 回歸、ASan／UBSan、Objective-C／Objective-C++、Simulator UI 及 iPhoneOS arm64 建置驗證。真機待以 iPhone XS、iPad Pro、iPhone 17 Pro 的同盤同預算對照 1／2／4／6，核對實際執行緒數、達標率、Combo、攻擊與回復、步數、耗時、時限、回呼間距和熱狀態。
+- 真機待以 iPhone XS、iPad Pro、iPhone 17 Pro 的同盤同預算對照 1／2／4／6，核對實際執行緒數、達標率、Combo、攻擊與回復、步數、耗時、時限、回呼間距和熱狀態。
 - 現有 `LayoutKey` 已納入起點與終點區域。舊增量雜湊實驗的收益因盤面而異，Zobrist 與額外多樣性配額留待同條件對照後評估。
 
-## 2026-12-22　隊伍編輯器本機 `.BC` 頭像解碼與 `WKURLSchemeHandler` 離線載入（來源已實作、尚未編譯交付）
+## 2026-12-22　隊伍編輯器本機 `.BC` 頭像解碼與 `WKURLSchemeHandler` 離線載入（0.5.103 已交付）
 
-- 來源變更（僅原始碼、尚未建置 iOS dylib、未派發 macOS CI）：
+- 來源變更
   - [PHBCTexture.h](../src/PHBCTexture.h)／[PHBCTexture.c](../src/PHBCTexture.c)：新增可攜 C11 唯讀紋理解碼器（零遊戲記憶體偏移依賴），支援 JP PAD 23.7.0 `IOSC` 外層容器（XOR 混淆＋去頭 gzip 解壓＋CRC-16-CCITT 驗證，含 `method=0` 純 XOR 與未壓縮 `TEX1`/`TEX2`）以及內層 `TEX1`/`TEX2` 多種像素格式（`RGBA4444` 含透明像素 RGB 清零、`RGBA8888`、`RGB888`、`RGB565`、`RGBA5551`、`L8`/`A8`/`LA88`、平面 `RGBA8888` 與 `JPEG` 直出）。
   - [PHFormationController.m](../src/PHFormationController.m)：新增獨立生命週期之 `PHCardSchemeHandler`（`WKURLSchemeHandler`），為 `WKWebViewConfiguration` 註冊 `padcard://cards/<page>.png` 處理器；於背景串列佇列讀取 `Documents/mon2/cards_%03lu.bc`、轉成 PNG（或 JPEG）並依檔案大小與 `mtime` 做 `NSCache` 快取（24 頁／24 MiB 上限），同時於主執行緒追蹤 `activeTasks` 防止 `stopURLSchemeTask:` 後回呼崩潰，並於 `ready` 握手傳入 `localCards: @YES`。
   - [editor.html](../editor/editor.html)／[editor.js](../editor/editor.js)：CSP 擴充 `img-src padcard: https://mapaler.github.io data:`；原生 `localCards` 啟用時優先載入 `padcard://cards/XXX.png`，該頁尚未下載或環境無 `mon2/` 時由 `onerror` 自動退回線上圖床，離線時顯示 `#id` 佔位（不影響既有 Playwright 瀏覽器測試與獨立 HTML 預覽）。
   - [build.sh](../build.sh)／[gui-test.sh](../gui-test.sh)／[test.sh](../test.sh)／[windows-tests.sh](../tools/windows-tests.sh)／[bc_texture_tests.c](../tests/bc_texture_tests.c)：將 `PHBCTexture.c` 與系統內建 `-lz` 納入 iPhoneOS、Simulator、macOS 與 Windows 測試建置。
 - 已完成本機驗證：`generate_editor.py`、`bash -n ios/build.sh ios/gui-test.sh ios/test.sh ios/tools/windows-tests.sh`、`node ios/tests/formation_tests.js`、`node ios/tests/team_model_tests.js`、`bash ios/tools/windows-tests.sh`（含 `bc_texture_tests.c` 與全部可攜回歸），以及以 JP PAD 23.7.0 IPA 實檔（`cardFrame2.btex`、`block2.btex`、`font.btex`）驗證 `PHBCDecodeTexture` 真實紋理解碼。
-- 待驗證（需使用者明確要求「編譯測試」後在 macOS CI 與實機進行）：macOS Objective-C／C 編譯與 `ios/test.sh`（含 `bc-texture-tests` 與 ASan／UBSan）、Simulator GUI（`ios/gui-test.sh`）、iPhoneOS arm64 編譯簽章，以及真機登入下載 `Documents/mon2/cards_*.bc` 後在飛航離線模式驗證新舊角色頭像顯示、熱更新覆寫快取失效與快速開關編輯器取消任務無崩潰。
+- CI #311 通過 BC 解碼測試。待真機登入下載 `Documents/mon2/cards_*.bc` 後在飛航離線模式驗證新舊角色頭像顯示、熱更新覆寫快取失效與快速開關編輯器取消任務無崩潰。
 
-## 2026-12-22　隊伍編輯器執行期原生圖鑑增量注入（來源已實作、尚未編譯交付）
+## 2026-12-22　隊伍編輯器執行期原生圖鑑增量注入（0.5.103 已交付）
 
-- 來源變更（僅原始碼、尚未建置 iOS dylib、未派發 macOS CI）：
+- 來源變更
   - [battle-23.7.0.json](../targets/battle-23.7.0.json)：新增經 JP PAD 23.7.0 反編譯確認的四個 `Save` 唯讀偏移（`PHBattleCatalogVersionOffset = 0x5ef1dc`、`PHBattleSkillVersionOffset = 0xc76238`、`PHBattleSkillCountOffset = 0xc7623c`、`PHBattleSkillPoolOffset = 0xc76250`）。
   - [PHNativeCatalogDecoder.h](../src/PHNativeCatalogDecoder.h)：新增可攜 C++17 唯讀解碼器，解析遊戲記憶體中 840-byte `Card`、52-byte `Skill` 與 24-byte `StringPool`（含 `PHBattleNumberForCatalogID` 圖鑑編號換算、跳過 `9900..9999` 與未啟用／NaN 異常列、保留原始覺醒 ID `116..120`、裁切技能 `params` 尾零並保留中間 `0`、遞迴展開 `138` 隊長技與 `116/118/232/233/248` 主動技、由 `202/236` 推導 `henshinTo` 並傳遞補齊變身目標、UTF-8 清洗與 `altName` 管線轉空白）。
   - [PHBattleSession.h](../src/PHBattleSession.h)／[PHBattleNative.mm](../src/PHBattleNative.mm)：新增 `PHReadNativeCatalogDelta`，驗證 `PHValidateGuest`、`PHBattleTextGuards` 與四段 `VM_PROT_READ` 記憶體保護，採前後版本／指標雙重讀取確保一致性並以 `(catalogVersion, skillVersion, refreshNumbers)` 雜湊快取；未處於已載入的目標遊戲時安全回傳 `nil`。
@@ -56,21 +60,21 @@
   - [formation.js](../editor/formation.js)／[team-skills.js](../editor/team-skills.js)／[team-model.js](../editor/team-model.js)／[team-view.js](../editor/team-view.js)／[editor.js](../editor/editor.js)：新增原子驗證之 `mergeCatalog` 合併接口，於 `PHFormationUI.receive()` 正規化隊伍庫前先合併原生圖鑑（保留內建社群別名、清除過期 `publicFacts`、重置 `PHTeamModel`/`PHTeamSkills` 快取並更新稀有度表）；格式異常時安全略過並退回內建底圖。
   - [native_catalog_decoder_tests.cpp](../tests/native_catalog_decoder_tests.cpp)、[formation_tests.js](../tests/formation_tests.js)、[team_model_tests.js](../tests/team_model_tests.js)、[windows-tests.sh](../tools/windows-tests.sh)、[test.sh](../test.sh)：新增 C++17 與 Node.js 回歸案例並接入雙平台測試腳本。
 - 已完成本機驗證：`generate_battle.py`、`generate_editor.py`、`check_target_consistency.py --require-generated --binary build/ios-address-23.7.0/23.7.0/pad`、`node ios/tests/formation_tests.js`、`node ios/tests/team_model_tests.js`、`node ios/tests/team_dungeon_tests.js`、`node ios/tests/catalog_update_tests.js`、`bash -n ios/test.sh ios/tools/windows-tests.sh`，以及 `bash ios/tools/windows-tests.sh`（含 `native_catalog_decoder_tests.cpp` 與全套 Solver／8P／一致性回歸）。
-- 待驗證（需使用者明確要求「編譯測試」後在 macOS CI 與實機進行）：macOS Objective-C／Objective-C++ 編譯與 `ios/test.sh`（含 `battle_native_tests.mm` 連結與 ASan／UBSan）、Simulator GUI（`ios/gui-test.sh`）、iPhoneOS arm64 編譯簽章，以及 JP PAD 23.7.0 真機登入載入 `data021.bin`／`data036.bin` 後於編輯器實際驗證新卡搜尋、三圍／技能試算、變身鏈與隊員強化即時反映。
+- CI #311 通過圖鑑解碼及原生套件。待 JP PAD 23.7.0 真機登入載入 `data021.bin`／`data036.bin` 後於編輯器實際驗證新卡搜尋、三圍／技能試算、變身鏈與隊員強化即時反映。
 
-## 2026-12-22　轉珠頁軌跡漸層繪製與設定頁單展開手風琴收合（來源已實作、尚未編譯交付）
+## 2026-12-22　轉珠頁軌跡漸層繪製與設定頁單展開手風琴收合（0.5.103 已交付）
 
-- 來源變更（僅原始碼、尚未建置 iOS dylib、未派發 macOS CI）：
+- 來源變更
   - [PHOrbController.m](../src/PHOrbController.m)：
     - **盤面軌跡漸層繪製（`PHOrbBoardView::drawRect:`）**：由原本單一白線改為兩階段繪製（底層暗色光暈＋表層高對比綠→黃→橘→玫紅光譜漸層線段），依節點進度套用漸進位移 `((step / drawSteps) - 0.5) * cell * 0.14` 保持折角連續並拉開來回重疊線段；每段中點加繪方向箭頭、斜轉步驟加標白點；起點標示綠色「起」、終點標示玫紅「終」（拖曳步數滑桿檢視中途時改標青色「現」，步數為 0 時直接顯示完整規劃軌跡）。
     - **設定頁手風琴收合（`PHOrbAccordionCard`）**：保留最常用之「本場」、「策略選用」與「單人未通關推進」常駐展開；將「4 人オートマッチ · 一場」、「8 人自動開始 · 全域」、「盤面與求路」、「技能與回復」、「關卡資料」與「說明與診斷」六張卡片收合為單展開互斥手風琴（預設皆收合），標題列含 44pt+ 點擊區、展開／收合狀態無障礙標籤、展開邊框高亮及即時摘要徽章（`padcheaper.orbsSectionSummary-<key>`，於 `-refresh` 與 `-toggleHelp` 同步顯示設定摘要、執行中狀態與儲存錯誤提示）。
   - [overlay_probe.m](../tests/overlay_probe.m)：新增手風琴預設收合、摘要徽章、點擊展開、單展開互斥收合與 4P 執行中摘要更新檢查，並在需驗證展開區段捲動／點擊／截圖的步驟前透過 `PHProbeExpandOrbSection` 展開對應卡片。
 - 已完成本機檢查：原始碼審查（確認純 Objective-C `-std=gnu11 -fobjc-arc -Wall -Wextra -Werror` 相容性、`<math.h>` 匯入、步數與陣列邊界保護）與 Windows 可攜回歸（`bash ios/tools/windows-tests.sh`）。
-- 待驗證（需使用者明確要求「編譯測試」後在 macOS CI 與實機進行）：macOS Objective-C 編譯與 `ios/test.sh`、Simulator GUI（`ios/gui-test.sh` 實測 `overlay_probe.m` 新手風琴斷言並人工檢視盤面漸層軌跡／折疊卡片截圖）、iPhoneOS arm64 編譯與簽章，以及 iPad Pro／iPhone XS 真機上不同盤面尺寸（5×4／6×5／7×6）的漸層軌跡清晰度與手風琴動畫流暢度。
+- CI #311 四輪手風琴操作檢查通過。已檢視 5×4、6×5、7×6 預覽截圖，起點、目前位置和漸層方向均可辨識。「盤面與求路」展開後可見五個執行緒選項及盤內掉落開關。iPad Pro、iPhone XS 和 iPhone 17 Pro 的觸控及動畫流暢度待驗。
 
-## 2026-12-22　iOS 23.7.0（108626）目標遷移與單一來源地址／指紋整併（來源已實作、尚未編譯交付）
+## 2026-12-22　iOS 23.7.0（108626）目標遷移與單一來源地址／指紋整併（0.5.103 已交付）
 
-- 來源變更（僅原始碼、尚未建置 iOS dylib、未派發 macOS CI；詳見 [23.7.0 地址遷移紀錄](address-update-23.7.0.md)）：
+- 目標及指紋來源已整併。[23.7.0 地址遷移紀錄](address-update-23.7.0.md)
   - 新增單一版本宣告 [current.json](../targets/current.json) 與共用載入工具 [target_config.py](../tools/target_config.py)，統一提供 `version`、`target_id`、`compatible_data_targets` 與 `historical_versions` 給五支 target 生成器、`generate_editor.py`、`release_metadata.py`、`build.sh`、`gui-test.sh`、[PHDataTarget.h](../src/PHDataTarget.h) 與 [team-dungeon.js](../editor/team-dungeon.js)（由 [editor.html](../editor/editor.html) 注入 `PH_COMPATIBLE_DATA_TARGETS`）。
   - 新增五份 23.7.0 target manifest（`target_id = jp.gungho.pad-ios-23.7.0-108626`，UUID `6EE82E70-9DA0-36FB-B869-6E06191511B5`，executable SHA-256 `56faf797c17d7ba77529720e0ec7634990df927e2a491e4dfec65034cdf0d7d3`，`text_segment_size = 0x111c000`）：[pad-23.7.0.json](../targets/pad-23.7.0.json)、[battle-23.7.0.json](../targets/battle-23.7.0.json)、[orbs-23.7.0.json](../targets/orbs-23.7.0.json)、[stage-23.7.0.json](../targets/stage-23.7.0.json)、[four-23.7.0.json](../targets/four-23.7.0.json)，並保留 23.6.1／23.6.0 歷史 manifest。
   - 將原七份獨立指紋標頭（`ios/src/PHOrb{Attack,EnemyTurn,FixedNative,Four,FourRevival,Healing,Master}Guards.h`，共 992 組指紋）全數整併入 [orbs-23.7.0.json](../targets/orbs-23.7.0.json) 的 `extra_guards`，由 [generate_orbs.py](../tools/generate_orbs.py) 驗證 SHA-256 與 `PHTargetTextSize` 後直接產生至 `ios/generated/PHOrbGenerated.h`，並刪除原七份獨立標頭。五份 JSON 與五份生成標頭內全部 1,679 組指紋對照 23.7.0 Mach-O 原始 bytes 逐 byte 核對 0 不符。
@@ -82,12 +86,12 @@
   - 更新建置／包裝／編輯器／測試：`ios/build.sh`（同步改為依 `current.json` 複製歷史與當前 `address-update-*.md`）、`ios/gui-test.sh`、`ios/tools/release_metadata.py`、`ios/tools/generate_editor.py`、`ios/release.json`（不改 `dylib_version`）、`ios/editor/editor.html`、`ios/editor/team-dungeon.js`，以及 `ios/tests/` 對應測試檔案（全數改用生成常數，移除裸 RVA／偏移）。
   - 新增可維護性工具與靜態保護：[check_target_consistency.py](../tools/check_target_consistency.py)（核對 manifest／`current.json`／`release.json`／生成標頭／符號參照與可選 `--binary` 1,679 組逐 byte 驗證，已接入 `ios/tools/windows-tests.sh` 與 `ios/test.sh`）、[migrate_target.py](../tools/migrate_target.py)（純 Python 標準函式庫離線半自動遷移與審查報告工具，以 23.6.1 → 23.7.0 Mach-O 回測 0 非單調、683/687 指紋精準命中且其餘 4 組全數列入 `manual_review_required`、41/41 data RVA 與 156/156 大偏移 100% 準確），以及 [target_consistency_tests.py](../tests/target_consistency_tests.py)（7 tests OK）。
 - 已完成本機驗證：五支 target 生成器＋`release_metadata.py header`＋`generate_editor.py`＋`generate_leaders.py`、`check_target_consistency.py --require-generated --binary build/ios-address-23.7.0/23.7.0/pad`（1,679 組 JSON 與 1,679 組生成標頭指紋雙重核對 0 不符）、`target_consistency_tests.py`（7 tests OK）、`release_metadata_tests.py`（7 tests OK）、`package_coverage_tests.py`（3 tests OK）、`leader_catalog_tests.py`（11 tests OK）、`editor_supplement_tests.py`（6 tests OK）、`formation_tests.js`、`team_model_tests.js`（33 checks）、`team_dungeon_tests.js`（14 checks）、`solver_replay_tests.js`、`bash -n ios/build.sh ios/test.sh ios/gui-test.sh ios/tools/windows-tests.sh`，以及 `bash ios/tools/windows-tests.sh`（一致性檢查＋8P／Solver／Assist recovery／Magnard B5／形狀引導／Sanitized／Coral B4 & B5 全數通過）。
-- 待驗證（需使用者明確要求「編譯測試」後在 macOS CI 與實機進行）：macOS Objective-C／Objective-C++ 原生測試套件（`ios/test.sh`、ASan／UBSan）、iPhoneOS arm64 編譯與簽章、Simulator GUI（`ios/gui-test.sh`），以及 JP PAD 23.7.0／108626 真機的 UUID／指紋通過、隊員替換（新 stride `0x5f8`）、轉珠／技能／結算動畫與販售（新 Monster Detail 布局）、4P 選員／轉色／回血／復活與多人同步；原 `ios/tools/generate_{healing,attack}_guards.py` 為 23.6.1 歷史輔助腳本，現已由 `orbs-<ver>.json` 的 `extra_guards` 與 `generate_orbs.py` 取代。
+- JP PAD 23.7.0／108626 真機待驗項目包含 UUID、指紋、隊員替換及復原、手勢、技能、結算、販售與 4P 同步。
 
-## 2026-12-22　PHOrbSolver 確定性多執行緒 Beam 展開（來源已實作、尚未編譯交付）
+## 2026-12-22　PHOrbSolver 確定性多執行緒 Beam 展開（0.5.103 已交付）
 
-- 來源變更（尚未建置 iOS dylib、未派發 macOS CI）：
-  - [PHOrbSolver.h](../src/PHOrbSolver.h)：在 `PHOrbSolveOptions` 新增 `unsigned threads = 0`（`0`＝自動上限 4 worker、`1`＝強制單執行緒、`> 8` 拒絕為 `PHOrbSolveStatus::Invalid`）。
+- `3853a22` 加入父節點分區，本版再補齊首解順序和軟時限後的續搜。
+  - [PHOrbSolver.h](../src/PHOrbSolver.h)：在 `PHOrbSolveOptions` 新增 `unsigned threads = 0`（`0`＝自動，iPhone 17 Pro 上限 6 條，其他機型上限 4 條、`1`＝強制單執行緒、`> 8` 拒絕為 `PHOrbSolveStatus::Invalid`）。
   - [PHOrbSolver.cpp](../src/PHOrbSolver.cpp)：
     - 新增匿名命名空間的 `SolverThreadPool`（延遲啟動背景 worker，最多建立 `workers - 1` 條輔助執行緒，由 `std::atomic_bool` 租約保護；若同時有第二個執行緒呼叫 `PHOrbSolve`，自動平滑退回單執行緒執行，避免競爭與死鎖）。
     - 在 `search()` 的 beam 展開階段，當 `maxWorkers > 1 && beam.size() >= 16` 時以 `min(maxWorkers, beam.size() / 8)` 條 worker 平行展開父節點、於每 worker 獨立執行 local `VisitedSet` 去重、獨立 `EvaluationCache`（2048 格）與 `canonicalScore` 預估，並在合併階段嚴格按 `tid = 0..workers-1` 順序去重、更新 `best` 與記帳（只計算採納候選，維持 `evaluationCalls + evaluationCacheHits == evaluated` 契約及無超時下的確定性）。
@@ -95,7 +99,7 @@
   - [core/CMakeLists.txt](../../core/CMakeLists.txt)：補齊 `find_package(Threads REQUIRED)` 與 `Threads::Threads` 連結以維持跨平台 CMake 相容。
   - [orb_solver_tests.cpp](../tests/orb_solver_tests.cpp)：新增執行緒上限檢核、普通盤／6 相位轉轉盤 `threads=1` 與 `threads=4` 確定性及快取記帳比對、3 執行緒同時呼叫 `PHOrbSolve` 的租約／退回測試，以及平行搜尋中途取消測試。
 - 已完成本機 Windows 可攜回歸（`BASELINE=HEAD bash ios/tools/windows-tests.sh`）：8P 模型、`orb_solver_tests`、`verify_assist_recovery.py`、私有形狀引導、O2 公開 API 煙霧及 Coral B4／B5（各 24 條路徑／144 相位）全部通過、零退化；對照 `HEAD` 實測：`4P 0.5.100 run2` 第 12 盤 `396 ms / atk 20,416.7 → 321 ms / atk 81,729.2`、第 13 盤 `4C / atk 11,200.0 → 5C / atk 27,250.0`、`Reported single spinner stage take=0/2` 由 `goals-unmet (4/5)` 提升為 `Solved (5/5)`、`Stage double-spinner L` 由 `112 ms → 51 ms`、`Magnard B5` 由 `408/205 ms → 152/85 ms`。
-- 待驗證：macOS `ios/test.sh`（含 ASan／UBSan 與 Objective-C Session／native 套件）、iPhoneOS arm64 編譯與簽章、以及 iPhone XS／iPad Pro 真機多執行緒求路功耗、掉幀與實際時限表現（待使用者明確指示「編譯測試」後執行）。
+- Windows 與 macOS 建置及測試詳見本頁 0.5.103 交付紀錄。真機的功耗、掉幀及限時表現待驗。
 
 ## 2026-12-22　0.5.101 4P 長連供珠補搜、低血四心聯合引導與形狀保留四心（已交付）
 

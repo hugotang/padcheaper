@@ -1,5 +1,11 @@
 # PADCheaper iOS 版本紀錄
 
+## 0.5.103-orbs（2026-12-23 交付）
+
+- 支援日服 PAD 23.7.0（108626）。隊伍編輯器加入本機圖鑑更新與離線頭像，轉珠頁加入漸層路徑、可收合設定與本次啟動的執行緒選單。平行求路依原順序取首解，在補搜時間點可接續同一層。iPhone 17 Pro 自動上限六條。[版本說明](docs/release-0.5.103.md)
+- 4P 新增偏色盤五組補搜、首消上限和同等回血時的保心排序。schema 16 記錄技能前後珠量、原隊長條件和放手路徑的執行緒峰值。兩張實錄尾盤於 Windows、macOS 重播均達首消 8C。
+- 修正模擬器在卡片展開期間檢查點擊的時序。完整測試、ASan／UBSan、iPhoneOS arm64 建置與嚴格簽章、瀏覽器和四輪 Simulator UI 通過。真機效能、技能回報與多人同步待驗。[CI #311](https://github.com/hugotang/padcheaper/actions/runs/51130729534) · [驗證收據](research/verification-0.5.103.json) · [開發紀錄](docs/development.md)
+
 ## 0.5.101-orbs（2026-12-22 交付）
 
 - 4P 長連目標新增供珠色記錄與半程預算預留，主搜尋未達標時依序執行窄 beam 橫排模板與完整 beam 供珠色長連補搜，不改動一般與 8P 評估。低血量四心聯合搜尋不再受 `heartMatches >= 2` 限制並加入 `guideHeartMatch` 備援；`AttackAlternatives` 全形狀分支於已有四心時一律保留首消四心並調整長連首方向時間與延續比例。[版本說明](docs/release-0.5.101.md)
