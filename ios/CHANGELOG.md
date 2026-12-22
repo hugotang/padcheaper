@@ -1,5 +1,10 @@
 # PADCheaper iOS 版本紀錄
 
+## 0.5.101-orbs（2026-12-22 交付）
+
+- 4P 長連目標新增供珠色記錄與半程預算預留，主搜尋未達標時依序執行窄 beam 橫排模板與完整 beam 供珠色長連補搜，不改動一般與 8P 評估。低血量四心聯合搜尋不再受 `heartMatches >= 2` 限制並加入 `guideHeartMatch` 備援；`AttackAlternatives` 全形狀分支於已有四心時一律保留首消四心並調整長連首方向時間與延續比例。[版本說明](docs/release-0.5.101.md)
+- 新增 0.5.100 真機 run 2（`8030/4`）第 6／12／13 盤完整重播回歸。完整測試、ASan／UBSan、iPhoneOS arm64 編譯與嚴格簽章、瀏覽器及四輪模擬器 UI 通過，真機待驗。[CI #300](https://github.com/hugotang/padcheaper/actions/runs/50959079148) · [驗證收據](research/verification-0.5.101.json) · [開發紀錄](docs/development.md)
+
 ## 0.5.100-orbs（2026-12-20 交付）
 
 - 4P 選員於第二批選滿 3 人時改以 2.5 邊際增益（或必要隊長 provider／四色覆蓋）提前收尾，不再無條件換批棄掉第二批高價值隊員。4P 首消 Combo 優先模式放寬 `comboRefinement` 至一般隊長並保留首消四心上限，一般形狀替代方向帶入首消 Combo 下限過濾無效搜尋。[版本說明](docs/release-0.5.100.md)
