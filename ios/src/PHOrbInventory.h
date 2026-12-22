@@ -3,6 +3,34 @@
 #include <algorithm>
 #include <iterator>
 
+inline bool PHOrbStandardSixByFive(const PHOrbBoard &board) {
+    if (board.width != 6 || board.height != 5 || board.spinnerMask || board.unmatchableColors ||
+        (board.minErase && board.minErase != 3) || board.minMatch > 3) return false;
+    for (unsigned i = 0; i < 30; ++i)
+        if (board.types[i] >= PHOrbBasicTypes || (board.flags[i] & (PHOrbFlagThorn | PHOrbFlagNail | PHOrbFlagCombo))) return false;
+    return true;
+}
+
+// On a 6x5 board the only five pairwise separated triples of one colour
+// alternate left/right half-rows. Each inner gap bridges two triples. Only
+// the two outside cells of each end gap can hold more of this colour.
+// Apply this independently of length/shape costs, which may overlap it.
+template<class Counts>
+inline unsigned PHOrbSixByFiveFirstWaveUpper(const Counts &counts) {
+    unsigned groups = 0, largest = 0;
+    for (unsigned color = 0; color < PHOrbBasicTypes; ++color) {
+        groups += counts[color] / 3;
+        largest = std::max(largest, counts[color]);
+    }
+    if (largest < 15) return groups;
+    const unsigned other = groups - largest / 3;
+    if (largest >= 20) return 4 + other;
+    // With five groups, every two excess orbs consume another half-row.
+    // Using four groups instead leaves all other colours unconstrained.
+    const unsigned freeRows = 5 - (largest - 15 + 1) / 2;
+    return std::max(4 + other, 5 + std::min(other, freeRows));
+}
+
 // Upper bound on actual groups of existing orbs, conditional on the required
 // group sizes. The caller separately checks each goal's supply and geometry.
 template<class Counts>

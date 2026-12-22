@@ -128,7 +128,8 @@ struct PHOrbSolveOptions {
     // Diagnostic/execution contract: a prediction made with unknown refill
     // does not acquire a native no-skyfall lease. The solver uses known orbs.
     bool cascadeRefillPossible = false;
-    // 0 = auto (up to 4 workers when the shared pool is idle); 1 = single-threaded; >8 invalid.
+    // Includes the caller. 0 = auto (up to 6 on iPhone 17 Pro, otherwise 4),
+    // 1 = serial, 2..8 = explicit upper bound. A busy shared pool uses the caller alone.
     unsigned threads = 0;
 };
 
@@ -138,6 +139,8 @@ const char *PHOrbCascadeShapesEligibilityReason(const PHOrbBoard &board, const P
 
 enum class PHOrbSearchQuality { Fast, Balanced, Thorough };
 PHOrbSolveOptions PHOrbOptionsForQuality(PHOrbSearchQuality quality) noexcept;
+// Hardware model used by the automatic worker policy, or "unknown".
+const char *PHOrbSolverMachine() noexcept;
 // Structural eligibility for colour-guided recovery, not evidence that a
 // recovery pass ran or a route exists. Pass/frontier settings and the remaining
 // original deadline still apply. Returns eligible, invalid-input, fishing,
@@ -201,7 +204,8 @@ inline bool PHOrbThornRecoverySatisfied(const PHOrbEvaluation &result, const PHO
 // of the untouched cells' common phase; ordinary routes use the shared clock.
 bool PHOrbEvaluateRoute(const PHOrbBoard &board, const PHOrbRoute &route, const PHOrbSolveOptions &options,
                         PHOrbEvaluation &result, uint32_t &thornDamage, uint8_t &thornContacts) noexcept;
-// One caller-owned worker, immutable input, no native/game calls or process exit.
+// Immutable input. The caller owns the search and merge, with optional shared
+// helpers for beam expansion. No native/game calls or process exit.
 // Recovery passes and at most two saved, discarded frontiers share the original
 // deadline; neither changes exact evaluation or the maximum gesture length.
 // Intermediate shape repairs may defer their required heart four, but every
@@ -222,6 +226,13 @@ bool PHOrbEvaluateRoute(const PHOrbBoard &board, const PHOrbRoute &route, const 
 // beamSelection records the last 16 generic pruning rounds (including ordinary
 // one-entry fishing, excluding specialised guides/multi-fishing); progress hints
 // do not establish solvability.
+// beamExpansion reports actual concurrency and extra speculative work. Add
+// extraEvaluationCalls/extraCacheHits to the corresponding candidate counts
+// when comparing search work across worker limits.
+// The 4P first-wave preference enables a geometric bound on ordinary 6x5
+// boards. For 15..19 orbs of one colour, fiveGroupGuide can explore up to
+// four layouts per orientation inside the same deadline. Only replayed,
+// canonically evaluated proposals count toward evaluated/evaluationCalls.
 //
 // Ordinary multi-colour goals, optionally with single-colour minimum-run Match
 // clauses, keep the baseline beam and use only remaining time for recovery and

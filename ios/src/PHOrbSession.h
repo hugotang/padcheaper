@@ -90,6 +90,8 @@ typedef NS_ENUM(NSInteger, PHOrbSkillResult) {
 
 @interface PHOrbSession : NSObject <PHStageBattleDriver, PHFourBattleDriver>
 - (instancetype)initWithEngine:(id<PHOrbEngine>)engine;
+// Temporary device comparison. Zero returns to automatic worker selection.
+- (BOOL)configureSolverThreads:(NSNumber *)threads;
 // Publish only a successfully saved setting. A change invalidates old previews;
 // an in-flight native gesture retains its captured options until it finishes.
 - (BOOL)configureQuality:(NSString *)quality;

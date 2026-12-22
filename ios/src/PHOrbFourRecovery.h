@@ -5,6 +5,7 @@
 #include <cstring>
 #include <cmath>
 #include <numeric>
+#include <tuple>
 
 // Eligibility predicts only inventory, never a route or random skyfall.
 static inline bool PHOrbFourEffectKnown(const PHOrbFourEffect &e) {
@@ -56,17 +57,14 @@ static inline bool PHOrbFourEffectKnown(const PHOrbFourEffect &e) {
 }
 static inline bool PHOrbFourCounts(const PHOrbBoard &b,unsigned (&counts)[6]) {
     std::fill_n(counts,6,0);
-    if (b.width!=6 || b.height!=5 || b.spinnerMask || b.unmatchableColors ||
-        (b.minErase && b.minErase!=3) || b.minMatch>3) return false;
-    for (unsigned i=0;i<30;++i) {
-        if (b.types[i]>=6 || (b.flags[i]&(PHOrbFlagThorn|PHOrbFlagNail|PHOrbFlagCombo))) return false;
-        ++counts[b.types[i]];
-    }
+    if (!PHOrbStandardSixByFive(b)) return false;
+    for (unsigned i=0;i<30;++i) ++counts[b.types[i]];
     return true;
 }
-// Minimum inventory capacity across every distribution consistent with these
-// lower counts and the remaining colours. This is not a spatial route proof.
+// Apply geometry to a known split. With unresolved colours keep the minimum
+// inventory capacity across distributions, without assuming any positions.
 static inline unsigned PHOrbFourComboCapacity(const unsigned (&counts)[6],unsigned colors) {
+    if (std::accumulate(std::begin(counts),std::end(counts),0u)==30) return PHOrbSixByFiveFirstWaveUpper(counts);
     unsigned dp[31]; std::fill_n(dp,31,100u); dp[0]=0;
     for (unsigned c=0;c<6;++c) {
         unsigned next[31]; std::fill_n(next,31,100u);
@@ -156,11 +154,7 @@ static inline bool PHOrbFourProjectedCounts(const PHOrbBoard &board,const PHOrbF
             exact=false; changed=true;
         }
     }
-    if (comboCapacity) {
-        *comboCapacity=0;
-        if (exact) for (unsigned c:counts) *comboCapacity+=c/3;
-        else *comboCapacity=PHOrbFourComboCapacity(counts,possibleColors);
-    }
+    if (comboCapacity) *comboCapacity=PHOrbFourComboCapacity(counts,possibleColors);
     if (remainingColors) *remainingColors=possibleColors;
     return changed || !requireChange;
 }
@@ -224,8 +218,9 @@ static inline uint32_t PHOrbFourHealAmount(const PHOrbSnapshot &s,const PHOrbFou
 static inline unsigned PHOrbFourGoalComboCapacity(const unsigned (&counts)[6],const PHOrbGoalSet &goals,
     unsigned capacity=UINT32_MAX,unsigned remainingColors=0) {
     if (goals.count>PHOrbMaxGoals) return 0;
-    if (!remainingColors || std::accumulate(std::begin(counts),std::end(counts),0u)==30)
-        return std::min(capacity,PHOrbInventoryComboUpper(counts,goals,6,5,3));
+    const bool complete=std::accumulate(std::begin(counts),std::end(counts),0u)==30;
+    if (complete) capacity=std::min(capacity,PHOrbSixByFiveFirstWaveUpper(counts));
+    if (complete || !remainingColors) return std::min(capacity,PHOrbInventoryComboUpper(counts,goals,6,5,3));
     // The actual split is unknown. After reserving one qualifying group for
     // each hit, at most ceil(length/3)-1 triples per hit can be lost. Sum the
     // losses for potentially disjoint groups. Nested minimum links can share
@@ -308,7 +303,38 @@ static inline bool PHOrbFourCanReserveHeartFour(const PHOrbGoalSet &goals,const 
         }
         rest.items[rest.count++]=g;
     }
+    // The reserved heart group is part of the original 30-cell geometry.
+    // Only charge its four-orb cost against the remaining supply.
+    if (combo && combo>PHOrbSixByFiveFirstWaveUpper(counts)) return false;
     return PHOrbFourInventoryFits(spare,rest,combo ? combo-1 : 0);
+}
+// Evaluate all three inventories against the same leader and effective
+// providers. Only a confirmed/reliably projected Combo effect replaces a buff.
+struct PHOrbFourSupply {
+    unsigned hearts, largest, firstWaveUpper, leaderUpper;
+    bool fourCompatible, effectiveFour;
+};
+static inline PHOrbFourSupply PHOrbFourSupplyFor(const PHOrbSnapshot &s, const unsigned (&counts)[6],
+                                               unsigned replacement = 0) {
+    const auto &leader = s.assistRecovery;
+    const auto fits = [&](const PHOrbGoalSet &goals, unsigned target) {
+        return PHOrbFourCanReserveHeartFour(goals, counts, PHOrbFourRequiredCombo(s, goals, target, replacement));
+    };
+    const bool compatible = fits(leader.leaderGoals, leader.leaderMinimumTotalCombo) &&
+        (!leader.leaderAttackGoalsKnown || fits(leader.leaderAttackGoals, leader.leaderAttackMinimumCombo));
+    return {counts[5], *std::max_element(std::begin(counts), std::end(counts)),
+        PHOrbSixByFiveFirstWaveUpper(counts), PHOrbFourGoalComboCapacity(counts, leader.leaderGoals),
+        compatible, compatible && leader.heartFourKnown && (leader.heartFourProviders & 31)};
+}
+
+// Only break ties between otherwise equally beneficial heals. A random
+// conversion cannot claim retained hearts or an exact spatial ceiling.
+static inline auto PHOrbFourSkillRank(bool critical, unsigned benefit, uint32_t heal,
+                                      const PHOrbFourSupply *projected, unsigned cooldown) {
+    const bool compare = heal && projected;
+    return std::make_tuple(critical && heal, benefit, heal, compare && projected->hearts >= 3,
+        compare && projected->effectiveFour, compare ? projected->leaderUpper : 0u,
+        compare ? 30u - projected->largest : 0u, -int(cooldown));
 }
 static inline bool PHOrbFourOrdinaryHeartRecoveryPreferred(const PHOrbSnapshot &s,const PHOrbGoalSet *goals=nullptr) {
     unsigned counts[6]{};
@@ -377,10 +403,10 @@ static inline bool PHOrbFourAddsAttackLinks(const PHOrbGoalSet &goals,const PHOr
     return false;
 }
 static inline unsigned PHOrbFourConversionBenefit(const PHOrbSnapshot &s,unsigned slot,bool afterSearchFailure=false,
-    bool *capacityRecovery=nullptr,bool *linkRecovery=nullptr,bool *wouldLoseHearts=nullptr) {
+    bool *capacityRecovery=nullptr,bool *linkRecovery=nullptr,bool *linkBlockedByHeartLoss=nullptr) {
     if (capacityRecovery) *capacityRecovery=false;
     if (linkRecovery) *linkRecovery=false;
-    if (wouldLoseHearts) *wouldLoseHearts=false;
+    if (linkBlockedByHeartLoss) *linkBlockedByHeartLoss=false;
     if (!PHOrbFourReadyMember(s,slot)) return 0;
     const auto &m=s.fourSkills.members[slot];
     unsigned before[6]{},after[6]{},capacity=0,remainingColors=0;
@@ -415,7 +441,7 @@ static inline unsigned PHOrbFourConversionBenefit(const PHOrbSnapshot &s,unsigne
         // A compound that spends the hearts can still qualify through the
         // separate healing setting, with its mandatory HP readback.
         if (losesHearts) {
-            if (wouldLoseHearts) *wouldLoseHearts=true;
+            if (linkBlockedByHeartLoss) *linkBlockedByHeartLoss=true;
             return 0;
         }
     }

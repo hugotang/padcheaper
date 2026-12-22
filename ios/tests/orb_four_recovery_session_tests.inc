@@ -71,6 +71,15 @@ static void FourShortageBoard(SmartOnceTestEngine *engine,unsigned colors) {
     e.leaderAttackGoals={}; e.leaderAttackGoals.count=1; e.leaderAttackGoals.items[0]={PHOrbGoalColors,31,3,0};
     e.leaderAttackGoalsKnown=true; e.leaderMinimumTotalCombo=e.leaderAttackMinimumCombo=0;
 }
+// CommonTeamBoard permits only the equal-colour swap at 24 -> 25. The
+// inventory admits 10 triples but the only legal release has seven groups.
+static void FourSevenComboBoard(PHOrbSnapshot &state) {
+    const uint8_t cells[]={1,1,1,2,2,2, 2,2,2,1,1,1, 1,1,1,2,2,2, 3,3,3,3,3,3, 3,3,3,3,3,3};
+    std::copy_n(cells,30,state.board.types);
+    state.assistRecovery.leaderGoals={}; state.assistRecovery.leaderAttackGoals={};
+    state.assistRecovery.leaderMinimumTotalCombo=state.assistRecovery.leaderAttackMinimumCombo=8;
+    state.enemyCombo={}; state.enemyCombo.valid=state.enemyCombo.bonus.valid=true;
+}
 @interface PHOrbSession (FourRecoveryBoundaryTests)
 - (void)beginSolve;
 - (BOOL)tryNextFourPlan:(NSString *)status goals:(NSArray *)goals;
@@ -172,13 +181,14 @@ static void FourAlbertConversionSessionTests() {
     }
 }
 static void FourSpatialConversionSessionTests() {
-    for (unsigned fault=0;fault<7;++fault) {
+    for (unsigned fault=0;fault<8;++fault) {
         auto e=[FourConversionEngine new]; FourShortageBoard(e,2); auto &s=e->live;
-        // 0.5.90 generation97, row-major. Its recorded search failed; this
-        // fixture injects that failure boundary, not a claim of impossibility.
+        // Retain 0.5.90 generation 97 for the immediate shortage. Move three
+        // light orbs to dark for the separate, still feasible inventory case.
         const uint8_t types[30]={3,3,4,1,3,3, 3,3,0,2,3,3, 3,3,5,0,3,3,
             3,3,1,4,3,3, 3,3,5,0,3,3};
         std::copy_n(types,30,s.board.types);
+        if (fault!=7) for (unsigned i:{5u,11u,17u}) s.board.types[i]=4;
         s.assistRecovery.leaderGoals={}; s.assistRecovery.leaderGoals.count=1;
         s.assistRecovery.leaderGoals.items[0]={PHOrbGoalMatch,31,1,3};
         s.assistRecovery.leaderAttackGoals=s.assistRecovery.leaderGoals;
@@ -188,11 +198,22 @@ static void FourSpatialConversionSessionTests() {
         m.catalogID=s.automation.members[1].nativeCatalogIDs[0]; m.activeSkill=m.rootSkill=46319;
         m.signature=1; m.cooldown=4; m.effectCount=1; m.effects[0]={71,{4,5,-1}};
         if (fault==1) m.effects[0]={71,{0,1,2,3,4,5,-1}}; // Lower capacity.
-        if (fault==2) m.effects[0]={9,{0,3}}; // Equal capacity.
+        if (fault==2) m.effects[0]={9,{2,3}}; // Equal capacity.
         s.automation.members[1].charge=4; s.automation.members[1].assistCatalogID=0;
         e->conversionResult=fault==4 ? PHOrbSkillUnavailable : PHOrbSkillStarted;
         auto session=[[PHOrbSession alloc] initWithEngine:e]; [session configureSettings:CommonTurnSettings()];
         Tick(session,e,Frame()); PHOrbSnapshot state{};
+        if (fault==7) {
+            Check([session readFourBattle:&state frame:Frame() reason:nil] &&
+                [session prepareFourBoard:&state frame:Frame() reason:nil]==1 && e->conversionCalls==1 &&
+                !e->afterSearchFailure && !e->stages,"twenty light orbs trigger shortage recovery on the initial read");
+            NSDictionary *trace=session.snapshot[@"fourSkillRecovery"];
+            Check([trace[@"inventoryCapacity"] isEqual:@5] && [trace[@"inventoryTier"] isEqual:@0] &&
+                trace[@"projectedInventory"]==NSNull.null && trace[@"wouldLoseHearts"]==NSNull.null && !trace[@"actualInventory"],
+                "a random two-colour conversion has no invented exact split or readback");
+            [session queueStop:@"initial shortage fixture complete"];
+            continue;
+        }
         Check([session readFourBattle:&state frame:Frame() reason:nil] &&
             [session prepareFourBoard:&state frame:Frame() reason:nil]==0 && !e->conversionCalls &&
             [session startFourBoard:&state frame:Frame() reason:nil],
@@ -472,14 +493,23 @@ static void FourCompoundHealingSessionTests() {
                 [trace[@"projectedTier"] isEqual:@2] && [trace[@"benefitTier"] isEqual:@2] &&
                 [trace[@"projectedHPGain"] unsignedIntValue]==200 && [trace[@"candidates"][2][@"benefitTier"] unsignedIntValue]==2,
                 "the next body skill repairs the missing eight-link and requires healing readback even at 40% HP");
+            Check([trace[@"wouldLoseHearts"] isEqual:@YES] && [trace[@"inventoryBefore"][@"hearts"] isEqual:@5] &&
+                [trace[@"projectedInventory"][@"hearts"] isEqual:@0] && [trace[@"projectedInventory"][@"lostHeartGroup"] isEqual:@YES] &&
+                [trace[@"projectedInventory"][@"largestColorCount"] isEqual:@15] && !trace[@"actualInventory"] &&
+                [trace[@"candidates"][2][@"linkBlockedByHeartLoss"] isEqual:@NO],
+                "a healing conversion can spend an entire heart group without blocking an optional link repair");
             s.phase=2; s.automation.busy=false; s.automation.members[2].state=0; ++s.automation.skillUses;
             s.fourReceipt={}; s.fourReceipt.valid=true; s.fourReceipt.slot=2;
             s.fourReceipt.skill=43740; s.fourReceipt.catalogID=10002237;
             for (unsigned i=0;i<30;++i) if (s.board.types[i]==5 || s.board.types[i]==0) s.board.types[i]=2;
+            if (scenario==1) s.board.types[0]=5; // The reread can differ from the projection.
             if (!scenario) s.automation.hp=600;
             const NSInteger finished=[session prepareFourBoard:&state frame:Frame() reason:nil];
             trace=session.snapshot[@"fourSkillRecovery"];
             Check([trace[@"receipt"] boolValue] && [trace[@"boardReread"] boolValue] && !std::memcmp(state.board.types,s.board.types,30) &&
+                [trace[@"actualInventory"][@"hearts"] unsignedIntValue]==scenario &&
+                [trace[@"actualInventory"][@"largestColorCount"] unsignedIntValue]==15-scenario &&
+                [trace[@"actualInventory"][@"lostHeartGroup"] isEqual:@YES] &&
                 e->healingCalls==1 && !e->conversionCalls && !e->stages,
                 "compound recovery confirms the exact selected source and rereads its converted cells once");
             if (scenario==1) Check(finished<0 && [trace[@"status"] isEqual:@"healing-unconfirmed"] &&
@@ -744,8 +774,8 @@ static void FourConversionSessionTests() {
         }
         [session queueStop:@"healing fixture end"];
     }
-    for (unsigned scenario=0;scenario<3;++scenario) {
-        auto e=[FourConversionEngine new]; FourShortageBoard(e,2); auto &s=e->live;
+    for (unsigned scenario=0;scenario<4;++scenario) {
+        auto e=[FourConversionEngine new]; FourShortageBoard(e,scenario==3 ? 5 : 2); auto &s=e->live;
         s.automation.hpKnown=true; s.automation.hp=scenario==1 ? 400 : 200; s.automation.maximumHP=1000;
         s.fourSkills.valid=s.fourSkills.healRateKnown=true; s.fourSkills.healRate=10000; s.fourSkills.healRateSignature=1;
         for (unsigned slot:{1u,2u}) {
@@ -755,12 +785,26 @@ static void FourConversionSessionTests() {
             m.activeSkill=m.rootSkill=1000+slot; m.signature=slot; m.cooldown=4; m.effectCount=1;
             m.effects[0]=slot==1 ? PHOrbFourEffect{71,{0,1,2,3,4,5,-1,-1}} : PHOrbFourEffect{117,{0,0,0,50}};
         }
+        if (scenario==3) {
+            // Two equally useful 50% heals. Only the shorter CD converts hearts.
+            for (unsigned i=26;i<30;++i) s.board.types[i]=5;
+            auto &first=s.fourSkills.members[1]; first.effectCount=2;
+            first.effects[0]={117,{0,0,0,50}}; first.effects[1]={9,{5,0}};
+            s.automation.members[2].charge=s.fourSkills.members[2].cooldown=5;
+        }
         e->conversionResult=PHOrbSkillStarted;
         auto session=[[PHOrbSession alloc] initWithEngine:e]; Tick(session,e,Frame());
         PHOrbSnapshot state{}; [session readFourBattle:&state frame:Frame() reason:nil];
         Check([session prepareFourBoard:&state frame:Frame() reason:nil]==1 &&
-            e->healingCalls==unsigned(!scenario) && e->conversionCalls==unsigned(scenario!=0),
+            e->healingCalls==unsigned(!scenario || scenario==3) && e->conversionCalls==unsigned(scenario==1 || scenario==2),
             "critical HP prioritizes ready healing; moderate HP or an uncharged healer retains useful leader conversion");
+        if (scenario==3) {
+            NSDictionary *trace=session.snapshot[@"fourSkillRecovery"];
+            Check([trace[@"slot"] isEqual:@3] && [trace[@"wouldLoseHearts"] isEqual:@NO] &&
+                [trace[@"candidates"][1][@"projectedInventory"][@"lostEffectiveHeartFour"] isEqual:@YES] &&
+                [trace[@"projectedInventory"][@"effectiveHeartFour"] isEqual:@YES],
+                "the equal heal preserving four hearts wins even with a longer cooldown");
+        }
         Check([session prepareFourBoard:&state frame:Frame() reason:nil]==1 && e->healingCalls+e->conversionCalls==1,
             "a pending recovery never chains the other skill while awaiting its receipt");
         [session queueStop:@"healing and conversion priority fixture end"];
@@ -768,10 +812,8 @@ static void FourConversionSessionTests() {
     FourSpatialConversionSessionTests();
     for (unsigned fault=0;fault<6;++fault) {
         auto e=[FourConversionEngine new]; FourShortageBoard(e,2); auto &s=e->live;
-        s.assistRecovery.leaderGoals={}; s.assistRecovery.leaderAttackGoals={};
-        s.assistRecovery.leaderMinimumTotalCombo=s.assistRecovery.leaderAttackMinimumCombo=8;
-        std::fill_n(s.board.types,30,uint8_t(1)); // Ten inventory groups, only one spatial group.
-        s.enemyCombo={}; s.enemyCombo.valid=s.enemyCombo.bonus.valid=true; s.fourSkills.valid=true;
+        FourSevenComboBoard(s); s.fourSkills.valid=true;
+        if (fault==4) s.assistRecovery.attackRoster={};
         auto &m=s.fourSkills.members[1]; m.known=true; m.sourceSlot=1;
         m.catalogID=s.automation.members[1].nativeCatalogIDs[0]; m.activeSkill=m.rootSkill=43561;
         m.signature=1; m.cooldown=6; m.effectCount=2; m.effects[0]={71,{1,5,-1}}; m.effects[1]={160,{1,3}};
@@ -807,17 +849,25 @@ static void FourConversionSessionTests() {
                 [session.snapshot[@"goalPlan"][@"teamTurnTier"] isEqual:@"four-combo"] && e->releases==1 &&
                 e->conversionCalls==(fault==5 ? 1u : 0u) && ![session fourBoardRecoveryRequested],
                 "uncharged or native-unavailable recovery falls back once without repeating the failed full search or skill");
+            NSDictionary *outcome=session.snapshot[@"searchTrace"][@"fourLeaderOutcome"];
+            Check([outcome[@"tierGoalsMet"] isEqual:@YES] && [outcome[@"originalLeaderMet"] isEqual:@NO] &&
+                [outcome[@"firstWaveCombos"] isEqual:@7] && [outcome[@"requiredFirstWaveCombos"] isEqual:@8],
+                "seven Combo fulfils the fallback but misses the original eight-Combo minimum");
             [session queueStop:@"fixture fallback complete"]; continue;
         }
         Check(prepared==1 && e->conversionCalls==1 && !e->stages,"same-board Combo compound starts exactly once after failed search");
         s.phase=2; s.automation.busy=false; s.automation.members[1].state=0; ++s.automation.skillUses;
         s.fourReceipt={}; s.fourReceipt.valid=true; s.fourReceipt.slot=1; s.fourReceipt.skill=43561; s.fourReceipt.catalogID=m.catalogID;
         s.enemyCombo.adjustmentTurns=0x401; s.enemyCombo.adjustment=3;
-        for (unsigned i=0;i<30;++i) s.board.types[i]=((i/6+i%6/3)%2) ? 1 : 5;
+        for (unsigned i=0;i<30;++i) s.board.types[i]=(i/6)%2 ? 1 : 5;
         Check([session prepareFourBoard:&state frame:Frame() reason:nil]==0 &&
             [session startFourBoard:&state frame:Frame() reason:nil] && UntilPhase(session,e,@"complete") &&
             e->conversionCalls==1 && e->releases==1,
             "confirmed compound rereads the real split board and completes one newly planned gesture");
+        NSDictionary *outcome=session.snapshot[@"searchTrace"][@"fourLeaderOutcome"];
+        Check([outcome[@"originalLeaderMet"] isEqual:@YES] && [outcome[@"requiredFirstWaveCombos"] isEqual:@5] &&
+            [outcome[@"firstWaveCombos"] isEqual:@5] && [outcome[@"totalComboBonusSources"][3] isEqual:@3] &&
+            [outcome[@"totalComboTarget"] isEqual:@8], "only the confirmed plus-three effect reduces the original target");
         [session queueStop:@"fixture complete"];
     }
     for (unsigned fault=0;fault<6;++fault) {
@@ -950,11 +1000,18 @@ static void FourConversionSessionTests() {
         Check([session readFourBattle:&current frame:Frame() reason:nil] &&
             [session startFourBoard:&current frame:Frame() reason:nil] && UntilPhase(session,e,@"complete") &&
             [session.snapshot[@"goalPlan"][@"teamTurnTier"] isEqual:@"four-combo"],"short board uses one-match Combo fallback");
+        NSDictionary *outcome=session.snapshot[@"searchTrace"][@"fourLeaderOutcome"];
+        NSDictionary *released=[session.snapshot[@"executionHistory"] lastObject];
+        NSDictionary *event=[session.snapshot[@"fourBoardProgress"][@"events"] lastObject];
+        Check([outcome[@"tierGoalsMet"] isEqual:@YES] && [outcome[@"originalLeaderMet"] isEqual:@NO] &&
+            [outcome isEqual:released[@"search"][@"fourLeaderOutcome"]] && [outcome isEqual:event[@"search"][@"fourLeaderOutcome"]],
+            "a legal 4P fallback never claims that two colours activated the four-colour leader");
         const double firstDeadline=[session.snapshot[@"searchTrace"][@"fourSharedDeadline"] doubleValue];
         FourShortageBoard(e,4); ++e->live.wave; ++e->live.multiplayer.turnSerial;
         Check([session readFourBattle:&current frame:Frame() reason:nil] &&
             [session startFourBoard:&current frame:Frame() reason:nil] && UntilPhase(session,e,@"complete") &&
             [session.snapshot[@"goalPlan"][@"teamTurnTier"] isEqual:@"four-player"] && e->releases==2 &&
+            [session.snapshot[@"searchTrace"][@"fourLeaderOutcome"][@"originalLeaderMet"] isEqual:@YES] &&
             [session.snapshot[@"searchTrace"][@"fourSharedDeadline"] doubleValue]>firstDeadline,
             "a newly authorized board restores full leader conditions and gets its own search deadline");
     }

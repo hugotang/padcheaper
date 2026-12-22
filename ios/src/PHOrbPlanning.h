@@ -1,6 +1,7 @@
 #import <Foundation/Foundation.h>
 #include "PHOrbModel.h"
 
+FOUNDATION_EXPORT NSArray<NSNumber *> *PHOrbSolverThreadChoices(void);
 FOUNDATION_EXPORT NSArray<NSString *> *PHOrbGoalKinds(void);
 FOUNDATION_EXPORT NSString *PHOrbGoalTitle(NSString *kind);
 FOUNDATION_EXPORT NSString *PHOrbColorTitle(NSUInteger mask);

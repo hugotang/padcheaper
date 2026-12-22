@@ -16,6 +16,22 @@ static void FirstSolutionTests() {
         PHOrbEvaluateRoute(board,route,options,value,damage,contacts) && value.goalsMet &&
         value.goalHits[0]==1 && Oracle(replay).first==value.combos,
         "first solution is independently replayable with an exact light L and normal cascade accounting");
+    // Free all starts. Both 0->6 and 10->4 preserve the L. A fast helper
+    // finding the latter must not interrupt the earlier partition.
+    auto freeStart = board;
+    freeStart.fixedStart = 0;
+    for (unsigned limit : {1u, 2u, 4u, 6u}) {
+        auto parallel = options;
+        parallel.threads = limit;
+        const auto status = PHOrbSolve(freeStart, parallel, cancel, route);
+        const auto &d = route.beamExpansion;
+        Check(status == PHOrbSolveStatus::Solved && route.count == 2 && route.cells[0] == 0 && route.cells[1] == 6 &&
+              route.evaluated == 1 && route.evaluationCalls == 1 && !route.evaluationCacheHits &&
+              d.workerLimit == limit && d.peakWorkers == std::min(3u, limit) && !d.poolBusy &&
+              d.parallelLayers == unsigned(limit > 1) && d.extraEvaluationCalls >= unsigned(d.peakWorkers - 1) &&
+              PHOrbEvaluateRoute(freeStart, route, parallel, value, damage, contacts) && value.goalsMet && value.hazardsSafe,
+              "multi-start early completion returns the serial first move and counts otherwise discarded worker scores");
+    }
     for (unsigned preference=0;preference<3;++preference) {
         auto preferred=options; preferred.steps=2; preferred.beam=8;
         preferred.activity.preferFirstWaveCombos=preference==0;

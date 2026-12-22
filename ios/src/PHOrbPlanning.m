@@ -6,6 +6,10 @@
 #include "PHOrbAssistPlanning.inc"
 #include "PHOrbTurnPlanning.inc"
 
+NSArray<NSNumber *> *PHOrbSolverThreadChoices(void) {
+    return @[@0, @1, @2, @4, @6];
+}
+
 NSArray<NSString *> *PHOrbGoalKinds(void) {
     return @[@"combo", @"colors", @"match", @"l", @"cross", @"t", @"square", @"row", @"column", @"four", @"exact", @"pure_column"];
 }

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "dylib_version": "0.5.102-orbs",
+  "dylib_version": "0.5.103-orbs",
   "minimum_ios": "15.0",
   "architecture": "arm64",
   "platform": "iPhoneOS",
@@ -8,7 +8,8 @@
   "mode": "diagnostic by default; experimental writes opt in",
   "summary_features": {
     "JP PAD 23.7.0 目標遷移與一致性校驗": "target_23_7_0_governance",
-    "確定性多執行緒 Beam 求路": "multithreaded_beam_search",
+    "平行 Beam 首解、補搜時限與 iPhone 17 Pro 六執行緒": "multithreaded_beam_search",
+    "4P 偏色盤五組補搜、首消上限及回血轉色紀錄": "four_player_first_wave_groups",
     "轉珠漸層軌跡與手風琴設定頁": "orb_ui_gradient_accordion",
     "編輯器原生圖鑑注入與本機 .BC 頭像": "editor_native_catalog_and_bc",
     "4P 長連供珠補搜、低血四心引導與形狀留心": "four_player_auto_match",
@@ -109,7 +110,8 @@
   },
   "features": {
     "target_23_7_0_governance": "Migrated all five iOS target manifests to JP PAD 23.7.0 (108626, UUID 6EE82E70-9DA0-36FB-B869-6E06191511B5) with a single current.json version declaration, consolidated 992 extra orb guards into orbs-23.7.0.json (1,679 binary-verified guards total), and added check_target_consistency.py and offline migrate_target.py. Device runtime behavior on 23.7.0 remains pending verification.",
-    "multithreaded_beam_search": "Deterministic multithreaded beam expansion in PHOrbSolver (options.threads=0 auto up to 4 workers, 1 single-threaded, >8 invalid) using a lazy SolverThreadPool guarded by an atomic lease so concurrent calls fall back cleanly to single-threaded execution. Per-worker visited/cache sets merge strictly in worker order, preserving evaluationCalls+evaluationCacheHits==evaluated accounting and deterministic results when not deadline-bound. Device power/latency remains pending verification.",
+    "multithreaded_beam_search": "Generic beam expansion merges first solutions in parent and move order and can resume a layer across a soft deadline. Automatic concurrency includes the caller and uses up to six workers on iPhone 17 Pro (iPhone18,1) or four on other models, limited by available CPUs. The session offers automatic, 1, 2, 4 and 6. Busy pools fall back to the caller. Diagnostics record observed workers, speculative work, frame intervals and thermal state. Device throughput and power measurements pending.",
+    "four_player_first_wave_groups": "One-match 4P Auto bounds separated first-wave groups on ordinary 6x5 match-three boards. A bounded alternate half-row search can recover five groups with 15 to 19 orbs of one colour. Proposals require legal replay and exact original goals and safety. Equally beneficial heals compare heart retention, usable Combo and colour concentration. Schema 16 records before, projected and reread supply, with original leader and selected tier outcomes on replay. Phone verification pending.",
     "orb_ui_gradient_accordion": "PHOrbBoardView renders planned and scrubbed orb routes with a two-pass dark halo and high-luminance green-to-rose spectrum gradient, progressive non-overlapping waypoint offset, midpoint direction arrows, diagonal white dot markers, and distinct start/end/current badges. PHOrbController folds six between-battle settings cards into single-open exclusive accordions with live summary badges while keeping active-battle, strategy, and stage cards always visible.",
     "editor_native_catalog_and_bc": "Read-only PHNativeCatalogDecoder and PHReadNativeCatalogDelta inject newly added and refreshed cards/skills from PAD memory (guarded by binary fingerprints, VM_PROT_READ protection, and double-read stability) into the formation editor before library normalization, preserving bundled community aliases and falling back cleanly when unloaded. PHBCTexture and WKURLSchemeHandler (padcard://) decode Documents/mon2/cards_%03d.bc (IOSC XOR+gzip+CRC16 and TEX1/TEX2 pixel formats) locally with mtime/size-keyed NSCache invalidation and automatic fallback when a page is absent. Device verification pending.",
     "existing_orb_cascade_shapes": "Default-off per-strategy opt-in. Ordinary solo can credit existing-orb gravity shapes and exact groups without requiring no-skyfall. Predictions never generate new orbs; unknown refill may join or change actual groups. At most two gravity-guided passes share the original deadline and step bound. First-wave combo, healing, hazard, fixed, recovery, activity, multiplayer and fishing contracts retain their rules. Only plans relying on verified no-skyfall retain that native source lease; revoked input can release the owned token. No complete-search or device guarantee.",

@@ -1,6 +1,42 @@
 static void SetAssistBoard(FakeOrbEngine *engine, unsigned turns);
 static PHOrbSession *AssistSession(FakeOrbEngine *engine, NSDictionary *settings);
 static void DiagnosticAssemblySessionTests() {
+    {
+        FakeOrbEngine *engine = [FakeOrbEngine new];
+        PHOrbSession *session = [[PHOrbSession alloc] initWithEngine:engine];
+        Check([session.snapshot[@"solverThreads"] isEqual:@0] && [session.snapshot[@"canSetSolverThreads"] boolValue] &&
+            ![session configureSolverThreads:@3] && ![session configureSolverThreads:@1.5] &&
+            [session configureSolverThreads:@6] && [session configureQuality:@"fast"],
+            "worker overrides start automatic and accept only displayed limits independently of saved quality");
+        Tick(session, engine, Frame()); [session queueRead];
+        Check(UntilSolveStarts(session, engine) && ![session.snapshot[@"canSetSolverThreads"] boolValue] &&
+            ![session configureSolverThreads:@1], "a running solve keeps its captured worker limit");
+        // Hold main-queue completion until the frame callback gap has been observed.
+        Tick(session, engine, Frame(), 0.02, 0, false);
+        Tick(session, engine, Frame(), 0.06, 0, false);
+        for (unsigned i = 0; i < 2000 && [session.snapshot[@"phase"] isEqual:@"solving"]; ++i) Tick(session, engine, Frame());
+        NSDictionary *snapshot = session.snapshot, *trace = snapshot[@"searchTrace"], *window = trace[@"solveWindow"];
+        Check([snapshot[@"phase"] isEqual:@"preview"] && [snapshot[@"solverThreads"] isEqual:@6] &&
+            [trace[@"beamExpansion"][@"workerLimit"] isEqual:@6] && [window[@"requestedThreads"] isEqual:@6] &&
+            [window[@"machine"] isEqual:@(PHOrbSolverMachine())] && [window[@"machine"] length] > 0 &&
+            [window[@"frameSamples"] unsignedIntegerValue] >= 2 && [window[@"maxFrameGapMS"] isKindOfClass:NSNumber.class] &&
+            [window[@"maxFrameGapMS"] doubleValue] > 59.9 &&
+            [window[@"maxFrameGapMS"] doubleValue] < 60.1 && [window[@"thermalStart"] isKindOfClass:NSNumber.class] &&
+            [window[@"thermalEnd"] isKindOfClass:NSNumber.class] && [NSJSONSerialization isValidJSONObject:snapshot],
+            "preview records the requested limit, selected expansion and frame and thermal observations");
+        const NSUInteger generation = [snapshot[@"generation"] unsignedIntegerValue];
+        Check([session configureSolverThreads:@6] && [session.snapshot[@"canExecute"] boolValue] &&
+            [session configureSolverThreads:@1], "only a changed limit invalidates the preview");
+        [session queueExecute:generation];
+        Check(![session.snapshot[@"path"] count] && ![session.snapshot[@"canExecute"] boolValue] && !engine->stages &&
+            Preview(session, engine) && [session.snapshot[@"beamExpansion"][@"peakWorkers"] isEqual:@1],
+            "the old execute token is revoked and the next preview uses only the caller");
+        Execute(session);
+        Check(![session configureSolverThreads:@0], "an armed gesture rejects worker changes");
+        [session queueStop:@"worker override fixture finished"];
+        PHOrbSession *fresh = [[PHOrbSession alloc] initWithEngine:[FakeOrbEngine new]];
+        Check([fresh.snapshot[@"solverThreads"] isEqual:@0], "a new session starts with automatic workers");
+    }
     const NSSet *commonKeys = [NSSet setWithArray:@[@"reason", @"phase", @"valid", @"automationValid",
         @"width", @"height", @"resizeProgress", @"resizeTarget", @"openingStep", @"duringAutomatic",
         @"sessionPhase", @"capturedSearchGeneration"]];
@@ -55,6 +91,8 @@ static void DiagnosticAssemblySessionTests() {
         Check(![session.snapshot[@"lastAssistRecoverySuccess"] count],
             "an accepted gesture alone cannot be marked as confirmed assist recovery");
         NSDictionary *releasedPruning=session.snapshot[@"searchTrace"][@"beamSelection"];
+        NSDictionary *releasedExpansion=session.snapshot[@"searchTrace"][@"beamExpansion"];
+        NSDictionary *releasedWindow=session.snapshot[@"searchTrace"][@"solveWindow"];
         engine->live.assistRecovery.turns = 0;
         Check(NextOrbTurn(session,engine), "retention fixture observes the next-turn recovered mechanism");
         NSDictionary *retained = session.snapshot[@"lastAssistRecoverySuccess"];
@@ -64,6 +102,8 @@ static void DiagnosticAssemblySessionTests() {
             [retained[@"startBoard"][@"types"] count] == 30 && [retained[@"path"] count] >= 2,
             "confirmed recovery retains its full original board and path without claiming L-only duration removal");
         Check([retained[@"search"][@"beamSelection"] isEqual:releasedPruning] &&
+            [retained[@"search"][@"beamExpansion"] isEqual:releasedExpansion] &&
+            [retained[@"search"][@"solveWindow"] isEqual:releasedWindow] &&
             [retained[@"fishCell"] isKindOfClass:NSNumber.class] && [retained[@"fishColor"] isKindOfClass:NSNumber.class],
             "retained execution diagnostics preserve selected pruning statistics and recorded fishing coordinates");
         for (unsigned run = 0; run < 4; ++run) {

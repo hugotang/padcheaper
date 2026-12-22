@@ -177,6 +177,19 @@ static void CheckSearchAttemptTrace(NSDictionary *trace) {
                 @"backtracks", @"exploredDepth", @"stepLimit", @"beam",
                 @"fishingRequested", @"fishing", @"diagonal"])
             Check([attempt[key] isKindOfClass:NSNumber.class], "each attempt retains its own limits and search statistics");
+        NSDictionary *expansion=attempt[@"beamExpansion"];
+        Check([expansion[@"known"] isKindOfClass:NSNumber.class], "each attempt marks whether generic expansion was measured");
+        if ([expansion[@"known"] boolValue]) {
+            const unsigned peak=[expansion[@"peakWorkers"] unsignedIntValue];
+            const unsigned limit=[expansion[@"workerLimit"] unsignedIntValue];
+            Check(limit>=1 && limit<=8 && peak<=limit && (![expansion[@"poolBusy"] boolValue] || peak<=1) &&
+                [expansion[@"resumedLayers"] unsignedIntValue]<=[expansion[@"parallelLayers"] unsignedIntValue] &&
+                [expansion[@"evaluationCallsIncludingExtras"] unsignedLongLongValue]==
+                    [attempt[@"evaluationCalls"] unsignedLongLongValue]+[expansion[@"extraEvaluationCalls"] unsignedLongLongValue] &&
+                [expansion[@"cacheHitsIncludingExtras"] unsignedLongLongValue]==
+                    [attempt[@"evaluationCacheHits"] unsignedLongLongValue]+[expansion[@"extraCacheHits"] unsignedLongLongValue],
+                "generic expansion reports bounded worker use and separates accepted and speculative work");
+        }
         NSDictionary *pruning=attempt[@"beamSelection"];
         NSArray<NSDictionary *> *samples=pruning[@"samples"];
         const unsigned rounds=[pruning[@"rounds"] unsignedIntValue];
@@ -244,7 +257,7 @@ static void CheckSearchAttemptTrace(NSDictionary *trace) {
         [trace[@"fishColor"] isEqual:chosen[@"fishColor"]] && [trace[@"fishing"] boolValue],
         "selected fishing coordinates survive even when the candidate cannot be released");
     for (NSString *key in @[@"elapsedMS", @"deadline", @"deadlineKnown", @"statisticsAvailable", @"evaluated",
-            @"evaluationCalls", @"evaluationCacheHits", @"searchPasses", @"backtracks", @"exploredDepth", @"stepLimit", @"beam", @"beamSelection"])
+            @"evaluationCalls", @"evaluationCacheHits", @"searchPasses", @"backtracks", @"exploredDepth", @"stepLimit", @"beam", @"beamSelection", @"beamExpansion", @"fiveGroupGuide"])
         Check([trace[key] isEqual:chosen[key]], "selected-route statistics come from the chosen attempt, not the last attempt");
     Check([trace[@"selectedStatus"] isEqual:chosen[@"status"]] && [trace[@"selectedBudgetMS"] isEqual:chosen[@"budgetMS"]] &&
         [trace[@"selectedWallElapsedMS"] isEqual:chosen[@"wallElapsedMS"]] &&

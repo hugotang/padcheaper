@@ -30,6 +30,7 @@ if(PH_BUILD_CORE_TESTS)
     add_executable(padcheaper_shape_guidance_tests
         "${CMAKE_CURRENT_LIST_DIR}/../ios/tests/orb_shape_guidance_tests.cpp"
         "${PH_SOURCE}/PHInputModel.c" "${PH_SOURCE}/PHBattleModel.c" "${PH_SOURCE}/PHOrbModel.c")
+    target_link_libraries(padcheaper_shape_guidance_tests PRIVATE Threads::Threads)
     target_include_directories(padcheaper_shape_guidance_tests PRIVATE "${PH_SOURCE}")
     target_compile_options(padcheaper_shape_guidance_tests PRIVATE -Wall -Wextra -Werror -UNDEBUG
         "$<$<AND:$<CONFIG:Release>,$<CXX_COMPILER_ID:GNU>>:-O2>")

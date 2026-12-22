@@ -484,6 +484,7 @@
 @property(nonatomic, strong) UILabel *position;
 @property(nonatomic, strong) UILabel *availability;
 @property(nonatomic, strong) UISegmentedControl *qualityControl;
+@property(nonatomic, strong) UISegmentedControl *workerControl;
 @property(nonatomic, strong) UILabel *qualityDescription;
 @property(nonatomic, strong) UISwitch *thornPriority;
 @property(nonatomic, strong) UILabel *thornDescription;
@@ -689,6 +690,16 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     [self.qualityControl addTarget:self action:@selector(changeQuality) forControlEvents:UIControlEventValueChanged];
     self.qualityDescription = [self label:13 weight:UIFontWeightRegular];
     self.qualityDescription.accessibilityIdentifier = @"padcheaper.orbsQualityDescription";
+    UILabel *workerTitle = [self label:15 weight:UIFontWeightMedium];
+    workerTitle.text = @"求路執行緒上限（本次啟動）";
+    NSMutableArray *workerTitles = [NSMutableArray array];
+    for (NSNumber *limit in PHOrbSolverThreadChoices())
+        [workerTitles addObject:limit.unsignedIntegerValue ? limit.stringValue : @"自動"];
+    self.workerControl = [[UISegmentedControl alloc] initWithItems:workerTitles];
+    self.workerControl.accessibilityIdentifier = @"padcheaper.orbsWorkers";
+    self.workerControl.accessibilityLabel = workerTitle.text;
+    [self.workerControl.heightAnchor constraintGreaterThanOrEqualToConstant:36].active = YES;
+    [self.workerControl addTarget:self action:@selector(changeWorkers) forControlEvents:UIControlEventValueChanged];
     UILabel *diagonalTitle = [self label:15 weight:UIFontWeightMedium]; diagonalTitle.text = @"允許斜向轉珠";
     self.diagonal = [UISwitch new];
     self.diagonal.accessibilityIdentifier = @"padcheaper.orbsDiagonal";
@@ -830,7 +841,8 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     self.eightCard = [self accordion:@"eight" title:@"8 人自動開始 · 全域"
                                views:@[autoStartRow, autoStartHelp, self.autoStartNotice]];
     self.boardCard = [self accordion:@"board" title:@"盤面與求路" views:@[qualityTitle, self.qualityControl,
-        self.qualityDescription, diagonalRow, self.diagonalDescription, cascadeRow, self.cascadeShapesDescription, thornRow, self.thornDescription,
+        self.qualityDescription, workerTitle, self.workerControl, diagonalRow, self.diagonalDescription,
+        cascadeRow, self.cascadeShapesDescription, thornRow, self.thornDescription,
         thornRecoveryRow, self.thornRecoveryDescription, thornFishingRow, self.thornFishingDescription, poisonRow,
         self.poisonDescription, comboRow, self.comboAbsorbDescription, self.goalMode, self.editGoals, self.goalDescription,
         onceTitle, self.onceSource, self.onceSourceNote]];
@@ -1039,6 +1051,9 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     if (quality == NSNotFound) quality = 1;
     self.qualityControl.selectedSegmentIndex = (NSInteger)quality;
     self.qualityControl.enabled = [state[@"canSetQuality"] boolValue] && ![state[@"busy"] boolValue] && ![state[@"inputFault"] boolValue];
+    NSUInteger workerIndex = [PHOrbSolverThreadChoices() indexOfObject:state[@"solverThreads"] ?: @0];
+    self.workerControl.selectedSegmentIndex = workerIndex == NSNotFound ? 0 : (NSInteger)workerIndex;
+    self.workerControl.enabled = [state[@"canSetSolverThreads"] boolValue] && ![state[@"busy"] boolValue] && ![state[@"inputFault"] boolValue];
     NSString *qualityMessage = state[@"qualityMessage"];
     self.qualityDescription.text = qualityMessage.length ? qualityMessage :
         @[@"較快取得路徑，適合一般回合。", @"兼顧求路速度與搜尋範圍。", @"搜尋更多候選路徑，需要等候較久；不保證 Combo 一定較高。"][quality];
@@ -1295,6 +1310,13 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
 - (void)changeQuality {
     NSInteger index = self.qualityControl.selectedSegmentIndex;
     if (index >= 0 && index < 3 && self.qualityControl.enabled) self.action(@"orbsQuality", @[@"fast", @"balanced", @"thorough"][(NSUInteger)index]);
+    [self refresh];
+}
+- (void)changeWorkers {
+    NSInteger index = self.workerControl.selectedSegmentIndex;
+    NSArray<NSNumber *> *limits = PHOrbSolverThreadChoices();
+    if (index >= 0 && (NSUInteger)index < limits.count && self.workerControl.enabled)
+        self.action(@"orbsWorkers", limits[(NSUInteger)index]);
     [self refresh];
 }
 - (void)changeThornPriority {

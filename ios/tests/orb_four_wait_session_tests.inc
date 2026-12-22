@@ -56,6 +56,12 @@ static void FourWaitSessionTests() {
             [[events valueForKey:@"event"] containsObject:@"first-input"] &&
             [[events valueForKey:@"event"] containsObject:@"first-input-acknowledged"] &&
             [[events valueForKey:@"event"] containsObject:@"released"],"board progress distinguishes acceptance, resumption and actual input/release");
+        NSDictionary *search = [events lastObject][@"search"], *trace = session.snapshot[@"searchTrace"];
+        Check([search[@"generation"] isEqual:trace[@"generation"]] &&
+            [search[@"solveWindow"] isEqual:trace[@"solveWindow"]] && [search[@"beamExpansion"] isEqual:trace[@"beamExpansion"]] &&
+            [search[@"steps"] unsignedIntegerValue] + 1 == [trace[@"path"] count] &&
+            [search[@"firstWaveCombos"] isEqual:trace[@"evaluation"][@"firstWaveCombos"]],
+            "4P records the fresh released generation and its worker measurements after animation and replanning");
     }
     for (unsigned fault=0;fault<16;++fault) {
         auto e=[SmartOnceTestEngine new]; SmartMultiplayerBoard(e,4);

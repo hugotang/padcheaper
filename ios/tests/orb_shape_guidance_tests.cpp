@@ -2,7 +2,23 @@
 // link only PHInputModel/PHBattleModel/PHOrbModel, never another Solver object.
 // These tests inspect guidance and cache invariants, not an independent match
 // oracle or a proof that beam search will find an arbitrary valid route.
+#include <atomic>
+#include <chrono>
+
+// Advance one millisecond per clock read until just past a soft cutoff. Only
+// the checkpoint fixtures enable this clock, before any worker is dispatched.
+struct BeamTestClock : std::chrono::steady_clock {
+    static inline std::atomic_uint tick{0};
+    static inline unsigned freezeAtMS = 0;
+    static time_point now() noexcept {
+        if (!freezeAtMS) return std::chrono::steady_clock::now();
+        const unsigned value = tick.fetch_add(1, std::memory_order_relaxed);
+        return time_point{} + std::chrono::milliseconds(value < freezeAtMS ? value : freezeAtMS);
+    }
+};
+#define PH_ORB_SOLVER_TEST_CLOCK BeamTestClock
 #include "../src/PHOrbSolver.cpp"
+#undef PH_ORB_SOLVER_TEST_CLOCK
 #include <cstdio>
 
 static unsigned failures = 0;
@@ -444,6 +460,70 @@ static void FixedFourQualityPolicyTests() {
 #include "orb_healing_policy_tests.inc"
 #include "orb_attack_policy_tests.inc"
 
+static void ParallelBeamCheckpointTests() {
+    Check(AutomaticWorkerLimit(6, "iPhone18,1") == 6 && AutomaticWorkerLimit(12, "iPhone18,1") == 6 &&
+          AutomaticWorkerLimit(3, "iPhone18,1") == 3 && AutomaticWorkerLimit(0, "iPhone18,1") == 1 &&
+          AutomaticWorkerLimit(6, "iPhone11,2") == 4 && AutomaticWorkerLimit(8, "iPad16,3") == 4 &&
+          AutomaticWorkerLimit(6, "iPhone18,3") == 4 && AutomaticWorkerLimit(6, nullptr) == 4,
+          "automatic six-worker policy matches iPhone 17 Pro and respects available CPUs");
+    const auto board = ShapeFixture(PHOrbGoalL);
+    PHOrbSolveOptions options{};
+    options.steps = 2;
+    options.beam = 64;
+    options.threads = 6;
+    options.goals = Goal(PHOrbGoalL);
+    std::atomic_bool cancel{false};
+    const auto solveUntil = [&](const PHOrbSolveOptions &trial, unsigned freezeMS, PHOrbRoute &route) {
+        BeamTestClock::tick = 0;
+        BeamTestClock::freezeAtMS = freezeMS;
+        const auto status = PHOrbSolve(board, trial, cancel, route);
+        BeamTestClock::freezeAtMS = 0;
+        return status;
+    };
+    // Layer one has 30 starts x 4 directions. Cross the 2/3 share first
+    // inside that layer, then inside layer two with an empty attack screen.
+    for (const unsigned budget : {60u, 300u}) {
+        if (budget == 300) options.attack.roster = AttackRosterFixture();
+        options.milliseconds = 2500;
+        PHOrbRoute full{}, paused{};
+        const auto expected = PHOrbSolve(board, options, cancel, full);
+        options.milliseconds = budget;
+        const auto status = solveUntil(options, budget * 2 / 3 + 5, paused);
+        Check(expected == PHOrbSolveStatus::Solved && status == expected && !paused.deadlineReached &&
+              paused.beamExpansion.resumedLayers == 1 && paused.beamExpansion.parallelLayers == 2 &&
+              paused.beamExpansion.peakWorkers == 6 && paused.exploredDepth == 2 && !paused.attackAlternativePasses &&
+              paused.evaluated == full.evaluated && paused.count == full.count &&
+              std::equal(full.cells, full.cells + full.count, paused.cells),
+              budget == 60 ? "a solution found inside the expiring main share preserves the remaining moves" :
+                             "an empty attack screen resumes all remaining parents and directions at the same depth");
+    }
+    // The same second-layer checkpoint has an eligible water-four direction
+    // when the water member benefits from a four. Retain the original red L.
+    auto withFour = options;
+    withFour.attack.roster.members[1].four = 4;
+    PHOrbRoute guided{};
+    Check(solveUntil(withFour, 205, guided) == PHOrbSolveStatus::Solved && !guided.deadlineReached &&
+          !guided.beamExpansion.resumedLayers && guided.attackAlternativePasses == 1 &&
+          guided.attackAlternativeCandidates && guided.goalHits[0] && guided.hazardsSafe,
+          "a feasible attack guide receives its reserved time instead of resuming the main beam");
+    auto shortBudget = options;
+    shortBudget.milliseconds = 60;
+    shortBudget.recoveryPasses = 0;
+    PHOrbRoute partial{};
+    Check(solveUntil(shortBudget, 60, partial) == PHOrbSolveStatus::Solved && partial.deadlineReached &&
+          !partial.beamExpansion.resumedLayers && partial.beamExpansion.parallelLayers == 1 &&
+          partial.exploredDepth == 1 && partial.searchPasses == 1,
+          "a hard deadline publishes the available legal solution without resuming or entering another layer");
+    auto lease = SharedSolverPool().tryAcquire();
+    PHOrbRoute fallback{};
+    options.milliseconds = 2500;
+    Check(lease && PHOrbSolve(board, options, cancel, fallback) == PHOrbSolveStatus::Solved &&
+          fallback.beamExpansion.poolBusy && fallback.beamExpansion.workerLimit == 6 &&
+          fallback.beamExpansion.peakWorkers == 1 && !fallback.beamExpansion.parallelLayers &&
+          !fallback.beamExpansion.extraEvaluationCalls && !fallback.beamExpansion.extraCacheHits,
+          "a held helper pool forces a recorded single-worker fallback");
+}
+
 static void SolverAuditRegressionTests() {
     // 1. SixFourGuide::color must reject templates whose holes are unreachable
     // across a tape wall instead of charging distanceDepth[cell] as low cost.
@@ -542,6 +622,7 @@ static void SolverAuditRegressionTests() {
 }
 
 int main() {
+    ParallelBeamCheckpointTests();
     SolverAuditRegressionTests();
     FourHeartGroupGuidanceTests();
     AttackPolicyTests();

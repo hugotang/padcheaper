@@ -1,4 +1,5 @@
 #include "PHOrbSolver.h"
+#include "PHOrbInventory.h"
 #include "PHOrbAttackQuality.h"
 #include "PHOrbTimedFishing.h"
 #include "PHOrbAssistFishing.h"
@@ -371,6 +372,8 @@ int main() {
     EnemyThreatModelTests();
     EnemyComboSolverTests();
     FourComboSolverTests();
+    FourFirstWaveGeometryTests();
+    FourFiveGroupSolverTests();
     FourRecordedHeartSolverTests();
     MultiplayerModelTests();
     EightSolverTests();
@@ -472,11 +475,20 @@ int main() {
         PHOrbRoute r1{}, r4{};
         const auto s1 = PHOrbSolve(detBoard, opt1, cancel, r1);
         const auto s4 = PHOrbSolve(detBoard, opt4, cancel, r4);
-        Check(s1 == s4 && r1.count == r4.count && !std::memcmp(r1.cells, r4.cells, r1.count) &&
+        Check(s1 == s4 && r1.count >= 2 && r1.count == r4.count && !std::memcmp(r1.cells, r4.cells, r1.count) &&
+              r1.beamExpansion.peakWorkers == 1 && r4.beamExpansion.peakWorkers == 4 &&
               r1.combos == r4.combos && r1.firstWaveCombos == r4.firstWaveCombos &&
               r1.evaluated == r4.evaluated && !r1.deadlineReached && !r4.deadlineReached &&
               r4.evaluationCalls + r4.evaluationCacheHits >= r4.evaluated,
               "parallel beam expansion is deterministic with respect to single-threaded search");
+        auto opt6 = opt1;
+        opt6.threads = 6;
+        PHOrbRoute r6{};
+        const auto s6 = PHOrbSolve(detBoard, opt6, cancel, r6);
+        Check(s6 == s1 && !r6.deadlineReached && r6.beamExpansion.peakWorkers == 6 &&
+              r6.count == r1.count && !std::memcmp(r6.cells, r1.cells, r1.count) &&
+              r6.combos == r1.combos && r6.firstWaveCombos == r1.firstWaveCombos && r6.evaluated == r1.evaluated,
+              "six-worker ordinary search retains serial candidate order and result");
 
         auto spinBoard = Board(6, 5, 88);
         spinBoard.spinnerMask = UINT64_C(1) << 14; spinBoard.spinnerColors = 63;
@@ -490,10 +502,22 @@ int main() {
         PHOrbRoute sr1{}, sr4{};
         const auto ss1 = PHOrbSolve(spinBoard, sp1, cancel, sr1);
         const auto ss4 = PHOrbSolve(spinBoard, sp4, cancel, sr4);
-        Check(ss1 == ss4 && sr1.count == sr4.count && !std::memcmp(sr1.cells, sr4.cells, sr1.count) &&
+        Check(ss1 == ss4 && sr1.count >= 2 && sr1.count == sr4.count && !std::memcmp(sr1.cells, sr4.cells, sr1.count) &&
+              sr1.beamExpansion.peakWorkers == 1 && sr4.beamExpansion.peakWorkers == 4 &&
               sr1.combos == sr4.combos && sr1.evaluated == sr4.evaluated && !sr1.deadlineReached && !sr4.deadlineReached &&
               sr4.evaluationCalls + sr4.evaluationCacheHits == sr4.evaluated,
               "parallel spinner expansion preserves deterministic path and exact cache accounting");
+        auto sp6 = sp1;
+        sp6.threads = 6;
+        PHOrbRoute sr6{};
+        const auto ss6 = PHOrbSolve(spinBoard, sp6, cancel, sr6);
+        const auto &work = sr6.beamExpansion;
+        Check(ss6 == ss1 && !sr6.deadlineReached && sr6.count == sr1.count &&
+              !std::memcmp(sr6.cells, sr1.cells, sr1.count) && sr6.evaluated == sr1.evaluated &&
+              sr6.evaluationCalls + sr6.evaluationCacheHits == sr6.evaluated &&
+              work.workerLimit == 6 && work.peakWorkers == 6 && work.parallelLayers > 1 && !work.poolBusy &&
+              work.duplicateCandidates == work.extraEvaluationCalls + work.extraCacheHits,
+              "six-worker spinner expansion retains serial order and separates duplicate work from accepted scores");
 
         // Concurrent PHOrbSolve calls must safely lease or fall back without races.
         std::array<PHOrbSolveStatus, 3> cStatus{};

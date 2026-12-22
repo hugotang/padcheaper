@@ -519,6 +519,22 @@ typedef struct {
     PHOrbBeamSample samples[PHOrbBeamSampleLimit];
 } PHOrbBeamDiagnostics;
 
+// Per solve. Worker counts include the caller. Extra work is performed by
+// workers but not charged to the retained candidate counters on PHOrbRoute.
+typedef struct {
+    uint8_t workerLimit, peakWorkers;
+    bool poolBusy;
+    uint32_t parallelLayers, resumedLayers, duplicateCandidates;
+    uint32_t extraEvaluationCalls, extraCacheHits;
+    uint64_t parallelMicros; // Wall time in parallel expansion, excluding merge/selection.
+} PHOrbExpansionDiagnostics;
+
+typedef struct {
+    uint8_t targetCombos, passes;
+    bool improved;
+    uint32_t candidates; // Template comparisons, separate from full route evaluations.
+} PHOrbFiveGroupDiagnostics;
+
 typedef struct {
     uint8_t count, cells[PHOrbMaxSteps + 1]; // Includes the starting cell.
     uint8_t combos, erased;
@@ -559,6 +575,8 @@ typedef struct {
     uint8_t firstWaveCombos;
     uint8_t comboDiversityPasses;
     uint32_t comboDiversityCandidates, comboDiversityRounds;
+    PHOrbExpansionDiagnostics beamExpansion;
+    PHOrbFiveGroupDiagnostics fiveGroupGuide;
 } PHOrbRoute;
 
 bool PHOrbDimensionsSupported(unsigned width, unsigned height);

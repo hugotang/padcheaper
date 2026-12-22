@@ -153,10 +153,7 @@ static void FourEnemySkillTimingTests() {
 static void FourRecoveryHandoffTests() {
     for (unsigned fault=0;fault<7;++fault) {
         auto e=[FourConversionEngine new]; FourShortageBoard(e,2); auto &b=e->live;
-        b.assistRecovery.leaderGoals={}; b.assistRecovery.leaderAttackGoals={};
-        b.assistRecovery.leaderMinimumTotalCombo=b.assistRecovery.leaderAttackMinimumCombo=8;
-        std::fill_n(b.board.types,30,uint8_t(1)); // Sufficient inventory; impossible first-wave geometry.
-        b.enemyCombo={}; b.enemyCombo.valid=b.enemyCombo.bonus.valid=true;
+        FourSevenComboBoard(b);
         auto puzzle=[[PHOrbSession alloc] initWithEngine:e]; [puzzle configureSettings:CommonTurnSettings()];
         if (fault==4) {
             NSMutableDictionary *profiles=[PHOrbDefaultProfiles() mutableCopy]; profiles[@"fourComboFallback"]=@NO;

@@ -235,17 +235,18 @@ static void FourRecoveryNativeTests() {
             "skill diagnostics distinguish a local gate from an actual native can-use call");
         [engine armFourRecovery:nullptr afterSearchFailure:NO];
     }
-    for (unsigned fault=0;fault<3;++fault) {
+    for (unsigned fault=0;fault<4;++fault) {
         FourRecoveryNativeFixture(); auto engine=[FourNativeSkillEngine new]; PHOrbSnapshot state{};
         SetSkillRecord(900,169,{6,2000,25});
         SetSkillRecord(1001,71,{4,5,-1}); ObservationSetCooldown(1001,1,4,0);
-        const unsigned counts[6]={3,2,1,20,2,2}; unsigned cell=0;
+        const bool shortage=fault==3;
+        const unsigned counts[6]={3,2,1,shortage ? 20u : 17u,shortage ? 2u : 5u,2}; unsigned cell=0;
         for (unsigned c=0;c<6;++c) for (unsigned i=0;i<counts[c];++i,++cell) {
             const uintptr_t token=Load<uintptr_t>(reinterpret_cast<uint8_t *>(Impl+PHOrbTableOffset+(cell/6*16+cell%6)*8));
             Put<uint8_t>(token,uint8_t(c));
         }
         Check([engine readSmartOnce:&state frame:Frame() reason:nil] &&
-            [engine armFourRecovery:&state afterSearchFailure:fault!=1],"spatial recovery arms the exact observed board and trigger");
+            [engine armFourRecovery:&state afterSearchFailure:!shortage && fault!=1],"spatial recovery arms the exact observed board and trigger");
         if (fault==2) {
             const uintptr_t token=Load<uintptr_t>(reinterpret_cast<uint8_t *>(Impl+PHOrbTableOffset));
             Put<uint8_t>(token,1); // A fresh read must not move failed-search authority to a different board.
@@ -254,10 +255,11 @@ static void FourRecoveryNativeTests() {
             [engine readEnemyCombo:&state frame:Frame() reason:nil],"spatial recovery reads current native leader and Combo evidence");
         NSDictionary *attempt=nil;
         const auto result=[engine useFourConversion:1 expected:&state frame:Frame() diagnostics:&attempt reason:nil];
-        Check(result==(!fault ? PHOrbSkillStarted : fault==1 ? PHOrbSkillUnavailable : PHOrbSkillRejected) &&
-            canUseCalls==unsigned(!fault) && skillStartCalls==unsigned(!fault) && !writes &&
-            [attempt[@"reasonCode"] isEqual:!fault ? @"started" : fault==1 ? @"no-benefit" : @"board-or-source-changed"],
-            "ordinary conversion requires failed-search authority and the same actual board through native dispatch");
+        const bool allowed=!fault || shortage;
+        Check(result==(allowed ? PHOrbSkillStarted : fault==1 ? PHOrbSkillUnavailable : PHOrbSkillRejected) &&
+            canUseCalls==unsigned(allowed) && skillStartCalls==unsigned(allowed) && !writes &&
+            [attempt[@"reasonCode"] isEqual:allowed ? @"started" : fault==1 ? @"no-benefit" : @"board-or-source-changed"],
+            "only proven shortage or failed search on the same board can justify this conversion");
         [engine armFourRecovery:nullptr afterSearchFailure:NO];
     }
     for (unsigned fault=0;fault<4;++fault) {

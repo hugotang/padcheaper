@@ -320,20 +320,29 @@ static void FourRecoveryPolicyTests() {
     m.effectCount=1; m.effects[0]={160,{1,3}};
     Check(!PHOrbFourConversionBenefit(s,1),"pure Combo skills remain outside the conversion capability");
 
-    // 0.5.90 Nere board8: seven inventory groups with twenty light orbs;
-    // full spatial search failed. A two-colour conversion guarantees nine
-    // inventory groups but still requires a new route on the actual board.
+    // 0.5.90 Nere board 8 and 0.5.102 board 7. The old inventory-only
+    // estimate was seven/eight, but neither board can supply six first-wave groups.
     const unsigned concentrated[6]={3,2,1,20,2,2}; cell=0;
     for (unsigned c=0;c<6;++c) for (unsigned j=0;j<concentrated[c];++j) s.board.types[cell++]=uint8_t(c);
     e.leaderMinimumTotalCombo=e.leaderAttackMinimumCombo=6;
     m.effectCount=1; m.effects[0]={71,{4,5,-1}};
-    Check(PHOrbFourInventoryTier(s,concentrated)==2 && !PHOrbFourConversionBenefit(s,1) &&
+    const unsigned twentyTwo[6]={1,1,3,22,2,1};
+    Check(PHOrbFourGoalComboCapacity(concentrated,e.leaderGoals)==5 && PHOrbFourInventoryTier(s,concentrated)==0 &&
+        PHOrbFourConversionBenefit(s,1)==2 && PHOrbFourInventoryTier(s,twentyTwo)==0,
+        "a proven first-wave shortage admits the existing conversion before spatial search");
+    s.enemyCombo.adjustmentTurns=1; s.enemyCombo.adjustment=1;
+    Check(PHOrbFourInventoryTier(s,twentyTwo)==2 && !PHOrbFourConversionBenefit(s,1),
+        "confirmed Combo credit is deducted before testing the geometric ceiling");
+    s.enemyCombo.adjustmentTurns=0;
+    const unsigned spatial[6]={3,2,1,17,5,2}; cell=0;
+    for (unsigned c=0;c<6;++c) for (unsigned j=0;j<spatial[c];++j) s.board.types[cell++]=uint8_t(c);
+    Check(PHOrbFourInventoryTier(s,spatial)==2 && !PHOrbFourConversionBenefit(s,1) &&
         PHOrbFourConversionBenefit(s,1,true,&capacityRecovery)==2 && capacityRecovery,
-        "ordinary conversion improves capacity only after the unchanged board's failed search");
+        "an inventory-sufficient board still requires a failed search before capacity recovery");
     for (unsigned fault=0;fault<9;++fault) {
         auto bad=s; auto &skill=bad.fourSkills.members[1];
         if (fault==0) skill.effects[0]={71,{0,1,2,3,4,5,-1}}; // Lower guaranteed capacity.
-        if (fault==1) skill.effects[0]={9,{0,3}}; // Seven groups remain seven.
+        if (fault==1) skill.effects[0]={9,{2,3}}; // Seven groups remain seven.
         if (fault==2) skill.effects[0]={172,{}}; // Unlock alone is not a conversion.
         if (fault==3) bad.automation.members[1].charge=5;
         if (fault==4) bad.board.flags[0]=PHOrbFlagLocked;
@@ -350,4 +359,21 @@ static void FourRecoveryPolicyTests() {
         Check(!PHOrbFourConversionBenefit(bad,1,true),
             "failed search cannot justify lower/equal capacity, lost conditions, unready, unknown, locked or pure Combo effects");
     }
+    const unsigned beforeFire[6]={3,5,5,4,5,8}, fire[6]={16,0,5,4,5,0};
+    const unsigned beforeWood[6]={7,5,5,3,4,6}, wood[6]={0,5,18,3,4,0};
+    e.heartFourKnown=true; e.heartFourProviders=2;
+    const auto hearts=PHOrbFourSupplyFor(s,beforeFire);
+    const auto red=PHOrbFourSupplyFor(s,fire);
+    Check(hearts.effectiveFour && hearts.hearts==8 && !red.effectiveFour && !red.hearts && red.largest==16 && red.leaderUpper==8,
+        "43734 spends the compatible four-heart supply while restoring HP on board 12");
+    e.leaderMinimumTotalCombo=e.leaderAttackMinimumCombo=8;
+    const auto green=PHOrbFourSupplyFor(s,wood);
+    Check(!PHOrbFourSupplyFor(s,beforeWood).fourCompatible && green.largest==18 && !green.hearts && green.leaderUpper==8 &&
+        PHOrbFourInventoryTier(s,wood)==2,
+        "43740 on board 8 retains exactly the required eight groups, without reserving four of six hearts");
+    Check(PHOrbFourSkillRank(false,2,2000,&hearts,6)>PHOrbFourSkillRank(false,2,2000,&red,4) &&
+        PHOrbFourSkillRank(false,2,2000,&red,6)>PHOrbFourSkillRank(false,2,2000,&green,4) &&
+        PHOrbFourSkillRank(true,0,2000,&green,6)>PHOrbFourSkillRank(true,2,0,&hearts,4) &&
+        PHOrbFourSkillRank(false,2,2000,&green,6)>PHOrbFourSkillRank(false,2,1500,&hearts,4),
+        "only equal heals compare heart supply, usable Combo and concentration before cooldown");
 }

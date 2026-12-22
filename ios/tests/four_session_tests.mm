@@ -188,6 +188,7 @@ static void FourSkillHistoryTests() {
         if (scenario==3) {
             trace[@"skill"]=@43740; trace[@"purpose"]=@"hp-recovery"; trace[@"hpKnown"]=@YES; trace[@"hpBefore"]=@49;
             trace[@"maximumHP"]=@10000; trace[@"projectedHPGain"]=@2000; trace[@"healingBenefit"]=@2000; trace[@"benefitTier"]=@0;
+            trace[@"inventoryBefore"]=@{@"hearts":@6}; trace[@"projectedInventory"]=@{@"hearts":@0}; trace[@"wouldLoseHearts"]=@YES;
         } else if (scenario==0) {
             trace[@"role"]=@"extra"; trace[@"slot"]=@6; trace[@"skill"]=@45539;
             trace[@"catalog"]=@10000000; trace[@"extraRecord"]=@10000041;
@@ -211,11 +212,14 @@ static void FourSkillHistoryTests() {
         trace[@"boardReread"]=@YES; trace[@"confirmedComboBonus"]=@0;
         if (scenario==3) {
             trace[@"status"]=@"healing-unconfirmed"; trace[@"hpAfter"]=@49; trace[@"actualHPGain"]=@0;
+            trace[@"actualInventory"]=@{@"hearts":@1};
             b->skillTrace=[trace copy]; b->preparation=-1; Tick(owner,e,12.4);
             NSDictionary *row=[owner.snapshot[@"lastRun"][@"skillHistory"] firstObject];
             Check(!owner.active && [pending[@"status"] isEqual:@"started"] && [row[@"status"] isEqual:@"healing-unconfirmed"] &&
                 [row[@"receipt"] boolValue] && [row[@"boardReread"] boolValue] && ![row[@"submitted"] boolValue] &&
                 [row[@"projectedTier"] isEqual:@2] && [row[@"benefitTier"] isEqual:@0] &&
+                [row[@"inventoryBefore"][@"hearts"] isEqual:@6] && [row[@"projectedInventory"][@"hearts"] isEqual:@0] &&
+                [row[@"wouldLoseHearts"] isEqual:@YES] && [row[@"actualInventory"][@"hearts"] isEqual:@1] && !pending[@"actualInventory"] &&
                 [row[@"hpKnown"] boolValue] && [row[@"hpBefore"] isEqual:@49] && [row[@"hpAfter"] isEqual:@49] && [row[@"actualHPGain"] isEqual:@0] &&
                 [row[@"projectedHPGain"] isEqual:@2000] && [row[@"healingBenefit"] isEqual:@2000] && [row[@"maximumHP"] isEqual:@10000],
                 "a receipt with no observed HP increase retains its own readback status and never claims healing");
@@ -353,7 +357,7 @@ int main() { @autoreleasepool {
         Check(s.active && e->sends==4 && e->action==PHFourPick,"settled verified draft resumes selection exactly once");
         NSArray<NSDictionary *> *history=s.snapshot[@"nativeHistory"];
         NSDictionary *first=history.lastObject[@"page"];
-        Check([s.snapshot[@"schema"] intValue]==15 && first[@"draftPhase"]!=nil && first[@"globalOverlay"]!=nil,
+        Check([s.snapshot[@"schema"] intValue]==16 && first[@"draftPhase"]!=nil && first[@"globalOverlay"]!=nil,
             "bounded transition history includes modal and phase diagnostics");
     }
     {

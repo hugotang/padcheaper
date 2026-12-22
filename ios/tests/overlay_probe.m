@@ -218,8 +218,12 @@ static UIScrollView *PHProbeScrollParent(UIView *view) {
 static void PHProbeExpandOrbSection(UIWindow *orbWindow, NSString *key) {
     UIButton *header = (UIButton *)PHProbeFind(orbWindow, [@"padcheaper.orbsSection-" stringByAppendingString:key]);
     if (header && ![header.accessibilityValue isEqualToString:@"已展開"]) {
-        [header sendActionsForControlEvents:UIControlEventTouchUpInside];
-        [orbWindow layoutIfNeeded];
+        // The next assertion scrolls and hit-tests in this same callback.
+        // Complete this transition synchronously so UIKit accepts touches.
+        [UIView performWithoutAnimation:^{
+            [header sendActionsForControlEvents:UIControlEventTouchUpInside];
+            [orbWindow layoutIfNeeded];
+        }];
     }
 }
 
@@ -777,6 +781,28 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
     PHProbeExpandOrbSection(orbWindow, @"board");
     PHProbeCheck([boardSection.accessibilityValue isEqualToString:@"已展開"],
         @"Tapping an accordion header expands its settings card");
+    PHOverlaySnapshot goalStorageSnapshot = [orbController valueForKey:@"snapshot"];
+    UISegmentedControl *workerControl = (UISegmentedControl *)PHProbeFind(orbWindow, @"padcheaper.orbsWorkers");
+    NSDictionary *savedOrbSettings = PHProbeJSON(@"config.json")[@"orbs"];
+    PHProbeCheck(workerControl.enabled && workerControl.numberOfSegments == 5 && workerControl.selectedSegmentIndex == 0 &&
+        [[workerControl titleForSegmentAtIndex:0] isEqual:@"自動"] && [[workerControl titleForSegmentAtIndex:4] isEqual:@"6"],
+        @"The worker selector defaults to automatic and offers six workers");
+    UIScrollView *workerScroll = PHProbeScrollParent(workerControl);
+    [workerScroll scrollRectToVisible:[workerControl convertRect:workerControl.bounds toView:workerScroll] animated:NO];
+    [orbWindow layoutIfNeeded];
+    CGRect workerBounds = [workerControl convertRect:workerControl.bounds toView:orbWindow];
+    UIView *workerHit = [orbWindow hitTest:CGPointMake(CGRectGetMidX(workerBounds), CGRectGetMidY(workerBounds)) withEvent:nil];
+    PHProbeCheck(workerScroll && (workerHit == workerControl || [workerHit isDescendantOfView:workerControl]),
+        @"The worker selector is tappable in the expanded board card");
+    for (NSNumber *index in @[@1, @2, @3, @4, @0]) {
+        workerControl.selectedSegmentIndex = index.integerValue;
+        [workerControl sendActionsForControlEvents:UIControlEventValueChanged];
+        NSNumber *expected = @[@0, @1, @2, @4, @6][index.unsignedIntegerValue];
+        PHProbeCheck(workerControl.selectedSegmentIndex == index.integerValue &&
+            [goalStorageSnapshot()[@"orbState"][@"solverThreads"] isEqual:expected] &&
+            [PHProbeJSON(@"config.json")[@"orbs"] isEqual:savedOrbSettings],
+            @"The runtime acknowledges each worker limit without changing saved orb settings");
+    }
     UISwitch *diagonal = (UISwitch *)PHProbeFind(orbWindow, @"padcheaper.orbsDiagonal");
     UISwitch *cascadeShapes = (UISwitch *)PHProbeFind(orbWindow, @"padcheaper.orbsCascadeShapes");
     PHProbeCheck(cascadeShapes.enabled && !cascadeShapes.on,@"Cascade shapes default off without enabling input");
@@ -846,7 +872,6 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
     PHProbeCheck(goalMode.enabled && goalMode.numberOfSegments == 3, @"Native goal modes are available without enabling game input");
     goalMode.selectedSegmentIndex = 2; [goalMode sendActionsForControlEvents:UIControlEventValueChanged];
     PHProbeCheck([PHProbeJSON(@"config.json")[@"orbs"][@"mode"] isEqual:@"leaders"], @"Leader board mode is saved explicitly");
-    PHOverlaySnapshot goalStorageSnapshot = [orbController valueForKey:@"snapshot"];
     PHOverlayAction goalStorageAction = [orbController valueForKey:@"action"];
     __block NSArray *savedGoals = nil, *rescuePayload = nil, *fixedSavedGoals = nil;
     __block NSDictionary *fixedLeaderPlan = nil, *beforeFixedGoals = nil;
@@ -918,6 +943,7 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
             orbFixture = @{@"orbState":@{@"phase":@"preview", @"message":@"預計 5 Combo（不含天降）· 6 步",
                 @"generation":@19, @"canRead":@YES, @"canExecute":@YES, @"canStop":@NO, @"enabled":@YES,
                 @"quality":@"balanced", @"canSetQuality":@YES, @"goalMode":@"combo", @"canSetGoals":@YES, @"goals":savedGoals,
+                @"solverThreads":@0, @"canSetSolverThreads":@YES,
                 @"thornComboPriority":@NO, @"canSetThornPolicy":@YES,
                 @"allowPoisonWithHeartFour":@NO, @"canSetPoisonPolicy":@YES,
                 @"diagonal":@NO, @"canSetDiagonal":@YES,
@@ -1159,6 +1185,8 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
             qualityFailure[@"busy"] = @YES; orbAction = nil; [orbController refresh];
             qualityControl.selectedSegmentIndex = 0; [qualityControl sendActionsForControlEvents:UIControlEventValueChanged];
             PHProbeCheck(!qualityControl.enabled && orbAction == nil, @"Busy session cannot change quality through the control");
+            workerControl.selectedSegmentIndex = 4; [workerControl sendActionsForControlEvents:UIControlEventValueChanged];
+            PHProbeCheck(!workerControl.enabled && orbAction == nil, @"Busy session cannot switch the worker limit");
             thornPriority.on = YES; [thornPriority sendActionsForControlEvents:UIControlEventValueChanged];
             PHProbeCheck(!thornPriority.enabled && orbAction == nil, @"Busy session cannot change thorn ranking for a running route");
             diagonal.on = YES; [diagonal sendActionsForControlEvents:UIControlEventValueChanged];

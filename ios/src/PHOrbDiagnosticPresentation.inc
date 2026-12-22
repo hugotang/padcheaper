@@ -194,6 +194,33 @@ NSDictionary *BeamSelectionTrace(const PHOrbBeamDiagnostics &d) {
         @"selectionMicros":@(d.selectionMicros),@"repairKept":@(d.repairKept),@"samples":samples,
         @"omittedRounds":@(d.rounds-count),@"repairIsGoalProof":@NO};
 }
+NSDictionary *FiveGroupTrace(const PHOrbFiveGroupDiagnostics &guide) {
+    return @{@"targetCombos":@(guide.targetCombos), @"passes":@(guide.passes),
+        @"candidates":@(guide.candidates), @"improved":@(guide.improved)};
+}
+
+NSDictionary *FourSupplyTrace(const PHOrbFourSupply &supply, bool providersKnown, NSDictionary *before) {
+    NSMutableDictionary *trace = [@{@"hearts":@(supply.hearts), @"largestColorCount":@(supply.largest),
+        @"firstWaveComboUpper":@(supply.firstWaveUpper), @"leaderComboUpper":@(supply.leaderUpper),
+        @"heartGroupAvailable":@(supply.hearts >= 3), @"heartFourCompatible":@(supply.fourCompatible),
+        @"effectiveHeartFour":providersKnown ? @(supply.effectiveFour) : (id)NSNull.null} mutableCopy];
+    if (before) {
+        trace[@"lostHeartGroup"] = @([before[@"heartGroupAvailable"] boolValue] && supply.hearts < 3);
+        trace[@"lostEffectiveHeartFour"] = providersKnown ?
+            @([before[@"effectiveHeartFour"] boolValue] && !supply.effectiveFour) : (id)NSNull.null;
+    }
+    return [trace copy];
+}
+
+NSDictionary *BeamExpansionTrace(const PHOrbRoute &route) {
+    const auto &d = route.beamExpansion;
+    if (!d.peakWorkers) return @{@"known":@NO};
+    return @{@"known":@YES, @"workerLimit":@(d.workerLimit), @"peakWorkers":@(d.peakWorkers), @"poolBusy":@(d.poolBusy),
+        @"parallelLayers":@(d.parallelLayers), @"resumedLayers":@(d.resumedLayers), @"parallelMicros":@(d.parallelMicros),
+        @"duplicateCandidates":@(d.duplicateCandidates), @"extraEvaluationCalls":@(d.extraEvaluationCalls),
+        @"extraCacheHits":@(d.extraCacheHits), @"evaluationCallsIncludingExtras":@(uint64_t(route.evaluationCalls) + d.extraEvaluationCalls),
+        @"cacheHitsIncludingExtras":@(uint64_t(route.evaluationCacheHits) + d.extraCacheHits)};
+}
 NSDictionary *ColorPhaseTrace(const PHOrbBoard &released, const PHOrbSolveOptions &options, int independentSpinner = -1) {
     // Diagnose colour-presence clauses on the released candidate only. This
     // does not search, read native state or supply permission to execute.

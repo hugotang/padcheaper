@@ -1093,6 +1093,13 @@ static NSDictionary *PHRuntimeSnapshot(void) {
         orbs[@"searchPasses"], orbs[@"backtracks"], orbs[@"exploredDepth"]];
     diagnostics = [diagnostics stringByAppendingFormat:@"\nOrb evaluation: %@ calls / %@ cache hits (candidate scoring only)",
         orbs[@"evaluationCalls"], orbs[@"evaluationCacheHits"]];
+    NSDictionary *expansion = orbs[@"beamExpansion"];
+    if ([expansion[@"known"] boolValue]) {
+        diagnostics = [diagnostics stringByAppendingFormat:@"\nOrb beam workers: %@/%@ peak / pool busy %@ / %@ parallel layers in %@ us / %@ resumed / %@ duplicates / %@ extra calls / %@ extra hits",
+            expansion[@"peakWorkers"], expansion[@"workerLimit"], expansion[@"poolBusy"], expansion[@"parallelLayers"],
+            expansion[@"parallelMicros"], expansion[@"resumedLayers"], expansion[@"duplicateCandidates"],
+            expansion[@"extraEvaluationCalls"], expansion[@"extraCacheHits"]];
+    }
     diagnostics = [diagnostics stringByAppendingFormat:@"\nOrb multiplayer: %@\nMultiplayer support: explicit local once in 3/4/8P; 8P Auto is scoped to one current match with native skills and fresh per-board gestures; synchronization not device-verified",
         orbs[@"multiplayer"] ?: @{}];
     diagnostics = [diagnostics stringByAppendingFormat:@"\n8P fixed team: %@",orbs[@"eightTeam"] ?: @{}];
@@ -1278,6 +1285,11 @@ static void PHHandleOverlayAction(NSString *action, id value) {
         PHStagePreview=preview ?: @{}; return;
     }
     if ((PHStageTracker.inputStaged || PHFourTracker.inputStaged) && ![@[@"orbsStop",@"copied",@"overlayVisible"] containsObject:action]) return;
+    if ([action isEqual:@"orbsWorkers"]) {
+        if (!PHStageTracker.active && !PHFourTracker.active && [PHOrbTracker configureSolverThreads:value])
+            PHLastStatus = 0;
+        return;
+    }
     if ([action isEqual:@"orbsFourStart"]) {
         PHReloadConfig();
         if (PHStageTracker.active || PHStageTracker.inputStaged || PHFourTracker.active) return;
