@@ -56,7 +56,7 @@ typedef NS_ENUM(NSInteger, PHBattleEntryTeamStatus) {
 @end
 
 FOUNDATION_EXPORT id<PHBattleEngine> PHCreateBattleEngine(void);
-FOUNDATION_EXPORT NSDictionary * _Nullable PHReadNativeCatalogDelta(
-    const uint8_t * _Nullable bundledMask,
+FOUNDATION_EXPORT NSDictionary *PHReadNativeCatalogDelta(
+    const uint8_t *bundledMask,
     size_t bundledMaskBytes,
-    NSArray<NSNumber *> * _Nullable refreshNumbers);
+    NSArray<NSNumber *> *refreshNumbers);

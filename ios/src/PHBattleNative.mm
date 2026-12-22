@@ -583,11 +583,11 @@ static BOOL Perform(const PHBattleState *state, NSUInteger slot, uint16_t form, 
 
 id<PHBattleEngine> PHCreateBattleEngine(void) { return [PHBattleNative new]; }
 
-[[maybe_unused]] static NSDictionary * _Nullable PHReadNativeCatalogDeltaFromHeader(
+[[maybe_unused]] static NSDictionary *PHReadNativeCatalogDeltaFromHeader(
     uintptr_t header,
-    const uint8_t * _Nullable bundledMask,
+    const uint8_t *bundledMask,
     size_t bundledMaskBytes,
-    NSArray<NSNumber *> * _Nullable refreshNumbers) {
+    NSArray<NSNumber *> *refreshNumbers) {
     if (!header || !CheckCode(header, NULL)) return nil;
     const uintptr_t save = header + PHSaveRVA;
     auto readView = [&](ph_native_catalog::MemoryView &view) -> bool {
@@ -766,10 +766,10 @@ id<PHBattleEngine> PHCreateBattleEngine(void) { return [PHBattleNative new]; }
     return payload;
 }
 
-NSDictionary * _Nullable PHReadNativeCatalogDelta(
-    const uint8_t * _Nullable bundledMask,
+NSDictionary *PHReadNativeCatalogDelta(
+    const uint8_t *bundledMask,
     size_t bundledMaskBytes,
-    NSArray<NSNumber *> * _Nullable refreshNumbers) {
+    NSArray<NSNumber *> *refreshNumbers) {
 #ifdef PH_BATTLE_NATIVE_TESTS
     (void)bundledMask; (void)bundledMaskBytes; (void)refreshNumbers;
     return nil;

@@ -64,7 +64,7 @@ static NSData *PHEncodeRGBAAsPNG(const PHBCImage *image) {
     if (!colorSpace) return nil;
     CGDataProviderRef provider = CGDataProviderCreateWithData(NULL, image->bytes, image->byteLength, NULL);
     CGImageRef cgImage = provider ? CGImageCreate(image->width, image->height, 8, 32, (size_t)image->width * 4u,
-        colorSpace, kCGBitmapByteOrderDefault | kCGImageAlphaLast, provider, NULL, false, kCGRenderingIntentDefault) : NULL;
+        colorSpace, (CGBitmapInfo)kCGBitmapByteOrderDefault | (CGBitmapInfo)kCGImageAlphaLast, provider, NULL, false, kCGRenderingIntentDefault) : NULL;
     NSData *png = cgImage ? UIImagePNGRepresentation([UIImage imageWithCGImage:cgImage]) : nil;
     if (cgImage) CGImageRelease(cgImage);
     if (provider) CGDataProviderRelease(provider);
