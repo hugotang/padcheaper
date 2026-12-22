@@ -34,11 +34,12 @@ int main(void) {
                                        @"jp.gungho.pad", @(PHTargetVersion), @(PHTargetBuild), &reason), "original ID requires LC mode");
         Check(!PHBundleIdentityMatches(hostID, @{@"doUseLCBundleId": @YES, @"LCOrignalBundleIdentifier": @"other.game"},
                                        @"jp.gungho.pad", @(PHTargetVersion), @(PHTargetBuild), &reason), "other guest is rejected");
-        hostID[@"CFBundleVersion"] = @"107554";
+        NSString *wrongBuild = [@(PHTargetBuild) stringByAppendingString:@"1"];
+        hostID[@"CFBundleVersion"] = wrongBuild;
         Check(!PHBundleIdentityMatches(hostID, metadata, @"jp.gungho.pad", @(PHTargetVersion), @(PHTargetBuild), &reason) &&
-              [reason containsString:@"107554"], "LC mode still requires the exact iOS build");
+              [reason containsString:wrongBuild], "LC mode still requires the exact iOS build");
         hostID[@"CFBundleVersion"] = @(PHTargetBuild);
-        hostID[@"CFBundleShortVersionString"] = @"23.7.0";
+        hostID[@"CFBundleShortVersionString"] = [@(PHTargetVersion) stringByAppendingString:@".1"];
         Check(!PHBundleIdentityMatches(hostID, metadata, @"jp.gungho.pad", @(PHTargetVersion), @(PHTargetBuild), &reason),
               "LC mode still requires the exact version");
         NSDictionary *previous = @{@"CFBundleIdentifier":@"jp.gungho.pad",
