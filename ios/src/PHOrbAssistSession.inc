@@ -122,7 +122,8 @@
     trace[@"lOnlyAmountConfirmed"] = @NO; _assistTrace = [trace copy];
     if (receipt) {
         NSMutableDictionary *record = [last mutableCopy];
-        record[@"assistRecovery"] = _assistTrace; _executionHistory[_executionHistory.count - 1] = [record copy];
+        record[@"assistRecovery"] = _assistTrace;
+        [self storeExecutionOutcome:record];
         if (confirmed) _lastAssistRecoverySuccess = [record copy];
     }
     if (!confirmed) { [self queueStop:reason]; return NO; }

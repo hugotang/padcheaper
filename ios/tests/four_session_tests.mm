@@ -1,5 +1,6 @@
 #import "PHFourSession.h"
 #include "PHFourPolicy.h"
+#include "PHOrbSessionState.h"
 #include <cstdio>
 
 static unsigned failures;
@@ -151,6 +152,66 @@ static void Picks(PHFourSession *s,FourEngine *e,bool retireOnLast=false) {
     }
 }
 #include "four_revival_session_tests.inc"
+static void FourFinalClockTests() {
+    for (unsigned fps:{15u,30u,60u,90u,120u}) {
+        auto s=Board(); s.fps=fps;
+        s.multiplayer.remainingSeconds=PHOrbTiming::MinimumMatchSeconds(s);
+        Check(PHOrbTiming::MultiplayerSearchRoom(s,true)==PHOrbTiming::MinimumSearchSeconds,
+            "the match owner and puzzle driver agree at the frame-quantized search boundary");
+    }
+    // b5c28b53f75e, run 2. The shared puzzle driver had already completed
+    // eight boards before this match. Its 21st release was this match's 13th.
+    auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu(); b->roster=true;
+    auto owner=[[PHFourSession alloc] initWithEngine:e battle:b]; Draft(owner,e); Picks(owner,e);
+    e->live.page=PHFourBattle; b->live=Board(); b->live.fps=30; b->completed=8;
+    double time=12; Tick(owner,e,time);
+    for (unsigned board=1;board<=13;++board) {
+        ++b->completed; b->busy=false; b->phase=@"complete"; b->live.phase=3;
+        Tick(owner,e,++time);
+        b->live.phase=2;
+        if (board==13) {
+            b->live.multiplayer.clockFlags=5; b->live.multiplayer.networkFlags=3;
+            b->live.multiplayer.remainingSeconds=.569549560546875;
+        }
+        Tick(owner,e,++time);
+    }
+    NSDictionary *waiting=owner.snapshot;
+    Check(owner.active && [waiting[@"phase"] isEqual:@"awaitResults"] && [waiting[@"boards"] isEqual:@13] &&
+        [waiting[@"boardHistory"] count]==13 && [waiting[@"boardHistory"][12][@"releaseConfirmed"] boolValue] &&
+        [waiting[@"releasedCompleted"] isEqual:@21] && ![waiting[@"submittedBoard"] boolValue] &&
+        ![waiting[@"matchMismatch"] count] && b->prepares==13 && b->starts==13,
+        "the final short clock archives all releases without preparing a fourteenth board");
+    b->live.multiplayer.remainingSeconds=0; b->live.multiplayer.clockKnown=false; b->live.multiplayer.clockStart=0;
+    Tick(owner,e,++time);
+    Check(owner.active && b->starts==13,"a retired clock alone is not a result receipt");
+    b->live.phase=67; Tick(owner,e,++time);
+    NSDictionary *run=owner.snapshot[@"lastRun"];
+    Check(!owner.active && [run[@"phase"] isEqual:@"complete"] && [run[@"boardHistory"] count]==13 &&
+        [run[@"resultWait"][@"afterBoards"] isEqual:@13] && [run[@"resultWait"][@"remainingSeconds"] isEqual:@(.569549560546875)] &&
+        [run[@"resultWait"][@"minimumSeconds"] doubleValue]>.86 && b->starts==13 && e->sends==9,
+        "the same native results close the match and retain the clock that prevented another gesture");
+
+    for (unsigned fault=0;fault<6;++fault) {
+        e=[FourEngine new]; b=[FourBattle new]; e->live=Menu(); b->roster=fault!=5;
+        owner=[[PHFourSession alloc] initWithEngine:e battle:b]; Draft(owner,e); Picks(owner,e);
+        e->live.page=PHFourBattle; b->live=Board(); b->live.multiplayer.remainingSeconds=.85;
+        Tick(owner,e,12);
+        if (fault==5) {
+            Check(!owner.active && ![owner.snapshot[@"resultWait"] count],"a short clock cannot conceal a wrong roster");
+            continue;
+        }
+        Check(owner.active && [owner.snapshot[@"phase"] isEqual:@"awaitResults"],
+            "the 50 ms minimum search must also fit after arming, a step and release");
+        b->live.multiplayer.remainingSeconds=5; Tick(owner,e,13);
+        if (fault==0) ++b->live.multiplayer.clockStart;
+        if (fault==1) ++b->live.inputManager;
+        if (fault==2) b->live.input.rawActiveMask=1;
+        if (fault==3) [owner stop:@"manual stop"];
+        Tick(owner,e,fault==4 ? 58 : 14);
+        Check(!owner.active && [owner.snapshot[@"phase"] isEqual:@"stopped"] && !b->starts && !b->prepares && e->sends==9,
+            "clock changes, input, manual stop or timeout end a passive wait without rearming");
+    }
+}
 static void FourSkillStopTests() {
     for (unsigned completed:{20u,21u,22u}) {
         auto e=[FourEngine new]; auto b=[FourBattle new]; e->live=Menu(); b->roster=true;
@@ -298,6 +359,7 @@ static void FourSkillHistoryTests() {
     }
 }
 int main() { @autoreleasepool {
+    FourFinalClockTests();
     FourSkillHistoryTests();
     FourRevivalSessionTests();
     FourRecordedDraftTests();
@@ -357,7 +419,7 @@ int main() { @autoreleasepool {
         Check(s.active && e->sends==4 && e->action==PHFourPick,"settled verified draft resumes selection exactly once");
         NSArray<NSDictionary *> *history=s.snapshot[@"nativeHistory"];
         NSDictionary *first=history.lastObject[@"page"];
-        Check([s.snapshot[@"schema"] intValue]==16 && first[@"draftPhase"]!=nil && first[@"globalOverlay"]!=nil,
+        Check([s.snapshot[@"schema"] intValue]==17 && first[@"draftPhase"]!=nil && first[@"globalOverlay"]!=nil,
             "bounded transition history includes modal and phase diagnostics");
     }
     {

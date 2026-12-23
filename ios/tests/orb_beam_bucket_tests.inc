@@ -198,6 +198,14 @@ static void BeamBucketTests() {
                 "the unmet Combo clause does not invent a missing colour");
         const auto candidates = BeamBucketCandidates(board,score);
         Check(candidates.size() > 32,"enough sentinel candidates survive beyond the largest tested elite prefix");
+        if (spinners && request == 2) {
+            auto thorn = context; thorn.thornStartDiversity = true;
+            CheckBeamSelection(candidates,thorn,32,4,true);
+            auto input = candidates;
+            BeamSelectionScratch scratch(input.size()); std::vector<Node> kept;
+            SelectBeam(input,kept,32,4,thorn,PHOrbMaxGoals,false,scratch);
+            Check(scratch.active.size() > 1,"held origins have separate buckets even with identical colour deficits");
+        }
         // 3 and full-size use the existing partial-sort branch; the others
         // exercise linked buckets with and without an output alternatives pool.
         for (unsigned limit : {3u,4u,8u,32u,unsigned(candidates.size())})

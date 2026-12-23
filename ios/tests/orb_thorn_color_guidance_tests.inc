@@ -59,6 +59,35 @@ static void ThornColorGuidanceTests() {
         "a three-water repair cannot borrow stationary water17 unless that token is initially held");
 
     const auto cells = BoardCells(board); const auto exact = Evaluate(cells,context);
+    auto recovery = context;
+    recovery.thornStartDiversity = recovery.thornColorGuidance = true;
+    const std::vector<ColorMovement> starts{stationary,heldWood,heldWater};
+    Check(ThornStartColor(cells,recovery,starts) == 1,
+        "water has no stationary triple but either held thorn opens a water repair");
+    auto optional = recovery; optional.goals.items[0].count = 4;
+    Check(ThornStartColor(cells,optional,starts) == PHOrbBasicTypes,
+        "a four-of-five request does not force a scarce optional attack colour");
+    unsigned cost = 0;
+    const Bits twoHoles = (Bits(1) << 24) | (Bits(1) << 26);
+    Check(!DistinctSupplyCost(twoHoles,Bits(1) << 25,stationary,1,cost),
+        "one adjacent donor cannot repair two holes in the same fixed triple");
+    recovery.dropColor = recovery.colorFocus = 1;
+    const auto guided = Evaluate(cells,recovery);
+    Check(guided.dropProgress && guided.dropProgress < 4096 && SameEvaluation(guided.result,exact.result),
+        "water proximity can guide the beam without granting a five-colour hit");
+    // Synthetic settled layout with the same inventory, thorns and spinner
+    // phases. It tests gravity only and makes no claim about drag reachability.
+    auto falling = board;
+    const uint8_t arranged[] = {0,5,2,4,4,4, 0,4,2,1,2,3, 0,2,2,2,1,1,
+        2,1,5,2,3,4, 3,3,3,5,5,5};
+    std::copy(std::begin(arranged),std::end(arranged),falling.types);
+    const auto afterDrop = Evaluate(BoardCells(falling),recovery);
+    Check(afterDrop.dropProgress == 4096 && afterDrop.result.goalsMet && !(afterDrop.result.firstWaveColors & 2) &&
+        SameEvaluation(afterDrop.result,Evaluate(BoardCells(falling),context).result),
+        "water above the wood triple joins both right-hand waters only after gravity in every shared phase");
+    auto firstOnly = ColorHeartGoals(); firstOnly.bonusFirstWave = true;
+    Check(!Evaluate(BoardCells(falling),MakeContext(falling,firstOnly)).result.goalsMet,
+        "the same layout cannot satisfy a first-removal five-colour requirement");
     std::array<Bits,PHOrbTypes> colors{};
     for (unsigned i = 0; i < 30; ++i) colors[cells[i]] |= UINT64_C(1) << i;
     EvaluationCache cache(true); cache.nextPass();

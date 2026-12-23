@@ -1,14 +1,16 @@
 #import "PHFourSession.h"
 #include "PHFourPolicy.h"
+#include "PHOrbSessionState.h"
 
 namespace {
-enum class FourRun { Idle, Open, Find, Confirm, Queue, Draft, Battle, Complete, Stopped };
+enum class FourRun { Idle, Open, Find, Confirm, Queue, Draft, Battle, AwaitResults, Complete, Stopped };
 NSString *RunName(FourRun phase) {
     switch (phase) {
         case FourRun::Idle:return @"idle"; case FourRun::Open:return @"lobby";
         case FourRun::Find:return @"overview"; case FourRun::Confirm:return @"confirm";
         case FourRun::Queue:return @"matching"; case FourRun::Draft:return @"draft";
-        case FourRun::Battle:return @"battle"; case FourRun::Complete:return @"complete";
+        case FourRun::Battle:return @"battle"; case FourRun::AwaitResults:return @"awaitResults";
+        case FourRun::Complete:return @"complete";
         case FourRun::Stopped:return @"stopped";
     }
     return @"stopped";
@@ -115,7 +117,7 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
     PHFourAction _action;
     NSString *_message,*_selection,*_readReason,*_stoppedFrom,*_battleReadReason;
     NSDictionary *_lastRun,*_battleProgress,*_battleDriverStatus,*_battleSkillRecovery,*_currentSkill;
-    NSDictionary *_matchMismatch;
+    NSDictionary *_matchMismatch,*_resultWait;
     NSMutableArray<NSDictionary *> *_revivalEvents;
     NSMutableArray<NSDictionary *> *_receipts,*_nativeHistory,*_decisions,*_boardHistory,*_skillHistory;
     NSTimeInterval _started,_changed,_sentAt,_lastTime,_queueStarted,_battleEntered;
@@ -235,7 +237,7 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
     _startAttempted=_battleSeen=_finishAttempted=_acceptAttempted=_recoveringBoard=false; _battleEntered=0; _battleObserved={};
     _battleReadReason=@"";
     _battleProgress=_battleDriverStatus=_battleSkillRecovery=@{}; _boardHistory=[NSMutableArray new];
-    _matchMismatch=@{}; _revivalEvents=[NSMutableArray new];
+    _matchMismatch=_resultWait=@{}; _revivalEvents=[NSMutableArray new];
     _reviving=_revivalHasPause=_revivalHasClock=_betweenBoards=false; _revivalStep=0;
     _revivalOrigin=_revivalPaused=_revivalRunning=_betweenBoardOrigin={}; _revivalAt=_revivalPausedAt=0;
     _releasedCompleted=_revivalExpectedCompleted=0;
@@ -404,6 +406,13 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
     } else _message=@"4P：等待本場原生復活與新時計確認";
     return YES;
 }
+- (void)awaitResults:(const PHOrbSnapshot *)state completed:(NSUInteger)completed time:(NSTimeInterval)time {
+    _phase=FourRun::AwaitResults; _changed=time; _completedBefore=completed;
+    _resultWait=@{@"reason":@"insufficient-match-time",@"afterBoards":@(_boards),
+        @"remainingSeconds":@(state->multiplayer.remainingSeconds),@"fps":@(state->fps),
+        @"minimumSeconds":@(PHOrbTiming::MinimumMatchSeconds(*state))};
+    _message=@"4P：剩餘時間不足以再轉一盤，等待本場結算";
+}
 - (void)play:(PHBattleFrame)frame time:(NSTimeInterval)time {
     // Start this bounded window once at the observed scene entry. Waiting for
     // other players, drafting and the lobby countdown consume a different clock.
@@ -425,6 +434,12 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
     NSDictionary *status=[_battle snapshot];
     [self captureBoardStatus:status];
     const NSUInteger completed=[status[@"completed"] unsignedIntegerValue];
+    // Native may retire the clock before the result phase. A different
+    // nonzero clock cannot complete the old match.
+    if (_phase==FourRun::AwaitResults && s.multiplayer.clockStart && s.multiplayer.clockStart!=_match.multiplayer.clockStart) {
+        _matchMismatch=MatchComparison(_match,s);
+        [self stop:@"4P 等待結算時本場時鐘已改變，已停止"]; return;
+    }
     if (PHOrbBattleEnded(&s) || s.multiplayer.finished) {
         if (!_battleBound || !PHBattleSameIdentity(&_match.identity,&s.identity) ||
             s.inputManager!=_match.inputManager || !s.multiplayer.known || s.multiplayer.localSeat!=_match.multiplayer.localSeat) {
@@ -435,6 +450,15 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
         [self archiveBoard];
         _active=_reviving=false; _phase=FourRun::Complete; _message=@"4P 本場已結束，已停止；不會再配對";
         _lastRun=[self runSnapshot];
+        return;
+    }
+    if (_phase==FourRun::AwaitResults) {
+        if (!PHFourSameEntry(_match,s)) {
+            _matchMismatch=MatchComparison(_match,s);
+            [self stop:@"4P 等待結算時本場來源已改變，已停止"];
+        } else if (completed!=_completedBefore || [_battle stageBusy] || s.moves || s.dragged || !PHInputIsQuiet(&s.input)) {
+            [self stop:@"4P 等待結算時出現其他操作，已停止"];
+        } else if (time-_changed>45) [self stop:@"4P 等待本場結算逾時，已停止"];
         return;
     }
     if ([self handleRevival:&s status:status time:time]) return;
@@ -508,6 +532,10 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
         [self stop:@"4P 目前隊長或隊員與已確認的選人名單不同，已停止"]; return;
     }
     if (!_battleBound) { _match=s; _battleBound=true; }
+    if (s.multiplayer.remainingSeconds<PHOrbTiming::MinimumMatchSeconds(s)) {
+        [self awaitResults:&s completed:completed time:time];
+        return;
+    }
     if (!preparing && [_battle respondsToSelector:@selector(prepareFourBoard:frame:reason:)]) {
         const NSInteger preparation=[_battle prepareFourBoard:&s frame:frame reason:&reason];
         [self capturePreparedSkill];
@@ -516,6 +544,11 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
         if (preparation!=0) return;
     }
     if (![_battle startFourBoard:&s frame:frame reason:&reason]) {
+        if ([_battle respondsToSelector:@selector(fourStartLimitedByClock:fps:)] &&
+            [_battle fourStartLimitedByClock:&s.multiplayer.remainingSeconds fps:&s.fps]) {
+            [self awaitResults:&s completed:completed time:time];
+            return;
+        }
         if ([_battle respondsToSelector:@selector(fourStartCanWait)] && [_battle fourStartCanWait] &&
             time-(_boards ? _changed : _battleEntered)<=45) {
             _message=@"4P：等待同一盤本機窗口與隊員資料穩定"; return;
@@ -683,10 +716,11 @@ NSDictionary *MatchComparison(const PHOrbSnapshot &a,const PHOrbSnapshot &b) {
     NSArray *skills=_currentSkill ? [_skillHistory arrayByAddingObject:[self currentSkillRecord]] : [_skillHistory copy];
     NSDictionary *attempt=_attempted ? @{@"action":ActionName(_action),@"button":@(PHFourButtonID(_action,_sent)),
         @"card":@(_pick),@"accepted":@(_accepted),@"source":PageSnapshot(_sent)} : @{};
-    return @{@"schema":@16,@"runID":@(_runID),@"active":@(_active),@"phase":RunName(_phase),@"message":_message ?: @"",
+    return @{@"schema":@17,@"runID":@(_runID),@"active":@(_active),@"phase":RunName(_phase),@"message":_message ?: @"",
         @"nativeSkillAttempts":@(_nativeSkillAttempts),@"confirmedSkills":@(_confirmedSkills),
         @"skillHistory":skills ?: @[],@"skillHistoryDropped":@(_skillHistoryDropped),
-        @"matchMismatch":_matchMismatch ?: @{},@"revivalWaiting":@(_reviving),@"revivalHistory":[_revivalEvents copy] ?: @[],
+        @"matchMismatch":_matchMismatch ?: @{},@"resultWait":_resultWait ?: @{},
+        @"revivalWaiting":@(_reviving),@"revivalHistory":[_revivalEvents copy] ?: @[],
         @"boardProgress":_battleProgress ?: @{},@"boardDriverStatus":_battleDriverStatus ?: @{},
         @"boardHistory":[_boardHistory copy] ?: @[],@"skillRecovery":_battleSkillRecovery ?: @{},
         @"stoppedFrom":_stoppedFrom ?: @"",

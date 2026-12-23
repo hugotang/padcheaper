@@ -137,7 +137,7 @@
     trace[@"latentOnlyAmountConfirmed"]=@NO; _unmatchableTrace=[trace copy];
     if (context) {
         NSMutableDictionary *record=[last mutableCopy]; record[@"unmatchableRecovery"]=_unmatchableTrace;
-        _executionHistory[_executionHistory.count-1]=[record copy];
+        [self storeExecutionOutcome:record];
         if (clear) _lastUnmatchableRecoverySuccess = _executionHistory.lastObject;
     }
     if (!clear && context && _waitRequiredSkill && _auto.active() && !_auto.eight() &&
@@ -151,7 +151,7 @@
         trace[@"status"]=@"replan-required"; trace[@"continuationNeedsFreshPlan"]=@YES;
         _unmatchableTrace=[trace copy];
         NSMutableDictionary *record=[last mutableCopy]; record[@"unmatchableRecovery"]=_unmatchableTrace;
-        _executionHistory[_executionHistory.count-1]=[record copy];
+        [self storeExecutionOutcome:record];
         return YES;
     }
     if (!clear) { [self queueStop:@"轉珠後尚未確認不可消已解除，可能殘留或再次施加；已停止"]; return NO; }

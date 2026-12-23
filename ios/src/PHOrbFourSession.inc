@@ -9,8 +9,14 @@
     if ([event isEqual:@"released"] && [_searchTrace[@"generation"] isEqual:@(_generation)] && _route.count > 1) {
         row[@"search"] = @{@"generation":@(_generation), @"tier":_goalPlan[@"teamTurnTier"] ?: @"",
             @"steps":@(_route.count - 1), @"firstWaveCombos":@(_route.firstWaveCombos),
+            @"spinnerMask":@(_preview.board.spinnerMask), @"spinnerColors":@(_preview.board.spinnerColors),
+            @"spinnerCount":@(__builtin_popcountll(_preview.board.spinnerMask)),
+            @"spinnerVariants":@(PHOrbSpinnerVariants(&_preview.board)),
+            @"firstWaveColors":_searchTrace[@"evaluation"][@"firstWaveColors"] ?: NSNull.null,
+            @"firstWaveHeartOrbs":_searchTrace[@"evaluation"][@"firstWaveHeartOrbs"] ?: NSNull.null,
             @"budgetMS":@(_solveOptions.milliseconds), @"elapsedMS":@(_route.elapsedMS),
             @"deadline":@(_route.deadlineReached), @"evaluated":@(_route.evaluated),
+            @"spinnerGuide":_searchTrace[@"spinnerGuide"] ?: @{},
             @"fiveGroupGuide":_searchTrace[@"fiveGroupGuide"] ?: @{}, @"fourLeaderOutcome":_searchTrace[@"fourLeaderOutcome"] ?: @{},
             @"beamExpansion":_searchTrace[@"beamExpansion"] ?: @{}, @"solveWindow":_searchTrace[@"solveWindow"] ?: @{}};
     }

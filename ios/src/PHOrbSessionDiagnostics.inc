@@ -28,14 +28,63 @@
         @"lastStop":_eightLastStop ?: @{}};
 }
 
+- (void)recordSpinnerSummary:(NSDictionary *)record {
+    NSDictionary *board = record[@"startBoard"] ?: record[@"board"];
+    const uint64_t mask = [board[@"spinnerMask"] unsignedLongLongValue];
+    if (!mask) return;
+    NSDictionary *search = record[@"capturedSearch"] ?: record[@"search"] ?: record;
+    NSDictionary *evaluation = record[@"startBoard"] ? record[@"releaseEvaluation"] : record[@"evaluation"];
+    NSDictionary *phases = record[@"colorPhases"];
+    NSArray *path = record[@"path"];
+    // A single take is encoded by fishCell/fishColor, without an exchange list.
+    const NSUInteger takes = [record[@"fishing"] boolValue] ? std::max<NSUInteger>(1,[record[@"fishingExchanges"] count]) : 0;
+    id deadline = [search[@"deadlineKnown"] boolValue] ? search[@"deadline"] : nil;
+    NSDictionary *summary = @{@"generation":record[@"generation"], @"dungeon":record[@"dungeon"], @"floor":record[@"floor"],
+        @"wave":record[@"wave"], @"turn":record[@"turn"], @"observedTurn":record[@"observedTurn"] ?: NSNull.null,
+        @"scope":record[@"scope"], @"tier":search[@"turnObjectives"][@"teamTurnTier"] ?: NSNull.null,
+        @"width":board[@"width"], @"height":board[@"height"], @"spinnerMask":@(mask), @"spinnerColors":board[@"spinnerColors"],
+        @"spinnerCount":@(__builtin_popcountll(mask)), @"phaseCount":phases[@"phaseCount"] ?: NSNull.null,
+        @"status":record[@"status"], @"reason":record[@"reason"] ?: @"", @"releaseConfirmed":record[@"releaseConfirmed"] ?: @NO,
+        @"fishing":record[@"fishing"] ?: NSNull.null, @"plannedTakes":path.count ? @(takes) : (id)NSNull.null,
+        @"steps":path.count ? @(path.count-1) : (id)NSNull.null, @"confirmedSteps":record[@"confirmedSteps"] ?: NSNull.null,
+        @"peakWorkers":search[@"beamExpansion"][@"peakWorkers"] ?: NSNull.null, @"spinnerGuide":search[@"spinnerGuide"] ?: @{},
+        @"elapsedMS":search[@"elapsedMS"] ?: NSNull.null, @"totalElapsedMS":search[@"totalElapsedMS"] ?: NSNull.null,
+        @"budgetMS":search[@"budgetMS"] ?: NSNull.null, @"selectedBudgetMS":search[@"selectedBudgetMS"] ?: NSNull.null,
+        @"deadline":deadline ?: NSNull.null, @"originalLeaderMet":phases[@"originalLeaderMet"] ?: NSNull.null,
+        @"goalsMet":evaluation[@"goalsMet"] ?: NSNull.null, @"combos":evaluation[@"combos"] ?: NSNull.null,
+        @"firstWaveCombos":evaluation[@"firstWaveCombos"] ?: NSNull.null, @"firstWaveColors":evaluation[@"firstWaveColors"] ?: NSNull.null,
+        @"firstWaveFourColors":evaluation[@"firstWaveFourColors"] ?: NSNull.null,
+        @"firstWaveHeartOrbs":evaluation[@"firstWaveHeartOrbs"] ?: NSNull.null, @"heartFours":evaluation[@"heartFours"] ?: NSNull.null};
+    // Replace a preview with its acknowledgement. A tier retry gets a new
+    // generation, so its failure and the subsequent release stay distinct.
+    if ([_spinnerHistory.lastObject[@"generation"] isEqual:record[@"generation"]]) [_spinnerHistory removeLastObject];
+    if (_spinnerHistory.count >= 16) [_spinnerHistory removeObjectAtIndex:0];
+    [_spinnerHistory addObject:summary];
+}
+// Commit the acknowledgement and any same-turn follow-up evidence together.
+// Intermediate drag samples stay in the short execution history only.
+- (void)storeExecutionOutcome:(NSDictionary *)execution {
+    _executionHistory[_executionHistory.count - 1] = [execution copy];
+    if (![execution[@"startBoard"][@"spinnerMask"] unsignedLongLongValue]) return;
+    NSMutableDictionary *record = [execution mutableCopy];
+    if ([_searchTrace[@"generation"] isEqual:record[@"generation"]]) record[@"capturedSearch"] = _searchTrace;
+    if ([record[@"status"] isEqual:@"released"] && [record[@"releaseConfirmed"] boolValue])
+        _lastSpinnerSuccess = [record copy];
+    else _lastSpinnerFailure = [record copy];
+    [self recordSpinnerSummary:record];
+}
 - (void)rememberFailedSearch {
     if (![@[@"planning-blocked", @"assist-unavailable", @"enemy-counter-unavailable", @"window-closed",
         @"unmatchable-recovery-unavailable", @"unmatchable-recovery-bonus-unsupported", @"total-combo-unavailable",
         @"insufficient-orbs", @"incompatible-goals", @"goals-unmet", @"unsafe", @"no-route", @"invalid", @"failed",
-        @"replay-failed", @"team-evidence-unavailable"] containsObject:_searchTrace[@"status"]]) return;
+        @"replay-failed", @"insufficient-release-hp", @"team-evidence-unavailable", @"leader-source-changed"] containsObject:_searchTrace[@"status"]]) return;
     // Diagnostic evidence only. Later successful searches and config reloads
     // must not erase the most recent failed attempt in this session.
     _lastFailedSearch = _searchTrace;
+    if ([_searchTrace[@"board"][@"spinnerMask"] unsignedLongLongValue]) {
+        _lastSpinnerFailure = _searchTrace;
+        [self recordSpinnerSummary:_searchTrace];
+    }
 }
 - (void)recordPlanningStatus:(NSString *)status reason:(NSString *)reason {
     // The capture is created before mechanism reads or plan validation. A
@@ -231,6 +280,7 @@
             @"beamSelection":_searchTrace[@"beamSelection"] ?: @{},
             @"beamExpansion":_searchTrace[@"beamExpansion"] ?: @{},
             @"fiveGroupGuide":_searchTrace[@"fiveGroupGuide"] ?: @{},
+            @"spinnerGuide":_searchTrace[@"spinnerGuide"] ?: @{},
             @"fourLeaderOutcome":_searchTrace[@"fourLeaderOutcome"] ?: @{},
             @"solveWindow":_searchTrace[@"solveWindow"] ?: @{},
             @"ignoreComboAbsorb":_searchTrace[@"ignoreComboAbsorb"] ?: @NO,
@@ -265,6 +315,10 @@
         @"observedPhase":@(state->phase), @"observedMultiplayer":MultiplayerTrace(*state),
         @"confirmedSteps":@0, @"releaseEvaluation":@{}, @"releaseConfirmed":@NO};
     NSMutableDictionary *withMechanic = [record mutableCopy];
+    if (_preview.board.spinnerMask && [_searchTrace[@"generation"] isEqual:@(_generation)]) {
+        withMechanic[@"colorPhases"] = _searchTrace[@"colorPhases"];
+        withMechanic[@"observedTurn"] = _searchTrace[@"observedTurn"];
+    }
     withMechanic[@"assistRecovery"] = _assistTrace;
     withMechanic[@"unmatchableRecovery"] = _unmatchableTrace;
     if (_route.fishingExchangeCount) {
@@ -299,7 +353,7 @@
         ![last[@"wave"] isEqual:@(_preview.wave)]) return;
     NSMutableDictionary *record=[last mutableCopy];
     record[@"fixedPlanAfterTurn"]=FixedEffectTrace(*state,last[@"fixedPlanBeforeMove"][@"stage"],@"settled-after-turn");
-    _executionHistory[_executionHistory.count-1]=[record copy];
+    [self storeExecutionOutcome:record];
 }
 - (NSDictionary *)snapshot {
     NSMutableArray *path = [NSMutableArray array], *goalHits = [NSMutableArray array];
@@ -500,6 +554,8 @@
             @"puzzlePending":@(_openingPuzzlePending), @"boundBodySkill":@(_openingBoundSkill), @"steps":[_openingLog copy]},
         @"searchTrace":_searchTrace, @"lastFailedSearch":_lastFailedSearch, @"executionHistory":[_executionHistory copy],
         @"lastFishingSuccess":_lastFishingSuccess ?: @{},
+        @"lastSpinnerSuccess":_lastSpinnerSuccess, @"lastSpinnerFailure":_lastSpinnerFailure,
+        @"spinnerHistory":[_spinnerHistory copy],
         @"lastAssistRecoverySuccess":_lastAssistRecoverySuccess ?: @{},
         @"lastUnmatchableRecoverySuccess":_lastUnmatchableRecoverySuccess ?: @{},
         @"liveReadValid":@(liveReadable), @"searchTraceRelation":traceRelation,

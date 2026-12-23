@@ -16,10 +16,12 @@
 #include "PHOrbSessionState.h"
 #include "PHTargetGenerated.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <iterator>
 #include <memory>
+#include <vector>
 #import "PHOrbDungeonReport.h"
 #include <chrono>
 
@@ -47,8 +49,12 @@ void SetFourPuzzlePriorities(NSMutableDictionary *plan,const PHOrbActivityObject
     plan[@"goalPriorityOrder"]=[order copy];
     plan[@"teamTurnReason"]=[reason copy];
 }
-constexpr double StepSeconds = 0.065, PreviewLifetime = 45, ExecutionLimit = 4, TimeMargin = 0.40;
-constexpr double ArmDelay = 0.35;
+using PHOrbTiming::StepSeconds;
+using PHOrbTiming::StepDuration;
+using PHOrbTiming::TimeMargin;
+using PHOrbTiming::ArmDelay;
+using PHOrbTiming::MultiplayerSearchRoom;
+constexpr double PreviewLifetime = 45, ExecutionLimit = 4;
 constexpr double AutomationSettle = 0.20, SkillTimeout = 30, TurnTimeout = 90;
 constexpr double SkillWindowTimeout = 3;
 bool ResolvingOrbs(uint32_t phase) { return phase >= 3 && phase <= 6; }
@@ -99,16 +105,6 @@ double TimeAvailable(const PHOrbSnapshot &state) {
     if (state.multiplayer.kind == PHOrbMultiplayerThreeSolo)
         return PHOrbMultiplayerWindow(&state) ? move : 0;
     return PHOrbMultiplayerWindow(&state) ? std::min(move, state.multiplayer.remainingSeconds) : 0;
-}
-double StepDuration(const PHOrbSnapshot &state) {
-    return state.fps >= 15 && state.fps <= 120 ? std::ceil(StepSeconds * state.fps) / state.fps : StepSeconds;
-}
-double MultiplayerSearchRoom(const PHOrbSnapshot &state, bool fourPuzzle) {
-    const double available=state.multiplayer.remainingSeconds-ArmDelay-TimeMargin;
-    const double room=available-StepDuration(state);
-    // A native revival can leave just over one second. Reserve most of the
-    // usable time for movement while retaining the 50 ms search minimum.
-    return fourPuzzle ? std::min(room,std::max(.05,available/4)) : room;
 }
 double RouteExecutionLimit(const PHOrbSnapshot &state, const PHOrbRoute &route) {
     const double settle = route.fishingExchangeCount && state.fps ?
@@ -343,10 +339,9 @@ void ApplyPlannedGoalScope(NSDictionary *plan, PHOrbGoalSet &goals) {
 
 // A relaxed tier can fulfil the full leader by coincidence. Check its actual
 // replay against the original predicates and this generation's bonus proof.
-NSDictionary *FourLeaderOutcome(const PHOrbAssistRecoveryState &leader, NSDictionary *comboPlan,
-                                const PHOrbBoard &replay, NSString *tier, const PHOrbEvaluation &selected) {
-    NSMutableDictionary *result = [@{@"tier":tier, @"tierGoalsMet":@(selected.goalsMet),
-        @"firstWaveCombos":@(selected.firstWaveCombos), @"originalLeaderMet":NSNull.null} mutableCopy];
+NSDictionary *OriginalLeaderProof(const PHOrbAssistRecoveryState &leader, NSDictionary *comboPlan,
+                                  PHOrbGoalSet &goals) {
+    NSMutableDictionary *result = [NSMutableDictionary dictionary];
     if (!leader.valid || !leader.leaderGoalsKnown || leader.leaderGoalsPartial || leader.leaderGoalOverflow ||
         !leader.leaderSignature || !PHOrbGoalsValid(&leader.leaderGoals)) {
         result[@"reason"] = @"leader-evidence-unavailable";
@@ -359,23 +354,33 @@ NSDictionary *FourLeaderOutcome(const PHOrbAssistRecoveryState &leader, NSDictio
         result[@"reason"] = @"activation-unavailable";
         return [result copy];
     }
-    PHOrbSolveOptions original{};
-    original.goals = leader.leaderGoals;
+    goals = leader.leaderGoals;
     if (leader.leaderMinimumTotalCombo) {
         if (comboPlan[@"totalComboRequired"]) {
             result[@"requiredFirstWaveCombos"] = comboPlan[@"totalComboRequired"];
             result[@"totalComboBonusSources"] = comboPlan[@"totalComboBonusSources"];
             result[@"totalComboDebit"] = comboPlan[@"totalComboDebit"];
         }
-        if (![comboPlan[@"available"] boolValue] || !PHOrbReadGoals(comboPlan[@"goals"], &original.goals)) {
+        if (![comboPlan[@"available"] boolValue] || !PHOrbReadGoals(comboPlan[@"goals"], &goals)) {
             result[@"reason"] = comboPlan[@"totalComboBlocker"] ?: @"original-goals-unavailable";
             if ([result[@"reason"] isEqual:@"total-combo-limit"]) result[@"originalLeaderMet"] = @NO;
             return [result copy];
         }
-        ApplyPlannedGoalScope(comboPlan, original.goals);
+        ApplyPlannedGoalScope(comboPlan, goals);
     }
+    return [result copy];
+}
+
+NSDictionary *FourLeaderOutcome(NSDictionary *proof, const PHOrbGoalSet &goals,
+                                const PHOrbBoard &replay, NSString *tier, const PHOrbEvaluation &selected) {
+    NSMutableDictionary *result = [proof mutableCopy];
+    result[@"originalLeaderMet"] = proof[@"originalLeaderMet"] ?: NSNull.null;
+    result[@"tier"] = tier;
+    result[@"tierGoalsMet"] = @(selected.goalsMet);
+    result[@"firstWaveCombos"] = @(selected.firstWaveCombos);
+    if (proof[@"reason"]) return [result copy];
     PHOrbEvaluation evaluation{};
-    if (PHOrbEvaluateWithOptions(replay, original, evaluation)) result[@"originalLeaderMet"] = @(evaluation.goalsMet);
+    if (PHOrbEvaluate(replay, goals, evaluation)) result[@"originalLeaderMet"] = @(evaluation.goalsMet);
     else result[@"reason"] = @"original-evaluation-unavailable";
     return [result copy];
 }
@@ -422,6 +427,10 @@ NSMutableDictionary *SearchAttemptTrace(const PHOrbSolveOptions &options, PHOrbS
         trace[@"path"] = RouteCells(route); trace[@"goalHits"] = hits;
         trace[@"goalsMet"] = @(route.goalsMet); trace[@"matchedGoals"] = @(route.matchedGoals);
         trace[@"goalCount"] = @(route.goalCount); trace[@"hazardsSafe"] = @(route.hazardsSafe);
+        const auto &guide = route.spinnerGuide;
+        if (guide.lineRepair || guide.thornStarts)
+            trace[@"spinnerGuide"] = @{@"lineRepair":@(guide.lineRepair), @"thornStarts":@(guide.thornStarts),
+                @"dropColorMask":@(guide.dropColorMask), @"candidates":@(guide.candidates), @"solved":@(guide.solved)};
     }
     return trace;
 }
@@ -632,6 +641,8 @@ struct EightPreparationState {
     bool _openingInFlight, _openingAcknowledged, _openingStarted, _openingPuzzlePending, _openingManual;
     PHOrbSnapshot _openingBefore;
     NSDictionary *_searchTrace, *_lastFailedSearch, *_lastFishingSuccess, *_lastAssistRecoverySuccess, *_lastUnmatchableRecoverySuccess;
+    NSDictionary *_lastSpinnerSuccess, *_lastSpinnerFailure;
+    NSMutableArray<NSDictionary *> *_spinnerHistory;
     NSDictionary *_lastReadIssue;
     NSString *_liveReadReason;
     double _lastReadUptime;
@@ -663,6 +674,8 @@ struct EightPreparationState {
     bool _inputFault, _awaitingStart, _startSent, _monitoring, _readinessMonitoring, _oneShot, _oneShotBound, _smartOnceActive, _fourPuzzle;
     PHOrbSnapshot _oneShotOrigin;
     bool _fourStartWait,_fourRecoveryPending,_fourRecoveryAcknowledged,_fourPreparationDone;
+    double _fourStartRemaining;
+    uint8_t _fourStartFPS;
     bool _fourRecoveryRequested,_fourRouteRecovery,_fourRouteRecoveryAllowed;
     bool _fourRecoveryHealing;
     PHOrbSnapshot _fourReviewBoard;
@@ -730,6 +743,7 @@ struct EightPreparationState {
         _profileLibrary = PHOrbDefaultProfiles(); _activeProfile = @{};
         _openingLog = [NSMutableArray array];
         _searchTrace = @{}; _lastFailedSearch = @{}; _lastFishingSuccess = @{};
+        _lastSpinnerSuccess = @{}; _lastSpinnerFailure = @{}; _spinnerHistory = [NSMutableArray array];
         _lastAssistRecoverySuccess = @{}; _lastUnmatchableRecoverySuccess = @{};
         _executionHistory = [NSMutableArray array];
         _assistTrace = @{}; _unmatchableTrace = @{};
@@ -1387,6 +1401,8 @@ struct EightPreparationState {
     }
     if (!goalsAvailable) {
         NSString *assist = _goalPlan[@"assistRecoveryBlocker"], *combo = _goalPlan[@"totalComboBlocker"], *enemy = _goalPlan[@"enemyCounterBlocker"];
+        NSString *reason = _goalPlan[@"message"] ?: @"求路目標無法解析";
+        if (_preview.board.spinnerMask) [self recordPlanningStatus:@"planning-blocked" reason:reason];
         if ([combo isEqual:@"total-combo-limit"] && [self tryNextFourPlan:combo goals:_goalPlan[@"goals"]]) return;
         const BOOL shapeBlocked = [_goalPlan[@"teamTurnGoalLimit"] boolValue] || [_goalPlan[@"recoveryActive"] boolValue] ||
             [assist isEqual:@"leader-shield-unavailable"] ||
@@ -1394,8 +1410,8 @@ struct EightPreparationState {
             [combo isEqual:@"total-combo-limit"] || [combo isEqual:@"total-combo-goal-limit"] ||
             [enemy isEqual:@"combo-limit"] || [enemy isEqual:@"goal-limit"];
         if (shapeBlocked && [self tryNextTeamTurnPlan:@"planning-blocked" goals:_goalPlan[@"goals"]]) return;
-        _phase = PHOrbSessionPhase::Blocked; _message = _goalPlan[@"message"] ?: @"求路目標無法解析";
-        [self recordPlanningStatus:@"planning-blocked" reason:_message];
+        _phase = PHOrbSessionPhase::Blocked; _message = reason;
+        if (!_preview.board.spinnerMask) [self recordPlanningStatus:@"planning-blocked" reason:_message];
         if (_auto.eight()) [self rememberEightBlock:_goalPlan];
         if (_auto.active() || _oneShot) [self queueStop:_message];
         return;
@@ -1403,18 +1419,19 @@ struct EightPreparationState {
     const double available = TimeAvailable(_live);
     ApplyPlannedGoalScope(_goalPlan, options.goals);
     const bool recordFourLeader = _fourPuzzle && [_goalPlan[@"teamTurnActive"] boolValue];
-    const unsigned originalFourCombo = recordFourLeader ? _preview.assistRecovery.leaderMinimumTotalCombo : 0;
-    NSDictionary *originalFourComboPlan = nil;
-    if (options.attack.roster.known || originalFourCombo) {
+    const bool recordLeader = recordFourLeader || _preview.board.spinnerMask;
+    const unsigned leaderCombo = recordLeader && _preview.assistRecovery.valid ? _preview.assistRecovery.leaderMinimumTotalCombo : 0;
+    NSDictionary *leaderComboPlan = nil;
+    if (options.attack.roster.known || leaderCombo) {
         PHOrbSnapshot bonus=_preview;
         const BOOL known=bonus.enemyCombo.valid ||
-            ([_engine respondsToSelector:@selector(readEnemyCombo:frame:reason:)] &&
+            ((options.attack.roster.known || recordFourLeader) && [_engine respondsToSelector:@selector(readEnemyCombo:frame:reason:)] &&
                 [_engine readEnemyCombo:&bonus frame:_frame reason:nil]);
         // A fallback without an attack roster still has a leader. Its optional
         // diagnostic read stays local and cannot arm or block a gesture.
-        if (originalFourCombo) {
-            originalFourComboPlan = PHOrbPlanWithTotalCombo(@{@"available":@YES,
-                @"goals":PHOrbGoalsJSON(&_preview.assistRecovery.leaderGoals)}, known ? &bonus : nullptr, originalFourCombo);
+        if (leaderCombo) {
+            leaderComboPlan = PHOrbPlanWithTotalCombo(@{@"available":@YES,
+                @"goals":PHOrbGoalsJSON(&_preview.assistRecovery.leaderGoals)}, known ? &bonus : nullptr, leaderCombo);
         }
         if (!known || !bonus.enemyCombo.valid || !bonus.enemyCombo.bonus.valid) options.attack.roster={};
         else if (options.attack.roster.known) {
@@ -1429,6 +1446,9 @@ struct EightPreparationState {
             options.attack.comboAdjustment=int(proven)+(active && c.adjustment>0 ? c.adjustment : 0)-int(debit);
         }
     }
+    PHOrbGoalSet originalLeaderGoals{};
+    NSDictionary *leaderProof = recordLeader ?
+        OriginalLeaderProof(_preview.assistRecovery,leaderComboPlan,originalLeaderGoals) : nil;
     options.attack.masterTiming=MasterTimingForState(_preview);
     if (_fourPuzzle && [_goalPlan[@"teamTurnActive"] boolValue]) {
         options.activity.preferLongMatchAttack=!options.activity.comboBeforeAttack &&
@@ -1480,7 +1500,7 @@ struct EightPreparationState {
         }
         if (_live.multiplayer.kind != PHOrbMultiplayerThreeSolo) {
             const double searchRoom = MultiplayerSearchRoom(_live,_fourPuzzle);
-            if (searchRoom < 0.05) {
+            if (searchRoom < PHOrbTiming::MinimumSearchSeconds) {
                 NSString *reason = @"多人本機操作時間不足，未開始求路";
                 [self recordPlanningStatus:@"window-closed" reason:reason]; [self queueStop:reason]; return;
             }
@@ -1510,7 +1530,11 @@ struct EightPreparationState {
     if (smartFour && (_fourPuzzle || [self fourFallbackEnabled])) {
         const double now=NSProcessInfo.processInfo.systemUptime;
         const double left=_fourSolveDeadline-now;
-        if (left<.03) { [self queueStop:@"4P 本盤求路時間已用完，未追加重試"]; return; }
+        if (left<.03) {
+            NSString *reason = @"4P 本盤求路時間已用完，未追加重試";
+            if (_preview.board.spinnerMask) [self recordPlanningStatus:@"window-closed" reason:reason];
+            [self queueStop:reason]; return;
+        }
         unsigned budgetMS=std::min(options.milliseconds,unsigned(left*1000));
         // Reserve part of this SAME deadline for the weaker achievable tier.
         if (![_goalPlan[@"teamTurnTier"] isEqual:@"four-combo"]) budgetMS=std::max(1u,budgetMS/2);
@@ -1533,7 +1557,6 @@ struct EightPreparationState {
             if (board.spinnerMask & (UINT64_C(1) << i)) { inspected.fishCell = int(i); break; }
         const auto shape = PHOrbInspectMonochromeTemplate(board,inspected);
         if (shape.eligible && shape.minimumExchanges > PHOrbMultiFishingMaxExchanges) {
-            if ([self tryNextTeamTurnPlan:@"exact-four-separator-bound" goals:_goalPlan[@"goals"]]) return;
             NSString *message = MonochromeGeometryFailureMessage(options.goals,shape.minimumExchanges);
             [self recordPlanningStatus:@"no-route" reason:message];
             NSMutableDictionary *trace = [_searchTrace mutableCopy];
@@ -1550,6 +1573,7 @@ struct EightPreparationState {
             trace[@"selectedAttemptIndex"] = @(-1); trace[@"selectedStatus"] = @"none";
             trace[@"path"] = @[]; trace[@"statisticsAvailable"] = @NO;
             _searchTrace = [trace copy]; [self rememberFailedSearch];
+            if ([self tryNextTeamTurnPlan:@"exact-four-separator-bound" goals:_goalPlan[@"goals"]]) return;
             _phase = PHOrbSessionPhase::Stopped; _message = message;
             if (_auto.active() || _oneShot) [self queueStop:message];
             return;
@@ -1993,6 +2017,33 @@ struct EightPreparationState {
             totalStatisticsComplete &= [attempt[@"statisticsAvailable"] boolValue] && [attempt[@"evaluationBreakdownKnown"] boolValue];
         }
         const auto searchElapsed = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
+        // Evaluate the selected prediction on the worker, before a failed
+        // recipe can hand off to another tier. No native reads or input here.
+        if (cancel->load(std::memory_order_relaxed)) return;
+        PHOrbBoard predicted{};
+        const bool replayed = PHOrbHasSearchCandidate(result,route) &&
+            PHOrbReplay(&board,&route,route.count - 1,&predicted);
+        PHOrbEvaluation evaluation{};
+        uint32_t thornDamage = 0; uint8_t thornContacts = 0;
+        auto multiCheckOptions = multiBaseOptions; multiCheckOptions.fishCell = route.fishCell;
+        const bool evaluationValid = replayed && (selectedMulti ?
+            PHOrbEvaluateMultiFishing(board,multiResult.route,multiCheckOptions,multiNeedsRecovery ? &multiRecovery : nullptr,evaluation) :
+            PHOrbEvaluateRoute(board,route,checkedOptions,evaluation,thornDamage,thornContacts));
+        // A zero-exchange multi candidate still uses independent-source phases.
+        if (selectedMulti && evaluationValid)
+            evaluation.hazardsSafe &= PHOrbRemainingThornBudget(&board,&route,0,&checkedOptions.thorns,&thornDamage,&thornContacts);
+        const bool verifiedReplay = evaluationValid && route.thornDamage == thornDamage && route.thornContacts == thornContacts &&
+            route.heartFours == evaluation.heartFours && route.heartMatches == evaluation.heartMatches &&
+            evaluation.goalsMet == route.goalsMet && evaluation.combos == route.combos &&
+            evaluation.firstWaveCombos == route.firstWaveCombos && evaluation.hazardsSafe == route.hazardsSafe &&
+            evaluation.poisonErased == route.poisonErased && evaluation.mortalPoisonErased == route.mortalPoisonErased &&
+            evaluation.unmatchedBombs == route.unmatchedBombs && evaluation.erased == route.erased &&
+            evaluation.matchedGoals == route.matchedGoals && route.goalCount == checkedOptions.goals.count &&
+            std::equal(std::begin(evaluation.goalHits),std::end(evaluation.goalHits),route.goalHits);
+        NSDictionary *phases = verifiedReplay ? ColorPhaseTrace(predicted,checkedOptions,
+            selectedMulti ? int(route.fishCell) : -1,leaderProof,originalLeaderGoals) : nil;
+        NSDictionary *fourLeaderOutcome = verifiedReplay && recordFourLeader ?
+            FourLeaderOutcome(leaderProof,originalLeaderGoals,predicted,goalPlan[@"teamTurnTier"],evaluation) : nil;
         dispatch_async(dispatch_get_main_queue(), ^{
             PHOrbSession *session = weakSelf;
             if (!session || generation != session->_generation || session->_phase != PHOrbSessionPhase::Solving ||
@@ -2085,6 +2136,7 @@ struct EightPreparationState {
             trace[@"beamSelection"] = BeamSelectionTrace(route.beamSelection);
             trace[@"beamExpansion"] = selectedAttempt[@"beamExpansion"] ?: @{@"known":@NO};
             trace[@"fiveGroupGuide"] = selectedAttempt[@"fiveGroupGuide"] ?: @{};
+            if (selectedAttempt[@"spinnerGuide"]) trace[@"spinnerGuide"] = selectedAttempt[@"spinnerGuide"];
             trace[@"squareRecoveryPasses"] = @(route.squareRecoveryPasses);
             trace[@"cascadeRecoveryPasses"] = @(route.cascadeRecoveryPasses);
             trace[@"heartThreeGuidePasses"] = @(route.heartThreeGuidePasses);
@@ -2109,6 +2161,14 @@ struct EightPreparationState {
             if (fishingNotAttemptedMessage.length) failureMessage = [failureMessage stringByAppendingFormat:@"\n%@",fishingNotAttemptedMessage];
             if (thornSearchRestrictionMessage.length) failureMessage = [failureMessage stringByAppendingFormat:@"\n%@",thornSearchRestrictionMessage];
             if (result != PHOrbSolveStatus::Solved) trace[@"reason"] = failureMessage;
+            if (verifiedReplay) {
+                trace[@"predictedBoard"] = BoardTrace(predicted);
+                trace[@"colorPhases"] = phases;
+                trace[@"evaluation"] = FishingEvaluationTrace(evaluation,checkedOptions.goals,selectedMulti);
+                if (selectedMulti) trace[@"evaluationScope"] = @"target-independent-other-shared-phases";
+                if (board.spinnerMask) trace[@"spinnerLeaderProof"] = leaderProof;
+                if (fourLeaderOutcome) trace[@"fourLeaderOutcome"] = fourLeaderOutcome;
+            }
             session->_searchTrace = [trace copy];
             [session rememberFailedSearch];
             // Rebuild from the saved recipe so enemy absorption, total Combo
@@ -2132,48 +2192,25 @@ struct EightPreparationState {
                 if (session->_auto.active() || session->_oneShot) [session queueStop:session->_message];
                 return;
             }
-            PHOrbBoard replay{};
-            PHOrbEvaluation evaluation{};
-            uint32_t thornDamage = 0; uint8_t thornContacts = 0;
-            auto multiCheckOptions = multiBaseOptions; multiCheckOptions.fishCell = route.fishCell;
-            const bool evaluationValid = selectedMulti ?
-                PHOrbEvaluateMultiFishing(board,multiResult.route,multiCheckOptions,multiNeedsRecovery ? &multiRecovery : nullptr,evaluation) :
-                PHOrbEvaluateRoute(board,route,checkedOptions,evaluation,thornDamage,thornContacts);
-            // Preserve the multi planner's independent-source phase scope,
-            // including a zero-exchange candidate; replay damage separately.
-            if (selectedMulti && evaluationValid)
-                evaluation.hazardsSafe &= PHOrbRemainingThornBudget(&board,&route,0,&checkedOptions.thorns,&thornDamage,&thornContacts);
-            if (!PHOrbReplay(&board, &route, route.count - 1, &replay) ||
-                !evaluationValid ||
-                route.thornDamage != thornDamage || route.thornContacts != thornContacts || route.heartFours != evaluation.heartFours ||
-                route.heartMatches != evaluation.heartMatches ||
-                evaluation.goalsMet != route.goalsMet || evaluation.combos != route.combos ||
-                evaluation.firstWaveCombos != route.firstWaveCombos ||
-                evaluation.hazardsSafe != route.hazardsSafe || evaluation.poisonErased != route.poisonErased ||
-                evaluation.mortalPoisonErased != route.mortalPoisonErased ||
-                evaluation.unmatchedBombs != route.unmatchedBombs ||
-                evaluation.erased != route.erased || evaluation.matchedGoals != route.matchedGoals || route.goalCount != checkedOptions.goals.count ||
-                !std::equal(std::begin(evaluation.goalHits), std::end(evaluation.goalHits), route.goalHits)) {
+            if (!verifiedReplay) {
                 trace[@"status"] = @"replay-failed"; trace[@"reason"] = @"路徑重播校驗失敗，已停止";
                 session->_searchTrace = [trace copy]; [session rememberFailedSearch];
                 [session queueStop:@"路徑重播校驗失敗，已停止"]; session->_phase = PHOrbSessionPhase::Fault;
                 return;
             }
-            trace[@"predictedBoard"] = BoardTrace(replay);
-            trace[@"colorPhases"] = ColorPhaseTrace(replay,checkedOptions,selectedMulti ? int(route.fishCell) : -1);
-            trace[@"evaluation"] = FishingEvaluationTrace(evaluation,checkedOptions.goals,selectedMulti);
-            if (recordFourLeader)
-                trace[@"fourLeaderOutcome"] = FourLeaderOutcome(session->_preview.assistRecovery, originalFourComboPlan,
-                    replay, session->_goalPlan[@"teamTurnTier"], evaluation);
             if (session->_preview.enemyTurn.known && !PHOrbCanTakeEnemyTurn(&session->_preview,evaluation.heartMatches>0)) {
+                if (board.spinnerMask) {
+                    trace[@"status"] = @"insufficient-release-hp";
+                    trace[@"reason"] = @"這條路徑的首批回血不足以承受敵傷上限";
+                    session->_searchTrace = [trace copy]; [session rememberFailedSearch];
+                }
                 if ([session tryNextTeamTurnPlan:@"insufficient-release-hp" goals:PHOrbGoalsJSON(&checkedOptions.goals)]) return;
                 [session queueStop:@"這條路徑的首批回血不足以承受敵傷上限"]; return;
             }
             trace[@"fixedConstraints"] = FixedConstraintTrace(evaluation,checkedOptions.fixedBoard,board,trace[@"evaluation"][@"scope"]);
-            session->_searchTrace = [trace copy];
             session->_route = route; session->_phase = PHOrbSessionPhase::Preview; session->_previewAt = session->_now;
-            if (selectedMulti) trace[@"evaluationScope"] = @"target-independent-other-shared-phases";
             session->_searchTrace = [trace copy];
+            if (board.spinnerMask && result == PHOrbSolveStatus::Solved) [session recordSpinnerSummary:session->_searchTrace];
             NSString *summary = [NSString stringWithFormat:@"預計 %u Combo（不含天降／加算）· %u 步 · 約 %.1f 秒",
                 route.combos, route.count - 1, (route.count - 1) * StepDuration(session->_preview)];
             if (session->_auto.eight()) summary = [NSString stringWithFormat:
@@ -2675,7 +2712,7 @@ struct EightPreparationState {
                 [self recordExecution:_releaseComplete ? @"released" : @"cancelled-released" state:&current evaluation:nil];
                 if (_recordingExecution) {
                     NSMutableDictionary *record = [_executionHistory.lastObject mutableCopy]; record[@"releaseConfirmed"] = @YES;
-                    _executionHistory[_executionHistory.count - 1] = [record copy]; _recordingExecution = false;
+                    [self storeExecutionOutcome:record]; _recordingExecution = false;
                     if (_releaseComplete && _route.fishing) _lastFishingSuccess = [record copy];
                 }
                 _ownedOrb = 0;

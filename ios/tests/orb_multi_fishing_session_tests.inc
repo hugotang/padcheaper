@@ -114,6 +114,16 @@ static void MultiFishingSessionTests() {
             [record[@"releaseEvaluation"][@"goalsMet"] boolValue] &&
             [record[@"evaluationScope"] isEqual:@"target-independent-other-shared-phases"],
             "execution diagnostics retain both exchanges and the final successful release");
+        NSDictionary *spinner = state[@"lastSpinnerSuccess"];
+        Check([spinner[@"capturedSearch"][@"generation"] isEqual:record[@"generation"]] &&
+            [[state[@"spinnerHistory"] lastObject][@"plannedTakes"] isEqual:@2] &&
+            [spinner[@"colorPhases"][@"phaseCount"] unsignedIntValue] == (several ? 4u : 2u) &&
+            [spinner[@"colorPhases"][@"scope"] isEqual:record[@"evaluationScope"]] &&
+            [spinner[@"colorPhases"][@"colorClauseCount"] isEqual:@0] && [spinner[@"fishEntries"] isEqual:receipts],
+            "shape-only fishing retains each independent take phase paired with every actual shared phase");
+        for (NSDictionary *phase in spinner[@"colorPhases"][@"phases"])
+            Check([phase[@"goalsMet"] boolValue] && [phase[@"heartFours"] unsignedIntValue] &&
+                ([phase[@"firstWaveFourColors"] unsignedIntValue] & 32),"every phase contains the requested heart four");
         for (NSDictionary *receipt in receipts)
             Check([receipt[@"confirmed"] boolValue] && [receipt[@"exitConfirmed"] boolValue],
                 "each exchange has separate native take and donor-exit confirmation");
@@ -261,6 +271,11 @@ static void MultiFishingSessionTests() {
             !engine->live.dragged && !engine->allowedSpinnerCell && engine->releases == NSUInteger(duringWait),
             "a table change cancels before entry and releases an owned wait without making another swap");
         if (!duringWait) Check(!engine->stages,"a pre-gesture color table change submits no hold or release");
+        NSDictionary *failure = session.snapshot[@"lastSpinnerFailure"];
+        Check(![session.snapshot[@"lastSpinnerSuccess"] count] && [session.snapshot[@"spinnerHistory"] count] == 1 &&
+            [failure[@"reason"] length] && [failure[@"status"] isEqual:duringWait ? @"cancelled-released" : @"cancelled"] &&
+            [failure[@"releaseConfirmed"] boolValue] == duringWait,
+            "an aborted hold stays a failure even when the native cleanup release is confirmed");
     }
 
     {

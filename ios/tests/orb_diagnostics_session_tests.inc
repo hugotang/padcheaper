@@ -86,16 +86,26 @@ static void DiagnosticAssemblySessionTests() {
     }
     {
         FakeOrbEngine *engine = [FakeOrbEngine new]; SetAssistBoard(engine,2);
+        // The bottom-right spinner stays clear of both the L and the drag.
+        engine->live.board.spinnerMask = UINT64_C(1) << 29; engine->live.board.spinnerColors = 63;
         PHOrbSession *session = AssistSession(engine,nil);
         Check(UntilPhase(session,engine,@"turnWaiting"), "successful recovery retention fixture releases its L route");
-        Check(![session.snapshot[@"lastAssistRecoverySuccess"] count],
+        Check(![session.snapshot[@"lastAssistRecoverySuccess"] count] &&
+            [session.snapshot[@"lastSpinnerSuccess"][@"releaseConfirmed"] boolValue] &&
+            ![session.snapshot[@"lastSpinnerSuccess"][@"assistRecovery"][@"actualConfirmed"] boolValue],
             "an accepted gesture alone cannot be marked as confirmed assist recovery");
         NSDictionary *releasedPruning=session.snapshot[@"searchTrace"][@"beamSelection"];
         NSDictionary *releasedExpansion=session.snapshot[@"searchTrace"][@"beamExpansion"];
         NSDictionary *releasedWindow=session.snapshot[@"searchTrace"][@"solveWindow"];
         engine->live.assistRecovery.turns = 0;
+        engine->live.board.spinnerMask = engine->live.board.spinnerColors = 0;
         Check(NextOrbTurn(session,engine), "retention fixture observes the next-turn recovered mechanism");
         NSDictionary *retained = session.snapshot[@"lastAssistRecoverySuccess"];
+        NSDictionary *spinner = session.snapshot[@"lastSpinnerSuccess"];
+        Check([spinner[@"assistRecovery"] isEqual:retained[@"assistRecovery"]] &&
+            [spinner[@"capturedSearch"][@"generation"] isEqual:retained[@"generation"]] &&
+            [session.snapshot[@"spinnerHistory"] count] == 1,
+            "the same release receives its next-turn assist evidence without duplicating the spinner generation");
         Check(retained.count && [retained[@"releaseConfirmed"] boolValue] &&
             [retained[@"assistRecovery"][@"actualConfirmed"] boolValue] &&
             ![retained[@"assistRecovery"][@"lOnlyAmountConfirmed"] boolValue] &&
@@ -112,6 +122,7 @@ static void DiagnosticAssemblySessionTests() {
         }
         Check([session.snapshot[@"executionHistory"] count] == 3 &&
             ![session.snapshot[@"executionHistory"] containsObject:retained] &&
+            [session.snapshot[@"lastSpinnerSuccess"] isEqual:spinner] &&
             [session.snapshot[@"lastAssistRecoverySuccess"] isEqual:retained],
             "successful recovery witness survives eviction from the last-three execution history");
         [session queueStop:@"retention fixture stop"];

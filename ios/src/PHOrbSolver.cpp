@@ -163,11 +163,14 @@ struct Context {
     // Fixed plans may combine first-removal colours with shapes. Only their
     // existing recovery passes use this hint; ordinary eligibility is unchanged.
     bool fixedColorGuidance = false;
-    uint8_t wantedColors = 0, colorFocus = PHOrbBasicTypes;
+    uint8_t wantedColors = 0, colorFocus = PHOrbBasicTypes, dropColor = PHOrbBasicTypes;
     bool guidance = true, stableHints = true, allowPoisonWithHeartFour = false;
     // Alternate ordinary-shape passes change exploration only. Retained
     // candidates are compared using the primary context's scoring scale.
     bool alternateShapeHints = false;
+    bool spinnerLineRepair = false, thornStartDiversity = false;
+    std::array<Bits, PHOrbTypes> spinnerGroups{};
+    uint16_t spinnerColors = 0;
     bool comboDiversity = false;
     bool repairDiversity = false; // Existing ordinary recovery passes only.
     bool squareUniqueSupply = false;
@@ -209,6 +212,7 @@ struct Score {
     uint8_t matchedColors = 0, missingColors = 0, weakestColor = 0;
     uint8_t missing = 0, focus = 0;
     uint8_t heartDistance = 0;
+    uint16_t dropProgress = 0;
 };
 struct Node {
     Cells cells{};
@@ -314,6 +318,7 @@ Context MakeContext(const PHOrbBoard &board, const PHOrbGoalSet &goals, bool gui
     context.minMatch = board.minMatch;
     context.unmatchable = board.unmatchableColors;
     context.variants = PHOrbSpinnerVariants(&board);
+    context.spinnerColors = board.spinnerColors;
     context.guidance = guidance;
     context.blocked = PHOrbBlockedCells(&board);
     if (fishCell >= 0) {
@@ -330,6 +335,7 @@ Context MakeContext(const PHOrbBoard &board, const PHOrbGoalSet &goals, bool gui
     }
     for (unsigned i = 0; i < w * h; ++i) if ((board.spinnerMask & (Bits(1) << i)) && !(board.flags[i] & PHOrbFlagLocked)) {
         context.dynamicSpinners |= Bits(1) << i;
+        if (context.variants > 1) context.spinnerGroups[board.types[i]] |= Bits(1) << i;
         for (unsigned phase = 0; phase < context.variants; ++phase)
             context.spinnerStates[phase][i] = PHOrbSpinnerType(&board, i, phase);
     }
@@ -725,9 +731,30 @@ unsigned NearColor(Bits color, const std::vector<Pattern> &patterns) {
     return best;
 }
 
+// Charge each movable donor at most once. Greedily serve the most distant
+// hole first. This cost only orders repairs, never rejects an actual move.
+template <typename Movement>
+bool DistinctSupplyCost(Bits holes, Bits supply, const Movement &movement, unsigned weight, unsigned &cost) {
+    while (holes) {
+        unsigned hardest = 0, farthest = 0;
+        for (Bits todo = holes; todo; todo &= todo - 1) {
+            const unsigned cell = unsigned(__builtin_ctzll(todo));
+            unsigned distance = 1;
+            while (distance <= movement.distanceDepth[cell] && !(movement.distanceMasks[cell][distance] & supply)) ++distance;
+            if (distance > movement.distanceDepth[cell]) return false;
+            if (distance > farthest) { farthest = distance; hardest = cell; }
+        }
+        const Bits nearest = movement.distanceMasks[hardest][farthest] & supply;
+        supply &= ~(nearest & (~nearest + 1));
+        holes &= ~(Bits(1) << hardest);
+        cost += weight * (farthest - 1);
+    }
+    return true;
+}
+
 struct ColorHint { unsigned value = 0; uint16_t tag = 0; };
 ColorHint RepairColor(Bits color, const std::vector<Pattern> &patterns, unsigned type, const Context &context,
-    const ColorMovement *movement = nullptr) {
+    const ColorMovement *movement = nullptr, bool distinctSupply = false) {
     ColorHint best;
     const Bits blocked = movement ? movement->blocked : context.blocked;
     const auto &distanceMasks = movement ? movement->distanceMasks : context.distanceMasks;
@@ -744,6 +771,10 @@ ColorHint RepairColor(Bits color, const std::vector<Pattern> &patterns, unsigned
         if (3072 * size / (size + cost) <= best.value) continue;
         const Bits supply = color & ~pattern.cells & ~blocked;
         if (Count(supply) < missing) continue;
+        if (movement && distinctSupply && missing > 1) {
+            if (!DistinctSupplyCost(holes,supply,*movement,1,cost)) continue;
+            holes = 0;
+        }
         bool reachable = true;
         while (holes) {
             const unsigned cell = unsigned(__builtin_ctzll(holes)); holes &= holes - 1;
@@ -756,9 +787,38 @@ ColorHint RepairColor(Bits color, const std::vector<Pattern> &patterns, unsigned
         const unsigned value = 3072 * size / (size + cost);
         if (value > best.value) best = {value, uint16_t(1 + p * PHOrbBasicTypes + type)};
     }
-    // Optimistic legal-cell supply distances, not a drag or match proof.
-    // Different holes may share a nearest supplier; exact release scoring
-    // remains the only way to satisfy a colour goal.
+    // Distances order repairs only. A continuous drag still has to move
+    // the donors and pass exact release scoring.
+    return best;
+}
+
+// A required colour may have no fixed triple with all thorns stationary,
+// yet become movable when one particular thorn is the initially held token.
+// Prefer the colour with the fewest such starts. Cascades and phase-specific
+// matches remain possible from every legal start, so never prune by this hint.
+unsigned ThornStartColor(const Cells &initial, const Context &context, const std::vector<ColorMovement> &movements) {
+    if (movements.size() < 2 || context.colorPatternGoal == PHOrbMaxGoals) return PHOrbBasicTypes;
+    unsigned required = 0;
+    for (unsigned g = 0; g < context.goals.count; ++g) {
+        const auto &goal = context.goals.items[g];
+        if ((goal.kind == PHOrbGoalColors && goal.count == Count(goal.colors)) ||
+            (goal.kind == PHOrbGoalMatch && Count(goal.colors) == 1)) required |= goal.colors;
+    }
+    const auto &patterns = context.patterns[context.colorPatternGoal];
+    unsigned best = PHOrbBasicTypes;
+    size_t fewest = movements.size();
+    for (unsigned c = 0; c < PHOrbBasicTypes; ++c) {
+        if (!(required & ~context.unmatchable & (1u << c))) continue;
+        Bits fixed = 0;
+        for (unsigned i = 0; i < context.width * context.height; ++i)
+            if (initial[i] == c) fixed |= Bits(1) << i;
+        fixed &= ~context.dynamicSpinners;
+        if (RepairColor(fixed,patterns,c,context,&movements.front(),true).value) continue;
+        size_t choices = 0;
+        for (size_t i = 1; i < movements.size(); ++i)
+            if (RepairColor(fixed,patterns,c,context,&movements[i],true).value) ++choices;
+        if (choices && choices < fewest) { best = c; fewest = choices; }
+    }
     return best;
 }
 
@@ -779,7 +839,9 @@ void ColorGuidance(Score &score, const std::array<Bits, PHOrbTypes> &colors, con
     for (unsigned c = 0; c < PHOrbBasicTypes; ++c) if (context.wantedColors & (1u << c)) {
         if ((matched & (1u << c)) && !(c == 5 && missingFirstHearts)) score.colorProgress[c] = 4096;
         else {
-            hints[c] = RepairColor(colors[c] & ~context.dynamicSpinners, context.patterns[context.colorPatternGoal], c, context, movement);
+            hints[c] = RepairColor(colors[c] & ~context.dynamicSpinners,context.patterns[context.colorPatternGoal],
+                c,context,movement,context.thornStartDiversity);
+            if (c == context.dropColor) hints[c].value = std::max(hints[c].value,unsigned(score.dropProgress));
             score.colorProgress[c] = hints[c].value;
         }
     }
@@ -838,13 +900,36 @@ void OfferHint(ShapeHints &hints, const ShapeHint &hint) {
     hints.items[at] = hint;
 }
 
+// In a shared rotation, cells of one initial colour change together. A
+// different initial colour cannot be the same target at the same time. Only
+// adjacent *marked* cells merge a filled template into a larger group.
+unsigned SpinnerBorderCost(Bits filled, Bits border, unsigned color, const Context &context) {
+    unsigned worst = Count(MarkedRuns(filled,context) & border);
+    if (!(context.spinnerColors & (1u << color))) return worst;
+    for (Bits group : context.spinnerGroups) if (group)
+        worst = std::max(worst,Count(MarkedRuns(filled | group,context) & border));
+    return worst;
+}
+
+bool SpinnerLineGoals(const Context &context) {
+    if (context.variants < 2 || Count(context.dynamicSpinners) < 2 || !context.shapeGoals) return false;
+    for (unsigned g = 0; g < context.goals.count; ++g) {
+        const auto &goal = context.goals.items[g];
+        if (!ShapeGoal(goal.kind)) continue;
+        if (goal.count != 1 || !context.hasStableLayouts[g] ||
+            (goal.kind != PHOrbGoalPureColumn && goal.kind != PHOrbGoalFour && goal.kind != PHOrbGoalColumn)) return false;
+    }
+    return true;
+}
+
 ShapeHints FindShapeHints(const std::array<Bits, PHOrbTypes> &colors, Bits used,
                          unsigned hits, unsigned g, const Context &context) {
     ShapeHints hints;
     const auto &goal = context.goals.items[g];
     const bool met = hits >= goal.count;
     if (met && goal.count != 1) return hints;
-    const bool exact = goal.kind != PHOrbGoalRow && goal.kind != PHOrbGoalColumn;
+    const bool exact = RemovedGroupShape(goal.kind) ||
+        (context.spinnerLineRepair && goal.kind == PHOrbGoalColumn && context.goals.bonusFirstWave);
     for (unsigned c = 0; c < PHOrbBasicTypes; ++c) {
         if (!(goal.colors & (1u << c)) || (context.unmatchable & (1u << c))) continue;
         const Bits color = colors[c];
@@ -856,7 +941,10 @@ ShapeHints FindShapeHints(const std::array<Bits, PHOrbTypes> &colors, Bits used,
             if (context.stableHints && context.hasStableLayouts[g] && !(pattern.stableColors & (1u << c))) continue;
             ShapeHint hint{pattern.cells, pattern.border, 4096, uint16_t(1 + p * PHOrbBasicTypes + c), uint8_t(c), exact};
             if (met) {
-                if ((pattern.cells & used & color) == pattern.cells) OfferHint(hints, hint);
+                const Bits matched = context.spinnerLineRepair ? color : used & color;
+                if ((pattern.cells & matched) != pattern.cells) continue;
+                if (context.spinnerLineRepair && exact && SpinnerBorderCost(color,pattern.border,c,context)) continue;
+                OfferHint(hints, hint);
                 continue;
             }
             // Additional groups must not overlap or join already counted
@@ -871,35 +959,18 @@ ShapeHints FindShapeHints(const std::array<Bits, PHOrbTypes> &colors, Bits used,
             if (hints.count == HintLimit && 3072 * size / (size + context.shapeHoleWeight * missing) < hints.items.back().value) continue;
             // Only a neighbouring *marked* orb would merge into an exact
             // shape after filling; unmarked same-colour neighbours are fine.
-            const Bits interfering = exact ? MarkedRuns(color | pattern.cells, context) & pattern.border : 0;
-            unsigned cost = context.shapeHoleWeight * missing + context.borderRepairWeight * Count(interfering);
+            unsigned interference = 0;
+            if (exact) interference = context.spinnerLineRepair ? SpinnerBorderCost(color | pattern.cells,pattern.border,c,context) :
+                Count(MarkedRuns(color | pattern.cells, context) & pattern.border);
+            unsigned cost = context.shapeHoleWeight * missing + context.borderRepairWeight * interference;
             hint.value = 3072 * size / (size + cost);
             if (hints.count == HintLimit && hint.value < hints.items.back().value) continue;
             const Bits supply = color & ~pattern.cells & ~used & ~context.blocked;
             if (Count(supply) < missing) continue;
             bool reachable = true;
-            if (context.squareUniqueSupply && goal.kind == PHOrbGoalSquare) {
-                // Nine cells amplify the usual optimistic reuse of one donor
-                // for several holes. The square-only fallback assigns distinct
-                // donors, hardest-to-reach hole first, to guide another beam.
-                // This greedy cost is neither a lower bound nor feasibility
-                // proof; exact matching and the original search are unchanged.
-                Bits available = supply;
-                while (holes) {
-                    unsigned hardest = 0, farthest = 0;
-                    for (Bits todo = holes; todo; todo &= todo - 1) {
-                        const unsigned cell = unsigned(__builtin_ctzll(todo));
-                        unsigned distance = 1;
-                        while (distance <= context.distanceDepth[cell] &&
-                            !(context.distanceMasks[cell][distance] & available)) ++distance;
-                        if (distance > farthest) { farthest = distance; hardest = cell; }
-                    }
-                    if (farthest > context.distanceDepth[hardest]) { reachable = false; break; }
-                    const Bits nearest = context.distanceMasks[hardest][farthest] & available;
-                    available &= ~(nearest & (~nearest + 1));
-                    holes &= ~(Bits(1) << hardest);
-                    cost += context.shapeDistanceWeight * (farthest - 1);
-                }
+            if (context.spinnerLineRepair || (context.squareUniqueSupply && goal.kind == PHOrbGoalSquare)) {
+                if (!DistinctSupplyCost(holes,supply,context,context.shapeDistanceWeight,cost)) continue;
+                holes = 0;
             }
             while (holes && reachable) {
                 const unsigned cell = unsigned(__builtin_ctzll(holes)); holes &= holes - 1;
@@ -909,8 +980,7 @@ ShapeHints FindShapeHints(const std::array<Bits, PHOrbTypes> &colors, Bits used,
                 cost += context.shapeDistanceWeight * (distance - 1);
             }
             if (!reachable) continue;
-            // Supply distances are optimistic: different holes may use the
-            // same nearest orb. Legal swaps and exact evaluation decide hits.
+            // Supply costs are optimistic. Legal swaps and exact evaluation decide hits.
             hint.value = 3072 * size / (size + cost);
             OfferHint(hints, hint);
         }
@@ -1087,10 +1157,10 @@ using FirstWaveGroups = std::array<Bits, PHOrbMaxCells / 3>;
 // a closed form. Assign sorted coordinates to three consecutive cells. Their
 // preferred starting positions have a median that minimizes displacement.
 // This guides exploration only. Every swap still follows the captured board.
-unsigned ThreeHeartLineDistance(Bits hearts,unsigned width,unsigned height) {
+unsigned ThreeOrbLineDistance(Bits orbs,unsigned width,unsigned height) {
     std::array<int,3> xs{},ys{};
     for (unsigned i=0;i<3;++i) {
-        const unsigned cell=unsigned(__builtin_ctzll(hearts)); hearts&=hearts-1;
+        const unsigned cell=unsigned(__builtin_ctzll(orbs)); orbs&=orbs-1;
         xs[i]=int(cell%width); ys[i]=int(cell/width);
     }
     std::sort(xs.begin(),xs.end()); // Bit order already sorts the rows.
@@ -1168,6 +1238,17 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
     auto waveColors = colors;
     std::array<Bits,PHOrbBasicTypes> afterClearColors{};
     for (unsigned wave = 0; wave < size / 3; ++wave) {
+        // A stationary thorn can participate after gravity even when every
+        // first-wave triple is blocked. Rank three donors on the same actual
+        // wave, never by combining cells from different boards or phases.
+        if (context.dropColor < PHOrbBasicTypes) {
+            Bits donors = waveColors[context.dropColor];
+            if (!wave) donors &= ~context.dynamicSpinners;
+            if (Count(donors) == 3) {
+                const unsigned distance = ThreeOrbLineDistance(donors,width,height);
+                score.dropProgress = std::max(score.dropProgress,uint16_t(3072 * 3 / (3 + distance)));
+            }
+        }
         if (wave && context.cascadeGuidance) {
             for (unsigned g = 0; g < context.goals.count; ++g) {
                 const unsigned required = context.goals.items[g].count, hits = result.goalHits[g];
@@ -1377,7 +1458,7 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
             result.masterAttackBaseline=PHOrbAttackBaseline(context.attack.roster,attackMatches,context.attack.comboAdjustment,true);
     }
     if (context.guideHeartMatch) {
-        if (context.activity.preferHeartThree) score.heartDistance=uint8_t(ThreeHeartLineDistance(colors[5],width,height));
+        if (context.activity.preferHeartThree) score.heartDistance=uint8_t(ThreeOrbLineDistance(colors[5],width,height));
         else if (context.activity.preferHeartRecovery) score.heartDistance=uint8_t(HeartRecoveryLineHoles(colors[5],context));
         else if (!(result.firstWaveFourColors&32)) score.heartDistance=uint8_t(FourHeartLineDistance(colors[5],context));
     }
@@ -1387,6 +1468,7 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
     // Partial colour hints must use the same removal scope as exact hits.
     // A cascade-only colour is still missing from a first-wave objective.
     const unsigned goalColors=context.goals.bonusFirstWave ? firstColors : matchedColors;
+    if (context.dropColor < PHOrbBasicTypes && (goalColors & (1u << context.dropColor))) score.dropProgress = 4096;
     for (unsigned g = 0; g < context.goals.count; ++g) {
         const auto &goal = context.goals.items[g];
         if (goal.kind == PHOrbGoalCombo) result.goalHits[g] = context.goals.comboFirstWave ? result.firstWaveCombos : result.combos;
@@ -1402,6 +1484,10 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
                 std::max(result.goalHits[g] * 4096u / goal.count,cascadeProgress[g]);
             continue;
         }
+        // Stable line repair chooses one common template after exact hits
+        // have been intersected. Per-phase best hints can refer to different
+        // columns that each fail at a different point in the cycle.
+        if (context.spinnerLineRepair && ShapeGoal(goal.kind)) continue;
         if (ShapeGoal(goal.kind)) {
             hints[g] = FindShapeHints(colors, used[g], result.goalHits[g], g, context);
             if (hints[g].count) score.layouts[g] = hints[g].items[0].tag;
@@ -1454,7 +1540,8 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
         }
         score.goalProgress[g] = std::max((result.goalHits[g] * 4096 + near) / goal.count,cascadeProgress[g]);
     }
-    if (context.guidance && context.shapeGoals > 1 && !context.cascadeShapes) JointGuidance(score, hints, context);
+    if (context.guidance && context.shapeGoals > 1 && !context.cascadeShapes && !context.spinnerLineRepair)
+        JointGuidance(score, hints, context);
     FinishProgress(score, context);
     score.matchedColors = uint8_t(goalColors);
     result.firstWaveColors = uint8_t(firstColors & 63u);
@@ -1605,8 +1692,30 @@ Score Evaluate(Cells cells, const Context &context) {
             }
         }
         worst.jointPenalty = std::max(worst.jointPenalty, variant.jointPenalty);
+        worst.dropProgress += variant.dropProgress;
         worst.potential = std::min(worst.potential, variant.potential);
         worst.matchedColors &= variant.matchedColors;
+    }
+    // Partial phase coverage is a search hint. Only the intersection above
+    // can give a required colour full credit.
+    if (context.dropColor < PHOrbBasicTypes) worst.dropProgress /= context.variants;
+    if (context.spinnerLineRepair) {
+        std::array<Bits, PHOrbTypes> fixed{};
+        for (Bits rest = context.boardMask & ~context.dynamicSpinners; rest; rest &= rest - 1) {
+            const unsigned cell = unsigned(__builtin_ctzll(rest));
+            fixed[cells[cell]] |= Bits(1) << cell;
+        }
+        std::array<ShapeHints, PHOrbMaxGoals> hints{};
+        for (unsigned g = 0; g < context.goals.count; ++g) {
+            if (!ShapeGoal(context.goals.items[g].kind)) continue;
+            const unsigned hits = worst.result.goalHits[g];
+            // Each clause requests one line. A phase-dependent solution is
+            // still a hit even if no fixed template can explain all phases.
+            hints[g] = FindShapeHints(fixed,0,hits,g,context);
+            if (hints[g].count) worst.layouts[g] = hints[g].items[0].tag;
+            if (!hits) worst.goalProgress[g] = ShapeNear(hints[g],1);
+        }
+        if (context.shapeGoals > 1) JointGuidance(worst,hints,context);
     }
     FinishProgress(worst, context);
     if (context.colorGuidance) {
@@ -2404,6 +2513,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             !board.spinnerMask && !(context.unmatchable & 32) && context.minErase == 3 && context.minMatch <= 3 &&
             std::count(initial.begin(), initial.begin() + size, 5) >= 4);
         PHOrbFiveGroupDiagnostics fiveGroups{};
+        PHOrbSpinnerGuideDiagnostics spinnerGuide{};
         const unsigned groupColor = FiveGroupColor(initial, context, options);
         bool reserveFiveGroups = groupColor < PHOrbBasicTypes && comboUpper >= 6;
         if (reserveFiveGroups) fiveGroups.targetCombos = uint8_t(comboUpper);
@@ -2433,7 +2543,15 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         for (unsigned g = 0; g < options.goals.count; ++g)
             if (options.goals.items[g].kind == PHOrbGoalL && options.goals.items[g].count == 1)
                 singleLRecovery = ordinary && context.shapeGoals == 1;
-        bool stableShapeRecovery = context.variants > 1 && (context.shapeGoals > 1 || singleLRecovery);
+        const bool spinnerRecovery = recover && ordinary && !options.fixedBoard.unmatchableRecoveryColors &&
+            context.variants > 1 && Count(context.dynamicSpinners) >= 2;
+        const bool spinnerLines = spinnerRecovery && SpinnerLineGoals(context);
+        // Only a mandatory colour that gains a repair from a held thorn
+        // warrants reserving time. Subset goals keep their full main beam.
+        const unsigned scarce = spinnerRecovery && context.colorRecovery ?
+            ThornStartColor(initial,context,colorMovements) : unsigned(PHOrbBasicTypes);
+        const bool repairThornStarts = scarce < PHOrbBasicTypes;
+        bool stableShapeRecovery = context.variants > 1 && (context.shapeGoals > 1 || singleLRecovery || spinnerLines);
         for (unsigned g = 0; g < options.goals.count; ++g)
             if (ShapeGoal(options.goals.items[g].kind) && !context.hasStableLayouts[g]) stableShapeRecovery = false;
         // Non-strict fixed attacks keep their full primary opportunity.
@@ -2462,7 +2580,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         const auto primaryDeadline = std::min(primarySearchDeadline,
             linkRescueEligible ? start + (deadline - start) / 2 :
             (context.cascadeShapes && options.recoveryPasses) || sixFourRepair ||
-            (recover && !context.colorRecovery &&
+            (recover && (!context.colorRecovery || repairThornStarts) &&
             context.fixedBoard.mode != PHOrbFixedBoardMode::FourAttack) ? twoThirds : deadline);
         const auto colorFocus = [&](const Context &scoring) {
             if (!found || !scoring.colorGuidance) return unsigned(PHOrbBasicTypes);
@@ -2889,10 +3007,14 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             if (qualityGoal) recovery = MakeDerivedContext(board,context,qualityGoals,true,options.fishCell,options.fishColor);
             recovery.colorGuidance = context.colorRecovery || context.fixedColorGuidance;
             recovery.repairDiversity = ordinary && !options.fixedBoard.unmatchableRecoveryColors;
-            // Retain the original full recovery direction. First-removal
-            // templates cannot represent every cascade around fixed thorns;
-            // their stricter movement hints get separate existing backtracks.
-            recovery.colorFocus = uint8_t(colorFocus(recovery));
+            // Start with the full set of legal origins before pruning can
+            // lose the only thorn that frees a scarce colour. A saved frontier
+            // still explores the normal, phase-dependent colour direction.
+            recovery.thornColorGuidance = recovery.thornStartDiversity = repairThornStarts;
+            recovery.colorFocus = uint8_t(repairThornStarts ? scarce : colorFocus(recovery));
+            if (repairThornStarts && recovery.minErase == 3 && !recovery.goals.bonusFirstWave &&
+                !(recovery.fixedBoard.firstColors & (1u << scarce)) && !(scarce == 5 && recovery.guideFirstWaveHearts))
+                recovery.dropColor = uint8_t(scarce);
             // Alternate layouts can collectively satisfy all phases even
             // when no single layout is phase-independent. Never delete those
             // possibilities from exact evaluation or the recovery search.
@@ -2914,6 +3036,10 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                 // out that repair again. This affects guidance only.
                 recovery.stableHints = true;
                 recovery.borderRepairWeight = 1;
+                if (spinnerLines) {
+                    recovery.spinnerLineRepair = true;
+                    recovery.borderRepairWeight = 3;
+                }
                 if (singleLRecovery) {
                     // One L has no competing shape to separate its edge.
                     // Prefer clearing marked neighbours over filling another
@@ -2930,9 +3056,17 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             // use the original deadline; completed unsuccessful passes still
             // leave their unused time for the existing bounded backtracks.
             const auto recoveryDeadline = stableShapeRecovery || saved.empty() ? deadline : now + (deadline - now) / 2;
+            const unsigned beforeRecovery = evaluated;
             beam = starts;
             search(recovery, SearchPass{startDepth, qualityGoal ? qualityFocus : found ? best.score.focus : 0,
                 recoveryDeadline}.forQualityGoal(qualityGoal));
+            if (recovery.spinnerLineRepair || recovery.thornStartDiversity) {
+                spinnerGuide.lineRepair = recovery.spinnerLineRepair;
+                spinnerGuide.thornStarts = recovery.thornStartDiversity;
+                spinnerGuide.solved = met();
+                spinnerGuide.candidates = evaluated - beforeRecovery;
+                if (recovery.dropColor < PHOrbBasicTypes) spinnerGuide.dropColorMask = uint8_t(1u << recovery.dropColor);
+            }
         }
         // A minimum link alone has no shape-recovery pass. Try one supported
         // row/square/link direction before the remaining backtracks, while
@@ -3018,7 +3152,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             if (qualityGoal) revisit = MakeDerivedContext(board,context,qualityGoals,true,options.fishCell,options.fishColor);
             revisit.colorGuidance = context.colorRecovery || context.fixedColorGuidance;
             revisit.repairDiversity = ordinary && !options.fixedBoard.unmatchableRecoveryColors;
-            revisit.thornColorGuidance = !colorMovements.empty();
+            revisit.thornColorGuidance = !colorMovements.empty() && !(repairThornStarts && saved.empty());
             if (ordinaryShapeRecovery) {
                 revisit.alternateShapeHints = true;
                 // Saved frontiers already provide a different starting beam;
@@ -3375,6 +3509,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         expansion.extraCacheHits -= creditedWorkerHits;
         route.beamExpansion = expansion;
         route.fiveGroupGuide = fiveGroups;
+        route.spinnerGuide = spinnerGuide;
         PHOrbBoard replay{};
         const bool replayed = PHOrbReplay(&board, &route, route.count - 1, &replay);
         // A route that never entered keeps the board colour in the spinner.

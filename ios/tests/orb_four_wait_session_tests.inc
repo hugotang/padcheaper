@@ -1,6 +1,21 @@
 // The retained 0.5.88 run submitted a board then stopped in native phase 8.
 // Exercise the actual puzzle driver at both observation and pre-input edges.
 static void FourWaitSessionTests() {
+    for (unsigned scenario=0;scenario<3;++scenario) {
+        auto e=[SmartOnceTestEngine new]; SmartMultiplayerBoard(e,4);
+        auto session=[[PHOrbSession alloc] initWithEngine:e];
+        PHOrbSnapshot first{}; NSString *reason=nil;
+        Check([session readFourBattle:&first frame:Frame() reason:nil],"paired countdown fixture has a readable first board");
+        if (scenario==2) e->live.remainingFrames=1;
+        else e->live.multiplayer.remainingSeconds=.569549560546875;
+        if (scenario==1) ++e->live.automation.skillUses;
+        double seconds=0; uint8_t fps=0;
+        Check(![session startFourBoard:&first frame:Frame() reason:&reason] && ![session fourStartCanWait] &&
+            [session fourStartLimitedByClock:&seconds fps:&fps]==(scenario==0) &&
+            (scenario || (seconds==e->live.multiplayer.remainingSeconds && fps==e->live.fps)) &&
+            ![session stageBusy] && !e->multiplayerArmed && !e->stages && reason.length,
+            "only a verified match-clock shortage may retire the board at the paired read");
+    }
     {
         auto e=[FourConversionEngine new]; FourShortageBoard(e,5);
         auto session=[[PHOrbSession alloc] initWithEngine:e];
@@ -46,6 +61,10 @@ static void FourWaitSessionTests() {
         Check([session.snapshot[@"generation"] unsignedIntegerValue]==generation && !e->stages,
             "waiting does not renew intent, restart workers or emit touches");
         e->live=before; std::swap(e->live.board.types[0],e->live.board.types[1]);
+        if (boundary == 2) {
+            e->live.board.spinnerMask = (UINT64_C(1) << 4) | (UINT64_C(1) << 11);
+            e->live.board.spinnerColors = 6;
+        }
         Tick(session,e,Frame());
         Check(![session.snapshot[@"fourBoardProgress"][@"waiting"] boolValue] && !e->stages,
             "restored window queues a fresh read instead of executing the old route");
@@ -58,10 +77,17 @@ static void FourWaitSessionTests() {
             [[events valueForKey:@"event"] containsObject:@"released"],"board progress distinguishes acceptance, resumption and actual input/release");
         NSDictionary *search = [events lastObject][@"search"], *trace = session.snapshot[@"searchTrace"];
         Check([search[@"generation"] isEqual:trace[@"generation"]] &&
+            [search[@"spinnerMask"] isEqual:trace[@"board"][@"spinnerMask"]] && [search[@"spinnerCount"] isEqual:@(boundary == 2 ? 2 : 0)] &&
+            [search[@"spinnerColors"] isEqual:trace[@"board"][@"spinnerColors"]] && [search[@"spinnerVariants"] isEqual:@(boundary == 2 ? 2 : 1)] &&
+            [search[@"firstWaveColors"] isEqual:trace[@"evaluation"][@"firstWaveColors"]] &&
+            [search[@"firstWaveHeartOrbs"] isEqual:trace[@"evaluation"][@"firstWaveHeartOrbs"]] &&
             [search[@"solveWindow"] isEqual:trace[@"solveWindow"]] && [search[@"beamExpansion"] isEqual:trace[@"beamExpansion"]] &&
             [search[@"steps"] unsignedIntegerValue] + 1 == [trace[@"path"] count] &&
             [search[@"firstWaveCombos"] isEqual:trace[@"evaluation"][@"firstWaveCombos"]],
             "4P records the fresh released generation and its worker measurements after animation and replanning");
+        if (boundary == 2) Check([session.snapshot[@"lastSpinnerSuccess"][@"generation"] isEqual:search[@"generation"]] &&
+            [trace[@"colorPhases"][@"originalLeaderMet"] isEqual:@YES] && ![trace[@"fishing"] boolValue] && !e->allowedSpinnerCell,
+            "4P records spinners from the replacement board and satisfies its leader without entering either source");
     }
     for (unsigned fault=0;fault<16;++fault) {
         auto e=[SmartOnceTestEngine new]; SmartMultiplayerBoard(e,4);

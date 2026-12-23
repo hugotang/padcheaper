@@ -8,7 +8,7 @@
   const MAX_BYTES = 8 * 1024 * 1024, MAX_RECORDS = 160;
   const COLORS = ['火', '水', '木', '光', '闇', '心', '邪', '毒', '猛毒', '炸彈'];
   const KEYS = ['searchTrace', 'lastFailedSearch', 'lastFishingSuccess', 'lastAssistRecoverySuccess',
-    'lastUnmatchableRecoverySuccess', 'executionHistory'];
+    'lastUnmatchableRecoverySuccess', 'lastSpinnerSuccess', 'lastSpinnerFailure', 'executionHistory'];
   const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   const integer = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max;
   const has = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
@@ -168,7 +168,12 @@
         // goals, which are not a saved search contract. Prefer its trace records.
         const wrapper = object(value.orbState) || KEYS.some(key => has(value, key));
         if (!wrapper && (object(value.startBoard) || object(value.board) || Array.isArray(value.path) ||
-            typeof value.status === 'string' && Array.isArray(value.goals))) add(value, label);
+            typeof value.status === 'string' && Array.isArray(value.goals))) {
+          add(value, label);
+          if (object(value.capturedSearch) && object(value.capturedSearch.board) &&
+              integer(value.generation, 0, Number.MAX_SAFE_INTEGER) && value.capturedSearch.generation === value.generation)
+            add(value.capturedSearch, label + ' › 同次求路');
+        }
         if (object(value.orbState)) visit(value.orbState, label + ' › orbState', depth + 1);
         for (const key of KEYS) if (has(value, key)) visit(value[key], label + ' › ' + key, depth + 1);
       }
@@ -192,6 +197,24 @@
     return {records, warnings};
   }
 
+  function phaseSummary(phase) {
+    if (!integer(phase.firstWaveCombos, 0, 14)) return '';
+    const outcome = value => value === true ? '達成' : value === false ? '未達成' : '未記錄';
+    const groups = values => {
+      if (!Array.isArray(values) || values.length !== 6 || !values.every(n => integer(n, 0, 14))) return '未記錄';
+      return values.map((count, i) => count ? COLORS[i] + '×' + count : '').filter(Boolean).join('／') || '無';
+    };
+    const parts = ['首消 ' + phase.firstWaveCombos + 'C'];
+    if (integer(phase.combos, 0, 14)) parts.push('總計 ' + phase.combos + 'C');
+    parts.push('原隊長' + outcome(phase.originalLeaderMet), '所選目標' + outcome(phase.goalsMet),
+      '獨立直列 ' + groups(phase.pureColumnGroups), '四消 ' + names(phase.firstWaveFourColors),
+      '橫排 ' + groups(phase.rowGroups), '3×3 ' + groups(phase.squareGroups));
+    if (integer(phase.firstWaveHeartOrbs, 0, 42)) parts.push('消心 ' + phase.firstWaveHeartOrbs + ' 顆');
+    if (integer(phase.baselineHeartHealingEstimate, 0, Number.MAX_SAFE_INTEGER))
+      parts.push('基礎回血估算 ' + phase.baselineHeartHealingEstimate);
+    return parts.join(' · ');
+  }
+
   function phaseRows(record) {
     const trace = record.phases;
     if (trace.valid !== true || trace.applicable !== true) return [];
@@ -200,13 +223,13 @@
       const label = '共用 ' + String(phase.sharedPhase) +
         (integer(phase.independentPhase, 0, 63) ? '／取色格 ' + phase.independentPhase : '');
       const deficits = array(phase.deficits).slice(0, 6);
-      const message = !Array.isArray(phase.deficits) ? '缺少缺口資料' : !deficits.length ? '已記錄的顏色條款均達成' :
+      const message = trace.colorClauseCount === 0 ? '' : !Array.isArray(phase.deficits) ? '缺少缺口資料' : !deficits.length ? '已記錄的顏色條款均達成' :
         deficits.map(d => !object(d) ? '缺口資料無效' : '目標 ' + (integer(d.goalIndex, 0, 5) ? d.goalIndex + 1 : '?') +
           (d.firstWaveOnly === true ? ' 首消還差 ' : ' 還差 ') + (integer(d.additionalColorsNeeded, 1, 6) ? d.additionalColorsNeeded : '?') +
           ' 種；可補選項：' + names(d.absentAllowedColors)).join('；');
       const mixed = trace.firstWaveHeartsRequired === true && trace.firstWaveOnly === false && integer(phase.firstWaveColors, 0, 63);
       const matched = names(phase.matchedColors) + (mixed ? '（首消 ' + names(phase.firstWaveColors) + '）' : '');
-      return {label, message, matched};
+      return {label, message: [phaseSummary(phase), message].filter(Boolean).join('。'), matched};
     });
   }
   return {MAX_BYTES, MAX_RECORDS, COLORS, bit, names, board, parse, phaseRows};

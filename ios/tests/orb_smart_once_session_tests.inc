@@ -1,12 +1,16 @@
 // One-shot policy coverage on bounded legal swaps. These cases use the real
 // Session/planner and preserve separate native evidence reads.
 #include "orb_attack_fixture.h"
-@interface SmartOnceTestEngine : FixedTestEngine
+@interface SmartOnceTestEngine : FixedTestEngine {
+@public
+    unsigned shortClockOnRead;
+}
 @end
 @implementation SmartOnceTestEngine
 - (BOOL)readSmartOnce:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
     if (![self readAutomation:state frame:frame reason:reason]) return NO;
     if (!PHOrbSmartPlanningMode(state)) return NO;
+    if (shortClockOnRead && --shortClockOnRead==0) state->multiplayer.remainingSeconds=.569549560546875;
     state->automation.window=false;
     return YES;
 }
@@ -186,6 +190,31 @@ static void SmartMultiplayerSessionTests() {
 
 static void SmartOnceSessionTests() {
     SmartMultiplayerSessionTests();
+    {
+        // Only a harmless fire swap is possible. Spinner 4 extends the water
+        // four in phase 1. The fire shield still works in both phases.
+        auto e = [SmartOnceTestEngine new]; CommonTeamBoard(e,false);
+        auto &board = e->live.board; auto &leader = e->live.assistRecovery;
+        board.spinnerMask = (UINT64_C(1) << 4) | (UINT64_C(1) << 11); board.spinnerColors = 6;
+        leader.leaderGoals.items[1] = {PHOrbGoalFour,2,1,0};
+        leader.leaderShieldKnown = true; leader.leaderShieldGoals.count = 1;
+        leader.leaderShieldGoals.items[0] = leader.leaderGoals.items[0];
+        auto session = TeamOnceSession(e,AssistSettings(NO));
+        Check(UntilPhase(session,e,@"complete") && e->releases == 1 && !e->skillAttempts,
+            "a failed water four can use a new, fully checked fire-shield tier");
+        NSDictionary *state = session.snapshot, *failed = state[@"lastSpinnerFailure"], *released = state[@"lastSpinnerSuccess"];
+        NSArray *history = state[@"spinnerHistory"], *phases = released[@"colorPhases"][@"phases"];
+        Check(history.count == 2 && [history[0][@"generation"] isEqual:failed[@"generation"]] &&
+            [history[1][@"generation"] isEqual:released[@"generation"]] && [history[1][@"tier"] isEqual:@"shield"] &&
+            [history[1][@"originalLeaderMet"] isEqual:@NO] && [failed[@"evaluation"][@"goalsMet"] isEqual:@NO] &&
+            [failed[@"colorPhases"][@"phaseCount"] isEqual:@2] && [failed[@"predictedBoard"][@"types"] count] == 30,
+            "tier retries preserve the replayed failure and the independently acknowledged shield generation");
+        Check(phases.count == 2 && [phases[0][@"originalLeaderMet"] isEqual:@YES] && [phases[1][@"originalLeaderMet"] isEqual:@NO] &&
+            [phases[0][@"goalsMet"] boolValue] && [phases[1][@"goalsMet"] boolValue] &&
+            ([phases[0][@"firstWaveFourColors"] unsignedIntValue] & 2) && !([phases[1][@"firstWaveFourColors"] unsignedIntValue] & 2) &&
+            [phases[0][@"heartFours"] isEqual:@1] && [phases[1][@"heartRecoveryUnits"] unsignedIntValue] > 0,
+            "each phase distinguishes the full leader, shield, attack four and heart recovery on the same prediction");
+    }
     for (bool smart : {false,true}) {
         auto e=[SmartOnceTestEngine new]; CommonTeamBoard(e,false);
         // A rescue rule, assist-void setting and absorption are intentionally

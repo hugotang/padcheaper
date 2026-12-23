@@ -154,7 +154,62 @@ static void SingleFishingColorCacheTests() {
     }
 }
 
+static void SpinnerLineRepairTests() {
+    // Only the six-cell mask came from the log. This synthetic board puts
+    // a wood column and a heart four next to the top and bottom spinners.
+    auto board = ColorSpinnerGuidanceBoard();
+    board.spinnerMask = UINT64_C(201461772); board.spinnerColors = 63;
+    std::fill_n(board.types,30,uint8_t(1));
+    for (unsigned i : {1u,7u,13u,19u,25u}) board.types[i] = 2;
+    for (unsigned i : {8u,9u,10u,11u}) board.types[i] = 5;
+    for (unsigned i : {2u,3u,12u,17u,26u,27u}) board.types[i] = 0;
+    auto goals = Goal(PHOrbGoalPureColumn,4);
+    goals.items[goals.count++] = {PHOrbGoalFour,32,1,0};
+    for (bool together : {true,false}) {
+        board.types[3] = board.types[27] = together ? 0 : 1;
+        auto primary = MakeContext(board,goals,true,false,true);
+        Check(SpinnerLineGoals(primary) && primary.patterns[0].size() == 6,
+            "the six-spinner mask permits one fixed column and a separate four");
+        Bits stable = 0;
+        for (const auto &pattern : primary.patterns[0]) if (pattern.stableColors) stable |= pattern.cells & 63;
+        Check(stable == 18,"only the second and fifth columns avoid all six dynamic cells");
+        const auto &column = primary.patterns[0][1];
+        Check(SpinnerBorderCost(column.cells,column.border,2,primary) == (together ? 2u : 0u),
+            "only synchronized marked branches at both ends interfere with a pure wood column");
+        auto repair = primary; repair.spinnerLineRepair = true;
+        const auto score = Evaluate(BoardCells(board),repair);
+        Check(SameEvaluation(score.result,Evaluate(BoardCells(board),primary).result) &&
+            score.result.goalsMet == !together && score.result.goalHits[0] == unsigned(!together) &&
+            score.result.goalHits[1] == 1 && score.result.heartFours == 1 && score.layouts[1],
+            "stable guidance preserves exact hits for every shared phase, including the isolated heart four");
+        auto shifted = board;
+        for (unsigned i = 0; i < 30; ++i) shifted.types[i] = PHOrbSpinnerType(&board,i,1);
+        auto rephased = MakeContext(shifted,goals,true,false,true); rephased.spinnerLineRepair = true;
+        Check(SameScore(score,Evaluate(BoardCells(shifted),rephased)),
+            "guidance uses the same joint template after a common phase shift");
+
+        // Freeze all but one equal-colour swap so public search can only
+        // return this layout. The unsuccessful case must visit recovery.
+        auto bounded = board; bounded.fixedStart = 5;
+        bounded.tapeMask = ((Bits(1) << 30) - 1) & ~(Bits(3) << 4);
+        for (unsigned i = 0; i < 30; ++i)
+            if (bounded.tapeMask & (Bits(1) << i)) bounded.flags[i] = PHOrbFlagTape;
+        PHOrbSolveOptions options; options.steps = 1; options.goals = goals; options.threads = 1;
+        std::atomic_bool cancel{false}; PHOrbRoute route{};
+        const auto status = PHOrbSolve(bounded,options,cancel,route);
+        Check(status == (together ? PHOrbSolveStatus::GoalsUnmet : PHOrbSolveStatus::Solved) &&
+            route.count == 2 && route.spinnerGuide.lineRepair == together && !route.spinnerGuide.solved &&
+            route.spinnerGuide.candidates == unsigned(together) && route.searchPasses == (together ? 2u : 1u),
+            "the public solver invokes the line repair only for the failed phase and keeps the original one-swap limit");
+    }
+    goals.items[1].count = 2;
+    Check(!SpinnerLineGoals(MakeContext(board,goals)),"repeated fours keep the multi-group guidance");
+    goals.count = 1; board.spinnerMask = UINT64_C(1) << 2;
+    Check(!SpinnerLineGoals(MakeContext(board,goals)),"one source keeps ordinary single-spinner guidance");
+}
+
 static void ColorSpinnerGuidanceTests() {
+    SpinnerLineRepairTests();
     ColorRecoveryPolicyTests();
     ColorSpinnerCacheTests();
     SingleFishingColorCacheTests();

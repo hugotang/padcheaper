@@ -65,6 +65,13 @@ static void ReportedColorSpinnerSolverTests() {
         if (!fixture && route.count && !route.deadlineReached)
             Check(route.goalHits[0] >= 4 && route.goalHits[1] >= 1,
                 "completed four-spinner searches retain four colours plus heart across relabeling and rotation");
+        const auto &guide = route.spinnerGuide;
+        if (!fixture && route.count && !route.deadlineReached && status == PHOrbSolveStatus::GoalsUnmet)
+            Check(guide.thornStarts && guide.candidates && guide.dropColorMask == (variant == 1 ? 4u : 2u),
+                "the completed recovery uses the scarce colour under rotation and colour relabelling");
+        Check(!guide.lineRepair && (!fixture || !guide.thornStarts) && guide.candidates <= route.evaluated &&
+            (!guide.solved || (status == PHOrbSolveStatus::Solved && route.goalsMet && route.hazardsSafe)),
+            "spinner repair counts only evaluated candidates in its own pass and reports a safe solution only");
         if (route.count) {
             CheckColorSpinnerRoute(board,options,status,route);
             PHOrbBoard moved = board; unsigned contacts = 0;
@@ -76,9 +83,10 @@ static void ReportedColorSpinnerSolverTests() {
             Check(!contacts && !route.thornContacts && !route.thornDamage,
                 "reported unknown-HP thorn board never contacts an unheld thorn even when starting on one");
         }
-        std::printf("Reported colour spinner fixture %u variant %u: status=%u colours=%u/5 heart=%u steps=%u ms=%u passes=%u calls=%u hits=%u\n",
+        std::printf("Reported colour spinner fixture %u variant %u: status=%u colours=%u/5 heart=%u steps=%u ms=%u passes=%u calls=%u hits=%u dropMask=%u repair=%u solved=%u\n",
             fixture,variant,unsigned(status),route.goalHits[0],route.goalHits[1],route.count ? route.count-1 : 0,
-            route.elapsedMS,route.searchPasses,route.evaluationCalls,route.evaluationCacheHits);
+            route.elapsedMS,route.searchPasses,route.evaluationCalls,route.evaluationCacheHits,
+            unsigned(guide.dropColorMask),guide.candidates,unsigned(guide.solved));
     }
     // Match the reported online stage sizes without granting any of these
     // calls extra recovery time. Session tests cover the shared deadline;

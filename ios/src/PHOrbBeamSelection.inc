@@ -52,6 +52,7 @@ void SelectBeam(std::vector<Node> &next, std::vector<Node> &beam, unsigned limit
             const unsigned startRegion=(node.path[0] % context.width) * 2 / context.width +
                 2 * ((node.path[0] / context.width) * 2 / context.height);
             const unsigned bucket=context.comboDiversity ? startRegion * PHOrbMaxCells + node.path[node.length-1] :
+                context.thornStartDiversity ? node.path[0] * (PHOrbBasicTypes + 1u) + score.weakestColor :
                 context.colorGuidance ? score.missingColors | (unsigned(score.weakestColor)<<PHOrbBasicTypes) :
                 score.missing | (unsigned(score.focus)<<PHOrbMaxGoals);
             if (scratch.head[bucket]==none) { scratch.head[bucket]=rank; scratch.active.push_back(bucket); }

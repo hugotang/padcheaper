@@ -925,7 +925,7 @@ struct TeamChoice {
         if (_useAppliedTeam && ![_teams canUseAutomaticLoadouts:_loadouts mask:_teamMask frame:frame reason:&reason]) {
             [self stop:reason ?: @"入場套隊尚未就緒，未按挑戰"]; return;
         }
-        [self send:PHStageEnter state:&state next:Run::Loading message:@"已按原生挑戰按鈕，等待戰鬥；不重送入場"];
+        [self send:PHStageEnter state:&state next:Run::Loading message:@"已送出挑戰按下動作，等待遊戲確認及入場"];
     }
 }
 - (void)finishNativeFrame {

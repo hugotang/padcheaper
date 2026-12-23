@@ -52,7 +52,8 @@
       ['有效回血進度', e.healingPreferenceProgress], ['回血偏好目標', e.healingPreferenceTarget], ['攻擊消法分數', e.attackShapeHeuristic],
       ['敵傷／生存資料', t.teamTurnThreat]]);
     const phases = M.phaseRows(r);
-    text('phase-scope', phases.length ? value(r.phases.scope) + (r.phases.firstWaveOnly === true ? ' · 首消' : ' · 記錄的消除範圍') :
+    const phaseSource = r.phases.source === 'predicted-board' ? '求路預測盤 · ' : '';
+    text('phase-scope', phases.length ? phaseSource + value(r.phases.scope) + (r.phases.firstWaveOnly === true ? ' · 首消' : ' · 記錄的消除範圍') :
       r.phases.valid === true && r.phases.applicable === false ? '這筆記錄沒有適用的顏色條款' : '這筆記錄未附有效相位評估');
     $('phases').replaceChildren(...phases.map(p => { const row = element('div', undefined, 'phase');
       row.append(element('strong', p.label), element('p', p.message), element('span', '已消顏色：' + p.matched)); return row; }));

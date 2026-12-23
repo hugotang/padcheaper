@@ -234,15 +234,19 @@ bool PHOrbEvaluateRoute(const PHOrbBoard &board, const PHOrbRoute &route, const 
 // four layouts per orientation inside the same deadline. Only replayed,
 // canonically evaluated proposals count toward evaluated/evaluationCalls.
 //
-// Ordinary multi-colour goals, optionally with single-colour minimum-run Match
-// clauses, keep the baseline beam and use only remaining time for recovery and
-// bounded discarded frontiers. Spinner cells stay closed; repair hints use
-// fixed orbs and aggregate exact shared phases before selecting missing colours.
+// Ordinary multi-colour goals can include single-colour minimum-run Match
+// clauses. Spinner cells stay closed. Repairs use fixed donors and aggregate
+// shared phases before selecting missing colours. With multiple spinners and
+// unknown thorn HP, reserve the final third of an unsuccessful search only
+// when holding a thorn opens a fixed run for a required colour. Explore
+// distinct starts and scarce-colour progress on simulated gravity boards.
 // The hints neither require optional colours nor satisfy exact release goals.
 // With an unknown thorn budget, colour recovery uses a separate legal-distance
 // graph per initially held thorn; all other thorns stay stationary. Exact
 // matching still counts stationary colours and deterministic cascades. Cached
 // colour-layout scores are independent of these route-specific hints.
+// Multiple spinners with single column/four clauses can use one common
+// repair layout per clause, penalizing only marked, phase-compatible borders.
 // Ordinary spinner-free shape recovery alternates supply-distance and hole
 // priorities within the existing pass budget; best candidates retain primary
 // scoring. Evaluation calls can exceed candidate counts when scores are checked

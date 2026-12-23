@@ -17,7 +17,7 @@
     return YES;
 }
 - (BOOL)startFourBoard:(const PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
-    _fourStartWait=false;
+    _fourStartWait=false; _fourStartRemaining=0;
     if (!state || [self stageBusy] || !frame.ready || !frame.enabled ||
         (_fourResubmitting && NSProcessInfo.processInfo.systemUptime>=_fourBoardDeadline)) return NO;
     PHOrbSnapshot live{};
@@ -42,9 +42,20 @@
     if (origin.multiplayer.kind!=PHOrbMultiplayerFour || !PHOrbCanPreview(&origin) ||
         (!waitForEnemy && !PHOrbSameAutomation(state,&live)) ||
         origin.identity.header!=frame.header || origin.identity.player!=frame.player || origin.identity.epoch!=frame.epoch ||
-        !origin.automation.valid || !origin.automation.statusKnown || origin.automation.busy || origin.moves || origin.dragged ||
-        TimeAvailable(origin)<=ArmDelay+TimeMargin+StepDuration(origin)) {
-        if (reason) *reason=@"4P 成對讀取的盤面、隊員、隊長或剩餘操作時間不一致，未開始手勢";
+        !origin.automation.valid || !origin.automation.statusKnown || origin.automation.busy || origin.moves || origin.dragged) {
+        if (reason) *reason=@"4P 成對讀取的盤面、隊員或隊長不一致，未開始手勢";
+        return NO;
+    }
+    if (origin.multiplayer.remainingSeconds<PHOrbTiming::MinimumMatchSeconds(origin)) {
+        // The clock can cross the limit between the owner's read and this
+        // paired read. Return control before queueing or arming anything.
+        _fourStartRemaining=origin.multiplayer.remainingSeconds;
+        _fourStartFPS=origin.fps;
+        if (reason) *reason=@"4P 本場剩餘時間不足，未開始手勢";
+        return NO;
+    }
+    if (TimeAvailable(origin)<=ArmDelay+TimeMargin+StepDuration(origin)) {
+        if (reason) *reason=@"4P 本盤轉珠時間不足，未開始手勢";
         return NO;
     }
     _frame=frame; _now=NSProcessInfo.processInfo.systemUptime;
@@ -72,6 +83,12 @@
     return YES;
 }
 - (BOOL)fourStartCanWait { return _fourStartWait; }
+- (BOOL)fourStartLimitedByClock:(double *)remaining fps:(uint8_t *)fps {
+    if (!remaining || !fps || _fourStartRemaining<=0) return NO;
+    *remaining=_fourStartRemaining;
+    *fps=_fourStartFPS;
+    return YES;
+}
 - (BOOL)suspendFourForRevival:(const PHOrbSnapshot *)state {
     if (!state || _fourRecoveryPending || _fourRecoveryRequested || _inputFault || _ownedOrb || _staged || _releaseStaged ||
         state->dragged || !PHInputIsQuiet(&state->input) || !PHFourSameMatch(_fourBoardOrigin,*state)) return NO;
@@ -235,6 +252,17 @@
     const bool skillRunning = _fourRecoveryPending || (_phase == PHOrbSessionPhase::SkillWaiting) || (_phase == PHOrbSessionPhase::FixedSkillWaiting) || _openingInFlight ||
         (_eightSkillPending && _eightSkillStarted && _hasLive && _live.phase == 22);
     const bool cancelledIntent = _auto.active() || PHOrbSessionPendingIntent(_phase, _readQueued, _releaseComplete);
+    const bool awaitingDrag = [self executing] || (_phase == PHOrbSessionPhase::Preview && (_oneShot || wasAutomatic));
+    if (!_recordingExecution && _preview.board.spinnerMask && [_searchTrace[@"generation"] isEqual:@(_generation)] &&
+        ([_searchTrace[@"status"] isEqual:@"searching"] || (awaitingDrag && [_searchTrace[@"status"] isEqual:@"solved"]))) {
+        // The native drag was never accepted. Preserve the interrupted search
+        // without constructing an execution or a release acknowledgement.
+        NSMutableDictionary *record = [_searchTrace mutableCopy];
+        record[@"status"] = @"cancelled";
+        record[@"reason"] = reason ?: @"已停止";
+        _lastSpinnerFailure = [record copy];
+        [self recordSpinnerSummary:_lastSpinnerFailure];
+    }
     [self cancelWorker];
     [_engine armMultiplayerOnce:NO];
     [_engine armEightPlayerAuto:nullptr];
@@ -278,7 +306,7 @@
         NSMutableDictionary *record = [_executionHistory.lastObject mutableCopy];
         if (!record[@"reason"]) record[@"reason"] = _message;
         record[@"assistRecovery"] = _assistTrace;
-        _executionHistory[_executionHistory.count - 1] = [record copy];
+        [self storeExecutionOutcome:record];
     }
     if (wasAutomatic) [self logAutomation:[NSString stringWithFormat:@"連續模式停止：%@", _message]];
     _releaseComplete = false;
@@ -289,7 +317,8 @@
         _assistTrace = [trace copy]; _assistAwaitingResult = false;
         if (_executionHistory.count) {
             NSMutableDictionary *record = [_executionHistory.lastObject mutableCopy];
-            record[@"assistRecovery"] = _assistTrace; _executionHistory[_executionHistory.count - 1] = [record copy];
+            record[@"assistRecovery"] = _assistTrace;
+            [self storeExecutionOutcome:record];
         }
     }
     if (_ownedOrb || _staged || pendingStart) _phase = PHOrbSessionPhase::Releasing;

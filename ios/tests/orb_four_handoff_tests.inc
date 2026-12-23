@@ -289,6 +289,22 @@ static void FourHandoffSessionTests() {
     FourEnemySkillTimingTests();
     FourRecoveryHandoffTests();
     FourBetweenBoardHandoffTests();
+    {
+        auto e=[SmartOnceTestEngine new]; SmartMultiplayerBoard(e,4);
+        auto puzzle=[[PHOrbSession alloc] initWithEngine:e];
+        auto menu=[FourHandoffMenuEngine new]; auto owner=[[PHFourSession alloc] initWithEngine:menu battle:puzzle];
+        FourHandoffDraft(owner,puzzle,menu,e);
+        // Only the second read is short. A later larger clock cannot rearm this match.
+        menu->live.page=PHFourBattle; e->shortClockOnRead=2;
+        FourHandoffTick(owner,puzzle,e); FourHandoffTick(owner,puzzle,e);
+        Check(owner.active && [owner.snapshot[@"phase"] isEqual:@"awaitResults"] &&
+            [owner.snapshot[@"resultWait"][@"remainingSeconds"] isEqual:@(.569549560546875)] &&
+            ![puzzle stageBusy] && !e->multiplayerArmed && !e->stages,
+            "the paired read hands the exact short clock to the owner without a retry or gesture");
+        e->live.phase=67; FourHandoffTick(owner,puzzle,e);
+        Check(!owner.active && [owner.snapshot[@"phase"] isEqual:@"complete"] && !e->stages,
+            "native results finish the paired-read wait");
+    }
     for (unsigned fault=0;fault<8;++fault) {
         auto e=[SmartOnceTestEngine new]; SmartMultiplayerBoard(e,4);
         e->live.fourRevivalKnown=true; e->live.fourRevivalSerial=4;

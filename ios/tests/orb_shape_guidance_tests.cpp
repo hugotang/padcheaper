@@ -60,7 +60,7 @@ static bool SameScore(const Score &a, const Score &b) {
         a.jointPenalty == b.jointPenalty && a.fixedProgress == b.fixedProgress && a.goalProgress == b.goalProgress && a.layouts == b.layouts &&
         a.colorProgress == b.colorProgress && a.colorGuidedProgress == b.colorGuidedProgress &&
         a.matchedColors == b.matchedColors && a.missingColors == b.missingColors && a.weakestColor == b.weakestColor &&
-        a.missing == b.missing && a.focus == b.focus;
+        a.missing == b.missing && a.focus == b.focus && a.dropProgress == b.dropProgress;
 }
 
 static PHOrbGoalSet Goal(unsigned kind, unsigned colors = 1, unsigned count = 1) {

@@ -221,9 +221,48 @@ NSDictionary *BeamExpansionTrace(const PHOrbRoute &route) {
         @"extraCacheHits":@(d.extraCacheHits), @"evaluationCallsIncludingExtras":@(uint64_t(route.evaluationCalls) + d.extraEvaluationCalls),
         @"cacheHitsIncludingExtras":@(uint64_t(route.evaluationCacheHits) + d.extraCacheHits)};
 }
-NSDictionary *ColorPhaseTrace(const PHOrbBoard &released, const PHOrbSolveOptions &options, int independentSpinner = -1) {
-    // Diagnose colour-presence clauses on the released candidate only. This
-    // does not search, read native state or supply permission to execute.
+// The original leader predicates and Combo proof belong to this generation.
+// A later tier may have dropped a recipe or attack requirement.
+NSDictionary *SpinnerPhaseResult(const PHOrbBoard &board, const PHOrbSolveOptions &options,
+                                 NSDictionary *leaderProof, const PHOrbGoalSet &leaderGoals) {
+    PHOrbEvaluation value{};
+    if (!PHOrbEvaluateWithOptions(board,options,value)) return nil;
+    id leaderMet = leaderProof[@"originalLeaderMet"] ?: NSNull.null;
+    if (leaderProof && !leaderProof[@"reason"]) {
+        PHOrbEvaluation original{};
+        if (PHOrbEvaluate(board,leaderGoals,original)) leaderMet = @(original.goalsMet);
+    }
+    // A marked branch can merge into a full column in just one phase.
+    PHOrbGoalSet columns{};
+    columns.count = PHOrbBasicTypes;
+    for (unsigned c = 0; c < PHOrbBasicTypes; ++c)
+        columns.items[c] = {PHOrbGoalPureColumn, uint8_t(1u << c), 1, 0};
+    PHOrbEvaluation shapes{};
+    if (!PHOrbEvaluate(board,columns,shapes)) return nil;
+    NSMutableArray *columnGroups = [NSMutableArray array], *goalHits = [NSMutableArray array];
+    NSMutableArray *rows = [NSMutableArray array], *squares = [NSMutableArray array], *largest = [NSMutableArray array];
+    for (unsigned c = 0; c < PHOrbBasicTypes; ++c) {
+        [columnGroups addObject:@(shapes.goalHits[c])];
+        [rows addObject:@(value.rowGroups[c])];
+        [squares addObject:@(value.squareGroups[c])];
+        [largest addObject:@(value.largestGroups[c])];
+    }
+    for (unsigned g = 0; g < options.goals.count; ++g) [goalHits addObject:@(value.goalHits[g])];
+    return @{@"originalLeaderMet":leaderMet, @"goalsMet":@(value.goalsMet), @"goalHits":goalHits,
+        @"firstWaveCombos":@(value.firstWaveCombos), @"combos":@(value.combos),
+        @"pureColumnGroups":columnGroups, @"rowGroups":rows, @"squareGroups":squares, @"largestGroups":largest,
+        @"firstWaveFourColors":@(value.firstWaveFourColors), @"firstWaveFours":@(value.firstWaveFours),
+        @"effectiveAttackFourColors":@(value.attackFourColors), @"resolvedAttackColors":@(value.resolvedAttackColors),
+        @"attackShapeHeuristic":@(value.attackShapeValue), @"firstWaveHeartOrbs":@(value.firstWaveHeartOrbs),
+        @"heartMatches":@(value.heartMatches), @"heartFours":@(value.heartFours),
+        @"heartRecoveryUnits":@(value.heartRecoveryUnits),
+        @"baselineHeartHealingEstimate":value.healingTarget ? @(value.healingEstimate) : (id)NSNull.null};
+}
+
+NSDictionary *ColorPhaseTrace(const PHOrbBoard &released, const PHOrbSolveOptions &options, int independentSpinner,
+                              NSDictionary *leaderProof, const PHOrbGoalSet &leaderGoals) {
+    // Evaluate the verified prediction only. Freeze each legal phase without
+    // letting a spinner-free copy opt into cascade shape credit.
     if (!PHOrbBoardValid(&released) || !PHOrbGoalsValid(&options.goals)) return @{ @"valid":@NO };
     const unsigned size = released.width * released.height;
     if (independentSpinner >= int(size)) return @{ @"valid":@NO };
@@ -234,19 +273,28 @@ NSDictionary *ColorPhaseTrace(const PHOrbBoard &released, const PHOrbSolveOption
         if (goal.kind == PHOrbGoalColors || (goal.kind == PHOrbGoalMatch && goal.count == 1 &&
             goal.colors && !(goal.colors & (goal.colors - 1)) && goal.length <= minimum)) clauses.push_back(g);
     }
-    if (clauses.empty()) return @{ @"valid":@YES,@"applicable":@NO,@"phases":@[] };
+    if (clauses.empty() && !released.spinnerMask) return @{ @"valid":@YES,@"applicable":@NO,@"phases":@[] };
     PHOrbSolveOptions probe; probe.fixedBoard = options.fixedBoard;
     probe.goals.count = 6;
     probe.goals.bonusFirstWave = options.goals.bonusFirstWave || options.activity.firstWaveOnly;
     for (unsigned c = 0; c < 6; ++c) probe.goals.items[c] = {PHOrbGoalColors,uint8_t(1u << c),1,0};
     const unsigned variants = PHOrbSpinnerVariants(&released);
+    auto frozenOptions = options;
+    frozenOptions.allowCascadeShapes = false;
     const bool independent = independentSpinner >= 0 &&
         (released.spinnerMask & (UINT64_C(1) << independentSpinner)) &&
         !(released.flags[independentSpinner] & PHOrbFlagLocked);
+    unsigned sharedVariants = variants;
+    if (independent) {
+        auto others = released;
+        others.flags[independentSpinner] |= PHOrbFlagLocked;
+        sharedVariants = PHOrbSpinnerVariants(&others);
+    }
     NSArray *names = @[@"火",@"水",@"木",@"光",@"闇",@"心"];
     NSMutableArray *phases = [NSMutableArray array];
+    bool leaderFailed = false, leaderUnknown = false;
     unsigned failedUnion = 0;
-    for (unsigned shared = 0; shared < variants; ++shared)
+    for (unsigned shared = 0; shared < sharedVariants; ++shared)
         for (unsigned target = 0; target < (independent ? variants : 1); ++target) {
             auto board = released;
             for (unsigned i = 0; i < size; ++i) if ((released.spinnerMask & (UINT64_C(1) << i)) &&
@@ -271,12 +319,24 @@ NSDictionary *ColorPhaseTrace(const PHOrbBoard &released, const PHOrbSolveOption
                 [deficits addObject:@{@"goalIndex":@(g),@"firstWaveOnly":@(firstOnly),@"matchedColorCount":@(hits),@"requiredColorCount":@(goal.count),
                     @"additionalColorsNeeded":@(goal.count - hits),@"absentAllowedColors":@(missing),@"absentAllowedColorNames":missingNames}];
             }
-            [phases addObject:@{@"sharedPhase":@(shared),@"independentPhase":independent ? @(target) : @(-1),
-                @"matchedColors":@(matched),@"firstWaveColors":@(evaluation.firstWaveColors),@"deficits":deficits}];
+            NSMutableDictionary *phase = [@{@"sharedPhase":@(shared),@"independentPhase":independent ? @(target) : @(-1),
+                @"matchedColors":@(matched),@"firstWaveColors":@(evaluation.firstWaveColors),@"deficits":deficits} mutableCopy];
+            if (released.spinnerMask) {
+                NSDictionary *detail = SpinnerPhaseResult(board,frozenOptions,leaderProof,leaderGoals);
+                if (!detail) return @{@"valid":@NO};
+                id met = detail[@"originalLeaderMet"];
+                if (met == NSNull.null) leaderUnknown = true;
+                else if (![met boolValue]) leaderFailed = true;
+                [phase addEntriesFromDictionary:detail];
+            }
+            [phases addObject:[phase copy]];
         }
     NSMutableArray *missingNames = [NSMutableArray array];
     for (unsigned c = 0; c < 6; ++c) if (failedUnion & (1u << c)) [missingNames addObject:names[c]];
+    id leaderMet = !released.spinnerMask || (leaderUnknown && !leaderFailed) ? (id)NSNull.null : @(!leaderFailed);
     return @{@"valid":@YES,@"applicable":@YES,@"scope":independent ? @"target-independent-other-shared-phases" : @"all-shared-spinner-phases",
+        @"source":@"predicted-board", @"colorClauseCount":@(clauses.size()),
+        @"originalLeaderMet":leaderMet,
         @"firstWaveOnly":@(probe.goals.bonusFirstWave),@"firstWaveHeartsRequired":@(options.goals.firstWaveHearts),@"phases":phases,@"phaseCount":@(phases.count),
         @"missingInAnyFailedPhase":@(failedUnion),@"missingInAnyFailedPhaseNames":[missingNames componentsJoinedByString:@"／"],
         @"missingSemantics":@"absent allowed alternatives in unmet colour clauses; only additionalColorsNeeded is required"};

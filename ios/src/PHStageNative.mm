@@ -71,10 +71,13 @@ bool Viewport(uintptr_t header, uint16_t *size) {
     return PHReadMemory(header+PHStageViewportRVA,size,4) && size[0]>=320 && size[0]<=2048 && size[1]>=640 && size[1]<=4096;
 }
 enum class EntryLayout { Invalid, Waiting, Ready };
+// JP 23.7.0 uses the same label for the anchor drawn at 0x1002EB378
+// and the hit-test centre at 0x1002EC864. Sprite 1758 belonged to 23.6.1.
+constexpr unsigned EntryButtonSprite = 167, EntryLabelSprite = 1779;
+constexpr int32_t EntryAction = 16390;
 EntryLayout EntryRectangle(const PHStageState &s, int16_t *rect, NSString **reason) {
-    // Menu77 defines only decorative part16389. The draw callback writes
-    // handler+56, then 0x1002E6CC4 hit-tests action16390 directly using sprite167
-    // and 0x1002EA09C's layout. There is no cWP_BUTTON16390 to find or scroll.
+    // Menu77 draws part 16389. The input callback at 0x1002E93FC reads
+    // handler+56 and hit-tests action 16390 directly via 0x100623CAC.
     uintptr_t impl=0, sprites=0, table=0; uint16_t size[2]{};
     int16_t anchor=0, button[2]{}, label[2]{}; float alpha=0, target=0;
     uint32_t layout=0; uint8_t tall=0;
@@ -89,9 +92,9 @@ EntryLayout EntryRectangle(const PHStageState &s, int16_t *rect, NSString **reas
         return EntryLayout::Waiting;
     }
     if (!Read(s.frame.header+PHStageSpriteManagerRVA,sprites) || !Range(sprites,24) ||
-        !Read(sprites+16,table) || !table || table > UINTPTR_MAX-(16u*1758u+12u) ||
-        !PHReadMemory(table+16u*167u+8u,button,sizeof(button)) ||
-        !PHReadMemory(table+16u*1758u+8u,label,sizeof(label))) return EntryLayout::Invalid;
+        !Read(sprites+16,table) || !table || table > UINTPTR_MAX-(16u*EntryLabelSprite+12u) ||
+        !PHReadMemory(table+16u*EntryButtonSprite+8u,button,sizeof(button)) ||
+        !PHReadMemory(table+16u*EntryLabelSprite+8u,label,sizeof(label))) return EntryLayout::Invalid;
     if (button[0] < 32 || button[0] > 1024 || button[1] < 24 || button[1] > 512 ||
         label[1] <= 0 || label[1] > 512 || anchor >= size[1]) {
         if (reason) *reason=@"挑戰按鈕的原生尺寸或版面座標無效";
@@ -657,8 +660,16 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         if (EntryRectangle(final,rect,reason) != EntryLayout::Ready) return NO;
         if (reason) *reason=@"挑戰按鈕版面已改變，已取消本次手勢";
         if (std::memcmp(rect,_entryRect,sizeof(rect))) return NO;
-        if (reason) *reason=@"原生挑戰按鈕的按下／放開狀態不符，已取消本次手勢";
-        if (!Read(final.window,tracking) || (begin ? tracking >= 0 : tracking != 16390)) return NO;
+        if (!Read(final.window,tracking)) {
+            if (reason) *reason=@"無法讀取原生挑戰按鈕的觸控狀態，已取消本次手勢";
+            return NO;
+        }
+        if (begin ? tracking >= 0 : tracking != EntryAction) {
+            if (reason) *reason=[NSString stringWithFormat:@"%@（tracking=%d，範圍 %d,%d %d×%d），已取消本次手勢",
+                begin ? @"按下挑戰前已有其他操作" : @"遊戲未確認按下挑戰 16390",
+                int(tracking),int(rect[0]),int(rect[1]),int(rect[2]),int(rect[3])];
+            return NO;
+        }
     }
     if ((_action == PHStageResult || PHStageHoldAction(_action) || PHStagePresentationAction(_action)) &&
         (final.resultDungeon != _page.dungeon || final.resultFloor != _actionFloor)) return NO;

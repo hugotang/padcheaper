@@ -1,6 +1,33 @@
 #pragma once
 #include "PHOrbModel.h"
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
+
+// The match owner and the puzzle driver must reserve the same time for a
+// search, arming, at least one frame-quantized swap and a safe release.
+namespace PHOrbTiming {
+inline constexpr double StepSeconds = 0.065, TimeMargin = 0.40, ArmDelay = 0.35;
+inline constexpr double MinimumSearchSeconds = 0.05;
+
+inline double StepDuration(const PHOrbSnapshot &state) {
+    return state.fps >= 15 && state.fps <= 120 ? std::ceil(StepSeconds * state.fps) / state.fps : StepSeconds;
+}
+
+inline double MinimumMatchSeconds(const PHOrbSnapshot &state) {
+    return ArmDelay + TimeMargin + StepDuration(state) + MinimumSearchSeconds;
+}
+
+inline double MultiplayerSearchRoom(const PHOrbSnapshot &state, bool fourPuzzle) {
+    const double available = state.multiplayer.remainingSeconds - ArmDelay - TimeMargin;
+    if (!fourPuzzle) return available - StepDuration(state);
+    // A native revival can leave just over one second. Reserve most of the
+    // usable time for movement. Subtract the same threshold the owner uses
+    // so a clock exactly at the limit still grants the full 50 ms.
+    const double slack = state.multiplayer.remainingSeconds - MinimumMatchSeconds(state);
+    return std::min(MinimumSearchSeconds + slack, std::max(MinimumSearchSeconds, available / 4));
+}
+}
 
 // One phase for preview, one-shot and Auto. Never keep a second string phase:
 // the stable names below are only the public UI/diagnostic representation.

@@ -1,5 +1,5 @@
-// Menu77's native layout (0x1012C1418) has only decorative part16389.
-// Challenge is drawn by 0x1002E8C40 and hit-tested directly by 0x1002E6CC4.
+// JP 23.7.0 draws menu77's part 16389 at 0x1002EB378 and checks the
+// Challenge rectangle independently at 0x1002E93FC.
 static void StageEntrySeed() {
     Seed();
     const uintptr_t handler=Header+PHStageEntryHandlerRVA;
@@ -14,7 +14,9 @@ static void StageEntrySeed() {
     Put<uintptr_t>(Header+PHStageSpriteManagerRVA,Objects+2048);
     Put<uintptr_t>(Objects+2048+16,Objects+4096);
     Put<int16_t>(Objects+4096+16*167+8,320); Put<int16_t>(Objects+4096+16*167+10,80);
-    Put<int16_t>(Objects+4096+16*1758+8,200); Put<int16_t>(Objects+4096+16*1758+10,64);
+    // Give the old sprite a valid height far enough away to miss the button.
+    Put<int16_t>(Objects+4096+16*1758+10,320);
+    Put<int16_t>(Objects+4096+16*1779+8,200); Put<int16_t>(Objects+4096+16*1779+10,64);
     Put<uint32_t>(Header+PHStageLayoutRVA,2);
 }
 
@@ -42,18 +44,24 @@ static void StageEntryNativeCases() {
     Check([engine continueInput:Frame() reason:&reason] && ![engine inputStaged] && writes==4,
         "completed Challenge gesture does not repeat its release");
 
-    for (unsigned variant=0;variant<3;++variant) {
+    for (unsigned variant=0;variant<4;++variant) {
         StageEntrySeed(); engine=PHCreateStageEngine(); const uintptr_t save=Header+PHSaveRVA;
         Put<uint16_t>(Menu+7756,variant==2 ? 0 : 1); Put<uint8_t>(save+0x88be,1);
         Put<uint8_t>(save+PHStageParentsOffset+34,variant==2 ? 0 : 1); Put<uint8_t>(save+PHStageParentsOffset+7,1);
         Put<uint16_t>(Menu+42968,1); Put<uint16_t>(Menu+10188,1); Put<uint16_t>(Menu+10190,700);
         Put<uint16_t>(Menu+43586,variant==1 ? 1 : 0); s=ReadPage(engine);
         const auto result=[engine perform:PHStageEnter floor:3 expected:&s reason:&reason];
-        if (variant) Check(result==PHStageActionRejected && !writes,"nonzero source and a saved Special mode on a normal page never enter");
+        if (variant==1 || variant==2) Check(result==PHStageActionRejected && !writes,"nonzero source and a saved Special mode on a normal page never enter");
         else {
             Check(result==PHStageActionSent,"ordinary Special may use the native Challenge button");
-            [engine finishInput:&reason]; Put<int32_t>(Objects+256,16390); Put<uint32_t>(save+PHStageParentsOffset+12,1);
-            Check(![engine continueInput:Frame() reason:&reason] && writes==2,"Special route changed between Challenge down and up");
+            [engine finishInput:&reason]; Put<int32_t>(Objects+256,16390);
+            if (variant==0) {
+                Put<uint32_t>(save+PHStageParentsOffset+12,1);
+                Check(![engine continueInput:Frame() reason:&reason] && writes==2,"Special route changed between Challenge down and up");
+            } else {
+                Check([engine continueInput:Frame() reason:&reason] && [engine finishInput:&reason] && writes==4 && input==original,
+                    "a stable Special entry completes one native Challenge gesture after tracking 16390");
+            }
         }
     }
 
@@ -90,7 +98,7 @@ static void StageEntryNativeCases() {
             "completed native layout can be used after a deferred observation");
         [engine finishInput:&reason]; [engine cancelInput];
     }
-    for (unsigned variant=0;variant<7;++variant) {
+    for (unsigned variant=0;variant<8;++variant) {
         StageEntrySeed(); engine=PHCreateStageEngine();
         switch (variant) {
             case 0: Put<uintptr_t>(Header+PHStageSpriteManagerRVA,1); break;
@@ -100,6 +108,7 @@ static void StageEntryNativeCases() {
             case 4: Put<uintptr_t>(handler+48,Menu+8); break;
             case 5: Put<int32_t>(Objects+256,16389); break;
             case 6: Put<uint16_t>(Header+PHSaveRVA+PHStageStaminaOffset,9); break;
+            case 7: Put<int16_t>(Objects+4096+16*1779+10,0); break;
         }
         s=ReadPage(engine); reason=nil;
         Check([engine perform:PHStageEnter floor:3 expected:&s reason:&reason]==PHStageActionRejected && !writes && !scrolls && reason.length,
@@ -108,16 +117,21 @@ static void StageEntryNativeCases() {
     StageEntrySeed(); engine=PHCreateStageEngine(); s=ReadPage(engine); changeEntryOnTransform=true; reason=nil;
     Check([engine perform:PHStageEnter floor:3 expected:&s reason:&reason]==PHStageActionRejected && !writes && reason.length,
         "entry layout change during coordinate conversion revokes before down");
-    for (unsigned variant=0;variant<3;++variant) {
+    for (unsigned variant=0;variant<5;++variant) {
         StageEntrySeed(); engine=PHCreateStageEngine(); s=ReadPage(engine);
         Check([engine perform:PHStageEnter floor:3 expected:&s reason:&reason]==PHStageActionSent,"begin entry release-revalidation fixture");
         [engine finishInput:&reason]; Put<int32_t>(Objects+256,16390);
         if (variant==0) Put<int16_t>(handler+56,600);
         if (variant==1) Put<int32_t>(Objects+256,-1);
         if (variant==2) Put<uint16_t>(Header+PHSaveRVA+PHStageStaminaOffset,9);
+        if (variant==3) Put<int16_t>(Objects+4096+16*1779+10,96);
+        if (variant==4) Put<int32_t>(Objects+256,16389);
         reason=nil;
         Check(![engine continueInput:Frame() reason:&reason] && ![engine inputStaged] && writes==2 && reason.length,
             "changed geometry, missing native down acknowledgement or stamina revokes entry release");
+        if (variant==1 || variant==4)
+            Check([reason containsString:variant==1 ? @"tracking=-1" : @"tracking=16389"] && [reason containsString:@"16390"],
+                "missing and conflicting native down receipts identify the observed and required tracking IDs");
         [engine cancelInput];
     }
 }

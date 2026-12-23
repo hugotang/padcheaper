@@ -58,6 +58,36 @@ const one = value => parse(value).records[0];
   assert.equal(one(unknown).replay.items.length, 0, 'dynamic colours require a recorded exchange');
 }
 {
+  const prediction = {valid: true, applicable: true, source: 'predicted-board', colorClauseCount: 0,
+    phases: [{sharedPhase: 1, independentPhase: 0, firstWaveCombos: 4, combos: 5, goalsMet: true,
+      originalLeaderMet: false, pureColumnGroups: [0, 0, 1, 0, 0, 0], rowGroups: [0, 1, 0, 0, 0, 0],
+      squareGroups: [0, 0, 0, 0, 0, 0], firstWaveFourColors: 32, firstWaveHeartOrbs: 4,
+      baselineHeartHealingEstimate: 0, deficits: []}]};
+  const success = {...F.fishing(), generation: 7, colorPhases: prediction};
+  success.capturedSearch = {board: success.startBoard, generation: 7, status: 'solved', colorPhases: prediction};
+  const failure = {...F.trace(), generation: 6};
+  const lines = ['Orb lastSpinnerSuccess (row-major, zero-based path): ' + JSON.stringify(success),
+    'Orb lastSpinnerFailure (row-major, zero-based path): ' + JSON.stringify(failure),
+    'Orb spinnerHistory (row-major, zero-based path): [{"generation":7,"status":"released"}]'];
+  const entries = M.parse(lines.join('\n')).records;
+  assert.equal(entries.length, 4, 'a summary does not become a second release');
+  assert.equal(entries[0].isExecution, true);
+  assert.equal(entries[1].isExecution, false);
+  assert.match(entries[1].label, /同次求路/);
+  assert.equal(entries[2].status, 'goals-unmet');
+  assert.equal(entries[3].isAttempt, true);
+  const row = M.phaseRows(entries[0])[0];
+  assert.match(row.label, /共用 1.*取色格 0/);
+  assert.match(row.message, /首消 4C.*總計 5C.*原隊長未達成.*所選目標達成.*直列 木×1.*四消 心.*橫排 水×1.*回血估算 0/);
+  assert.doesNotMatch(row.message, /顏色條款均達成/);
+  success.capturedSearch.generation = 6;
+  prediction.phases[0].originalLeaderMet = null; prediction.phases[0].baselineHeartHealingEstimate = null;
+  const stale = parse({lastSpinnerSuccess: success});
+  assert.equal(stale.records.length, 1, 'a mismatched generation cannot supply a captured search');
+  assert.match(M.phaseRows(stale.records[0])[0].message, /原隊長未記錄/);
+  assert.doesNotMatch(M.phaseRows(stale.records[0])[0].message, /回血估算/);
+}
+{
   const invalid = F.trace(); invalid.path = [0, 29];
   assert.equal(one(invalid).path.length, 0); assert.match(one(invalid).warnings.join(), /相鄰/);
   invalid.path = [0, 7]; assert.equal(one(invalid).path.length, 0, 'explicit non-diagonal mode is enforced');

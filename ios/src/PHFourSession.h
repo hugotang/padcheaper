@@ -87,6 +87,8 @@ typedef NS_ENUM(uint8_t, PHFourAction) { PHFourOpen, PHFourFind, PHFourConfirm, 
 // A failed start may wait only if it emitted no action and the same local
 // match merely lost its ready window during the paired read.
 - (BOOL)fourStartCanWait;
+// A valid paired read with too little match time ends all further submissions.
+- (BOOL)fourStartLimitedByClock:(double *)remaining fps:(uint8_t *)fps;
 - (void)limitFourBoardWaitUntil:(NSTimeInterval)deadline;
 - (BOOL)fourSkillRecoveryEnabled;
 - (BOOL)fourHPRecoveryEnabled;

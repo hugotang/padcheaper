@@ -535,6 +535,14 @@ typedef struct {
     uint32_t candidates; // Template comparisons, separate from full route evaluations.
 } PHOrbFiveGroupDiagnostics;
 
+// Existing ordinary recovery pass only. solved requires a safe candidate
+// meeting the original goals before any discarded frontier is revisited.
+typedef struct {
+    bool lineRepair, thornStarts, solved;
+    uint8_t dropColorMask;
+    uint32_t candidates;
+} PHOrbSpinnerGuideDiagnostics;
+
 typedef struct {
     uint8_t count, cells[PHOrbMaxSteps + 1]; // Includes the starting cell.
     uint8_t combos, erased;
@@ -577,6 +585,7 @@ typedef struct {
     uint32_t comboDiversityCandidates, comboDiversityRounds;
     PHOrbExpansionDiagnostics beamExpansion;
     PHOrbFiveGroupDiagnostics fiveGroupGuide;
+    PHOrbSpinnerGuideDiagnostics spinnerGuide;
 } PHOrbRoute;
 
 bool PHOrbDimensionsSupported(unsigned width, unsigned height);

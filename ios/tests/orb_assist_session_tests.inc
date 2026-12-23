@@ -58,6 +58,9 @@ static void AssistPlanningTraceTests() {
         [trace[@"reason"] containsString:@"10 顆"] && [trace[@"assistRecovery"][@"beforeTurns"] isEqual:@3],
         "pre-search stop captures the new board, original goals, full-phase inventory and current mechanism");
     Check(!trace[@"path"] && !trace[@"evaluation"] && !trace[@"candidateAttempts"] &&
+        [snapshot[@"lastSpinnerFailure"] isEqual:trace] && [snapshot[@"spinnerHistory"] count] == 1 &&
+        [snapshot[@"spinnerHistory"] lastObject][@"originalLeaderMet"] == NSNull.null &&
+        [snapshot[@"spinnerHistory"] lastObject][@"firstWaveCombos"] == NSNull.null &&
         ![snapshot[@"goalEvaluationAvailable"] boolValue] && [snapshot[@"plannedGoalCount"] isEqual:@2] &&
         [snapshot[@"goalCount"] isEqual:@0] && [snapshot[@"confirmed"] isEqual:@0] &&
         [snapshot[@"searchTraceRelation"] isEqual:@"captured-at-current-position"] &&
