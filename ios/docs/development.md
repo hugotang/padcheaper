@@ -1,6 +1,12 @@
 # 分批開發與待驗證清單
 
-使用者於 2026-12-23 要求「編譯測試」。本批使用 C++17 建置 0.5.104-orbs，執行 Windows 可攜回歸及手動 macOS 完整 CI（`solver_only=false`、`ui_tests=full`）。[版本說明](release-0.5.104.md)
+## 2026-12-23　0.5.104-orbs 編譯測試進度
+
+- 使用者於 2026-12-23 要求「編譯測試」。本批採 C++17，首輪來源 `8113db9e78aea0cfaa07aa2c04498e09d33117d4`，目標為日服 PAD 23.7.0（108626）。手動完整 CI 採 `solver_only=false`、`ui_tests=full`。[版本說明](release-0.5.104.md)
+- Windows 可攜回歸、四組 Python 及五組 JavaScript 測試通過。Coral B4、B5 各重播 24 條路徑、144 相位，B15 達成 6/6、44 步。四轉轉加荊棘的原盤、換色、旋轉依序用 219、218、217 ms，均為零荊棘接觸、四攻擊色加心，仍缺第五攻擊色。Windows 的公開求路 API 煙霧測試採一般 `-O2` 編譯。
+- [CI #312](https://github.com/hugotang/padcheaper/actions/runs/51328540340) 至 [#319](https://github.com/hugotang/padcheaper/actions/runs/51356643958) 共九次嘗試（#312 兩次）及 [#321](https://github.com/hugotang/padcheaper/actions/runs/51365260763)、[#322](https://github.com/hugotang/padcheaper/actions/runs/51369367281) 均在排隊約 15 分鐘後由 GitHub 取消。GitHub 註明 macOS ARM64 容量受限，這十一個 build job 的 runner 名稱為空，執行步驟為零。
+- 手動 workflow 增加 `xcode-27`（macOS 27 ARM64）及 `macos-26-intel` 兩個選項。派送時選定開發分支。若網頁只列預設分支的選項，可用 GitHub CLI 指定 `--ref codex/entry-teams-041`。iPhoneOS 產物固定編譯為 arm64，模擬器與限時求路測試使用 runner 的主機架構。[GitHub 映像清單](https://github.com/actions/runner-images#available-images)
+- [CI #320](https://github.com/hugotang/padcheaper/actions/runs/51362350259/job/158685672071) 在 `macos-15-intel` 啟動，Stage 與 4P 的 Session、原生測試均通過。三項 4P 限時求路失敗。Albert 第 13 盤完整條件在 306 ms 內未達標，generation 83 用盡 396 ms 取得八連與 4C、缺首消心四，0.5.100 第二場第 13 盤用盡 396 ms 仍未達標。四轉轉加荊棘的旋轉盤在 800 ms 僅得三攻擊色加心。待同一來源的完整 macOS 回歸、ASan／UBSan、iPhoneOS 建置及簽章、瀏覽器與四輪模擬器 UI 通過後再交付。
 
 ## 2026-12-23　4P 最後一盤倒數與 Special 挑戰定位（源碼待編譯測試）
 

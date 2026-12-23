@@ -11,7 +11,9 @@ on:
         options:
           - macos-26
           - macos-15
+          - xcode-27
           - macos-15-intel
+          - macos-26-intel
       solver_only:
         description: Compile the standalone arm64 solver and run the portable model tests
         type: boolean
