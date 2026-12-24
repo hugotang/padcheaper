@@ -117,31 +117,39 @@ phones = [t for t in inventory["devicetypes"] if t.get("productFamily") == "iPho
 preferred = [t for t in phones if t["name"] in ("iPhone 17", "iPhone 16", "iPhone 15")]
 print((preferred or phones)[-1]["identifier"])
 ')"
-device_id="$(run_limited 45 xcrun simctl create 'PADCheaper GUI probe' "$device_type" "$runtime_id")"
+device_id="$(run_limited 90 xcrun simctl create 'PADCheaper GUI probe' "$device_type" "$runtime_id")"
 cleanup() {
-    run_limited 15 xcrun simctl shutdown "$device_id" >/dev/null 2>&1 || true
-    run_limited 15 xcrun simctl delete "$device_id" >/dev/null 2>&1 || true
+    run_limited 30 xcrun simctl shutdown "$device_id" >/dev/null 2>&1 || true
+    run_limited 30 xcrun simctl delete "$device_id" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
-run_limited 45 xcrun simctl boot "$device_id"
-# Fresh hosted runners can spend over two minutes migrating simulator data.
-run_limited 360 xcrun simctl bootstatus "$device_id" -b
-xcrun simctl status_bar "$device_id" override --time '9:41' --batteryState charged --batteryLevel 100
+run_limited 90 xcrun simctl boot "$device_id"
+# Fresh hosted runners (especially Intel) can spend over three minutes migrating simulator data.
+run_limited 420 xcrun simctl bootstatus "$device_id" -b
+# Cold simulator SpringBoard can take nearly a minute to accept status_bar overrides.
+run_limited 120 xcrun simctl status_bar "$device_id" override --time '9:41' --batteryState charged --batteryLevel 100 || \
+    echo "Warning: simctl status_bar override failed or timed out; continuing." >&2
 run_probe() {
-    local probe_app="$1" bundle_id="$2" prefix="$3"
-    run_limited 45 xcrun simctl install "$device_id" "$probe_app"
+    local probe_app="$1" bundle_id="$2" prefix="$3" install_mode="${4:-install}"
+    if [ "$install_mode" != skip-install ]; then
+        # First install on a freshly booted simulator took ~45s even on ARM64
+        # (CI #311) and timed out at 45s on Intel (CI #324) while installd settles.
+        if ! run_limited 180 xcrun simctl install "$device_id" "$probe_app"; then
+            run_limited 120 xcrun simctl install "$device_id" "$probe_app"
+        fi
+    fi
     local container_dir report_path phase portrait_done=0 landscape_done=0
-    container_dir="$(xcrun simctl get_app_container "$device_id" "$bundle_id" data)"
+    container_dir="$(run_limited 45 xcrun simctl get_app_container "$device_id" "$bundle_id" data)"
     report_path="$container_dir/Documents/overlay-probe.json"
-    if ! run_limited 90 xcrun simctl launch "$device_id" "$bundle_id"; then
+    if ! run_limited 120 xcrun simctl launch "$device_id" "$bundle_id"; then
         # Cold simulator launch can outlive the client command. Keep a running
         # probe if it already produced evidence; otherwise retry launch once.
         if [ ! -f "$report_path" ]; then
-            run_limited 60 xcrun simctl launch "$device_id" "$bundle_id"
+            run_limited 90 xcrun simctl launch "$device_id" "$bundle_id"
         fi
     fi
     # Allow the probe's bounded target-discovery wait plus layout/rotation checks.
-    for attempt in $(seq 1 150); do
+    for attempt in $(seq 1 240); do
         if [ -f "$report_path" ]; then
             phase="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["phase"])' "$report_path")"
             if [ "$phase" = portrait ] && [ "$portrait_done" = 0 ]; then
@@ -164,7 +172,7 @@ if not report["success"] or report.get('scope') != sys.argv[2]:
     raise SystemExit("Overlay probe failed:\n" + "\n".join(report["failures"]))
 print("Simulator overlay probe passed; scope=" + sys.argv[2])
 PY
-                xcrun simctl terminate "$device_id" "$bundle_id"
+                run_limited 45 xcrun simctl terminate "$device_id" "$bundle_id"
                 return 0
             fi
         fi
@@ -183,7 +191,7 @@ fi
 
 restart_probe() {
     local probe_app="$1" bundle_id="$2" prefix="$3" container_dir
-    container_dir="$(xcrun simctl get_app_container "$device_id" "$bundle_id" data)"
+    container_dir="$(run_limited 45 xcrun simctl get_app_container "$device_id" "$bundle_id" data)"
     python3 - "$container_dir" <<'PY'
 from pathlib import Path
 import sys
@@ -193,7 +201,7 @@ root = container / "Library/Application Support/PADHelper"
 (root / "formation-restart.json").write_bytes((root / "formations.json").read_bytes())
 (container / "Documents/overlay-probe.json").unlink()
 PY
-    run_probe "$probe_app" "$bundle_id" "$prefix-restart"
+    run_probe "$probe_app" "$bundle_id" "$prefix-restart" skip-install
 }
 
 if [ "$gui_scope" = full ]; then

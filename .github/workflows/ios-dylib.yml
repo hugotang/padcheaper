@@ -99,9 +99,10 @@ jobs:
   build:
     if: ${{ !inputs.solver_only }}
     runs-on: ${{ inputs.runner || 'macos-26' }}
-    # CI242's non-UI tests took ~27 min; full GUI retains its own 20 min
-    # limit. Leave room for both, compilation and artifact upload.
-    timeout-minutes: 60
+    # CI242/CI324 non-UI tests took ~27 min; full GUI on Intel runners can need
+    # up to ~25-30 min including cold simulator migration. Leave room for both,
+    # compilation and artifact upload.
+    timeout-minutes: 75
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -180,9 +181,10 @@ jobs:
 
       - name: Verify floating GUI in iOS Simulator
         if: ${{ (inputs.ui_tests || 'full') != 'none' }}
-        # Four iPhone launches (~9 min). The iPad run was dropped on 2026-11-05
-        # at the user's request after recurring failures; cause still unconfirmed.
-        timeout-minutes: 20
+        # Four iPhone launches (~9 min on ARM64; slower with cold boot on Intel).
+        # The iPad run was dropped on 2026-11-05 at the user's request after
+        # recurring failures; cause still unconfirmed.
+        timeout-minutes: 30
         env:
           PH_GUI_SCOPE: ${{ inputs.ui_tests || 'full' }}
         run: |

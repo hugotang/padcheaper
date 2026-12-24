@@ -45,7 +45,7 @@ node ios/tests/solver_replay_tests.js
 "$build_dir/battle-preset-tests"
 
 for model in PHInputModel PHBattleModel PHBattlePreset PHOrbModel; do
-    "$clang_path" -isysroot "$sdk_path" -std=gnu11 -Wall -Wextra -Werror -Iios/src \
+    "$clang_path" -isysroot "$sdk_path" -std=gnu11 -O2 -Wall -Wextra -Werror -Iios/src \
         -c "ios/src/$model.c" -o "$build_dir/$model.o"
 done
 "$clang_path" -isysroot "$sdk_path" -std=c++17 -O2 -Wall -Wextra -Werror -Iios/src \

@@ -6,7 +6,14 @@
 - Windows 可攜回歸、四組 Python 及五組 JavaScript 測試通過。Coral B4、B5 各重播 24 條路徑、144 相位，B15 達成 6/6、44 步。四轉轉加荊棘的原盤、換色、旋轉依序用 219、218、217 ms，均為零荊棘接觸、四攻擊色加心，仍缺第五攻擊色。Windows 的公開求路 API 煙霧測試採一般 `-O2` 編譯。
 - [CI #312](https://github.com/hugotang/padcheaper/actions/runs/51328540340) 至 [#319](https://github.com/hugotang/padcheaper/actions/runs/51356643958) 共九次嘗試（#312 兩次）及 [#321](https://github.com/hugotang/padcheaper/actions/runs/51365260763)、[#322](https://github.com/hugotang/padcheaper/actions/runs/51369367281) 均在排隊約 15 分鐘後由 GitHub 取消。GitHub 註明 macOS ARM64 容量受限，這十一個 build job 的 runner 名稱為空，執行步驟為零。
 - 手動 workflow 增加 `xcode-27`（macOS 27 ARM64）及 `macos-26-intel` 兩個選項。派送時選定開發分支。若網頁只列預設分支的選項，可用 GitHub CLI 指定 `--ref codex/entry-teams-041`。iPhoneOS 產物固定編譯為 arm64，模擬器與限時求路測試使用 runner 的主機架構。[GitHub 映像清單](https://github.com/actions/runner-images#available-images)
-- [CI #320](https://github.com/hugotang/padcheaper/actions/runs/51362350259/job/158685672071) 在 `macos-15-intel` 啟動，Stage 與 4P 的 Session、原生測試均通過。三項 4P 限時求路失敗。Albert 第 13 盤完整條件在 306 ms 內未達標，generation 83 用盡 396 ms 取得八連與 4C、缺首消心四，0.5.100 第二場第 13 盤用盡 396 ms 仍未達標。四轉轉加荊棘的旋轉盤在 800 ms 僅得三攻擊色加心。待同一來源的完整 macOS 回歸、ASan／UBSan、iPhoneOS 建置及簽章、瀏覽器與四輪模擬器 UI 通過後再交付。
+- [CI #320](https://github.com/hugotang/padcheaper/actions/runs/51362350259/job/158685672071) 在 `macos-15-intel` 啟動，Stage 與 4P 的 Session、原生測試均通過。三項 4P 限時求路失敗。Albert 第 13 盤完整條件在 306 ms 內未達標，generation 83 用盡 396 ms 取得八連與 4C、缺首消心四，0.5.100 第二場第 13 盤用盡 396 ms 仍未達標。四轉轉加荊棘的旋轉盤在 800 ms 僅得三攻擊色加心。
+- [CI #323](https://github.com/hugotang/padcheaper/actions/runs/51373889905/job/158725635006) 在 `macos-26-intel` 執行，於 `orb-solver-tests` 失敗六項限時求路（含多撈珠 cell 16、荊棘分隔盤及四張 4P 八連盤）。[CI #324](https://github.com/hugotang/padcheaper/actions/runs/51375857130/job/158732576370) 在 `macos-15-intel` 通過全套 macOS 回歸、ASan／UBSan、Coral B4／B5、arm64 dylib 編譯簽章及瀏覽器測試，但在 `Verify floating GUI in iOS Simulator` 首次 `xcrun simctl install` 逾時 45 秒失敗（CI #311 的 ARM64 首次安裝亦已達 44.9 秒）。
+- 2026-12-24 針對上述 CI 錯誤修正四處（待手動 CI 驗證）：
+  - [gui-test.sh](../gui-test.sh)：將首次 `simctl install` 上限放寬至 180 秒並失敗重試一次（120 秒），`restart_probe` 改為 `skip-install` 避免重複安裝相同 App；同步放寬 `simctl create`/`boot`/`bootstatus`/`launch`/`terminate`/清理逾時與探針輪詢上限（240 秒），並將 `simctl status_bar` 改為 120 秒有界非致命警告。
+  - [ios-dylib.yml](../../.github/workflows/ios-dylib.yml)：將 Simulator GUI 步驟逾時由 20 分鐘調至 30 分鐘，`build` 工作逾時由 60 分鐘調至 75 分鐘，保留 Intel runner 餘量。
+  - [test.sh](../test.sh)：為 `PHInputModel`/`PHBattleModel`/`PHBattlePreset`/`PHOrbModel` 編譯補上 `-O2`，與 `build.sh`、`windows-tests.sh` 及獨立 solver 工作一致。
+  - [PHOrbSolver.cpp](../src/PHOrbSolver.cpp)：`EvaluateStatic` 的 `PHOrbGoalMatch`/`PHOrbGoalExact` 連通塊啟發式改用既有 `Neighbours()` 位元遮罩擴張，`Solve` 的 `expandMove` 改查預先建好的 `nextCell` 鄰接表，消除熱迴圈跨檔案 `PHOrbAdjacent`/`PHOrbMoveAdjacent` 呼叫；不放寬任何測試時限或評分規則。
+- 本機已通過 `bash -n` 語法檢查、`BASELINE=HEAD bash ios/tools/windows-tests.sh`（全部路徑摘要一致，4P 八連案例耗時下降約 9～28%、`Stage double-spinner L` 由 87 降至 51 ms，Coral B4／B5 通過）、五組 Python 與五組 JavaScript 測試。待下一次手動完整 macOS CI（回歸、ASan／UBSan、iPhoneOS 建置及簽章、瀏覽器與四輪模擬器 UI）通過後再交付。
 
 ## 2026-12-23　4P 最後一盤倒數與 Special 挑戰定位（源碼待編譯測試）
 

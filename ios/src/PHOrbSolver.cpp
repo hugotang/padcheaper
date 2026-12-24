@@ -1214,7 +1214,6 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
     Score score;
     auto &result = score.result;
     const unsigned width = context.width, height = context.height, size = width * height;
-    const Cells initial = cells;
     std::array<Bits, PHOrbTypes> colors{};
     std::array<Bits, PHOrbMaxGoals> used{};
     std::array<ShapeHints, PHOrbMaxGoals> hints{};
@@ -1511,31 +1510,27 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
             // Largest connected area is only a heuristic; the actual result
             // above still requires marked triples and the requested length.
             const unsigned linkColors=context.longMatchColors[g];
-            const unsigned eligible=linkColors ? linkColors : goal.colors;
-            Bits seen = 0;
-            for (unsigned start = 0; start < size; ++start) {
-                if ((seen & (Bits(1) << start)) || !(eligible & (1u << initial[start])) ||
-                    (context.unmatchable & (1u << initial[start])) || (used[g] & (Bits(1) << start))) continue;
-                std::array<unsigned, PHOrbMaxCells> queue{};
-                unsigned head = 0, tail = 1; queue[0] = start;
-                Bits component = Bits(1) << start;
-                seen |= component;
-                while (head < tail) {
-                    unsigned index = queue[head++];
-                    for (int next : {int(index) - int(width), int(index) + int(width), int(index) - 1, int(index) + 1}) {
-                        if (next < 0 || !PHOrbAdjacent(index, unsigned(next), width, height) ||
-                            (seen & (Bits(1) << next)) || (used[g] & (Bits(1) << next)) || initial[next] != initial[start]) continue;
-                        const Bits bit = Bits(1) << next;
-                        seen |= bit; component |= bit; queue[tail++] = unsigned(next);
+            const unsigned eligible=(linkColors ? linkColors : goal.colors) & ~context.unmatchable;
+            for (unsigned c = 0; c < PHOrbTypes; ++c) {
+                if (!(eligible & (1u << c))) continue;
+                Bits pool = colors[c] & ~used[g];
+                while (pool) {
+                    Bits component = pool & (~pool + 1);
+                    for (;;) {
+                        const Bits expanded = component | (Neighbours(component, context) & pool);
+                        if (expanded == component) break;
+                        component = expanded;
                     }
+                    pool &= ~component;
+                    const unsigned tail = Count(component);
+                    const unsigned filled = std::min(tail, unsigned(goal.length));
+                    const unsigned excess = goal.kind == PHOrbGoalExact && tail > goal.length ? tail - goal.length : 0;
+                    // For long links give part of the progress to the largest
+                    // first-wave removal of this colour. A loose neighbour can
+                    // help form a link but cannot itself complete a marked run.
+                    const unsigned removed=linkColors ? result.largestGroups[c] : filled;
+                    near = std::max(near, (2048 * filled + 1024 * removed) / (goal.length + excess));
                 }
-                const unsigned filled = std::min(tail, unsigned(goal.length));
-                const unsigned excess = goal.kind == PHOrbGoalExact && tail > goal.length ? tail - goal.length : 0;
-                // For long links give part of the progress to the largest
-                // first-wave removal of this colour. A loose neighbour can
-                // help form a link but cannot itself complete a marked run.
-                const unsigned removed=linkColors ? result.largestGroups[initial[start]] : filled;
-                near = std::max(near, (2048 * filled + 1024 * removed) / (goal.length + excess));
             }
         }
         score.goalProgress[g] = std::max((result.goalHits[g] * 4096 + near) / goal.count,cascadeProgress[g]);
@@ -2693,12 +2688,19 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             const unsigned directionCount = options.diagonal ? 8u : 4u;
             const int width = int(board.width);
             const int offsets[] = {-width, width, -1, 1, -width-1, -width+1, width-1, width+1};
+            std::array<std::array<int8_t, 8>, PHOrbMaxCells> nextCell{};
+            for (unsigned cell = 0; cell < size; ++cell) {
+                for (unsigned dir = 0; dir < directionCount; ++dir) {
+                    const int to = int(cell) + offsets[dir];
+                    nextCell[cell][dir] = (to >= 0 && PHOrbMoveAdjacent(cell, unsigned(to), board.width, board.height, options.diagonal))
+                        ? int8_t(to) : int8_t(-1);
+                }
+            }
             const auto expandMove = [&](const Node &parent, unsigned direction, unsigned depth,
                                         VisitedSet &seen, EvaluationCache &cache, WorkerCandidate &candidate) {
                 const unsigned current = parent.path[parent.length - 1];
-                const int cell = int(current) + offsets[direction];
-                if (cell < 0 || !PHOrbMoveAdjacent(current, unsigned(cell), board.width, board.height, options.diagonal) ||
-                    (parent.length > 1 && unsigned(cell) == parent.path[parent.length - 2])) return false;
+                const int cell = nextCell[current][direction];
+                if (cell < 0 || (parent.length > 1 && unsigned(cell) == parent.path[parent.length - 2])) return false;
                 const bool entersFish = fishBit && (fishBit & (Bits(1) << cell)) && !parent.fished &&
                     !(parent.locked & (Bits(1) << current)) && (board.spinnerColors & (1u << parent.cells[current]));
                 if ((blocked & (Bits(1) << cell)) && !entersFish) return false;
