@@ -1,5 +1,11 @@
 # PADCheaper iOS 版本紀錄
 
+## 0.5.104-orbs（2026-12-24 交付）
+
+- 4P 本場 Auto 新增末段短倒數自動等候同場原生結算（schema 17 `resultWait`），避免剩餘時間不足時起手；Special 潛入確認改讀 JP 23.7.0 圖像 1779 高度定位「挑戰」並核對按下確認碼 16390。[版本說明](docs/release-0.5.104.md)
+- 轉轉求路保留最近成功、失敗及 16 個代次與逐相位驗算，並支援離線重播器載入；普通補搜加入多相位縱列／四消共用佈局及多轉轉加荊棘起手／下落引導，同時以位元遮罩擴張與預先鄰接表消除求路熱迴圈跨檔案呼叫。
+- 放寬 Simulator 冷啟動安裝與探針逾時、`ios/test.sh` 補齊核心模型 `-O2`。完整 macOS 回歸、ASan／UBSan、iPhoneOS arm64 建置與嚴格簽章、瀏覽器和四輪 Simulator UI 通過；真機進場確認、4P 尾盤結算與轉轉實測待驗。[CI #326](https://github.com/hugotang/padcheaper/actions/runs/51501609024) · [驗證收據](research/verification-0.5.104.json) · [開發紀錄](docs/development.md)
+
 ## 0.5.103-orbs（2026-12-23 交付）
 
 - 支援日服 PAD 23.7.0（108626）。隊伍編輯器加入本機圖鑑更新與離線頭像，轉珠頁加入漸層路徑、可收合設定與本次啟動的執行緒選單。平行求路依原順序取首解，在補搜時間點可接續同一層。iPhone 17 Pro 自動上限六條。[版本說明](docs/release-0.5.103.md)
