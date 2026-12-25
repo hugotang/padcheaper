@@ -10,13 +10,13 @@
 #include "PHEnemySelector.h"
 #include "PHEnemyDispatch.h"
 #include "PHEnemyDamage.h"
+#include "orb_seeded_board.h"
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <numeric>
-#include <random>
 #include <set>
 #include <thread>
 #include <vector>
@@ -63,16 +63,6 @@ static std::pair<unsigned, unsigned> Oracle(const PHOrbBoard &board, bool firstO
             for (unsigned row = 0; row < h; ++row) cells[row * w + column] = survivors[row];
         }
     }
-}
-
-static PHOrbBoard Board(unsigned width, unsigned height, unsigned seed) {
-    PHOrbBoard board{}; board.width = uint8_t(width); board.height = uint8_t(height);
-    std::mt19937 random(seed);
-    for (unsigned i = 0; i < width * height; ++i) {
-        board.types[i] = uint8_t(random() % 6); board.tokens[i] = i + 1;
-        board.x[i] = int16_t(50 + i % width * 100); board.y[i] = int16_t(300 + i / width * 100);
-    }
-    return board;
 }
 
 static PHOrbBoard ShapeBoard(unsigned width, unsigned height, const std::vector<unsigned> &positions) {
@@ -543,24 +533,7 @@ int main() {
                   "concurrent multi-threaded solves complete with valid replayed routes");
         }
 
-        // Mid-flight cancellation under multi-threaded solve stops promptly.
-        std::atomic_bool midCancel{false};
-        PHOrbSolveOptions cancelOpt{};
-        cancelOpt.steps = 48; cancelOpt.beam = 512; cancelOpt.diagonal = true;
-        cancelOpt.milliseconds = 2500; cancelOpt.threads = 4;
-        PHOrbRoute cancelRoute{};
-        PHOrbSolveStatus cancelStatus = PHOrbSolveStatus::Failed;
-        const auto cStart = std::chrono::steady_clock::now();
-        std::thread canceller([&]() {
-            std::this_thread::sleep_for(std::chrono::milliseconds(15));
-            midCancel.store(true, std::memory_order_relaxed);
-        });
-        cancelStatus = PHOrbSolve(Board(7, 6, 99), cancelOpt, midCancel, cancelRoute);
-        canceller.join();
-        const auto cElapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
-            std::chrono::steady_clock::now() - cStart).count();
-        Check(cancelStatus == PHOrbSolveStatus::Cancelled && cancelRoute.count == 0 && cElapsed < 500,
-              "mid-flight cancellation stops parallel search promptly without publishing a route");
+        // ParallelCancellationTest uses the private clock to interrupt a running worker.
     }
     std::printf("Orb solver/model tests: %s (24 seeded boards; independent oracle; bounds, stale tokens, cancellation, deadline)\n", failures ? "FAILED" : "passed");
     return failures ? 1 : 0;

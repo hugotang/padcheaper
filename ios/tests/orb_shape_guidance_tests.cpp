@@ -4,14 +4,30 @@
 // oracle or a proof that beam search will find an arbitrary valid route.
 #include <atomic>
 #include <chrono>
+#include <thread>
 
-// Advance one millisecond per clock read until just past a soft cutoff. Only
-// the checkpoint fixtures enable this clock, before any worker is dispatched.
+// Configure only between solves. The pool synchronizes dispatch and waits
+// for all helpers before the caller reads the recorded cancellation time.
 struct BeamTestClock : std::chrono::steady_clock {
+    struct Cancellation {
+        const std::thread::id caller = std::this_thread::get_id();
+        std::atomic_uint helperPolls{0};
+        std::atomic_bool requested{false};
+        time_point requestedAt{};
+    };
+    static inline Cancellation *cancellation = nullptr;
     static inline std::atomic_uint tick{0};
     static inline unsigned freezeAtMS = 0;
     static time_point now() noexcept {
+        // The 64th helper deadline check occurs during parallel expansion,
+        // even if a separately scheduled timer would have missed the solve.
+        if (cancellation && std::this_thread::get_id() != cancellation->caller &&
+            cancellation->helperPolls.fetch_add(1, std::memory_order_relaxed) == 63) {
+            cancellation->requestedAt = std::chrono::steady_clock::now();
+            cancellation->requested.store(true, std::memory_order_relaxed);
+        }
         if (!freezeAtMS) return std::chrono::steady_clock::now();
+        // Soft cutoff fixtures advance one millisecond per read, then freeze.
         const unsigned value = tick.fetch_add(1, std::memory_order_relaxed);
         return time_point{} + std::chrono::milliseconds(value < freezeAtMS ? value : freezeAtMS);
     }
@@ -19,6 +35,7 @@ struct BeamTestClock : std::chrono::steady_clock {
 #define PH_ORB_SOLVER_TEST_CLOCK BeamTestClock
 #include "../src/PHOrbSolver.cpp"
 #undef PH_ORB_SOLVER_TEST_CLOCK
+#include "orb_seeded_board.h"
 #include <cstdio>
 
 static unsigned failures = 0;
@@ -460,6 +477,29 @@ static void FixedFourQualityPolicyTests() {
 #include "orb_healing_policy_tests.inc"
 #include "orb_attack_policy_tests.inc"
 
+static void ParallelCancellationTest() {
+    const auto board = Board(7, 6, 99);
+    PHOrbSolveOptions options{};
+    options.steps = 48; options.beam = 512; options.diagonal = true;
+    options.milliseconds = 2500; options.threads = 4;
+    PHOrbRoute route{};
+    route.count = 1; // A cancelled solve must also clear stale output.
+    BeamTestClock::Cancellation probe;
+    BeamTestClock::cancellation = &probe;
+    const auto status = PHOrbSolve(board, options, probe.requested, route);
+    const auto returned = std::chrono::steady_clock::now();
+    BeamTestClock::cancellation = nullptr;
+
+    const bool requested = probe.requested.load();
+    const double latencyMS = requested ? std::chrono::duration<double, std::milli>(returned - probe.requestedAt).count() : -1;
+    std::printf("Parallel cancellation: helperPolls=%u status=%u count=%u latencyMS=%.3f\n",
+                probe.helperPolls.load(), unsigned(status), unsigned(route.count), latencyMS);
+    Check(requested, "a helper requested cancellation during parallel expansion");
+    Check(status == PHOrbSolveStatus::Cancelled, "mid-flight cancellation returns Cancelled");
+    Check(route.count == 0, "mid-flight cancellation publishes no route");
+    Check(latencyMS >= 0 && latencyMS < 500, "parallel solve returns within 500 ms of cancellation");
+}
+
 static void ParallelBeamCheckpointTests() {
     Check(AutomaticWorkerLimit(6, "iPhone18,1") == 6 && AutomaticWorkerLimit(12, "iPhone18,1") == 6 &&
           AutomaticWorkerLimit(3, "iPhone18,1") == 3 && AutomaticWorkerLimit(0, "iPhone18,1") == 1 &&
@@ -672,6 +712,7 @@ static void ColumnShapeGuidanceTests() {
 int main() {
     ColumnShapeGuidanceTests();
     ParallelBeamCheckpointTests();
+    ParallelCancellationTest();
     SolverAuditRegressionTests();
     FourHeartGroupGuidanceTests();
     AttackPolicyTests();

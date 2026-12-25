@@ -9,6 +9,7 @@
 - 求路評分會比較保留下來的兩條獨立直行候選能否共存，檢查同色相鄰和共同供珠量。單顆轉轉搭配多項單組直線目標時，補搜會檢查各相位可連入直行或四連的已消旁枝。是否達標仍按實際消除群組逐相位判定。[求路器](../src/PHOrbSolver.cpp) · [直行評分案例](../tests/orb_shape_guidance_tests.cpp) · [轉轉評分案例](../tests/orb_color_spinner_guidance_tests.inc)
 - 已寫入第 34 代原盤及強化狀態，12 光、9 木、8 心，零起算格 7 為六色轉轉，當時顯示暗。測試分別要求重播手排的 17 步候選，以及在可斜轉、48 步、beam 512、800 ms 下自行求路並核對六相位。測試中的光直行加算 +4／+3 為模擬的已確認來源，手機當時停在加算核對之前。[原盤案例](../tests/orb_pure_column_tests.inc) · [原生資料案例](../tests/orb_assist_recovery_turn_native_tests.inc) · [規劃案例](../tests/orb_team_turn_planning_tests.inc) · [流程案例](../tests/orb_team_turn_session_tests.inc)
 - 使用者已於 2026-12-25 要求「編譯測試」。本批驗收包含原盤重播、限時求路、Windows 可攜回歸、完整 macOS 測試、iPhoneOS arm64 建置及手動 CI 的瀏覽器與 Simulator UI。真機待驗雙隊長來源、首消加減算、轉轉放手與實際減傷／回血。[版本說明](release-0.5.106.md)
+- `8bc61be` 的 [CI #328](https://github.com/hugotang/padcheaper/actions/runs/51761441186) 因 macOS 主機容量不足在分配前結束。[CI #329](https://github.com/hugotang/padcheaper/actions/runs/51763489956) 在 Intel 主機完成原盤 19 步六相位重播，並行搜尋的中途取消測試失敗。舊判定合併取消狀態、路徑及包含排程的總時間，無法區分原因。改用相同 7×6 盤及四執行緒，讓工作執行緒在展開候選時發出取消，逐項驗證請求、回傳狀態、清空路徑及從取消起 500 ms 內返回。Windows 連續 32 次通過，待完整 CI 重驗。[取消測試](../tests/orb_shape_guidance_tests.cpp)
 
 ## 2026-12-25　0.5.105-orbs 鳴人 × 卡卡西推薦隊
 
