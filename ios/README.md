@@ -1,6 +1,8 @@
 # 編譯及載入 PADCheaper
 
-目前交付 **0.5.104-orbs**，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。新增 4P 末段短倒數等候原生結算、Special 23.7.0 挑戰定位與確認碼 16390 核對、轉轉求路 16 代次與各相位離線重播、多轉轉補搜與熱迴圈加速，以及 Simulator CI 逾時硬化。完整編譯、簽章、瀏覽器與四輪 Simulator UI 通過，真機進場確認、4P 尾盤結算與轉轉實測待驗。[CI #326](https://github.com/hugotang/padcheaper/actions/runs/51501609024) · [版本說明](docs/release-0.5.104.md) · [驗證收據](research/verification-0.5.104.json)
+目前交付 **0.5.106-orbs**，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。單人「隊長盤面」遇到索引缺卡時會核對當回合雙隊長。鳴人 × 卡卡西的 7829 B1 原盤在 Windows 和 macOS 都找到 19 步路徑，六個轉轉相位均達首消 5 Combo、兩組光、獨立光直行與心四。完整測試與簽章通過，真機加算、放手及回血待驗。[版本說明](docs/release-0.5.106.md) · [推薦隊與策略](templates/naruto-gamewith-596944/README.md) · [CI #331](https://github.com/hugotang/padcheaper/actions/runs/51768350282) · [驗證收據](research/verification-0.5.106.json)
+
+前次交付 **0.5.104-orbs**，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。新增 4P 末段短倒數等候原生結算、Special 23.7.0 挑戰定位與確認碼 16390 核對、轉轉求路 16 代次與各相位離線重播、多轉轉補搜與熱迴圈加速，以及 Simulator CI 逾時硬化。完整編譯、簽章、瀏覽器與四輪 Simulator UI 通過，真機進場確認、4P 尾盤結算與轉轉實測待驗。[CI #326](https://github.com/hugotang/padcheaper/actions/runs/51501609024) · [版本說明](docs/release-0.5.104.md) · [驗證收據](research/verification-0.5.104.json)
 
 前次交付 **0.5.103-orbs**，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。iPhone 17 Pro 自動求路上限為六條執行緒，其他機型為四條。可在「轉珠 → 盤面與求路」切換本次啟動的上限。兩張 4P 偏色尾盤重播均達首消 8C。完整編譯、簽章和四輪 Simulator UI 通過，真機時限與多人同步待驗。[CI #311](https://github.com/hugotang/padcheaper/actions/runs/51130729534) · [版本說明](docs/release-0.5.103.md) · [驗證收據](research/verification-0.5.103.json)
 

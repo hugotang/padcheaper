@@ -1,5 +1,11 @@
 # PADCheaper iOS 版本紀錄
 
+## 0.5.106-orbs（2026-12-25 交付）
+
+- 修正鳴人 × 卡卡西在「隊長盤面」因索引缺卡停在規劃階段的問題。普通單人會從同一回合核對兩邊的技能樹及有效覺醒，分別處理攻擊、減傷、回復與總 Combo。來源改變時會撤銷原路徑。[版本說明](docs/release-0.5.106.md) · [推薦隊與八步開場](templates/naruto-gamewith-596944/README.md)
+- 雙獨立直行評分會檢查兩條直行能否共存及供珠量。單顆轉轉配合直行與四連時，補搜會檢查各相位連入的旁枝。7829 B1 原盤六相位均達首消 5 Combo，另以首消 6 Combo 測試手動模板，31 步排出雙光直、木直及心四。
+- Windows、macOS、ASan／UBSan、iPhoneOS arm64 建置、嚴格簽章、瀏覽器及四輪 Simulator UI 通過。真機雙隊長讀取、加算、轉轉放手、減傷及回血待驗。[CI #331](https://github.com/hugotang/padcheaper/actions/runs/51768350282) · [驗證收據](research/verification-0.5.106.json) · [開發紀錄](docs/development.md)
+
 ## 0.5.104-orbs（2026-12-24 交付）
 
 - 4P 本場 Auto 新增末段短倒數自動等候同場原生結算（schema 17 `resultWait`），避免剩餘時間不足時起手；Special 潛入確認改讀 JP 23.7.0 圖像 1779 高度定位「挑戰」並核對按下確認碼 16390。[版本說明](docs/release-0.5.104.md)

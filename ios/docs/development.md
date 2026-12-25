@@ -1,6 +1,6 @@
 # 分批開發與待驗證清單
 
-## 2026-12-25　0.5.106-orbs 鳴人 × 卡卡西的當回合隊長條件及轉轉求路
+## 2026-12-25　0.5.106-orbs 鳴人 × 卡卡西的當回合隊長條件及轉轉求路（已交付）
 
 - 日服 23.7.0（108626）單人 7829 B1 的 0.5.105-orbs 真機附件 `Pasted text.txt`（SHA-256 `4b0f4d54f14ef913a6f32e6f1a8df6d80afcb2d127a65d646f6f5d5fb4cb5e27`）第 84–91、301–363、438–446 行記錄五次 `planning-blocked`。第 22、25、28、31 代是第 1 回合的 7×6 單次，僅保留摘要。第 34 代是第 4 回合的 6×5 連續模式，三份失敗紀錄指向同一代。當時 `goalMode=leaders`，內嵌索引缺 #14501 和 #14510，當回合雙隊長只解析出部分條件。最後一次 `solverStarted=false`，候選、求路時間和輸入幀均為零。
 - 第 693 行的第 4 回合已確認鳴人 67845、卡卡西 67876、雛田 67894，原生用技次數從 0 到 3。第 694 行保留的是第 1 回合遇傷害吸收時，第 5 格自來也 67859 只有 3／5 充能的停機紀錄。策略 ID 為 `naruto-kakashi-gw596944-full-r1`。儲存庫提供的指定形狀為兩條獨立光直行、一條獨立木直行、心四及總 6 Combo。[策略原檔](../templates/naruto-gamewith-596944/team-plan.json)
@@ -8,8 +8,15 @@
 - 普通單人遇到索引缺卡時，核對同一回合的 1、6 格、原生卡號、兩棵技能樹與有效覺醒。嚴格預覽和轉一次要求完整條件。智慧單次及 Auto 在受傷時依有效覺醒加入心四，按所有轉轉相位的保證珠量嘗試第二組光。轉回攻守最低條件或獨立減傷條件時重算總 Combo，只有本盤確認的加減算才可抵扣或提高首消要求。搜尋診斷加入 `leaderSource`、`leaderSkillIDs` 及 `leaderRecovery`，保留原始隊長條件。重搜、按下、交換與放手前會重驗當回合來源。[隊長規劃](../src/PHOrbPlanning.m) · [攻守目標](../src/PHOrbTurnPlanning.inc) · [Session](../src/PHOrbSession.mm)
 - 求路評分會比較保留下來的兩條獨立直行候選能否共存，檢查同色相鄰和共同供珠量。單顆轉轉搭配多項單組直線目標時，補搜會檢查各相位可連入直行或四連的已消旁枝。是否達標仍按實際消除群組逐相位判定。[求路器](../src/PHOrbSolver.cpp) · [直行評分案例](../tests/orb_shape_guidance_tests.cpp) · [轉轉評分案例](../tests/orb_color_spinner_guidance_tests.inc)
 - 已寫入第 34 代原盤及強化狀態，12 光、9 木、8 心，零起算格 7 為六色轉轉，當時顯示暗。測試分別要求重播手排的 17 步候選，以及在可斜轉、48 步、beam 512、800 ms 下自行求路並核對六相位。測試中的光直行加算 +4／+3 為模擬的已確認來源，手機當時停在加算核對之前。[原盤案例](../tests/orb_pure_column_tests.inc) · [原生資料案例](../tests/orb_assist_recovery_turn_native_tests.inc) · [規劃案例](../tests/orb_team_turn_planning_tests.inc) · [流程案例](../tests/orb_team_turn_session_tests.inc)
-- 使用者已於 2026-12-25 要求「編譯測試」。本批驗收包含原盤重播、限時求路、Windows 可攜回歸、完整 macOS 測試、iPhoneOS arm64 建置及手動 CI 的瀏覽器與 Simulator UI。真機待驗雙隊長來源、首消加減算、轉轉放手與實際減傷／回血。[版本說明](release-0.5.106.md)
-- `8bc61be` 的 [CI #328](https://github.com/hugotang/padcheaper/actions/runs/51761441186) 因 macOS 主機容量不足在分配前結束。[CI #329](https://github.com/hugotang/padcheaper/actions/runs/51763489956) 在 Intel 主機完成原盤 19 步六相位重播，並行搜尋的中途取消測試失敗。舊判定合併取消狀態、路徑及包含排程的總時間，無法區分原因。改用相同 7×6 盤及四執行緒，讓工作執行緒在展開候選時發出取消，逐項驗證請求、回傳狀態、清空路徑及從取消起 500 ms 內返回。Windows 連續 32 次通過，待完整 CI 重驗。[取消測試](../tests/orb_shape_guidance_tests.cpp)
+
+### 編譯測試及交付
+
+- 使用者於 2026-12-25 要求「編譯測試」。手動派送 `solver_only=false`、`ui_tests=full`，來源 `1de2c25bfcff56b50855cc976d023ed1da2d7737` 在 macOS 15 Apple Silicon 通過完整測試，包含隊長讀取、規劃、Session、ASan／UBSan、iPhoneOS arm64 編譯與嚴格簽章。瀏覽器及四輪 Simulator 報告通過。已核對 320 px 求路重播畫面及 overlay／legacy 的入口與執行中四張截圖，配對、三項設定、等待 HOLD 與停止按鈕均可辨識。[CI #331](https://github.com/hugotang/padcheaper/actions/runs/51768350282) · [驗證收據](../research/verification-0.5.106.json)
+- 原盤手排 17 步六相位均為首消 3 Combo。求路器獨立搜尋 38,507 個候選，Windows 40 ms、macOS 70 ms 取得同一條 19 步路徑。六相位均為首消 5 Combo、兩組光、最右獨立光直行及心四。Windows 再以嚴格、智慧及手動模板三組目標搭配首消門檻 1 和 6，逐相位驗算 36 次。直接給定相同目標時，0.5.105 與 0.5.106 的六條路徑一致。手動模板在首消門檻 6 時以 31 步、72 ms 排出雙光直、木直及心四。這次真機阻塞發生在組裝目標時。
+- `8bc61be` 因 macOS 主機容量不足在分配前結束首次建置。Intel 重試完成原盤重播，並行搜尋的中途取消測試失敗。舊判定合併取消狀態、路徑及包含排程的總時間，無法區分原因。改用相同 7×6 盤及四執行緒，讓工作執行緒在展開候選時發出取消，逐項核對請求、回傳狀態、清空路徑及從取消起 500 ms 內返回。Windows 連續 32 次通過，最慢 0.214 ms。CI #331 一般及 ASan／UBSan 兩次分別為 0.035 和 0.176 ms。[CI #328](https://github.com/hugotang/padcheaper/actions/runs/51761441186) · [CI #329](https://github.com/hugotang/padcheaper/actions/runs/51763489956) · [取消測試](../tests/orb_shape_guidance_tests.cpp)
+- 同一交付來源在 Intel 的四個 4P 限時案例未達標。Albert 第 13 盤完整條件的路徑重播為火八連、首消 3 Combo、缺心組。0.5.100 run 2 第 6／13 盤只保留未達標狀態，第 12 盤有木八連但缺心四。兩版於 Windows 按 306／396 ms、1／2／4 執行緒交替重跑，含攻擊備案共 90 條路徑均通過獨立驗算。CI #331 的完整條件盤及 run 2 三盤均達首消 5 Combo，第 12／13 盤均有心四。主機限時結果有波動。[CI #330](https://github.com/hugotang/padcheaper/actions/runs/51766630836) · [4P 原盤](../tests/orb_four_heart_solver_tests.inc)
+- Windows 可攜回歸、上版基準、五組 Python 和五組 JavaScript 測試通過。兩平台 Coral B4、B5 普通求路各 24 條路徑、144 個相位通過，B15 達 6/6、44 步。另有診斷盤仍未完全達標，四轉轉加荊棘盤為四色加心，舊 4P 8 Combo 盤為 7 Combo，CI #331 的 Coral B4 條件式單取 48 次及多取 24 次均未解出。[測試範圍](../test.sh)
+- 新交付 `E:\ipa\PADCheaper-0.5.106-orbs` 已回讀 686 份檔案雜湊、687 個 ZIP 項目和 1,554 個本機連結。dylib 為 13,566,032 bytes，SHA-256 `911c23b9dad328c2d339f4744779d3e24885be2dc5f8c73c63c1e6667ce4cead`。已重驗 0.5.104 交付。真機待核對 `leaderSource=current-team`、`leaderSkillIDs=[67851,67881]`、加減 Combo、放手與實際減傷／回血。[版本說明](release-0.5.106.md)
 
 ## 2026-12-25　0.5.105-orbs 鳴人 × 卡卡西推薦隊
 
