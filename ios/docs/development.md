@@ -1,19 +1,29 @@
 # 分批開發與待驗證清單
 
-## 2026-12-25　鳴人 × 卡卡西推薦隊（資料與回歸案例待驗證）
+## 2026-12-25　0.5.106-orbs 鳴人 × 卡卡西的當回合隊長條件及轉轉求路
+
+- 日服 23.7.0（108626）單人 7829 B1 的 0.5.105-orbs 真機附件 `Pasted text.txt`（SHA-256 `4b0f4d54f14ef913a6f32e6f1a8df6d80afcb2d127a65d646f6f5d5fb4cb5e27`）第 84–91、301–363、438–446 行記錄五次 `planning-blocked`。第 22、25、28、31 代是第 1 回合的 7×6 單次，僅保留摘要。第 34 代是第 4 回合的 6×5 連續模式，三份失敗紀錄指向同一代。當時 `goalMode=leaders`，內嵌索引缺 #14501 和 #14510，當回合雙隊長只解析出部分條件。最後一次 `solverStarted=false`，候選、求路時間和輸入幀均為零。
+- 第 693 行的第 4 回合已確認鳴人 67845、卡卡西 67876、雛田 67894，原生用技次數從 0 到 3。第 694 行保留的是第 1 回合遇傷害吸收時，第 5 格自來也 67859 只有 3／5 充能的停機紀錄。策略 ID 為 `naruto-kakashi-gw596944-full-r1`。儲存庫提供的指定形狀為兩條獨立光直行、一條獨立木直行、心四及總 6 Combo。[策略原檔](../templates/naruto-gamewith-596944/team-plan.json)
+- 依範本鎖定的日服資料 `0c513af1` 核對隊長技 67851、67881 與各自的子技能。有效覺醒 152 配合一條獨立光直行可同時滿足兩邊攻擊。鳴人的盾需要光心同消，卡卡西的盾需要總 6 Combo。普通單人解析 type 164 的必要色組和 type 270 的用技次數，將只影響回復的兩組光與本回合兩次用技分開記錄。條件式倍率的實際回血量待真機確認。[資料來源與雜湊](../templates/naruto-gamewith-596944/strategy.reference.json) · [當回合解析](../src/PHOrbAssistLeader.inc)
+- 普通單人遇到索引缺卡時，核對同一回合的 1、6 格、原生卡號、兩棵技能樹與有效覺醒。嚴格預覽和轉一次要求完整條件。智慧單次及 Auto 在受傷時依有效覺醒加入心四，按所有轉轉相位的保證珠量嘗試第二組光。轉回攻守最低條件或獨立減傷條件時重算總 Combo，只有本盤確認的加減算才可抵扣或提高首消要求。搜尋診斷加入 `leaderSource`、`leaderSkillIDs` 及 `leaderRecovery`，保留原始隊長條件。重搜、按下、交換與放手前會重驗當回合來源。[隊長規劃](../src/PHOrbPlanning.m) · [攻守目標](../src/PHOrbTurnPlanning.inc) · [Session](../src/PHOrbSession.mm)
+- 求路評分會比較保留下來的兩條獨立直行候選能否共存，檢查同色相鄰和共同供珠量。單顆轉轉搭配多項單組直線目標時，補搜會檢查各相位可連入直行或四連的已消旁枝。是否達標仍按實際消除群組逐相位判定。[求路器](../src/PHOrbSolver.cpp) · [直行評分案例](../tests/orb_shape_guidance_tests.cpp) · [轉轉評分案例](../tests/orb_color_spinner_guidance_tests.inc)
+- 已寫入第 34 代原盤及強化狀態，12 光、9 木、8 心，零起算格 7 為六色轉轉，當時顯示暗。測試分別要求重播手排的 17 步候選，以及在可斜轉、48 步、beam 512、800 ms 下自行求路並核對六相位。測試中的光直行加算 +4／+3 為模擬的已確認來源，手機當時停在加算核對之前。[原盤案例](../tests/orb_pure_column_tests.inc) · [原生資料案例](../tests/orb_assist_recovery_turn_native_tests.inc) · [規劃案例](../tests/orb_team_turn_planning_tests.inc) · [流程案例](../tests/orb_team_turn_session_tests.inc)
+- 使用者已於 2026-12-25 要求「編譯測試」。本批驗收包含原盤重播、限時求路、Windows 可攜回歸、完整 macOS 測試、iPhoneOS arm64 建置及手動 CI 的瀏覽器與 Simulator UI。真機待驗雙隊長來源、首消加減算、轉轉放手與實際減傷／回血。[版本說明](release-0.5.106.md)
+
+## 2026-12-25　0.5.105-orbs 鳴人 × 卡卡西推薦隊
 
 - 依 [GameWith 596944 推薦隊](https://xn--0ck4aw2h.gamewith.jp/article/show/596944#basic) 新增日服 23.7.0（108626）單人[完整策略](../templates/naruto-gamewith-596944/team-plan.json)、[手動八步後策略](../templates/naruto-gamewith-596944/post-opening.json)及兩套編隊與分享連結。珊瑚挑戰版採獨立徽章與潛覺，按文章手動處理 B1 兩盤 1 Combo、B6 耐久與亂入。目錄已列入下次打包清單。[匯入與操作](../templates/naruto-gamewith-596944/README.md)
 - 推薦隊以 20 SB 依序使用第 5、4、1、6、3、5、1、2 格，第六步確認卷軸消耗。首盤接卡卡西、雛田，第二盤起雙鳴人同組交替。小櫻解除覺醒無效及基本色不可消，自來也與卡卡西依就緒循環並處理傷吸、傷害無效，雛田按 HP ≤ 50% 供珠。攻擊目標為兩組獨立光直行、一組獨立木直行、心四連及總計 6 Combo。自來也正常第三盤才可解傷吸。
-- 已完成 JSON、攻略欄位、分享內容、20 SB 八步充能與 12 盤無延遲輪替的[靜態核對](../templates/naruto-gamewith-596944/validation.json)。已寫入兩種匯入、一次性卷軸及前三盤技能次序的 [Session 回歸案例](../tests/orb_plan_session_tests.inc)。本批尚未編譯或執行測試，手動 CI 與打包待下次明確「編譯測試」。真機待驗新卡載入、入場套隊、八步技能回報、7×6 轉回 6×5、HP 門檻、解除、轉轉求路與中斷接續。
+- 已完成 JSON、攻略欄位、分享內容、20 SB 八步充能與 12 盤無延遲輪替的[靜態核對](../templates/naruto-gamewith-596944/validation.json)。兩種匯入、一次性卷軸及前三盤技能次序的 [Session 回歸案例](../tests/orb_plan_session_tests.inc) 隨 b2cd68e 通過 [CI #327](https://github.com/hugotang/padcheaper/actions/runs/51739297371)。7829 B1 真機記錄見上方 0.5.106 分析。
 
-## 2026-12-25　整直行、縱列覺醒及同色珠量預檢（源碼待編譯測試）
+## 2026-12-25　0.5.105-orbs 整直行、縱列覺醒及同色珠量預檢
 
 - 日服 PAD 23.7.0 的形狀分類器 `0x100602580`、直線標記 `0x1006036D0` 和消除主流程 `0x1006071FC` 顯示，原生直行旗標 `+601619` 要求實際消除群組滿足 `minX == maxX && count >= height`。整橫排旗標 `+601618` 可包含已消除的同色旁枝。四連、L、T、十字和 3×3 按實際消除群組判定，未消除的同色鄰珠可保留。[原生規則紀錄](solver-native-rules-2026-11-07.md)
 - 舊配方的普通 `column` 仍允許旁枝。`pure_column` 和 `bonusFirstWave` 下的直行採用獨立整列，範本篩選、外緣評分、放手與重播共用判定。單獨限制首消 Combo 數時仍接受普通直行。最短直線超過盤寬時提前排除橫排與普通直行，超過盤高時排除獨立整直行。允許盤內掉落的普通單人盤按各波次的實際消除群組計算形狀。[求路器](../src/PHOrbSolver.cpp) · [條件說明](orb-goals.md)
 - 隊長目錄內覺醒 149～153 改用 `pure_column`，共 22 個技能、23 條條件，包含羅半 #14242 的木直行及 #14381 的火、木直行。當回合合併按顏色與組數檢查涵蓋關係，保留兩組普通直行與一組獨立直行的不同要求。混合直行達六項上限時，可把單一攻擊色各一組三連合併為指定顏色全部消除，保留心珠獨立條件與原配方。計算加算 Combo 時，全部指定色各能證明一組三連。[目錄生成器](../tools/update_leader_catalog.py) · [回合規劃](../src/PHOrbAssistPlanning.inc) · [加算判定](../src/PHOrbComboBonusModel.inc)
 - 同色珠量和 Combo 上限會計入形狀、精確顆數與至少連消可否共用。在 6×5，獨立直行加六連至少需 11 顆，同色 12 顆最多提供兩組。在 5×4，直向四連可共用整直行。整橫排與獨立直行必定交叉，盤內既有珠無法靠後續掉落補回，求路、撈珠、輸出補搜及 4P 轉色評估會提前排除。武裝回復先套用最終首消要求，共用多色 L 須逐一核對所有轉轉相位，每相位可由不同的合資格顏色供珠。[珠量下界](../src/PHOrbModel.c) · [Combo 上限](../src/PHOrbInventory.h) · [4P 評估](../src/PHOrbFourRecovery.h)
 - 已寫入回歸案例，涵蓋三種盤面和六種基本珠色、未消與已消旁枝、一手修復重播、掉落後成形、隊長條件與六項合併、回復 L、4P、撈珠及停止原因。[規則矩陣](../tests/orb_native_rule_matrix_tests.inc) · [珠量](../tests/orb_inventory_solver_tests.inc) · [規劃](../tests/orb_team_turn_planning_tests.inc) · [回復](../tests/orb_assist_planning_tests.inc)
-- 本版僅完成 C／C++ 語法檢查、Python AST、隊長 JSON 差異與 `git diff --check`。編譯及回歸案例執行、Apple SDK 與 Session、Simulator UI、手動 CI 和 dylib 建置待下一次明確「編譯測試」。真機效果待驗證。
+- 本批與推薦隊合併建置。macOS 測試、iPhoneOS arm64 編譯及簽章、瀏覽器與 Simulator UI 通過。真機直行效果待驗證。[CI #327](https://github.com/hugotang/padcheaper/actions/runs/51739297371)
 
 ## 2026-12-24　0.5.104-orbs 編譯測試完成並交付
 

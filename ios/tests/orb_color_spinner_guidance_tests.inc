@@ -165,6 +165,21 @@ static void SpinnerLineRepairTests() {
     for (unsigned i : {2u,3u,12u,17u,26u,27u}) board.types[i] = 0;
     auto goals = Goal(PHOrbGoalPureColumn,4);
     goals.items[goals.count++] = {PHOrbGoalFour,32,1,0};
+    // Freeze all but one equal-colour swap so public search can only
+    // return this layout. The unsuccessful case must visit recovery.
+    auto checkOnlySwap = [&](bool needsRepair) {
+        auto bounded = board; bounded.fixedStart = 5;
+        bounded.tapeMask = ((Bits(1) << 30) - 1) & ~(Bits(3) << 4);
+        for (unsigned i = 0; i < 30; ++i)
+            if (bounded.tapeMask & (Bits(1) << i)) bounded.flags[i] = PHOrbFlagTape;
+        PHOrbSolveOptions options; options.steps = 1; options.goals = goals; options.threads = 1;
+        std::atomic_bool cancel{false}; PHOrbRoute route{};
+        const auto status = PHOrbSolve(bounded,options,cancel,route);
+        Check(status == (needsRepair ? PHOrbSolveStatus::GoalsUnmet : PHOrbSolveStatus::Solved) &&
+            route.count == 2 && route.spinnerGuide.lineRepair == needsRepair && !route.spinnerGuide.solved &&
+            route.spinnerGuide.candidates == unsigned(needsRepair) && route.searchPasses == (needsRepair ? 2u : 1u),
+            "the public solver invokes the line repair only for the failed phase and keeps the original one-swap limit");
+    };
     for (bool together : {true,false}) {
         board.types[3] = board.types[27] = together ? 0 : 1;
         auto primary = MakeContext(board,goals,true,false,true);
@@ -188,24 +203,28 @@ static void SpinnerLineRepairTests() {
         Check(SameScore(score,Evaluate(BoardCells(shifted),rephased)),
             "guidance uses the same joint template after a common phase shift");
 
-        // Freeze all but one equal-colour swap so public search can only
-        // return this layout. The unsuccessful case must visit recovery.
-        auto bounded = board; bounded.fixedStart = 5;
-        bounded.tapeMask = ((Bits(1) << 30) - 1) & ~(Bits(3) << 4);
-        for (unsigned i = 0; i < 30; ++i)
-            if (bounded.tapeMask & (Bits(1) << i)) bounded.flags[i] = PHOrbFlagTape;
-        PHOrbSolveOptions options; options.steps = 1; options.goals = goals; options.threads = 1;
-        std::atomic_bool cancel{false}; PHOrbRoute route{};
-        const auto status = PHOrbSolve(bounded,options,cancel,route);
-        Check(status == (together ? PHOrbSolveStatus::GoalsUnmet : PHOrbSolveStatus::Solved) &&
-            route.count == 2 && route.spinnerGuide.lineRepair == together && !route.spinnerGuide.solved &&
-            route.spinnerGuide.candidates == unsigned(together) && route.searchPasses == (together ? 2u : 1u),
-            "the public solver invokes the line repair only for the failed phase and keeps the original one-swap limit");
+        checkOnlySwap(together);
     }
     goals.items[1].count = 2;
     Check(!SpinnerLineGoals(MakeContext(board,goals)),"repeated fours keep the multi-group guidance");
     goals.count = 1; board.spinnerMask = UINT64_C(1) << 2;
     Check(!SpinnerLineGoals(MakeContext(board,goals)),"one source keeps ordinary single-spinner guidance");
+    // A single spinner can mark a branch on the common column in just one
+    // phase. A separate triple cannot replace the lost awakening.
+    board.types[3] = board.types[21] = board.types[22] = board.types[23] = 2;
+    goals.items[goals.count++] = {PHOrbGoalFour,32,1,0};
+    goals.items[goals.count++] = {PHOrbGoalMatch,4,2,3};
+    goals.bonusFirstWave = true;
+    auto pair = MakeContext(board,goals,true,false,true);
+    const auto &column = pair.patterns[0][1];
+    Check(SpinnerLineGoals(pair) && SpinnerBorderCost(column.cells | (Bits(1)<<3),column.border,2,pair)==1,
+        "one dynamic cell can require joint column and heart-four line repair");
+    auto primary = Evaluate(BoardCells(board),pair);
+    pair.spinnerLineRepair = true;
+    const auto repaired = Evaluate(BoardCells(board),pair);
+    Check(!repaired.result.goalHits[0] && repaired.result.goalHits[1]==1 && repaired.result.goalHits[2]==2 &&
+        SameEvaluation(primary.result,repaired.result),"a phase-specific branch cannot receive a pure-column hit during repair");
+    checkOnlySwap(true);
 }
 
 static void ColorSpinnerGuidanceTests() {

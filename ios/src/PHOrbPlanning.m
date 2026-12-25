@@ -4,7 +4,6 @@
 #include <math.h>
 #include <string.h>
 #include "PHOrbAssistPlanning.inc"
-#include "PHOrbTurnPlanning.inc"
 
 NSArray<NSNumber *> *PHOrbSolverThreadChoices(void) {
     return @[@0, @1, @2, @4, @6];
@@ -113,9 +112,52 @@ NSDictionary *PHOrbClosestFailedAttempt(NSArray<NSDictionary *> *attempts, NSArr
 #include "PHOrbRecovery.inc"
 #include "PHOrbHealingPlanning.inc"
 
+// New battle forms can appear before the embedded leader index is refreshed.
+// Use one complete, paired battle read for both leaders, never a saved team
+// or a mix of one current skill tree and one catalog profile.
+static BOOL CurrentLeaderPairMatches(const PHOrbSnapshot *state, BOOL requireComplete) {
+    if (!state || state->leaderContext.known || state->multiplayer.kind != PHOrbMultiplayerNone ||
+        !PHOrbLeaderContextReady(state) || !PHOrbCanPreview(state) || !PHOrbSmartPlanningMode(state) ||
+        !state->automation.valid || state->automation.busy || !state->automation.statusKnown ||
+        !state->assistRecovery.valid || !state->assistRecovery.leaderSignature) return NO;
+    for (unsigned i = 0; i < 2; ++i) {
+        const unsigned slot = i ? 5 : 0;
+        const PHOrbSkillMember *member = &state->automation.members[slot];
+        uint16_t catalogID = 0;
+        if (!member->active || member->bound || member->temporaryTurns || !state->assistRecovery.leaderSkillIDs[i] ||
+            member->number != state->leaderNumbers[i] || state->assistRecovery.temporaryTurns[slot] ||
+            state->assistRecovery.numbers[slot] != member->number || !PHBattleCatalogIDForNumber(member->number,&catalogID) ||
+            member->nativeCatalogIDs[0] != catalogID) return NO;
+    }
+    // Smart planning may still use a separately proved shield if an attack
+    // lacks its provider. A strict plan needs the entire pair on this board.
+    if (!requireComplete) return YES;
+    const PHOrbAssistRecoveryState *e = &state->assistRecovery;
+    return e->leaderGoalsKnown && !e->leaderGoalsPartial && !e->leaderGoalOverflow &&
+        !e->leaderAttackUnavailable && !e->leaderShieldUnavailable && state->automation.skillUses >= e->leaderMinimumSkillUses &&
+        PHOrbGoalsValid(&e->leaderGoals) && PHOrbGoalsValid(&e->leaderRecoveryGoals) &&
+        (e->leaderGoals.count || e->leaderMinimumTotalCombo) && (state->board.minErase ?: 3) == 3 && state->board.minMatch <= 3;
+}
+
+static NSDictionary *CurrentLeaderPlan(const PHOrbSnapshot *state) {
+    const PHOrbAssistRecoveryState *e = &state->assistRecovery;
+    PHOrbGoalSet goals = e->leaderGoals;
+    if (!AssistMergeLeaderGoals(&goals,&e->leaderRecoveryGoals)) return nil;
+    NSArray *items = PHOrbGoalsJSON(&goals);
+    NSArray *leaders = @[[NSString stringWithFormat:@"隊長 #%u · 本回合技能",state->leaderNumbers[0]],
+                         [NSString stringWithFormat:@"助人 #%u · 本回合技能",state->leaderNumbers[1]]];
+    // The Combo clause is a total, including independently proved bonuses.
+    // A second raw Combo goal here would incorrectly require six actual clears.
+    return @{@"available":@YES, @"leaders":leaders, @"goals":items, @"unsupported":@[],
+        @"leaderSource":@"current-team", @"teamTurnLeaderRequired":@YES, @"teamTurnLeaderSignature":@(e->leaderSignature),
+        @"teamTurnLeaderMinimumCombo":@(e->leaderMinimumTotalCombo), @"message":PHOrbGoalsDescription(items),
+        @"warning":@"依本回合雙隊長與有效覺醒規劃。回復量以遊戲實際結算為準。"};
+}
+
 NSDictionary *PHOrbPlanForLeaderCatalog(const PHOrbSnapshot *state, NSDictionary *catalog) {
     NSMutableArray *goals = [NSMutableArray array], *leaders = [NSMutableArray array];
     NSMutableOrderedSet *warnings = [NSMutableOrderedSet orderedSet], *unsupported = [NSMutableOrderedSet orderedSet];
+    NSMutableArray *missing = [NSMutableArray array];
     const BOOL multiplayer = state && !PHBattleIsSinglePlayer(state->identity.entryMode, state->identity.multiplayer);
     if (!PHOrbLeaderContextReady(state)) {
         NSString *message = multiplayer ? @"未能確認本機回合的隊長／助人；請在自己的操作窗口重新讀盤，或改用指定形狀。" :
@@ -126,8 +168,8 @@ NSDictionary *PHOrbPlanForLeaderCatalog(const PHOrbSnapshot *state, NSDictionary
         return @{@"available":@NO, @"goals":@[], @"leaders":@[], @"warning":@"",
             @"message":message};
     }
-    NSDictionary *cards = [catalog[@"cards"] isKindOfClass:NSDictionary.class] ? catalog[@"cards"] : @{};
-    NSDictionary *skills = [catalog[@"skills"] isKindOfClass:NSDictionary.class] ? catalog[@"skills"] : @{};
+    NSDictionary *cards = [catalog[@"cards"] isKindOfClass:NSDictionary.class] ? catalog[@"cards"] : nil;
+    NSDictionary *skills = [catalog[@"skills"] isKindOfClass:NSDictionary.class] ? catalog[@"skills"] : nil;
     const BOOL nativeSkills = state->leaderContext.known;
     for (unsigned slot = 0; slot < 2; ++slot) {
         if (multiplayer && slot == 1 && state->leaderContext.extraHelper) {
@@ -148,6 +190,10 @@ NSDictionary *PHOrbPlanForLeaderCatalog(const PHOrbSnapshot *state, NSDictionary
         if (nativeSkills && state->leaderContext.catalogIDs[slot] >= 1000000u)
             title = [title stringByAppendingString:@"（固定隊伍版本）"];
         [leaders addObject:title];
+        if (!multiplayer && !nativeSkills && cards && skills && !cards[number]) {
+            [missing addObject:[NSString stringWithFormat:@"#%@ 尚未收錄，需核對本回合雙隊長技能",number]];
+            continue;
+        }
         PHOrbGoalSet parsed = {0};
         if (![profile isKindOfClass:NSDictionary.class] || !PHOrbReadGoals(profile[@"goals"], &parsed) ||
             ![profile[@"warnings"] isKindOfClass:NSArray.class] || ![profile[@"unsupported"] isKindOfClass:NSArray.class]) {
@@ -172,6 +218,12 @@ NSDictionary *PHOrbPlanForLeaderCatalog(const PHOrbSnapshot *state, NSDictionary
         }
     }
     if (goals.count > PHOrbMaxGoals) [unsupported addObject:@"雙隊長的盤面條件超過 6 項"];
+    const BOOL missingCards = missing.count && !unsupported.count;
+    if (missingCards && CurrentLeaderPairMatches(state,YES)) {
+        NSDictionary *current = CurrentLeaderPlan(state);
+        if (current) return current;
+    }
+    [unsupported addObjectsFromArray:missing];
     NSString *warning = [[@[@"只規劃最低盤面門檻；不計傷害、天降、追加 Combo 或重複發動倍率。"]
         arrayByAddingObjectsFromArray:warnings.array] componentsJoinedByString:@"\n"];
     if (multiplayer) warning = [warning stringByAppendingString:
@@ -179,10 +231,13 @@ NSDictionary *PHOrbPlanForLeaderCatalog(const PHOrbSnapshot *state, NSDictionary
     // Keep unknown rules visible and require a deliberate manual profile.
     BOOL available = unsupported.count == 0;
     NSString *message = available ? PHOrbGoalsDescription(goals) : @"這組隊長包含尚未支援或缺少資料的條件，請改用指定形狀。";
+    if (missingCards) message = @"隊長索引缺少角色，本回合雙隊長條件未能完整確認。請重新讀盤或改用指定形狀。";
     return @{@"available":@(available), @"goals":available ? goals : @[], @"leaders":leaders,
+        @"leaderSource":missingCards ? @"unindexed" : @"catalog",
         @"message":message, @"warning":warning, @"unsupported":unsupported.array};
 }
 
+#include "PHOrbTurnPlanning.inc"
 #include "PHOrbEnemyComboPlanning.inc"
 
 NSDictionary *PHOrbPlanForLeaders(const PHOrbSnapshot *state) {

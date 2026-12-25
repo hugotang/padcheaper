@@ -54,8 +54,8 @@
 「隊長盤面」只提供盤面目標，**不是完整隊長技發動判定或傷害計算**。
 
 - Combo、多色、連消、心十字、L 及部分覺醒發動條件，依技能 type／params 的已知結構轉換。
-- 覺醒類條件可轉換四連、3×3、L、十字、T、屬性橫排／直行、三至五色及部分同色多串。它尚未判斷目前隊伍是否具備有效覺醒、是否被封鎖或實際攻擊屬性；消到某顏色不代表一定有隊員以該屬性攻擊。
-- HP、技能使用、隊員組成與回復量條件會列出「未評估」。技能加算 Combo、重複發動倍率、屬性／類型倍率與傷害未計入求路分數。
+- 離線索引可將覺醒條件轉成四連、3×3、L、十字、T、屬性橫排／直行、三至五色及部分同色多串。有效覺醒、封鎖與實際攻擊屬性要從當回合隊伍另行核對。
+- 離線索引對 HP、技能使用、隊員組成與回復量列出「未評估」。當回合的總 Combo 規劃另行核對加算來源、必要首消與減算。[總 Combo 規劃](combo-bonus.md)
 - 毒／猛毒等未支援珠色、未知技能 type、未建模的選擇條件、精確 Combo、部分精確連消、無效參數與循環技能引用，會停用這次隊長規劃並提示改用手動設定。沒有丟掉未知條件後宣稱全部完成的回退。
 - 解析採最低啟動門檻。達成盤面目標後才以 Combo 等既有分數排序，不追求隊長技的最高倍率。
 
@@ -73,13 +73,15 @@
 
 ## 資料與當前角色
 
-離線索引 `ios/data/leader-orbs.json` 由 public `mon_ja.json`／`skill_ja.json` 的角色與技能參數產生，包含 14,229 筆角色、7,724 筆隊長技索引；這些筆數不代表全部隊長技均受支援。來源是 [PADDashFormation](https://github.com/Mapaler/PADDashFormation)，revision `b6c56dc1a67c3d72767e3d6a1ba3ffa373d2895f`。參數語意參考同 revision 的 [script-skill-parser.js](https://github.com/Mapaler/PADDashFormation/blob/b6c56dc1a67c3d72767e3d6a1ba3ffa373d2895f/script-skill-parser.js)。索引與編隊 catalog 使用相同 card／skill SHA-256；不執行上游腳本，也不按技能敘述文字猜測條件。
+離線索引 `ios/data/leader-orbs.json` 取自公開的 `mon_ja.json`／`skill_ja.json`，revision `a453f90b6565cb2a314975459d6cc7a9fe75285d`，包含 14,411 筆角色、7,812 筆隊長技索引，最高圖鑑號碼為 #14464。實際支援範圍依技能類型和參數決定。索引保留角色及技能資料的 SHA-256，按技能參數解析。[PADDashFormation](https://github.com/Mapaler/PADDashFormation/tree/a453f90b6565cb2a314975459d6cc7a9fe75285d) · [技能參數語意](https://github.com/Mapaler/PADDashFormation/blob/a453f90b6565cb2a314975459d6cc7a9fe75285d/script-skill-parser.js)
 
 `update_leader_catalog.py` 只讀取下載的 JSON 並產生源碼資料。`generate_leaders.py` 在獲准建置時將索引內嵌進 dylib，手機不需要 Python 或網路查詢。執行期首次使用隊長盤面才解析索引。
 
-本批另保存 `ios/data/fixed-leader-skills.json`：同 revision 原始 `monsters-info/official-API/ja-card.json` 的 117 筆固定角色引用及 325 筆技能參數，對應普通索引遺漏的 113 個隊長技能。名稱／ID 不替代實機身分校驗；合併只按實際技能 ID 查詢，不能覆蓋普通 profile。授權 generator 執行時驗證來源及完整依賴，再解析補入。固定專用 type 235 可產生精確長度，type 119 等連消及 193／220／221 的任意珠種 `1023` 採明示的六色子集，不使用毒／爆彈滿足條件；其他未知遮罩不會截斷後放行。未建模類型繼續停用。
+同 revision 的 `ios/data/fixed-leader-skills.json` 另保存 `monsters-info/official-API/ja-card.json` 的 120 筆固定角色引用及 336 筆技能參數，對應普通索引遺漏的 116 個隊長技能。產生器驗證來源及完整依賴，只按實際技能 ID 補入固定版本。固定專用 type 235 可產生精確長度，type 119 等連消及 193／220／221 的任意珠種 `1023` 採明示的六色子集，排除毒與爆彈。其他未知遮罩及未建模類型繼續停用。
 
-原生快照讀取已核對的 visible member 位置 1／6，使用目前 `catalogID`、有效旗標及 catalog parameter pointer／record ID 比對，再轉成圖鑑號碼。單人保留既有索引方式。讀不到完整雙隊長時不沿用舊 ID；高 Combo／手動形狀仍可在普通盤面使用。保存的隊伍草稿不作為隊長來源。
+原生快照讀取已核對的 visible member 位置 1／6，使用目前 `catalogID`、有效旗標及 catalog parameter pointer／record ID 比對，再轉成圖鑑號碼。普通單人先查離線索引。0.5.105 後續源碼在索引缺卡時，可從同一穩定盤面的兩棵原生技能樹規劃。嚴格預覽與轉一次要求雙方身分、技能、有效發動來源和盤面條件均已確認。智慧攻守及連續模式可使用獨立確認的減傷條款。來源或用技次數改變時，舊路徑失效。[回合規劃](team-turn-planning.md) · [待驗證項目](development.md)
+
+例如鳴人 #14501 與卡卡西 #14510 共用一條有效的獨立光直行。雙盾要求光心同消與總計 6 Combo。嚴格模式另保留鳴人回復倍率的兩組光，直行可佔一組，所以 6×5 最少用 8 光，7×6 最少用 9 光。智慧攻守及連續模式在受傷時先安排回血，再按保證珠量嘗試第二組光。卡卡西用兩次技能的門檻只影響回復。手動推薦配方另指定第二條光直行及木直行。[推薦隊配方](../templates/naruto-gamewith-596944/team-plan.json)
 
 本批多人源碼額外核對本機席位／顯示隊伍／descriptor、protected 來源位置、永久及暫時變身、原生參數記錄與該記錄的隊長技能 ID。普通圖鑑號碼只用於顯示；固定隊伍版本按實際技能查索引，未收錄或未支援就停用整組隊長規劃。已確認技能 ID 0 才是空條件。4 人額外技能助人需完整核對私有記錄、來源與 inactive 旗標，明列其不提供助人隊長技；不能把普通助人讀取失敗當成空條件。
 

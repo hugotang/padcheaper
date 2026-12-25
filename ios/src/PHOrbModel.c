@@ -751,9 +751,13 @@ bool PHOrbSameAssistRecovery(const PHOrbAssistRecoveryState *a, const PHOrbAssis
     if (!a || !b || !a->valid || !b->valid || a->turns != b->turns || a->fresh != b->fresh ||
         a->dungeonFlags != b->dungeonFlags || a->retainedAssists != b->retainedAssists ||
         a->unknownMembers != b->unknownMembers || a->leaderSignature != b->leaderSignature ||
+        memcmp(a->leaderSkillIDs,b->leaderSkillIDs,sizeof(a->leaderSkillIDs)) ||
         a->leaderGoalsKnown != b->leaderGoalsKnown || a->leaderGoalsPartial != b->leaderGoalsPartial ||
         a->leaderGoalOverflow != b->leaderGoalOverflow || a->leaderMinimumTotalCombo != b->leaderMinimumTotalCombo ||
         a->leaderMinimumSkillUses != b->leaderMinimumSkillUses ||
+        a->leaderRecoverySkillUses != b->leaderRecoverySkillUses ||
+        a->leaderRecoveryGoals.count != b->leaderRecoveryGoals.count ||
+        memcmp(a->leaderRecoveryGoals.items,b->leaderRecoveryGoals.items,sizeof(a->leaderRecoveryGoals.items)) ||
         a->leaderShieldMinimumCombo != b->leaderShieldMinimumCombo ||
         a->leaderAttackMinimumCombo != b->leaderAttackMinimumCombo || a->leaderAttackGoalsKnown != b->leaderAttackGoalsKnown ||
         a->leaderAttackGoals.count != b->leaderAttackGoals.count ||

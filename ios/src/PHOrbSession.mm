@@ -1019,7 +1019,8 @@ struct EightPreparationState {
         _oneShot && _oneShotBound && PHOrbSameTurn(&_oneShotOrigin,&_live),_auto.active()) isEqual:@"eligible"]) {
         [self queueStop:@"撈珠的模式、操作窗口或剩餘時間已改變，請重新讀盤"]; return;
     }
-    if (_smartOnceActive && (![self validateSmartOnce:&_live beforeTouch:YES] || ![self validateAssistRecovery:&_live])) return;
+    if (_smartOnceActive && ![self validateSmartOnce:&_live beforeTouch:YES]) return;
+    if ((_smartOnceActive || [_goalPlan[@"leaderSource"] isEqual:@"current-team"]) && ![self validateAssistRecovery:&_live]) return;
     if (![self hasThornBudget:&_live]) {
         [self queueStop:@"荊棘路徑的 HP 或待結算傷害已改變，請重新求路"]; return;
     }
@@ -1089,11 +1090,29 @@ struct EightPreparationState {
     if (_smartOnceActive && ![self validateSmartOnce:&_preview beforeTouch:YES]) return;
     if (_fixedOnceActive && ![self checkFixedOnce:&_preview beforeTouch:YES]) return;
     const bool fixedBoard = _fixedOnceActive || (_auto.active() && _activeProfile[@"fixedPlan"]);
+    const bool smartFour = _smartOnceActive && _preview.multiplayer.kind == PHOrbMultiplayerFour;
     const bool assistForBoard = !_smartOnceActive && (fixedBoard ? [_fixedStage[@"board"][@"assistRecoveryL"] boolValue] : _assistRecoveryL);
     const bool healingForBoard = (_auto.active() || _fixedOnceActive || _smartOnceActive) && !_auto.eight() &&
         (_smartOnceActive || !_activeProfile[@"activity"]) && PHOrbSmartPlanningMode(&_preview) &&
         (_preview.multiplayer.kind==PHOrbMultiplayerNone || _smartOnceActive);
     _preview.assistRecovery = {};
+    _goalPlan = (smartFour && (_fourPuzzle || ![_goalMode isEqual:@"manual"])) ?
+        @{@"available":@YES,@"goals":@[],@"message":@"4P 本機固定隊長",@"warning":@"",@"leaders":@[]} :
+        [_goalMode isEqual:@"leaders"] ? PHOrbPlanForLeaders(&_preview) :
+        @{@"available":@YES, @"goals":[_goalMode isEqual:@"manual"] ? _manualGoals : @[],
+          @"message":PHOrbGoalsDescription([_goalMode isEqual:@"manual"] ? _manualGoals : @[]), @"warning":@"", @"leaders":@[]};
+    const bool missingLeaders = !fixedBoard && !_auto.eight() && [_goalPlan[@"leaderSource"] isEqual:@"unindexed"];
+    if (missingLeaders && !_auto.active() && !_smartOnceActive && !_preview.automation.valid) {
+        // A strict preview/once normally has only the board. Bind fresh team
+        // evidence to that same board without opting into smart turn retries.
+        PHOrbSnapshot fresh{};
+        if ([_engine readAutomation:&fresh frame:_frame reason:nil] && fresh.automation.valid &&
+            PHOrbCanPreview(&fresh) && SamePosition(fresh,_preview)) {
+            _live = fresh;
+            _preview = fresh;
+            _preview.assistRecovery = {};
+        }
+    }
     _preview.enemyTurn = {};
     _preview.unmatchableRecovery = {};
     _unmatchableTrace = @{};
@@ -1138,22 +1157,11 @@ struct EightPreparationState {
         @"allowPoisonWithHeartFour":@(options.allowPoisonWithHeartFour), @"diagonal":@(options.diagonal),
         @"ignoreComboAbsorb":@(_ignoreComboAbsorb)};
     _skillWindowWaitAt = 0;
-    const bool smartFour=_smartOnceActive && _preview.multiplayer.kind==PHOrbMultiplayerFour;
     if (smartFour && (_fourPuzzle || [self fourFallbackEnabled]) && !_fourSolveDeadline) {
         const double room=MultiplayerSearchRoom(_preview,_fourPuzzle);
         const double saved=deferredFourFallback ? _fourRetryBudgetLeft : 1.0;
         const double seconds=std::max(0.0,std::min({1.0,saved,double(options.milliseconds)/1000,room}));
         _fourSolveDeadline=NSProcessInfo.processInfo.systemUptime+seconds;
-    }
-    _goalPlan = (smartFour && (_fourPuzzle || ![_goalMode isEqual:@"manual"])) ?
-        @{@"available":@YES,@"goals":@[],@"message":@"4P 本機固定隊長",@"warning":@"",@"leaders":@[]} :
-        [_goalMode isEqual:@"leaders"] ? PHOrbPlanForLeaders(&_preview) :
-        @{@"available":@YES, @"goals":[_goalMode isEqual:@"manual"] ? _manualGoals : @[],
-          @"message":PHOrbGoalsDescription([_goalMode isEqual:@"manual"] ? _manualGoals : @[]), @"warning":@"", @"leaders":@[]};
-    if (_smartOnceActive && ([_goalMode isEqual:@"manual"] || _minimumTotalCombo)) {
-        NSMutableDictionary *plan=[_goalPlan mutableCopy];
-        plan[@"teamTurnPreserveRequiredGoals"]=@YES;
-        _goalPlan=[plan copy];
     }
     // Capture before temporary base-goal selection so HP recovery and enemy
     // Combo proofs are computed from the actual recovery-turn goals.
@@ -1165,7 +1173,7 @@ struct EightPreparationState {
             _goalPlan = [plan copy];
             [self recordPlanningStatus:@"assist-unavailable" reason:_message]; return;
         }
-    } else if (healingForBoard) {
+    } else if (healingForBoard || (missingLeaders && _preview.automation.valid)) {
         // Auto's optional estimate keeps its old fallback. Explicit smart
         // once requires live team evidence instead of silently acting strict.
         const BOOL captured = [self readAssistRecovery:&_preview reason:nil];
@@ -1175,6 +1183,12 @@ struct EightPreparationState {
             [self recordPlanningStatus:@"team-evidence-unavailable" reason:@"智慧攻守：隊長、有效覺醒或回血來源無法確認"];
             [self queueStop:@"智慧攻守：隊長、有效覺醒或回血來源無法確認，未轉珠"]; return;
         }
+    }
+    if (missingLeaders && _preview.assistRecovery.valid) _goalPlan = PHOrbPlanForLeaders(&_preview);
+    if (_smartOnceActive && ([_goalMode isEqual:@"manual"] || _minimumTotalCombo)) {
+        NSMutableDictionary *plan=[_goalPlan mutableCopy];
+        plan[@"teamTurnPreserveRequiredGoals"]=@YES;
+        _goalPlan=[plan copy];
     }
     if (fixedBoard) {
         if (![self prepareUnmatchableRecovery:&_preview]) {
@@ -1344,7 +1358,6 @@ struct EightPreparationState {
         trace[@"naturalTickCredit"] = _goalPlan[@"assistRecoveryNaturalTick"] ?: @0;
         trace[@"leaderReduced"] = @([_goalPlan[@"assistRecoveryLeaderReduced"] boolValue]);
         trace[@"leaderRequired"] = @([_goalPlan[@"assistRecoveryLeaderRequired"] boolValue]);
-        trace[@"leaderGoals"] = _goalPlan[@"assistRecoveryLeaderGoals"] ?: @[];
         trace[@"originalGoals"] = _goalPlan[@"assistRecoveryOriginalGoals"] ?: @[];
         trace[@"heartGoal"] = _goalPlan[@"assistRecoveryHeart"] ?: @"unchanged";
         if (_goalPlan[@"assistRecoveryHP"]) {
@@ -2340,8 +2353,9 @@ struct EightPreparationState {
     if (_inputFault || ![self executing]) return;
     NSString *reason = nil;
     PHOrbSnapshot current{};
+    const bool currentLeaders = [_goalPlan[@"leaderSource"] isEqual:@"current-team"];
     BOOL read = _smartOnceActive ? [self readSmartOnceState:&current frame:frame reason:&reason] :
-        (_auto.active() || _fixedOnceActive || _minimumTotalCombo || _openingInFlight || _openingPuzzlePending ||
+        (_auto.active() || _fixedOnceActive || _minimumTotalCombo || currentLeaders || _openingInFlight || _openingPuzzlePending ||
         (_historyBound && AcceptedSkillTiming(_historyRules))) ?
         [_engine readAutomation:&current frame:frame reason:&reason] : [_engine read:&current frame:frame reason:&reason];
     if ([self handleFourWait:&current read:read]) return;
@@ -2388,9 +2402,9 @@ struct EightPreparationState {
         // Fall through to the existing owned-orb release path when needed.
     }
     if (!_auto.eight() && ((_phase == PHOrbSessionPhase::Arming) || (_phase == PHOrbSessionPhase::Running)) &&
-        (((_auto.active() || _smartOnceActive) && ![self validateAssistRecovery:&current]) ||
+        (((_auto.active() || _smartOnceActive || currentLeaders) && ![self validateAssistRecovery:&current]) ||
          (_auto.active() && ![self validateUnmatchableRecovery:&current]) ||
-         ((_auto.active() || _smartOnceActive || _minimumTotalCombo) && ![self validateEnemyCombo:&current]))) {
+         ((_auto.active() || _smartOnceActive || _minimumTotalCombo || currentLeaders) && ![self validateEnemyCombo:&current]))) {
         // A failure revokes holds, while retaining the existing owned release.
         if (_phase != PHOrbSessionPhase::Releasing) return;
     }
@@ -2542,7 +2556,7 @@ struct EightPreparationState {
         }
         if (_releaseComplete && _stageAvoidColors && [self validateEnemyCombo:&current] && !SamePosition(current,_expected))
             [self queueStop:[self stageAbsorbFailure:@"放手前避色盤面已改變，取消本次光 L"]];
-        if (_releaseComplete && !_stageAvoidColors && (_requiredWaitRules || _solveOptions.attack.roster.known))
+        if (_releaseComplete && !_stageAvoidColors && (_requiredWaitRules || _solveOptions.attack.roster.known || currentLeaders))
             [self validateEnemyCombo:&current];
         if (_releaseComplete && _fixedOnceActive && !SameFishingPosition(current,_expected,_route))
             [self queueStop:@"跟隨模板：放手前盤面已改變，取消本次轉珠"];
@@ -2634,9 +2648,10 @@ struct EightPreparationState {
         ((_phase == PHOrbSessionPhase::Stopped) || (_phase == PHOrbSessionPhase::Idle)) &&
         _eightSkillPending && _eightSkillStarted && (!_eightSkillAcknowledged || !_eightSkillSettled) &&
         [_engine respondsToSelector:@selector(readEightProgress:expected:frame:reason:)];
+    const bool currentLeaders = !_auto.active() && [_goalPlan[@"leaderSource"] isEqual:@"current-team"];
     BOOL read = _smartOnceActive ? [self readSmartOnceState:&current frame:frame reason:&reason] :
         eightProgress ? [_engine readEightProgress:&current expected:&_eightHistory frame:frame reason:&reason] :
-        (_auto.active() || _fixedOnceActive || _smartOnceActive || (_minimumTotalCombo && (active || _readQueued || _oneShot ||
+        (_auto.active() || _fixedOnceActive || _smartOnceActive || ((_minimumTotalCombo || currentLeaders) && (active || _readQueued || _oneShot ||
             _phase == PHOrbSessionPhase::Solving || _phase == PHOrbSessionPhase::Preview)) ||
         _openingInFlight || _openingPuzzlePending || _stageResumeProfile ||
         (_historyBound && AcceptedSkillTiming(_historyRules))) ?
@@ -2843,10 +2858,10 @@ struct EightPreparationState {
                 @"盤面、回合或預覽有效期已改變，請重新讀盤"];
         } else if (_solveOptions.allowCascadeShapes && !_solveOptions.cascadeRefillPossible && !PHOrbSameNoSkyfall(&_preview,&current)) {
             [self queueStop:@"無天降來源已改變，請重新讀盤確認盤內掉落形狀"];
-        } else if (_smartOnceActive && (_now < _assistCheckedAt || _now - _assistCheckedAt >= 0.25) &&
+        } else if ((_smartOnceActive || currentLeaders) && (_now < _assistCheckedAt || _now - _assistCheckedAt >= 0.25) &&
             ![self validateAssistRecovery:&current]) {
             return;
-        } else if (!_auto.active() && (_minimumTotalCombo || _smartOnceActive) && _preview.enemyCombo.valid &&
+        } else if (!_auto.active() && (_minimumTotalCombo || _smartOnceActive || currentLeaders) && _preview.enemyCombo.valid &&
             (_now < _enemyComboCheckedAt || _now - _enemyComboCheckedAt >= 0.25) && ![self validateEnemyCombo:&current]) {
             return;
         }

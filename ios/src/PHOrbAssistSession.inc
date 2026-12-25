@@ -13,6 +13,8 @@
         @"leaderGoalsKnown":@(state->leaderGoalsKnown), @"leaderGoalsPartial":@(state->leaderGoalsPartial),
         @"leaderMinimumTotalCombo":@(state->leaderMinimumTotalCombo), @"leaderGoalOverflow":@(state->leaderGoalOverflow),
         @"leaderMinimumSkillUses":@(state->leaderMinimumSkillUses),
+        @"leaderRecoveryGoals":PHOrbGoalsJSON(&state->leaderRecoveryGoals),
+        @"leaderRecoverySkillUses":@(state->leaderRecoverySkillUses),
         @"leaderGoals":PHOrbGoalsJSON(&state->leaderGoals),
         @"leaderShieldGoals":PHOrbGoalsJSON(&state->leaderShieldGoals), @"leaderShieldMinimumCombo":@(state->leaderShieldMinimumCombo),
         @"leaderShieldKnown":@(state->leaderShieldKnown), @"leaderShieldUnavailable":@(state->leaderShieldUnavailable),
@@ -64,6 +66,10 @@
 }
 - (BOOL)validateAssistRecovery:(PHOrbSnapshot *)state {
     if (_requiredWaitRules && ![self validateRequiredCooldown:state]) return NO;
+    if ([_goalPlan[@"leaderSource"] isEqual:@"current-team"] &&
+        (!_preview.assistRecovery.valid || !PHOrbSameSkillState(&_preview.automation,&state->automation))) {
+        [self queueStop:@"本回合隊長、隊員或已用技能次數已改變，請重新規劃"]; return NO;
+    }
     if (!_preview.assistRecovery.valid) return YES;
     if (([_goalPlan[@"assistRecoveryHPDependent"] boolValue] || [_goalPlan[@"healingPreferenceActive"] boolValue] ||
         [_goalPlan[@"teamTurnHPDependent"] boolValue]) &&

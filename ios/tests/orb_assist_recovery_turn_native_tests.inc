@@ -148,6 +148,57 @@ static void AssistRecoveryTurnNativeTests() {
         state.assistRecovery.leaderAttackUnavailable && !state.assistRecovery.heartFourProviders,
         "Uryu light-and-heart triple shields remain under awoken bind while T offense and heart-four providers do not");
     Put<uint16_t>(Impl+PHBattleAwakeningStateOffset,0);
+    // JP 23.7.0 #14501 / #14510, leader skills 67851 and 67881. The two
+    // RCV thresholds are independent of both column attacks and both shields.
+    SetSkillRecord(900,138,{901,902,903});
+    SetSkillRecord(901,170,{40,2,100,83});
+    SetSkillRecord(902,285,{8,15000,0,4});
+    SetSkillRecord(903,164,{8,8,0,0,2,100,200});
+    SetSkillRecord(904,138,{905,906,907});
+    SetSkillRecord(905,169,{6,100,82});
+    SetSkillRecord(906,285,{8,15000,0,3});
+    SetSkillRecord(907,270,{2,0,500});
+    Put<uint16_t>(row+750,152);
+    PHOrbAssistRecoveryState previous{};
+    for (unsigned uses : {0u,1u,2u,3u}) {
+        Protected(Impl+PHOrbSkillUsesOffset,uses,0x6a875a8b);
+        state = CaptureAssist(engine);
+        const auto &pair = state.assistRecovery;
+        Check(pair.leaderSkillIDs[0] == 900 && pair.leaderSkillIDs[1] == 904 &&
+            pair.leaderGoalsKnown && !pair.leaderGoalsPartial && pair.leaderAttackFloorKnown &&
+            pair.leaderAttackGoalsKnown && !pair.leaderAttackUnavailable && pair.leaderAttackGoals.count == 1 &&
+            pair.leaderAttackGoals.items[0].kind == PHOrbGoalPureColumn && pair.leaderAttackGoals.items[0].colors == 8 &&
+            pair.leaderAttackGoals.items[0].count == 1 && pair.leaderMinimumSkillUses == 0 && pair.leaderMinimumTotalCombo == 6 &&
+            pair.leaderShieldKnown && pair.leaderShieldMinimumCombo == 6 && pair.leaderShieldGoals.count == 2 &&
+            pair.leaderShieldGoals.items[0].colors == 8 && pair.leaderShieldGoals.items[0].count == 1 &&
+            pair.leaderShieldGoals.items[1].colors == 32 && pair.leaderShieldGoals.items[1].count == 1,
+            "one effective light column activates both attacks, while light, hearts and total six cover both shields");
+        Check(pair.leaderRecoveryGoals.count == 1 && pair.leaderRecoveryGoals.items[0].kind == PHOrbGoalMatch &&
+            pair.leaderRecoveryGoals.items[0].colors == 8 && pair.leaderRecoveryGoals.items[0].count == 2 &&
+            pair.leaderRecoverySkillUses == 2 && !pair.healing.known && state.automation.skillUses == uses &&
+            (!uses || !PHOrbSameAssistRecovery(&previous,&pair)),
+            "RCV-only clauses track two light groups and fresh skill uses without granting a numerical healing proof");
+        previous = pair;
+    }
+    Put<uint16_t>(row+750,0);
+    state = CaptureAssist(engine);
+    Check(!state.assistRecovery.leaderGoalsKnown && state.assistRecovery.leaderAttackUnavailable &&
+        state.assistRecovery.leaderShieldKnown && state.assistRecovery.leaderShieldMinimumCombo == 6,
+        "losing awakening 152 removes the column attack and keeps the two independent shields");
+    Put<uint16_t>(row+750,152);
+    SetSkillRecord(903,164,{8,8,0,0,2,1500,200});
+    state = CaptureAssist(engine);
+    Check(state.assistRecovery.leaderAttackGoalsKnown && state.assistRecovery.leaderAttackGoals.count == 2 &&
+        state.assistRecovery.leaderAttackGoals.items[1].count == 2 && !state.assistRecovery.leaderRecoveryGoals.count,
+        "an offensive type 164 still requires the second group for the attack");
+    SetSkillRecord(903,164,{8,32,0,0,1,100,200});
+    state = CaptureAssist(engine);
+    Check(state.assistRecovery.leaderGoalsPartial && !state.assistRecovery.leaderGoalsKnown &&
+        !state.assistRecovery.leaderRecoveryGoals.count, "an alternative group clause cannot become two mandatory groups");
+    SetSkillRecord(903,164,{8,8,0,0,2,100,200,20});
+    state = CaptureAssist(engine);
+    Check(!state.assistRecovery.leaderGoalsKnown && !state.assistRecovery.leaderRecoveryGoals.count,
+        "an unmodelled type 164 scaling tail cannot certify a complete leader pair");
     Put<uint32_t>(helperRow+PHOrbLeaderSkillOffset,900);
     SetSkillRecord(900,138,{901,902}); SetSkillRecord(901,169,{7,100,75}); SetSkillRecord(902,66,{15,15000});
     state=CaptureAssist(engine);
@@ -179,4 +230,13 @@ static void AssistRecoveryTurnNativeTests() {
     Check(state.assistRecovery.leaderGoalsKnown && state.assistRecovery.leaderGoals.count == 1 &&
         state.assistRecovery.leaderGoals.items[0].colors == 8 && state.assistRecovery.leaderGoals.items[0].length == 5,
         "fixed native variants resolve their current leader record rather than borrowing the displayed base-card skill");
+    SetSkillRecord(900,138,{901,902,903});
+    SetSkillRecord(901,182,{8,5,10000,82});
+    SetSkillRecord(902,164,{8,8,0,0,2,100,200});
+    SetSkillRecord(903,270,{2,0,500});
+    state = CaptureAssist(engine);
+    Check(state.leaderContext.known && state.assistRecovery.leaderGoalsPartial &&
+        !state.assistRecovery.leaderRecoveryGoals.count && !state.assistRecovery.leaderRecoverySkillUses &&
+        state.assistRecovery.leaderMinimumSkillUses == 2,
+        "fixed variants keep their own policy when they share ordinary solo RCV record layouts");
 }

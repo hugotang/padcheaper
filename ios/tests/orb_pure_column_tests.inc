@@ -1,5 +1,57 @@
-// Source-only regressions until the next explicitly requested build/test run.
+static void RecordedLightColumnTests() {
+    // 0.5.105, dungeon 7829 B1, generation 34. The phone stopped before
+    // search. Positions and enhancement are recorded, bonus proof is a fixture.
+    auto board = ShapeBoard(6,5,{});
+    const uint8_t cells[] = {3,3,2,2,5,5, 2,4,5,3,3,5, 3,2,2,5,3,3, 2,5,5,3,3,3, 2,2,3,3,5,2};
+    std::copy(std::begin(cells),std::end(cells),board.types);
+    std::fill_n(board.enhancement,30,1031127695u);
+    for (unsigned i : {4u,9u,11u,13u,20u,21u,29u}) board.enhancement[i] = 0;
+    board.minErase = 3; board.spinnerMask = UINT64_C(1)<<7; board.spinnerColors = 63;
+    auto options = PHOrbOptionsForQuality(PHOrbSearchQuality::Thorough);
+    options.diagonal = options.thornComboPriority = options.allowPoisonWithHeartFour = true;
+    options.allowThornsWithHeartMatch = options.allowThornFishing = true;
+    auto &goals = options.goals;
+    goals.items[goals.count++] = {PHOrbGoalMatch,8,2,3};
+    goals.items[goals.count++] = {PHOrbGoalFour,32,1,0};
+    goals.items[goals.count++] = {PHOrbGoalPureColumn,8,1,0};
+    goals.items[goals.count++] = {PHOrbGoalCombo,0,1,0};
+    goals.comboFirstWave = goals.bonusFirstWave = true;
+    Check(PHOrbSpinnerVariants(&board)==6 && options.steps==48 && options.beam==512 && options.milliseconds==800,
+        "recorded light-column board retains its single six-color spinner and original search limits");
+    auto checkRoute = [&](const PHOrbRoute &route) {
+        PHOrbBoard released{};
+        if (route.count<2 || route.count>49 || !PHOrbReplay(&board,&route,route.count-1,&released)) return false;
+        PHOrbEvaluation result{};
+        if (!PHOrbEvaluate(released,goals,result) || !result.goalsMet || !result.hazardsSafe) return false;
+        for (unsigned color=0;color<6;++color) {
+            auto phase=released;
+            phase.spinnerMask=0; phase.spinnerColors=0; phase.types[7]=uint8_t(color);
+            if (!PHOrbEvaluate(phase,goals,result) || !result.goalsMet || result.goalHits[0]<2 || !result.goalHits[2] ||
+                !FourOracle(phase,5) || result.firstWaveCombos!=Oracle(phase,true).first) return false;
+        }
+        return true;
+    };
+    // Hand-constructed witness, independent of solver discovery. The last
+    // column is pure light, column 3 has another light triple, column 5 heals.
+    const uint8_t path[] = {29,23,22,28,21,14,9,3,4,5,10,11,17,16,15,20,26,27};
+    PHOrbRoute witness{}; witness.count=sizeof(path); witness.diagonal=true;
+    std::copy(std::begin(path),std::end(path),witness.cells);
+    const bool witnessPassed = checkRoute(witness);
+    Check(witnessPassed,"a 17-step path on the captured board covers both light groups and heart four in every phase");
+    PHOrbRoute found{}; std::atomic_bool cancel{false};
+    const auto status = PHOrbSolve(board,options,cancel,found);
+    const bool replayed = checkRoute(found);
+    std::printf("7829 B1 light column: witness=%u status=%u replayed=%u phases=%u first=%u steps=%u budget=%u elapsed=%u evaluated=%u path=",
+        unsigned(witnessPassed),unsigned(status),unsigned(replayed),PHOrbSpinnerVariants(&board),unsigned(found.firstWaveCombos),
+        found.count ? found.count-1u : 0u,options.milliseconds,found.elapsedMS,found.evaluated);
+    for (unsigned i=0;i<found.count;++i) std::printf("%s%u",i ? "," : "",unsigned(found.cells[i]));
+    std::printf("\n");
+    Check(status==PHOrbSolveStatus::Solved && found.goalsMet && found.hazardsSafe && replayed,
+        "ordinary search must independently find and replay a complete light-column route under the captured budget");
+}
+
 static void PureColumnTests() {
+    RecordedLightColumnTests();
     {
         auto board = ShapeBoard(6,5,{});
         const uint8_t cells[] = {4,5,5,2,5,4,4,2,4,2,5,4,4,2,5,2,4,4,4,2,2,4,4,4,4,5,2,4,2,2};

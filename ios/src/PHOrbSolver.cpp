@@ -935,7 +935,10 @@ unsigned SpinnerBorderCost(Bits filled, Bits border, unsigned color, const Conte
 }
 
 bool SpinnerLineGoals(const Context &context) {
-    if (context.variants < 2 || Count(context.dynamicSpinners) < 2 || !context.shapeGoals) return false;
+    if (context.variants < 2 || !context.dynamicSpinners || !context.shapeGoals) return false;
+    // A single spinner can join an otherwise isolated column or heart four.
+    // Use the common layout in the existing multi-shape recovery pass only.
+    if (Count(context.dynamicSpinners) == 1 && context.shapeGoals < 2) return false;
     for (unsigned g = 0; g < context.goals.count; ++g) {
         const auto &goal = context.goals.items[g];
         if (!ShapeGoal(goal.kind)) continue;
@@ -1026,6 +1029,35 @@ unsigned ShapeNear(const ShapeHints &hints, unsigned remaining) {
     return near;
 }
 
+// The best single column may touch both of the next two even though those
+// two are compatible with each other. Compare pairs within the retained
+// hints, using each donor at most once. A lone hint still counts as progress.
+unsigned ShapePairNear(const ShapeHint *hints, unsigned count, const std::array<Bits, PHOrbTypes> &colors,
+                       Bits used = 0, Bits blocked = 0, uint16_t *layout = nullptr) {
+    unsigned near = 0;
+    for (unsigned i = 0; i < count; ++i) {
+        const auto &first = hints[i];
+        if (first.value > near) {
+            near = first.value;
+            if (layout) *layout = first.tag;
+        }
+        for (unsigned j = i + 1; j < count; ++j) {
+            const auto &second = hints[j];
+            const unsigned sum = first.value + second.value;
+            if (sum <= near || (first.cells & second.cells)) continue;
+            if (first.color == second.color) {
+                if ((first.border & second.cells) || (second.border & first.cells)) continue;
+                const Bits cells = first.cells | second.cells;
+                const Bits supply = colors[first.color] & ~used & (~blocked | cells);
+                if (Count(supply) < Count(cells)) continue;
+            }
+            near = sum;
+            if (layout) *layout = first.tag;
+        }
+    }
+    return near;
+}
+
 // Hints on an ACTUALLY simulated gravity board. Coordinates and donors from
 // different waves are never combined. No movement-distance claim survives
 // gravity; only remaining colour inventory, holes and marked borders guide.
@@ -1083,22 +1115,10 @@ unsigned CascadeShapeNear(const std::array<Bits, PHOrbTypes> &colors, unsigned g
             std::copy_n(region.items.begin(), region.count, candidates.begin() + candidateCount);
             candidateCount += region.count;
         }
-        constexpr unsigned pairSize = 2 * 3 * 3;
-        unsigned near = 0;
-        for (unsigned firstIndex = 0; firstIndex < candidateCount; ++firstIndex) {
-            const auto &first = candidates[firstIndex];
-            near = std::max(near, first.value);
-            for (unsigned secondIndex = firstIndex + 1; secondIndex < candidateCount; ++secondIndex) {
-                const auto &second = candidates[secondIndex];
-                const unsigned sum = first.value + second.value;
-                if (sum <= near || (first.cells & second.cells)) continue;
-                if (first.color == second.color && (supply[first.color] < pairSize ||
-                    (first.border & second.cells) || (second.border & first.cells))) continue;
-                near = sum;
-            }
-        }
-        return near;
+        return ShapePairNear(candidates.data(),candidateCount,colors);
     }
+    if (remaining == 2 && PHOrbIsStrictColumn(&context.goals,goal.kind))
+        return ShapePairNear(hints.items.data(),hints.count,colors);
 
     unsigned near = 0, selectedCount = 0;
     std::array<unsigned,HintLimit> selected{};
@@ -1520,7 +1540,10 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
             std::sort(partial.begin(), partial.end(), std::greater<unsigned>());
             for (unsigned i = 0; i < unsigned(goal.count - result.goalHits[g]); ++i) near += partial[i];
         } else if (ShapeGoal(goal.kind)) {
-            near = ShapeNear(hints[g], unsigned(goal.count - result.goalHits[g]));
+            const unsigned remaining = goal.count - result.goalHits[g];
+            if (remaining == 2 && PHOrbIsStrictColumn(&context.goals,goal.kind))
+                near = ShapePairNear(hints[g].items.data(),hints[g].count,colors,used[g],context.blocked,&score.layouts[g]);
+            else near = ShapeNear(hints[g],remaining);
             if (goal.kind == PHOrbGoalFour && goal.count == 1 && result.unmatchableRecovered && context.fixedBoard.generalUnmatchableRecovery) {
                 for (unsigned c = 0; c < 5; ++c) if (context.attack.four[c] && (goal.colors & context.unmatchable & (1u << c)))
                     near = std::max(near,NearColor(afterClearColors[c],context.patterns[g]));
@@ -2559,12 +2582,11 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         for (unsigned g = 0; g < options.goals.count; ++g)
             if (options.goals.items[g].kind == PHOrbGoalL && options.goals.items[g].count == 1)
                 singleLRecovery = ordinary && context.shapeGoals == 1;
-        const bool spinnerRecovery = recover && ordinary && !options.fixedBoard.unmatchableRecoveryColors &&
-            context.variants > 1 && Count(context.dynamicSpinners) >= 2;
+        const bool spinnerRecovery = recover && ordinary && !options.fixedBoard.unmatchableRecoveryColors && context.variants > 1;
         const bool spinnerLines = spinnerRecovery && SpinnerLineGoals(context);
         // Only a mandatory colour that gains a repair from a held thorn
         // warrants reserving time. Subset goals keep their full main beam.
-        const unsigned scarce = spinnerRecovery && context.colorRecovery ?
+        const unsigned scarce = spinnerRecovery && context.colorRecovery && Count(context.dynamicSpinners) >= 2 ?
             ThornStartColor(initial,context,colorMovements) : unsigned(PHOrbBasicTypes);
         const bool repairThornStarts = scarce < PHOrbBasicTypes;
         bool stableShapeRecovery = context.variants > 1 && (context.shapeGoals > 1 || singleLRecovery || spinnerLines);

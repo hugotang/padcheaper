@@ -4,9 +4,11 @@ struct AssistLeaderReader {
     const ObservationTables &tables;
     const PHOrbComboBonusState &providers;
     unsigned skillUses;
+    bool ordinarySolo;
     PHOrbGoalSet goals{};
     PHOrbGoalSet shieldGoals{};
     PHOrbGoalSet attackGoals{};
+    PHOrbGoalSet recoveryGoals{};
     unsigned attackMinimumCombo = 0;
     PHOrbAttackScale scales[4]{};
     unsigned scaleCount=0;
@@ -19,7 +21,7 @@ struct AssistLeaderReader {
     uint64_t signature = UINT64_C(14695981039346656037);
     unsigned budget = 32;
     unsigned requiredProviders = 0;
-    unsigned minimumTotalCombo = 0, minimumSkillUses = 0;
+    unsigned minimumTotalCombo = 0, minimumSkillUses = 0, recoverySkillUses = 0;
     bool complete = true, attackFloorKnown = true, shieldComplete = true, overflow = false, shieldOverflow = false;
     bool missingProvider = false, attackUnavailable = false, shieldUnavailable = false;
 
@@ -62,7 +64,7 @@ struct AssistLeaderReader {
             case 151: return p[0];
             case 66: case 169: case 193: case 270: case 271: case 285: return p[1];
             case 109: case 165: case 170: case 182: case 192: case 194: return p[2];
-            case 171: return p[5];
+            case 164: case 171: return p[5];
             case 235: return p[3];
             // Static stat bonuses can be restricted to individual members.
             // Only a verified offensive activation can justify dropping a shield.
@@ -163,6 +165,7 @@ struct AssistLeaderReader {
             }
         }
         const int attack = scale.step>0 && scale.maximum>scale.minimum ? 101 : attackPercent(r);
+        const bool recoveryOnly = ordinarySolo && r.type == 164 && attack == 100 && p[6] > 100;
         const bool bindGrant = r.type == 213 && p[2] == 52;
         if (!bindGrant && (attack < 0 || (!supported && !(missingProvider && attack >= 0 && attack <= 100))))
             attackClausesKnown = false;
@@ -182,6 +185,12 @@ struct AssistLeaderReader {
                 shieldMinimumCombo = std::max(shieldMinimumCombo,unsigned(p[0]));
             for (unsigned i=0;i<additions.count;++i) {
                 const auto &g = additions.items[i];
+                // 164 and 171 share their group and ATK fields. Only 171 has
+                // a shield here. A neutral-ATK 164 adds a separate RCV target.
+                if (recoveryOnly) {
+                    if (!merge(recoveryGoals,g.kind,g.colors,g.count,g.length)) complete = false;
+                    continue;
+                }
                 if (!add(g.kind,g.colors,g.count,g.length)) complete = false;
                 if (shield && !merge(shieldGoals,g.kind,g.colors,g.count,g.length)) shieldOverflow = true;
             }
@@ -189,7 +198,7 @@ struct AssistLeaderReader {
             complete = false;
             const bool shield = grantsShield(r);
             if (missingProvider && shield) shieldUnavailable = true;
-            if (missingProvider && !shield) attackUnavailable = true;
+            if (missingProvider && !shield && !recoveryOnly) attackUnavailable = true;
             // These leaves cannot change the board trigger of an independent
             // shield. Its effective providers are still read on this turn.
             const bool nonShield = r.type == 270 || r.type == 213 || (missingProvider && !shield) ||
@@ -197,7 +206,7 @@ struct AssistLeaderReader {
             if (!nonShield) shieldComplete = false;
             // A bind-resistance grant adds no orb trigger of its own. Keep
             // the saved recipe on the first pass and use the live providers.
-            if (!(r.type == 213 && p[2] == 52)) attackFloorKnown = false;
+            if (!bindGrant && !(recoveryOnly && missingProvider)) attackFloorKnown = false;
         }
         return true;
     }
@@ -227,6 +236,10 @@ struct AssistLeaderReader {
                 // The native threshold uses the same per-turn protected count
                 // as the automation snapshot (23.6.1, 0x10061176C).
                 if (!tail(3) || p[0] < 1 || p[0] > 255) return false;
+                if (ordinarySolo && (p[1] == 0 || p[1] == 100) && p[2] > 100) {
+                    recoverySkillUses = std::max(recoverySkillUses,unsigned(p[0]));
+                    return true;
+                }
                 minimumSkillUses = std::max(minimumSkillUses,unsigned(p[0]));
                 return skillUses >= unsigned(p[0]);
             case 66: case 169: case 223: {
@@ -264,9 +277,10 @@ struct AssistLeaderReader {
                 if ((p[4] || p[5]) && !scalingSupported) return false;
                 return tail(6) && p[3]<=100 && p[1]>=1 && p[1]<=6 && p[5]<=6-p[1] &&
                     (!p[4] || p[2]>=100) && colors(p[0],p[1]);
-            case 171: case 201: case 206: {
+            case 164: case 171: case 201: case 206: {
                 const unsigned n = r.type == 206 ? 5 : 4;
-                if (!tail(r.type == 171 ? 7 : n + 2) || (r.type == 171 && p[6] > 100)) return false;
+                if (!tail((r.type == 164 || r.type == 171) ? 7 : n + 2) || (r.type == 171 && p[6] > 100)) return false;
+                if (r.type == 164 && (!ordinarySolo || p[5] < 100 || (p[5] == 100 && p[6] <= 100))) return false;
                 unsigned counts[6]{}, groups = 0;
                 for (unsigned i = 0; i < n; ++i) if (p[i]) {
                     if (p[i] > 63 || (p[i] & (p[i] - 1))) return false;
@@ -313,7 +327,8 @@ bool CollectAssistLeaderGoals(const PHOrbSnapshot &state, uint32_t key1, uint32_
     for (auto &colors : structural.awakeningColors) colors = 31;
     structural.colorComboColors = 31;
     for (auto &colors : structural.rainbowOwnerColors) colors = 31;
-    AssistLeaderReader scan{tables,structural,state.automation.skillUses};
+    const bool ordinarySolo = state.multiplayer.kind == PHOrbMultiplayerNone && !state.leaderContext.known;
+    AssistLeaderReader scan{tables,structural,state.automation.skillUses,ordinarySolo};
     scan.scalingSupported=attackCodeKnown;
     scan.fixedAnyMatchColors=state.multiplayer.kind==PHOrbMultiplayerFour && PHOrbLeaderContextReady(&state);
     uint32_t skills[2]{}, ids[2]{}; uintptr_t parameters[2]{};
@@ -331,12 +346,13 @@ bool CollectAssistLeaderGoals(const PHOrbSnapshot &state, uint32_t key1, uint32_
             !PHReadU32(address + PHBattleCatalogIDOffset,&id) || !ObservationCard(tables,id,parameter) ||
             !PHReadPointer(address + PHBattleCardParamOffset,&actual) || actual != parameter ||
             !PHReadU32(parameter + PHOrbLeaderSkillOffset,&skill)) return false;
+        if (ordinarySolo && (m.number != state.leaderNumbers[index] || id != m.nativeCatalogIDs[0])) return false;
         scan.scaleKinds=0;
         if (!scan.skill(skill)) return false;
         skills[index] = skill; ids[index] = id; parameters[index++] = parameter;
     }
     if (!CollectComboBonus(state,key1,key2,providers,scan.requiredProviders,profiles,profilesKnown)) return false;
-    AssistLeaderReader reader{tables,providers,state.automation.skillUses};
+    AssistLeaderReader reader{tables,providers,state.automation.skillUses,ordinarySolo};
     reader.scalingSupported=scan.scalingSupported;
     reader.fixedAnyMatchColors=scan.fixedAnyMatchColors;
     for (unsigned i=0;i<index;++i) {
@@ -351,15 +367,18 @@ bool CollectAssistLeaderGoals(const PHOrbSnapshot &state, uint32_t key1, uint32_
     for (unsigned mask : providers.awakeningColors) reader.mix(mask);
     for (unsigned mask : providers.rainbowOwnerColors) reader.mix(mask);
     reader.mix(providers.colorComboColors);
-    if (reader.minimumSkillUses) reader.mix(state.automation.skillUses);
+    if (reader.minimumSkillUses || reader.recoverySkillUses) reader.mix(state.automation.skillUses);
     for (unsigned i = 0; i < 2; ++i) { reader.mix(ids[i]); reader.mix(parameters[i]); }
     out.leaderGoals = reader.goals; out.leaderSignature = reader.signature;
+    std::memcpy(out.leaderSkillIDs,skills,sizeof(skills));
     if (reader.complete && reader.scalesKnown) {
         out.leaderAttackScaleCount=uint8_t(reader.scaleCount);
         std::memcpy(out.leaderAttackScales,reader.scales,sizeof(reader.scales));
     }
     out.leaderShieldGoals = reader.shieldGoals;
     out.leaderAttackGoals = reader.attackGoals;
+    out.leaderRecoveryGoals = reader.recoveryGoals;
+    out.leaderRecoverySkillUses = uint8_t(reader.recoverySkillUses);
     out.leaderAttackMinimumCombo = uint8_t(reader.attackMinimumCombo);
     out.leaderAttackGoalsKnown = reader.attackClausesKnown && reader.hasAttackMultiplier &&
         state.automation.skillUses >= reader.minimumSkillUses && providers.attackColors;

@@ -3,15 +3,19 @@ NSDictionary *PHOrbPlanForTeamTurn(NSDictionary *plan, const PHOrbSnapshot *stat
     PHOrbGoalSet base={0};
     const BOOL asksAttack = [plan[@"teamTurnTier"] isEqual:@"unshielded-attack"];
     const BOOL asksShield = [plan[@"teamTurnTier"] isEqual:@"shield"];
+    const BOOL currentLeaders = [plan[@"leaderSource"] isEqual:@"current-team"];
     NSDictionary *(^unavailable)(void) = ^NSDictionary *{
-        return (asksAttack || asksShield) ? AssistBlocked([plan mutableCopy],@"leader-evidence-unavailable",
+        return (currentLeaders || asksAttack || asksShield) ? AssistBlocked([plan mutableCopy],@"leader-evidence-unavailable",
             @"這次求路缺少可確認的隊長或敵傷條件，已停止") : plan;
     };
     const BOOL catalogBlocked = ![plan[@"available"] boolValue] && [plan[@"unsupported"] count] > 0;
+    if ((currentLeaders || [plan[@"leaderSource"] isEqual:@"unindexed"]) &&
+        !CurrentLeaderPairMatches(state,currentLeaders)) return unavailable();
     if (!state || (![plan[@"available"] boolValue] && !catalogBlocked) || !PHOrbReadGoals(plan[@"goals"],&base) ||
         !PHOrbCanPreview(state) || !state->automation.valid || state->automation.busy ||
         !PHOrbSmartPlanningMode(state)) return unavailable();
     const PHOrbAssistRecoveryState *e=&state->assistRecovery;
+    if (currentLeaders && [plan[@"teamTurnLeaderSignature"] unsignedLongLongValue] != e->leaderSignature) return unavailable();
     if (!e->valid || (state->board.minErase ?: 3)!=3 || state->board.minMatch>3) return unavailable();
     if (state->multiplayer.kind==PHOrbMultiplayerFour) {
         // Competitive local turn: one native fixed-variant leader and four
@@ -49,7 +53,7 @@ NSDictionary *PHOrbPlanForTeamTurn(NSDictionary *plan, const PHOrbSnapshot *stat
     if (hpKnown && (!state->automation.hp || state->automation.hp > state->automation.maximumHP)) return unavailable();
     const BOOL keepGoals = [plan[@"assistRecoveryKeepGoals"] boolValue];
     const BOOL preserveRequiredGoals = [plan[@"teamTurnPreserveRequiredGoals"] boolValue];
-    const BOOL requireLeaders = !keepGoals && AssistHasLeaderConditions(e);
+    const BOOL requireLeaders = (currentLeaders || !keepGoals) && AssistHasLeaderConditions(e);
     const BOOL reduced = requireLeaders && e->leaderGoalsKnown && hpKnown && e->heartFourKnown && e->attackAwakeningsKnown;
     const BOOL unshielded = state->multiplayer.kind==PHOrbMultiplayerNone &&
         requireLeaders && asksAttack && e->leaderAttackGoalsKnown &&
@@ -87,7 +91,9 @@ NSDictionary *PHOrbPlanForTeamTurn(NSDictionary *plan, const PHOrbSnapshot *stat
     // Auto recipes may fall back to actual shields. A manual smart one-shot
     // keeps its mandatory shapes through all tiers, including square counts.
     // Low-HP and enemy requirements are added downstream from fresh evidence.
-    for (unsigned i=0;(useRecipe || preserveRequiredGoals) && i<base.count;++i) {
+    // A live pair supplies the leader clauses below. Reapplying its strict
+    // preview as a saved recipe would also force optional RCV on every retry.
+    for (unsigned i=0;!currentLeaders && (useRecipe || preserveRequiredGoals) && i<base.count;++i) {
         const PHOrbGoal g=base.items[i];
         // Only simple output recipes become optional quality. Exact, square,
         // cross, multigroup, Combo and color requirements remain mandatory.
@@ -125,10 +131,12 @@ NSDictionary *PHOrbPlanForTeamTurn(NSDictionary *plan, const PHOrbSnapshot *stat
             covered |= four ? g.kind==PHOrbGoalFour :
                 (g.kind!=PHOrbGoalColors && g.kind!=PHOrbGoalCombo);
         }
-        if (!covered && !AssistMergeGoal(&goals,(PHOrbGoal){(uint8_t)(four ? PHOrbGoalFour : PHOrbGoalMatch),32,1,(uint8_t)(four ? 0 : 3)})) {
+        if (!covered && !AssistAddHealingGoal(&goals,(PHOrbGoal){(uint8_t)(four ? PHOrbGoalFour : PHOrbGoalMatch),32,1,(uint8_t)(four ? 0 : 3)})) {
             result[@"teamTurnGoalLimit"]=@YES;
             result[@"available"]=@NO; result[@"message"]=@"回血與必要目標超過 6 項，已停止"; return result;
         }
+        // On an assist turn, reserve the mandatory L before optional RCV.
+        if (requireLeaders && !(recovery && e->turns)) AssistPreferLeaderRecovery(&goals,state);
     }
     result[@"goals"]=PHOrbGoalsJSON(&goals);
     if (requireLeaders && useRecipe) result[@"teamTurnRecipeAddsGoals"]=@(![[NSSet setWithArray:result[@"goals"]]

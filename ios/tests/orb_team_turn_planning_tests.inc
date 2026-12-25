@@ -79,8 +79,162 @@ static void ColumnTurnPlanningTests(void) {
         "four-links cannot be packed into an all-colors goal to fit a genuine seventh clause");
 }
 
+static void CurrentLeaderPlanningTests(void) {
+    // Same inventory as the 7829 B1 6x5 capture. The solver fixture retains
+    // the actual positions. Here the spinner can supply no guaranteed light.
+    PHOrbSnapshot state=RecoverySizedBoard(6,5,8);
+    for (unsigned i=8;i<29;++i) state.board.types[i]=i<20 ? 3 : 2;
+    state.board.types[29]=4; state.board.spinnerMask=UINT64_C(1)<<29; state.board.spinnerColors=63;
+    state.automation.hp=219393; state.automation.maximumHP=594833;
+    state.automation.statusKnown=state.automation.enemiesKnown=state.leadersValid=true;
+    state.automation.skillUses=3;
+    PHOrbAssistRecoveryState *e=&state.assistRecovery;
+    e->valid=e->leaderGoalsKnown=e->leaderAttackGoalsKnown=e->leaderAttackFloorKnown=e->leaderShieldKnown=true;
+    e->heartFourKnown=e->attackAwakeningsKnown=true; e->heartFourProviders=8; e->leaderSignature=123;
+    e->leaderSkillIDs[0]=67851; e->leaderSkillIDs[1]=67881;
+    for (unsigned side=0;side<2;++side) {
+        const unsigned slot=side ? 5 : 0;
+        PHOrbSkillMember *member=&state.automation.members[slot];
+        member->active=true; member->nativeCatalogIDs[0]=side ? 14610 : 14601;
+        state.leaderNumbers[side]=member->number=e->numbers[slot]=side ? 14510 : 14501;
+    }
+    e->leaderShieldGoals.count=2;
+    e->leaderShieldGoals.items[0]=(PHOrbGoal){PHOrbGoalMatch,8,1,3};
+    e->leaderShieldGoals.items[1]=(PHOrbGoal){PHOrbGoalMatch,32,1,3};
+    e->leaderShieldMinimumCombo=e->leaderMinimumTotalCombo=6;
+    e->leaderAttackGoals.count=1;
+    e->leaderAttackGoals.items[0]=(PHOrbGoal){PHOrbGoalPureColumn,8,1,0};
+    e->leaderGoals=e->leaderShieldGoals;
+    e->leaderGoals.items[e->leaderGoals.count++]=e->leaderAttackGoals.items[0];
+    e->leaderRecoveryGoals.count=1; e->leaderRecoveryGoals.items[0]=(PHOrbGoal){PHOrbGoalMatch,8,2,3};
+    e->leaderRecoverySkillUses=2;
+    state.enemyCombo.valid=true;
+    PHOrbComboBonusState *bonus=&state.enemyCombo.bonus;
+    bonus->valid=true; bonus->count=2; bonus->columnColors=bonus->attackColors=8;
+    bonus->effects[0]=(PHOrbComboEffect){8,4,PHOrbComboColumns,0,1,{0}};
+    bonus->effects[1]=(PHOrbComboEffect){8,3,PHOrbComboColumns,1,1,{0}};
+    NSDictionary *catalog=@{@"cards":@{},@"skills":@{}};
+    NSDictionary *strict=PHOrbPlanForLeaderCatalog(&state,catalog);
+    NSDictionary *two=Goal(@"match",8,2,3), *column=Goal(@"pure_column",8,1,0), *heart=Goal(@"four",32,1,0);
+    Check([strict[@"available"] boolValue] && [strict[@"leaderSource"] isEqual:@"current-team"] &&
+        [strict[@"teamTurnLeaderMinimumCombo"] isEqual:@6] && [strict[@"goals"] count]==3 &&
+        [strict[@"goals"] containsObject:two] && [strict[@"goals"] containsObject:column] &&
+        [strict[@"goals"] containsObject:Goal(@"match",32,1,3)],
+        "an unindexed solo pair uses both live skill trees, with no invented second column or raw six-Combo goal");
+    NSDictionary *oneIndexed=@{@"cards":@{@"14501":@{@"skill":@1}},@"skills":@{@"1":@{
+        @"goals":@[Goal(@"square",1,1,0)],@"warnings":@[],@"unsupported":@[]}}};
+    Check([PHOrbPlanForLeaderCatalog(&state,oneIndexed)[@"goals"] isEqual:strict[@"goals"]],
+        "a single missing card also uses both current trees without mixing in an indexed peer's goals");
+    NSDictionary *turn=PHOrbPlanForTeamTurn(strict,&state,NO);
+    NSDictionary *total=PHOrbPlanWithTotalCombo(turn,&state,[turn[@"teamTurnLeaderMinimumCombo"] unsignedIntegerValue]);
+    PHOrbGoalSet goals={0};
+    Check([total[@"available"] boolValue] && [total[@"totalComboRequired"] isEqual:@1] &&
+        [total[@"totalComboBonusSources"] isEqual:@[@4,@3,@0,@0]] && [total[@"enemyComboBonusFirstWave"] boolValue] &&
+        [total[@"goals"] count]==4 && [total[@"goals"] containsObject:two] && [total[@"goals"] containsObject:column] &&
+        [total[@"goals"] containsObject:heart] && [total[@"goals"] containsObject:Goal(@"combo",0,1,0)] &&
+        PHOrbReadGoals(total[@"goals"],&goals) && PHOrbFixedGroupDemand(&goals,3,5,3).orbs==8,
+        "the same column counts toward two light groups, both live bonuses and the shield, with one injured heart four");
+    PHOrbSnapshot adjusted=state;
+    adjusted.enemyCombo.adjustmentTurns=1; adjusted.enemyCombo.adjustment=-3;
+    total=PHOrbPlanWithTotalCombo(turn,&adjusted,6);
+    Check([total[@"totalComboRequired"] isEqual:@2] && [total[@"totalComboDebit"] isEqual:@3],
+        "the current debit also applies when both column bonuses are proved");
+    adjusted.enemyCombo=state.enemyCombo;
+    adjusted.enemyCombo.bonus.count=0;
+    Check([PHOrbPlanWithTotalCombo(turn,&adjusted,6)[@"totalComboRequired"] isEqual:@6],
+        "skill IDs alone contribute no bonus without an active descriptor");
+    adjusted.enemyCombo.bonus.valid=false;
+    Check(![PHOrbPlanWithTotalCombo(turn,&adjusted,6)[@"available"] boolValue],
+        "a missing bonus read blocks execution of the total-Combo plan");
+    NSMutableDictionary *retry=[strict mutableCopy];
+    retry[@"teamTurnPreserveRequiredGoals"]=@YES; retry[@"teamTurnTier"]=@"leader-attack";
+    turn=PHOrbPlanForTeamTurn(retry,&state,NO);
+    Check([turn[@"available"] boolValue] && [turn[@"goals"] containsObject:column] && ![turn[@"goals"] containsObject:two] &&
+        [turn[@"goals"] containsObject:Goal(@"match",32,1,3)] && [turn[@"teamTurnLeaderMinimumCombo"] isEqual:@6],
+        "the offensive retry keeps both shields without reapplying the RCV-only second light group");
+    retry[@"teamTurnTier"]=@"shield";
+    turn=PHOrbPlanForTeamTurn(retry,&state,NO);
+    total=PHOrbPlanWithTotalCombo(turn,&state,6);
+    Check([total[@"available"] boolValue] && [total[@"totalComboRequired"] isEqual:@6] &&
+        ![total[@"goals"] containsObject:column] && ![total[@"enemyComboBonusFirstWave"] boolValue],
+        "the light-and-heart shield alone cannot borrow either column bonus");
+    PHOrbSnapshot shortBoard=state;
+    for (unsigned i=8;i<13;++i) shortBoard.board.types[i]=2;
+    turn=PHOrbPlanForTeamTurn(strict,&shortBoard,NO);
+    Check([turn[@"available"] boolValue] && [turn[@"goals"] containsObject:column] && [turn[@"goals"] containsObject:heart] &&
+        ![turn[@"goals"] containsObject:two], "seven fixed light orbs and a spinner retain the attack and healing before the extra group");
+    PHOrbSnapshot full=state;
+    full.automation.hp=full.automation.maximumHP;
+    turn=PHOrbPlanForTeamTurn(strict,&full,NO);
+    Check([turn[@"goals"] containsObject:column] && [turn[@"goals"] containsObject:Goal(@"match",32,1,3)] &&
+        ![turn[@"goals"] containsObject:two] && ![turn[@"goals"] containsObject:heart],
+        "full HP keeps the actual heart shield and leaves both optional healing upgrades out of the live recipe");
+
+    PHOrbSnapshot bound=state;
+    bound.assistRecovery.leaderGoalsKnown=bound.assistRecovery.leaderAttackFloorKnown=bound.assistRecovery.leaderAttackGoalsKnown=false;
+    bound.assistRecovery.leaderGoalsPartial=bound.assistRecovery.leaderAttackUnavailable=true;
+    bound.assistRecovery.leaderGoals=e->leaderShieldGoals;
+    bound.assistRecovery.leaderSignature++;
+    NSDictionary *partial=PHOrbPlanForLeaderCatalog(&bound,catalog);
+    turn=PHOrbPlanForTeamTurn(partial,&bound,NO);
+    Check(![partial[@"available"] boolValue] && [turn[@"available"] boolValue] && [turn[@"teamTurnTier"] isEqual:@"shield"] &&
+        [turn[@"goals"] isEqual:PHOrbGoalsJSON(&e->leaderShieldGoals)] && [turn[@"teamTurnLeaderMinimumCombo"] isEqual:@6],
+        "a fresh pair without an effective column provider permits only the independently proved smart shield tier");
+
+    NSArray *manual=@[Goal(@"pure_column",8,2,0),Goal(@"pure_column",4,1,0),heart];
+    turn=PHOrbPlanForTeamTurn(RecoveryBase(manual),&state,NO);
+    Check([turn[@"goals"] isEqual:manual] && [turn[@"teamTurnOriginalGoals"] isEqual:manual],
+        "the saved GameWith recipe already covers both light groups and retains the wood column and heart four");
+    NSArray *packed=@[column,Goal(@"pure_column",4,1,0),Goal(@"match",4,2,3),Goal(@"exact",32,1,3)];
+    turn=PHOrbPlanForTeamTurn(RecoveryBase(packed),&state,NO);
+    total=PHOrbPlanWithTotalCombo(turn,&state,6);
+    Check([total[@"available"] boolValue] && [total[@"goals"] count]==6 && [total[@"goals"] containsObject:heart] &&
+        ![total[@"goals"] containsObject:two] && [total[@"goals"] containsObject:Goal(@"combo",0,1,0)],
+        "an optional RCV group cannot take the last goal slot from the leader's total Combo");
+    // Change three wood to light for a total of 15, enough for two columns and an L.
+    for (unsigned i=20;i<23;++i) state.board.types[i]=3;
+    e->turns=3; e->providers[3]=4; e->perColor[3]=4;
+    turn=PHOrbPlanForAssistRecoveryTurn(PHOrbPlanForTeamTurn(RecoveryBase(manual),&state,YES),&state);
+    turn=PHOrbPlanWithAssistRecovery(PHOrbPlanWithTotalCombo(turn,&state,6),YES,&state,YES);
+    Check([turn[@"available"] boolValue] && [turn[@"goals"] count]==5 && [turn[@"goals"] containsObject:manual[0]] &&
+        [turn[@"goals"] containsObject:manual[1]] && [turn[@"goals"] containsObject:heart] &&
+        [turn[@"goals"] containsObject:Goal(@"l",8,1,0)] && [turn[@"goals"] containsObject:Goal(@"combo",0,1,0)],
+        "the two-column recipe reserves ten light orbs and adds only the further L and total-Combo requirement");
+
+    for (unsigned fault=0;fault<9;++fault) {
+        PHOrbSnapshot invalid=state;
+        if (fault==0) invalid.assistRecovery.leaderGoalsPartial=true;
+        if (fault==1) invalid.assistRecovery.leaderGoalOverflow=true;
+        if (fault==2) invalid.assistRecovery.numbers[5]++;
+        if (fault==3) invalid.automation.members[0].bound=true;
+        if (fault==4) invalid.automation.members[5].temporaryTurns=1;
+        if (fault==5) invalid.automation.members[0].nativeCatalogIDs[0]+=1000000;
+        if (fault==6) invalid.assistRecovery.leaderSignature=0;
+        if (fault==7) invalid.assistRecovery.leaderMinimumSkillUses=4;
+        if (fault==8) invalid.assistRecovery.leaderSkillIDs[1]=0;
+        NSDictionary *blocked=PHOrbPlanForLeaderCatalog(&invalid,catalog);
+        Check(![blocked[@"available"] boolValue] && ![blocked[@"goals"] count],
+            "a partial, mismatched or unavailable live pair cannot authorize a strict leader route");
+        Check(![PHOrbPlanForTeamTurn(strict,&invalid,NO)[@"available"] boolValue],
+            "a previously available native leader plan cannot be reused after the live proof becomes invalid");
+        if ((fault>=2 && fault<=6) || fault==8) Check(![PHOrbPlanForTeamTurn(blocked,&invalid,NO)[@"available"] boolValue],
+            "a stale leader identity cannot authorize a smart fallback either");
+    }
+    PHOrbSnapshot changed=state;
+    ++changed.assistRecovery.leaderSignature;
+    Check(![PHOrbPlanForTeamTurn(strict,&changed,NO)[@"available"] boolValue] &&
+        [PHOrbPlanForTeamTurn(PHOrbPlanForLeaderCatalog(&changed,catalog),&changed,NO)[@"available"] boolValue],
+        "the same card numbers with a new native signature require a fresh plan");
+    NSDictionary *unsupported=@{@"cards":@{@"14501":@{@"skill":@1}},@"skills":@{@"1":@{@"goals":@[],
+        @"warnings":@[],@"unsupported":@[@"unknown"]}}};
+    Check(![PHOrbPlanForLeaderCatalog(&state,unsupported)[@"available"] boolValue] &&
+        ![PHOrbPlanForLeaderCatalog(&state,@{})[@"available"] boolValue],
+        "an explicitly unsupported indexed peer or malformed catalog cannot be treated as a missing card");
+}
+
 static void TeamTurnPlanningTests(void) {
     ColumnTurnPlanningTests();
+    CurrentLeaderPlanningTests();
     PHOrbSnapshot s=RecoverySizedBoard(6,5,0);
     s.automation.hp=500; s.automation.maximumHP=1000;
     PHOrbAssistRecoveryState *e=&s.assistRecovery;

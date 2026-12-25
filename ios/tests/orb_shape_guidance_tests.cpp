@@ -632,6 +632,19 @@ static void ColumnShapeGuidanceTests() {
     goals.bonusFirstWave = true;
     const auto bonus = MakeContext(board, goals);
     const auto pure = MakeContext(board, Goal(PHOrbGoalPureColumn, 1, 1));
+    // The highest individual hint (middle) would strand both outer columns.
+    ShapeHints columns;
+    for (unsigned x : {1u,0u,2u}) {
+        const auto &p = pure.patterns[0][x];
+        OfferHint(columns,{p.cells,p.border,x==1 ? 3000u : 2600u,uint16_t(x+1),0,true});
+    }
+    std::array<Bits,PHOrbTypes> donors{};
+    donors[0] = pure.patterns[0][0].cells | pure.patterns[0][2].cells;
+    uint16_t layout = 0;
+    Check(ShapePairNear(columns.items.data(),columns.count,donors,0,0,&layout)==5200 && layout==1,
+        "two separated columns outscore the locally best column which would join both neighbours");
+    Check(ShapePairNear(columns.items.data(),columns.count,donors,1)==3000,
+        "a donor already used by another group cannot supply the second column");
     std::array<Bits, PHOrbTypes> colors{};
     for (unsigned i = 0; i < 30; ++i) colors[board.types[i]] |= Bits(1) << i;
     const auto ordinaryHints = FindShapeHints(colors, 0, 0, 0, ordinary);

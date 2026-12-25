@@ -327,7 +327,11 @@ typedef struct {
     // Optional ordinary-solo recovery-turn evidence. Zero preserves the
     // original full-L policy for old/unknown captures and unmatchable recovery.
     uint64_t leaderSignature;
+    uint32_t leaderSkillIDs[2];
     PHOrbGoalSet leaderGoals, leaderShieldGoals, leaderAttackGoals;
+    // Conditional RCV boosts can improve a recipe without gating ATK or shields.
+    PHOrbGoalSet leaderRecoveryGoals;
+    uint8_t leaderRecoverySkillUses;
     uint8_t leaderAttackMinimumCombo;
     bool leaderAttackGoalsKnown;
     uint8_t leaderShieldMinimumCombo;

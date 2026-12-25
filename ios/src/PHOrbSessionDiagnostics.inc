@@ -96,6 +96,14 @@
     if (goalsKnown) ApplyPlannedGoalScope(_goalPlan,goals);
     trace[@"status"] = status; trace[@"solverStarted"] = @([status isEqual:@"searching"]);
     trace[@"reason"] = reason ?: @""; trace[@"planAvailable"] = _goalPlan[@"available"] ?: @NO;
+    if (_goalPlan[@"leaderSource"]) trace[@"leaderSource"] = _goalPlan[@"leaderSource"];
+    const auto &leader = _preview.assistRecovery;
+    if (leader.valid && leader.leaderSkillIDs[0] && leader.leaderSkillIDs[1])
+        trace[@"leaderSkillIDs"] = @[@(leader.leaderSkillIDs[0]),@(leader.leaderSkillIDs[1])];
+    if (leader.valid && (leader.leaderRecoveryGoals.count || leader.leaderRecoverySkillUses)) {
+        trace[@"leaderRecovery"] = @{@"goals":PHOrbGoalsJSON(&leader.leaderRecoveryGoals),
+            @"skillUsesRequired":@(leader.leaderRecoverySkillUses), @"observedSkillUses":@(_preview.automation.skillUses)};
+    }
     trace[@"goalsKnown"] = @(goalsKnown); trace[@"goals"] = PHOrbGoalsJSON(&goals);
     trace[@"minimumFirstWaveCombos"] = @(goals.minimumFirstWaveCombos);
     trace[@"comboFirstWaveRequired"] = @(goals.comboFirstWave);

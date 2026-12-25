@@ -276,7 +276,83 @@ static void OtherTemplateShieldSessionTests() {
         [session queueStop:@"template shield fixture complete"];
     }
 }
+static TotalComboSessionEngine *UnindexedLeaderEngine() {
+    auto engine=[TotalComboSessionEngine new];
+    SetAssistBoard(engine,0); // Only the equal-heart swap 3 -> 4 is open.
+    auto &s=engine->live;
+    const uint8_t cells[]={3,3,2,5,5,3, 2,4,5,2,5,3, 3,2,3,5,5,3, 2,5,3,2,5,3, 2,2,3,2,3,3};
+    std::copy(std::begin(cells),std::end(cells),s.board.types);
+    s.automation.hp=400; s.automation.skillUses=3; s.leadersValid=true;
+    // Keep the catalog-miss path exercised even after real cards are indexed.
+    for (unsigned side=0;side<2;++side) {
+        auto &member=s.automation.members[side ? 5 : 0];
+        s.leaderNumbers[side]=member.number=uint16_t(65000+side);
+        member.nativeCatalogIDs[0]=65100+side;
+    }
+    auto &e=s.assistRecovery;
+    e.leaderSignature=99; e.leaderGoalsKnown=e.leaderAttackFloorKnown=e.leaderShieldKnown=true;
+    e.leaderSkillIDs[0]=900; e.leaderSkillIDs[1]=904;
+    e.heartFourKnown=e.attackAwakeningsKnown=true; e.heartFourProviders=8;
+    e.leaderMinimumTotalCombo=e.leaderShieldMinimumCombo=6;
+    e.leaderShieldGoals.count=2;
+    e.leaderShieldGoals.items[0]={PHOrbGoalMatch,8,1,3}; e.leaderShieldGoals.items[1]={PHOrbGoalMatch,32,1,3};
+    e.leaderGoals=e.leaderShieldGoals; e.leaderGoals.items[e.leaderGoals.count++]={PHOrbGoalPureColumn,8,1,0};
+    e.leaderRecoveryGoals.count=1; e.leaderRecoveryGoals.items[0]={PHOrbGoalMatch,8,2,3}; e.leaderRecoverySkillUses=2;
+    auto &bonus=s.enemyCombo.bonus;
+    bonus.valid=true; bonus.count=2; bonus.columnColors=bonus.attackColors=8;
+    bonus.effects[0]={8,4,PHOrbComboColumns,0,1,{}}; bonus.effects[1]={8,3,PHOrbComboColumns,1,1,{}};
+    return engine;
+}
+
+static void UnindexedLeaderSessionTests() {
+    NSMutableDictionary *settings=[AssistSettings(YES) mutableCopy];
+    settings[@"mode"]=@"leaders"; settings[@"ignoreComboAbsorb"]=@YES;
+    for (NSString *mode in @[@"strict",@"smart",@"auto"]) {
+        auto engine=UnindexedLeaderEngine();
+        const bool automatic=[mode isEqual:@"auto"], smart=[mode isEqual:@"smart"];
+        settings[@"minimumTotalCombo"]=automatic ? @6 : @0;
+        auto session=automatic ? AssistSession(engine,settings) : TeamOnceSession(engine,settings,smart);
+        const bool reached=UntilPhase(session,engine,automatic ? @"turnWaiting" : @"complete");
+        NSDictionary *trace=session.snapshot[@"searchTrace"];
+        Check(reached && engine->releases==1 && !engine->skillAttempts && engine->assistReads>1 && engine->enemyComboReads>1 &&
+            [trace[@"leaderSource"] isEqual:@"current-team"] && [trace[@"leaderSkillIDs"] isEqual:@[@900,@904]] &&
+            [trace[@"totalCombo"][@"target"] isEqual:@6] &&
+            [trace[@"totalCombo"][@"minimumActual"] isEqual:@1] && [trace[@"totalCombo"][@"bonusSources"] isEqual:@[@4,@3,@0,@0]] &&
+            [trace[@"leaderRecovery"][@"observedSkillUses"] isEqual:@3] && [trace[@"evaluation"][@"goalsMet"] boolValue],
+            "strict once, smart once and Auto each validate the current pair and total six before one release");
+        Check([trace[@"goals"] containsObject:@{@"kind":@"four",@"colors":@32,@"count":@1,@"length":@0}]==(automatic || smart) &&
+            (!automatic || [trace[@"assistRecovery"][@"leaderGoals"] count]==3),
+            "only smart and Auto add heart four, and no-void diagnostics retain the native leader clauses");
+        [session queueStop:@"current leader fixture complete"];
+    }
+    settings[@"minimumTotalCombo"]=@0;
+    for (NSString *change in @[@"missing",@"preview",@"arming",@"held"]) {
+        auto engine=UnindexedLeaderEngine();
+        auto session=[[PHOrbSession alloc] initWithEngine:engine];
+        Check([session configureSettings:settings],"strict leader preview settings accepted");
+        if ([change isEqual:@"missing"]) {
+            engine->failAssist=YES;
+            Check(!Preview(session,engine) && ![session.snapshot[@"searchTrace"][@"solverStarted"] boolValue] && !engine->stages,
+                "missing live skill trees keep an unindexed strict preview blocked before search");
+            continue;
+        }
+        Check(Preview(session,engine) && [session.snapshot[@"canExecute"] boolValue],
+            "a board-only read acquires fresh team evidence even without a configured total");
+        const bool held=[change isEqual:@"held"];
+        if (![change isEqual:@"preview"]) Execute(session);
+        if (held) UntilDragging(session,engine);
+        const NSUInteger before=engine->stages;
+        if (held) ++engine->live.automation.skillUses;
+        else if ([change isEqual:@"arming"]) ++engine->live.assistRecovery.leaderSignature;
+        else ++engine->live.assistRecovery.leaderRecoveryGoals.items[0].count;
+        for (unsigned i=0;i<100 && ![session.snapshot[@"phase"] isEqual:@"stopped"];++i) Tick(session,engine,Frame());
+        Check([session.snapshot[@"phase"] isEqual:@"stopped"] && engine->stages==before+unsigned(held) && engine->releases==unsigned(held),
+            "changed RCV clauses, leader source or skill count revoke a strict route and allow only owned release");
+    }
+}
+
 static void CommonTeamTurnSessionTests() {
+    UnindexedLeaderSessionTests();
     for (unsigned variant=0;variant<4;++variant) {
         auto e=[FixedTestEngine new]; CommonTeamBoard(e,false);
         // An OR leader is a different native proof; neither display number

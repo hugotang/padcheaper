@@ -39,10 +39,29 @@ static BOOL AssistMergeLeaderGoal(PHOrbGoalSet *goals, PHOrbGoal required) {
     // Keep the stricter recipe and leave the free slot for another condition.
     for (unsigned i=0; i<goals->count; ++i) {
         const PHOrbGoal g = goals->items[i];
-        if (g.kind == required.kind && (g.colors & ~required.colors) == 0 && g.count >= required.count &&
+        if ((g.colors & ~required.colors) || g.count < required.count) continue;
+        // Two independent columns are two groups. One column cannot also
+        // prove the second group. Keep first-wave healing proofs separate.
+        if (g.kind == PHOrbGoalPureColumn && g.colors < 32 && required.kind == PHOrbGoalMatch && required.length == 3) return YES;
+        if (g.kind == required.kind &&
             (g.kind == PHOrbGoalColors || (g.kind == PHOrbGoalMatch && g.length >= required.length))) return YES;
     }
     return AssistMergeGoal(goals,required);
+}
+
+// Called only when an injured team's healing goal is not already covered.
+// Upgrade a single compatible heart group in place to leave room for Combo/L.
+static BOOL AssistAddHealingGoal(PHOrbGoalSet *goals, PHOrbGoal heart) {
+    if (heart.kind == PHOrbGoalFour) {
+        for (unsigned i = 0; i < goals->count; ++i) {
+            PHOrbGoal *g = &goals->items[i];
+            if (g->kind == PHOrbGoalMatch && g->colors == 32 && g->length <= 4 && g->count == 1) {
+                *g = heart;
+                return YES;
+            }
+        }
+    }
+    return AssistMergeGoal(goals,heart);
 }
 
 static BOOL AssistColumnCovered(PHOrbGoal goal, const PHOrbGoalSet *recipe, const PHOrbGoalSet *leaders) {
@@ -108,6 +127,31 @@ static BOOL AssistMergeLeaderGoals(PHOrbGoalSet *recipe, const PHOrbGoalSet *lea
     return fits;
 }
 
+// Try an RCV-only trigger after the required shapes and healing have fit.
+// One pure light column plus two light groups needs height + 3 orbs, not
+// two full columns. Do not give up the heart four to chase a missing group.
+static void AssistPreferLeaderRecovery(PHOrbGoalSet *goals, const PHOrbSnapshot *state) {
+    const PHOrbGoalSet *extra = &state->assistRecovery.leaderRecoveryGoals;
+    if (!extra->count || !state->assistRecovery.leaderGoalsKnown) return;
+    PHOrbGoalSet trial = *goals;
+    if (!AssistMergeLeaderGoals(&trial,extra)) return;
+    // Total Combo is resolved after this step, once its bonus proof is known.
+    if (trial.count == PHOrbMaxGoals && state->assistRecovery.leaderMinimumTotalCombo) {
+        BOOL hasCombo = NO;
+        for (unsigned i = 0; i < trial.count; ++i) hasCombo |= trial.items[i].kind == PHOrbGoalCombo;
+        if (!hasCombo) return;
+    }
+    for (unsigned i = 0; i < extra->count; ++i) {
+        const PHOrbGoal g = extra->items[i];
+        if (g.kind != PHOrbGoalMatch || (g.colors & (g.colors - 1u)) || (g.colors & state->board.unmatchableColors)) return;
+        const unsigned color = (unsigned)__builtin_ctz(g.colors);
+        unsigned guaranteed = 0, possible = 0;
+        PHOrbColorCountRange(&state->board,color,&guaranteed,&possible);
+        if (PHOrbFixedGroupDemand(&trial,color,state->board.height,3).orbs > guaranteed) return;
+    }
+    *goals = trial;
+}
+
 NSDictionary *PHOrbPlanForAssistRecoveryTurn(NSDictionary *plan, const PHOrbSnapshot *state) {
     PHOrbGoalSet base = {0};
     if (![plan[@"available"] boolValue] || !PHOrbReadGoals(plan[@"goals"],&base) ||
@@ -161,7 +205,8 @@ NSDictionary *PHOrbPlanForAssistRecoveryTurn(NSDictionary *plan, const PHOrbSnap
     }
     // Even an unknown leader uses HP-aware healing additively. An unknown
     // awakening read never authorizes removing an existing heart four.
-    if (injured && ![plan[@"assistRecoveryHeartPolicy"] isEqual:@"keep"]) {
+    const BOOL addHealing = injured && ![plan[@"assistRecoveryHeartPolicy"] isEqual:@"keep"];
+    if (addHealing) {
         const BOOL four = evidence->heartFourProviders && state->board.minMatch <= 4 &&
             ![plan[@"assistRecoveryHeartPolicy"] isEqual:@"match"];
         const unsigned heartLength = MAX(3u,state->board.minMatch);
@@ -176,7 +221,7 @@ NSDictionary *PHOrbPlanForAssistRecoveryTurn(NSDictionary *plan, const PHOrbSnap
                  g.kind == PHOrbGoalColumn || g.kind == PHOrbGoalPureColumn ||
                  (g.kind == PHOrbGoalMatch && g.length >= 3) || (g.kind == PHOrbGoalExact && g.length >= 3));
         }
-        if (!covered && !AssistMergeGoal(&goals,heart))
+        if (!covered && !AssistAddHealingGoal(&goals,heart))
             return AssistBlocked(result,@"healing-goal-limit",@"武裝回復的回血目標與必要條件超過 6 項，已停止");
         result[@"assistRecoveryHeart"] = four ? @"four" : @"match";
     }
@@ -189,6 +234,7 @@ NSDictionary *PHOrbPlanForAssistRecoveryTurn(NSDictionary *plan, const PHOrbSnap
             !(evidence->providers[c] & ~63u) && evidence->perColor[c] >= PHOrbAssistRecoveryTargetTurns(evidence)) colors |= 1u << c;
     if (reduced && colors && !existingL && goals.count < PHOrbMaxGoals)
         goals.items[goals.count++] = (PHOrbGoal){PHOrbGoalL,(uint8_t)colors,1,0};
+    if (addHealing && requireLeaders) AssistPreferLeaderRecovery(&goals,state);
     result[@"goals"] = PHOrbGoalsJSON(&goals);
     result[@"message"] = PHOrbGoalsDescription(result[@"goals"]);
     NSString *warning = reduced ? @"武裝回復回合依當前雙隊長條件安排 L 與回血，解除後恢復原目標。" :
