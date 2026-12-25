@@ -1,12 +1,14 @@
 {
   "schema": 1,
-  "dylib_version": "0.5.104-orbs",
+  "dylib_version": "0.5.105-orbs",
   "minimum_ios": "15.0",
   "architecture": "arm64",
   "platform": "iPhoneOS",
   "signing": "ad-hoc; use the existing Dopamine rootless injection setup, or re-sign in LiveContainer",
   "mode": "diagnostic by default; experimental writes opt in",
   "summary_features": {
+    "整直行、縱列覺醒與同色珠量預檢": "orb_column_requirements",
+    "鳴人 × 卡卡西八步開場與雙鳴人輪替": "naruto_kakashi_plan",
     "4P 末段倒數與同場結算": "four_player_result_wait",
     "Special 挑戰位置及觸控回報": "stage_native_challenge",
     "轉轉各相位、歷史回放與補搜": "spinner_phase_diagnostics",
@@ -112,6 +114,8 @@
     "斜轉六色四消搜尋時限": "six_four_diagonal_budget"
   },
   "features": {
+    "orb_column_requirements": "Ordinary columns allow connected side matches. Leader column awakenings 149 through 153, pure columns and first-wave bonus proof require an independent full-height match. The solver and recovery planners check shared color supply, exact sizes, shape compatibility and Combo bounds before search.",
+    "naruto_kakashi_plan": "GameWith 596944 solo plan with a 20 SB opening, confirmed scroll consumption, alternating Naruto casts from board two, conditional Sakura recovery, evolved Jiraiya, Kakashi before Hinata, two light columns, one wood column and four hearts. Includes a manual-opening profile and separate Coral formation. Device verification pending.",
     "four_player_result_wait": "A verified local 4P board with too little match time for search, arming, one swap and release enters a passive result wait. The paired read can trigger the same wait. Schema 17 retains its exact clock sample and preceding release count. Results must belong to the bound match. Changed identity, ownership, clock or input cancels the wait.",
     "spinner_phase_diagnostics": "Retain the latest confirmed spinner release, the latest failure and 16 recent spinner generations. Replay the checked prediction and report the original leader, selected goals, first-removal shapes and estimated healing for each shared or independent phase. Ordinary recovery can rank common fixed-donor columns and fours or vary safe thorn starts and existing-orb gravity hints within the same search budget.",
     "target_23_7_0_governance": "Migrated all five iOS target manifests to JP PAD 23.7.0 (108626, UUID 6EE82E70-9DA0-36FB-B869-6E06191511B5) with a single current.json version declaration, consolidated 992 extra orb guards into orbs-23.7.0.json (1,679 binary-verified guards total), and added check_target_consistency.py and offline migrate_target.py. Device runtime behavior on 23.7.0 remains pending verification.",

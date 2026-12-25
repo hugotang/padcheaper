@@ -1,0 +1,104 @@
+{
+  "format": "padcheaper-template-reference",
+  "schemaVersion": 1,
+  "status": "reference-not-executable",
+  "source": {
+    "url": "https://xn--0ck4aw2h.gamewith.jp/article/show/596944",
+    "retrievedDate": "2026-12-25",
+    "articleUpdated": "2026-12-25T14:45:04+09:00",
+    "snapshotSHA256": "b6aa0864dd2081d87f6c8fe5314c70a49de26bb56ad69dbc29e12d4ca06c7c62",
+    "fullPlanSection": "basic",
+    "formationOnlySection": "Sango"
+  },
+  "catalog": {
+    "url": "https://github.com/Mapaler/PADDashFormation",
+    "revision": "0c513af1aff9ed2e82aeb4823753c1eaf7a15051",
+    "cardFile": "monsters-info/mon_ja.json",
+    "cardSHA256": "3898184e23ac05f5bc39bff0e094a68dbc974281b54aac5c0f342dc682296221",
+    "skillFile": "monsters-info/skill_ja.json",
+    "skillSHA256": "dd332c2e607ac1eb4aab63d8f6d898b770ecac7b6b1ffe5a7f46d01c15649c1b"
+  },
+  "badges": {
+    "acquisitionSource": "https://xn--0ck4aw2h.gamewith.jp/article/show/596257",
+    "basic": {
+      "gameWithImage": "badge103.png",
+      "awardMonster": 14492,
+      "badgeId": 130
+    },
+    "Sango": {
+      "gameWithImage": "badge104.png",
+      "awardMonster": 14548,
+      "badgeId": 131
+    }
+  },
+  "gameWithImages": {
+    "superAwakenings": {
+      "k155": 142,
+      "k164": 151
+    },
+    "latents": {
+      "sk10": 11,
+      "ssk03": 15,
+      "ssk09": 42,
+      "ssk15x": 48
+    },
+    "basicOpening": [
+      14494,
+      13893,
+      14500,
+      14509,
+      12407,
+      14021,
+      14501,
+      14500
+    ]
+  },
+  "skillFacts": {
+    "jiraiya": {
+      "root": 67855,
+      "firstStage": 67856,
+      "firstCooldown": 18,
+      "secondStage": 67859,
+      "secondCooldown": 5,
+      "scroll": 65326,
+      "scrollCooldown": 4,
+      "consumeEffect": 65328
+    },
+    "naruto": {
+      "transform": 67840,
+      "transformed": 67845,
+      "hpReduction": 67846,
+      "leaderSkill": 67851,
+      "lightHeartShield": 67852,
+      "lightColumn": 67853,
+      "twoLightGroups": 67854
+    },
+    "kakashi": {
+      "transform": 67867,
+      "transformed": 67876,
+      "boardDestruction": 67904,
+      "leaderSkill": 67881,
+      "comboShield": 67882,
+      "lightColumn": 67883,
+      "twoSkillRecovery": 68027
+    },
+    "hinata": {
+      "active": 67894,
+      "hpCondition": 67897,
+      "unlock": 67898,
+      "generate": 67899
+    },
+    "sakura": {
+      "active": 67884,
+      "unmatchable": 67885,
+      "awokenBind": 67886,
+      "hpCondition": 67887
+    }
+  },
+  "templateChoices": [
+    "同圖示的兩隻鳴人依格號安排第 1 格先變身，第 2 格最後變身。",
+    "本體滿技、普通覺醒全開、各項 +297。武裝 Lv.99、SLv.1、普通覺醒全開、各項 +99。",
+    "推薦隊選鳴人徽章。技能就緒時先鳴人，再判斷小櫻、自來也、卡卡西，最後依 HP 使用雛田。",
+    "珊瑚挑戰使用另一組徽章與潛覺，第七步改用卡卡西，逐層操作依原攻略手動執行。"
+  ]
+}

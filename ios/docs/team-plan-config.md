@@ -2,6 +2,8 @@
 
 0.5.6 起可在「自動轉珠 → 隊伍／關卡策略」貼入整包 JSON，按「驗證並預覽匯入」，檢查六格本體／武裝、開場順序、循環與目標，再按「儲存並選用」。這會一起保存隊伍和策略，保留其他隊伍。入場套隊沿用原本開關；按「開始自動轉」才開始技能流程。
 
+[鳴人 × 卡卡西推薦隊](../templates/naruto-gamewith-596944/README.md) 採 20 SB、八步開場。首盤由卡卡西清盤、雛田供珠，第二盤起雙鳴人交替。推薦隊匯入 [team-plan.json](../templates/naruto-gamewith-596944/team-plan.json)，珊瑚挑戰另有[手動攻略用編隊](../templates/naruto-gamewith-596944/coral.formation.json)。
+
 附帶的 [雨龍四連版](../templates/ishida-uryu-gamewith-574233/team-plan.json) 及 [心 L 版](../templates/ishida-uryu-gamewith-574233/team-plan-heart-l.json) 擇一匯入。兩者的光 T 都要求首批恰好五顆；心四連和心 L 是兩種選擇。詳細配裝來源、數值假設見 [模板說明](../templates/ishida-uryu-gamewith-574233/README.md)。
 
 另有 [GameWith 萬聖 CIEL 推薦隊／更木劍八 2 體](../templates/halloween-ciel-gamewith-579537/README.md)。其完整整包需要 0.5.12 的消耗武裝、先轉第一盤與保留施放間隔支援；已交付 0.5.11 請使用該目錄的編隊檔及手動開場後普通策略。

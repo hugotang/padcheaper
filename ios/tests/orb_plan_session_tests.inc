@@ -206,6 +206,62 @@ static void ConsumingAssistPlanSessionTests() {
         [session queueStop:@"end consumed opening fixture"];
     }
 }
+// A slot can change source, skill stage or form between two opening actions.
+static void DrivePlanOpening(PHOrbSession *session, FakeOrbEngine *engine, NSArray *steps) {
+    for (unsigned i = 0; i < 600 && [session.snapshot[@"automatic"] boolValue]; ++i) {
+        const NSUInteger index = [session.snapshot[@"opening"][@"completed"] unsignedIntegerValue];
+        if (index == steps.count) break;
+        NSDictionary *step = steps[index]; const unsigned slot = [step[@"slot"] unsignedIntValue] - 1;
+        engine->chosenSource[slot] = [step[@"source"] isEqual:@"body"] ? PHOrbSkillBody : PHOrbSkillAssist;
+        engine->chosenSkill[slot] = [step[@"skill"] unsignedIntValue];
+        engine->transformAfterSkill[slot] = [step[@"afterMonster"] unsignedIntValue];
+        engine->consumeAssistAfterSkill[slot] = [step[@"consumeAssist"] boolValue];
+        Tick(session,engine,Frame());
+    }
+}
+static void NarutoPlanTimingSessionTests() {
+    NSString *directory = @"ios/templates/naruto-gamewith-596944/";
+    NSData *full = [NSData dataWithContentsOfFile:[directory stringByAppendingString:@"team-plan.json"]];
+    NSData *manual = [NSData dataWithContentsOfFile:[directory stringByAppendingString:@"post-opening.json"]];
+    NSDictionary *plans = PHOrbProfilesImportingData(PHOrbDefaultProfiles(),full,NULL);
+    NSMutableDictionary *profile = [PHOrbProfileNamed(plans,plans[@"selected"]) mutableCopy];
+    NSDictionary *both = PHOrbProfilesImportingData(plans,manual,NULL);
+    NSDictionary *post = PHOrbProfileNamed(both,both[@"selected"]);
+    Check(profile && post && [post[@"settings"] isEqual:profile[@"settings"]],
+        "Naruto full and manual imports share the same first-board rules and goals");
+    if (!profile || !post) return;
+
+    // Exercise timing with synthetic readiness and HP, independent of the shape search.
+    profile[@"settings"] = @{@"quality":@"fast", @"mode":@"combo", @"goals":@[], @"rules":profile[@"settings"][@"rules"]};
+    FakeOrbEngine *engine = [FakeOrbEngine new];
+    PHOrbSession *session = PlanSession(engine,profile);
+    DrivePlanOpening(session,engine,profile[@"opening"]);
+    std::vector<NSUInteger> expected{4,3,0,5,2,4,0,1};
+    Check(engine->skillOrder == expected && !engine->live.automation.members[4].assistCatalogID &&
+        [session.snapshot[@"opening"][@"completed"] unsignedIntegerValue] == 8 && !engine->stages,
+        "Jiraiya consumes his scroll before the transformed Naruto casts and the second transforms");
+    const uint32_t skills[] = {67845,67845,67894,67884,67859,67876};
+    for (unsigned slot = 0; slot < 6; ++slot) {
+        Check(engine->live.automation.members[slot].number == [post[@"team"][slot] unsignedIntValue],
+            "manual profile starts with the six post-opening identities");
+        engine->chosenSource[slot] = PHOrbSkillBody;
+        engine->chosenSkill[slot] = skills[slot];
+    }
+    engine->live.automation.hp = engine->live.automation.maximumHP / 2;
+    engine->unavailableSkills[4] = YES;
+    expected.insert(expected.end(), {5,2});
+    Check(UntilPhase(session,engine,@"turnWaiting") && engine->skillOrder == expected,
+        "first board uses Kakashi before Hinata at half HP and preserves the recharged Naruto");
+    engine->unavailableSkills[5] = YES;
+    expected.insert(expected.end(), {0,2});
+    Check(NextOrbTurn(session,engine) && engine->skillOrder == expected,
+        "the first Naruto starts the rotation on board two");
+    engine->unavailableSkills[4] = NO;
+    expected.insert(expected.end(), {1,4,2});
+    Check(NextOrbTurn(session,engine) && engine->skillOrder == expected,
+        "board three rotates to the second Naruto and uses evolved Jiraiya before Hinata");
+    [session queueStop:@"end Naruto sequencing fixture"];
+}
 static void KenpachiPlanTimingSessionTests() {
     NSData *data = [NSData dataWithContentsOfFile:@"ios/templates/halloween-ciel-gamewith-579537/kenpachi-2.team-plan.json"];
     NSDictionary *plan = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL] : nil;
@@ -218,17 +274,7 @@ static void KenpachiPlanTimingSessionTests() {
     settings[@"quality"] = @"fast"; settings[@"mode"] = @"combo"; settings[@"goals"] = @[];
     profile[@"settings"] = settings;
     FakeOrbEngine *engine = [FakeOrbEngine new]; PHOrbSession *session = PlanSession(engine,profile);
-    NSArray *steps = profile[@"opening"];
-    for (unsigned i = 0; i < 600 && [session.snapshot[@"automatic"] boolValue]; ++i) {
-        const NSUInteger index = [session.snapshot[@"opening"][@"completed"] unsignedIntegerValue];
-        if (index == steps.count) break;
-        NSDictionary *step = steps[index]; const unsigned slot = [step[@"slot"] unsignedIntValue] - 1;
-        engine->chosenSource[slot] = [step[@"source"] isEqual:@"body"] ? PHOrbSkillBody : PHOrbSkillAssist;
-        engine->chosenSkill[slot] = [step[@"skill"] unsignedIntValue];
-        engine->transformAfterSkill[slot] = [step[@"afterMonster"] unsignedIntValue];
-        engine->consumeAssistAfterSkill[slot] = [step[@"consumeAssist"] boolValue];
-        Tick(session,engine,Frame());
-    }
+    DrivePlanOpening(session,engine,profile[@"opening"]);
     const std::vector<NSUInteger> opening{1,3,4,5,0,2,5,4};
     Check(engine->skillOrder == opening && [session.snapshot[@"opening"][@"completed"] unsignedIntegerValue] == 8 &&
         ObservedSkillTurn(session) == 1 && !engine->stages &&
@@ -265,17 +311,7 @@ static void SingleKenpachiPlanSessionTests() {
     profile[@"settings"] = settings;
     for (unsigned scenario = 0; scenario < 4; ++scenario) {
         FakeOrbEngine *engine = [FakeOrbEngine new]; PHOrbSession *session = PlanSession(engine,profile);
-        NSArray *steps = profile[@"opening"];
-        for (unsigned i = 0; i < 600 && [session.snapshot[@"automatic"] boolValue]; ++i) {
-            const NSUInteger index = [session.snapshot[@"opening"][@"completed"] unsignedIntegerValue];
-            if (index == steps.count) break;
-            NSDictionary *step = steps[index]; const unsigned slot = [step[@"slot"] unsignedIntValue] - 1;
-            engine->chosenSource[slot] = [step[@"source"] isEqual:@"body"] ? PHOrbSkillBody : PHOrbSkillAssist;
-            engine->chosenSkill[slot] = [step[@"skill"] unsignedIntValue];
-            engine->transformAfterSkill[slot] = [step[@"afterMonster"] unsignedIntValue];
-            engine->consumeAssistAfterSkill[slot] = [step[@"consumeAssist"] boolValue];
-            Tick(session,engine,Frame());
-        }
+        DrivePlanOpening(session,engine,profile[@"opening"]);
         const std::vector<NSUInteger> opening{3,5,2,0,5,1,4};
         Check(engine->skillOrder == opening && [session.snapshot[@"opening"][@"completed"] unsignedIntegerValue] == 7 &&
             !engine->live.automation.members[4].assistCatalogID && !engine->live.automation.members[5].assistCatalogID,
@@ -314,6 +350,7 @@ static void SingleKenpachiPlanSessionTests() {
     }
 }
 static void PlanSessionTests() {
+    NarutoPlanTimingSessionTests();
     SingleKenpachiPlanSessionTests();
     KenpachiPlanTimingSessionTests();
     TemporaryPlanSessionTests();
