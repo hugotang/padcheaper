@@ -1331,11 +1331,6 @@ struct EightPreparationState {
     }
     if ((_auto.active() || _fixedOnceActive) && !_auto.eight() && assistForBoard) {
         _goalPlan = PHOrbPlanWithAssistRecovery(_goalPlan, YES, &_preview, YES);
-        if ([_goalPlan[@"assistRecoveryLeaderReduced"] boolValue] || [_goalPlan[@"assistRecoveryLeaderRequired"] boolValue]) {
-            NSMutableDictionary *plan = [_goalPlan mutableCopy];
-            plan[@"enemyComboBonusFirstWave"] = @YES;
-            _goalPlan = [plan copy];
-        }
         NSDictionary *previous = [_assistTrace[@"status"] isEqual:@"observed-clear"] ?
             [_assistTrace dictionaryWithValuesForKeys:@[@"status", @"beforeTurns", @"observedTurns", @"turn",
                 @"actualConfirmed", @"lOnlyAmountConfirmed"]] : nil;
@@ -1405,7 +1400,7 @@ struct EightPreparationState {
         if (_preview.board.spinnerMask) [self recordPlanningStatus:@"planning-blocked" reason:reason];
         if ([combo isEqual:@"total-combo-limit"] && [self tryNextFourPlan:combo goals:_goalPlan[@"goals"]]) return;
         const BOOL shapeBlocked = [_goalPlan[@"teamTurnGoalLimit"] boolValue] || [_goalPlan[@"recoveryActive"] boolValue] ||
-            [assist isEqual:@"leader-shield-unavailable"] ||
+            [assist isEqual:@"leader-shield-unavailable"] || [assist isEqual:@"row-column-conflict"] ||
             [assist isEqual:@"insufficient-inventory"] || [assist isEqual:@"goal-limit"] ||
             [combo isEqual:@"total-combo-limit"] || [combo isEqual:@"total-combo-goal-limit"] ||
             [enemy isEqual:@"combo-limit"] || [enemy isEqual:@"goal-limit"];

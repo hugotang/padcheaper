@@ -116,6 +116,14 @@ class LeaderCatalogTests(unittest.TestCase):
         self.assertEqual(result["goals"], [module.goal("cross", 32), module.goal("four", 31)])
         self.assertTrue(any("有效覺醒" in s for s in result["warnings"]))
 
+    def test_column_awakenings_require_independent_columns(self):
+        for color in range(5):
+            expected = [module.goal("pure_column", 1 << color)]
+            for entry in ((280, [149 + color]), (285, [1 << color])):
+                for fixed in (False, True):
+                    self.assertEqual(module.profile_for(1, skills(entry), fixed=fixed)["goals"], expected)
+        self.assertEqual(module.profile_for(1, skills((280, [22])))["goals"], [module.goal("row", 1)])
+
     def test_unknown_and_poison_are_not_ignored(self):
         for unknown in ((119, [384, 6, 350]), (999, []), (101, [4, 200]), (235, [1, 0, 6, 200])):
             source = skills((138, [2, 3]), (66, [4, 200]), unknown)
@@ -153,8 +161,11 @@ class LeaderCatalogTests(unittest.TestCase):
                 self.assertEqual(profile["goals"], [])
             for item in profile["goals"]:
                 self.assertEqual(item, module.goal(**item))
+                self.assertNotEqual(item["kind"], "column")
         column = data["skills"][str(data["cards"]["14242"]["skill"])]["goals"]
-        self.assertEqual(column, [module.goal("column", 4)])
+        self.assertEqual(column, [module.goal("pure_column", 4)])
+        pair = data["skills"][str(data["cards"]["14381"]["skill"])]["goals"]
+        self.assertEqual(pair, [module.goal("pure_column", 1), module.goal("pure_column", 4)])
 
 
 if __name__ == "__main__":

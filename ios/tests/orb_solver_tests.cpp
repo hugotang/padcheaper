@@ -144,6 +144,8 @@ static void ShapeTests() {
     columns.types[1] = columns.types[2] = columns.types[3] = 0;
     Check(PHOrbEvaluate(columns, Goals(PHOrbGoalColumn,1,2), result) && !result.goalsMet && result.goalHits[0] == 1,
           "two columns joined into one combo cannot satisfy two separate groups");
+    Check(PHOrbEvaluate(columns, Goals(PHOrbGoalPureColumn), result) && result.goalHits[0] == 0,
+          "a bridge joining two columns prevents either from counting as an independent column");
 
     auto together = ShapeBoard(7,6,{0,7,14,15,16});
     for (unsigned i : {5u,11u,12u,13u,19u}) together.types[i] = 5;

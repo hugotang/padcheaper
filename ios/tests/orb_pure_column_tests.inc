@@ -34,8 +34,17 @@ static void PureColumnTests() {
         board.types[w] = 0;
         Check(PHOrbEvaluate(board,goals,result) && !result.goalsMet,
             "a removed horizontal branch cannot satisfy a pure column even without an enemy Combo policy");
-        Check(PHOrbEvaluate(board,Goals(PHOrbGoalColumn,1,1),result) && result.goalsMet,
+        auto ordinary = Goals(PHOrbGoalColumn);
+        Check(PHOrbEvaluate(board,ordinary,result) && result.goalsMet,
             "legacy column goals retain their documented branch semantics");
+        auto bonusColumn = ordinary;
+        bonusColumn.bonusFirstWave = true;
+        board.fixedStart = uint8_t(w + 1);
+        PHOrbRoute detachRoute{}; PHOrbBoard detachReplay{}; std::atomic_bool detachCancel{false};
+        Check(PHOrbSolve(board,{1,32,1000,bonusColumn},detachCancel,detachRoute) == PHOrbSolveStatus::Solved &&
+            PHOrbReplay(&board,&detachRoute,detachRoute.count-1,&detachReplay) &&
+            PHOrbEvaluate(detachReplay,goals,result) && result.goalsMet,
+            "a one-swap column bonus route detaches the branch and independently replays as a pure column");
         board = ShapeBoard(w,h,column); board.types[2] = 1; board.types[3] = 0;
         board.fixedStart = 4;
         PHOrbRoute route{}; PHOrbBoard replay{}; std::atomic_bool cancel{false};

@@ -1,5 +1,14 @@
 # 分批開發與待驗證清單
 
+## 2026-12-25　整直行、縱列覺醒及同色珠量預檢（源碼待編譯測試）
+
+- 日服 PAD 23.7.0 的形狀分類器 `0x100602580`、直線標記 `0x1006036D0` 和消除主流程 `0x1006071FC` 顯示，原生直行旗標 `+601619` 要求實際消除群組滿足 `minX == maxX && count >= height`。整橫排旗標 `+601618` 可包含已消除的同色旁枝。四連、L、T、十字和 3×3 按實際消除群組判定，未消除的同色鄰珠可保留。[原生規則紀錄](solver-native-rules-2026-11-07.md)
+- 舊配方的普通 `column` 仍允許旁枝。`pure_column` 和 `bonusFirstWave` 下的直行採用獨立整列，範本篩選、外緣評分、放手與重播共用判定。單獨限制首消 Combo 數時仍接受普通直行。最短直線超過盤寬時提前排除橫排與普通直行，超過盤高時排除獨立整直行。允許盤內掉落的普通單人盤按各波次的實際消除群組計算形狀。[求路器](../src/PHOrbSolver.cpp) · [條件說明](orb-goals.md)
+- 隊長目錄內覺醒 149～153 改用 `pure_column`，共 22 個技能、23 條條件，包含羅半 #14242 的木直行及 #14381 的火、木直行。當回合合併按顏色與組數檢查涵蓋關係，保留兩組普通直行與一組獨立直行的不同要求。混合直行達六項上限時，可把單一攻擊色各一組三連合併為指定顏色全部消除，保留心珠獨立條件與原配方。計算加算 Combo 時，全部指定色各能證明一組三連。[目錄生成器](../tools/update_leader_catalog.py) · [回合規劃](../src/PHOrbAssistPlanning.inc) · [加算判定](../src/PHOrbComboBonusModel.inc)
+- 同色珠量和 Combo 上限會計入形狀、精確顆數與至少連消可否共用。在 6×5，獨立直行加六連至少需 11 顆，同色 12 顆最多提供兩組。在 5×4，直向四連可共用整直行。整橫排與獨立直行必定交叉，盤內既有珠無法靠後續掉落補回，求路、撈珠、輸出補搜及 4P 轉色評估會提前排除。武裝回復先套用最終首消要求，共用多色 L 須逐一核對所有轉轉相位，每相位可由不同的合資格顏色供珠。[珠量下界](../src/PHOrbModel.c) · [Combo 上限](../src/PHOrbInventory.h) · [4P 評估](../src/PHOrbFourRecovery.h)
+- 已寫入回歸案例，涵蓋三種盤面和六種基本珠色、未消與已消旁枝、一手修復重播、掉落後成形、隊長條件與六項合併、回復 L、4P、撈珠及停止原因。[規則矩陣](../tests/orb_native_rule_matrix_tests.inc) · [珠量](../tests/orb_inventory_solver_tests.inc) · [規劃](../tests/orb_team_turn_planning_tests.inc) · [回復](../tests/orb_assist_planning_tests.inc)
+- 本版僅完成 C／C++ 語法檢查、Python AST、隊長 JSON 差異與 `git diff --check`。編譯及回歸案例執行、Apple SDK 與 Session、Simulator UI、手動 CI 和 dylib 建置待下一次明確「編譯測試」。真機效果待驗證。
+
 ## 2026-12-24　0.5.104-orbs 編譯測試完成並交付
 
 - 使用者於 2026-12-23 要求「編譯測試」，並於 2026-12-24 要求修復 CI 錯誤、推送並交付。本批採 C++17，交付來源 `dced6f2183499736a1285f41bbd29ebc97059ade`，目標為日服 PAD 23.7.0（108626）。手動完整 CI 採 `solver_only=false`、`ui_tests=full`。[版本說明](release-0.5.104.md)

@@ -569,17 +569,95 @@ bool PHOrbGoalsValid(const PHOrbGoalSet *goals) {
     return true;
 }
 
-unsigned PHOrbRequiredShapeOrbs(const PHOrbGoalSet *goals, unsigned color) {
-    if (!PHOrbGoalsValid(goals) || color >= PHOrbBasicTypes) return 0;
-    unsigned result = 0;
+unsigned PHOrbRowColumnConflict(const PHOrbGoalSet *goals) {
+    if (!goals || goals->count > PHOrbMaxGoals) return PHOrbMaxGoals;
+    // A row intersects every column. With existing-orb gravity, removing
+    // either first also leaves the other one short in every later wave.
+    bool row = false;
+    unsigned column = PHOrbMaxGoals, commonColors = 63;
+    for (unsigned i = 0; i < goals->count; ++i) {
+        const PHOrbGoal *g = &goals->items[i];
+        if (g->kind == PHOrbGoalRow) row = true;
+        else if (g->kind == PHOrbGoalColumn || g->kind == PHOrbGoalPureColumn) column = i;
+        else continue;
+        // All full lines must share one removed group of a common color.
+        commonColors &= g->colors;
+        if (g->count > 1 || PHOrbIsStrictColumn(goals,g->kind)) commonColors = 0;
+        if (row && column < PHOrbMaxGoals && !commonColors) return column;
+    }
+    return PHOrbMaxGoals;
+}
+
+// A full line may be part of a larger group. It cannot share an L/T/cross,
+// square, or an exact group just one orb longer than the line. A marked side
+// branch needs at least two more orbs. Count each incompatible group once.
+static unsigned LineGroupMinimum(unsigned length, unsigned count, const unsigned *shapes, const unsigned *exact) {
+    unsigned groups = count + shapes[9];
+    if (length <= 5) groups += shapes[5];
+    if (exact[length + 1] > shapes[length + 1]) groups += exact[length + 1] - shapes[length + 1];
+    return groups;
+}
+
+PHOrbGroupDemand PHOrbFixedGroupDemand(const PHOrbGoalSet *goals, unsigned color, unsigned height, unsigned minimum) {
+    PHOrbGroupDemand demand = {0};
+    if (!PHOrbGoalsValid(goals) || color >= PHOrbBasicTypes || (height && (height < 4 || height > 6))) return demand;
+    unsigned shapes[PHOrbMaxCells + 1] = {0}, exact[PHOrbMaxCells + 1] = {0}, atLeast[PHOrbMaxCells + 1] = {0};
+    const unsigned width = height ? height + 1 : 0; // 5x4, 6x5 and 7x6.
+    unsigned rows = 0, columns = 0, strict = 0, longest = 0;
     for (unsigned i = 0; i < goals->count; ++i) {
         const PHOrbGoal *g = &goals->items[i];
         if (g->colors != (1u << color)) continue;
-        if (g->kind == PHOrbGoalL || g->kind == PHOrbGoalT || g->kind == PHOrbGoalCross) result += 5u * g->count;
-        else if (g->kind == PHOrbGoalSquare) result += 9u * g->count;
-        else if (g->kind == PHOrbGoalFour) result += 4u * g->count;
+        const unsigned length = PHOrbGoalGroupLength(g, width, height);
+        if (!length) continue;
+        if (length > longest) longest = length;
+        if (g->kind == PHOrbGoalExact) exact[length] = g->count;
+        else if (g->kind == PHOrbGoalMatch) atLeast[length] = g->count;
+        else if (g->kind == PHOrbGoalRow) rows = g->count;
+        else if (g->kind == PHOrbGoalColumn || g->kind == PHOrbGoalPureColumn) {
+            if (g->count > columns) columns = g->count;
+            if (PHOrbIsStrictColumn(goals, g->kind) && g->count > strict) strict = g->count;
+        } else shapes[length] += g->count;
     }
-    return result;
+    if (!longest) return demand;
+    demand.shapeOrbs = 4 * shapes[4] + 5 * shapes[5] + 9 * shapes[9];
+    if (rows) {
+        const unsigned groups = LineGroupMinimum(width, rows, shapes, exact);
+        if (groups > atLeast[width]) atLeast[width] = groups;
+        demand.shapeOrbs += width * rows;
+    }
+    if (columns) {
+        const unsigned groups = LineGroupMinimum(height, columns, shapes, exact);
+        if (groups > atLeast[height]) atLeast[height] = groups;
+        // A vertical four can also be a full column on 5x4. A row and
+        // ordinary column must meet in one group at their intersection.
+        const unsigned shared = height == 4 ? shapes[4] : 0;
+        if (rows) {
+            const unsigned size = width + height - 1;
+            demand.shapeOrbs += height - 1;
+            if (!atLeast[size]) atLeast[size] = 1;
+            if (size > longest) longest = size;
+        } else if (columns > shared) demand.shapeOrbs += height * (columns - shared);
+        if (strict > shared) shapes[height] += strict - shared;
+    }
+
+    // An exact-size clause can reuse any shape of that size. Longer groups
+    // also satisfy shorter minimum links, so only add the unmet group count.
+    for (unsigned length = longest; length >= 3; --length) {
+        unsigned count = exact[length];
+        if (shapes[length] > count) count = shapes[length];
+        if (demand.groups + count < atLeast[length]) count = atLeast[length] - demand.groups;
+        demand.groups += count;
+        demand.orbs += count * (length < minimum ? minimum : length);
+    }
+    return demand;
+}
+
+unsigned PHOrbRequiredShapeOrbsForHeight(const PHOrbGoalSet *goals, unsigned color, unsigned height) {
+    return PHOrbFixedGroupDemand(goals, color, height, 3).shapeOrbs;
+}
+
+unsigned PHOrbRequiredShapeOrbs(const PHOrbGoalSet *goals, unsigned color) {
+    return PHOrbRequiredShapeOrbsForHeight(goals, color, 0);
 }
 
 unsigned PHOrbAssistRecoveryTargetTurns(const PHOrbAssistRecoveryState *recovery) {
@@ -610,10 +688,15 @@ unsigned PHOrbCoveredRecoveryL(const PHOrbBoard *board, const PHOrbGoalSet *goal
 
 bool PHOrbShapeInventoryAvailable(const PHOrbBoard *board, const PHOrbGoalSet *goals) {
     if (!PHOrbBoardValid(board) || !PHOrbGoalsValid(goals)) return false;
+    if (PHOrbRowColumnConflict(goals) < PHOrbMaxGoals) return false;
+    const unsigned run = board->minErase ? board->minErase : 3;
+    const unsigned group = board->minMatch > run ? board->minMatch : run;
     for (unsigned color = 0; color < PHOrbBasicTypes; ++color) {
+        const PHOrbGroupDemand demand = PHOrbFixedGroupDemand(goals, color, board->height, group);
+        if (!demand.shapeOrbs) continue;
         unsigned minimum = 0, maximum = 0;
         PHOrbColorCountRange(board, color, &minimum, &maximum);
-        if (PHOrbRequiredShapeOrbs(goals, color) > minimum) return false;
+        if (demand.orbs > minimum) return false;
     }
     return true;
 }

@@ -40,8 +40,7 @@ inline unsigned PHOrbInventoryComboUpper(const Counts &counts, const PHOrbGoalSe
     for (unsigned c = 0; c < std::size(counts); ++c)
         if (!(blockedColors & (1u << c))) raw += counts[c] / minimum;
 
-    unsigned singleExtra[PHOrbBasicTypes]{}, distinctExtra[PHOrbBasicTypes]{};
-    unsigned distinctGroups[PHOrbBasicTypes][PHOrbMaxCells + 1]{};
+    unsigned singleExtra[PHOrbBasicTypes]{}, fixedClauses[PHOrbBasicTypes]{};
     unsigned alternativeLoss = 0;
     for (unsigned i = 0; i < goals.count; ++i) {
         const auto &goal = goals.items[i];
@@ -61,17 +60,7 @@ inline unsigned PHOrbInventoryComboUpper(const Counts &counts, const PHOrbGoalSe
         if (!(eligible & (eligible - 1))) {
             const unsigned c = unsigned(__builtin_ctz(eligible));
             singleExtra[c] = std::max(singleExtra[c],extra);
-            // Equal-length fixed-colour clauses may share a removed group;
-            // required groups of different lengths cannot overlap.
-            const bool fixedColorGroups = goal.colors == eligible &&
-                (goal.kind == PHOrbGoalExact || goal.kind == PHOrbGoalL || goal.kind == PHOrbGoalT ||
-                    goal.kind == PHOrbGoalCross || goal.kind == PHOrbGoalSquare || goal.kind == PHOrbGoalFour);
-            if (fixedColorGroups) {
-                distinctGroups[c][length] = std::max(distinctGroups[c][length],unsigned(goal.count));
-            }
-            if (goal.colors == eligible && (goal.kind == PHOrbGoalL || goal.kind == PHOrbGoalT ||
-                goal.kind == PHOrbGoalCross || goal.kind == PHOrbGoalSquare || goal.kind == PHOrbGoalFour))
-                distinctExtra[c] += extra;
+            if (goal.colors == eligible) ++fixedClauses[c];
         } else {
             // Each hit uses a single colour. It cannot pool leftover orbs
             // from two colours, even if either colour alone has the supply.
@@ -82,21 +71,15 @@ inline unsigned PHOrbInventoryComboUpper(const Counts &counts, const PHOrbGoalSe
     }
     unsigned singleLoss = 0;
     for (unsigned c = 0; c < PHOrbBasicTypes; ++c) {
-        const unsigned extra = std::max(singleExtra[c],distinctExtra[c]), spare = counts[c] % minimum;
-        const unsigned shapeLoss = extra > spare ? (extra - spare + minimum - 1) / minimum : 0;
-        unsigned reservedOrbs = 0, reservedGroups = 0;
-        for (unsigned length = minimum; length <= PHOrbMaxCells; ++length) {
-            reservedOrbs += length * distinctGroups[c][length];
-            reservedGroups += distinctGroups[c][length];
+        // A larger link may reuse a loose column, but never a shorter exact
+        // shape. Charge only the excess over one minimum per required group.
+        unsigned extra = singleExtra[c];
+        if (fixedClauses[c] > 1) {
+            const auto demand = PHOrbFixedGroupDemand(&goals,c,height,minimum);
+            if (demand.orbs <= counts[c]) extra = std::max(extra,demand.orbs - minimum * demand.groups);
         }
-        unsigned distinctGroupLoss = 0;
-        if (reservedGroups) {
-            const unsigned fixedGroupComboUpper = reservedOrbs <= counts[c] ?
-                reservedGroups + (counts[c] - reservedOrbs) / minimum : 0;
-            const unsigned rawColor = counts[c] / minimum;
-            distinctGroupLoss = rawColor > fixedGroupComboUpper ? rawColor - fixedGroupComboUpper : 0;
-        }
-        singleLoss += std::max(shapeLoss,distinctGroupLoss);
+        const unsigned spare = counts[c] % minimum;
+        if (extra > spare) singleLoss += (extra - spare + minimum - 1) / minimum;
     }
     // Different clauses may reuse equal-sized groups; only unavoidable costs
     // on different colours are additive. Alternatives remain conservative.

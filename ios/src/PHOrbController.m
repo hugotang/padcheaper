@@ -164,8 +164,8 @@
     UIButton *add = [self button:@"＋ 新增條件"]; add.enabled = self.draft.count < PHOrbMaxGoals;
     add.accessibilityIdentifier = @"padcheaper.orbsGoalAdd";
     [add addTarget:self action:@selector(add) forControlEvents:UIControlEventTouchUpInside]; [self.rows addArrangedSubview:add];
-    [self.rows addArrangedSubview:[self label:@"獨立整直行：實際消除群組須剛好一整列，不能併入同色橫向消除；用於縱列攻擊覺醒。"]];
-    [self.rows addArrangedSubview:[self label:@"所有條件需同時達成。相同條件請增加組數，最多 6 項。\n\nL／十字／T 須獨立 5 顆，3×3 須獨立 9 顆，不得併入其他同色消除群；未消除的同色鄰珠可保留。四連須實際消除的一組直線 4 顆；未消同色鄰珠可保留，合併成五顆以上不符合。精確顆數須實際消除一組剛好指定數量的珠子，不限形狀。形狀與精確顆數預設以首批消除為準；開啟「允許盤內掉落形狀」的普通單人盤，也可計入盤內既有珠子掉落後的預測形狀；不預測新天降，新珠可能改變實際消除。橫排與直行依實際盤面寬高判定。多組目標需分成不同 Combo。\n\nCombo、多色與最少連消可包含盤內連鎖，不含天降或隊長加算。"]];
+    [self.rows addArrangedSubview:[self label:@"整直行、整橫排只要同一消除群組包含完整一列或一排，可連同色旁枝。智慧攻守可把單組整直行改作輸出偏好。\n\n追打或縱列覺醒請選「獨立整直行」。消除群組須剛好一整列，併入同色旁枝或相鄰直列便不算。未消除的同色鄰珠可保留。需要以首批消除確認加算 Combo 時，整直行也須獨立。"]];
+    [self.rows addArrangedSubview:[self label:@"所有條件需同時達成。相同條件請增加組數，最多 6 項。\n\nL／十字／T 須獨立 5 顆，3×3 須獨立 9 顆，四連須剛好 4 顆排成獨立直線。未消除的同色鄰珠可保留。精確顆數須實際消除一組剛好指定數量的珠子，不限形狀。形狀與精確顆數預設以首批消除為準。開啟「允許盤內掉落形狀」的普通單人盤，也可計入盤內既有珠子掉落後的預測形狀。預測不含新天降珠，新珠可能改變實際消除。多組目標需分成不同 Combo。\n\nCombo、多色與最少連消可包含盤內連鎖，不含天降或隊長加算。"]];
 }
 - (void)add {
     if (self.draft.count >= PHOrbMaxGoals) return;

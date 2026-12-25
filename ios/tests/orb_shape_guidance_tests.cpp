@@ -621,7 +621,43 @@ static void SolverAuditRegressionTests() {
     }
 }
 
+static void ColumnShapeGuidanceTests() {
+    PHOrbBoard board{}; board.width = 6; board.height = 5;
+    for (unsigned i = 0; i < 30; ++i) {
+        board.types[i] = uint8_t(1 + (i % 6 + 2 * (i / 6)) % 4); board.tokens[i] = i + 1;
+    }
+    for (unsigned i : {0u, 6u, 12u, 18u, 24u, 13u, 14u}) board.types[i] = 0;
+    auto goals = Goal(PHOrbGoalColumn, 1, 1);
+    const auto ordinary = MakeContext(board, goals);
+    goals.bonusFirstWave = true;
+    const auto bonus = MakeContext(board, goals);
+    const auto pure = MakeContext(board, Goal(PHOrbGoalPureColumn, 1, 1));
+    std::array<Bits, PHOrbTypes> colors{};
+    for (unsigned i = 0; i < 30; ++i) colors[board.types[i]] |= Bits(1) << i;
+    const auto ordinaryHints = FindShapeHints(colors, 0, 0, 0, ordinary);
+    Check(EvaluateStatic(BoardCells(board), ordinary).result.goalsMet && ordinaryHints.count &&
+        !ordinaryHints.items[0].exact && ordinaryHints.items[0].value == 3072 &&
+        CascadeShapeNear(colors, 0, 1, ordinary) == 3072,
+        "ordinary column hints allow a removed side branch");
+    for (const auto *strict : {&pure, &bonus}) {
+        const auto hints = FindShapeHints(colors, 0, 0, 0, *strict);
+        Check(!EvaluateStatic(BoardCells(board), *strict).result.goalsMet && hints.count &&
+            hints.items[0].exact && hints.items[0].value < 3072 && CascadeShapeNear(colors, 0, 1, *strict) < 3072,
+            "pure and bonus columns penalize a marked side branch even without spinner repair");
+    }
+    board.types[14] = 1;
+    colors.fill(0);
+    for (unsigned i = 0; i < 30; ++i) colors[board.types[i]] |= Bits(1) << i;
+    for (const auto *strict : {&pure, &bonus}) {
+        const auto hints = FindShapeHints(colors, 0, 0, 0, *strict);
+        Check(EvaluateStatic(BoardCells(board), *strict).result.goalsMet && hints.count &&
+            hints.items[0].value == 3072 && CascadeShapeNear(colors, 0, 1, *strict) == 3072,
+            "strict column hints ignore an unmarked same-color neighbour");
+    }
+}
+
 int main() {
+    ColumnShapeGuidanceTests();
     ParallelBeamCheckpointTests();
     SolverAuditRegressionTests();
     FourHeartGroupGuidanceTests();

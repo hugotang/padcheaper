@@ -217,7 +217,7 @@ static inline uint32_t PHOrbFourHealAmount(const PHOrbSnapshot &s,const PHOrbFou
 }
 static inline unsigned PHOrbFourGoalComboCapacity(const unsigned (&counts)[6],const PHOrbGoalSet &goals,
     unsigned capacity=UINT32_MAX,unsigned remainingColors=0) {
-    if (goals.count>PHOrbMaxGoals) return 0;
+    if (goals.count>PHOrbMaxGoals || PHOrbRowColumnConflict(&goals)<PHOrbMaxGoals) return 0;
     const bool complete=std::accumulate(std::begin(counts),std::end(counts),0u)==30;
     if (complete) capacity=std::min(capacity,PHOrbSixByFiveFirstWaveUpper(counts));
     if (complete || !remainingColors) return std::min(capacity,PHOrbInventoryComboUpper(counts,goals,6,5,3));
@@ -249,9 +249,12 @@ static inline unsigned PHOrbFourGoalComboCapacity(const unsigned (&counts)[6],co
 }
 static inline bool PHOrbFourInventoryFits(const unsigned (&counts)[6],const PHOrbGoalSet &goals,unsigned combo,
     unsigned capacity=UINT32_MAX,unsigned remainingColors=0) {
-    if (!PHOrbGoalsValid(&goals)) return false;
-    if (goals.count>1) for (unsigned c=0;c<6;++c)
-        if (PHOrbRequiredShapeOrbs(&goals,c)>counts[c]) return false;
+    if (!PHOrbGoalsValid(&goals) || PHOrbRowColumnConflict(&goals)<PHOrbMaxGoals) return false;
+    if (goals.count>1) for (unsigned c=0;c<6;++c) {
+        const auto demand=PHOrbFixedGroupDemand(&goals,c,5,3);
+        // A single link on a random split can also be proved below.
+        if (demand.groups>1 && demand.orbs>counts[c]) return false;
+    }
     for (unsigned i=0;i<goals.count;++i) {
         const auto &g=goals.items[i]; unsigned hits=0;
         if (g.kind==PHOrbGoalCombo) { combo=std::max(combo,unsigned(g.count)); continue; }
@@ -283,6 +286,7 @@ static inline bool PHOrbFourCanReserveHeartFour(const PHOrbGoalSet &goals,const 
     if (counts[5]<4 || !PHOrbGoalsValid(&goals)) return false;
     unsigned spare[6]; std::copy_n(counts,6,spare); spare[5]-=4;
     PHOrbGoalSet rest{};
+    rest.bonusFirstWave=goals.bonusFirstWave;
     for (unsigned i=0;i<goals.count;++i) {
         auto g=goals.items[i];
         if (g.kind==PHOrbGoalCombo) { combo=std::max(combo,unsigned(g.count)); continue; }

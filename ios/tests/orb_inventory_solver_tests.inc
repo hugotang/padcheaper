@@ -1,4 +1,98 @@
+static void ColumnInventoryTests() {
+    std::atomic_bool cancel{false}; PHOrbRoute route{}; PHOrbEvaluation evaluation{};
+    const auto branched = ShapeBoard(6,5,{2,8,14,20,26,12,13});
+    auto goals = Goals(PHOrbGoalColumn);
+    goals.items[goals.count++] = {PHOrbGoalExact,1,1,7};
+    Check(PHOrbInspectInventory(branched,goals).kind == PHOrbInventoryKind::None &&
+        PHOrbEvaluate(branched,goals,evaluation) && evaluation.goalsMet,
+        "a saved ordinary column can share the same seven-orb group with Exact(7)");
+    goals.bonusFirstWave = true;
+    auto issue = PHOrbInspectInventory(branched,goals);
+    Check(issue.kind == PHOrbInventoryKind::ShapeOrbs && issue.required == 12 && issue.available == 7,
+        "a five-orb bonus column and an exact seven must be separate groups");
+    goals.bonusFirstWave = false; goals.items[1].length = 6;
+    issue = PHOrbInspectInventory(branched,goals);
+    Check(issue.kind == PHOrbInventoryKind::ShapeOrbs && issue.required == 11,
+        "one marked side orb cannot extend an ordinary five-orb column to exactly six");
+    goals = Goals(PHOrbGoalRow);
+    goals.items[goals.count++] = {PHOrbGoalL,1,1,0};
+    issue = PHOrbInspectInventory(branched,goals);
+    const unsigned twelveFire[] = {12,0,0,0,0,0};
+    Check(issue.kind == PHOrbInventoryKind::ShapeOrbs && issue.required == 11 &&
+        PHOrbInventoryComboUpper(twelveFire,goals,6,5,3) == 2,
+        "a full six-orb row and L need separate groups even when both are fire");
+
+    const auto small = ShapeBoard(5,4,{0,5,10,15,11,12});
+    goals = Goals(PHOrbGoalPureColumn);
+    goals.items[goals.count++] = {PHOrbGoalMatch,1,1,5};
+    issue = PHOrbInspectInventory(small,goals);
+    Check(issue.kind == PHOrbInventoryKind::ShapeOrbs && issue.required == 9 && issue.available == 6,
+        "on 5x4 a pure column cannot also supply a five-link of the same color");
+    goals.items[0].kind = PHOrbGoalColumn;
+    Check(PHOrbInspectInventory(small,goals).kind == PHOrbInventoryKind::None &&
+        PHOrbEvaluate(small,goals,evaluation) && evaluation.goalsMet,
+        "an ordinary column with a branch still qualifies as a five-link");
+
+    // A pure fire column, a separate fire seven and six other triples.
+    auto board = ShapeBoard(6,5,{});
+    const uint8_t cells[] = {0,1,1,1,0,0, 0,2,2,2,0,0, 0,3,4,0,0,0, 0,3,4,1,1,1, 0,3,4,5,5,5};
+    std::copy_n(cells,30,board.types);
+    goals = Goals(PHOrbGoalPureColumn);
+    goals.items[goals.count++] = {PHOrbGoalMatch,1,1,6};
+    goals.items[goals.count++] = {PHOrbGoalMatch,1,2,5};
+    goals.items[goals.count++] = {PHOrbGoalCombo,0,8,0};
+    Check(PHOrbInspectInventory(board,goals).kind == PHOrbInventoryKind::None &&
+        PHOrbEvaluate(board,goals,evaluation) && evaluation.goalsMet && evaluation.firstWaveCombos == 8,
+        "both groups cover the two shorter links and leave a witnessed eight Combos");
+    goals.count = 3;
+    goals.items[2] = {PHOrbGoalCombo,0,9,0};
+    issue = PHOrbInspectInventory(board,goals);
+    Check(issue.kind == PHOrbInventoryKind::GoalCapacity && issue.available == 8,
+        "twelve fire orbs cannot produce a third group alongside the pure column and six-link");
+    goals.count = 2;
+    issue = PHOrbInspectInventory(branched,goals);
+    Check(issue.kind == PHOrbInventoryKind::ShapeOrbs && issue.required == 11 && issue.available == 7,
+        "a five-orb column and a separate six-link need eleven orbs even without a Combo goal");
+
+    board = ShapeBoard(6,5,{0,1,2,3,4,5,6,12,18,24});
+    auto options = PHOrbOptionsForQuality(PHOrbSearchQuality::Fast);
+    options.goals = Goals(PHOrbGoalRow);
+    options.goals.items[options.goals.count++] = {PHOrbGoalColumn,1,1,0};
+    Check(PHOrbInspectInventory(board,options).kind == PHOrbInventoryKind::None &&
+        PHOrbEvaluate(board,options.goals,evaluation) && evaluation.goalsMet,
+        "one connected row and ordinary column can share their intersection");
+    options.goals.items[1].colors = 2;
+    Check(PHOrbInspectInventory(board,options).kind == PHOrbInventoryKind::ShapeMatchRule,
+        "an ordinary column and row of different colors cannot occupy their intersection");
+    options.goals.items[1] = {PHOrbGoalColumn,1,2,0};
+    Check(PHOrbInspectInventory(board,options).kind == PHOrbInventoryKind::ShapeMatchRule,
+        "a full row joins all intersecting columns into a single removed group");
+    options.goals.items[1].count = 1;
+    options.goals.bonusFirstWave = true;
+    Check(PHOrbInspectInventory(board,options).kind == PHOrbInventoryKind::ShapeMatchRule,
+        "a bonus column cannot share the row's intersection");
+    options.goals.bonusFirstWave = false;
+    options.goals.items[1] = {PHOrbGoalPureColumn,1,1,0};
+    for (bool cascade : {false,true}) {
+        options.allowCascadeShapes = cascade;
+        Check(PHOrbSolve(board,options,cancel,route) == PHOrbSolveStatus::IncompatibleGoals &&
+            !route.count && !route.evaluated && !route.searchPasses,
+            "gravity cannot restore a missing column or refill a removed row before the other shape");
+    }
+    options.allowCascadeShapes = false;
+    std::swap(options.goals.items[0],options.goals.items[1]);
+    options.goals.items[0].colors = 2;
+    board.spinnerMask = UINT64_C(1) << 29; board.spinnerColors = 63;
+    options.fishCell = 29;
+    const PHOrbTimedFishingTiming timing{750,2,6,12,30,6}; PHOrbMultiFishingResult result;
+    Check(!PHOrbPlanFishing(board,options).selectedCount &&
+        PHOrbSolveMultiFishing(board,options,nullptr,timing,6,cancel,result,2) == PHOrbSolveStatus::IncompatibleGoals &&
+        result.inventory.impossibleShape == 0 && !result.plansSearched && !result.evaluated,
+        "a different-color row and pure column still conflict before any spinner exchanges");
+}
+
 static void InventoryDiagnosticTests() {
+    ColumnInventoryTests();
     std::atomic_bool cancel{false}; PHOrbRoute route{};
     auto board = ShapeBoard(6,5,{});
     const uint8_t types[] = {5,2,3,0,3,1,4,0,3,5,3,5,5,5,3,0,3,5,3,4,3,2,3,5,5,4,4,1,4,5};
@@ -60,10 +154,56 @@ static void InventoryDiagnosticTests() {
         PHOrbInspectInventory(board,Goals(PHOrbGoalPureColumn)).kind == PHOrbInventoryKind::ShapeMatchRule,
         "ordinary rows may include marked side branches while a pure column cannot grow to seven");
     auto column = Goals(PHOrbGoalColumn);
-    Check(PHOrbInspectInventory(board,column).kind == PHOrbInventoryKind::None,"ordinary columns may also branch");
+    Check(PHOrbInspectInventory(board,column).kind == PHOrbInventoryKind::None,
+        "an ordinary column may use a side branch to meet the larger group minimum");
     column.bonusFirstWave = true;
     Check(PHOrbInspectInventory(board,column).kind == PHOrbInventoryKind::ShapeMatchRule,
         "a first-wave awakening column cannot use a side branch to meet the group minimum");
+    board.minMatch = 3; board.minErase = 7;
+    Check(PHOrbInspectInventory(board,Goals(PHOrbGoalRow)).kind == PHOrbInventoryKind::ShapeMatchRule,
+        "a full row is impossible when minimum run length exceeds board width");
+    board.minErase = 6;
+    Check(PHOrbInspectInventory(board,Goals(PHOrbGoalRow)).kind == PHOrbInventoryKind::None &&
+        PHOrbInspectInventory(board,Goals(PHOrbGoalPureColumn)).kind == PHOrbInventoryKind::ShapeMatchRule,
+        "on 6x5 minErase 6 still allows a 6-wide row but rejects a 5-tall pure column");
+    auto stacked = board;
+    std::fill_n(stacked.types,30,uint8_t(0));
+    Check(PHOrbInspectInventory(board,Goals(PHOrbGoalColumn)).kind == PHOrbInventoryKind::GoalCapacity &&
+        PHOrbInspectInventory(stacked,Goals(PHOrbGoalColumn)).kind == PHOrbInventoryKind::None,
+        "when minErase equals width, a column needs every row in the same color");
+    board.minErase = 3;
+    // Disjoint exact shape inventory bounds for columns alongside other exact shapes.
+    {
+        auto colAndL = Goals(PHOrbGoalColumn,1,1);
+        colAndL.items[colAndL.count++] = {PHOrbGoalL,1,1,0};
+        auto nineFire = ShapeBoard(6,5,{0,1,2,3,4,6,7,8,9});
+        issue = PHOrbInspectInventory(nineFire,colAndL);
+        Check(issue.kind == PHOrbInventoryKind::ShapeOrbs && issue.required == 10 && issue.available == 9,
+            "a 6x5 column and L of the same color require ten distinct orbs");
+        auto colAndFour = Goals(PHOrbGoalPureColumn,1,1);
+        colAndFour.items[colAndFour.count++] = {PHOrbGoalFour,1,1,0};
+        auto eightFire = ShapeBoard(6,5,{0,1,2,3,4,6,7,8});
+        issue = PHOrbInspectInventory(eightFire,colAndFour);
+        Check(issue.kind == PHOrbInventoryKind::ShapeOrbs && issue.required == 9 && issue.available == 8,
+            "on 6x5 a column and a four of the same color require nine distinct orbs");
+        auto smallFour = ShapeBoard(5,4,{0,5,10,15});
+        Check(PHOrbInspectInventory(smallFour,colAndFour).kind == PHOrbInventoryKind::None,
+            "on 5x4 one vertical four-orb column satisfies both column and four");
+        auto bothCols = Goals(PHOrbGoalColumn,1,1);
+        bothCols.items[bothCols.count++] = {PHOrbGoalPureColumn,1,2,0};
+        Check(PHOrbRequiredShapeOrbsForHeight(&bothCols,0,5) == 10,
+            "column and pure_column share geometry and reserve the larger count");
+        // L (5) + T (5) + Exact(6) of one color on 17 fire orbs: at most 3 fire groups.
+        auto ltExact = Goals(PHOrbGoalL,1,1);
+        ltExact.items[ltExact.count++] = {PHOrbGoalT,1,1,0};
+        ltExact.items[ltExact.count++] = {PHOrbGoalExact,1,1,6};
+        const unsigned counts[6] = {17,0,0,0,0,0};
+        Check(PHOrbInventoryComboUpper(counts,ltExact,6,5,3) == 3,
+            "disjoint equal-length shapes plus a different-length exact group reserve all three groups");
+        const unsigned colCounts[6] = {11,0,0,0,0,0};
+        Check(PHOrbInventoryComboUpper(colCounts,colAndL,6,5,3) == 2,
+            "disjoint column and L of one color reserve ten orbs and cap 11 orbs at two Combos");
+    }
     board.minMatch = 3; board.spinnerMask = (UINT64_C(1) << 30) - 1; board.spinnerColors = 3;
     for (unsigned cell = 0; cell < 30; ++cell) board.types[cell] = uint8_t(cell % 2);
     Check(PHOrbInspectInventory(board,Goals(PHOrbGoalT)).kind == PHOrbInventoryKind::None,

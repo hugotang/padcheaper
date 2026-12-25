@@ -136,9 +136,8 @@ const char *CascadeShapesReason(const PHOrbBoard &board, const PHOrbSolveOptions
         if (ShapeGoal(options.goals.items[g].kind) || options.goals.items[g].kind == PHOrbGoalExact) return "eligible";
     return "no-shape-goal";
 }
-// PAD 23.6.1 0x1005F7CD8 classifies T/L/cross (removed count 5) and square
-// (9); its caller checks count 4. Only the template's actually removed
-// same-colour cells are checked. Unmarked same-colour neighbours do not matter.
+// Only shapes that always specify an entire removed group can replace an
+// equal-size Exact goal. A saved ordinary column may include side branches.
 bool RemovedGroupShape(unsigned kind) {
     return kind == PHOrbGoalFour || kind == PHOrbGoalT || kind == PHOrbGoalL ||
         kind == PHOrbGoalCross || kind == PHOrbGoalSquare || kind == PHOrbGoalPureColumn;
@@ -148,6 +147,8 @@ struct Context {
     unsigned width, height;
     PHOrbGoalSet goals;
     std::array<std::vector<Pattern>, PHOrbMaxGoals> patterns;
+    std::array<bool, PHOrbMaxGoals> exactShape{};
+    std::array<PHOrbGroupDemand, PHOrbBasicTypes> fixedDemand{};
     unsigned minErase = 3, minMatch = 0, variants = 1;
     uint16_t unmatchable = 0;
     Bits dynamicSpinners = 0;
@@ -316,6 +317,14 @@ Context MakeContext(const PHOrbBoard &board, const PHOrbGoalSet &goals, bool gui
     }
     context.minErase = board.minErase ? board.minErase : 3;
     context.minMatch = board.minMatch;
+    // The required groups are the same for every spinner phase and exchange.
+    for (unsigned i = 0; i < goals.count; ++i) {
+        const auto &goal = goals.items[i];
+        if (!goal.colors || (goal.colors & (goal.colors - 1)) || goal.kind == PHOrbGoalColors) continue;
+        const unsigned color = unsigned(__builtin_ctz(goal.colors));
+        if (color < PHOrbBasicTypes && !context.fixedDemand[color].groups)
+            context.fixedDemand[color] = PHOrbFixedGroupDemand(&goals,color,h,std::max(context.minErase,context.minMatch));
+    }
     context.unmatchable = board.unmatchableColors;
     context.variants = PHOrbSpinnerVariants(&board);
     context.spinnerColors = board.spinnerColors;
@@ -381,17 +390,26 @@ Context MakeContext(const PHOrbBoard &board, const PHOrbGoalSet &goals, bool gui
                 }
         }
     }
-    // An exact template must be removable under the native run/group rules.
-    // Its validity is invariant across candidates and spinner phases.
+    // PAD 23.7.0 0x100602580 requires minX == maxX and count >= height for
+    // a native column. Use the same strictness for hints and actual hits.
     for (unsigned g = 0; g < goals.count; ++g) {
         const auto kind = goals.items[g].kind;
-        if (!RemovedGroupShape(kind) && !(kind == PHOrbGoalColumn && goals.bonusFirstWave)) continue;
+        if (!ShapeGoal(kind)) continue;
         auto &patterns = context.patterns[g];
-        patterns.erase(std::remove_if(patterns.begin(), patterns.end(), [&](const Pattern &pattern) {
-            return Count(pattern.cells) < context.minMatch || MarkedRuns(pattern.cells, context) != pattern.cells;
-        }), patterns.end());
+        context.exactShape[g] = RemovedGroupShape(kind) || PHOrbIsStrictColumn(&goals, kind);
+        if (context.exactShape[g]) {
+            patterns.erase(std::remove_if(patterns.begin(), patterns.end(), [&](const Pattern &pattern) {
+                return Count(pattern.cells) < context.minMatch || MarkedRuns(pattern.cells, context) != pattern.cells;
+            }), patterns.end());
+        } else if (context.minErase > w) {
+            // Rows and ordinary columns may be part of a larger group. Even
+            // stacked horizontal runs can cover a column when minErase > h.
+            // Every supported board is wider than tall.
+            patterns.clear();
+        }
         if (patterns.empty() && context.impossibleShape == PHOrbMaxGoals) context.impossibleShape = g;
     }
+    if (context.impossibleShape == PHOrbMaxGoals) context.impossibleShape = PHOrbRowColumnConflict(&goals);
     // Guide toward one layout that can survive every shared phase. The old
     // per-phase minima could keep chasing different, incompatible layouts.
     // These masks affect hints only: exact matches still examine all phases.
@@ -510,15 +528,14 @@ unsigned FirstWaveComboCapacity(const Inventory &inventory, const Context &conte
     if (context.fixedBoard.mode == PHOrbFixedBoardMode::OneCombo || context.fixedBoard.mode == PHOrbFixedBoardMode::LOnly)
         return 1;
     PHOrbGoalSet firstWaveShapes{};
+    firstWaveShapes.bonusFirstWave = context.goals.bonusFirstWave;
     for (unsigned i = 0; i < context.goals.count; ++i) {
         const auto &goal = context.goals.items[i];
         const bool firstWaveOnly = context.activity.firstWaveOnly || context.goals.bonusFirstWave ||
-            goal.kind == PHOrbGoalRow || goal.kind == PHOrbGoalColumn || goal.kind == PHOrbGoalPureColumn ||
             PHOrbGoalNeedsFirstWaveHearts(&context.goals,&goal);
         const bool cascadeEligible = context.cascadeShapes && !firstWaveOnly &&
             (ShapeGoal(goal.kind) || goal.kind == PHOrbGoalExact);
-        const bool requiredGroup = goal.kind == PHOrbGoalMatch || goal.kind == PHOrbGoalExact || ShapeGoal(goal.kind) ||
-            goal.kind == PHOrbGoalRow || goal.kind == PHOrbGoalColumn;
+        const bool requiredGroup = goal.kind == PHOrbGoalMatch || goal.kind == PHOrbGoalExact || ShapeGoal(goal.kind);
         if (requiredGroup && !cascadeEligible && !(goal.colors & context.unmatchable))
             firstWaveShapes.items[firstWaveShapes.count++] = goal;
     }
@@ -609,9 +626,16 @@ PHOrbInventoryIssue CheckInventory(const Inventory &inventory, const Context &co
     };
     if (context.impossibleShape < PHOrbMaxGoals)
         return fail(PHOrbInventoryKind::ShapeMatchRule,context.impossibleShape,0,0,0);
-    for (unsigned color = 0; color < PHOrbBasicTypes; ++color)
-        if (PHOrbRequiredShapeOrbs(&context.goals, color) > inventory[color])
-            return fail(PHOrbInventoryKind::ShapeOrbs, 0, color, PHOrbRequiredShapeOrbs(&context.goals, color), inventory[color]);
+    PHOrbInventoryIssue jointShortage{};
+    for (unsigned color = 0; color < PHOrbBasicTypes; ++color) {
+        const auto &demand = context.fixedDemand[color];
+        if (demand.shapeOrbs > inventory[color])
+            return fail(PHOrbInventoryKind::ShapeOrbs,0,color,demand.shapeOrbs,inventory[color]);
+        // Preserve the specific diagnostics for individual length or supply
+        // failures. A joint shortage matters even when each clause fits alone.
+        if (demand.orbs > inventory[color] && jointShortage.kind == PHOrbInventoryKind::None)
+            jointShortage = fail(PHOrbInventoryKind::ShapeOrbs,0,color,demand.orbs,inventory[color]);
+    }
     if (firstWaveComboUpper < context.goals.minimumFirstWaveCombos)
         return fail(PHOrbInventoryKind::FirstWaveComboCapacity,0,0,context.goals.minimumFirstWaveCombos,firstWaveComboUpper);
     for (unsigned g = 0; g < context.goals.count; ++g) {
@@ -625,13 +649,16 @@ PHOrbInventoryIssue CheckInventory(const Inventory &inventory, const Context &co
         if (goal.kind == PHOrbGoalExact && (goal.length < context.minErase || goal.length < context.minMatch))
             return fail(PHOrbInventoryKind::MatchRule, g, 0, std::max(context.minErase, context.minMatch), goal.length);
         unsigned possible = 0, needed = std::max({Needed(goal, context.width, context.height), context.minErase, context.minMatch});
+        // With only full-width horizontal runs, every row must be marked
+        // in the same color for an ordinary column to survive the run rule.
+        if (goal.kind == PHOrbGoalColumn && context.minErase > context.height) needed = context.width * context.height;
         for (unsigned c = 0; c < PHOrbTypes; ++c)
             if ((context.fixedBoard.unmatchableRecoveryColors || !(context.unmatchable & (1u << c))) &&
                 (goal.colors & (1u << c)))
                 possible += goal.kind == PHOrbGoalColors ? unsigned(inventory[c] >= needed) : inventory[c] / needed;
         if (possible < goal.count) return fail(PHOrbInventoryKind::GoalCapacity, g, 0, goal.count, possible);
     }
-    return {};
+    return jointShortage;
 }
 
 struct InventoryAnalysis { PHOrbInventoryIssue issue{}; unsigned comboUpper = 0, firstWaveComboUpper = 0; };
@@ -707,15 +734,11 @@ bool FishingOptionsValid(const PHOrbBoard &board, int cell, unsigned color) {
     return true;
 }
 
-bool ShapeMatches(Bits group, const PHOrbGoal &goal, const std::vector<Pattern> &patterns) {
-    for (const auto &pattern : patterns) {
-        if (goal.kind == PHOrbGoalRow || goal.kind == PHOrbGoalColumn) {
-            if ((group & pattern.cells) == pattern.cells) return true;
-            continue;
-        }
-        // Native exact shapes use the actual removed group. An unmarked
-        // neighbour cannot turn the removed group into a larger one.
-        if (RemovedGroupShape(goal.kind) && group == pattern.cells) return true;
+bool ShapeMatches(Bits group, unsigned g, const Context &context) {
+    // Only marked cells belong to this group. An unmarked neighbour cannot
+    // invalidate an exact shape, even when it has the same colour.
+    for (const auto &pattern : context.patterns[g]) {
+        if (context.exactShape[g] ? group == pattern.cells : (group & pattern.cells) == pattern.cells) return true;
     }
     return false;
 }
@@ -928,8 +951,7 @@ ShapeHints FindShapeHints(const std::array<Bits, PHOrbTypes> &colors, Bits used,
     const auto &goal = context.goals.items[g];
     const bool met = hits >= goal.count;
     if (met && goal.count != 1) return hints;
-    const bool exact = RemovedGroupShape(goal.kind) ||
-        (context.spinnerLineRepair && goal.kind == PHOrbGoalColumn && context.goals.bonusFirstWave);
+    const bool exact = context.exactShape[g];
     for (unsigned c = 0; c < PHOrbBasicTypes; ++c) {
         if (!(goal.colors & (1u << c)) || (context.unmatchable & (1u << c))) continue;
         const Bits color = colors[c];
@@ -1028,7 +1050,7 @@ unsigned CascadeShapeNear(const std::array<Bits, PHOrbTypes> &colors, unsigned g
     if (!ShapeGoal(goal.kind)) return 0;
     ShapeHints hints;
     const bool packSquarePair = goal.kind == PHOrbGoalSquare && remaining == 2;
-    const bool exact = goal.kind != PHOrbGoalRow && goal.kind != PHOrbGoalColumn;
+    const bool exact = context.exactShape[g];
     std::array<ShapeHints, 4> regionalHints{};
     std::array<unsigned, PHOrbBasicTypes> supply{};
     for (unsigned c = 0; c < PHOrbBasicTypes; ++c) {
@@ -1403,13 +1425,10 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
                 const bool recoveredFour = wave && result.unmatchableRecovered && goal.kind == PHOrbGoalFour &&
                     (context.unmatchable & (1u << color)) && count == 4;
                 const bool recoveredShape = wave && result.unmatchableRecovered && context.fixedBoard.generalUnmatchableRecovery &&
-                    (context.unmatchable & (1u<<color)) && ShapeGoal(goal.kind) && ShapeMatches(group,goal,context.patterns[g]);
-                bool hit = recoveredFour || recoveredShape || (goal.kind == PHOrbGoalMatch ? count >= goal.length :
+                    (context.unmatchable & (1u << color)) && ShapeGoal(goal.kind) && ShapeMatches(group, g, context);
+                const bool hit = recoveredFour || recoveredShape || (goal.kind == PHOrbGoalMatch ? count >= goal.length :
                     goal.kind == PHOrbGoalExact ? (!wave || context.cascadeShapes) && count == goal.length :
-                    (!wave || context.cascadeShapes) && ShapeGoal(goal.kind) && ShapeMatches(group, goal, context.patterns[g]));
-                // Native column-awakening activation requires a single-column
-                // removed group. The ordinary goal also permits side branches.
-                if (context.goals.bonusFirstWave && goal.kind == PHOrbGoalColumn && count != height) hit = false;
+                    (!wave || context.cascadeShapes) && ShapeGoal(goal.kind) && ShapeMatches(group, g, context));
                 if (hit) {
                     ++result.goalHits[g]; if (!wave) used[g] |= group;
                     if (wave && context.cascadeShapes && (ShapeGoal(goal.kind) || goal.kind == PHOrbGoalExact))
@@ -2254,7 +2273,9 @@ PHOrbFishingPlan PHOrbPlanFishing(const PHOrbBoard &board, const PHOrbSolveOptio
             const auto analysis = InspectInventory(cells, context);
             plan.candidates[plan.count++] = {color,analysis.comboUpper,analysis.firstWaveComboUpper,analysis.issue};
         }
-        const auto gap = [&](unsigned color) { return int(PHOrbRequiredShapeOrbs(&options.goals, color)) - int(fixed[color]); };
+        const auto gap = [&](unsigned color) {
+            return int(context.fixedDemand[color].shapeOrbs) - int(fixed[color]);
+        };
         std::stable_sort(plan.candidates, plan.candidates + plan.count, [&](const auto &a, const auto &b) {
             const bool aPass = a.inventory.kind == PHOrbInventoryKind::None, bPass = b.inventory.kind == PHOrbInventoryKind::None;
             if (aPass != bPass) return aPass;
@@ -3118,7 +3139,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                     if (goal.kind==PHOrbGoalMatch && goal.length>=context.width && goal.length>=8 && goal.count==1)
                         guided.longMatchColors[g]=context.matchSupplyColors[g];
                 }
-                if (!cancel.load(std::memory_order_relaxed) && Clock::now()<rowUntil) {
+                if (guided.impossibleShape == PHOrbMaxGoals && !cancel.load(std::memory_order_relaxed) && Clock::now()<rowUntil) {
                     beam=starts;
                     search(guided, SearchPass{startDepth, row.focus, rowUntil}.forQualityGoal().withLimits(options.steps, 128));
                 }

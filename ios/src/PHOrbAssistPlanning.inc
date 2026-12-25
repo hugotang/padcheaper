@@ -45,6 +45,69 @@ static BOOL AssistMergeLeaderGoal(PHOrbGoalSet *goals, PHOrbGoal required) {
     return AssistMergeGoal(goals,required);
 }
 
+static BOOL AssistColumnCovered(PHOrbGoal goal, const PHOrbGoalSet *recipe, const PHOrbGoalSet *leaders) {
+    if (goal.kind != PHOrbGoalColumn && goal.kind != PHOrbGoalPureColumn) return NO;
+    // Disjoint color masks guarantee distinct groups. For example, fire and
+    // wood columns jointly cover two attack-color columns, but fire and
+    // fire-or-wood could refer to the very same group.
+    unsigned guaranteed[1u << PHOrbBasicTypes] = {0};
+    const PHOrbGoalSet *sets[] = {recipe, leaders};
+    for (unsigned s = 0; s < 2; ++s) for (unsigned i = 0; i < sets[s]->count; ++i) {
+        const PHOrbGoal other = sets[s]->items[i];
+        if (other.kind != PHOrbGoalPureColumn && other.kind != goal.kind) continue;
+        if (other.colors & ~goal.colors) continue;
+        // Identical clauses merge by maximum count in AssistMergeGoal.
+        if (other.kind == goal.kind && other.colors == goal.colors) continue;
+        for (unsigned mask = 0; mask <= goal.colors; ++mask) {
+            if (mask & other.colors) continue;
+            const unsigned count = guaranteed[mask] + other.count;
+            if (count >= goal.count) return YES;
+            guaranteed[mask | other.colors] = MAX(guaranteed[mask | other.colors], count);
+        }
+    }
+    return NO;
+}
+
+static BOOL AssistTryMergeLeaderGoals(PHOrbGoalSet *recipe, const PHOrbGoalSet *leaders, BOOL packTriples) {
+    PHOrbGoalSet merged = *recipe;
+    merged.count = 0;
+    BOOL ordinary = NO, pure = NO;
+    unsigned colors = 0;
+    const PHOrbGoalSet *sets[] = {recipe, leaders};
+    for (unsigned s = 0; s < 2; ++s) for (unsigned i = 0; i < sets[s]->count; ++i) {
+        const PHOrbGoal g = sets[s]->items[i];
+        if (AssistColumnCovered(g,recipe,leaders)) continue;
+        ordinary |= g.kind == PHOrbGoalColumn;
+        pure |= g.kind == PHOrbGoalPureColumn;
+        // Keep hearts separate for the first-wave healing contract.
+        if (packTriples && g.kind == PHOrbGoalMatch && g.length == 3 && g.count == 1 &&
+            g.colors < 32 && !(g.colors & (g.colors - 1u))) {
+            colors |= g.colors;
+            continue;
+        }
+        if (s == 0) merged.items[merged.count++] = g;
+        else if (!AssistMergeLeaderGoal(&merged,g)) return NO;
+    }
+    if (packTriples) {
+        const unsigned count = (unsigned)__builtin_popcount(colors);
+        if (!ordinary || !pure || count < 2) return NO;
+        if (!AssistMergeGoal(&merged,(PHOrbGoal){PHOrbGoalColors,(uint8_t)colors,(uint8_t)count,0})) return NO;
+    }
+    *recipe = merged;
+    return YES;
+}
+
+// At the six-goal limit, pack equivalent triples for mixed-column plans so a
+// subsequent healing, Combo or recovery requirement can still fit this turn.
+static BOOL AssistMergeLeaderGoals(PHOrbGoalSet *recipe, const PHOrbGoalSet *leaders) {
+    if (!PHOrbGoalsValid(leaders)) return NO;
+    PHOrbGoalSet merged = *recipe;
+    const BOOL fits = AssistTryMergeLeaderGoals(&merged, leaders, NO);
+    if ((!fits || merged.count == PHOrbMaxGoals) && AssistTryMergeLeaderGoals(recipe, leaders, YES)) return YES;
+    if (fits) *recipe = merged;
+    return fits;
+}
+
 NSDictionary *PHOrbPlanForAssistRecoveryTurn(NSDictionary *plan, const PHOrbSnapshot *state) {
     PHOrbGoalSet base = {0};
     if (![plan[@"available"] boolValue] || !PHOrbReadGoals(plan[@"goals"],&base) ||
@@ -84,9 +147,8 @@ NSDictionary *PHOrbPlanForAssistRecoveryTurn(NSDictionary *plan, const PHOrbSnap
         goals.items[goals.count++] = g;
     }
     NSMutableDictionary *result = [plan mutableCopy];
-    if (requireLeaders) for (unsigned i = 0; i < evidence->leaderGoals.count; ++i)
-        if (!AssistMergeLeaderGoal(&goals,evidence->leaderGoals.items[i]))
-            return AssistBlocked(result,@"leader-goal-limit",@"武裝回復與已確認的雙隊長條件超過 6 項，已停止");
+    if (requireLeaders && !AssistMergeLeaderGoals(&goals,&evidence->leaderGoals))
+        return AssistBlocked(result,@"leader-goal-limit",@"武裝回復與已確認的雙隊長條件超過 6 項，已停止");
     result[@"assistRecoveryOriginalGoals"] = plan[@"goals"];
     result[@"assistRecoveryLeaderRequired"] = @(requireLeaders && evidence->leaderGoals.count);
     result[@"assistRecoveryLeaderReduced"] = @(reduced);
@@ -135,6 +197,32 @@ NSDictionary *PHOrbPlanForAssistRecoveryTurn(NSDictionary *plan, const PHOrbSnap
     return [result copy];
 }
 
+// PHOrbCoveredRecoveryL has verified one multi-color L and its providers.
+// Its color can change between shared spinner phases, just as in evaluation.
+static BOOL AssistCoveredLAvailable(const PHOrbBoard *board, PHOrbGoalSet goals, unsigned colors) {
+    if (!PHOrbShapeInventoryAvailable(board, &goals)) return NO;
+    unsigned required[5] = {0};
+    for (unsigned i = 0; i < goals.count; ++i) {
+        if (goals.items[i].kind != PHOrbGoalL) continue;
+        for (unsigned color = 0; color < 5; ++color) if (colors & (1u << color)) {
+            goals.items[i].colors = (uint8_t)(1u << color);
+            required[color] = PHOrbFixedGroupDemand(&goals, color, board->height, MAX(3u, board->minMatch)).orbs;
+        }
+        break;
+    }
+    const unsigned variants = PHOrbSpinnerVariants(board);
+    for (unsigned phase = 0; phase < variants; ++phase) {
+        unsigned counts[PHOrbTypes] = {0};
+        for (unsigned cell = 0; cell < board->width * board->height; ++cell)
+            ++counts[PHOrbSpinnerType(board, cell, phase)];
+        BOOL available = NO;
+        for (unsigned color = 0; color < 5; ++color)
+            if (required[color] && counts[color] >= required[color]) available = YES;
+        if (!available) return NO;
+    }
+    return YES;
+}
+
 NSDictionary *PHOrbPlanWithAssistRecovery(NSDictionary *plan, BOOL enabled, const PHOrbSnapshot *state, BOOL automatic) {
     if (![plan isKindOfClass:NSDictionary.class]) plan = @{};
     NSMutableDictionary *result = [plan mutableCopy];
@@ -145,9 +233,13 @@ NSDictionary *PHOrbPlanWithAssistRecovery(NSDictionary *plan, BOOL enabled, cons
     if (!automatic) {
         result[@"assistRecoveryMessage"] = @"武裝回復 L 僅用於單人連續模式"; return [result copy];
     }
+    // Apply the same column scope to inventory, allocation and final replay.
+    if ([plan[@"assistRecoveryLeaderReduced"] boolValue] || [plan[@"assistRecoveryLeaderRequired"] boolValue])
+        result[@"enemyComboBonusFirstWave"] = @YES;
     PHOrbGoalSet base = {0};
     if (![plan[@"available"] boolValue] || !PHOrbReadGoals(plan[@"goals"], &base))
         return AssistBlocked(result, @"base-plan-unavailable", plan[@"message"] ?: @"原有目標無法確認，未加入武裝回復 L");
+    base.bonusFirstWave = [result[@"enemyComboBonusFirstWave"] boolValue];
     result[@"assistRecoveryBaseGoals"] = PHOrbGoalsJSON(&base);
     if (!state || !PHOrbCanPreview(state) || !state->automation.valid || state->automation.busy ||
         state->multiplayer.kind != PHOrbMultiplayerNone || state->identity.sourceMode != 0 ||
@@ -169,9 +261,12 @@ NSDictionary *PHOrbPlanWithAssistRecovery(NSDictionary *plan, BOOL enabled, cons
         return AssistBlocked(result, @"assist-prohibited", @"關卡禁止武裝，不能以 L 回復；已停止");
     if ((state->board.minErase ?: 3) > 3 || state->board.minMatch > 5)
         return AssistBlocked(result, @"incompatible-match-rule", @"目前最少消珠規則無法形成有效 L，已停止");
+    if (PHOrbRowColumnConflict(&base) < PHOrbMaxGoals)
+        return AssistBlocked(result, @"row-column-conflict", @"整橫排與整直行必定交叉，這組條件無法共用同一消除群組。");
     // Enumerate all five-color allocations, bounded by the board inventory
     // (at most 8 L groups on 7x6). Exact shapes retain their own minimum demand.
     unsigned capacity[5] = {0}, existing[5] = {0}, usable = 0;
+    const unsigned groupMinimum = MAX(3u, state->board.minMatch);
     NSMutableArray *inventory = [NSMutableArray array];
     for (unsigned color = 0; color < PHOrbBasicTypes; ++color) {
         unsigned minimum = 0, maximum = 0;
@@ -179,29 +274,36 @@ NSDictionary *PHOrbPlanWithAssistRecovery(NSDictionary *plan, BOOL enabled, cons
         unsigned baseL = 0;
         for (unsigned i = 0; i < base.count; ++i)
             if (base.items[i].kind == PHOrbGoalL && base.items[i].colors == (1u << color)) baseL = base.items[i].count;
-        const unsigned required = PHOrbRequiredShapeOrbs(&base, color), reserved = required - 5u * baseL;
+        const PHOrbGroupDemand demand = PHOrbFixedGroupDemand(&base, color, state->board.height, groupMinimum);
+        const unsigned reserved = demand.shapeOrbs - 5u * baseL;
         const unsigned perL = color < 5 ? evidence->perColor[color] : 0;
         const BOOL eligible = perL && !(state->board.unmatchableColors & (1u << color));
         if (eligible) {
             usable |= 1u << color; existing[color] = baseL;
             capacity[color] = minimum >= reserved ? (minimum - reserved) / 5u : 0;
+            // A new L can cover an exact five or a shorter minimum link.
+            // Leave slot overflow to the allocation check below.
+            while (capacity[color] > baseL) {
+                PHOrbGoalSet trial = base;
+                if (!AddAssistL(&trial, color, capacity[color])) break;
+                if (PHOrbFixedGroupDemand(&trial, color, state->board.height, groupMinimum).orbs <= minimum) break;
+                --capacity[color];
+            }
         }
         [inventory addObject:@{@"color":@(color), @"guaranteed":@(minimum), @"possible":@(maximum),
-            @"baseShapeOrbs":@(required), @"reservedWithoutL":@(reserved), @"existingL":@(baseL),
+            @"baseShapeOrbs":@(demand.shapeOrbs), @"reservedWithoutL":@(reserved), @"existingL":@(baseL),
             @"eligible":@(eligible), @"turnsPerL":@(perL), @"lCapacity":@(eligible ? capacity[color] : 0)}];
     }
     result[@"assistRecoveryInventory"] = [inventory copy];
     unsigned minimumTurns = 0;
     const unsigned covered = PHOrbCoveredRecoveryL(&state->board, &base, evidence, &minimumTurns);
-    if (covered && PHOrbShapeInventoryAvailable(&state->board, &base)) {
-        for (unsigned color = 0; color < 5; ++color) if ((covered & (1u << color)) && capacity[color]) {
-            result[@"assistRecoveryCandidates"] = @[@{@"goals":result[@"assistRecoveryBaseGoals"], @"coveredLColors":@(covered),
-                @"predictedTurns":@(minimumTurns), @"groups":@1, @"addedGroups":@0}];
-            result[@"assistRecoveryMessage"] = [NSString stringWithFormat:@"原定 L 的任一顏色均可回復至少 %u 回合，共用一次搜尋", minimumTurns];
-            if (targetTurns < evidence->turns) result[@"assistRecoveryMessage"] =
-                [result[@"assistRecoveryMessage"] stringByAppendingString:@"；另計正常回合扣減 1，下一穩定回合須實讀為 0"];
-            return [result copy];
-        }
+    if (covered && AssistCoveredLAvailable(&state->board, base, covered)) {
+        result[@"assistRecoveryCandidates"] = @[@{@"goals":result[@"assistRecoveryBaseGoals"], @"coveredLColors":@(covered),
+            @"predictedTurns":@(minimumTurns), @"groups":@1, @"addedGroups":@0}];
+        result[@"assistRecoveryMessage"] = [NSString stringWithFormat:@"原定 L 的任一顏色均可回復至少 %u 回合，共用一次搜尋", minimumTurns];
+        if (targetTurns < evidence->turns) result[@"assistRecoveryMessage"] =
+            [result[@"assistRecoveryMessage"] stringByAppendingString:@"；另計正常回合扣減 1，下一穩定回合須實讀為 0"];
+        return [result copy];
     }
     if (!usable) return AssistBlocked(result, @"no-eligible-l", evidence->unknownMembers ?
         @"武裝回復 L：潛覺、有效 L 或屬性資料不完整，已停止" :
@@ -240,16 +342,19 @@ NSDictionary *PHOrbPlanWithAssistRecovery(NSDictionary *plan, BOOL enabled, cons
         for (NSDictionary *entry in inventory) {
             const unsigned color = [entry[@"color"] unsignedIntValue];
             const unsigned minimum = [entry[@"guaranteed"] unsignedIntValue];
-            const unsigned required = [entry[@"baseShapeOrbs"] unsignedIntValue];
             NSString *name = PHOrbColorTitle(1u << color);
             if (singleColor && (usable & (1u << color))) {
                 const unsigned groups = MAX(existing[color], (targetTurns + evidence->perColor[color] - 1u) / evidence->perColor[color]);
-                const unsigned needed = [entry[@"reservedWithoutL"] unsignedIntValue] + 5u * groups;
-                [details addObject:[NSString stringWithFormat:@"%@珠保證 %u 顆；原有獨立形狀與 %u 組 %@ L 合計至少需 %u 顆",
+                PHOrbGoalSet trial = base;
+                unsigned needed = [entry[@"reservedWithoutL"] unsignedIntValue] + 5u * groups;
+                if (groups <= PHOrbMaxCells / 5 && AddAssistL(&trial, color, groups))
+                    needed = PHOrbFixedGroupDemand(&trial, color, state->board.height, groupMinimum).orbs;
+                [details addObject:[NSString stringWithFormat:@"%@珠保證 %u 顆，原有條件與 %u 組 %@ L 合計至少需 %u 顆",
                     name, minimum, groups, name, needed]];
             } else {
+                const unsigned required = PHOrbFixedGroupDemand(&base, color, state->board.height, groupMinimum).orbs;
                 if (required > minimum) [details addObject:[NSString stringWithFormat:
-                    @"%@珠保證 %u 顆，原有獨立形狀至少需 %u 顆", name, minimum, required]];
+                    @"%@珠保證 %u 顆，原有條件至少需 %u 顆", name, minimum, required]];
                 if (usable & (1u << color)) [details addObject:[NSString stringWithFormat:
                     @"%@珠保證 %u 顆；保留原目標後按珠數最多 %u 組 L，每組回復 %u 回合",
                     name, minimum, capacity[color], evidence->perColor[color]]];

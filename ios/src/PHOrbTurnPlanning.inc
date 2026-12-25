@@ -29,9 +29,8 @@ NSDictionary *PHOrbPlanForTeamTurn(NSDictionary *plan, const PHOrbSnapshot *stat
         if (attack && (!e->leaderAttackGoalsKnown || e->leaderAttackUnavailable))
             return AssistBlocked([plan mutableCopy],@"four-player-attack-unavailable",@"4P 攻擊條件未完整確認");
         const PHOrbGoalSet goals=combo ? (PHOrbGoalSet){0} : attack ? e->leaderAttackGoals : e->leaderGoals;
-        for (unsigned i=0;i<goals.count;++i)
-            if (!AssistMergeLeaderGoal(&base,goals.items[i]))
-                return AssistBlocked([plan mutableCopy],@"goal-limit",@"4 人隊長與指定目標超過六項");
+        if (!AssistMergeLeaderGoals(&base,&goals))
+            return AssistBlocked([plan mutableCopy],@"goal-limit",@"4 人隊長與指定目標超過六項");
         NSMutableDictionary *result=[plan mutableCopy];
         result[@"available"]=@YES; result[@"goals"]=PHOrbGoalsJSON(&base);
         result[@"message"]=PHOrbGoalsDescription(result[@"goals"]);
@@ -103,7 +102,7 @@ NSDictionary *PHOrbPlanForTeamTurn(NSDictionary *plan, const PHOrbSnapshot *stat
     result[@"teamTurnLeaderRequired"]=@(requireLeaders);
     result[@"teamTurnLeaderShieldGoals"]=PHOrbGoalsJSON(&e->leaderShieldGoals);
     result[@"teamTurnLeaderGoals"]=PHOrbGoalsJSON(leaderGoals);
-    if (requireLeaders) for (unsigned i=0;i<leaderGoals->count;++i) if (!AssistMergeLeaderGoal(&goals,leaderGoals->items[i])) {
+    if (requireLeaders && !AssistMergeLeaderGoals(&goals,leaderGoals)) {
         result[@"teamTurnGoalLimit"]=@YES;
         result[@"available"]=@NO; result[@"message"]=@"目前隊長條件與必要目標超過 6 項，已停止"; return result;
     }

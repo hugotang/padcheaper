@@ -26,15 +26,19 @@ typedef enum {
 // Each goal is a conjunction. Colors is a six-bit fire/water/wood/light/dark/
 // heart mask. Count means combos, distinct colors, or separate matching groups.
 // Length is used by Match (at least this many orbs) and Exact (exactly this
-// many actually removed orbs in a first-wave group, without a shape constraint).
+// many actually removed orbs in one group, first wave by default).
 typedef struct { uint8_t kind, colors, count, length; } PHOrbGoal;
 typedef struct {
     uint8_t count; PHOrbGoal items[PHOrbMaxGoals];
     bool comboFirstWave; // Internal enemy policy; never serialized as a saved goal.
-    bool bonusFirstWave; // First-removal bonus triggers; columns must have no removed side branches.
+    bool bonusFirstWave; // A column used as first-removal bonus evidence must be an isolated column.
     bool firstWaveHearts; // The ordinary heart-match goal supplies a release HP lower bound.
     uint8_t minimumFirstWaveCombos;
 } PHOrbGoalSet;
+
+static inline bool PHOrbIsStrictColumn(const PHOrbGoalSet *goals, unsigned kind) {
+    return kind == PHOrbGoalPureColumn || (kind == PHOrbGoalColumn && goals->bonusFirstWave);
+}
 
 static inline unsigned PHOrbGoalGroupLength(const PHOrbGoal *goal, unsigned width, unsigned height) {
     switch (goal->kind) {
@@ -638,9 +642,16 @@ const char *PHOrbLeaderReadStatusName(PHOrbLeaderReadStatus status);
 bool PHOrbLeaderContextReady(const PHOrbSnapshot *state);
 bool PHOrbSameLeaders(const PHOrbSnapshot *a, const PHOrbSnapshot *b);
 bool PHOrbGoalsValid(const PHOrbGoalSet *goals);
-// Independent exact L/T/cross/square/four groups of one color cannot share
-// cells. Other goals may overlap these groups and are not added to this bound.
+// Returns a column's index when the full lines cannot share one group.
+// PHOrbMaxGoals means the two requirements do not conflict.
+unsigned PHOrbRowColumnConflict(const PHOrbGoalSet *goals);
+// Fixed-color lower bounds. An ordinary column can share a larger group.
+// shapeOrbs excludes length clauses so a new assist L can still satisfy them.
+typedef struct { unsigned shapeOrbs, orbs, groups; } PHOrbGroupDemand;
+PHOrbGroupDemand PHOrbFixedGroupDemand(const PHOrbGoalSet *goals, unsigned color, unsigned height, unsigned minimum);
+// The board-independent form omits full rows and columns.
 unsigned PHOrbRequiredShapeOrbs(const PHOrbGoalSet *goals, unsigned color);
+unsigned PHOrbRequiredShapeOrbsForHeight(const PHOrbGoalSet *goals, unsigned color, unsigned height);
 unsigned PHOrbCoveredRecoveryL(const PHOrbBoard *board, const PHOrbGoalSet *goals, const PHOrbAssistRecoveryState *recovery, unsigned *minimumTurns);
 unsigned PHOrbAssistRecoveryTargetTurns(const PHOrbAssistRecoveryState *recovery);
 bool PHOrbShapeInventoryAvailable(const PHOrbBoard *board, const PHOrbGoalSet *goals);

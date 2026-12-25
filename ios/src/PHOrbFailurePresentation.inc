@@ -94,8 +94,13 @@ NSString *ThornSearchRestrictionMessage(const PHOrbBoard &board, const PHOrbSolv
 }
 
 NSString *ShapeRuleFailureMessage(const PHOrbBoard &board, const PHOrbGoalSet &goals, unsigned goal) {
+    if (PHOrbRowColumnConflict(&goals) == goal) {
+        if (!PHOrbIsStrictColumn(&goals,goals.items[goal].kind))
+            return @"整橫排與整直行必定交叉，兩項條件須能由同色的同一消除群組達成。";
+        return @"整橫排與獨立整直行必定交叉。只計盤內既有珠時，分批消除也無法同時達成，請選擇其中一項。";
+    }
     const unsigned run = board.minErase ? board.minErase : 3;
-    return [NSString stringWithFormat:@"%@與消珠規則不相容：直線至少 %u 顆、消除群至少 %u 顆，沒有符合規則的精確形狀；換珠色也無法達成。",
+    return [NSString stringWithFormat:@"%@與消珠規則不相容。直線至少 %u 顆、消除群至少 %u 顆，換珠色也無法達成。",
         PHOrbGoalDescription(PHOrbGoalsJSON(&goals)[goal]),run,std::max(run,unsigned(board.minMatch))];
 }
 NSString *InventoryFailureMessage(const PHOrbBoard &board, const PHOrbSolveOptions &options) {
@@ -116,7 +121,7 @@ NSString *InventoryFailureMessage(const PHOrbBoard &board, const PHOrbSolveOptio
     NSArray<NSDictionary *> *goals = PHOrbGoalsJSON(&options.goals);
     switch (issue.kind) {
         case PHOrbInventoryKind::ShapeOrbs:
-            detail = [NSString stringWithFormat:@"%@珠的獨立形狀合計至少需 %u 顆，目前按此色序只有 %u 顆。",
+            detail = [NSString stringWithFormat:@"%@珠的消除條件合計至少需 %u 顆，目前按此色序只有 %u 顆。",
                 PHOrbColorTitle(1u << issue.color), issue.required, issue.available];
             break;
         case PHOrbInventoryKind::MatchRule:
@@ -215,7 +220,7 @@ NSString *MultiFishingFailureMessage(NSString *base, const PHOrbBoard &board,
     }
     NSMutableArray *missing = [NSMutableArray array];
     for (unsigned color = 0; color < PHOrbBasicTypes; ++color) {
-        const unsigned required = PHOrbRequiredShapeOrbs(&goals,color);
+        const unsigned required = PHOrbFixedGroupDemand(&goals,color,board.height,std::max(3u,unsigned(board.minMatch))).orbs;
         unsigned minimum = 0, maximum = 0;
         PHOrbColorCountRange(&board,color,&minimum,&maximum);
         if (required > maximum && !(board.spinnerColors & (1u << color)))

@@ -24,7 +24,7 @@ AWAKENINGS_1 = [27, 48, 60, 78, 126, 22, 23, 24, 25, 26, 79, 80, 81,
 
 
 def goal(kind, colors=0, count=1, length=0):
-    if kind not in {"combo", "colors", "match", "l", "cross", "t", "square", "row", "column", "four", "exact"}:
+    if kind not in {"combo", "colors", "match", "l", "cross", "t", "square", "row", "column", "pure_column", "four", "exact"}:
         raise ValueError("unsupported goal kind")
     if not 1 <= count <= 14 or not 0 <= colors <= 63:
         raise ValueError("unsupported goal bounds")
@@ -57,7 +57,7 @@ def awakening_goal(awakening):
     if 22 <= awakening <= 26:
         return goal("row", 1 << (awakening - 22))
     if 149 <= awakening <= 153:
-        return goal("column", 1 << (awakening - 149))
+        return goal("pure_column", 1 << (awakening - 149))
     if 79 <= awakening <= 81:
         return goal("colors", 31, awakening - 76)
     if 73 <= awakening <= 77:

@@ -5,6 +5,10 @@ static unsigned ComboGoalGroups(const PHOrbGoalSet *goals, unsigned colors, unsi
     unsigned result = 0;
     for (unsigned i = 0; i < goals->count; ++i) {
         const PHOrbGoal *g = &goals->items[i];
+        // Requiring every color in a mask proves one ordinary match for each
+        // of them, even when singleton triples were packed to save goal slots.
+        if (g->kind == PHOrbGoalColors && kind == UINT8_MAX && length <= 3 && (g->colors & colors) &&
+            g->count == (unsigned)__builtin_popcount(g->colors) && !result) result = 1;
         if (!g->colors || (g->colors & ~colors)) continue;
         if (kind != UINT8_MAX && g->kind != kind && !(kind == PHOrbGoalColumn && g->kind == PHOrbGoalPureColumn)) continue;
         if (PHOrbGoalGroupLength(g,w,h) < length) continue;

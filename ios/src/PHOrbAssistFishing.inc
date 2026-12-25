@@ -103,6 +103,10 @@ public:
         });
     }
 };
+unsigned FishingRequiredOrbs(const PHOrbBoard &board, const PHOrbGoalSet &goals, unsigned color) {
+    return PHOrbFixedGroupDemand(&goals,color,board.height,std::max(3u,unsigned(board.minMatch))).orbs;
+}
+
 bool AssistBuildGoals(const PHOrbBoard &board, const PHOrbGoalSet &base,
     const PHOrbAssistRecoveryState &recovery, const uint8_t counts[5], PHOrbAssistFishingPlan &plan, bool &goalLimit) {
     plan = {}; plan.goals = base;
@@ -132,7 +136,7 @@ bool AssistBuildGoals(const PHOrbBoard &board, const PHOrbGoalSet &base,
     }
     if (plan.predictedTurns < PHOrbAssistRecoveryTargetTurns(&recovery)) return false;
     unsigned required = 0;
-    for (unsigned c = 0; c < PHOrbBasicTypes; ++c) required += PHOrbRequiredShapeOrbs(&plan.goals,c);
+    for (unsigned c = 0; c < PHOrbBasicTypes; ++c) required += FishingRequiredOrbs(board,plan.goals,c);
     return required <= unsigned(board.width) * board.height - 1 && PHOrbGoalsValid(&plan.goals);
 }
 uint64_t AssistInventoryKey(const Inventory &fixed) {
@@ -190,16 +194,17 @@ PHOrbAssistFishingInventory AssistInventoryPlans(const PHOrbBoard &board, const 
     for (unsigned i = 0; i < board.width * board.height; ++i)
         if (!(board.spinnerMask & (Bits(1) << i))) ++original[board.types[i]];
     for (unsigned c = 0; c < PHOrbBasicTypes; ++c) out.fixed[c] = uint8_t(original[c]);
-    if (board.minMatch > 3) {
-        out.impossibleShape = uint8_t(TimedFishingContext(board,options,false).impossibleShape);
-        if (out.impossibleShape < PHOrbMaxGoals) return out;
-    }
+    out.impossibleShape = uint8_t(board.minMatch > 3 ? TimedFishingContext(board,options,false).impossibleShape :
+        PHOrbRowColumnConflict(&options.goals));
+    if (out.impossibleShape < PHOrbMaxGoals) return out;
     unsigned existing[5]{}, capacity[5]{}; uint8_t counts[5]{};
     unsigned coveredTurns = 0;
     const bool coveredL = PHOrbCoveredRecoveryL(&board,&options.goals,&recovery,&coveredTurns) != 0;
     for (unsigned c = 0; !coveredL && c < 5; ++c) {
         existing[c] = AssistExistingL(options.goals,c);
-        const unsigned reserved = PHOrbRequiredShapeOrbs(&options.goals,c) - 5 * existing[c];
+        // A proposed L may cover an existing length goal. Check the combined
+        // demand only after adding it to the allocation.
+        const unsigned reserved = PHOrbRequiredShapeOrbsForHeight(&options.goals,c,board.height) - 5 * existing[c];
         const bool eligible = recovery.perColor[c] && !(board.unmatchableColors & (1u << c));
         const unsigned possible = original[c] + MultiMinimumSpinnerSupply(board,unsigned(options.fishCell),c) +
             ((board.spinnerColors & (1u << c)) ? limit : 0);
@@ -227,7 +232,7 @@ PHOrbAssistFishingInventory AssistInventoryPlans(const PHOrbBoard &board, const 
         Allocation a; a.groups = groups;
         if (!AssistBuildGoals(board,options.goals,recovery,counts,a.plan,out.goalLimit)) return;
         for (unsigned c = 0; c < PHOrbBasicTypes; ++c) {
-            const unsigned shape = PHOrbRequiredShapeOrbs(&a.plan.goals,c);
+            const unsigned shape = FishingRequiredOrbs(board,a.plan.goals,c);
             const unsigned supplied = MultiMinimumSpinnerSupply(board,unsigned(options.fishCell),c);
             const unsigned required = shape > supplied ? shape - supplied : 0;
             if (required > original[c]) {
@@ -251,7 +256,7 @@ PHOrbAssistFishingInventory AssistInventoryPlans(const PHOrbBoard &board, const 
         const auto context = TimedFishingContext(board,trial,false);
         unsigned required[PHOrbBasicTypes]{};
         for (unsigned c = 0; c < PHOrbBasicTypes; ++c) {
-            const unsigned shape = PHOrbRequiredShapeOrbs(&trial.goals,c);
+            const unsigned shape = FishingRequiredOrbs(board,trial.goals,c);
             const unsigned supplied = MultiMinimumSpinnerSupply(board,unsigned(options.fishCell),c);
             required[c] = shape > supplied ? shape - supplied : 0;
         }
@@ -389,7 +394,7 @@ void ExtendFishingGeometry(const PHOrbBoard &board, const PHOrbSolveOptions &opt
         contexts.push_back(TimedFishingContext(board,trial,false));
         std::array<unsigned,PHOrbBasicTypes> required{};
         for (unsigned c = 0; c < PHOrbBasicTypes; ++c) {
-            const unsigned shape = PHOrbRequiredShapeOrbs(&trial.goals,c);
+            const unsigned shape = FishingRequiredOrbs(board,trial.goals,c);
             const unsigned supply = MultiMinimumSpinnerSupply(board,unsigned(options.fishCell),c);
             required[c] = shape > supply ? shape - supply : 0;
         }

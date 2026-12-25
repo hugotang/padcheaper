@@ -39,6 +39,7 @@ static void MultiplayerLeaderPlanningTests(void) {
         SetLeaderContextFixture(&s,14242,66063,13834,63039);
         NSDictionary *plan = PHOrbPlanForLeaders(&s);
         Check([plan[@"available"] boolValue] && [plan[@"goals"] count] == 3 &&
+            [plan[@"goals"] containsObject:Goal(@"pure_column",4,1,0)] &&
             [plan[@"warning"] containsString:@"本機目前隊長"],
             "3/4/8-player local pairs merge the actual native skills with explicit scope");
         PHOrbSnapshot changed = s; changed.multiplayer.viewTeam = (seat + 1) % players[mode];
@@ -51,17 +52,30 @@ static void MultiplayerLeaderPlanningTests(void) {
         changed.leaderContext.skillIDs[0] = 54198;
         plan = PHOrbPlanForLeaders(&changed);
         Check([plan[@"available"] boolValue] && [plan[@"goals"] containsObject:Goal(@"colors",31,4,0)] &&
-            ![plan[@"goals"] containsObject:Goal(@"column",4,1,0)] && [plan[@"leaders"][0] containsString:@"固定隊伍"],
+            ![plan[@"goals"] containsObject:Goal(@"pure_column",4,1,0)] && [plan[@"leaders"][0] containsString:@"固定隊伍"],
             "fixed-team variant uses its own skill instead of the displayed base number");
         changed = s; changed.leaderContext.skillIDs[1] = 0;
         plan = PHOrbPlanForLeaders(&changed);
-        Check([plan[@"available"] boolValue] && [plan[@"goals"] isEqual:@[Goal(@"column",4,1,0)]],
+        Check([plan[@"available"] boolValue] && [plan[@"goals"] isEqual:@[Goal(@"pure_column",4,1,0)]],
             "verified zero native helper skill contributes no board requirement");
         if (players[mode] == 4) {
             changed = s; SetExtraLeaderFixture(&changed); plan = PHOrbPlanForLeaders(&changed);
-            Check([plan[@"available"] boolValue] && [plan[@"goals"] isEqual:@[Goal(@"column",4,1,0)]] &&
+            Check([plan[@"available"] boolValue] && [plan[@"goals"] isEqual:@[Goal(@"pure_column",4,1,0)]] &&
                 [plan[@"leaders"][1] containsString:@"不提供助人隊長技"],
                 "4P extra helper is disclosed and never treated as a missing normal card");
+            changed.ordinary = changed.settled = changed.input.valid = changed.automation.valid = true;
+            changed.board = RecoverySizedBoard(6,5,5).board;
+            changed.assistRecovery.valid = changed.assistRecovery.leaderGoalsKnown = true;
+            changed.assistRecovery.leaderSignature = 1;
+            changed.assistRecovery.leaderGoals.count = 1;
+            changed.assistRecovery.leaderGoals.items[0] = (PHOrbGoal){PHOrbGoalPureColumn,4,1,0};
+            NSArray *manual = @[Goal(@"column",4,1,0),Goal(@"match",1,1,3),Goal(@"match",2,1,3),
+                Goal(@"match",8,1,3),Goal(@"match",16,1,3),Goal(@"match",32,1,3)];
+            NSDictionary *team = PHOrbPlanForTeamTurn(RecoveryBase(manual),&changed,NO);
+            Check([team[@"available"] boolValue] && [team[@"goals"] count] == 6 &&
+                [team[@"goals"] containsObject:Goal(@"pure_column",4,1,0)] && ![team[@"goals"] containsObject:manual[0]] &&
+                [team[@"teamTurnOriginalGoals"] isEqual:manual],
+                "a 4P leader's pure wood column covers the saved ordinary column even at the six-goal limit");
             changed.leaderContext.catalogIDs[0] += 1000000;
             changed.leaderContext.skillIDs[0] = 54198;
             changed.leaderContext.skillIDs[1] = 6196;
@@ -138,16 +152,20 @@ int main(void) {
             NSMutableDictionary *bad = [Goal(@"l", 4, 1, 0) mutableCopy]; bad[@"count"] = value;
             Check(!PHOrbReadGoals(@[bad], NULL), "goal counts require integers, not booleans, fractions or strings");
         }
-        Check([PHOrbGoalDescription(Goal(@"column", 4, 1, 0)) containsString:@"木 整直行"], "goals name both color and shape");
+        NSArray *columns = @[Goal(@"column",4,2,0),Goal(@"pure_column",4,1,0)];
+        Check(PHOrbReadGoals(columns,&goals) && [PHOrbGoalsJSON(&goals) isEqual:columns] &&
+            [PHOrbGoalDescription(columns[0]) containsString:@"木 整直行"] &&
+            [PHOrbGoalDescription(columns[1]) containsString:@"木 獨立整直行"],
+            "saved ordinary and independent columns retain their distinct names and counts");
 
         PHOrbSnapshot state = {0}; state.present = state.valid = state.leadersValid = true;
         state.leaderNumbers[0] = 14242; state.leaderNumbers[1] = 13834;
         NSDictionary *plan = PHOrbPlanForLeaders(&state);
         NSSet *actual = [NSSet setWithArray:plan[@"goals"]];
         Check([plan[@"available"] boolValue] && actual.count == 3 &&
-              [actual containsObject:Goal(@"column", 4, 1, 0)] && [actual containsObject:Goal(@"cross", 32, 1, 0)] &&
+              [actual containsObject:Goal(@"pure_column", 4, 1, 0)] && [actual containsObject:Goal(@"cross", 32, 1, 0)] &&
               [actual containsObject:Goal(@"four", 31, 1, 0)],
-              "recorded leader pair yields wood column plus heart cross plus attacking-color four-match");
+              "recorded leader pair yields pure wood column plus heart cross plus attacking-color four-match");
         Check([plan[@"warning"] containsString:@"有效覺醒"] && [plan[@"warning"] containsString:@"追加 Combo"],
               "board plan never claims to have verified awakening activation or leader-added combos");
         PHOrbSnapshot douma = state; douma.leaderNumbers[0] = douma.leaderNumbers[1] = 12832;

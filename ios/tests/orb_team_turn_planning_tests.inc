@@ -1,4 +1,86 @@
+static void ColumnTurnPlanningTests(void) {
+    PHOrbSnapshot s=RecoverySizedBoard(6,5,3);
+    const uint8_t otherColors[]={0,1,3,4,5};
+    for (unsigned y=0;y<5;++y) for (unsigned x=0;x<6;++x)
+        s.board.types[6*y+x]=(x==0 || x==2) ? 2 : otherColors[y];
+    s.automation.hp=s.automation.maximumHP;
+    PHOrbAssistRecoveryState *e=&s.assistRecovery;
+    e->valid=e->leaderGoalsKnown=e->heartFourKnown=e->attackAwakeningsKnown=true;
+    e->turns=1; e->leaderSignature=88;
+    e->leaderGoals.count=1;
+    e->leaderGoals.items[0]=(PHOrbGoal){PHOrbGoalPureColumn,4,1,0};
+    NSArray *mixed=@[Goal(@"column",4,2,0),Goal(@"pure_column",4,1,0)];
+    NSDictionary *plan=PHOrbPlanForTeamTurn(RecoveryBase(@[mixed[0]]),&s,NO);
+    Check([plan[@"available"] boolValue] && [plan[@"goals"] isEqual:mixed],
+        "one pure wood column and two ordinary wood columns retain both distinct counts");
+
+    NSArray *six=@[mixed[0],Goal(@"match",1,1,3),Goal(@"match",2,1,3),Goal(@"match",8,1,3),
+        Goal(@"match",16,1,3),Goal(@"match",32,1,3)];
+    plan=PHOrbPlanForTeamTurn(RecoveryBase(six),&s,NO);
+    Check([plan[@"available"] boolValue] && [plan[@"teamTurnOriginalGoals"] isEqual:six] &&
+        [plan[@"goals"] count]==4 && [plan[@"goals"] containsObject:mixed[0]] && [plan[@"goals"] containsObject:mixed[1]] &&
+        [plan[@"goals"] containsObject:Goal(@"colors",27,4,0)] && [plan[@"goals"] containsObject:six[5]],
+        "two ordinary wood columns plus one pure retain all five other colors and a separate heart requirement");
+    s.automation.hp=500;
+    plan=PHOrbPlanForTeamTurn(RecoveryBase([six subarrayWithRange:NSMakeRange(0,5)]),&s,NO);
+    Check([plan[@"available"] boolValue] && [plan[@"goals"] count]==4 && [plan[@"goals"] containsObject:six[5]] &&
+        [plan[@"goals"] containsObject:Goal(@"colors",27,4,0)],
+        "adding the same mandatory heart triple after the leader merge also fits at low HP");
+    s.automation.hp=s.automation.maximumHP;
+
+    e->attackAwakeningsKnown=false; // Retain the entire recipe, including single ordinary columns.
+    plan=PHOrbPlanForTeamTurn(RecoveryBase(@[Goal(@"pure_column",4,2,0)]),&s,NO);
+    Check([plan[@"teamTurnActive"] boolValue] && [plan[@"teamTurnLeaderRequired"] boolValue] &&
+        [plan[@"goals"] isEqual:@[Goal(@"pure_column",4,2,0)]],
+        "a stronger saved pure column count survives the leader merge");
+    e->leaderGoals.items[0].colors=20;
+    plan=PHOrbPlanForTeamTurn(RecoveryBase(@[Goal(@"column",4,1,0)]),&s,NO);
+    Check([plan[@"goals"] isEqual:@[Goal(@"column",4,1,0),Goal(@"pure_column",20,1,0)]],
+        "a wood-or-dark pure column cannot discharge a wood-only ordinary column");
+
+    e->leaderGoals.count=2;
+    for (unsigned first=0;first<2;++first) {
+        e->leaderGoals.items[first]=(PHOrbGoal){PHOrbGoalMatch,20,1,5};
+        e->leaderGoals.items[1-first]=(PHOrbGoal){PHOrbGoalPureColumn,4,1,0};
+        plan=PHOrbPlanForTeamTurn(RecoveryBase(six),&s,NO);
+        Check([plan[@"available"] boolValue] && [plan[@"goals"] count]==5 && [plan[@"goals"] containsObject:mixed[1]] &&
+            [plan[@"goals"] containsObject:Goal(@"match",20,1,5)] && [plan[@"goals"] containsObject:Goal(@"colors",27,4,0)],
+            "a leader five-link before or after its pure column keeps the same required colors");
+    }
+    e->leaderGoals.items[0]=(PHOrbGoal){PHOrbGoalPureColumn,1,1,0};
+    e->leaderGoals.items[1]=(PHOrbGoal){PHOrbGoalPureColumn,4,1,0};
+    NSArray *pair=@[Goal(@"column",31,2,0),Goal(@"match",2,1,3),Goal(@"match",8,1,3),
+        Goal(@"match",16,1,3),Goal(@"match",32,1,3)];
+    plan=PHOrbPlanForTeamTurn(RecoveryBase(pair),&s,NO);
+    Check([plan[@"available"] boolValue] && [plan[@"goals"] count]==6 && ![plan[@"goals"] containsObject:pair[0]] &&
+        [plan[@"goals"] containsObject:Goal(@"pure_column",1,1,0)] && [plan[@"goals"] containsObject:mixed[1]],
+        "the fire and wood columns of leader 14381 jointly cover two attack-color columns");
+    e->leaderGoals.items[0].colors=3;
+    e->leaderGoals.items[1].colors=5;
+    plan=PHOrbPlanForTeamTurn(RecoveryBase(@[pair[0]]),&s,NO);
+    Check([plan[@"goals"] count]==3 && [plan[@"goals"] containsObject:pair[0]],
+        "fire-or-water and fire-or-wood can share a fire column, so they cannot guarantee two groups");
+
+    NSArray *full=@[Goal(@"column",31,2,0),Goal(@"pure_column",4,1,0),Goal(@"match",1,1,4),
+        Goal(@"match",2,1,4),Goal(@"match",8,1,4),Goal(@"match",16,1,4)];
+    NSDictionary *saved=RecoveryBase(full);
+    e->leaderGoals.items[0]=(PHOrbGoal){PHOrbGoalMatch,32,1,3};
+    e->leaderGoals.items[1]=(PHOrbGoal){PHOrbGoalPureColumn,4,2,0};
+    for (NSDictionary *merged in @[PHOrbPlanForTeamTurn(saved,&s,YES),PHOrbPlanForAssistRecoveryTurn(saved,&s)]) {
+        Check([merged[@"available"] boolValue] && [merged[@"goals"] count]==6 &&
+            [merged[@"goals"] containsObject:Goal(@"pure_column",4,2,0)] &&
+            [merged[@"goals"] containsObject:Goal(@"match",32,1,3)] && ![merged[@"goals"] containsObject:full[0]] &&
+            [saved[@"goals"] isEqual:full],
+            "a later two-column leader clause frees a slot for hearts before checking the goal limit");
+    }
+    e->leaderGoals.items[1].count=1;
+    plan=PHOrbPlanForTeamTurn(saved,&s,YES);
+    Check(![plan[@"available"] boolValue] && [plan[@"teamTurnGoalLimit"] boolValue],
+        "four-links cannot be packed into an all-colors goal to fit a genuine seventh clause");
+}
+
 static void TeamTurnPlanningTests(void) {
+    ColumnTurnPlanningTests();
     PHOrbSnapshot s=RecoverySizedBoard(6,5,0);
     s.automation.hp=500; s.automation.maximumHP=1000;
     PHOrbAssistRecoveryState *e=&s.assistRecovery;

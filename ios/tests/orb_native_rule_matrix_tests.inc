@@ -73,20 +73,34 @@ static void NativeRuleMatrixTests() {
                     "an exact-length clause remains independent of the same group's shape and minimum-length clauses");
             }
         }
-        // PAD's native column flag requires a one-column removed group. The
-        // user-facing ordinary Column goal intentionally means a full column
-        // within a group; bonusFirstWave requests the native stricter rule.
+        // PAD 23.7.0 0x100602580 requires a one-column removed group for a
+        // column awakening. The ordinary layout goal may include branches.
         for (unsigned color = 0; color < PHOrbBasicTypes; ++color) {
             std::vector<std::pair<unsigned,unsigned>> column, row;
             for (unsigned y = 0; y < h; ++y) column.emplace_back(0,y);
-            column.emplace_back(1,2); column.emplace_back(2,2);
-            auto board = NativeRuleBoard(w,h,color,column);
+            column.emplace_back(1,2);
+            auto unmarkedBoard = NativeRuleBoard(w,h,color,column);
+            const auto pure = Goals(PHOrbGoalPureColumn,1u << color);
             auto goals = Goals(PHOrbGoalColumn,1u << color);
-            Check(PHOrbEvaluate(board,goals,result) && result.goalHits[0] == 1,
-                "a full column with a marked side branch remains one ordinary column group");
-            goals.bonusFirstWave = true;
-            Check(PHOrbEvaluate(board,goals,result) && !result.goalHits[0],
-                "a marked side branch prevents the strict native column bonus");
+            auto bonus = goals; bonus.bonusFirstWave = true;
+            Check(PHOrbEvaluate(unmarkedBoard,pure,result) && result.goalHits[0] == 1 &&
+                PHOrbEvaluate(unmarkedBoard,bonus,result) && result.goalHits[0] == 1,
+                "an unmarked same-color neighbour permits both pure columns and column bonuses");
+            column.emplace_back(2,2);
+            auto board = NativeRuleBoard(w,h,color,column);
+            Check(PHOrbEvaluate(board,goals,result) && result.goalHits[0] == 1 &&
+                PHOrbEvaluate(board,pure,result) && !result.goalHits[0] &&
+                PHOrbEvaluate(board,bonus,result) && !result.goalHits[0],
+                "a removed branch fits only the ordinary column goal");
+            board.minMatch = uint8_t(h + 2);
+            Check(PHOrbEvaluate(board,goals,result) && result.goalsMet,
+                "a marked branch can meet a group minimum above the column height");
+            std::fill_n(board.types,w*h,uint8_t(color));
+            board.minMatch = 3;
+            board.minErase = uint8_t(w);
+            Check(PHOrbEvaluate(board,goals,result) && result.goalHits[0] == 1 &&
+                PHOrbEvaluate(board,bonus,result) && !result.goalHits[0],
+                "stacked full-width runs can cover an ordinary column when the minimum run exceeds height");
             for (unsigned x = 0; x < w; ++x) row.emplace_back(x,0);
             row.emplace_back(2,1); row.emplace_back(2,2);
             board = NativeRuleBoard(w,h,color,row); goals = Goals(PHOrbGoalRow,1u << color);

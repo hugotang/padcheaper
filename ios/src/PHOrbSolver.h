@@ -176,11 +176,11 @@ struct PHOrbFishingPlan {
 // ignores placement and route geometry.
 PHOrbFishingPlan PHOrbPlanFishing(const PHOrbBoard &board, const PHOrbSolveOptions &options) noexcept;
 // Re-evaluate a released board. Shape goals default to the first removal wave;
-// WithOptions may opt into verified no-skyfall existing-orb cascades.
+// WithOptions may opt into predicted cascades of the existing orbs.
 // combos/colors/connected-match counts may include deterministic cascades.
 // Four means exactly four marked, connected orbs in a line; unmarked same-
-// colour neighbours are allowed. L/T/cross/square retain their conservative
-// same-colour border exclusion.
+// colour neighbours are allowed for all shapes. Ordinary rows and columns may
+// include removed branches. Pure and bonus columns require a single column.
 // Poison/mortal-poison matches are forbidden by default. An explicit team
 // policy permits both poisons when every phase has a first-wave heart four;
 // this accepts the team's recovery without estimating healing or poison damage.
@@ -212,10 +212,9 @@ bool PHOrbEvaluateRoute(const PHOrbBoard &board, const PHOrbRoute &route, const 
 // returned candidate still applies the complete release/survival policy.
 // Spinner shape searches reuse color-layout scores in a bounded per-pass
 // cache; contact damage and final uncached release checks remain route-specific.
-// IncompatibleGoals identifies an exact shape with no legal removed-group
-// template under the native match rules, not a lack of stable spinner layouts.
-// Single-color exact shape goals still reserve distinct orb counts
-// (InsufficientOrbs). Other failures never imply infeasibility.
+// IncompatibleGoals identifies an impossible shape under the native match
+// rules or incompatible row and column requirements. InsufficientOrbs covers
+// fixed-color groups, shared lengths and Combo capacity.
 // Ordinary quality budgets stay at or below 800 ms. Solo boards may retry a
 // timed-out failed search with a longer budget: the solo move timer starts at
 // the grab. Completed deterministic passes are not retried just for more time.

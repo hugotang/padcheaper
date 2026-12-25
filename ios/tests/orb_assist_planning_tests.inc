@@ -36,6 +36,33 @@ static void AssistPlanningTests(void) {
     Check([merged[@"assistRecoveryCandidates"] count] == 2 && [merged[@"goals"] count] == 4 &&
         !merged[@"assistRecoveryCandidates"][0][@"coveredLColors"],
         "a base L that could hit an ineligible color still requires a separate proven recovery color");
+    PHOrbSnapshot phases = RecoverySizedBoard(6,5,0);
+    phases.assistRecovery.valid = true; phases.assistRecovery.turns = 1;
+    phases.assistRecovery.providers[0] = phases.assistRecovery.providers[1] = 1;
+    phases.assistRecovery.perColor[0] = phases.assistRecovery.perColor[1] = 1;
+    const uint8_t layout[] = {0,3,4,0,2,3, 0,4,2,3,0,4, 0,0,0,4,2,3, 2,4,3,2,3,4, 3,2,4,0,0,0};
+    for (unsigned i = 0; i < 30; ++i) phases.board.types[i] = layout[i];
+    phases.board.spinnerMask = 1u | (1u << 6) | (7u << 12); phases.board.spinnerColors = 3;
+    NSDictionary *changingL = RecoveryBase(@[Goal(@"l",3,1,0),Goal(@"exact",1,1,3)]);
+    merged = PHOrbPlanWithAssistRecovery(changingL,YES,&phases,YES);
+    Check([merged[@"available"] boolValue] && [merged[@"goals"] isEqual:changingL[@"goals"]] &&
+        [merged[@"assistRecoveryCandidates"][0][@"coveredLColors"] isEqual:@3],
+        "a shared spinner L can switch from fire to water while a separate fire triple remains guaranteed");
+    phases.board.spinnerMask &= ~(1u << 14);
+    merged = PHOrbPlanWithAssistRecovery(changingL,YES,&phases,YES);
+    Check([merged[@"assistRecoveryBlocker"] isEqual:@"insufficient-inventory"],
+        "six fire and four water cannot supply a separate fire triple and either L in the second phase");
+
+    PHOrbSnapshot lines = AssistBoard(10,5,2);
+    NSDictionary *lineGoals = RecoveryBase(@[Goal(@"row",8,1,0),Goal(@"column",8,1,0)]);
+    Check([PHOrbPlanWithAssistRecovery(lineGoals,YES,&lines,YES)[@"available"] boolValue],
+        "an ordinary row and column may intersect while the other color supplies recovery");
+    for (NSString *key in @[@"enemyComboBonusFirstWave",@"assistRecoveryLeaderRequired",@"assistRecoveryLeaderReduced"]) {
+        NSMutableDictionary *strict = [lineGoals mutableCopy]; strict[key] = @YES;
+        merged = PHOrbPlanWithAssistRecovery(strict,YES,&lines,YES);
+        Check([merged[@"enemyComboBonusFirstWave"] boolValue] && [merged[@"assistRecoveryBlocker"] isEqual:@"row-column-conflict"] &&
+            ![merged[@"assistRecoveryCandidates"] count], "a strict column conflict is caught before allocating any recovery L");
+    }
     NSDictionary *base = RecoveryBase(@[Goal(@"t",8,1,0), Goal(@"four",32,1,0)]);
     PHOrbSnapshot state = AssistBoard(10, 5, 2);
     NSDictionary *plan = PHOrbPlanWithAssistRecovery(base, NO, NULL, YES);
@@ -103,6 +130,16 @@ static void AssistPlanningTests(void) {
     plan = PHOrbPlanWithAssistRecovery(six, YES, &state, YES);
     Check(![plan[@"available"] boolValue] && [plan[@"message"] containsString:@"6 項"] &&
         [plan[@"goals"] isEqual:six[@"goals"]], "goal overflow never drops a leader or saved requirement");
+
+    state = AssistBoard(5, 0, 2); state.assistRecovery.perColor[4] = 0;
+    plan = PHOrbPlanWithAssistRecovery(RecoveryBase(@[Goal(@"exact",8,1,5)]), YES, &state, YES);
+    Check([plan[@"available"] boolValue] && [plan[@"goals"] containsObject:Goal(@"l",8,1,0)],
+        "one light L can supply the saved exact five and the assist recovery together");
+    state = AssistBoard(10, 0, 2); state.assistRecovery.perColor[4] = 0;
+    plan = PHOrbPlanWithAssistRecovery(RecoveryBase(@[Goal(@"match",8,1,6)]), YES, &state, YES);
+    Check(![plan[@"available"] boolValue] && [plan[@"message"] containsString:@"11 顆"] &&
+        [plan[@"assistRecoveryInventory"][3][@"lCapacity"] isEqual:@0],
+        "a six-link cannot reuse the recovery L and the diagnostic reports both groups");
 
     state = AssistBoard(10, 0, 2); state.board.spinnerMask = UINT64_C(1) << 9; state.board.spinnerColors = 63;
     plan = PHOrbPlanWithAssistRecovery(base, YES, &state, YES);

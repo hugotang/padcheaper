@@ -184,6 +184,14 @@ static void FourRecoveryPolicyTests() {
         Check(PHOrbFourInventoryFits(nineFire,g,0),"the known fire board admits its witnessed eight-Combo layout");
         auto disjoint=g; disjoint.items[0]={PHOrbGoalSquare,1,1,0}; disjoint.items[1]={PHOrbGoalFour,1,1,0};
         Check(!PHOrbFourInventoryFits(nineFire,disjoint,0),"a single fire square cannot also supply a separate fire four");
+        disjoint.items[0]={PHOrbGoalPureColumn,1,1,0}; disjoint.items[1]={PHOrbGoalMatch,1,1,6};
+        const unsigned twelveFire[6]={12,6,3,3,3,3};
+        Check(!PHOrbFourInventoryFits(nineFire,disjoint,0) && PHOrbFourInventoryFits(twelveFire,disjoint,8) &&
+            !PHOrbFourInventoryFits(twelveFire,disjoint,9),
+            "4P projections charge a pure column and a longer same-color link separately");
+        disjoint.items[1]={PHOrbGoalRow,2,1,0};
+        Check(!PHOrbFourInventoryFits(twelveFire,disjoint,0) && !PHOrbFourGoalComboCapacity(twelveFire,disjoint),
+            "no conversion can put a pure column and a full row on the same 4P release");
         const unsigned withHearts[6]={9,3,3,3,6,6};
         Check(!PHOrbFourCanReserveHeartFour(g,withHearts) && PHOrbFourInventoryFits(withHearts,g,0),
             "reserving four hearts and eight fire leaves only seven Combos although either reservation alone fits eight");

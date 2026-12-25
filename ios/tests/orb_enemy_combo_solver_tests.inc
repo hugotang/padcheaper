@@ -1,4 +1,21 @@
 static void EnemyComboSolverTests() {
+    {
+        auto packed = Goals(PHOrbGoalColors,27,4);
+        packed.items[packed.count++] = {PHOrbGoalPureColumn,4,1,0};
+        PHOrbComboBonusState bonus{}; bonus.valid = true; bonus.count = 2; bonus.attackColors = 31;
+        bonus.effects[0] = PHOrbComboEffect{31,2,PHOrbComboAllLinks,0,3,{}};
+        bonus.effects[1] = PHOrbComboEffect{31,3,PHOrbComboColors,1,5,{}};
+        Check(PHOrbGuaranteedComboBonuses(&bonus,&packed,6,5,nullptr) == 5,
+            "four packed singleton colors and a wood column still prove all five colors and their triples");
+        packed.items[0].count = 3;
+        Check(!PHOrbGuaranteedComboBonuses(&bonus,&packed,6,5,nullptr),
+            "three of four colors do not guarantee each individual color");
+        packed.items[0].count = 4;
+        bonus.effects[0].minimum = 4;
+        bonus.effects[1] = PHOrbComboEffect{1,3,PHOrbComboGroups,1,2,{0,0,255,255,255}};
+        Check(!PHOrbGuaranteedComboBonuses(&bonus,&packed,6,5,nullptr),
+            "an all-colors condition proves neither a four-link nor two fire groups");
+    }
     for (unsigned index = 0; index < 3; ++index) {
         PHOrbComboBonusState bonus{}; bonus.valid = true; bonus.count = 1; bonus.attackColors = 31;
         bonus.effects[0] = PHOrbComboEffect{1u << (10+index),5,PHOrbComboAwakenings,0,1,{}};
@@ -71,6 +88,10 @@ static void EnemyComboSolverTests() {
     trigger = Goals(PHOrbGoalColumn,1,1);
     Check(PHOrbEvaluate(wideColumn,trigger,result) && result.goalsMet,
         "ordinary column goals allow connected horizontal branches");
+    trigger.comboFirstWave = true;
+    Check(PHOrbEvaluate(wideColumn,trigger,result) && result.goalsMet,
+        "scoping only the Combo count to the first removal leaves the ordinary column rule intact");
+    trigger.comboFirstWave = false;
     trigger.bonusFirstWave = true;
     Check(PHOrbEvaluate(wideColumn,trigger,result) && !result.goalsMet,
         "a column with a removed side branch cannot prove native column-awakening activation");

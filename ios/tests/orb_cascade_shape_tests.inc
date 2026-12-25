@@ -56,6 +56,29 @@ static void CascadeShapeTests() {
     options.goals = Goals(PHOrbGoalExact,32,1,5);
     Check(PHOrbEvaluateWithOptions(exact,options,value) && value.goalsMet && value.cascadeGoalHits[0] == 1,
         "opt-in exact length counts the actually removed later group");
+    // Clearing three alternating columns of hearts drops the top fire orbs
+    // between the other three fire orbs already on the bottom row.
+    auto row = ShapeBoard(6,5,{0,2,4,25,27,29});
+    for (unsigned x : {0u,2u,4u}) for (unsigned y = 1; y < 5; ++y) row.types[y*6+x] = 5;
+    options.goals = Goals(PHOrbGoalRow);
+    Check(PHOrbEvaluate(row,options.goals,value) && !value.goalsMet &&
+        PHOrbEvaluateWithOptions(row,options,value) && value.goalsMet && value.cascadeGoalHits[0] == 1 &&
+        !value.rowGroups[0] && value.firstWaveCombos == 3 && value.combos == 4,
+        "a settled row requires cascade opt-in and earns no first-wave row credit");
+    // The full fire column is below the seven-orb group minimum. Two fire
+    // orbs land beside it only after the seven connected hearts clear.
+    auto column = ShapeBoard(6,5,{0,6,12,18,24,1,8});
+    for (unsigned i : {7u,13u,19u,25u,14u,20u,26u}) column.types[i] = 5;
+    column.minMatch = 7;
+    options.goals = Goals(PHOrbGoalColumn);
+    Check(PHOrbEvaluate(column,options.goals,value) && !value.goalsMet &&
+        PHOrbInspectInventory(column,options).kind == PHOrbInventoryKind::None &&
+        PHOrbEvaluateWithOptions(column,options,value) && value.goalsMet && value.cascadeGoalHits[0] == 1 &&
+        value.firstWaveCombos == 1 && value.combos == 2,
+        "a new side branch can complete an ordinary column after gravity");
+    options.goals = Goals(PHOrbGoalPureColumn);
+    Check(PHOrbEvaluateWithOptions(column,options,value) && !value.goalsMet && !value.cascadeGoalHits[0],
+        "a merged later group cannot supply a pure column");
     options.goals = Goals(PHOrbGoalSquare,32);
     board.fixedStart = 1;
     board.tapeMask = ((UINT64_C(1)<<42)-1) & ~UINT64_C(3);
