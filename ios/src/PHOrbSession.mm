@@ -672,7 +672,7 @@ struct EightPreparationState {
     double _skillWindowWaitAt;
     bool _hasLive, _hasStable, _readQueued, _staged, _releaseStaged, _releaseComplete;
     bool _inputFault, _awaitingStart, _startSent, _oneShot, _oneShotBound, _smartOnceActive, _fourPuzzle;
-    bool _uiReadiness, _countdownReadiness, _watchNextBoard;
+    bool _uiReadiness, _countdownReadiness, _onceWatchRequested, _watchNextBoard;
     PHOrbSnapshot _oneShotOrigin;
     bool _fourStartWait,_fourRecoveryPending,_fourRecoveryAcknowledged,_fourPreparationDone;
     double _fourStartRemaining;
@@ -935,7 +935,8 @@ struct EightPreparationState {
 }
 - (void)stopReadinessMonitoring {
     _uiReadiness = false;
-    _watchNextBoard = false;
+    // Closing the last UI may precede the native release acknowledgment.
+    _onceWatchRequested = _watchNextBoard = false;
 }
 - (void)queueRead {
     if (_auto.active() || _oneShot || _fourRecoveryPending || _fourRecoveryRequested || [self executing] || _inputFault || _openingInFlight) return;
@@ -989,6 +990,8 @@ struct EightPreparationState {
         if (![plan[@"available"] boolValue]) { [self queueStop:plan[@"message"]]; return; }
     }
     [self queueRead];
+    // An explicit shortcut also requests readiness for the next local turn.
+    _onceWatchRequested = true;
     _oneShot = _oneShotBound = true; _oneShotOrigin = current; _fixedOnceActive = follows; _smartOnceActive = smart; _fourPuzzle=false;
     _fourSolveDeadline=0;
     [_engine armMultiplayerOnce:multiplayer];
@@ -2764,7 +2767,8 @@ struct EightPreparationState {
                 [self openSpinnerCell:-1];
                 _phase = _releaseComplete ? PHOrbSessionPhase::Complete : PHOrbSessionPhase::Stopped;
                 if (_releaseComplete) {
-                    _watchNextBoard = !_auto.active();
+                    _watchNextBoard = !_auto.active() && (_uiReadiness || _onceWatchRequested);
+                    _onceWatchRequested = false;
                     _oneShot = _oneShotBound = _fixedOnceActive = _smartOnceActive = _fourPuzzle = false;
                     ++_completed; _message = current.multiplayer.kind != PHOrbMultiplayerNone ?
                         @"本次路徑已執行並放開；下一盤可操作時可再按轉一次" :

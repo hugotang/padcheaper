@@ -273,6 +273,7 @@
     _fourRouteRecoveryAllowed=false; _fourRetryFallback=nil; _fourRecoveryFailure=nil; _fourSolveDeadline=0;
     [self openSpinnerCell:-1]; // A release is not a down step, so it still works.
     _auto.stop(); _oneShot = _oneShotBound = _fixedOnceActive = _smartOnceActive = _fourPuzzle = false;
+    _onceWatchRequested = false;
     _skillWindowWaitAt = 0;
     _readQueued = false; _hasStable = false;
     _message = reason ?: @"已停止";

@@ -96,6 +96,37 @@ static void ReadinessStopSessionTests() {
         [session.snapshot[@"onceReadiness"][@"readinessMonitoring"] boolValue],
         "cancelled release acknowledgment clears active monitoring but preserves readiness observation");
 
+    for (bool shortcut : {false,true}) {
+        engine = [FakeOrbEngine new]; session = [[PHOrbSession alloc] initWithEngine:engine];
+        [session configureQuality:@"fast"]; [session monitorReadiness];
+        if (shortcut) {
+            Tick(session,engine,Frame()); [session queueOnce];
+            Check(UntilPhase(session,engine,@"running") && engine->live.dragged,
+                "shortcut holds a native orb before collapse");
+        } else {
+            Check(Preview(session,engine), "manual execute reaches preview before the panel closes");
+            Execute(session);
+        }
+        [session stopReadinessMonitoring];
+        Check(UntilPhase(session,engine,@"complete") && engine->releases == 1 && !engine->live.dragged &&
+            [[session.snapshot[@"executionHistory"] lastObject][@"releaseConfirmed"] boolValue],
+            "closing the last UI allows the in-flight gesture to finish and confirm release once");
+        Check(![session.snapshot[@"onceReadiness"][@"monitoring"] boolValue],
+            "a release acknowledgment cannot restore the closed UI's board watch");
+        // The fake engine leaves the board in phase 3. Complete that resolve
+        // before counting idle reads so the turn observer can finish too.
+        engine->live.phase = 2; engine->live.moves = 0;
+        Tick(session,engine,Frame(),0.12);
+        const NSUInteger releasedReads = engine->reads;
+        for (unsigned i = 0; i < 10; ++i) Tick(session,engine,Frame(),0.26);
+        Check(engine->reads == releasedReads && ![session.snapshot[@"onceReadiness"][@"progressMonitoring"] boolValue] &&
+            ![session.snapshot[@"onceReadiness"][@"readinessMonitoring"] boolValue],
+            "successful release cannot restart next-board polling after the last UI closes");
+        [session monitorReadiness]; Tick(session,engine,Frame(),0.26);
+        Check(engine->reads == releasedReads + 1 && engine->beginFrames == 1 && engine->releases == 1,
+            "reopening the UI requests readiness without repeating the gesture");
+    }
+
     for (unsigned players : {3u,4u}) {
         engine = [FakeOrbEngine new]; SetMultiplayer(engine,players,players - 1);
         session = [[PHOrbSession alloc] initWithEngine:engine];
