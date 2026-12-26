@@ -121,9 +121,11 @@ static void SmartMultiplayerSessionTests() {
         Check([session.snapshot[@"searchTrace"][@"goalMode"] isEqual:@"four-player-team"] &&
             [session.snapshot[@"minimumTotalCombo"] isEqual:@99],
             "4P effective leader goals do not rewrite saved settings");
-        const NSUInteger arms=e->multiplayerArms;
+        const NSUInteger arms=e->multiplayerArms, releasedReads=e->reads;
         for (unsigned i=0;i<20;++i) Tick(session,e,Frame());
         Check(e->multiplayerArms==arms && e->releases==1,"outer owner must explicitly authorize the next board");
+        Check(e->reads==releasedReads && ![session.snapshot[@"onceReadiness"][@"monitoring"] boolValue],
+            "the 4P puzzle driver leaves next-board reads to the match owner after release");
     }
     for (bool known:{false,true}) {
         auto e=[SmartOnceTestEngine new]; SmartMultiplayerBoard(e,4);

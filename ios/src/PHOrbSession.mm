@@ -2768,7 +2768,8 @@ struct EightPreparationState {
                 [self openSpinnerCell:-1];
                 _phase = _releaseComplete ? PHOrbSessionPhase::Complete : PHOrbSessionPhase::Stopped;
                 if (_releaseComplete) {
-                    _watchNextBoard = !_auto.active() && (_uiReadiness || _onceWatchRequested);
+                    // PHFourSession checks for the next board using its own battle reader.
+                    _watchNextBoard = !_auto.active() && !_fourPuzzle && (_uiReadiness || _onceWatchRequested);
                     _onceWatchRequested = false;
                     _oneShot = _oneShotBound = _fixedOnceActive = _smartOnceActive = _fourPuzzle = false;
                     ++_completed; _message = current.multiplayer.kind != PHOrbMultiplayerNone ?
