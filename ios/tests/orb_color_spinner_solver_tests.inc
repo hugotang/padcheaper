@@ -120,7 +120,112 @@ static void CheckColorSpinnerRoute(const PHOrbBoard &board, const PHOrbSolveOpti
         "uncached public release checks retain the original goals and all shared phases");
 }
 
+static void RecordedSoloSpinnerAttackTests() {
+    // 0.5.107, 7843-2 B5, observed turn 7, generation 19. The leader-attack
+    // search and the acknowledged release retained the same starting board.
+    auto board = Board(6,5,1);
+    const uint8_t types[] = {5,3,5,2,2,5, 2,2,5,3,2,2, 5,0,2,2,3,5, 5,3,3,3,3,0, 2,3,3,3,5,2};
+    std::copy_n(types,30,board.types);
+    std::fill_n(board.enhancement,30,1031127695u);
+    for (unsigned i : {1u,4u,5u,8u,13u,17u,23u}) board.enhancement[i] = 0;
+    board.minErase = 3;
+    board.spinnerMask = UINT64_C(1) << 13;
+    board.spinnerColors = 63;
+    auto options = PHOrbOptionsForQuality(PHOrbSearchQuality::Thorough);
+    options.threads = 2; // Effective iPhone XS automatic limit in this capture.
+    options.diagonal = options.thornComboPriority = true;
+    options.goals = {4, {{PHOrbGoalMatch,8,1,3}, {PHOrbGoalMatch,32,1,3},
+        {PHOrbGoalPureColumn,8,1,0}, {PHOrbGoalCombo,0,1,0}}, true, true, false, 0};
+    options.attack.comboAdjustment = 4 + 3 + 2; // Leader, helper and skill. The pure column must trigger on wave one.
+    options.attack.column[3] = 6;
+    auto &roster = options.attack.roster;
+    roster.known = true;
+    roster.signature = UINT64_C(13458091702156740338);
+    roster.colors = 9;
+    const unsigned numbers[] = {14501,14501,14524,14512,14494,14510};
+    const double light[] = {72638.40000000001,72976.8,32930.4,45118.5,47152.799999999996,1890441.5999999999};
+    const double combo10[] = {625,625,5,625,625,1};
+    for (unsigned i = 0; i < 6; ++i) {
+        auto &m = roster.members[i];
+        m.number = numbers[i];
+        m.attribute[3] = light[i];
+        m.four = m.ell = m.tee = m.cross = m.square = m.link12 = 1;
+        m.combo7 = i < 2 ? 4 : 1;
+        m.combo10 = combo10[i];
+        m.combo14 = i < 2 ? 9 : 1;
+        m.combo15 = i == 2 || i == 5 ? 100 : 1;
+        std::fill_n(m.paired,3,1);
+        std::fill_n(m.rainbow,3,1);
+        std::fill_n(m.column,5,1);
+        m.column[3] = 7;
+    }
+    roster.members[2].column[2] = roster.members[4].column[2] = 7;
+    roster.members[2].ell = 23.425600000000006;
+    roster.members[3].attribute[0] = 14323.333333333332;
+    roster.members[4].tee = 8;
+    roster.members[5].cross = 9;
+    Check(PHOrbSpinnerVariants(&board) == 6 && options.steps == 48 && options.beam == 512 && options.milliseconds == 800,
+        "G19 keeps the six spinner phases and original Thorough search limits");
+
+    const auto verified = [&](const PHOrbRoute &route, PHOrbEvaluation &worst, bool recorded) {
+        PHOrbBoard released{};
+        uint32_t damage = 0;
+        uint8_t contacts = 0;
+        if (route.fishing || !ColorSpinnerIndependentReplay(board,route,released) ||
+            !PHOrbEvaluateRoute(board,route,options,worst,damage,contacts) || damage || contacts ||
+            !worst.goalsMet || !worst.hazardsSafe || !worst.attackBaselineKnown) return false;
+        const uint8_t predicted[] = {5,5,5,2,3,5, 3,3,3,2,3,2, 2,0,3,2,3,5, 2,2,3,2,3,0, 2,5,5,5,3,2};
+        if (recorded && !std::equal(std::begin(predicted),std::end(predicted),released.types)) return false;
+        double minimumAttack = 0;
+        unsigned minimumFirst = PHOrbMaxCells;
+        for (unsigned color = 0; color < 6; ++color) {
+            auto phase = released;
+            phase.spinnerMask = phase.spinnerColors = 0;
+            phase.types[13] = uint8_t(color);
+            PHOrbEvaluation value{};
+            const auto first = Oracle(phase,true);
+            if (!PHOrbEvaluateWithOptions(phase,options,value) || !value.goalsMet || !value.hazardsSafe ||
+                !value.goalHits[0] || !value.goalHits[1] || !value.goalHits[2] || !value.heartMatches ||
+                value.firstWaveCombos != first.first || !value.attackBaselineKnown || value.attackShapeValue < 6) return false;
+            if (recorded && (first != std::make_pair(6u,23u) || value.firstWaveHeartOrbs != 6 ||
+                value.goalHits[0] != 2 || value.goalHits[1] != 2 || value.goalHits[2] != 1 ||
+                std::abs(value.attackBaseline - 119720671912.17001) > 0.001)) return false;
+            minimumAttack = color ? std::min(minimumAttack,value.attackBaseline) : value.attackBaseline;
+            minimumFirst = std::min(minimumFirst,first.first);
+        }
+        return worst.attackBaseline == minimumAttack && worst.firstWaveCombos == minimumFirst;
+    };
+    const uint8_t path[] = {1,8,3,4,9,10,16,21,28,27,21,14,19,12,7,8,14,20,25,18,12,7,14,20,26,19,12,6};
+    PHOrbRoute phone{};
+    phone.diagonal = true;
+    phone.count = sizeof(path);
+    std::copy_n(path,phone.count,phone.cells);
+    PHOrbEvaluation reference{};
+    Check(verified(phone,reference,true) && reference.firstWaveCombos + options.attack.comboAdjustment == 15,
+        "G19 phone route preserves 6+9 Combo, both heart groups and the member attack baseline in all six phases");
+
+    options.stopStalledAttackAlternatives = true;
+    PHOrbRoute found{};
+    PHOrbEvaluation value{};
+    std::atomic_bool cancel{false};
+    const auto status = PHOrbSolve(board,options,cancel,found);
+    const bool replayed = status == PHOrbSolveStatus::Solved && verified(found,value,false);
+    std::printf("7843-2 B5 G19: status=%u replayed=%u first=%u bonus=%d hearts=%u attack=%.5f steps=%u "
+        "budgetMS=%u elapsedMS=%u firstSolutionMS=%.3f lastImprovementMS=%.3f attackAlternativeMS=%.3f "
+        "directions=%u candidates=%u improvements=%u stoppedEarly=%u\n",
+        unsigned(status),unsigned(replayed),unsigned(value.firstWaveCombos),options.attack.comboAdjustment,
+        unsigned(value.firstWaveHeartOrbs),value.attackBaseline,found.count ? found.count-1u : 0u,
+        options.milliseconds,found.elapsedMS,found.firstSolutionMicros/1000.0,found.lastImprovementMicros/1000.0,
+        found.attackAlternativeMicros/1000.0,unsigned(found.attackAlternativePasses),found.attackAlternativeCandidates,
+        unsigned(found.attackAlternativeImprovements),unsigned(found.attackAlternativesStoppedEarly));
+    Check(replayed && found.goalsMet && found.hazardsSafe && found.firstWaveCombos == value.firstWaveCombos &&
+        value.firstWaveCombos + options.attack.comboAdjustment >= 15 &&
+        PHOrbTeamTurnQuality(value,0) >= PHOrbTeamTurnQuality(reference,0),
+        "G19 finds a legal six-phase route retaining the 15 Combo threshold and recorded attack quality");
+}
+
 static void ColorSpinnerSolverTests() {
+    RecordedSoloSpinnerAttackTests();
     const auto recorded = RecordedColorSpinnerBoard();
     auto options = PHOrbOptionsForQuality(PHOrbSearchQuality::Thorough);
     options.diagonal = true; options.goals = ColorSpinnerGoals();

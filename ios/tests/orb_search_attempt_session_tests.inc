@@ -1,4 +1,43 @@
 static void SearchAttemptPolicyTests() {
+    // Model elapsed work, independent of the host's beam speed. The 0.5.107
+    // 5,550 ms failed generation retained no per-stage split.
+    const PHOrbSoloSearchBudget recipe{800, PHOrbSoloRetryMilliseconds};
+    Check(recipe.remainingMS(0) == 2800 && recipe.carryMS(2) == 2000 && recipe.carryMS(800) == 2000 &&
+        recipe.carryMS(1400) == 1400 && !recipe.carryMS(5550) && !recipe.remainingMS(UINT64_MAX),
+        "only elapsed work beyond the tier base debits the shared supplement, saturating on overrun");
+    Check(recipe.retryMS(800,800,0) == 2000 && recipe.retryMS(800,800,1) == 1200 &&
+        !recipe.retryMS(800,800,2) && !recipe.retryMS(2000,800,0) && !recipe.retryMS(2800,800,0),
+        "reserving fishing stages cannot authorize an equal, shorter or exhausted retry");
+    const unsigned firstColor = recipe.initialMS(800,2);
+    const unsigned nextColor = recipe.initialMS(800 + firstColor,1);
+    Check(firstColor == 666 && nextColor == 667 && recipe.initialMS(800 + firstColor + nextColor,0) == 667 &&
+        !recipe.retryMS(800 + firstColor,firstColor,2) && !recipe.initialMS(2800,0),
+        "two single-take colours and the multi-take pass each retain a share after an ordinary timeout");
+    Check(recipe.initialMS(0,0) == 800 && recipe.retryMS(800,800,0) == 2000 && recipe.retryMS(802,800,0) == 1998,
+        "a two-spinner inventory rejection still lets a time-limited Himmel plan draw the unused extension");
+    const PHOrbSoloSearchBudget leader{800, recipe.carryMS(2400)};
+    const PHOrbSoloSearchBudget shield{800, leader.carryMS(1200)};
+    Check(leader.remainingMS(0) == 1200 && leader.initialMS(800,0) == 400 && shield.remainingMS(0) == 800 &&
+        shield.initialMS(0,1) == 400 && !shield.retryMS(800,800,0),
+        "leader and shield tiers retain their base after earlier searches spend the supplement");
+    const PHOrbSoloSearchBudget spinnerRecipe{800, PHOrbSoloRetryMilliseconds, true};
+    const PHOrbSoloSearchBudget spinnerLeader{800, spinnerRecipe.carryMS(2400), true};
+    const PHOrbSoloSearchBudget spinnerShield{800, spinnerLeader.carryMS(1000)};
+    Check(spinnerRecipe.fallbackMS() == 400 && spinnerRecipe.remainingMS(0) == 2400 &&
+        spinnerRecipe.initialMS(800,0) == 1600 && !spinnerRecipe.retryMS(1600,800,0) &&
+        spinnerRecipe.carryMS(2401) == 399 && !spinnerRecipe.carryMS(5550),
+        "an eligible fallback keeps half a base, a last pass uses stranded time and actual overrun still debits the pool");
+    Check(!spinnerRecipe.retryMS(799,800,1) && spinnerRecipe.initialMS(799,0) == 1601 &&
+        spinnerRecipe.retryMS(600,800,1) == 1000 && spinnerRecipe.initialMS(600,0) == 800,
+        "a millisecond left over from the first take cannot restart the same beam, but a quarter more can");
+    const PHOrbSoloSearchBudget balanced{350, PHOrbSoloRetryMilliseconds};
+    Check(!balanced.retryMS(1913,350,0) && balanced.retryMS(1912,350,0) == 438 &&
+        balanced.initialMS(1563,0) == 787 && balanced.initialMS(1562,0) == 350,
+        "the balanced retry rounds up to 438 ms and the final take uses the exact two-pass boundary");
+    Check(spinnerLeader.fallbackMS() == 200 && spinnerLeader.remainingMS(0) == 1000 &&
+        spinnerLeader.initialMS(800,2) == 66 && spinnerLeader.initialMS(866,1) == 67 && spinnerLeader.initialMS(933,0) == 67 &&
+        spinnerShield.remainingMS(0) == 1000 && spinnerShield.initialMS(800,0) == 200,
+        "after a full ordinary search the next two tiers can still try real takes from their shared reserve");
     Check(PHOrbRetryFishingGeometry(0,2,1,false) && PHOrbRetryFishingGeometry(0,0,0,true) &&
         PHOrbRetryFishingGeometry(0,0,1,false),
         "recorded zero-shortage spinner retry retains timed-out or skipped geometry alternatives");
@@ -48,6 +87,18 @@ static void SearchAttemptPolicyTests() {
         });
     Check(calls == 1, "ordinary shortage does not consume or preclude a later fishing retry");
     options.fishCell = 6; options.fishColor = 3; options.steps = 36;
+    for (const unsigned elapsed : {800u,2000u,5550u}) {
+        calls = 0;
+        PHOrbSearchWithSoloRetry(options,true,false,cancel,
+            [&](const PHOrbSolveOptions &trial, PHOrbRoute &output, bool retry) {
+                ++calls;
+                Check(trial.milliseconds == (retry ? 1200u : 800u) && trial.fishColor == 3,
+                    "a capped single take uses the actual remaining time with the same colour");
+                output.count = 2; output.deadlineReached = true;
+                return PHOrbSolveStatus::GoalsUnmet;
+            }, [&] { return recipe.retryMS(elapsed,options.milliseconds,1); });
+        Check(calls == (elapsed == 800 ? 2u : 1u), "only a longer slice can restart a timed-out fishing beam");
+    }
     for (unsigned outcome = 0; outcome < 3; ++outcome) {
         PHOrbRoute selected{}; PHOrbSolveStatus selectedStatus = PHOrbSolveStatus::InsufficientOrbs;
         PHOrbSolveOptions selectedOptions; unsigned selectedIndex = 0;
@@ -167,7 +218,8 @@ static void CheckSearchAttemptTrace(NSDictionary *trace) {
     Check(attempts.count > 0 && trace[@"selectedAttemptIndex"] && selected >= 0 && NSUInteger(selected) < attempts.count,
         "completed search identifies the selected attempt by its zero-based index");
     if (!attempts.count || selected < 0 || NSUInteger(selected) >= attempts.count) return;
-    uint64_t wallMS = 0, evaluated = 0, calls = 0, hits = 0;
+    uint64_t wallMS = 0, retryMS = 0, evaluated = 0, calls = 0, hits = 0;
+    NSNumber *firstSolutionMS = nil;
     unsigned passes = 0, backtracks = 0, deepest = 0, fishingRetries = 0;
     bool deadline = false, complete = true;
     for (NSDictionary *attempt in attempts) {
@@ -175,8 +227,20 @@ static void CheckSearchAttemptTrace(NSDictionary *trace) {
                 @"statisticsAvailable", @"evaluated", @"evaluationCalls", @"evaluationCacheHits", @"searchPasses",
                 @"firstWaveCombos", @"comboDiversityPasses", @"comboDiversityCandidates", @"comboDiversityRounds",
                 @"backtracks", @"exploredDepth", @"stepLimit", @"beam",
-                @"fishingRequested", @"fishing", @"diagonal"])
+                @"fishingRequested", @"fishing", @"diagonal", @"startedAfterMS", @"attackAlternativeMS",
+                @"stopStalledAttackAlternatives", @"attackAlternativesStoppedEarly"])
             Check([attempt[key] isKindOfClass:NSNumber.class], "each attempt retains its own limits and search statistics");
+        if ([attempt[@"status"] isEqual:@"solved"]) {
+            Check([attempt[@"firstSolutionMS"] isKindOfClass:NSNumber.class] && [attempt[@"lastImprovementMS"] isKindOfClass:NSNumber.class],
+                "safe solved attempts have numeric solution timestamps even for sub-millisecond routes");
+            const double first = [attempt[@"firstSolutionMS"] doubleValue];
+            const double last = [attempt[@"lastImprovementMS"] doubleValue];
+            Check(first >= 0 && last >= first && last < [attempt[@"wallElapsedMS"] doubleValue] + 1,
+                "the first retained solution and final improvement fall within the measured attempt");
+            if (!firstSolutionMS) firstSolutionMS = @([attempt[@"startedAfterMS"] doubleValue] + first);
+        } else Check(attempt[@"firstSolutionMS"] == NSNull.null && attempt[@"lastImprovementMS"] == NSNull.null,
+            "failed, unsafe and candidate-free attempts have no solution timestamps");
+        if ([attempt[@"soloRetry"] boolValue]) retryMS += [attempt[@"wallElapsedMS"] unsignedLongLongValue];
         NSDictionary *expansion=attempt[@"beamExpansion"];
         Check([expansion[@"known"] isKindOfClass:NSNumber.class], "each attempt marks whether generic expansion was measured");
         if ([expansion[@"known"] boolValue]) {
@@ -207,6 +271,8 @@ static void CheckSearchAttemptTrace(NSDictionary *trace) {
                 "the pruning ring is exported chronologically with bounded selection counts");
         }
         const bool fishingRequested = [attempt[@"fishingRequested"] boolValue];
+        if (fishingRequested) Check(![attempt[@"stopStalledAttackAlternatives"] boolValue],
+            "a real take never opts in to ordinary post-solution attack pruning");
         fishingRetries += fishingRequested && [attempt[@"soloRetry"] boolValue];
         const bool multiFishing = [attempt[@"multiFishing"] boolValue];
         if ([attempt[@"evaluationBreakdownKnown"] boolValue]) {
@@ -268,6 +334,12 @@ static void CheckSearchAttemptTrace(NSDictionary *trace) {
         "fishingRetries counts each single-take and multi-take retry attempt, excluding ordinary retries");
     Check([trace[@"totalElapsedMS"] unsignedLongLongValue] >= wallMS,
         "the complete job covers the summed wall time of its search attempts");
+    NSDictionary *timing = trace[@"stageTiming"];
+    Check([timing[@"ordinaryMS"] unsignedLongLongValue] + [timing[@"singleFishingMS"] unsignedLongLongValue] +
+        [timing[@"multiFishingMS"] unsignedLongLongValue] + [timing[@"attackRefinementMS"] unsignedLongLongValue] ==
+            [trace[@"totalElapsedMS"] unsignedLongLongValue] && [timing[@"retryMS"] isEqual:@(retryMS)] &&
+        [timing[@"firstSolutionMS"] isEqual:firstSolutionMS ?: (id)NSNull.null],
+        "stage intervals cover the generation exactly and include the wait for earlier failed attempts before the first solution");
     Check([trace[@"totalEvaluated"] unsignedLongLongValue] == evaluated &&
         [trace[@"totalEvaluationCalls"] unsignedLongLongValue] == calls &&
         [trace[@"totalEvaluationCacheHits"] unsignedLongLongValue] == hits &&

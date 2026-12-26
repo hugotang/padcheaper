@@ -175,10 +175,11 @@ bool SixFourPanelGuideEligible(const PHOrbBoard &board, const PHOrbSolveOptions 
     return colors==63;
 }
 
+template <typename RecordSolution>
 bool SearchSixFourGuide(const PHOrbBoard &board, const PHOrbSolveOptions &options, const Context &context,
     const std::atomic_bool &cancel, Clock::time_point start, Clock::time_point deadline, Node &best, bool &found,
     unsigned &evaluated, unsigned &exploredDepth, unsigned &passes, unsigned &guidePasses,
-    unsigned &guideCandidates, EvaluationCache &cache, bool panel=false) {
+    unsigned &guideCandidates, EvaluationCache &cache, const RecordSolution &recordSolution, bool panel=false) {
     SixFourGuide guide(context,panel);
     const unsigned size=context.width*context.height;
     const auto interrupted=[&]() { return cancel.load(std::memory_order_relaxed) || Clock::now()>=deadline; };
@@ -282,7 +283,10 @@ bool SearchSixFourGuide(const PHOrbBoard &board, const PHOrbSolveOptions &option
                             candidate.score.result.hazardsSafe=false;
                         if (candidate.score.result.goalsMet && candidate.score.result.hazardsSafe) {
                             if (!found || Better(candidate,best,options.thornComboPriority,context.allowPoisonWithHeartFour,
-                                context.activity,true,context.fixedBoard,context.attack.masterTiming)) { best=candidate; found=true; }
+                                context.activity,true,context.fixedBoard,context.attack.masterTiming)) {
+                                best=candidate; found=true;
+                                recordSolution();
+                            }
                             if (!context.healing.target && !candidate.score.result.attackPreference &&
                                 !context.attack.minimal) return true;
                         }
@@ -307,6 +311,7 @@ bool SearchSixFourGuide(const PHOrbBoard &board, const PHOrbSolveOptions &option
                 candidate.score.result.hazardsSafe=false;
             if (!found || Better(candidate,best,options.thornComboPriority,context.allowPoisonWithHeartFour,context.activity,true,context.fixedBoard,context.attack.masterTiming)) {
                 best=candidate; found=true;
+                recordSolution();
             }
         }
     }

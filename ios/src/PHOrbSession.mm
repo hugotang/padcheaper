@@ -386,11 +386,19 @@ NSDictionary *FourLeaderOutcome(NSDictionary *proof, const PHOrbGoalSet &goals,
 }
 
 NSMutableDictionary *SearchAttemptTrace(const PHOrbSolveOptions &options, PHOrbSolveStatus status,
-                                       const PHOrbRoute &route, uint64_t wallElapsedMS) {
+                                       const PHOrbRoute &route, std::chrono::steady_clock::time_point jobStart,
+                                       std::chrono::steady_clock::time_point attemptStart) {
+    const auto wallElapsedMS = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - attemptStart).count();
+    const auto offset = std::chrono::duration_cast<std::chrono::microseconds>(attemptStart - jobStart).count();
     const bool statisticsAvailable = PHOrbHasSearchCandidate(status, route);
+    const bool solved = statisticsAvailable && status == PHOrbSolveStatus::Solved && route.goalsMet && route.hazardsSafe;
     NSMutableDictionary *trace = [@{@"goals":PHOrbGoalsJSON(&options.goals), @"status":SolveStatusName(status),
         @"minimumFirstWaveCombos":@(options.goals.minimumFirstWaveCombos), @"comboFirstWaveRequired":@(options.goals.comboFirstWave),
         @"budgetMS":@(options.milliseconds), @"elapsedMS":@(route.elapsedMS), @"wallElapsedMS":@(wallElapsedMS),
+        @"startedAfterMS":@(offset / 1000.0),
+        @"firstSolutionMS":solved ? @(route.firstSolutionMicros / 1000.0) : (id)NSNull.null,
+        @"lastImprovementMS":solved ? @(route.lastImprovementMicros / 1000.0) : (id)NSNull.null,
         @"statisticsAvailable":@(statisticsAvailable), @"deadlineKnown":@(statisticsAvailable),
         @"evaluationBreakdownKnown":@(statisticsAvailable),
         @"stopAtFirstSolution":@(options.stopAtFirstSolution),
@@ -410,6 +418,9 @@ NSMutableDictionary *SearchAttemptTrace(const PHOrbSolveOptions &options, PHOrbS
         @"attackAlternativePasses":@(route.attackAlternativePasses),
         @"attackAlternativeCandidates":@(route.attackAlternativeCandidates),
         @"attackAlternativeImprovements":@(route.attackAlternativeImprovements),
+        @"attackAlternativeMS":@(route.attackAlternativeMicros / 1000.0),
+        @"stopStalledAttackAlternatives":@(options.stopStalledAttackAlternatives),
+        @"attackAlternativesStoppedEarly":@(route.attackAlternativesStoppedEarly),
         @"sixFourRepairPasses":@(route.sixFourRepairPasses),
         @"sixFourRepairCandidates":@(route.sixFourRepairCandidates),
         @"sixFourGuidePasses":@(route.sixFourGuidePasses),
@@ -480,6 +491,7 @@ PHOrbRoute ExecutableMultiFishing(const PHOrbMultiFishingResult &result) {
     route.allowThornFishing = path.allowThornFishing;
     route.thornDamage = path.thornDamage; route.thornContacts = path.thornContacts;
     route.evaluated = result.evaluated; route.elapsedMS = result.elapsedMS;
+    route.firstSolutionMicros = route.lastImprovementMicros = result.firstSolutionMicros;
     route.evaluationCalls = result.evaluationCalls; route.evaluationCacheHits = result.evaluationCacheHits;
     route.searchPasses = result.plansSearched; route.exploredDepth = result.exploredDepth;
     route.deadlineReached = result.deadlineReached;
@@ -641,7 +653,7 @@ struct EightPreparationState {
     bool _openingInFlight, _openingAcknowledged, _openingStarted, _openingPuzzlePending, _openingManual;
     PHOrbSnapshot _openingBefore;
     NSDictionary *_searchTrace, *_lastFailedSearch, *_lastFishingSuccess, *_lastAssistRecoverySuccess, *_lastUnmatchableRecoverySuccess;
-    NSDictionary *_lastSpinnerSuccess, *_lastSpinnerFailure;
+    NSDictionary *_lastSpinnerSuccess, *_lastSpinnerFailure, *_slowestSpinnerFailure;
     NSMutableArray<NSDictionary *> *_spinnerHistory;
     NSDictionary *_lastReadIssue;
     NSString *_liveReadReason;
@@ -665,6 +677,7 @@ struct EightPreparationState {
     NSMutableArray<NSDictionary *> *_executionHistory;
     bool _recordingExecution;
     PHOrbSolveOptions _solveOptions;
+    unsigned _soloSupplementMS;
     NSUInteger _generation, _completed, _cancelled, _sentFrames, _confirmed;
     NSUInteger _target;
     uintptr_t _ownedOrb;
@@ -745,6 +758,7 @@ struct EightPreparationState {
         _openingLog = [NSMutableArray array];
         _searchTrace = @{}; _lastFailedSearch = @{}; _lastFishingSuccess = @{};
         _lastSpinnerSuccess = @{}; _lastSpinnerFailure = @{}; _spinnerHistory = [NSMutableArray array];
+        _slowestSpinnerFailure = @{};
         _lastAssistRecoverySuccess = @{}; _lastUnmatchableRecoverySuccess = @{};
         _executionHistory = [NSMutableArray array];
         _assistTrace = @{}; _unmatchableTrace = @{};
@@ -1072,17 +1086,15 @@ struct EightPreparationState {
         evaluation.goalsMet && evaluation.hazardsSafe && contacts == _route.thornContacts;
 }
 - (void)beginSolve {
+    // Verified team fallback calls beginSolveWithTeamFallback directly. A new
+    // puzzle starts here, including after a skill changes the board.
+    _soloSupplementMS = PHOrbSoloRetryMilliseconds;
     [self beginSolveWithTeamFallback:nil];
 }
-- (BOOL)tryNextTeamTurnPlan:(NSString *)status goals:(NSArray *)goals {
-    if ([self tryNextFourPlan:status goals:goals]) return YES;
+- (NSString *)nextTeamTurnTier {
     NSString *tier = _goalPlan[@"teamTurnTier"];
     const auto &leader = _preview.assistRecovery;
-    if ((!_auto.active() && !_smartOnceActive) || _auto.eight() || _fixedOnceActive || _requiredWaitRules ||
-        _preview.multiplayer.kind==PHOrbMultiplayerFour ||
-        (!_smartOnceActive && (_activeProfile[@"fixedPlan"] || _activeProfile[@"activity"])) ||
-        ![_goalPlan[@"teamTurnLeaderRequired"] boolValue] || [tier isEqual:@"shield"] ||
-        !PHOrbCanPreview(&_live) || !PHOrbSameAutomation(&_preview,&_live)) return NO;
+    if (![_goalPlan[@"teamTurnLeaderRequired"] boolValue] || [tier isEqual:@"shield"]) return nil;
     const BOOL shield = leader.leaderShieldKnown && !leader.leaderShieldUnavailable;
     const BOOL distinctAttack = !shield || leader.leaderMinimumTotalCombo != leader.leaderShieldMinimumCombo ||
         ![PHOrbGoalsJSON(&leader.leaderGoals) isEqual:PHOrbGoalsJSON(&leader.leaderShieldGoals)];
@@ -1091,16 +1103,24 @@ struct EightPreparationState {
     const BOOL separateAttack = leader.leaderAttackGoalsKnown && (shield || leader.leaderShieldUnavailable) &&
         (leader.leaderShieldUnavailable || leader.leaderGoalOverflow || leader.leaderMinimumTotalCombo!=leader.leaderAttackMinimumCombo ||
         ![[NSSet setWithArray:PHOrbGoalsJSON(&leader.leaderGoals)] isEqualToSet:[NSSet setWithArray:PHOrbGoalsJSON(&leader.leaderAttackGoals)]]);
-    NSString *next = nil;
     if ([tier isEqual:@"recipe"] && leader.leaderAttackFloorKnown && !leader.leaderAttackUnavailable && !leader.leaderShieldUnavailable &&
         (leader.leaderGoals.count || leader.leaderMinimumTotalCombo) && recipeAddsGoals)
-        next = @"leader-attack";
-    else if (separateAttack && _preview.multiplayer.kind==PHOrbMultiplayerNone && ![tier isEqual:@"unshielded-attack"]) next=@"unshielded-attack";
-    else if (shield && (distinctAttack || [tier isEqual:@"unshielded-attack"] || ([tier isEqual:@"recipe"] && recipeAddsGoals))) next = @"shield";
+        return @"leader-attack";
+    if (separateAttack && _preview.multiplayer.kind==PHOrbMultiplayerNone && ![tier isEqual:@"unshielded-attack"]) return @"unshielded-attack";
+    if (shield && (distinctAttack || [tier isEqual:@"unshielded-attack"] || ([tier isEqual:@"recipe"] && recipeAddsGoals))) return @"shield";
+    return nil;
+}
+- (BOOL)tryNextTeamTurnPlan:(NSString *)status goals:(NSArray *)goals {
+    if ([self tryNextFourPlan:status goals:goals]) return YES;
+    if ((!_auto.active() && !_smartOnceActive) || _auto.eight() || _fixedOnceActive || _requiredWaitRules ||
+        _preview.multiplayer.kind==PHOrbMultiplayerFour ||
+        (!_smartOnceActive && (_activeProfile[@"fixedPlan"] || _activeProfile[@"activity"])) ||
+        !PHOrbCanPreview(&_live) || !PHOrbSameAutomation(&_preview,&_live)) return NO;
+    NSString *next = [self nextTeamTurnTier];
     if (!next) return NO;
     [self beginSolveWithTeamFallback:@{@"tier":next, @"status":status, @"goals":goals ?: @[],
         @"threat":_goalPlan[@"teamTurnThreat"] ?: @{},
-        @"signature":@(leader.leaderSignature)}];
+        @"signature":@(_preview.assistRecovery.leaderSignature)}];
     return YES;
 }
 - (void)beginSolveWithTeamFallback:(NSDictionary *)failedAttack {
@@ -1574,7 +1594,6 @@ struct EightPreparationState {
         if (![_goalPlan[@"teamTurnTier"] isEqual:@"four-combo"]) budgetMS=std::max(1u,budgetMS/2);
         options.milliseconds=budgetMS;
     }
-    _solveOptions = options;
     const PHOrbBoard board = _preview.board;
     const bool solo = PHBattleIsSinglePlayer(_preview.identity.entryMode, _preview.identity.multiplayer) &&
         !_auto.eight() && !_preview.multiplayerDisabled;
@@ -1582,6 +1601,12 @@ struct EightPreparationState {
     NSDictionary *const goalPlan = _goalPlan;
     NSArray<NSDictionary *> *const assistCandidates = goalPlan[@"assistRecoveryCandidates"] ?: @[];
     const bool multiNeedsRecovery = solo && (_auto.active() || _fixedOnceActive) && assistForBoard && _preview.assistRecovery.turns;
+    const bool sharedSolo = solo && _auto.active() && _preview.multiplayer.kind == PHOrbMultiplayerNone &&
+        !fixedBoard && !_activeProfile[@"activity"] && !_stageLightQuick && !_stageAvoidColors && !_requiredWaitRules &&
+        !multiNeedsRecovery && !assistFishingOnly && !assistCandidates.count && !_preview.unmatchableRecovery.valid &&
+        ![goalPlan[@"teamTurnRecovery"] boolValue];
+    options.stopStalledAttackAlternatives = sharedSolo && ![goalPlan[@"recoveryActive"] boolValue];
+    _solveOptions = options;
     // This exact first-wave geometry cannot fit within the existing exchange
     // cap. Detect it before ordinary/single/multi searches; no timing estimate
     // or native permission follows from this necessary lower bound.
@@ -1618,6 +1643,7 @@ struct EightPreparationState {
     const auto cancel = _cancel;
     const PHOrbAssistRecoveryState multiRecovery = _preview.assistRecovery;
     PHOrbSolveOptions multiBaseOptions = options;
+    multiBaseOptions.stopStalledAttackAlternatives = false;
     bool multiGoalsValid = true;
     if (multiNeedsRecovery) {
         multiGoalsValid = PHOrbReadGoals(_goalPlan[@"assistRecoveryBaseGoals"], &multiBaseOptions.goals);
@@ -1653,6 +1679,9 @@ struct EightPreparationState {
         if (![singleEligibility isEqual:@"eligible"]) fishCell = -1;
     }
     NSString *const singleFishingEligibility = singleEligibility;
+    const bool hasMultiCell = multiEligible && (board.spinnerMask & ~board.tapeMask);
+    const bool reserveFallback = sharedSolo && (hasMultiCell || fishCell >= 0) && [self nextTeamTurnTier] != nil;
+    const PHOrbSoloSearchBudget soloBudget{options.milliseconds, _soloSupplementMS, reserveFallback};
     const unsigned ordinaryStageMS = !solo && (multiEligible || fishCell >= 0) ?
         std::max(1u,options.milliseconds / 2) : options.milliseconds;
     const NSUInteger generation = _generation;
@@ -1678,14 +1707,18 @@ struct EightPreparationState {
         NSMutableArray *multiAttempts = [NSMutableArray array];
         NSDictionary *multiCoverage = @{@"started":@NO,@"reason":multiEligible ? @"ordinary-route-satisfied" : multiEligibility};
         const auto start = std::chrono::steady_clock::now();
+        const auto elapsedMS = [&]() -> uint64_t {
+            return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
+        };
+        const auto retryBudget = [&](unsigned previous, unsigned pending) {
+            return sharedSolo ? soloBudget.retryMS(elapsedMS(), previous, pending) : PHOrbSoloRetryMilliseconds;
+        };
         const auto solveAttempt = [&](const PHOrbSolveOptions &trial, PHOrbRoute &candidate, NSDictionary *details,
                                       const PHOrbRoute *attackPrefix = nullptr) {
             const auto attemptStart = std::chrono::steady_clock::now();
             const auto status = attackPrefix ? PHOrbSolveFixedAttackSuffix(board,trial,*attackPrefix,*cancel,candidate) :
                 PHOrbSolve(board,trial,*cancel,candidate);
-            const auto wallElapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
-                std::chrono::steady_clock::now() - attemptStart).count();
-            NSMutableDictionary *attempt = SearchAttemptTrace(trial, status, candidate, uint64_t(wallElapsed));
+            NSMutableDictionary *attempt = SearchAttemptTrace(trial, status, candidate, start, attemptStart);
             [attempt addEntriesFromDictionary:details]; [attempts addObject:attempt];
             return status;
         };
@@ -1695,7 +1728,7 @@ struct EightPreparationState {
         const bool compareAllocations = choices > 1 && options.attack.minimal;
         PHOrbEvaluation bestAllocation{};
         for (NSUInteger choice = 0; choice < choices; ++choice) {
-            const auto spent = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
+            const auto spent = elapsedMS();
             if (cancel->load(std::memory_order_relaxed) || (assistCandidates.count && spent >= options.milliseconds)) break;
             PHOrbSolveOptions trial = options;
             // Leave part of this one native-window deadline for real takes.
@@ -1742,9 +1775,26 @@ struct EightPreparationState {
                 cancel->load(std::memory_order_relaxed) ? @"cancelled" :
                 options.milliseconds >= PHOrbSoloRetryMilliseconds ? @"initial-budget-already-extended" :
                 result == PHOrbSolveStatus::Solved ? @"ordinary-route-satisfied" : @"no-retryable-candidate";
-        if (retryDecision == PHOrbSoloRetryDecision::Retry) {
+        // Check actual colour inventory before reserving an exchange slice.
+        // A failed precheck can leave room for a longer ordinary search.
+        const auto rankColors = [&] {
+            auto trial = options; trial.fishCell = fishCell;
+            return PHOrbPlanFishing(board, trial);
+        };
+        const bool rankedForRetry = sharedSolo && fishCell >= 0 && retryDecision == PHOrbSoloRetryDecision::Retry;
+        uint64_t earlyRankingMS = 0;
+        if (rankedForRetry) {
+            const auto beforeRanking = elapsedMS();
+            fishingPlan = rankColors();
+            earlyRankingMS = elapsedMS() - beforeRanking;
+        }
+        const unsigned ordinaryRetryMS = retryDecision == PHOrbSoloRetryDecision::Retry ?
+            retryBudget(options.milliseconds, fishingPlan.selectedCount + unsigned(hasMultiCell)) : 0;
+        if (retryDecision == PHOrbSoloRetryDecision::Retry && !ordinaryRetryMS)
+            soloRetrySkipped = @"shared-budget-insufficient-for-longer-retry";
+        if (ordinaryRetryMS && !cancel->load(std::memory_order_relaxed)) {
             soloRetrySkipped = @"retry-performed";
-            PHOrbSolveOptions trial = selectedOptions; trial.milliseconds = PHOrbSoloRetryMilliseconds;
+            PHOrbSolveOptions trial = selectedOptions; trial.milliseconds = ordinaryRetryMS;
             PHOrbRoute candidate{};
             if (panelOnce) trial.retryFocusGoal = PHOrbScarceFourRetryFocus(board,trial.goals,route);
             NSDictionary *details = trial.retryFocusGoal < trial.goals.count ?
@@ -1755,14 +1805,14 @@ struct EightPreparationState {
                 selectedAttemptIndex = NSInteger(attempts.count) - 1;
             }
         }
-        // Rank after the ordinary search fails. Combo can need an off-shape
-        // colour; exclude impossible exchanges before the two-colour cap.
+        const auto ordinaryMS = elapsedMS() - earlyRankingMS;
+        // Combo can need an off-shape colour. Reuse the inventory if a
+        // timed-out ordinary search already required it for budgeting.
         const bool incompatibleBase = result == PHOrbSolveStatus::IncompatibleGoals && !multiNeedsRecovery && !assistCandidates.count;
         if (incompatibleBase && fishCell >= 0) singleNotAttempted = @"incompatible-match-rule";
         if (fishCell >= 0 && !incompatibleBase && !cancel->load(std::memory_order_relaxed) &&
             !(result == PHOrbSolveStatus::Solved && route.goalsMet && route.hazardsSafe)) {
-            auto trial = options; trial.fishCell = fishCell;
-            fishingPlan = PHOrbPlanFishing(board, trial);
+            if (!rankedForRetry) fishingPlan = rankColors();
             singleNotAttempted = fishingPlan.selectedCount ? @"shared-search-budget-exhausted" : @"no-feasible-color";
         }
         for (unsigned choice = 0; choice < fishingPlan.selectedCount; ++choice) {
@@ -1770,12 +1820,16 @@ struct EightPreparationState {
                 (result == PHOrbSolveStatus::Solved && route.goalsMet && route.hazardsSafe)) break;
             PHOrbSolveOptions trial = options;
             trial.fishCell = fishCell; trial.fishColor = fishingPlan.candidates[choice].color; trial.steps = fishSteps;
-            if (!solo) {
-                const auto spent = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
+            trial.stopStalledAttackAlternatives = false;
+            const unsigned pending = fishingPlan.selectedCount - choice - 1 + unsigned(sharedSolo ? hasMultiCell : multiEligible);
+            if (sharedSolo) {
+                trial.milliseconds = soloBudget.initialMS(elapsedMS(), pending);
+            } else if (!solo) {
+                const auto spent = elapsedMS();
                 if (spent >= options.milliseconds) break;
-                trial.milliseconds = unsigned(options.milliseconds - spent) / (fishingPlan.selectedCount - choice + unsigned(multiEligible));
-                if (!trial.milliseconds) break;
+                trial.milliseconds = unsigned(options.milliseconds - spent) / (1 + pending);
             }
+            if (!trial.milliseconds) break;
             PHOrbSearchWithSoloRetry(trial, solo, assistCandidates.count != 0, *cancel,
                 [&](const PHOrbSolveOptions &fishOptions, PHOrbRoute &candidate, bool retry) {
                     singleNotAttempted = @"";
@@ -1785,8 +1839,13 @@ struct EightPreparationState {
                         selectedAttemptIndex = NSInteger(attempts.count) - 1;
                     }
                     return status;
+                }, [&] {
+                    const unsigned extended = retryBudget(trial.milliseconds, pending);
+                    if (!extended) attempts.lastObject[@"soloRetrySkipped"] = @"shared-budget-insufficient-for-longer-retry";
+                    return extended;
                 });
         }
+        const auto beforeMultiMS = elapsedMS();
         if (multiEligible) multiCoverage = @{@"started":@NO,@"reason":
             cancel->load(std::memory_order_relaxed) ? @"cancelled" :
             incompatibleBase ? @"incompatible-match-rule" :
@@ -1800,11 +1859,13 @@ struct EightPreparationState {
                 if ((board.spinnerMask & (UINT64_C(1) << i)) && !(board.tapeMask & (UINT64_C(1) << i))) cells.push_back(i);
             const auto multiStarted = std::chrono::steady_clock::now();
             NSString *endReason = cells.empty() ? @"no-eligible-cell" : @"all-attempted";
-            unsigned passBudgetMS = options.milliseconds;
+            const unsigned initialPassMS = sharedSolo ? soloBudget.initialMS(elapsedMS(), 0) : options.milliseconds;
+            unsigned passBudgetMS = initialPassMS;
             NSUInteger passAttempts = 0;
-            bool multiRetried = false;
+            NSString *retrySkipped = @"";
             std::vector<bool> retryGeometry(cells.size(),false);
-            for (unsigned pass = 0; pass < 2; ++pass) {
+            if (!passBudgetMS && !cells.empty()) endReason = @"shared-search-budget-exhausted";
+            for (unsigned pass = 0; passBudgetMS && pass < 2; ++pass) {
                 const auto passStarted = std::chrono::steady_clock::now();
                 const auto multiDeadline = (solo ? passStarted : start) + std::chrono::milliseconds(passBudgetMS);
                 bool timeLimited = false;
@@ -1829,10 +1890,10 @@ struct EightPreparationState {
                     if (!pass) retryGeometry[index] = PHOrbRetryFishingGeometry(candidate.inventory.minimumExchanges,
                         candidate.geometryPlanSlicesExpired,candidate.geometryPlansBudgetSkipped,candidate.inventory.geometryDeadlineReached);
                     const auto candidateRoute = ExecutableMultiFishing(candidate);
-                    const auto wallMS = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - now).count();
                     auto described = trial; described.goals = candidate.route.count ? candidate.route.plan.goals : trial.goals;
                     described.fishColor = candidateRoute.fishColor;
-                    NSMutableDictionary *attempt = SearchAttemptTrace(described,status,candidateRoute,uint64_t(wallMS));
+                    NSMutableDictionary *attempt = SearchAttemptTrace(described,status,candidateRoute,start,now);
+                    attempt[@"passBudgetMS"] = @(passBudgetMS);
                     [attempt addEntriesFromDictionary:MultiFishingAttemptDetails(candidate,trial.fishCell,board,multiTiming)];
                     attempt[@"exchanges"] = FishingExchangesTrace(candidateRoute);
                     // Multi-take planning requests an inventory, not the default
@@ -1864,9 +1925,11 @@ struct EightPreparationState {
                         endReason = @"solved"; break;
                     }
                 }
-                if (!PHOrbShouldRetryMultiFishing(solo, cancel->load(std::memory_order_relaxed), passBudgetMS,
+                if (pass || !PHOrbShouldRetryMultiFishing(solo, cancel->load(std::memory_order_relaxed), passBudgetMS,
                         [endReason isEqual:@"solved"], timeLimited)) break;
-                passBudgetMS = PHOrbSoloRetryMilliseconds; multiRetried = true;
+                const unsigned extended = retryBudget(passBudgetMS, 0);
+                if (!extended) { retrySkipped = @"shared-budget-insufficient-for-longer-retry"; break; }
+                passBudgetMS = extended;
             }
             NSMutableArray *eligibleCells = [NSMutableArray array], *unsearchedCells = [NSMutableArray array];
             for (size_t index = 0; index < cells.size(); ++index) {
@@ -1875,9 +1938,10 @@ struct EightPreparationState {
             }
             const auto wallMS = std::chrono::duration_cast<std::chrono::milliseconds>(
                 std::chrono::steady_clock::now() - multiStarted).count();
-            multiCoverage = @{@"started":@YES,@"eligibleCells":eligibleCells,@"attemptedCells":@(passAttempts),
-                @"unsearchedCells":unsearchedCells,@"endReason":endReason,@"budgetMS":@(options.milliseconds),
-                @"soloRetry":@(multiRetried),@"finalPassBudgetMS":@(passBudgetMS),@"wallElapsedMS":@(wallMS)};
+            multiCoverage = @{@"started":@(multiAttempts.count != 0),@"eligibleCells":eligibleCells,@"attemptedCells":@(passAttempts),
+                @"unsearchedCells":unsearchedCells,@"endReason":endReason,@"budgetMS":@(initialPassMS),
+                @"soloRetry":[multiAttempts.lastObject objectForKey:@"soloRetry"] ?: @NO,@"soloRetrySkipped":retrySkipped,
+                @"finalPassBudgetMS":@(passBudgetMS),@"wallElapsedMS":@(wallMS)};
         }
         // A feasible fixed attack is a baseline, not the end of optimization.
         // Only ordinary solo solutions enter this optional stage; all existing
@@ -1885,7 +1949,7 @@ struct EightPreparationState {
         NSMutableDictionary *attackQuality = [@{@"started":@NO,@"selected":@NO,
             @"reason":@"not-eligible",@"attempts":@0} mutableCopy];
         const auto qualityStart = std::chrono::steady_clock::now();
-        const auto beforeQualityMS = std::chrono::duration_cast<std::chrono::milliseconds>(qualityStart-start).count();
+        const uint64_t beforeQualityMS = std::chrono::duration_cast<std::chrono::milliseconds>(qualityStart-start).count();
         const unsigned qualityBudget = PHOrbAttackQualityBudget(solo,multiNeedsRecovery || assistCandidates.count,
             cancel->load(std::memory_order_relaxed),options,result,route,uint64_t(beforeQualityMS));
         if (!qualityBudget && solo && options.fixedBoard.mode==PHOrbFixedBoardMode::FourAttack &&
@@ -1963,8 +2027,7 @@ struct EightPreparationState {
                             *cancel,multiCandidate,PHOrbMultiFishingMaxGeometryExtra);
                         candidate=ExecutableMultiFishing(multiCandidate);
                         auto described=trial; described.fishColor=candidate.fishColor;
-                        const auto wall=std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-now).count();
-                        attempt=SearchAttemptTrace(described,status,candidate,uint64_t(wall));
+                        attempt=SearchAttemptTrace(described,status,candidate,start,now);
                         [attempt addEntriesFromDictionary:MultiFishingAttemptDetails(multiCandidate,trial.fishCell,board,multiTiming)];
                         attempt[@"exchanges"]=FishingExchangesTrace(candidate); attempt[@"attackQuality"]=@YES;
                         if (!candidate.fishingExchangeCount) [attempt removeObjectForKey:@"fishColor"];
@@ -2001,6 +2064,8 @@ struct EightPreparationState {
                     route=candidate; selectedOptions=original; selectedMulti=multi;
                     selectedAttemptIndex=NSInteger(attempts.count)-1; retained=checked;
                     attempt[@"qualityAccepted"]=@YES;
+                    attempt[@"qualityAcceptedAfterMS"]=@(std::chrono::duration<double,std::milli>(
+                        std::chrono::steady_clock::now()-start).count());
                     attackQuality[@"selected"]=@YES; attackQuality[@"reason"]=@"improved";
                     attackQuality[@"selectedFirstWaveFours"]=@(retained.firstWaveFours);
                     attackQuality[@"selectedFirstWaveCombos"]=@(retained.firstWaveCombos);
@@ -2023,6 +2088,7 @@ struct EightPreparationState {
                     std::chrono::steady_clock::now()-qualityStart).count());
             }
         }
+        const auto searchElapsed = elapsedMS();
         // Retain the original configured/shared budget for existing callers.
         // The selected attempt separately records its actual slice/retry budget.
         selectedOptions.milliseconds = options.milliseconds;
@@ -2032,7 +2098,20 @@ struct EightPreparationState {
         unsigned totalSearchPasses = 0, totalBacktracks = 0, maximumExploredDepth = 0;
         unsigned ordinarySearchPasses = 0, ordinaryBacktracks = 0, fishingRetries = 0;
         bool anyAttemptDeadlineReached = false, totalStatisticsComplete = true, anyFishingAttempt = false;
+        NSNumber *firstSolutionMS = nil, *lastImprovementMS = nil;
+        uint64_t retryMS = 0;
+        double attackAlternativeMS = 0;
+        bool stoppedEarly = false;
         for (NSDictionary *attempt in attempts) {
+            if ([attempt[@"firstSolutionMS"] isKindOfClass:NSNumber.class]) {
+                const double offset = [attempt[@"startedAfterMS"] doubleValue];
+                if (!firstSolutionMS) firstSolutionMS = @(offset + [attempt[@"firstSolutionMS"] doubleValue]);
+                if (attempt == selectedAttempt) lastImprovementMS = @(offset + [attempt[@"lastImprovementMS"] doubleValue]);
+            }
+            if ([attempt[@"qualityAccepted"] boolValue]) lastImprovementMS = attempt[@"qualityAcceptedAfterMS"];
+            if ([attempt[@"soloRetry"] boolValue]) retryMS += [attempt[@"wallElapsedMS"] unsignedLongLongValue];
+            attackAlternativeMS += [attempt[@"attackAlternativeMS"] doubleValue];
+            stoppedEarly |= [attempt[@"attackAlternativesStoppedEarly"] boolValue];
             totalEvaluated += [attempt[@"evaluated"] unsignedLongLongValue];
             totalEvaluationCalls += [attempt[@"evaluationCalls"] unsignedLongLongValue];
             totalEvaluationCacheHits += [attempt[@"evaluationCacheHits"] unsignedLongLongValue];
@@ -2050,7 +2129,17 @@ struct EightPreparationState {
             }
             totalStatisticsComplete &= [attempt[@"statisticsAvailable"] boolValue] && [attempt[@"evaluationBreakdownKnown"] boolValue];
         }
-        const auto searchElapsed = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
+        // Four stages cover the worker search. Retries and
+        // optional attack directions are subsets of those intervals.
+        const unsigned supplementAfterMS = soloBudget.carryMS(searchElapsed);
+        NSDictionary *stageTiming = @{@"ordinaryMS":@(ordinaryMS), @"singleFishingMS":@(beforeMultiMS - ordinaryMS),
+            @"multiFishingMS":@(beforeQualityMS - beforeMultiMS), @"attackRefinementMS":@(searchElapsed - beforeQualityMS),
+            @"retryMS":@(retryMS), @"attackAlternativeMS":@(attackAlternativeMS), @"attackAlternativesStoppedEarly":@(stoppedEarly),
+            @"firstSolutionMS":firstSolutionMS ?: (id)NSNull.null, @"lastImprovementMS":lastImprovementMS ?: (id)NSNull.null,
+            @"soloBudgetShared":@(sharedSolo), @"tierBudgetMS":sharedSolo ? @(soloBudget.remainingMS(0)) : (id)NSNull.null,
+            @"fallbackReservedMS":@(soloBudget.fallbackMS()),
+            @"supplementBeforeMS":sharedSolo ? @(soloBudget.supplementMS) : (id)NSNull.null,
+            @"supplementAfterMS":sharedSolo ? @(supplementAfterMS) : (id)NSNull.null};
         // Evaluate the selected prediction on the worker, before a failed
         // recipe can hand off to another tier. No native reads or input here.
         if (cancel->load(std::memory_order_relaxed)) return;
@@ -2082,7 +2171,9 @@ struct EightPreparationState {
             PHOrbSession *session = weakSelf;
             if (!session || generation != session->_generation || session->_phase != PHOrbSessionPhase::Solving ||
                 cancel->load(std::memory_order_relaxed)) return;
+            if (sharedSolo) session->_soloSupplementMS = supplementAfterMS;
             NSMutableDictionary *trace = [session->_searchTrace mutableCopy];
+            trace[@"stageTiming"] = stageTiming;
             // Frame callbacks cover the complete queued job, including retries.
             // A short solve may finish before two frames can be sampled.
             trace[@"solveWindow"] = @{@"machine":@(PHOrbSolverMachine()), @"requestedThreads":@(options.threads),
@@ -2105,6 +2196,8 @@ struct EightPreparationState {
                 ![fishingEligibility isEqual:@"eligible"] ? fishingEligibility :
                 [attackQuality[@"started"] boolValue] ? attackQuality[@"reason"] :
                 result == PHOrbSolveStatus::Solved ? @"ordinary-route-satisfied" :
+                [multiCoverage[@"endReason"] isEqual:@"shared-search-budget-exhausted"] ||
+                [singleNotAttempted isEqual:@"shared-search-budget-exhausted"] ? @"shared-search-budget-exhausted" :
                 ![multiEligibility isEqual:@"eligible"] ? multiEligibility :
                 !solo ? @"shared-search-budget-or-no-feasible-plan" : @"no-feasible-plan";
             const bool explainSearchFailure = result == PHOrbSolveStatus::NoRoute || result == PHOrbSolveStatus::GoalsUnmet ||

@@ -594,6 +594,10 @@ typedef struct {
     PHOrbExpansionDiagnostics beamExpansion;
     PHOrbFiveGroupDiagnostics fiveGroupGuide;
     PHOrbSpinnerGuideDiagnostics spinnerGuide;
+    // Solver wall time from attempt start. A solved route may take less than one microsecond.
+    uint64_t firstSolutionMicros, lastImprovementMicros;
+    uint64_t attackAlternativeMicros; // Optional directions after a legal solution, excluding link rescue.
+    bool attackAlternativesStoppedEarly;
 } PHOrbRoute;
 
 bool PHOrbDimensionsSupported(unsigned width, unsigned height);

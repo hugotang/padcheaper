@@ -1,3 +1,7 @@
+@interface PHOrbSession (SpinnerFailureDiagnosticsTests)
+- (void)rememberFailedSearch;
+@end
+
 static void ColorPhaseDiagnosticSessionTests() {
     // Keep only an equal-colour adjacent pair movable: preview returns the
     // same known failed layout, independent of search beam or route length.
@@ -12,10 +16,12 @@ static void ColorPhaseDiagnosticSessionTests() {
     for (unsigned i = 0; i < 30; ++i) board.flags[i] = board.tapeMask & (UINT64_C(1) << i) ? PHOrbFlagTape : 0;
     PHOrbSession *session = [[PHOrbSession alloc] initWithEngine:engine];
     Check(![session.snapshot[@"spinnerHistory"] count] && ![session.snapshot[@"lastSpinnerSuccess"] count] &&
-        ![session.snapshot[@"lastSpinnerFailure"] count],"a new session starts without spinner evidence");
-    Check([session configureSettings:@{@"quality":@"fast",@"mode":@"manual",@"rules":@[],
+        ![session.snapshot[@"lastSpinnerFailure"] count] && ![session.snapshot[@"slowestSpinnerFailure"] count],
+        "a new session starts without spinner evidence");
+    NSDictionary *fiveColors = @{@"quality":@"fast",@"mode":@"manual",@"rules":@[],
         @"goals":@[@{@"kind":@"colors",@"colors":@31,@"count":@5},
-            @{@"kind":@"match",@"colors":@32,@"count":@1,@"length":@3}]}],"missing-colour diagnostic fixture accepts original goals");
+            @{@"kind":@"match",@"colors":@32,@"count":@1,@"length":@3}]};
+    Check([session configureSettings:fiveColors],"missing-colour diagnostic fixture accepts original goals");
     Check(Preview(session,engine),"known unmet layout remains available as a checked preview");
     NSDictionary *trace = session.snapshot[@"searchTrace"];
     NSDictionary *phases = trace[@"colorPhases"];
@@ -38,6 +44,25 @@ static void ColorPhaseDiagnosticSessionTests() {
     Check([trace[@"spinnerLeaderProof"][@"reason"] isEqual:@"leader-evidence-unavailable"] &&
         [session.snapshot[@"lastSpinnerFailure"] isEqual:trace] && [session.snapshot[@"spinnerHistory"] count] == 1 &&
         [NSJSONSerialization isValidJSONObject:trace],"repeated diagnostics of the same failure keep a single generation");
+    Check([trace[@"stageTiming"][@"ordinaryMS"] isKindOfClass:NSNumber.class] &&
+        [[session.snapshot[@"spinnerHistory"] lastObject][@"stageTiming"] isEqual:trace[@"stageTiming"]] &&
+        ([trace[@"totalElapsedMS"] unsignedLongLongValue] ? [session.snapshot[@"slowestSpinnerFailure"] isEqual:trace] :
+            ![session.snapshot[@"slowestSpinnerFailure"] count]),
+        "only a positive completed search enters the maximum and its stage timing stays with that generation");
+
+    // Give the real fixture deterministic wall times, independent of host speed.
+    // Only the durations model the 5,550 ms and 2 ms failures from 0.5.107.
+    auto recordDuration = [&](unsigned milliseconds) {
+        NSMutableDictionary *timed = [session.snapshot[@"searchTrace"] mutableCopy];
+        timed[@"totalElapsedMS"] = @(milliseconds);
+        [session setValue:[timed copy] forKey:@"searchTrace"];
+        [session rememberFailedSearch];
+    };
+    recordDuration(5550);
+    trace = session.snapshot[@"searchTrace"];
+    Check([session.snapshot[@"slowestSpinnerFailure"] isEqual:trace] && [trace[@"board"][@"types"] count] == 30 &&
+        [trace[@"candidateAttempts"] count] && [trace[@"colorPhases"] isEqual:phases],
+        "the slow failure keeps its original board, attempts and phase evidence");
 
     // The same layout already contains four attack colours. Requiring any
     // four-of-five must not list absent dark as an unmet mandatory colour.
@@ -57,6 +82,8 @@ static void ColorPhaseDiagnosticSessionTests() {
     NSDictionary *success = session.snapshot[@"lastSpinnerSuccess"];
     NSDictionary *summary = [session.snapshot[@"spinnerHistory"] lastObject];
     Check([success[@"capturedSearch"] isEqual:solved] && [success[@"releaseConfirmed"] boolValue] &&
+        [success[@"search"][@"totalElapsedMS"] isEqual:solved[@"totalElapsedMS"]] &&
+        [summary[@"stageTiming"] isEqual:solved[@"stageTiming"]] && [success[@"search"][@"stageTiming"] isEqual:solved[@"stageTiming"]] &&
         [success[@"releaseEvaluation"][@"goalsMet"] boolValue] && [success[@"colorPhases"] isEqual:phases] &&
         [summary[@"generation"] isEqual:success[@"generation"]] && [summary[@"status"] isEqual:@"released"] &&
         [summary[@"spinnerCount"] isEqual:@1] && [summary[@"fishing"] isEqual:@NO] && [summary[@"plannedTakes"] isEqual:@0] &&
@@ -88,6 +115,25 @@ static void ColorPhaseDiagnosticSessionTests() {
         [[history lastObject][@"generation"] isEqual:session.snapshot[@"lastSpinnerFailure"][@"generation"]] &&
         [[history lastObject][@"status"] isEqual:@"cancelled"] && [history lastObject][@"deadline"] == NSNull.null &&
         [history lastObject][@"steps"] == NSNull.null && [history lastObject][@"plannedTakes"] == NSNull.null &&
+        ![[history lastObject][@"stageTiming"] count] && [session.snapshot[@"slowestSpinnerFailure"] isEqual:trace] &&
         [session.snapshot[@"lastSpinnerSuccess"] isEqual:success],
         "the summary ring evicts old generations without losing a release or inventing interrupted solver results");
+
+    [session monitorReadiness];
+    engine->live.present = engine->live.valid = false;
+    Tick(session,engine,Frame(),0.3);
+    [session stopReadinessMonitoring];
+    Check(![session.snapshot[@"skillEvidenceContext"][@"current"] boolValue] && [session.snapshot[@"slowestSpinnerFailure"] isEqual:trace],
+        "leaving the scene preserves the slowest failure for a stopped diagnostic export");
+    engine->live.present = engine->live.valid = true;
+    Check([session configureSettings:fiveColors] && Preview(session,engine),"the same entry can bind again after observation pauses");
+    recordDuration(2);
+    NSDictionary *recent = session.snapshot[@"lastSpinnerFailure"];
+    Check([recent[@"totalElapsedMS"] isEqual:@2] && ![recent[@"generation"] isEqual:trace[@"generation"]] &&
+        [session.snapshot[@"slowestSpinnerFailure"] isEqual:trace],"a brief later failure updates the latest trace without evicting the slow one");
+    ++engine->live.identity.entryHash[0];
+    Tick(session,engine,Frame(),0.3);
+    [session rememberFailedSearch]; // The retained trace still belongs to the preceding battle.
+    Check(![session.snapshot[@"slowestSpinnerFailure"] count] && [session.snapshot[@"lastSpinnerFailure"] isEqual:recent],
+        "a distinct solo entry in the same dungeon starts a fresh maximum and preserves the latest historical failure");
 }

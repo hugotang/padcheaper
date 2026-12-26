@@ -25,6 +25,12 @@ static void ThreeFishingSessionTests() {
             [trace[@"multiFishingSelected"] boolValue] && [trace[@"fishingExchanges"] count] == 2,
             "solo once/continuous, armed 3P and four-spinner continuation once plan two heart takes");
         Check(![trace[@"fishingNotAttemptedMessage"] length],"successful fishing has no unattempted restriction message");
+        NSDictionary *timing = trace[@"stageTiming"];
+        Check([timing[@"soloBudgetShared"] isEqual:@(mode == 1)] &&
+            [timing[@"firstSolutionMS"] isKindOfClass:NSNumber.class] &&
+            [timing[@"firstSolutionMS"] doubleValue] >= [timing[@"ordinaryMS"] doubleValue] &&
+            [timing[@"firstSolutionMS"] isEqual:timing[@"lastImprovementMS"]],
+            "only ordinary solo Auto shares its supplement and the successful two-take search records its first complete solution");
         if (mode >= 3) Check(![session.snapshot[@"automatic"] boolValue] &&
             [trace[@"soloRetrySkipped"] isEqual:@"not-single-player"] &&
             [trace[@"multiplayerSearchBudgetShared"] boolValue] && [trace[@"fishingReservedBudgetMS"] unsignedIntValue] > 0 &&

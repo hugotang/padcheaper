@@ -88,6 +88,23 @@ const one = value => parse(value).records[0];
   assert.doesNotMatch(M.phaseRows(stale.records[0])[0].message, /回血估算/);
 }
 {
+  const slow = {...F.trace(), generation: 4, totalElapsedMS: 5550, stageTiming: {ordinaryMS: 5550}};
+  slow.board.spinnerMask = 2 ** 26;
+  const recent = {generation: 18, board: F.board(), status: 'insufficient-orbs', totalElapsedMS: 2};
+  recent.board.spinnerMask = 2 ** 13;
+  const copied = 'Orb slowestSpinnerFailure (row-major, zero-based path): ' + JSON.stringify(slow);
+  const [search, attempt] = M.parse(copied).records;
+  assert.equal(search.label, 'slowestSpinnerFailure');
+  assert.equal(search.isExecution, false);
+  assert.deepEqual(search.search.stageTiming, slow.stageTiming);
+  assert.deepEqual(search.replay.items[0].types, slow.board.types);
+  assert.equal(attempt.isAttempt, true);
+  assert.equal(attempt.board.spinnerMask, slow.board.spinnerMask);
+  const wrapped = parse({orbState: {lastSpinnerFailure: recent, slowestSpinnerFailure: slow}});
+  assert.deepEqual(wrapped.records.map(r => r.search.totalElapsedMS), [2, 5550, undefined]);
+  assert.equal(parse({lastSpinnerFailure: recent, slowestSpinnerFailure: {}}).records.length, 1);
+}
+{
   const invalid = F.trace(); invalid.path = [0, 29];
   assert.equal(one(invalid).path.length, 0); assert.match(one(invalid).warnings.join(), /相鄰/);
   invalid.path = [0, 7]; assert.equal(one(invalid).path.length, 0, 'explicit non-diagonal mode is enforced');

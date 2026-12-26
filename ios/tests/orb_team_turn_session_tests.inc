@@ -43,6 +43,32 @@ static NSDictionary *CommonTurnSettings(NSArray *rules=@[]) {
     return settings;
 }
 static void TeamAttackAndShieldSessionTests() {
+    // The recipe needs fire, which neither the board nor the spinner can
+    // supply. Only the second board has a usable two-heart exchange entry.
+    for (bool usable : {false,true}) {
+        auto engine = MultiFishingSessionEngine(true);
+        if (!usable) engine->live.board.spinnerMask &= ~(UINT64_C(1) << 14);
+        auto &leader = engine->live.assistRecovery;
+        leader.leaderSignature = 77;
+        leader.leaderGoalsKnown = leader.leaderAttackFloorKnown = true;
+        leader.leaderGoals.count = 1;
+        leader.leaderGoals.items[0] = usable ? PHOrbGoal{PHOrbGoalFour,32,1,0} : PHOrbGoal{PHOrbGoalMatch,4,1,3};
+        NSArray *recipe = @[@{@"kind":@"match",@"colors":@1,@"count":@1,@"length":@3}];
+        NSMutableDictionary *settings = [AssistSettings(NO,recipe) mutableCopy];
+        settings[@"diagonal"] = @YES; settings[@"quality"] = @"thorough";
+        auto session = AssistSession(engine,settings);
+        Check(UntilPhase(session,engine,@"arming"),"a spinner shortage hands the same solo turn to the leader tier");
+        NSDictionary *failed = session.snapshot[@"lastFailedSearch"], *trace = session.snapshot[@"searchTrace"];
+        NSDictionary *before = failed[@"stageTiming"], *after = trace[@"stageTiming"];
+        Check([failed[@"turnObjectives"][@"teamTurnTier"] isEqual:@"recipe"] &&
+            [before[@"fallbackReservedMS"] isEqual:@(usable ? 400 : 0)] && [before[@"tierBudgetMS"] isEqual:@(usable ? 2400 : 2800)] &&
+            [after[@"supplementBeforeMS"] isEqual:before[@"supplementAfterMS"]] && [trace[@"ordinaryStageBudgetMS"] isEqual:@800] &&
+            [trace[@"turnObjectives"][@"teamTurnTier"] isEqual:@"leader-attack"] &&
+            [trace[@"turnObjectives"][@"teamTurnOriginalGoals"] isEqual:recipe] &&
+            [trace[@"fishingExchanges"] count] == (usable ? 2u : 0u) && !engine->stages,
+            "only usable entries reserve fallback time, and the leader search retains its base and the original recipe");
+        [session queueStop:@"spinner budget fixture complete"];
+    }
     for (NSString *profileName in @[@"team-plan.json",@"team-plan-heart-l.json"]) {
         NSDictionary *profile=UryuStartupProfile(profileName);
         if (!profile) continue;

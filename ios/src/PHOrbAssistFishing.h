@@ -50,6 +50,7 @@ struct PHOrbAssistFishingResult {
     PHOrbTimedFishingReservation reservation{};
     PHOrbAssistFishingInventory inventory{};
     uint32_t evaluated = 0, elapsedMS = 0;
+    uint64_t firstSolutionMicros = 0; // Elapsed to the complete, safe exchange candidate on a solved attempt.
     // evaluated == evaluationCalls + evaluationCacheHits, excluding guide-only ranks.
     // Only identical layouts in the same scoring context can hit.
     uint32_t evaluationCalls = 0, evaluationCacheHits = 0;

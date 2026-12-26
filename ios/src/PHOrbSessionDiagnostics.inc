@@ -49,6 +49,7 @@
         @"steps":path.count ? @(path.count-1) : (id)NSNull.null, @"confirmedSteps":record[@"confirmedSteps"] ?: NSNull.null,
         @"peakWorkers":search[@"beamExpansion"][@"peakWorkers"] ?: NSNull.null, @"spinnerGuide":search[@"spinnerGuide"] ?: @{},
         @"elapsedMS":search[@"elapsedMS"] ?: NSNull.null, @"totalElapsedMS":search[@"totalElapsedMS"] ?: NSNull.null,
+        @"stageTiming":search[@"stageTiming"] ?: @{},
         @"budgetMS":search[@"budgetMS"] ?: NSNull.null, @"selectedBudgetMS":search[@"selectedBudgetMS"] ?: NSNull.null,
         @"deadline":deadline ?: NSNull.null, @"originalLeaderMet":phases[@"originalLeaderMet"] ?: NSNull.null,
         @"goalsMet":evaluation[@"goalsMet"] ?: NSNull.null, @"combos":evaluation[@"combos"] ?: NSNull.null,
@@ -83,6 +84,19 @@
     _lastFailedSearch = _searchTrace;
     if ([_searchTrace[@"board"][@"spinnerMask"] unsignedLongLongValue]) {
         _lastSpinnerFailure = _searchTrace;
+        // Rank the entire search, including failed retries before a tier handoff.
+        // The same generation can publish a more precise reason after replay.
+        const uint64_t elapsed = [_searchTrace[@"totalElapsedMS"] unsignedLongLongValue];
+        const uint64_t longest = [_slowestSpinnerFailure[@"totalElapsedMS"] unsignedLongLongValue];
+        const bool sameSearch = [_slowestSpinnerFailure[@"generation"] isEqual:_searchTrace[@"generation"]];
+        const bool soloBattle = _skillEvidenceBound && !_traceOrigin.multiplayerDisabled &&
+            _traceOrigin.multiplayer.kind == PHOrbMultiplayerNone &&
+            PHBattleIsSinglePlayer(_traceOrigin.identity.entryMode, _traceOrigin.identity.multiplayer) &&
+            PHBattleSameIdentity(&_skillEvidenceIdentity, &_traceOrigin.identity);
+        if (soloBattle && [_searchTrace[@"solverStarted"] boolValue] && elapsed &&
+            (elapsed > longest || (elapsed == longest && sameSearch))) {
+            _slowestSpinnerFailure = _searchTrace;
+        }
         [self recordSpinnerSummary:_searchTrace];
     }
 }
@@ -291,6 +305,8 @@
             @"spinnerGuide":_searchTrace[@"spinnerGuide"] ?: @{},
             @"fourLeaderOutcome":_searchTrace[@"fourLeaderOutcome"] ?: @{},
             @"solveWindow":_searchTrace[@"solveWindow"] ?: @{},
+            @"totalElapsedMS":_searchTrace[@"totalElapsedMS"] ?: (id)NSNull.null,
+            @"stageTiming":_searchTrace[@"stageTiming"] ?: @{},
             @"ignoreComboAbsorb":_searchTrace[@"ignoreComboAbsorb"] ?: @NO,
             @"enemyCountermeasure":_searchTrace[@"enemyCountermeasure"] ?: @{},
             @"stageLightSearch":_searchTrace[@"stageLightSearch"] ?: @{},
@@ -564,6 +580,7 @@
         @"searchTrace":_searchTrace, @"lastFailedSearch":_lastFailedSearch, @"executionHistory":[_executionHistory copy],
         @"lastFishingSuccess":_lastFishingSuccess ?: @{},
         @"lastSpinnerSuccess":_lastSpinnerSuccess, @"lastSpinnerFailure":_lastSpinnerFailure,
+        @"slowestSpinnerFailure":_slowestSpinnerFailure,
         @"spinnerHistory":[_spinnerHistory copy],
         @"lastAssistRecoverySuccess":_lastAssistRecoverySuccess ?: @{},
         @"lastUnmatchableRecoverySuccess":_lastUnmatchableRecoverySuccess ?: @{},

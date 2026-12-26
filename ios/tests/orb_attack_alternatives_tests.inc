@@ -25,7 +25,174 @@ static void AttackRowPolicyTests() {
     }
 }
 
+static void GuidedSolutionTimingTest() {
+    // The first move exchanges two identical orbs. The six-four guide can
+    // return immediately, without going through ordinary beam acceptance.
+    PHOrbBoard board{};
+    board.width = 7;
+    board.height = 6;
+    board.fixedStart = 1;
+    PHOrbSolveOptions options;
+    options.steps = 1;
+    for (unsigned y = 0; y < 6; ++y) {
+        options.goals.items[options.goals.count++] = {PHOrbGoalFour, uint8_t(1u << y), 1, 0};
+        for (unsigned x = 0; x < 7; ++x) {
+            const unsigned cell = y * 7 + x;
+            board.tokens[cell] = cell + 1;
+            board.types[cell] = uint8_t(x < 4 ? y : (y + x - 3) % 6);
+        }
+    }
+    std::atomic_bool cancel{false};
+    BeamTestClock::tick = 0;
+    BeamTestClock::freezeAtMS = 50;
+    PHOrbRoute route{};
+    const auto status = PHOrbSolve(board, options, cancel, route);
+    BeamTestClock::freezeAtMS = 0;
+    Check(status == PHOrbSolveStatus::Solved && route.sixFourGuidePasses == 1 && route.searchPasses == 1 &&
+          route.firstSolutionMicros > 0 && route.firstSolutionMicros == route.lastImprovementMicros &&
+          !route.attackAlternativeMicros && !route.attackAlternativesStoppedEarly,
+        "a six-four solution records the caller's first and final improvement without an ordinary search");
+}
+
+static void StalledAttackDirectionTests(const PHOrbBoard &board, PHOrbSolveOptions options) {
+    // The moving region can never improve any of the four optional water
+    // shapes. Keep the first-pass result, including its lexicographic tie-break.
+    options.threads = 1;
+    options.steps = 1;
+    auto &water = options.attack.roster.members[1];
+    water.ell = water.tee = water.cross = 6;
+    std::atomic_bool cancel{false};
+    const auto solve = [&](PHOrbRoute &route) {
+        BeamTestClock::tick = 0;
+        BeamTestClock::freezeAtMS = 1500;
+        const auto status = PHOrbSolve(board, options, cancel, route);
+        BeamTestClock::freezeAtMS = 0;
+        Check(status == PHOrbSolveStatus::Solved && !route.deadlineReached && !route.attackAlternativeImprovements,
+            "stationary spinner attack alternatives retain a complete route inside the deadline");
+    };
+    PHOrbRoute full{}, shortened{}, recovery{};
+    solve(full);
+    options.stopStalledAttackAlternatives = true;
+    solve(shortened);
+    Check(full.attackAlternativePasses == 4 && !full.attackAlternativesStoppedEarly &&
+          shortened.attackAlternativePasses == 2 && shortened.attackAlternativesStoppedEarly &&
+          shortened.attackAlternativeCandidates * 2 == full.attackAlternativeCandidates &&
+          shortened.count == full.count && std::equal(full.cells, full.cells + full.count, shortened.cells),
+        "only the opted-in search stops after two fully explored directions without improvement");
+    Check(shortened.firstSolutionMicros > 0 && shortened.lastImprovementMicros > shortened.firstSolutionMicros &&
+          shortened.lastImprovementMicros + shortened.attackAlternativeMicros <= shortened.elapsedMS * UINT64_C(1000) &&
+          shortened.attackAlternativeMicros > 0 && shortened.attackAlternativeMicros < full.attackAlternativeMicros,
+        "caller timing separates the first solution, its later tie-break and the optional attack passes");
+    options.healing = {10, 10, 1};
+    solve(recovery);
+    Check(recovery.attackAlternativePasses == 4 && !recovery.attackAlternativesStoppedEarly,
+        "a missing first-wave healing target keeps all remaining improvement opportunities");
+
+    options.healing = {};
+    Node best;
+    best.score.result.goalsMet = best.score.result.hazardsSafe = true;
+    std::vector<AttackAlternative> remaining(2);
+    for (auto &target : remaining) {
+        target.focus = 0;
+        target.goals = Goal(PHOrbGoalFour, 2);
+    }
+    Check(CanSkipAttackDirections(options, best, remaining, 0), "ordinary optional shapes allow a stall stop");
+    auto &last = remaining.back();
+    last.masterRainbow = true;
+    Check(!CanSkipAttackDirections(options, best, remaining, 0), "a pending timed master direction survives a stall");
+    last.masterRainbow = false;
+    last.longMatchShape = true;
+    Check(!CanSkipAttackDirections(options, best, remaining, 0), "a pending long-match shape survives a stall");
+    last.longMatchShape = false;
+    last.goals = Goal(PHOrbGoalCombo, 0, 7);
+    Check(!CanSkipAttackDirections(options, best, remaining, 0), "a pending Combo awakening threshold survives a stall");
+    last.goals = Goal(PHOrbGoalFour, 2);
+    best.score.result.hazardsSafe = false;
+    Check(!CanSkipAttackDirections(options, best, remaining, 0), "an unsafe candidate cannot trigger a stall stop");
+}
+
+static void SpinnerAttackCacheTests() {
+    // A 4x4 block of identical orbs allows many different paths while the
+    // original red L and the missing water four stay outside the movable area.
+    PHOrbBoard board{};
+    board.width = 7;
+    board.height = 6;
+    board.spinnerMask = UINT64_C(1) << 35;
+    board.spinnerColors = 63;
+    for (unsigned cell = 0; cell < 42; ++cell) {
+        board.tokens[cell] = cell + 1;
+        const bool movable = cell / 7 >= 2 && cell % 7 >= 3;
+        board.types[cell] = movable ? 2 : uint8_t(1 + 2 * (cell % 2));
+        if (!movable && !(board.spinnerMask & (UINT64_C(1) << cell))) {
+            board.tapeMask |= UINT64_C(1) << cell;
+            board.flags[cell] = PHOrbFlagTape;
+        }
+    }
+    for (unsigned cell : {0u, 7u, 14u, 15u, 16u}) board.types[cell] = 0;
+    PHOrbSolveOptions options;
+    options.steps = 2;
+    options.beam = 64;
+    options.milliseconds = 2500;
+    options.goals = Goal(PHOrbGoalL);
+    options.attack.roster = AttackRosterFixture();
+    options.attack.roster.members[1].four = 4;
+
+    const auto original = MakeContextFromOptions(board, options, true);
+    auto target = options.goals;
+    target.items[target.count++] = {PHOrbGoalFour, 2, 1, 0};
+    const auto guided = MakeDerivedContext(board, original, target);
+    auto cells = BoardCells(board);
+    const auto expected = Evaluate(cells, original);
+    EvaluationCache cache(true, 1);
+    cache.nextPass();
+    cache.enableCanonical(1);
+    bool hit = false;
+    auto first = cache.canonicalScore(cells, original, &hit);
+    Check(!hit && first.result.goalsMet && first.result.hazardsSafe && !cache.score(cells, guided).result.goalsMet,
+        "spinner attack guidance and original scoring start with independent layout entries");
+    first.result.hazardsSafe = false;
+    cache.nextPass();
+    Check(SameScore(cache.canonicalScore(cells, original, &hit), expected) && hit && cache.calls == 2 && cache.hits == 1,
+        "a new guide reuses the original layout without a prior path's hazard adjustment");
+    std::swap(cells[0], cells[1]);
+    Check(!cache.canonicalScore(cells, original, &hit).result.goalsMet && !hit,
+        "a collision in the one-entry original-goal cache still checks the entire layout");
+
+    std::atomic_bool cancel{false};
+    PHOrbRoute serial{};
+    for (unsigned workers : {1u, 2u}) {
+        options.threads = workers;
+        PHOrbRoute route{};
+        const auto status = PHOrbSolve(board, options, cancel, route);
+        const auto &work = route.beamExpansion;
+        PHOrbEvaluation replay{};
+        uint32_t damage = 0;
+        uint8_t contacts = 0;
+        Check(status == PHOrbSolveStatus::Solved && !route.deadlineReached && work.peakWorkers == workers &&
+              route.attackAlternativePasses == 1 && !route.attackAlternativeImprovements && route.attackAlternativeCandidates &&
+              PHOrbEvaluateRoute(board, route, options, replay, damage, contacts) && replay.goalsMet && replay.hazardsSafe,
+            "a spinner attack guide retains a legal and safe original route");
+        // One miss per worker for each of the primary, guided and original
+        // scores. Screening and rechecking the target add two uncached calls.
+        Check(route.evaluationCalls == 3 * workers + 2 &&
+              route.evaluationCacheHits + 3 * workers == route.evaluated + route.attackAlternativeCandidates,
+            "repeated canonical evaluations count once per accepted candidate as hits or calls");
+        if (workers == 1) {
+            serial = route;
+            Check(!work.extraEvaluationCalls && !work.extraCacheHits, "serial cache work is fully credited");
+        } else {
+            Check(route.count == serial.count && std::equal(route.cells, route.cells + route.count, serial.cells) &&
+                  route.evaluated == serial.evaluated && work.duplicateCandidates && !work.extraEvaluationCalls &&
+                  work.extraCacheHits > work.duplicateCandidates && work.extraCacheHits <= 2 * work.duplicateCandidates,
+                "parallel duplicate moves keep their speculative primary and canonical hits out of the route totals");
+        }
+    }
+    StalledAttackDirectionTests(board, options);
+}
+
 static void AttackAlternativePolicyTests() {
+    GuidedSolutionTimingTest();
+    SpinnerAttackCacheTests();
     auto board=ShapeFixture(PHOrbGoalL);
     auto goals=Goal(PHOrbGoalExact,63); goals.items[0].length=5;
     goals.items[goals.count++]={PHOrbGoalMatch,32,1,3}; goals.firstWaveHearts=true;

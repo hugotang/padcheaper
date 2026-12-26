@@ -131,6 +131,8 @@ struct PHOrbSolveOptions {
     // Includes the caller. 0 = auto (2 on iPhone XS, 6 on iPhone 17 Pro, otherwise 4),
     // 1 = serial, 2..8 = explicit upper bound. A busy shared pool uses the caller alone.
     unsigned threads = 0;
+    // Session opt-in for ordinary solo Auto after a safe route is retained.
+    bool stopStalledAttackAlternatives = false;
 };
 
 // Structural gate only; solo/recovery eligibility and optional native
@@ -211,7 +213,9 @@ bool PHOrbEvaluateRoute(const PHOrbBoard &board, const PHOrbRoute &route, const 
 // Intermediate shape repairs may defer their required heart four, but every
 // returned candidate still applies the complete release/survival policy.
 // Spinner shape searches reuse color-layout scores in a bounded per-pass
-// cache; contact damage and final uncached release checks remain route-specific.
+// cache. Guided attack directions share a separate original-goal cache within
+// this solve, up to 2048 entries across the caller and workers. Contact damage
+// and final uncached release checks remain route-specific.
 // IncompatibleGoals identifies an impossible shape under the native match
 // rules or incompatible row and column requirements. InsufficientOrbs covers
 // fixed-color groups, shared lengths and Combo capacity.

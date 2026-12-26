@@ -141,6 +141,55 @@ static void MultiFishingCacheTests() {
     auto otherContext = MakeContext(board,goals,true,true,false,{},23);
     Check(SameScore(separate.score(cells),MultiFishingScore(cells,otherContext,23,board.spinnerColors)) &&
         separate.calls() == 1 && !separate.hits(),"a different call with another source and hazard policy cannot borrow any score");
+
+    // Synthetic incomplete candidates. Two board cells identify generation
+    // order without affecting Better() or this shape context's layout key.
+    AssistFishingScratch scratch(8,32);
+    const auto append = [&](unsigned progress, unsigned entries, unsigned end, unsigned layout) {
+        const size_t index = scratch.next.size();
+        AssistFishingNode node;
+        node.drag.cells[0] = uint8_t(index % 6);
+        node.drag.cells[1] = uint8_t(index / 6);
+        node.drag.length = 2;
+        node.drag.path[0] = 16;
+        node.drag.path[1] = uint8_t(end);
+        node.drag.score.progress = progress;
+        node.drag.score.layouts[0] = uint16_t(layout);
+        node.entries = uint8_t(entries);
+        scratch.next.push_back(node);
+    };
+    const auto selected = [&](unsigned limit, bool diverse) {
+        SelectAssistFishingBeam(scratch,limit,22,options,context,diverse);
+        std::vector<unsigned> indices;
+        for (const auto &node : scratch.beam) indices.push_back(node.drag.cells[0] + 6u * node.drag.cells[1]);
+        return indices;
+    };
+    for (unsigned i = 0; i < 32; ++i) append(1,1,21,0);
+    Check(selected(8,false) == std::vector<unsigned>{0,1,2,3,4,5,6,7},
+        "equal multi-take scores and paths retain generation order in the elite and exchange lane");
+
+    scratch.next.clear();
+    append(10,PHOrbAssistFishingMaxExchanges,22,0); // Last lane, still entering the source.
+    append(50,1,21,0);
+    append(50,1,21,0);
+    append(40,1,22,0);
+    append(40,0,21,0);
+    append(30,1,21,0); // Same lane and layout as the two best candidates.
+    append(35,1,22,1);
+    append(20,1,21,1);
+    append(30,0,21,1);
+    append(25,1,21,2);
+    Check(selected(8,true) == std::vector<unsigned>{1,2,4,3,8,9,6,0},
+        "diverse multi-take lanes skip elite layouts while distinguishing entry from exit and completed take counts");
+    Check(selected(9,false) == std::vector<unsigned>{1,2,4,3,8,5,6,0,9},
+        "ordinary multi-take selection visits nonempty exchange lanes in ascending round-robin order");
+    Check(selected(3,true) == std::vector<unsigned>{1,2,4} &&
+        selected(10,true) == std::vector<unsigned>{1,2,4,3,6,5,8,9,7,0},
+        "small and unpruned multi-take layers use stable score order without allocating diversity slots");
+    scratch.next[6].drag.score.layouts[0] = 0;
+    scratch.next[7].drag.score.layouts[0] = 0;
+    Check(selected(8,true) == std::vector<unsigned>{1,2,4,3,8,9,0,6},
+        "reused layout and selection storage admits the best skipped duplicate after all unique lanes are exhausted");
 }
 
 static void FourTakeGuideTests() {

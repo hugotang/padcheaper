@@ -8,7 +8,7 @@
   const MAX_BYTES = 8 * 1024 * 1024, MAX_RECORDS = 160;
   const COLORS = ['火', '水', '木', '光', '闇', '心', '邪', '毒', '猛毒', '炸彈'];
   const KEYS = ['searchTrace', 'lastFailedSearch', 'lastFishingSuccess', 'lastAssistRecoverySuccess',
-    'lastUnmatchableRecoverySuccess', 'lastSpinnerSuccess', 'lastSpinnerFailure', 'executionHistory'];
+    'lastUnmatchableRecoverySuccess', 'lastSpinnerSuccess', 'lastSpinnerFailure', 'slowestSpinnerFailure', 'executionHistory'];
   const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   const integer = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max;
   const has = (value, key) => Object.prototype.hasOwnProperty.call(value, key);

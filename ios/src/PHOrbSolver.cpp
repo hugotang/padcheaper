@@ -1872,24 +1872,36 @@ bool UseEvaluationCache(const Context &context) {
 class EvaluationCache {
     struct Entry { Cells cells{}; Score score{}; uint32_t pass = 0; };
     std::vector<Entry> _entries;
+    std::vector<Entry> _canonical;
     uint32_t _pass = 0;
-public:
-    unsigned calls = 0, hits = 0;
-    explicit EvaluationCache(bool enabled, size_t capacity = 4096) : _entries(enabled ? capacity : 0) {}
-    void nextPass() { ++_pass; }
-    // evaluate() must depend only on the color layout for the current pass.
-    // Call nextPass() before the first lookup and whenever that changes.
-    template <typename Evaluator> Score scoreFor(uint32_t scope, const Cells &cells, unsigned size,
-                                                 Evaluator &&evaluate, bool *wasHit = nullptr) {
-        if (_entries.empty()) { if (wasHit) *wasHit = false; ++calls; return evaluate(); }
+    template <typename Evaluator> Score lookup(std::vector<Entry> &entries, uint32_t scope,
+            const Cells &cells, unsigned size, Evaluator &&evaluate, bool *wasHit) {
+        if (entries.empty()) { if (wasHit) *wasHit = false; ++calls; return evaluate(); }
         uint64_t hash = 14695981039346656037ULL;
         for (unsigned i = 0; i < size; ++i) { hash ^= cells[i]; hash *= 1099511628211ULL; }
-        Entry &entry = _entries[(hash + scope) & (_entries.size() - 1)];
+        Entry &entry = entries[(hash + scope) & (entries.size() - 1)];
         if (entry.pass == scope && entry.cells == cells) { if (wasHit) *wasHit = true; ++hits; return entry.score; }
         if (wasHit) *wasHit = false;
         ++calls;
         entry.cells = cells; entry.score = evaluate(); entry.pass = scope;
         return entry.score;
+    }
+public:
+    unsigned calls = 0, hits = 0;
+    explicit EvaluationCache(bool enabled, size_t capacity = 4096) : _entries(enabled ? capacity : 0) {}
+    void nextPass() { ++_pass; }
+    // The original solve context is immutable across all optional directions.
+    // Keep its unmodified layout scores separate from per-pass guidance.
+    void enableCanonical(size_t capacity) { _canonical.resize(capacity); }
+    Score canonicalScore(const Cells &cells, const Context &original, bool *wasHit = nullptr) {
+        return lookup(_canonical, 1, cells, original.width * original.height,
+            [&]() { return Evaluate(cells, original); }, wasHit);
+    }
+    // evaluate() must depend only on the color layout for the current pass.
+    // Call nextPass() before the first lookup and whenever that changes.
+    template <typename Evaluator> Score scoreFor(uint32_t scope, const Cells &cells, unsigned size,
+                                                 Evaluator &&evaluate, bool *wasHit = nullptr) {
+        return lookup(_entries, scope, cells, size, std::forward<Evaluator>(evaluate), wasHit);
     }
     template <typename Evaluator> Score score(const Cells &cells, unsigned size, Evaluator &&evaluate,
                                               bool *wasHit = nullptr) {
@@ -2237,6 +2249,23 @@ bool BetterForSearch(const Node &a, const Node &b, unsigned focus, bool thornCom
 #include "PHOrbSixFourRepair.inc"
 #include "PHOrbSixFourGuide.inc"
 #include "PHOrbFiveGroupGuide.inc"
+
+bool CanSkipAttackDirections(const PHOrbSolveOptions &options, const Node &best,
+                             const std::vector<AttackAlternative> &targets, unsigned next) {
+    const auto &value = best.score.result;
+    if (!options.stopStalledAttackAlternatives || next >= targets.size() || !value.goalsMet || !value.hazardsSafe ||
+        value.unmatchedBombs || value.poisonErased || best.thornContacts || best.thornDamage ||
+        value.healingProgress < options.healing.target || options.attack.minimal ||
+        !ActivityObjectiveNeutral(options.activity)) return false;
+    // A Combo awakening threshold is a priority even when it was generated
+    // separately from the explicit first-wave Combo refinement.
+    return std::none_of(targets.begin() + next, targets.end(), [](const AttackAlternative &target) {
+        if (target.focus >= target.goals.count) return true;
+        const auto &goal = target.goals.items[target.focus];
+        return target.comboRefinement || target.masterRainbow || target.longMatchShape ||
+            goal.kind == PHOrbGoalCombo || (goal.kind == PHOrbGoalMatch && goal.length >= 8);
+    });
+}
 }
 
 PHOrbSolveOptions PHOrbOptionsForQuality(PHOrbSearchQuality quality) noexcept {
@@ -2448,6 +2477,10 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         unsigned sixFourRepairPasses = 0, sixFourRepairCandidates = 0;
         unsigned sixFourGuidePasses = 0, sixFourGuideCandidates = 0;
         unsigned attackAlternativePasses=0, attackAlternativeCandidates=0, attackAlternativeImprovements=0;
+        Clock::duration attackAlternativeTime{};
+        bool attackAlternativesStoppedEarly = false;
+        std::optional<uint64_t> firstSolutionMicros;
+        uint64_t lastImprovementMicros = 0;
         unsigned heartGuidePasses=0;
         const bool sixFourRepair = !attackPrefix && SixFourRepairEligible(board,options);
         const bool sixFourPanel = !attackPrefix && SixFourPanelGuideEligible(board,options);
@@ -2465,12 +2498,22 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         expansion.workerLimit = uint8_t(desiredWorkers);
         expansion.poolBusy = desiredWorkers > 1 && !poolLease;
         unsigned creditedWorkerCalls = 0, creditedWorkerHits = 0;
+        const auto creditWorkerScore = [&](bool hit) {
+            if (hit) {
+                ++evaluationCache.hits;
+                ++creditedWorkerHits;
+            } else {
+                ++evaluationCache.calls;
+                ++creditedWorkerCalls;
+            }
+        };
         struct WorkerCandidate {
             Node node;
             Score canonical;
             uint64_t key = 0;
             bool primaryHit = false;
             bool hasCanonical = false;
+            bool canonicalHit = false;
         };
         std::vector<std::vector<WorkerCandidate>> workerCands;
         std::vector<VisitedSet> workerVisited;
@@ -2488,6 +2531,13 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             }
         }
         const auto met = [&]() { return found && best.score.result.goalsMet && best.score.result.hazardsSafe; };
+        // Time only retained, canonically scored solutions on the caller.
+        // An early solution can legitimately round down to zero microseconds.
+        const auto recordSolution = [&]() {
+            if (!met()) return;
+            lastImprovementMicros = uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - start).count());
+            if (!firstSolutionMicros) firstSolutionMicros = lastImprovementMicros;
+        };
         const auto betterRoute = [&](const Node &child, const Node &retained) {
             return Better(child, retained, options.thornComboPriority, options.allowPoisonWithHeartFour,
                           options.activity, true, options.fixedBoard, options.attack.masterTiming);
@@ -2656,6 +2706,16 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             // inherit another pass's scores. Exact validation is unchanged.
             evaluationCache.nextPass();
             for (auto &wc : workerCaches) wc.nextPass();
+            if (pass.qualityGoal && attackAlternatives && context.variants > 1) {
+                // Allocate on the caller before dispatch. The caller and all
+                // workers together get at most 2,048 entries, in power-of-two
+                // tables. Re-enabling the same size preserves prior scores.
+                constexpr size_t budget = 2048;
+                size_t capacity = budget;
+                while (capacity * (workerCaches.size() + 1) > budget) capacity /= 2;
+                evaluationCache.enableCanonical(capacity);
+                for (auto &wc : workerCaches) wc.enableCanonical(capacity);
+            }
             Context cachedScoring = scoring;
             // These starts have different stationary-thorn graphs. Cache only
             // their common evaluation, then compute the appropriate hints once.
@@ -2795,15 +2855,15 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             };
             // Only the caller updates the retained route. A worker's speculative
             // release score is usable only if the current best still needs it.
-            const auto accept = [&](Node &child, unsigned depth, const Score *canonical) {
+            const auto accept = [&](WorkerCandidate &candidate, unsigned depth) {
+                Node &child = candidate.node;
                 const Score guidedScore = child.score;
                 const bool inferior = inferiorRecovery(child);
                 const auto normalize = [&]() {
-                    ++evaluationCache.calls;
-                    if (canonical) {
-                        child.score = *canonical;
-                        ++creditedWorkerCalls;
-                    } else child.score = Evaluate(child.cells, context);
+                    if (candidate.hasCanonical) {
+                        child.score = candidate.canonical;
+                        creditWorkerScore(candidate.canonicalHit);
+                    } else child.score = evaluationCache.canonicalScore(child.cells, context);
                 };
                 const bool normalized = needsCanonical(child, inferior);
                 if (normalized) normalize();
@@ -2815,6 +2875,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                 if (firstSolution && child.score.result.goalsMet && child.score.result.hazardsSafe) {
                     best = child;
                     found = true;
+                    recordSolution();
                     return true;
                 }
                 if (!inferior && (!found || betterRoute(child, best))) {
@@ -2824,6 +2885,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                     }
                     best = child;
                     found = true;
+                    recordSolution();
                     if (guideHearts && !scoring.guideHeartMatch && best.length-1u <= options.steps*3/4 && met()) heartSeed = best;
                 }
                 if (collectRepairSeeds) repairSeeds.offer(child, context);
@@ -2847,7 +2909,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                             if ((evaluated & passClockMask) == 0 && !checkMainClock()) return;
                             if (!expansion.peakWorkers) expansion.peakWorkers = 1;
                             if (expandMove(parent, direction, depth, visited, evaluationCache, candidate) &&
-                                accept(candidate.node, depth, nullptr)) return;
+                                accept(candidate, depth)) return;
                         }
                     }
                 } else {
@@ -2885,8 +2947,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                                 const Node &child = candidate.node;
                                 candidate.hasCanonical = needsCanonical(child, inferiorRecovery(child));
                                 if (candidate.hasCanonical) {
-                                    candidate.canonical = Evaluate(child.cells, context);
-                                    ++cache.calls;
+                                    candidate.canonical = cache.canonicalScore(child.cells, context, &candidate.canonicalHit);
                                 }
                                 out.push_back(candidate);
                                 // A local solution can only truncate this partition.
@@ -2922,14 +2983,8 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                                 ++expansion.duplicateCandidates;
                                 continue;
                             }
-                            if (candidate.primaryHit) {
-                                ++evaluationCache.hits;
-                                ++creditedWorkerHits;
-                            } else {
-                                ++evaluationCache.calls;
-                                ++creditedWorkerCalls;
-                            }
-                            if (accept(candidate.node, depth, candidate.hasCanonical ? &candidate.canonical : nullptr)) return;
+                            creditWorkerScore(candidate.primaryHit);
+                            if (accept(candidate, depth)) return;
                         }
                     }
                     if (stopAfterMerge) return;
@@ -2975,7 +3030,8 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         bool guidedSolution = false;
         if ((sixFourRepair || sixFourPanel) && !(board.spinnerColors & ~63u)) {
             guidedSolution = SearchSixFourGuide(board,options,context,cancel,start,deadline,
-                best,found,evaluated,exploredDepth,passes,sixFourGuidePasses,sixFourGuideCandidates,evaluationCache,sixFourPanel);
+                best,found,evaluated,exploredDepth,passes,sixFourGuidePasses,sixFourGuideCandidates,evaluationCache,
+                recordSolution,sixFourPanel);
             hadContactCandidates |= found && best.thornContacts;
         }
         if (!guidedSolution) {
@@ -3015,6 +3071,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                     (found && !betterRoute(candidate, best))) return false;
                 best = candidate;
                 found = true;
+                recordSolution();
                 fiveGroups.improved = true;
                 return true;
             });
@@ -3044,6 +3101,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         if (sixFourRepair && found && !met() && !timedOut) {
             RepairSixFours(options,context,repairSeeds,cancel,deadline,best,evaluationCache,
                 evaluated,exploredDepth,passes,sixFourRepairPasses,sixFourRepairCandidates);
+            recordSolution(); // Repair returns as soon as it meets the original goals.
             timedOut = Clock::now() >= deadline;
         }
         if (!guidedSolution && recover && (!met() || improveFours()) && !timedOut && !cancel.load(std::memory_order_relaxed)) {
@@ -3382,6 +3440,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             if (!attackTargetsPrepared) attackTargets=AttackAlternatives(board,context,best,cancel,deadline,&evaluationCache.calls);
             // The earlier link rescue counts toward the same four directions.
             if (attackTargets.size()+attackAlternativePasses>4) attackTargets.resize(4-attackAlternativePasses);
+            unsigned stalledDirections = 0;
             for (unsigned i=0;i<attackTargets.size();++i) {
                 const auto now=Clock::now();
                 if (now>=deadline || timedOut || cancel.load(std::memory_order_relaxed)) break;
@@ -3406,7 +3465,12 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                 if (cancel.load(std::memory_order_relaxed) || Clock::now()>=until) continue;
                 ++evaluationCache.calls;
                 if (Evaluate(best.cells,guided).result.goalsMet && unsigned(best.length-1)<=target.stepLimit) continue;
-                if (cancel.load(std::memory_order_relaxed) || Clock::now()>=until) continue;
+                const auto directionStart = Clock::now();
+                if (cancel.load(std::memory_order_relaxed) || directionStart >= until) continue;
+                if (stalledDirections >= 2 && CanSkipAttackDirections(options, best, attackTargets, i)) {
+                    attackAlternativesStoppedEarly = true;
+                    break;
+                }
                 const unsigned before=evaluated;
                 const Node retained=best;
                 ++attackAlternativePasses;
@@ -3452,9 +3516,12 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                             .forQualityGoal().withLimits(target.stepLimit, 256));
                     }
                 }
-                attackAlternativeCandidates+=evaluated-before;
-                attackAlternativeImprovements+=Better(best,retained,options.thornComboPriority,
-                    options.allowPoisonWithHeartFour,options.activity,true,options.fixedBoard,options.attack.masterTiming);
+                attackAlternativeTime += Clock::now() - directionStart;
+                attackAlternativeCandidates += evaluated - before;
+                if (betterRoute(best, retained)) {
+                    ++attackAlternativeImprovements;
+                    stalledDirections = 0;
+                } else if (evaluated > before) ++stalledDirections;
             }
         }
         // A feasible link/Combo route can crowd out incomplete, stronger row
@@ -3505,7 +3572,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         if (!found) return PHOrbSolveStatus::NoRoute;
         // Use only the original remaining budget. An interrupted cleanup
         // leaves the searched route intact; cancellation still publishes none.
-        if (!attackPrefix) SimplifyIdentityCycles(board,options,context,cancel,deadline,best);
+        if (!attackPrefix && SimplifyIdentityCycles(board,options,context,cancel,deadline,best)) recordSolution();
         if (cancel.load(std::memory_order_relaxed)) return PHOrbSolveStatus::Cancelled;
         route.count = best.length;
         route.diagonal = options.diagonal;
@@ -3537,6 +3604,10 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         route.attackAlternativePasses=uint8_t(attackAlternativePasses);
         route.attackAlternativeCandidates=attackAlternativeCandidates;
         route.attackAlternativeImprovements=uint8_t(attackAlternativeImprovements);
+        route.firstSolutionMicros = firstSolutionMicros.value_or(0);
+        route.lastImprovementMicros = lastImprovementMicros;
+        route.attackAlternativeMicros = uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(attackAlternativeTime).count());
+        route.attackAlternativesStoppedEarly = attackAlternativesStoppedEarly;
         route.heartThreeGuidePasses=context.activity.preferHeartThree ? uint8_t(heartGuidePasses) : 0;
         route.heartFourGuidePasses=context.activity.preferHeartFour ? uint8_t(heartGuidePasses) : 0;
         route.heartRecoveryGuidePasses=context.activity.preferHeartRecovery ? uint8_t(heartGuidePasses) : 0;

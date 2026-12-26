@@ -533,47 +533,79 @@ uint64_t AssistFishingHash(const AssistFishingNode &node, unsigned size) {
     }
     return (key ^ node.entries) * UINT64_C(1099511628211);
 }
-void SelectAssistFishingBeam(std::vector<AssistFishingNode> &next, std::vector<AssistFishingNode> &beam,
-    unsigned limit, unsigned fish, const PHOrbSolveOptions &options, const Context &context, bool shapeDiversity) {
+// One solve owns all candidate storage. Plans reuse capacity, while each
+// depth rebuilds its own ordering, visited keys and exchange lanes.
+struct AssistFishingScratch {
+    static constexpr size_t LaneCount = 2 * (PHOrbAssistFishingMaxExchanges + 1);
+    std::vector<AssistFishingNode> beam, next, starts;
+    std::vector<size_t> order;
+    std::array<std::vector<size_t>,LaneCount> lanes;
+    std::vector<uint8_t> selected;
+    VisitedSet visited, layouts;
+
+    AssistFishingScratch(size_t parents, size_t candidates) : visited(candidates), layouts(parents) {
+        beam.reserve(parents);
+        next.reserve(candidates);
+        order.reserve(candidates);
+    }
+};
+
+void SelectAssistFishingBeam(AssistFishingScratch &scratch, unsigned limit, unsigned fish,
+    const PHOrbSolveOptions &options, const Context &context, bool shapeDiversity) {
+    const auto &next = scratch.next;
+    auto &beam = scratch.beam;
+    auto &order = scratch.order;
     const size_t keep = std::min(size_t(limit),next.size());
-    std::stable_sort(next.begin(),next.end(),[&](const auto &a, const auto &b) {
-        return Better(a.drag,b.drag,options.thornComboPriority,options.allowPoisonWithHeartFour,{},false,options.fixedBoard,options.attack.masterTiming);
+    order.resize(next.size());
+    std::iota(order.begin(),order.end(),size_t(0));
+    // Equal drags can have different pending takes. Preserve generation
+    // order on ties, copying full nodes only once they enter the next beam.
+    std::stable_sort(order.begin(),order.end(),[&](size_t a, size_t b) {
+        return Better(next[a].drag,next[b].drag,options.thornComboPriority,options.allowPoisonWithHeartFour,
+            {},false,options.fixedBoard,options.attack.masterTiming);
     });
-    if (keep < 4 || keep == next.size()) { next.resize(keep); beam.swap(next); return; }
-    beam.clear(); const size_t elite = keep / 2;
-    std::vector<bool> selected(shapeDiversity ? next.size() : 0);
-    std::unordered_set<uint64_t> layouts;
-    const auto layoutKey = [&](const AssistFishingNode &node) {
-        return LayoutKey(node.drag,context) * 31 + 2 * node.entries + (node.drag.path[node.drag.length - 1] == fish);
+    beam.clear();
+    const size_t elite = keep < 4 || keep == next.size() ? keep : keep / 2;
+    for (size_t rank = 0; rank < elite; ++rank) beam.push_back(next[order[rank]]);
+    if (elite == keep) return;
+
+    const auto laneFor = [&](const AssistFishingNode &node) {
+        return 2 * node.entries + (node.drag.path[node.drag.length - 1] == fish);
     };
-    for (size_t p = 0; p < elite; ++p) {
-        beam.push_back(next[p]);
-        if (shapeDiversity) { selected[p] = true; layouts.insert(layoutKey(next[p])); }
+    const auto layoutKey = [&](const AssistFishingNode &node) {
+        return LayoutKey(node.drag,context) * 31 + laneFor(node);
+    };
+    if (shapeDiversity) {
+        scratch.selected.assign(next.size(),0);
+        scratch.layouts.clear();
+        for (const auto &node : beam) scratch.layouts.insert(layoutKey(node));
     }
-    std::array<std::vector<size_t>,2 * (PHOrbAssistFishingMaxExchanges + 1)> lanes;
-    for (size_t p = elite; p < next.size(); ++p) {
-        const auto &node = next[p];
-        lanes[2 * node.entries + (node.drag.path[node.drag.length - 1] == fish)].push_back(p);
+    for (auto &lane : scratch.lanes) lane.clear();
+    for (size_t rank = elite; rank < order.size(); ++rank) {
+        const size_t index = order[rank];
+        scratch.lanes[laneFor(next[index])].push_back(index);
     }
-    std::array<size_t,2 * (PHOrbAssistFishingMaxExchanges + 1)> cursors{};
-    for (size_t row = 0; beam.size() < keep; ++row) {
-        bool added = false;
-        for (size_t l = 0; l < lanes.size() && beam.size() < keep; ++l) {
-            const auto &lane = lanes[l];
-            if (!shapeDiversity) {
-                if (row < lane.size()) { beam.push_back(next[lane[row]]); added = true; }
-                continue;
-            }
+    std::array<size_t,AssistFishingScratch::LaneCount> cursors{};
+    while (beam.size() < keep) {
+        const size_t before = beam.size();
+        for (size_t l = 0; l < scratch.lanes.size() && beam.size() < keep; ++l) {
+            const auto &lane = scratch.lanes[l];
             while (cursors[l] < lane.size()) {
                 const size_t index = lane[cursors[l]++];
-                if (!layouts.insert(layoutKey(next[index])).second) continue;
-                beam.push_back(next[index]); selected[index] = true; added = true; break;
+                if (shapeDiversity) {
+                    if (!scratch.layouts.insert(layoutKey(next[index]))) continue;
+                    scratch.selected[index] = 1;
+                }
+                beam.push_back(next[index]);
+                break;
             }
         }
-        if (!added) break;
+        if (beam.size() == before) break;
     }
-    if (shapeDiversity) for (size_t p = elite; p < next.size() && beam.size() < keep; ++p)
-        if (!selected[p]) beam.push_back(next[p]);
+    if (shapeDiversity) for (size_t rank = elite; rank < order.size() && beam.size() < keep; ++rank) {
+        const size_t index = order[rank];
+        if (!scratch.selected[index]) beam.push_back(next[index]);
+    }
 }
 PHOrbAssistFishingRoute AssistRoute(const AssistFishingNode &node, const PHOrbAssistFishingPlan &plan,
     unsigned fish, const PHOrbSolveOptions &options) {
@@ -772,8 +804,10 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
         // time to geometry. No alternatives means the original full budget.
         const auto baselineDeadline = geometryHasTime ? searchDeadline - remainingSearch / 3 : searchDeadline;
         AssistFishingNode best; PHOrbAssistFishingPlan bestPlan; bool found = false, solved = false;
+        uint64_t firstSolutionMicros = 0;
         const unsigned fourGoal = recovery ? unsigned(PHOrbMaxGoals) : FourTakeGoal(board,options,original);
         std::optional<FourTakeGuide> fourGuide;
+        std::optional<AssistFishingScratch> scratch;
         for (unsigned p = 0; p < out.inventory.count && !solved; ++p) {
             if (cancelled()) return PHOrbSolveStatus::Cancelled;
             const auto now = Clock::now();
@@ -805,8 +839,17 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
             const bool tryGuide = fourGoal < PHOrbMaxGoals && plan.exchangeCount == 4 &&
                 plan.take[unsigned(__builtin_ctz(plan.goals.items[fourGoal].colors))] == 4;
             if (tryGuide && !fourGuide) fourGuide.emplace(context,fourGoal,fish);
-            std::vector<AssistFishingNode> beam, next;
-            beam.reserve(std::max(options.beam,size)); next.reserve(options.beam * (options.diagonal ? 8 : 4) * PHOrbBasicTypes);
+            if (!scratch) {
+                // Only the selected spinner direction can branch by take color.
+                // Defer allocation until a plan passes the timing checks.
+                const size_t parents = std::max(options.beam,size);
+                const size_t directions = options.diagonal ? 8 : 4;
+                scratch.emplace(parents,parents * (directions - 1 + PHOrbBasicTypes));
+            }
+            auto &beam = scratch->beam;
+            auto &next = scratch->next;
+            auto &visited = scratch->visited;
+            beam.clear();
             for (unsigned cell = 0; cell < size; ++cell) if (PHOrbCanStartAt(&board,cell) &&
                 (!plan.exchangeCount || (board.spinnerColors & (1u << board.types[cell])))) {
                 AssistFishingNode node; std::copy(board.types,board.types + size,node.drag.cells.begin());
@@ -815,8 +858,7 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
                 std::copy(plan.leave,plan.leave + PHOrbBasicTypes,node.leaveLeft.begin());
                 node.drag.path[0] = uint8_t(cell); beam.push_back(node);
             }
-            const auto starts = tryGuide ? beam : std::vector<AssistFishingNode>{};
-            VisitedSet visited(size_t(std::max(options.beam,size)) * (options.diagonal ? 8 : 4) * PHOrbBasicTypes);
+            if (tryGuide) scratch->starts = beam;
             const auto scoreCandidate = [&](AssistFishingNode &child, bool complete) {
                 child.drag.score = scoring.score(child.drag.cells); ++out.evaluated;
                 child.drag.masterTakes=child.entries; child.drag.masterMulti=true;
@@ -828,6 +870,8 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
                         options.allowPoisonWithHeartFour,{},true,options.fixedBoard,options.attack.masterTiming))) {
                     best = child; bestPlan = plan; found = true;
                     solved = child.drag.score.result.goalsMet && child.drag.score.result.hazardsSafe;
+                    if (solved) firstSolutionMicros = uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(
+                        Clock::now() - started).count());
                 }
                 if (heartPending) child.drag.score.result.hazardsSafe =
                     ReleaseHazardsSafe(child.drag.score.result,options.allowPoisonWithHeartFour,false);
@@ -835,7 +879,7 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
             for (unsigned pass = tryGuide ? 0u : 1u; pass < 2 && !solved; ++pass) {
                 const bool guided = pass == 0;
                 const auto sliceDeadline = guided ? planStart + (planDeadline - planStart) * 2 / 3 : planDeadline;
-                if (!guided && tryGuide) beam = starts;
+                if (!guided && tryGuide) beam = scratch->starts;
                 bool ended = false;
                 for (unsigned depth = 0; depth < steps && !beam.empty() && !ended && !solved; ++depth) {
                     next.clear(); visited.clear();
@@ -895,7 +939,7 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
                         if (ended || solved) break;
                     }
                     if (!next.empty() && !ended && !solved && depth + 1 < steps)
-                        SelectAssistFishingBeam(next,beam,guided ? std::min(128u,options.beam) : options.beam,
+                        SelectAssistFishingBeam(*scratch,guided ? std::min(128u,options.beam) : options.beam,
                             fish,options,context,guided || out.shapeDiversity);
                     else break;
                 }
@@ -925,7 +969,9 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
         if (out.deadlineReached || !reservation.valid || !reservation.fits) return PHOrbSolveStatus::NoRoute;
         out.route = route; out.evaluation = checked; out.reservation = reservation;
         if (!checked.hazardsSafe) return PHOrbSolveStatus::Unsafe;
-        return checked.goalsMet ? PHOrbSolveStatus::Solved : PHOrbSolveStatus::GoalsUnmet;
+        if (!checked.goalsMet) return PHOrbSolveStatus::GoalsUnmet;
+        out.firstSolutionMicros = firstSolutionMicros;
+        return PHOrbSolveStatus::Solved;
     } catch (...) { out = {}; return PHOrbSolveStatus::Failed; }
 }
 

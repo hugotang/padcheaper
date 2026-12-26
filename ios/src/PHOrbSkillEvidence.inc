@@ -2,7 +2,11 @@
 // records never authorize skills, infer haste/delay, or permit a rescue stall.
 // The battle counter is local to this Session; native pointers are not exported.
 - (void)bindSkillEvidence:(const PHOrbSnapshot *)state {
-    if (_skillEvidenceBound && PHBattleSameIdentity(&_skillEvidenceIdentity,&state->identity)) return;
+    const bool sameBattle = PHBattleSameIdentity(&_skillEvidenceIdentity,&state->identity);
+    if (_skillEvidenceBound && sameBattle) return;
+    // Keep the stopped search available through scene exit and a rebind to
+    // the same entry. A different verified solo identity starts a new maximum.
+    if (!sameBattle) _slowestSpinnerFailure = @{};
     _skillEvidenceIdentity = state->identity; _skillEvidenceBound = true; ++_skillEvidenceBattle;
     [_skillUseHistory removeAllObjects]; [_lastConfirmedSkillUses removeAllObjects];
     // Keep the last stop as a frozen historical record, including its battle.
