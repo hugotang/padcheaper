@@ -9,41 +9,41 @@ static void MultiplayerPeerSessionTests() {
     {
         FakeOrbEngine *engine = [FakeOrbEngine new]; SetMultiplayer(engine, 4, 2);
         PHOrbSession *session = [[PHOrbSession alloc] initWithEngine:engine];
-        Tick(session, engine, Frame()); [session queueRead]; [session queueStop:@"peer observation"];
+        [session monitorReadiness];
         engine->live.multiplayer.syncState = 5; engine->live.multiplayer.syncStep = 0;
-        Tick(session, engine, Frame(), 0.12);
+        Tick(session, engine, Frame(), 0.26);
         Check(![session.snapshot[@"canOnce"] boolValue] &&
             [session.snapshot[@"multiplayerMessage"] hasPrefix:@"等待多人同步"],
             "recovery entry that clears native selection still disables the shortcut");
         engine->live.multiplayer.syncStep = 2;
-        Tick(session, engine, Frame(), 0.12);
+        Tick(session, engine, Frame(), 0.26);
         Check([session.snapshot[@"canOnce"] boolValue] &&
             [session.snapshot[@"multiplayerMessage"] hasPrefix:@"可轉一次"] &&
             [session.snapshot[@"onceReadiness"][@"multiplayer"][@"syncStep"] isEqual:@2] &&
             !engine->multiplayerArmed && !engine->stages,
             "initialized 4P peer recovery restores readiness without submitting input");
         SetSessionPeerExit(engine, 15);
-        Tick(session, engine, Frame(), 0.12);
+        Tick(session, engine, Frame(), 0.26);
         NSDictionary *trace = session.snapshot[@"onceReadiness"][@"multiplayer"];
         Check([session.snapshot[@"canOnce"] boolValue] && [trace[@"localReady"] boolValue] &&
             [trace[@"disconnectKnown"] boolValue] && [trace[@"disconnectSeat"] isEqual:@0] &&
             [trace[@"disconnectStatus"] isEqual:@5],
             "the shortcut and diagnostic explain the same validated remote departure");
         engine->live.multiplayer.syncState = 0;
-        Tick(session, engine, Frame(), 0.12);
+        Tick(session, engine, Frame(), 0.26);
         const NSUInteger firstCount = [session.snapshot[@"onceReadinessHistory"] count];
         engine->live.multiplayer.disconnectSeat = 1;
-        Tick(session, engine, Frame(), 0.12);
+        Tick(session, engine, Frame(), 0.26);
         Check([session.snapshot[@"canOnce"] boolValue] &&
             [session.snapshot[@"onceReadinessHistory"] count] == firstCount + 1 && !engine->stages,
             "a second departed peer is retained even when the sync state and flags do not change");
         engine->live.multiplayer.connectionState = 0;
-        Tick(session, engine, Frame(), 0.12);
+        Tick(session, engine, Frame(), 0.26);
         Check(![session.snapshot[@"canOnce"] boolValue] &&
             [session.snapshot[@"multiplayerMessage"] hasPrefix:@"等待多人同步"],
             "a peer departure does not hide actual local connection loss");
         engine->live.multiplayer.connectionState = 2;
-        Tick(session, engine, Frame(), 0.12);
+        Tick(session, engine, Frame(), 0.26);
         Check([session.snapshot[@"canOnce"] boolValue] && !engine->stages && !engine->multiplayerArmed,
             "restoring a valid local window never resumes a gesture automatically");
         Check([session configureSettings:@{@"quality":@"fast", @"mode":@"leaders", @"goals":@[], @"rules":@[]}],
@@ -52,7 +52,7 @@ static void MultiplayerPeerSessionTests() {
             ![session.snapshot[@"liveLeaderPlan"][@"available"] boolValue] && !engine->stages,
             "remote departure support cannot bypass missing local leader data");
         NSArray *history = session.snapshot[@"onceReadinessHistory"];
-        engine->live = {}; Tick(session, engine, Frame(), 0.12);
+        engine->live = {}; Tick(session, engine, Frame(), 0.26);
         Check([session.snapshot[@"onceReadinessHistory"] isEqual:history],
             "peer-exit observations remain available when diagnostics are copied after leaving");
     }
@@ -116,7 +116,8 @@ static void MultiplayerPeerSessionTests() {
     for (unsigned interruption = 0; interruption < 3; ++interruption) {
         FakeOrbEngine *engine = [FakeOrbEngine new]; SetMultiplayer(engine, 4, 2);
         PHOrbSession *session = [[PHOrbSession alloc] initWithEngine:engine];
-        Tick(session, engine, Frame()); [session configureQuality:@"fast"]; [session queueOnce];
+        Tick(session, engine, Frame()); [session configureQuality:@"fast"];
+        [session monitorReadiness]; [session queueOnce];
         Check(UntilSolveStarts(session, engine), "4P recovery cancellation observes the worker before any began");
         if (interruption == 0) { engine->live.multiplayer.syncState = 5; engine->live.multiplayer.syncStep = 0; }
         if (interruption == 1) engine->live.multiplayer.connectionState = 0;

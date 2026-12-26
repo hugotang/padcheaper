@@ -31,9 +31,10 @@ static void MultiplayerStatusTests() {
         FakeOrbEngine *engine = [FakeOrbEngine new]; SetMultiplayer(engine, players, players - 1);
         PHOrbSession *session = [[PHOrbSession alloc] initWithEngine:engine];
         Tick(session, engine, Frame());
-        // Observe an idle board without starting a solver or granting a gesture.
+        // The visible shortcut keeps its own read-only observation after Stop.
+        [session monitorReadiness];
         [session queueRead]; [session queueStop:@"previous stop reason"];
-        Tick(session, engine, Frame(), 0.12);
+        Tick(session, engine, Frame(), 0.26);
         NSDictionary *status = session.snapshot;
         Check([status[@"canOnce"] boolValue] && [status[@"multiplayerMessage"] hasPrefix:@"可轉一次"] &&
             [status[@"multiplayerMessage"] containsString:[NSString stringWithFormat:@"本機 %u／%u", players, players]],
@@ -58,7 +59,7 @@ static void MultiplayerStatusTests() {
                 case 10: engine->live.input.rawActiveMask = 1; expected = @"請先放開手指"; break;
                 case 11: engine->live.multiplayer.known = false; expected = @"多人資料未確認"; break;
             }
-            Tick(session, engine, frame, 0.12);
+            Tick(session, engine, frame, 0.26);
             status = session.snapshot;
             Check(![status[@"canOnce"] boolValue] && ![status[@"canStart"] boolValue] &&
                 [status[@"multiplayerMessage"] hasPrefix:expected] &&
@@ -68,20 +69,20 @@ static void MultiplayerStatusTests() {
         engine->live = baseline;
         if (players == 3) engine->live.multiplayer.turnSerial++;
         else engine->live.multiplayer.countdownReady = 0;
-        Tick(session, engine, Frame(), 0.12);
+        Tick(session, engine, Frame(), 0.26);
         NSString *expectedWindow = players == 3 ? @"等待自己的回合" : @"等待對戰開始倒數完成";
         Check(![session.snapshot[@"canOnce"] boolValue] && [session.snapshot[@"multiplayerMessage"] hasPrefix:
             expectedWindow],
             "co-op turn ownership and competitive countdown use distinct status messages");
         if (players != 3) {
             engine->live = baseline; engine->live.multiplayer.finished = 1;
-            Tick(session, engine, Frame(), 0.12);
+            Tick(session, engine, Frame(), 0.26);
             Check(![session.snapshot[@"canOnce"] boolValue] &&
                 [session.snapshot[@"multiplayerMessage"] hasPrefix:@"對戰已結束"],
                 "a finished competitive match is not described as ready for another one-shot");
         }
         engine->live = baseline;
-        Tick(session, engine, Frame(), 0.12);
+        Tick(session, engine, Frame(), 0.26);
         Check([session configureSettings:@{@"quality":@"fast", @"mode":@"leaders", @"goals":@[], @"rules":@[]}],
             "status fixture can select a leader goal without submitting input");
         Check(![session.snapshot[@"canOnce"] boolValue] &&
@@ -94,7 +95,7 @@ static void MultiplayerStatusTests() {
             [session.snapshot[@"multiplayerMessage"] hasPrefix:@"本次轉珠執行中"],
             "a newly queued one-shot never advertises a competing ready action");
         [session queueStop:@"new stop reason"];
-        Tick(session, engine, Frame(), 0.12);
+        Tick(session, engine, Frame(), 0.26);
         status = session.snapshot;
         Check([status[@"canOnce"] boolValue] && [status[@"multiplayerMessage"] hasPrefix:@"可轉一次"] &&
             [status[@"message"] isEqual:@"new stop reason"] && !engine->stages && !engine->skillAttempts && !engine->multiplayerArmed,
@@ -108,8 +109,8 @@ static void MultiplayerLeaderSessionTests() {
         SetLeaderContextFixture(&engine->live,1,51,1,51);
         PHOrbSession *session = [[PHOrbSession alloc] initWithEngine:engine];
         Tick(session,engine,Frame()); Check([session configureSettings:settings],"multiplayer leader settings accepted");
-        [session queueRead]; [session queueStop:@"read-only leader monitoring"];
-        Tick(session,engine,Frame(),0.12);
+        [session monitorReadiness];
+        Tick(session,engine,Frame(),0.26);
         Check([session.snapshot[@"canOnce"] boolValue] && [session.snapshot[@"liveLeaderPlan"][@"available"] boolValue],
             "idle multiplayer leader plan is visible before an explicit one-shot");
         [session queueOnce];
@@ -166,19 +167,19 @@ static void MultiplayerLeaderSessionTests() {
         "4P extra helper supports one-shot with an explicit no-helper-leader record");
     engine = [FakeOrbEngine new]; SetMultiplayer(engine,8,5); SetLeaderContextFixture(&engine->live,14242,120000,1,51);
     session = [[PHOrbSession alloc] initWithEngine:engine]; Tick(session,engine,Frame()); [session configureSettings:settings];
-    [session queueOnce];
+    [session monitorReadiness]; [session queueOnce];
     Check(!engine->multiplayerArmed && !engine->stages && ![session.snapshot[@"canOnce"] boolValue] &&
         [session.snapshot[@"liveLeaderPlan"][@"unsupported"] count],
         "an uncatalogued actual skill cannot queue a multiplayer one-shot or silently use Combo");
-    SetLeaderContextFixture(&engine->live,14242,66063,13834,63039); Tick(session,engine,Frame(),0.12);
+    SetLeaderContextFixture(&engine->live,14242,66063,13834,63039); Tick(session,engine,Frame(),0.26);
     Check([session.snapshot[@"canOnce"] boolValue] && [session.snapshot[@"liveLeaderPlan"][@"goals"] count] == 3 && !engine->stages,
         "a refreshed supported pair restores availability without automatically starting");
     engine = [FakeOrbEngine new]; SetMultiplayer(engine,4,3);
     SetLeaderContextFixture(&engine->live,7625,36024,1,51); SetExtraLeaderFixture(&engine->live);
     engine->live.leaderContext.catalogIDs[0] = engine->live.leaderContext.parameterIDs[0] = 9007625;
     session = [[PHOrbSession alloc] initWithEngine:engine]; Tick(session,engine,Frame());
-    [session configureSettings:settings]; [session queueRead]; [session queueStop:@"fixed leader observation"];
-    Tick(session,engine,Frame(),0.12);
+    [session configureSettings:settings]; [session monitorReadiness];
+    Tick(session,engine,Frame(),0.26);
     NSDictionary *fixedPlan = session.snapshot[@"liveLeaderPlan"];
     Check([session.snapshot[@"canOnce"] boolValue] && [fixedPlan[@"available"] boolValue] &&
         [fixedPlan[@"goals"] containsObject:@{@"kind":@"exact",@"colors":@63,@"count":@1,@"length":@5}] &&
@@ -195,8 +196,8 @@ static void MultiplayerLeaderReadDiagnosticsTests() {
     PHOrbSession *session = [[PHOrbSession alloc] initWithEngine:engine];
     Tick(session,engine,Frame());
     [session configureSettings:@{@"quality":@"fast",@"mode":@"leaders",@"goals":@[],@"rules":@[]}];
-    [session queueRead]; [session queueStop:@"leader diagnostic observation"];
-    Tick(session,engine,Frame(),0.12);
+    [session monitorReadiness];
+    Tick(session,engine,Frame(),0.26);
     NSDictionary *status = session.snapshot, *read = status[@"leaderContext"][@"read"];
     Check(![status[@"canOnce"] boolValue] && ![status[@"leaderContext"][@"known"] boolValue] &&
         [status[@"leaderNumbers"] isEqual:@[@0,@0]] &&
@@ -212,23 +213,23 @@ static void MultiplayerLeaderReadDiagnosticsTests() {
         "leader diagnostics contain only bounded status and card fields, without guest pointers or protected keys");
     NSUInteger historyCount = [status[@"onceReadinessHistory"] count];
     d.status = PHOrbLeaderReadExtraRow; d.visibleSlot = 5; d.catalogID = 10000000;
-    Tick(session,engine,Frame(),0.12); status = session.snapshot;
+    Tick(session,engine,Frame(),0.26); status = session.snapshot;
     NSDictionary *lastRead = [status[@"onceReadinessHistory"] lastObject][@"leaderRead"];
     Check([status[@"onceReadinessHistory"] count] == historyCount + 1 &&
         [lastRead[@"visibleSlot"] isEqual:@5] && [lastRead[@"status"] isEqual:@"extra-row"],
         "a different leader check is retained even when the outer blocker is still leaders-unavailable");
     historyCount = [status[@"onceReadinessHistory"] count];
-    Tick(session,engine,Frame(),0.12);
+    Tick(session,engine,Frame(),0.26);
     Check([session.snapshot[@"onceReadinessHistory"] count] == historyCount,
         "an unchanged failed leader check does not flood retained readiness history");
     SetLeaderContextFixture(&engine->live,1,51,1,51); SetExtraLeaderFixture(&engine->live);
     d.status = PHOrbLeaderReadReady; d.pass = 3; d.visibleSlot = UINT8_MAX;
-    Tick(session,engine,Frame(),0.12); status = session.snapshot;
+    Tick(session,engine,Frame(),0.26); status = session.snapshot;
     Check([status[@"canOnce"] boolValue] && [status[@"liveLeaderPlan"][@"available"] boolValue] &&
         !engine->stages && !engine->skillAttempts && !engine->multiplayerArmed,
         "recovering valid 4P leader metadata restores the button without creating an input intent");
     NSArray *history = status[@"onceReadinessHistory"];
-    engine->live = {}; Tick(session,engine,Frame(),0.12);
+    engine->live = {}; Tick(session,engine,Frame(),0.26);
     Check([session.snapshot[@"onceReadinessHistory"] isEqual:history],
         "leaving the match preserves failed-read stages for a later copied diagnostic");
 }
@@ -303,10 +304,10 @@ static void MultiplayerNextBoardSessionTests() {
     }
     FakeOrbEngine *engine = [FakeOrbEngine new]; SetMultiplayer(engine, 4, 2);
     PHOrbSession *session = [[PHOrbSession alloc] initWithEngine:engine];
-    Tick(session, engine, Frame()); [session queueRead]; [session queueStop:@"history fixture"];
+    [session monitorReadiness];
     for (unsigned change = 0; change < 24; ++change) {
         engine->live.multiplayer.syncState = change % 2;
-        Tick(session, engine, Frame(), 0.12);
+        Tick(session, engine, Frame(), 0.26);
         NSDictionary *status = session.snapshot;
         Check([status[@"onceReadiness"][@"canOnce"] isEqual:status[@"canOnce"]] &&
             ([status[@"onceReadiness"][@"blockers"] count] == 0) == [status[@"canOnce"] boolValue],
@@ -385,7 +386,7 @@ static void MultiplayerSessionTests() {
         FakeOrbEngine *engine = [FakeOrbEngine new]; SetMultiplayer(engine, 3, seat);
         engine->live.multiplayer.turnSerial = (seat + 1) % 3;
         PHOrbSession *session = [[PHOrbSession alloc] initWithEngine:engine];
-        Tick(session, engine, Frame()); [session queueOnce];
+        Tick(session, engine, Frame()); [session monitorReadiness]; [session queueOnce];
         Check(![session.snapshot[@"once"] boolValue] && ![session.snapshot[@"canOnce"] boolValue] && !engine->multiplayerArmed,
             "a tap during another co-op seat is rejected immediately");
         engine->live.multiplayer.turnSerial = seat + 3;

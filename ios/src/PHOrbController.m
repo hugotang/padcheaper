@@ -474,7 +474,7 @@
 }
 @end
 
-@interface PHOrbController () <UIAdaptivePresentationControllerDelegate>
+@interface PHOrbController () <UIAdaptivePresentationControllerDelegate, UIScrollViewDelegate>
 @property(nonatomic, copy) PHOverlaySnapshot snapshot;
 @property(nonatomic, copy) PHOverlayAction action;
 @property(nonatomic, copy) void (^close)(void);
@@ -540,6 +540,7 @@
 @property(nonatomic, strong) UIStackView *actionBar;
 @property(nonatomic, strong) PHOrbAccordionCard *fourCard, *eightCard, *boardCard, *skillCard, *dungeonCard, *helpCard;
 @property(nonatomic, strong) NSArray<PHOrbAccordionCard *> *accordionCards;
+@property(nonatomic, weak) UIScrollView *scrollView;
 @property(nonatomic, strong) NSTimer *timer;
 @property(nonatomic) NSUInteger generation;
 - (void)editGoalSettings;
@@ -602,6 +603,8 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     self.view.backgroundColor = UIColor.systemBackgroundColor;
     self.view.accessibilityIdentifier = @"padcheaper.orbs";
     UIScrollView *scroll = [UIScrollView new]; scroll.translatesAutoresizingMaskIntoConstraints = NO;
+    scroll.delegate = self;
+    self.scrollView = scroll;
     scroll.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
     [self.view addSubview:scroll];
     UILabel *title = [self label:26 weight:UIFontWeightBold]; title.text = @"自動轉珠";
@@ -925,10 +928,16 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
 }
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
-    self.timer = [NSTimer timerWithTimeInterval:0.15 target:self selector:@selector(refresh) userInfo:nil repeats:YES];
-    [NSRunLoop.mainRunLoop addTimer:self.timer forMode:NSRunLoopCommonModes];
+    self.timer = [NSTimer timerWithTimeInterval:0.15 target:self selector:@selector(refreshIfIdle) userInfo:nil repeats:YES];
+    // A snapshot serializes Orb history on the main thread. Keep this timer
+    // out of touch tracking and refresh once when scroll motion settles.
+    [NSRunLoop.mainRunLoop addTimer:self.timer forMode:NSDefaultRunLoopMode];
 }
 - (void)viewWillDisappear:(BOOL)animated { [super viewWillDisappear:animated]; [self.timer invalidate]; self.timer = nil; }
+- (void)refreshIfIdle {
+    if (self.scrollView.tracking || self.scrollView.dragging || self.scrollView.decelerating) return;
+    [self refresh];
+}
 - (void)refresh {
     NSDictionary *state = self.snapshot()[@"orbState"] ?: @{};
     self.state = state;
@@ -1219,20 +1228,38 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
             @"8 人可按 Auto 連續處理本場；選用活動策略後會核對固定隊伍並開技，結算時停止。" :
         [state[@"multiplayerActive"] boolValue] ? @"3／4 人請使用浮動「轉一次」；每次重新讀取本機盤面，完成後停止。" :
         [state[@"phase"] isEqual:@"preview"] && ![state[@"canExecute"] boolValue] ? @"目前無法執行，請重新讀盤並確認操作時間。" : @"";
-    self.boardView.board = state[@"board"]; self.boardView.path = state[@"path"];
-    NSUInteger width = [state[@"board"][@"width"] unsignedIntegerValue], height = [state[@"board"][@"height"] unsignedIntegerValue];
-    if (PHOrbDimensionsSupported((unsigned)width, (unsigned)height) && (width != self.boardWidth || height != self.boardHeight)) {
-        self.boardAspect.active = NO;
-        self.boardAspect = [self.boardView.heightAnchor constraintEqualToAnchor:self.boardView.widthAnchor multiplier:(CGFloat)height / width];
-        self.boardAspect.active = YES; self.boardWidth = width; self.boardHeight = height;
-    }
-    NSArray *path = state[@"path"];
-    self.slider.maximumValue = path.count > 0 ? path.count - 1 : 0;
-    self.slider.enabled = path.count > 1;
     NSUInteger generation = [state[@"generation"] unsignedIntegerValue];
-    if (generation != self.generation) { self.generation = generation; self.slider.value = 0; }
-    [self changeStep];
+    NSDictionary *board = state[@"board"] ?: @{};
+    NSArray *path = state[@"path"] ?: @[];
+    const BOOL boardChanged = ![self.boardView.board isEqualToDictionary:board] ||
+        ![self.boardView.path isEqualToArray:path];
+    const BOOL generationChanged = generation != self.generation;
+    if (boardChanged) {
+        self.boardView.board = board; self.boardView.path = path;
+        NSUInteger width = [board[@"width"] unsignedIntegerValue], height = [board[@"height"] unsignedIntegerValue];
+        if (PHOrbDimensionsSupported((unsigned)width, (unsigned)height) && (width != self.boardWidth || height != self.boardHeight)) {
+            self.boardAspect.active = NO;
+            self.boardAspect = [self.boardView.heightAnchor constraintEqualToAnchor:self.boardView.widthAnchor multiplier:(CGFloat)height / width];
+            self.boardAspect.active = YES; self.boardWidth = width; self.boardHeight = height;
+        }
+        self.slider.maximumValue = path.count > 0 ? path.count - 1 : 0;
+        self.slider.enabled = path.count > 1;
+    }
+    if (generationChanged) { self.generation = generation; self.slider.value = 0; }
+    if (boardChanged || generationChanged) [self changeStep];
+    else self.boardView.accessibilityValue = state[@"obstacles"] ?: @"";
 }
+- (void)refreshAfterScrolling {
+    if (!self.timer.valid) return;
+    [self refresh];
+    // The default-mode timer may already be overdue after a long drag.
+    self.timer.fireDate = [NSDate dateWithTimeIntervalSinceNow:self.timer.timeInterval];
+}
+- (void)scrollViewDidEndDragging:(UIScrollView *)scrollView willDecelerate:(BOOL)decelerate {
+    if (!decelerate) [self refreshAfterScrolling];
+}
+- (void)scrollViewDidEndDecelerating:(UIScrollView *)scrollView { [self refreshAfterScrolling]; }
+- (void)scrollViewDidEndScrollingAnimation:(UIScrollView *)scrollView { [self refreshAfterScrolling]; }
 - (void)changeStep {
     self.slider.value = roundf(self.slider.value);
     self.boardView.step = (NSUInteger)self.slider.value;

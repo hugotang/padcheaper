@@ -836,6 +836,8 @@ static NSString *PHResolvedOrbProfileName(NSDictionary *orbs) {
 
 - (void)collapseShortcuts {
     self.shortcutsCollapsed = YES;
+    // The shortcuts and Orb panel share the same readiness observer.
+    if (!self.orbWindow) self.action(@"orbsObserveStop", nil);
     [self updateWithSnapshot:self.snapshot()];
     [self.view setNeedsLayout];
     [self.view layoutIfNeeded];
@@ -1094,11 +1096,11 @@ static NSString *PHResolvedOrbProfileName(NSDictionary *orbs) {
 }
 
 - (void)closeOrbs {
+    if (self.shortcutsCollapsed) self.action(@"orbsObserveStop", nil);
     self.orbWindow.hidden = YES;
     self.orbWindow.rootViewController = nil;
     self.orbWindow = nil; self.orbController = nil;
     [self closePanel];
-    [self updateWithSnapshot:self.snapshot()];
 }
 
 - (void)dismissTimer {
@@ -1353,6 +1355,10 @@ static NSString *PHResolvedOrbProfileName(NSDictionary *orbs) {
         self.visible = visible;
         self.action(@"overlayVisible", @(visible));
     }
+    // The Orb window refreshes itself. Its close path refreshes the controls
+    // underneath, so the host need not build a second snapshot during scroll.
+    UIScrollView *scroll = self.controller.scroll;
+    if (visible && (self.controller.orbWindow || scroll.tracking || scroll.dragging || scroll.decelerating)) return;
     [self.controller updateWithSnapshot:self.snapshot()];
 }
 @end

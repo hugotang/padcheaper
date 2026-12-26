@@ -128,7 +128,7 @@ struct PHOrbSolveOptions {
     // Diagnostic/execution contract: a prediction made with unknown refill
     // does not acquire a native no-skyfall lease. The solver uses known orbs.
     bool cascadeRefillPossible = false;
-    // Includes the caller. 0 = auto (up to 6 on iPhone 17 Pro, otherwise 4),
+    // Includes the caller. 0 = auto (2 on iPhone XS, 6 on iPhone 17 Pro, otherwise 4),
     // 1 = serial, 2..8 = explicit upper bound. A busy shared pool uses the caller alone.
     unsigned threads = 0;
 };

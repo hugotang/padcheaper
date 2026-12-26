@@ -50,9 +50,51 @@ static void ReadinessStopSessionTests() {
         "a fresh explicit Auto click starts the match directly after passive readiness");
     [session queueStop:@"explicit stop"];
     engine->live.identity.entryHash[0]++; Tick(session,engine,Frame(),0.26);
+    Check(![session.snapshot[@"onceReadiness"][@"monitoring"] boolValue] &&
+        [session.snapshot[@"onceReadiness"][@"readinessMonitoring"] boolValue],
+        "stopping Auto clears active Orb monitoring while preserving explicit readiness monitoring");
     [session stopForLifecycle:@"background"]; Tick(session,engine,Frame(),0.26);
     Check(![session.snapshot[@"automatic"] boolValue] && !engine->stages && !engine->skillAttempts,
         "stop, a new entry and foreground recovery cannot turn observation into Auto");
+    [session stopReadinessMonitoring];
+    const NSUInteger closedReads = engine->reads;
+    for (unsigned i = 0; i < 12; ++i) Tick(session,engine,Frame(),0.26);
+    Check(engine->reads == closedReads && ![session.snapshot[@"onceReadiness"][@"readinessMonitoring"] boolValue],
+        "closing the last passive UI stops native reads after an ordinary stop");
+
+    engine = EightEngineFixture(); session = [[PHOrbSession alloc] initWithEngine:engine];
+    engine->live.multiplayer.countdownReady = 0;
+    NSMutableDictionary *library = [PHOrbDefaultProfiles() mutableCopy];
+    library[@"eightAutoStart"] = @YES;
+    Check([session configureProfiles:library], "persisted countdown observation is available with the panel closed");
+    [session monitorReadiness]; [session stopReadinessMonitoring]; Tick(session,engine,Frame(),0.26);
+    Check(engine->reads == 1 && [session.snapshot[@"onceReadiness"][@"readinessMonitoring"] boolValue],
+        "closing the UI preserves the configured countdown observer");
+    library[@"eightAutoStart"] = @NO;
+    Check([session configureProfiles:library], "countdown observation can be disabled while the panel is closed");
+    Tick(session,engine,Frame(),0.26);
+    Check(engine->reads == 1 && ![session.snapshot[@"onceReadiness"][@"readinessMonitoring"] boolValue],
+        "turning off countdown observation releases its own subscription");
+
+    engine = [FakeOrbEngine new]; session = [[PHOrbSession alloc] initWithEngine:engine];
+    [session monitorReadiness]; Tick(session,engine,Frame()); engine->failRead = YES; [session queueRead];
+    for (unsigned i = 0; i < 25; ++i) Tick(session,engine,Frame(),0.11);
+    Check([session.snapshot[@"phase"] isEqual:@"blocked"] &&
+        ![session.snapshot[@"onceReadiness"][@"monitoring"] boolValue] &&
+        [session.snapshot[@"onceReadiness"][@"readinessMonitoring"] boolValue],
+        "a failed manual read timeout drops high-frequency monitoring while retaining readiness observation");
+    [session stopReadinessMonitoring];
+    const NSUInteger timeoutReads = engine->reads;
+    for (unsigned i = 0; i < 10; ++i) Tick(session,engine,Frame(),0.26);
+    Check(engine->reads == timeoutReads, "a failed ordinary read leaves no hidden polling after the panel closes");
+
+    engine = [FakeOrbEngine new]; session = [[PHOrbSession alloc] initWithEngine:engine];
+    [session monitorReadiness]; Check(Preview(session,engine),"cancelled gesture reaches a preview while readiness is observed");
+    Execute(session); UntilDragging(session,engine); [session queueStop:@"cancel held gesture"];
+    for (unsigned i = 0; i < 20 && [session.snapshot[@"busy"] boolValue]; ++i) Tick(session,engine,Frame());
+    Check(!engine->live.dragged && ![session.snapshot[@"onceReadiness"][@"monitoring"] boolValue] &&
+        [session.snapshot[@"onceReadiness"][@"readinessMonitoring"] boolValue],
+        "cancelled release acknowledgment clears active monitoring but preserves readiness observation");
 
     for (unsigned players : {3u,4u}) {
         engine = [FakeOrbEngine new]; SetMultiplayer(engine,players,players - 1);
@@ -73,7 +115,7 @@ static void ReadinessStopSessionTests() {
 
     for (bool eight : {false,true}) for (uint32_t terminal : {28u,29u,30u,31u,67u,68u}) {
         engine = eight ? EightEngineFixture() : [FakeOrbEngine new];
-        session = [[PHOrbSession alloc] initWithEngine:engine]; Tick(session,engine,Frame());
+        session = [[PHOrbSession alloc] initWithEngine:engine]; [session monitorReadiness]; Tick(session,engine,Frame());
         [session queueAutomatic];
         Check([session.snapshot[@"automatic"] boolValue],"terminal fixture begins an explicit Auto intent");
         engine->live.phase = terminal;

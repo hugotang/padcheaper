@@ -50,6 +50,7 @@ static void SkillEvidenceSessionTests() {
     Check([session.snapshot[@"requiredSkillStop"] isEqual:stop] &&
         ![session.snapshot[@"skillEvidenceContext"][@"current"] boolValue],
         "battle exit retains evidence but marks its identity noncurrent");
+    [session monitorReadiness]; // Reopen the shortcuts for the next battle.
     engine->live.present = engine->live.valid = true; engine->live.identity.entryHash[0] = 2;
     engine->live.phase = 2; engine->live.moves = 0;
     for (unsigned i = 0; i < 12; ++i) Tick(session,engine,Frame(),0.12);

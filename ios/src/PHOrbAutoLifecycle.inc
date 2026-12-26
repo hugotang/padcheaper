@@ -231,6 +231,7 @@
     // original error; the next native frame will complete the release.
 }
 - (void)stopByUser {
+    _watchNextBoard = false;
     if (_phase == PHOrbSessionPhase::Solving || _phase == PHOrbSessionPhase::Preview) [self retainFixedOnceStep];
     [self queueStop:@"已手動停止自動轉珠"];
 }
@@ -328,7 +329,7 @@
 
 - (void)queueAutomatic {
     if (_auto.active() || _oneShot || _fourRecoveryPending || _fourRecoveryRequested || [self executing] || _inputFault || !_frame.ready || !_frame.enabled) return;
-    _monitoring = true;
+    _watchNextBoard = false;
     PHOrbSnapshot current{}; NSString *reason = nil;
     const BOOL read = [_engine read:&current frame:_frame reason:&reason];
     _hasLive = read; _live = current;
@@ -352,7 +353,7 @@
     _stageTracksStop=false; _stageStopReason=nil;
     _stageSkillsOnly=_stageLightQuick=false;
     [self cancelWorker];
-    _auto.beginSolo(_now); _monitoring = true; _hasStable = _readQueued = false;
+    _auto.beginSolo(_now); _hasStable = _readQueued = false;
     _unavailableRules = 0; [self clearRoute]; _goalPlan = @{};
     _assistTrace = @{}; _assistAwaitingResult = false; _assistCheckedAt = 0;
     _skillWindowWaitAt = 0;

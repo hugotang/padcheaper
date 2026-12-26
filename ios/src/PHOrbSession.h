@@ -100,6 +100,9 @@ typedef NS_ENUM(NSInteger, PHOrbSkillResult) {
 // Opening the orb UI requests bounded readiness reads only. This does not
 // queue a solve, collect battle reports, arm a gesture or start Auto.
 - (void)monitorReadiness;
+// Stop UI-only readiness reads. A configured 8P auto-start keeps its own
+// readiness monitoring after the Orb panel closes.
+- (void)stopReadinessMonitoring;
 - (void)queueRead;
 // Enables only read-only recording; does not solve, cast skills, or drag.
 - (void)queueDungeonCapture;

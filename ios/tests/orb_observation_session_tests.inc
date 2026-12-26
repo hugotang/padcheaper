@@ -47,6 +47,8 @@ static void ObservationSessionTests() {
     Check(Preview(session, engine) && [[session snapshot][@"canExecute"] boolValue] &&
         ![[session snapshot][@"battleObservation"][@"current"] boolValue],
         "optional observation failure cannot disable a valid ordinary preview");
+    // Keep collecting diagnostics independently of the preview invalidated by the next floor.
+    [session queueDungeonCapture];
     engine->failObservation = NO;
     ++engine->live.wave; engine->live.observation.assistVoidTurns = 1;
     Tick(session, engine, Frame(), 0.11);
@@ -77,6 +79,7 @@ static void ObservationSessionTests() {
     engine = [FakeOrbEngine new]; SeedObservation(engine);
     session = [[PHOrbSession alloc] initWithEngine:engine];
     Check(Preview(session, engine), "changing diagnostic context fixture can preview");
+    [session queueDungeonCapture];
     const NSUInteger beforeFresh = engine->observationReads;
     for (unsigned i = 0; i < 10 && engine->observationReads == beforeFresh; ++i) Tick(session, engine, Frame(), 0.11);
     const NSUInteger beforeChanges = engine->observationReads;

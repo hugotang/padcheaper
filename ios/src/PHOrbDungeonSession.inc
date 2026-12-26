@@ -1,7 +1,7 @@
 // Retained reports are historical export data. Nothing reads these fields to
 // decide whether to cast a skill, relax goals or submit input.
 - (void)queueDungeonCapture {
-    _monitoring = true;
+    _dungeonCaptureRequested = true;
     _dungeonCaptureAt = 0;
 }
 - (void)resetDungeonReport:(const PHOrbSnapshot *)state {

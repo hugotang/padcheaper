@@ -503,9 +503,10 @@ static void ParallelCancellationTest() {
 static void ParallelBeamCheckpointTests() {
     Check(AutomaticWorkerLimit(6, "iPhone18,1") == 6 && AutomaticWorkerLimit(12, "iPhone18,1") == 6 &&
           AutomaticWorkerLimit(3, "iPhone18,1") == 3 && AutomaticWorkerLimit(0, "iPhone18,1") == 1 &&
-          AutomaticWorkerLimit(6, "iPhone11,2") == 4 && AutomaticWorkerLimit(8, "iPad16,3") == 4 &&
+          AutomaticWorkerLimit(6, "iPhone11,2") == 2 && AutomaticWorkerLimit(1, "iPhone11,2") == 1 &&
+          AutomaticWorkerLimit(8, "iPad16,3") == 4 &&
           AutomaticWorkerLimit(6, "iPhone18,3") == 4 && AutomaticWorkerLimit(6, nullptr) == 4,
-          "automatic six-worker policy matches iPhone 17 Pro and respects available CPUs");
+          "automatic worker caps match iPhone XS and iPhone 17 Pro policies and respect available CPUs");
     const auto board = ShapeFixture(PHOrbGoalL);
     PHOrbSolveOptions options{};
     options.steps = 2;

@@ -4,15 +4,15 @@ static void MultiplayerEntrySessionTests() {
     for (unsigned from : {3u, 4u, 8u}) for (unsigned to : {3u, 4u, 8u}) {
         FakeOrbEngine *engine = [FakeOrbEngine new]; SetMultiplayer(engine, from, from - 1);
         PHOrbSession *session = [[PHOrbSession alloc] initWithEngine:engine];
-        Tick(session, engine, Frame()); [session queueRead]; [session queueStop:@"entry observation"];
-        Tick(session, engine, Frame(), 0.12);
+        [session monitorReadiness];
+        Tick(session, engine, Frame(), 0.26);
         Check([session.snapshot[@"canOnce"] boolValue], "previous multiplayer match has a usable local shortcut");
-        engine->failRead = YES; Tick(session, engine, Frame(), 0.12);
+        engine->failRead = YES; Tick(session, engine, Frame(), 0.26);
         Check(![session.snapshot[@"canOnce"] boolValue] &&
             [session.snapshot[@"multiplayerMessage"] hasPrefix:@"多人資料未確認"],
             "a missed lobby read does not publish stale readiness");
         engine->failRead = NO; SetMultiplayer(engine, to, to - 1); ++engine->live.identity.entryHash[0];
-        Tick(session, engine, Frame(), 0.12);
+        Tick(session, engine, Frame(), 0.26);
         Check([session.snapshot[@"canOnce"] boolValue] && [session.snapshot[@"canStart"] boolValue] == (to == 8) &&
             [session.snapshot[@"multiplayerMessage"] hasPrefix:@"可轉一次"] &&
             ![session.snapshot[@"automatic"] boolValue] && !engine->stages && !engine->multiplayerArmed && !engine->eightArmed,
@@ -26,7 +26,8 @@ static void MultiplayerEntrySessionTests() {
     for (unsigned timing = 0; timing < 2; ++timing) {
         FakeOrbEngine *engine = [FakeOrbEngine new]; SetMultiplayer(engine, 4, 2);
         PHOrbSession *session = [[PHOrbSession alloc] initWithEngine:engine];
-        Tick(session, engine, Frame()); [session configureQuality:@"fast"]; [session queueOnce];
+        Tick(session, engine, Frame()); [session configureQuality:@"fast"];
+        [session monitorReadiness]; [session queueOnce];
         if (timing == 0) Check(UntilSolveStarts(session, engine), "entry replacement observes an active worker");
         else {
             for (unsigned i = 0; i < 2000 && !engine->live.dragged && [session.snapshot[@"busy"] boolValue]; ++i)
@@ -42,7 +43,7 @@ static void MultiplayerEntrySessionTests() {
             "changing match cancels the old worker or held gesture without writing its release into the new match");
         engine->live.dragged = 0; engine->live.moves = 0; engine->live.remainingFrames = 300;
         engine->live.ordinary = engine->live.settled = true;
-        Tick(session, engine, Frame(), 0.12);
+        Tick(session, engine, Frame(), 0.26);
         Check([session.snapshot[@"canOnce"] boolValue] && engine->stages == stages,
             "the new local board recovers readiness after cancellation without reusing old intent");
     }

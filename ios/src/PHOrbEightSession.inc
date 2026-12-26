@@ -59,7 +59,7 @@
     _eightHistoryProfile = selected ?: @{};
     if (sameMatch) ++_eightResumes;
     [self cancelWorker]; [self clearRoute];
-    _auto.beginEight(*state, _now); _monitoring = true;
+    _auto.beginEight(*state, _now);
     _eightTeamBound = _hasStable = _readQueued = false;
     _activeProfile = selected ?: @{};
     _skillWindowWaitAt = 0; _goalPlan = @{}; _assistTrace = @{}; _assistAwaitingResult = false;

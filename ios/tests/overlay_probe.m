@@ -587,6 +587,9 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
     PHProbeCheck(!bubble.hidden && onceShortcut.hidden && autoShortcut.hidden && settingsShortcut.hidden &&
         [overlay hitTest:oldShortcutCenter withEvent:nil] == nil,
         @"Collapsed shortcut area passes touches through to the guest");
+    PHOverlaySnapshot runtimeSnapshot = [overlay.rootViewController valueForKey:@"snapshot"];
+    PHProbeCheck([runtimeSnapshot()[@"orbState"][@"onceReadiness"][@"readinessMonitoring"] isEqual:@NO],
+        @"Folding the only visible readiness controls stops passive board reads");
     PHProbeOpenPanel(overlay);
     PHProbeCheck(panel != nil && !panel.hidden, @"Expanded PC entry must still open the settings panel");
     UILabel *persistence = (UILabel *)PHProbeFind(overlay, @"padcheaper.persistence");
@@ -734,6 +737,10 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
     PHOrbController *orbController = [overlay.rootViewController valueForKey:@"orbController"];
     PHProbeCheck(orbWindow != nil && PHProbeFind(orbWindow, @"padcheaper.orbsBoard") != nil && self.window.isKeyWindow,
         @"Orb preview uses native controls and preserves guest key window");
+    UISlider *emptySlider = (UISlider *)PHProbeFind(orbWindow, @"padcheaper.orbsStep");
+    PHProbeCheck(emptySlider && !emptySlider.enabled && emptySlider.maximumValue == 0 &&
+        PHProbeFind(orbWindow, @"padcheaper.orbsBoard").accessibilityLabel.length,
+        @"An empty preview initializes the board description and disables the path slider");
     PHProbeCheck(![(UIButton *)PHProbeFind(orbWindow, @"padcheaper.orbsExecute") isEnabled],
         @"Unvalidated guest cannot execute automatic input");
     UISegmentedControl *qualityControl = (UISegmentedControl *)PHProbeFind(orbWindow, @"padcheaper.orbsQuality");
@@ -956,12 +963,20 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
                 @"board":@{@"width":@6, @"height":@5, @"types":orbTypes, @"enhanced":orbEnhanced},
                 @"path":@[@0,@1,@7,@8,@14,@15,@21]}};
             baseOrbFixture = orbFixture;
-            [orbController setValue:[^{ return orbFixture; } copy] forKey:@"snapshot"];
+            __block NSUInteger previewSnapshots = 0;
+            [orbController setValue:[^{ ++previewSnapshots; return orbFixture; } copy] forKey:@"snapshot"];
             [orbController setValue:[^(NSString *action, id value) { orbAction = action; orbValue = value; } copy] forKey:@"action"];
             [orbController refresh];
             UISlider *orbSlider = (UISlider *)PHProbeFind(orbWindow, @"padcheaper.orbsStep");
             PHProbeCheck(orbSlider.maximumValue == 6 && orbSlider.enabled, @"Native path slider covers every route step");
             orbSlider.value = 3; [orbSlider sendActionsForControlEvents:UIControlEventValueChanged];
+            UIScrollView *previewScroll = PHProbeScrollParent(orbSlider);
+            previewSnapshots = 0;
+            [previewScroll.delegate scrollViewDidEndDragging:previewScroll willDecelerate:YES];
+            PHProbeCheck(!previewSnapshots, @"A drag continuing into deceleration defers the Orb snapshot");
+            [previewScroll.delegate scrollViewDidEndDecelerating:previewScroll];
+            PHProbeCheck(previewSnapshots == 1 && orbSlider.value == 3,
+                @"Settling the scroll refreshes once and preserves the selected step for the same route");
             PHProbeCheck([PHProbeFind(orbWindow, @"padcheaper.orbsBoard").accessibilityLabel containsString:@"第 3／6 步"],
                 @"Native preview describes the selected step and starting cell");
             PHProbeRevealBoard(orbWindow);
@@ -2373,6 +2388,9 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
             PHProbeCheck([orbAction isEqual:@"orbsExecute"] && [orbValue isEqual:@19] &&
                 [overlay.rootViewController valueForKey:@"orbWindow"] == nil && self.window.isKeyWindow,
                 @"Execute passes the displayed preview generation and returns to game");
+            PHProbeCheck(![[overlay.rootViewController valueForKey:@"shortcutsCollapsed"] boolValue] &&
+                [goalStorageSnapshot()[@"orbState"][@"onceReadiness"][@"readinessMonitoring"] boolValue],
+                @"Returning to expanded shortcuts keeps their readiness observer active");
             if (PHProbeLegacy()) PHProbeLegacyOverlay = overlay;
             PHProbePlanStorage(overlay);
             PHProbeFixedPlanStorage(overlay);
@@ -2763,8 +2781,11 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
         NSMutableDictionary *floatingState = [originalSnapshot() mutableCopy];
         floatingState[@"orbState"] = @{@"phase":@"complete", @"message":@"轉珠完成", @"busy":@NO, @"canOnce":@YES, @"canStart":@YES};
         [overlay.rootViewController setValue:[^{ return floatingState; } copy] forKey:@"snapshot"];
-        __block NSUInteger floatingActions = 0;
-        [overlay.rootViewController setValue:[^(NSString *action, id value) { floatingActions++; } copy] forKey:@"action"];
+        __block NSUInteger floatingActions = 0, observationStops = 0;
+        [overlay.rootViewController setValue:[^(NSString *action, id value) {
+            if ([action isEqual:@"orbsObserveStop"]) ++observationStops;
+            else ++floatingActions;
+        } copy] forKey:@"action"];
         [overlay.rootViewController setValue:@NO forKey:@"expanded"];
         [overlay.rootViewController setValue:@NO forKey:@"shortcutsCollapsed"];
         [overlay.rootViewController updateWithSnapshot:floatingState];
@@ -2798,7 +2819,7 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
             UIButton *once = (UIButton *)PHProbeFind(overlay, @"padcheaper.orbsOnceShortcut");
             CGPoint oldCenter = [once convertPoint:CGPointMake(CGRectGetMidX(once.bounds), CGRectGetMidY(once.bounds)) toView:overlay];
             [(UIButton *)PHProbeFind(overlay, @"padcheaper.bubble") sendActionsForControlEvents:UIControlEventTouchUpInside];
-            PHProbeCheck(floatingActions == 0 && once.hidden && [overlay hitTest:oldCenter withEvent:nil] == nil &&
+            PHProbeCheck(observationStops == 1 && floatingActions == 0 && once.hidden && [overlay hitTest:oldCenter withEvent:nil] == nil &&
                 !PHProbeFind(overlay, @"padcheaper.bubble").hidden && self.window.isKeyWindow,
                 @"Landscape collapse passes through unused space and retains guest focus");
             PHProbeRender(self.window, overlay, @"orb-folded-landscape");

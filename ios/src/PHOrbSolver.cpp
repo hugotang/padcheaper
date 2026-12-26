@@ -1989,7 +1989,9 @@ bool InferiorHeartRecoveryCandidate(const Node &candidate, const Node &retained,
 constexpr unsigned kMaxSolverWorkers = 8;
 
 unsigned AutomaticWorkerLimit(unsigned available, const char *machine) {
-    const unsigned limit = machine && std::strcmp(machine, "iPhone18,1") == 0 ? 6u : 4u;
+    unsigned limit = 4;
+    if (machine && std::strcmp(machine, "iPhone18,1") == 0) limit = 6;
+    else if (machine && std::strcmp(machine, "iPhone11,2") == 0) limit = 2;
     return std::clamp(available, 1u, limit);
 }
 

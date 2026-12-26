@@ -650,7 +650,7 @@ struct EightPreparationState {
     NSDictionary *_enemyActionObservation;
     double _observationAt, _observationUptime, _observationDurationMS;
     PHBattleIdentity _dungeonIdentity;
-    bool _dungeonBound;
+    bool _dungeonBound, _dungeonCaptureRequested;
     double _dungeonCaptureAt;
     NSUInteger _dungeonCursor, _dungeonRefreshCursor, _dungeonDropped;
     NSArray *_dungeonFloors, *_dungeonMetadata;
@@ -671,7 +671,8 @@ struct EightPreparationState {
     double _now, _lastRead, _requestedAt, _stableAt, _previewAt, _startedAt, _stepAt, _sentAt, _frameAt, _executionElapsed;
     double _skillWindowWaitAt;
     bool _hasLive, _hasStable, _readQueued, _staged, _releaseStaged, _releaseComplete;
-    bool _inputFault, _awaitingStart, _startSent, _monitoring, _readinessMonitoring, _oneShot, _oneShotBound, _smartOnceActive, _fourPuzzle;
+    bool _inputFault, _awaitingStart, _startSent, _oneShot, _oneShotBound, _smartOnceActive, _fourPuzzle;
+    bool _uiReadiness, _countdownReadiness, _watchNextBoard;
     PHOrbSnapshot _oneShotOrigin;
     bool _fourStartWait,_fourRecoveryPending,_fourRecoveryAcknowledged,_fourPreparationDone;
     double _fourStartRemaining;
@@ -791,6 +792,22 @@ struct EightPreparationState {
 - (BOOL)executing {
     return PHOrbSessionExecuting(_phase);
 }
+// Derive active reads from their owners. A cancelled hold still needs the
+// release frame, but no terminal path has to remember to clear a second flag.
+- (BOOL)hasBoardRequest {
+    return _auto.active() || _oneShot || [self executing] || _readQueued ||
+        _phase == PHOrbSessionPhase::Solving || _phase == PHOrbSessionPhase::Preview;
+}
+- (BOOL)observingBattleProgress {
+    if (_live.multiplayerDisabled) return YES; // The native latch needs a confirmed scene exit.
+    if (_hasLive && (!_live.present || PHOrbBattleEnded(&_live))) return NO;
+    if (_eightSkillPending || _eightBoardSubmitted || _eightTurn.attemptedSlots) {
+        if (!_hasLive || PHOrbSameEightMatch(&_eightHistory, &_live)) return YES;
+    }
+    if (_hasLive && _live.multiplayer.kind != PHOrbMultiplayerNone) return NO;
+    return _openingInFlight || _openingPuzzlePending || _stageResumeProfile || _fixedOnceStep ||
+        (_historyBound && (_historyRules.count || _historyResolve));
+}
 - (void)cancelWorker {
     ++_generation;
     if (_cancel) _cancel->store(true, std::memory_order_relaxed);
@@ -801,6 +818,7 @@ struct EightPreparationState {
     if ([_engine respondsToSelector:@selector(allowSpinnerEntry:)]) [_engine allowSpinnerEntry:cell];
 }
 - (void)clearRoute {
+    _watchNextBoard = false;
     _route = {};
     _confirmed = _target = 0; _fishEntered = false;
     [self openSpinnerCell:-1];
@@ -902,7 +920,8 @@ struct EightPreparationState {
     if (!saved) return NO;
     [self cancelWorker]; _profileLibrary = saved; _activeProfile = @{};
     // Countdown auto-start needs board reads even while the orb page is closed.
-    if ([saved[@"eightAutoStart"] boolValue]) _readinessMonitoring = true;
+    _countdownReadiness = [saved[@"eightAutoStart"] boolValue];
+    if (!_countdownReadiness) _eightAutoStart.observe(_live, false);
     [self clearRoute]; _readQueued = _hasStable = false;
     [self setIdleNotice:@"策略已儲存；按開始時核對隊伍與關卡"];
     return YES;
@@ -912,18 +931,21 @@ struct EightPreparationState {
     _phase = PHOrbSessionPhase::Idle; _message = notice;
 }
 - (void)monitorReadiness {
-    _readinessMonitoring = true;
+    _uiReadiness = true;
+}
+- (void)stopReadinessMonitoring {
+    _uiReadiness = false;
+    _watchNextBoard = false;
 }
 - (void)queueRead {
     if (_auto.active() || _oneShot || _fourRecoveryPending || _fourRecoveryRequested || [self executing] || _inputFault || _openingInFlight) return;
     [self cancelWorker];
     [_engine armMultiplayerOnce:NO];
-    _monitoring = _readQueued = true; _hasStable = false; _requestedAt = _now;
+    _readQueued = true; _hasStable = false; _requestedAt = _now;
     [self clearRoute]; _goalPlan = @{}; _phase = PHOrbSessionPhase::Reading; _message = @"等待盤面穩定…";
 }
 - (void)queueOnce {
     if (_auto.active() || _oneShot || _fourRecoveryPending || _fourRecoveryRequested || [self executing] || _inputFault || _openingInFlight || !_frame.ready || !_frame.enabled) return;
-    _monitoring = true;
     // Bind at the tap, using a fresh read even when the UI status is old.
     // An ineligible multiplayer tap must never wait for another player's turn.
     PHOrbSnapshot current{}; NSString *reason = nil;
@@ -2626,22 +2648,26 @@ struct EightPreparationState {
     if (_fourRecoveryPending || _fourRecoveryRequested) return; // PHFourSession owns skill receipts and settling.
     if (_dungeonBound && frame.player &&
         (frame.player != _dungeonIdentity.player || frame.epoch != _dungeonIdentity.epoch)) {
-        _dungeonBound = false; _dungeonFloors = nil; _dungeonPages = nil; _dungeonSamples = nil;
+        _dungeonCaptureRequested = _dungeonBound = false; _dungeonFloors = nil; _dungeonPages = nil; _dungeonSamples = nil;
         _dungeonDefinitionSets = nil; _dungeonSampleKey = nil; _dungeonMetadata = nil; _dungeonLastStop = nil;
         _dungeonTableSHA = nil; _dungeonStatus = @"not-requested"; _dungeonIdentity = {};
         _dungeonCursor = _dungeonRefreshCursor = _dungeonDropped = 0;
     }
     if (_inputFault) return;
     const BOOL active = [self executing];
-    // Keep observing scene exits after transient read failures. Otherwise a
-    // multiplayer latch could survive into the next solo battle forever.
-    // Opening the orb UI also needs a first read before multiplayer buttons
-    // can become available. This observation alone never creates an intent.
-    if (!active && !_monitoring && !_readinessMonitoring) return;
-    const bool readinessOnly = !active && !_monitoring;
-    if (readinessOnly && (!frame.ready || !frame.enabled)) return;
+    const bool requested = [self hasBoardRequest];
+    if (!requested && (!frame.ready || !frame.enabled)) return;
+    const bool monitoring = requested || _watchNextBoard;
+    // Retain in-battle timing and outstanding native receipts independently
+    // of the UI. Neither passive consumer requests full diagnostic sampling.
+    const bool progress = !monitoring && [self observingBattleProgress];
+    const bool readinessOnly = !monitoring && !_dungeonCaptureRequested && !progress;
+    if (readinessOnly && !_uiReadiness && !_countdownReadiness) return;
+    double interval = readinessOnly ? 0.25 : 0.10;
+    if (_dungeonCaptureRequested && !monitoring && !progress && !_live.present && !_uiReadiness && !_countdownReadiness)
+        interval = 0.75;
     if (!active && !_auto.active() && !_oneShot && time >= _lastRead &&
-        time - _lastRead < (readinessOnly ? 0.25 : 0.10)) return;
+        time - _lastRead < interval) return;
     _lastRead = time;
     PHOrbSnapshot current{}; NSString *reason = nil;
     const bool eightProgress = !_auto.active() && !_oneShot && !active && !_readQueued &&
@@ -2666,7 +2692,9 @@ struct EightPreparationState {
     _hasLive = read; _live = current;
     _liveReadReason = [reason copy] ?: @""; _lastReadUptime = NSProcessInfo.processInfo.systemUptime;
     if ([self handleFourWait:&current read:read]) return;
-    if (!readinessOnly) [self refreshBattleObservation:read active:active time:time];
+    if (monitoring || _dungeonCaptureRequested) [self refreshBattleObservation:read active:active time:time];
+    if (_watchNextBoard && read && (!current.present || PHOrbBattleEnded(&current) ||
+        !PHBattleSameIdentity(&_preview.identity, &current.identity))) _watchNextBoard = false;
     if (_fixedOnceStep && !_auto.active() && !active && read && (!current.present || current.phase != 2 || current.dragged ||
         !SamePosition(current,_fixedOnceOrigin) || (current.automation.valid &&
         current.automation.skillUses != _fixedOnceOrigin.automation.skillUses))) _fixedOnceStep = nil;
@@ -2674,7 +2702,10 @@ struct EightPreparationState {
         [self recordReadIssue:&current reason:reason ?: @"戰鬥資料未通過讀取校驗" multiplayer:YES];
     }
     if ([self tryCountdownAutomatic:&current read:read active:active]) return;
-    if (readinessOnly) return;
+    if (readinessOnly) {
+        if (_historyBound || _skillUseHistory.count) [self observeRuleHistory:&current read:read];
+        return;
+    }
     if (_oneShot) {
         const bool multiplayer = _oneShotOrigin.multiplayer.kind != PHOrbMultiplayerNone;
         const bool fourReleased=_fourPuzzle && _releaseStaged && PHFourReleased(_oneShotOrigin,current);
@@ -2733,6 +2764,7 @@ struct EightPreparationState {
                 [self openSpinnerCell:-1];
                 _phase = _releaseComplete ? PHOrbSessionPhase::Complete : PHOrbSessionPhase::Stopped;
                 if (_releaseComplete) {
+                    _watchNextBoard = !_auto.active();
                     _oneShot = _oneShotBound = _fixedOnceActive = _smartOnceActive = _fourPuzzle = false;
                     ++_completed; _message = current.multiplayer.kind != PHOrbMultiplayerNone ?
                         @"本次路徑已執行並放開；下一盤可操作時可再按轉一次" :

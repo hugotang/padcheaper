@@ -111,7 +111,7 @@
         _message=@"4P：敵方動作完成，重新核對本盤 HP、珠色及六格主動技";
         return YES;
     }
-    _readQueued=_monitoring=true; _hasStable=false; _requestedAt=_now;
+    _readQueued=true; _hasStable=false; _requestedAt=_now;
     _phase=PHOrbSessionPhase::Reading;
     [_engine armMultiplayerOnce:YES];
     _message=@"4P：動畫結束，重新核對隊長與盤面求路";

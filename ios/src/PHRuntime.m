@@ -1271,6 +1271,10 @@ static void PHSetActionNotice(NSString *action, NSString *notice) {
 }
 
 static void PHHandleOverlayAction(NSString *action, id value) {
+    // These only change the UI subscription. They issue no native operation,
+    // including when another controller is finishing a staged input frame.
+    if ([action isEqual:@"orbsObserve"]) { [PHOrbTracker monitorReadiness]; return; }
+    if ([action isEqual:@"orbsObserveStop"]) { [PHOrbTracker stopReadinessMonitoring]; return; }
     if ([action isEqual:@"orbsStageInspect"]) {
         // Only the visible progression panel requests this read. It does not
         // arm a run, and its result never substitutes for Start's fresh gates.
@@ -1320,16 +1324,15 @@ static void PHHandleOverlayAction(NSString *action, id value) {
     // Any new manual mutation revokes the outer run first. Read-only export
     // and observation remain available; saved config changes are also checked
     // against the captured config on every reload.
-    if (PHStageTracker.active && ![@[@"orbsObserve",@"orbsDungeonCapture",@"orbsDungeonExport",@"orbsDungeonCompare",@"copied",@"overlayVisible"] containsObject:action])
+    if (PHStageTracker.active && ![@[@"orbsDungeonCapture",@"orbsDungeonExport",@"orbsDungeonCompare",@"copied",@"overlayVisible"] containsObject:action])
         [PHStageTracker stop:@"已收到其他手動操作，推進已停止"];
-    if (PHFourTracker.active && ![@[@"orbsObserve",@"orbsDungeonCapture",@"orbsDungeonExport",@"orbsDungeonCompare",@"copied",@"overlayVisible"] containsObject:action])
+    if (PHFourTracker.active && ![@[@"orbsDungeonCapture",@"orbsDungeonExport",@"orbsDungeonCompare",@"copied",@"overlayVisible"] containsObject:action])
         [PHFourTracker stop:@"已收到其他手動操作，4P 已停止"];
     if ([action isEqual:@"orbsProfiles"]) {
         NSString *requestID = [value isKindOfClass:NSDictionary.class] && [value[@"requestID"] isKindOfClass:NSString.class] ? value[@"requestID"] : @"";
         PHOrbProfileSaveResult = @{@"requestID":requestID, @"ok":@NO};
         PHOrbProfileNotice = nil;
     }
-    if ([action isEqual:@"orbsObserve"]) { [PHOrbTracker monitorReadiness]; return; }
     if ([action isEqual:@"orbsOnce"] || [action isEqual:@"orbsStart"] || [action isEqual:@"orbsExecute"]) {
         NSDictionary *battle = [PHBattleTracker snapshot];
         if ([battle[@"restorePending"] boolValue] || [battle[@"pendingMask"] unsignedIntegerValue] ||

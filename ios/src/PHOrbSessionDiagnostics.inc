@@ -428,8 +428,9 @@
     NSDictionary *onceReadiness = @{@"canOnce":@(canOnce), @"blockers":onceBlockers,
         @"source":[_profileLibrary[@"onceFollowsTemplate"] boolValue] ? @"fixed-step" :
             [_profileLibrary[@"onceSmartPlanning"] boolValue] ? @"smart" : @"panel", @"capturedFixedStep":_fixedOnceStep[@"id"] ?: @"",
-        @"frameReady":@(_frame.ready), @"frameEnabled":@(_frame.enabled), @"monitoring":@(_monitoring),
-        @"readinessMonitoring":@(_readinessMonitoring),
+        @"frameReady":@(_frame.ready), @"frameEnabled":@(_frame.enabled), @"monitoring":@([self hasBoardRequest] || _watchNextBoard),
+        @"readinessMonitoring":@(_uiReadiness || _countdownReadiness),
+        @"progressMonitoring":@([self observingBattleProgress]), @"dungeonCaptureRequested":@(_dungeonCaptureRequested),
         @"readSucceeded":@(_hasLive), @"liveReadable":@(liveReadable), @"present":@(_live.present),
         @"boardRead":@(HasBoardObservation(_live)), @"previewReady":@(previewReady),
         @"settled":@(_live.settled), @"ordinary":@(_live.ordinary), @"boardTransition":@(_live.boardTransition),
