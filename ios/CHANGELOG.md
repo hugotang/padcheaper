@@ -1,5 +1,11 @@
 # PADCheaper iOS 版本紀錄
 
+## 0.5.107-orbs（2026-12-26 交付）
+
+- 轉珠頁拖曳及慣性捲動期間暫停定時刷新，捲動結束後更新一次。同一盤面、路徑和求路代次會保留預覽滑桿位置。iPhone XS 自動求路上限調為兩條執行緒，仍可手動選四條。[版本說明](docs/release-0.5.107.md)
+- 手動讀盤放手後可繼續辨識換層、讀取失敗和新戰鬥。收合最後一個讀盤介面時會取消下一盤觀察，已開始的手勢仍會確認放手。4P 本場由配對流程統一追蹤下一盤。
+- Windows、macOS 原生測試、ASan／UBSan、iPhoneOS arm64 編譯、嚴格簽章、瀏覽器與四輪 Simulator UI 通過。真機待核對閒置負載、滾動、轉轉補搜幀間隔和發熱，以及多人同步。[CI #334](https://github.com/hugotang/padcheaper/actions/runs/51916103118) · [驗證收據](research/verification-0.5.107.json) · [開發紀錄](docs/development.md)
+
 ## 0.5.106-orbs（2026-12-25 交付）
 
 - 修正鳴人 × 卡卡西在「隊長盤面」因索引缺卡停在規劃階段的問題。普通單人會從同一回合核對兩邊的技能樹及有效覺醒，分別處理攻擊、減傷、回復與總 Combo。來源改變時會撤銷原路徑。[版本說明](docs/release-0.5.106.md) · [推薦隊與八步開場](templates/naruto-gamewith-596944/README.md)

@@ -1,6 +1,8 @@
 # 編譯及載入 PADCheaper
 
-目前交付 **0.5.106-orbs**，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。單人「隊長盤面」遇到索引缺卡時會核對當回合雙隊長。鳴人 × 卡卡西的 7829 B1 原盤在 Windows 和 macOS 都找到 19 步路徑，六個轉轉相位均達首消 5 Combo、兩組光、獨立光直行與心四。完整測試與簽章通過，真機加算、放手及回血待驗。[版本說明](docs/release-0.5.106.md) · [推薦隊與策略](templates/naruto-gamewith-596944/README.md) · [CI #331](https://github.com/hugotang/padcheaper/actions/runs/51768350282) · [驗證收據](research/verification-0.5.106.json)
+目前交付 **0.5.107-orbs**，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。轉珠頁會等捲動結束再刷新，保留同一路徑的預覽步數。關閉轉珠頁並收合快捷列後，停止介面要求的讀盤。iPhone XS 的自動求路上限調為兩條執行緒，可在「盤面與求路」手動切換。完整測試與簽章通過，真機流暢度、發熱及多人同步待驗。[版本說明](docs/release-0.5.107.md) · [CI #334](https://github.com/hugotang/padcheaper/actions/runs/51916103118) · [驗證收據](research/verification-0.5.107.json)
+
+前次交付 **0.5.106-orbs**，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。單人「隊長盤面」遇到索引缺卡時會核對當回合雙隊長。鳴人 × 卡卡西的 7829 B1 原盤在 Windows 和 macOS 都找到 19 步路徑，六個轉轉相位均達首消 5 Combo、兩組光、獨立光直行與心四。完整測試與簽章通過，真機加算、放手及回血待驗。[版本說明](docs/release-0.5.106.md) · [推薦隊與策略](templates/naruto-gamewith-596944/README.md) · [CI #331](https://github.com/hugotang/padcheaper/actions/runs/51768350282) · [驗證收據](research/verification-0.5.106.json)
 
 前次交付 **0.5.104-orbs**，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。新增 4P 末段短倒數等候原生結算、Special 23.7.0 挑戰定位與確認碼 16390 核對、轉轉求路 16 代次與各相位離線重播、多轉轉補搜與熱迴圈加速，以及 Simulator CI 逾時硬化。完整編譯、簽章、瀏覽器與四輪 Simulator UI 通過，真機進場確認、4P 尾盤結算與轉轉實測待驗。[CI #326](https://github.com/hugotang/padcheaper/actions/runs/51501609024) · [版本說明](docs/release-0.5.104.md) · [驗證收據](research/verification-0.5.104.json)
 
