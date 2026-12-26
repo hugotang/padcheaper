@@ -942,6 +942,9 @@ struct EightPreparationState {
     if (_auto.active() || _oneShot || _fourRecoveryPending || _fourRecoveryRequested || [self executing] || _inputFault || _openingInFlight) return;
     [self cancelWorker];
     [_engine armMultiplayerOnce:NO];
+    // A direct read is an explicit request to observe the next local board.
+    // The UI close path clears it before the native release is acknowledged.
+    _onceWatchRequested = true;
     _readQueued = true; _hasStable = false; _requestedAt = _now;
     [self clearRoute]; _goalPlan = @{}; _phase = PHOrbSessionPhase::Reading; _message = @"等待盤面穩定…";
 }
@@ -990,8 +993,6 @@ struct EightPreparationState {
         if (![plan[@"available"] boolValue]) { [self queueStop:plan[@"message"]]; return; }
     }
     [self queueRead];
-    // An explicit shortcut also requests readiness for the next local turn.
-    _onceWatchRequested = true;
     _oneShot = _oneShotBound = true; _oneShotOrigin = current; _fixedOnceActive = follows; _smartOnceActive = smart; _fourPuzzle=false;
     _fourSolveDeadline=0;
     [_engine armMultiplayerOnce:multiplayer];
