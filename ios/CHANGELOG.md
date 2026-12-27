@@ -1,5 +1,11 @@
 # PADCheaper iOS 版本紀錄
 
+## 0.5.108-orbs（2026-12-27 交付）
+
+- 一般單人 Auto 在同一盤的普通重試、單撈及連撈共用 2,000 ms 補搜時間。轉轉攻擊補搜會重用原目標評分，已有安全解且連續兩個方向未改善時可提早結束。診斷新增分段耗時、首次達標、最後改善與本場最慢的轉轉失敗盤。[版本說明](docs/release-0.5.108.md)
+- Windows 同盤交替測五輪，G10、G12、G19 的求路中位數分別縮短 23.69%、20.59%、27.75%，兩版的路徑及六相位結果逐次一致。macOS 也通過 G10、G12 雙取心與 G19 的 15 Combo 門檻。
+- Windows、macOS 原生測試、ASan／UBSan、iPhoneOS arm64 編譯與嚴格簽章、瀏覽器及四輪 Simulator UI 通過。真機待驗各階求路耗時、持珠等待、放手、幀間隔和熱狀態。[CI #336](https://github.com/hugotang/padcheaper/actions/runs/51982894434) · [驗證收據](research/verification-0.5.108.json) · [開發紀錄](docs/development.md)
+
 ## 0.5.107-orbs（2026-12-26 交付）
 
 - 轉珠頁拖曳及慣性捲動期間暫停定時刷新，捲動結束後更新一次。同一盤面、路徑和求路代次會保留預覽滑桿位置。iPhone XS 自動求路上限調為兩條執行緒，仍可手動選四條。[版本說明](docs/release-0.5.107.md)

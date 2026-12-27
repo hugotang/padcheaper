@@ -1,6 +1,8 @@
 # 編譯及載入 PADCheaper
 
-目前交付 **0.5.107-orbs**，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。轉珠頁會等捲動結束再刷新，保留同一路徑的預覽步數。關閉轉珠頁並收合快捷列後，停止介面要求的讀盤。iPhone XS 的自動求路上限調為兩條執行緒，可在「盤面與求路」手動切換。完整測試與簽章通過，真機流暢度、發熱及多人同步待驗。[版本說明](docs/release-0.5.107.md) · [CI #334](https://github.com/hugotang/padcheaper/actions/runs/51916103118) · [驗證收據](research/verification-0.5.107.json)
+目前交付 **0.5.108-orbs**，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。一般單人 Auto 在同一盤共用 2,000 ms 補搜時間，診斷可查看各階耗時及本場最慢的轉轉失敗盤。Windows 同盤對照中，G19 求路中位數從 800.413 降至 578.298 ms，六相位均保留 27 步、首消 6 加 9 Combo。完整測試及簽章通過，真機耗時、幀間隔及發熱待驗。[版本說明](docs/release-0.5.108.md) · [CI #336](https://github.com/hugotang/padcheaper/actions/runs/51982894434) · [驗證收據](research/verification-0.5.108.json)
+
+前次交付 **0.5.107-orbs**，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。轉珠頁會等捲動結束再刷新，保留同一路徑的預覽步數。關閉轉珠頁並收合快捷列後，停止介面要求的讀盤。iPhone XS 的自動求路上限調為兩條執行緒，可在「盤面與求路」手動切換。完整測試與簽章通過，真機流暢度、發熱及多人同步待驗。[版本說明](docs/release-0.5.107.md) · [CI #334](https://github.com/hugotang/padcheaper/actions/runs/51916103118) · [驗證收據](research/verification-0.5.107.json)
 
 前次交付 **0.5.106-orbs**，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。單人「隊長盤面」遇到索引缺卡時會核對當回合雙隊長。鳴人 × 卡卡西的 7829 B1 原盤在 Windows 和 macOS 都找到 19 步路徑，六個轉轉相位均達首消 5 Combo、兩組光、獨立光直行與心四。完整測試與簽章通過，真機加算、放手及回血待驗。[版本說明](docs/release-0.5.106.md) · [推薦隊與策略](templates/naruto-gamewith-596944/README.md) · [CI #331](https://github.com/hugotang/padcheaper/actions/runs/51768350282) · [驗證收據](research/verification-0.5.106.json)
 

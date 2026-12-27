@@ -1,6 +1,6 @@
 # 分批開發與待驗證清單
 
-## 2026-12-26　0.5.108-orbs 單人 Auto 補搜時間與轉轉求路（編譯測試中）
+## 2026-12-27　0.5.108-orbs 單人 Auto 補搜時間與轉轉求路（已交付）
 
 - 0.5.107 真機紀錄的 7843／2 首回合，G4 五色配方求路 5,550 ms，G5 隊長攻擊求路 800 ms，合計佔 14 次轉轉搜尋 8,817 ms 的 72%。G4 只留下摘要，缺少原盤和每次嘗試的時間。G19 的三個攻擊補搜方向共評估 81,693 個候選，改善次數為零。這批的實際耗時、發熱與路徑品質待量測。
 - 一般單人 Auto 在同一盤沿用配方、隊長攻擊、可承傷進攻和減傷的既有降階條件。每階保留品質設定的基本時間（快速 120、均衡 350、深入 800 ms），超過基本時間的普通重試、單撈和連撈按實耗共用 2,000 ms。每次換階重新核對盤面、回合與隊長，只在求路結果回傳時仍屬當前任務才扣除額度。新盤重新計算額度。可取色且還有下一階時，為下一階預留基本時間與剩餘補搜額度中較小者的一半。深入模式的配方及隊長兩階合計最多規劃 3,600 ms，後續若再進入其他階，各自另有基本時間。這是搜尋分配值，實耗另計。[時間分配](../src/PHOrbSearchAttempt.h) · [Session](../src/PHOrbSession.mm)
@@ -9,9 +9,14 @@
 - `slowestSpinnerFailure` 保存本場單人求路時間最長且有正毫秒數的轉轉失敗原盤、候選及現有相位證據。停止、離場和後續短失敗都會保留，綁定另一場單人戰鬥時重設。診斷匯出和離線重播均可讀取。[診斷](../src/PHOrbSessionDiagnostics.inc) · [保留案例](../tests/orb_color_phase_session_tests.inc) · [重播匯入](../tools/solver-replay/model.js)
 - `stageTiming` 以單一搜尋代次為單位。普通、單撈、連撈、固定盤攻擊改善四段相加等於 `totalElapsedMS`。重試及達標後的攻擊方向時間已包含在各段內。各候選的 `firstSolutionMS` 和 `lastImprovementMS` 從該次嘗試起算，整代時間會加回前面嘗試的耗時，未達標記為 `null`。首次達標指求路器保留符合原目標與安全條件的路徑，執行仍須重播及核對原生證據。另記錄補搜餘額、降階預留、各輪分配、跳過重試原因及是否提早收尾。
 
-### 待驗證
+### 編譯測試及交付
 
-- 使用者於 2026-12-26 要求「編譯測試」。本批執行 Windows 可攜套件、完整 Apple 測試和手動 CI。核對 Himmel 雙轉轉重試、G10／G12 的 5×4 雙取心、G19 真機 27 步六相位重播與新解的攻擊品質。G19 按 48 步、Beam 512、2 條執行緒及 800 ms 搜尋，比對首消 6 Combo 加 9 Combo 的攻擊基準。[取色原盤](../tests/orb_multi_fishing_tests.inc) · [G19 原盤](../tests/orb_color_spinner_solver_tests.inc)
+- 使用者於 2026-12-26 要求「編譯測試」。來源 `5496a971bbf534ffbccc91121a2ff512d58c3b91` 通過 Windows 可攜套件、五組 Python、五組 JavaScript 及五份生成標頭核對。CI #335 因主機容量不足而結束，未執行建置步驟。同源手動派送 CI #336 第一次執行，選用 `macos-26`、`solver_only=false`、`ui_tests=full`，原生、Session、Solver、ASan／UBSan、iPhoneOS arm64、嚴格簽章、瀏覽器與四輪模擬器測試均通過。[CI #335](https://github.com/hugotang/padcheaper/actions/runs/51978316986) · [CI #336](https://github.com/hugotang/padcheaper/actions/runs/51982894434) · [驗證收據](../research/verification-0.5.108.json)
+- 7843／2 的 B4 G10、G12 兩個 5×4 原盤均以 8、12 步雙取心，六相位保留光直及心組。Himmel 雙轉轉的兩個入口均找到解。B5 G19 先重播真機 27 步，再按 48 步上限、Beam 512、兩條執行緒及 800 ms 重新求路。Windows／macOS 分別用 562／614 ms，首次達標為 24.415／49.165 ms，最後改善為 66.182／137.205 ms。兩平台均在兩個攻擊補搜方向未改善後提早結束，27 步、首消 6 加 9 Combo、心珠 6 顆及攻擊評分均通過驗算。[取色原盤](../tests/orb_multi_fishing_tests.inc) · [G19 原盤](../tests/orb_color_spinner_solver_tests.inc)
+- 另以同一台 Windows、MinGW 15.2.0 和 `-O2` 分別編譯 0.5.107 的 `f20d34b` 及 0.5.108 的 `5496a97`，每版各暖機一次後交替測五輪。G10、G12、G19 求路中位數依序由 8.779、23.418、800.413 ms 降至 6.700、18.597、578.298 ms。30 次正式求解的路徑及六相位結果與各自原盤一致。G19 舊版每次用盡預算，新版五次均提早結束。統計只涵蓋求路呼叫，取心預留的 314 幀另計。逐輪數據見收據的 `windows.boardComparison`。
+- 兩平台的 Coral B4、B5 普通搜尋各通過 24 條路徑及 144 個相位，B15 均以 44 步達 6/6。兩張 4P 偏色盤均達首消 8 Combo。其餘診斷中，四轉轉加荊棘盤仍為四色加心，舊 4P 8 Combo 盤為 7 Combo，CI #336 的 Coral B4 條件式單取及多取仍未解出。[測試範圍](../test.sh)
+- 逐張檢視七張模擬器截圖及 320 px 重播頁。overlay／legacy 的預覽均保留第 3／6 步，4P 顯示配對、執行中三項開關、等待 HOLD 及停止按鈕。橫向收合後只顯示氣泡，測試程式因 UUID 不符顯示預期的「錯誤」。重播頁顯示三筆紀錄及 2／2 步的放手盤面。[模擬器案例](../tests/overlay_probe.m) · [重播頁驗證](../tests/solver_replay_ui_tests.js)
+- 交付 `E:/ipa/PADCheaper-0.5.108-orbs`，回讀 688 份檔案雜湊、689 個 ZIP 項目及 1,573 個本機連結，另重驗 0.5.107 交付。dylib 為 13,582,496 bytes，SHA-256 `9b49cd1b3c4badacbd783b729abbc1ce40b904fb74ad165cb2a5495ee1c6d3b3`。[版本說明](release-0.5.108.md)
 - 真機待收新紀錄，逐回合比對配方到隊長各階實耗、最慢失敗盤、首次達標、最後改善、補搜候選與放手結果。對照 iPhone XS 的幀間隔與熱狀態，另看持珠取色等待時間。
 
 ## 2026-12-26　0.5.107-orbs 浮動面板、閒置讀盤與 iPhone XS 求路（已交付）
