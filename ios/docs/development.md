@@ -1,5 +1,21 @@
 # 分批開發與待驗證清單
 
+## 2026-12-29　0.5.110-rust 逐相位消色及獨立直行診斷（exp/rust-ios，編譯測試中）
+
+### 0.5.109-rust 單人真機紀錄
+
+- `Pasted text.txt`（SHA-256 開頭 `30a98dae567c`，7854／1，第 84–92、333–334、803、808–812 行）記錄 G7～G10 四次達標並確認放手，依序 21、41、26、25 步，輸入錯誤 0。G4 為手動取消。G10 的 `searchTrace` 與 `lastSpinnerSuccess.capturedSearch` 相同，去重後有一筆 Rust 對照。六相位全部 `match`，每相位一波六組，合計 36 組。
+- G7 只有摘要。依 G8～G10 留下的起盤與路徑獨立重播，預測盤和三次觀察盤的差異都只在轉轉格，依序對應相位 4、2、3。逐盤六相位都消木、光、心，光獨立直行依序 1、1、2 組。四次求路合計 2,100 ms，其中攻擊方向補搜 1,660.058 ms。G10 求路 618 ms，持珠執行 1,833 ms，該版缺少獨立的對照計時。
+- 第 1046–1054、1059–1060 行顯示，Auto 第 5 回合（觀察回合 8）觸發必要規則 3 解覺醒無效。第 4 格本體 `67884` 在第 2 回合由規則 4 解不可消色，至此只有 3／4 充能。第 142、147 行確認「必要技能冷卻時嘗試耐久」關閉，本回合規則 1、9 已確認施放，最終因規則 3 未完成而停止，`requiredSkillStop.deferred=false`。[冷卻耐久條件](../src/PHOrbRequiredCooldownSession.inc) · [停止判定](../src/PHOrbAutomationSession.inc)
+
+### 本批原始碼與待驗證項目
+
+- 使用者於 2026-12-29 要求「編譯測試」。本批手動工作流採用 `solver_only=false`、`rust_shadow=true`、`ui_tests=full`。[版本說明](release-0.5.110.md)
+
+- 開啟 `PH_ORB_RUST_SHADOW` 時，Rust 在分組消除時統計首波、所有波次的六色遮罩與首波各色獨立直行數。C ABI v2 每相位一次傳回盤面與 8 bytes 摘要，保留 v1 介面。C++ 每盤建立一次獨立直行目標，沿用逐波核對同步檢查三項統計。全部共享及獨立相位通過後，`colorPhases` 才採用 Rust 摘要。差異、跳過或相位維度不符時，整盤使用原有 C++ 診斷。目標、首消限定、隊長條件、危險珠、求路與放手由 C++ 判定。[Rust](../src/orb-rust/src/lib.rs) · [對照](../src/PHOrbRustSimulation.inc) · [相位摘要](../src/PHOrbPhaseDiagnostics.h) · [逐相位診斷](../src/PHOrbDiagnosticPresentation.inc)
+- `searchTrace.rustSimulation` 新增 `generation`、`comparisonMicros`、`summarySource` 和 `usedPhases`。微秒數涵蓋搜尋結束後的 C++ 參照、Rust 模擬及比對，跳過填 `null`。來源為 `rust`、`cpp` 或無適用統計時的 `null`，`usedPhases` 只計實際採用的 Rust 相位。同代報告保留在最近三筆 `executionHistory[].search.rustSimulation` 及十六筆 `spinnerHistory[].rustSimulation`，依 `generation` 去重。求路中斷且沒有本代報告時，摘要填 `null`。[背景工作](../src/PHOrbSession.mm) · [診斷歷史](../src/PHOrbSessionDiagnostics.inc)
+- 已核對 G8～G10 案例常數與附件，通過 `rustfmt --check`、GCC／Clang C++17 語法檢查及 `git diff --check`。待驗證 Rust 靜態庫、Apple SDK 編譯及連結、獨立消除驗算、10×10 最後相位差異回退、首消心珠、不可消回復、連撈與歷史保留。真機待核對每代採用數、額外耗時及實際放手。[盤面與路徑案例](../tests/orb_rust_simulation_tests.cpp) · [歷史](../tests/orb_color_phase_session_tests.inc) · [連撈](../tests/orb_multi_fishing_session_tests.inc) · [首消與回復](../tests/orb_required_cooldown_session_tests.inc) · [普通形狀盤](../tests/orb_cascade_session_tests.inc)
+
 ## 2026-12-29　0.5.109-rust 消珠模擬對照（exp/rust-ios，已交付）
 
 - 實驗分支從 `fa1517d` 開出。Session 在背景核對候選路徑重播後，將預測放手盤交給 Rust 及現有 C++ 評估器，逐相位比對初始珠色、每波消除組的格位及落珠後盤面。C++ 負責求路、目標、危險珠、路徑選擇和放手判定。對照發生在搜尋計時結束後。[Session](../src/PHOrbSession.mm) · [比對程式](../src/PHOrbRustSimulation.inc)

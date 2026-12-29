@@ -117,8 +117,10 @@ static void MultiFishingSessionTests() {
         NSDictionary *spinner = state[@"lastSpinnerSuccess"];
 #ifdef PH_ORB_RUST_SHADOW
         NSDictionary *rust = spinner[@"capturedSearch"][@"rustSimulation"];
-        Check([rust[@"status"] isEqual:@"match"] && [rust[@"matchedPhases"] unsignedIntValue] == (several ? 4u : 2u),
-            "the shadow pairs the independent source with every shared phase on the captured generation");
+        Check([rust[@"status"] isEqual:@"match"] && [rust[@"matchedPhases"] unsignedIntValue] == (several ? 4u : 2u) &&
+            [rust[@"usedPhases"] isEqual:rust[@"matchedPhases"]] && [rust[@"summarySource"] isEqual:@"rust"] &&
+            [record[@"search"][@"rustSimulation"] isEqual:rust] && [[state[@"spinnerHistory"] lastObject][@"rustSimulation"] isEqual:rust],
+            "each independent take uses the entire paired grid and retains the same release comparison");
 #endif
         Check([spinner[@"capturedSearch"][@"generation"] isEqual:record[@"generation"]] &&
             [[state[@"spinnerHistory"] lastObject][@"plannedTakes"] isEqual:@2] &&

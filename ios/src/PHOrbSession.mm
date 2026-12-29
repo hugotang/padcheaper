@@ -8,6 +8,7 @@
 #import "PHOrbSkillWindow.h"
 #import "PHStageTeams.h"
 #include "PHOrbSolver.h"
+#include "PHOrbPhaseDiagnostics.h"
 #ifdef PH_ORB_RUST_SHADOW
 #include "PHOrbRustSimulation.h"
 #endif
@@ -2166,11 +2167,27 @@ struct EightPreparationState {
             evaluation.unmatchedBombs == route.unmatchedBombs && evaluation.erased == route.erased &&
             evaluation.matchedGoals == route.matchedGoals && route.goalCount == checkedOptions.goals.count &&
             std::equal(std::begin(evaluation.goalHits),std::end(evaluation.goalHits),route.goalHits);
-        NSDictionary *phases = verifiedReplay ? ColorPhaseTrace(predicted,checkedOptions,
-            selectedMulti ? int(route.fishCell) : -1,leaderProof,originalLeaderGoals) : nil;
+        const int independentSpinner = selectedMulti ? int(route.fishCell) : -1;
+        const PHOrbPhaseSummaries *summaries = nullptr;
 #ifdef PH_ORB_RUST_SHADOW
-        const auto rust = verifiedReplay ? PHOrbCompareRustSimulation(predicted, checkedOptions,
-            selectedMulti ? int(route.fishCell) : -1) : PHOrbRustComparison{"skipped", "unverified-replay"};
+        const auto comparisonStart = std::chrono::steady_clock::now();
+        const auto rust = verifiedReplay ? PHOrbCompareRustSimulation(predicted,checkedOptions,independentSpinner) :
+            PHOrbRustComparison{"skipped", "unverified-replay"};
+        const auto comparisonMicros = std::chrono::duration<double,std::micro>(
+            std::chrono::steady_clock::now() - comparisonStart).count();
+        summaries = &rust.summaries;
+#endif
+        NSDictionary *phases = verifiedReplay ? ColorPhaseTrace(predicted,checkedOptions,
+            independentSpinner,leaderProof,originalLeaderGoals,summaries) : nil;
+#ifdef PH_ORB_RUST_SHADOW
+        // Keep the bounded phase table on this worker. Time includes the C++
+        // reference and Rust comparison, outside the selected search budget.
+        NSString *source = phases[@"summarySource"];
+        NSDictionary *rustSimulation = @{@"generation":@(generation), @"status":@(rust.status), @"reason":@(rust.reason),
+            @"matchedPhases":@(rust.matchedPhases), @"waves":@(rust.waves), @"groups":@(rust.groups),
+            @"sharedPhase":@(rust.sharedPhase), @"independentPhase":@(rust.independentPhase), @"wave":@(rust.wave),
+            @"comparisonMicros":std::strcmp(rust.status,"skipped") ? @(comparisonMicros) : (id)NSNull.null,
+            @"summarySource":source ?: (id)NSNull.null, @"usedPhases":[source isEqual:@"rust"] ? phases[@"phaseCount"] : @0};
 #endif
         NSDictionary *fourLeaderOutcome = verifiedReplay && recordFourLeader ?
             FourLeaderOutcome(leaderProof,originalLeaderGoals,predicted,goalPlan[@"teamTurnTier"],evaluation) : nil;
@@ -2182,9 +2199,7 @@ struct EightPreparationState {
             NSMutableDictionary *trace = [session->_searchTrace mutableCopy];
             trace[@"stageTiming"] = stageTiming;
 #ifdef PH_ORB_RUST_SHADOW
-            trace[@"rustSimulation"] = @{@"status":@(rust.status), @"reason":@(rust.reason),
-                @"matchedPhases":@(rust.matchedPhases), @"waves":@(rust.waves), @"groups":@(rust.groups),
-                @"sharedPhase":@(rust.sharedPhase), @"independentPhase":@(rust.independentPhase), @"wave":@(rust.wave)};
+            trace[@"rustSimulation"] = rustSimulation;
 #endif
             // Frame callbacks cover the complete queued job, including retries.
             // A short solve may finish before two frames can be sampled.

@@ -221,10 +221,19 @@ NSDictionary *BeamExpansionTrace(const PHOrbRoute &route) {
         @"extraCacheHits":@(d.extraCacheHits), @"evaluationCallsIncludingExtras":@(uint64_t(route.evaluationCalls) + d.extraEvaluationCalls),
         @"cacheHitsIncludingExtras":@(uint64_t(route.evaluationCacheHits) + d.extraCacheHits)};
 }
+#ifdef PH_ORB_RUST_SHADOW
+id RustSimulationForGeneration(NSDictionary *search, NSNumber *generation) {
+    NSDictionary *report = search[@"rustSimulation"];
+    if (![report isKindOfClass:NSDictionary.class] || ![report[@"generation"] isEqual:generation]) return NSNull.null;
+    return report;
+}
+#endif
+
 // The original leader predicates and Combo proof belong to this generation.
 // A later tier may have dropped a recipe or attack requirement.
 NSDictionary *SpinnerPhaseResult(const PHOrbBoard &board, const PHOrbSolveOptions &options,
-                                 NSDictionary *leaderProof, const PHOrbGoalSet &leaderGoals) {
+                                 NSDictionary *leaderProof, const PHOrbGoalSet &leaderGoals,
+                                 const uint8_t *pureColumns) {
     PHOrbEvaluation value{};
     if (!PHOrbEvaluateWithOptions(board,options,value)) return nil;
     id leaderMet = leaderProof[@"originalLeaderMet"] ?: NSNull.null;
@@ -232,17 +241,15 @@ NSDictionary *SpinnerPhaseResult(const PHOrbBoard &board, const PHOrbSolveOption
         PHOrbEvaluation original{};
         if (PHOrbEvaluate(board,leaderGoals,original)) leaderMet = @(original.goalsMet);
     }
-    // A marked branch can merge into a full column in just one phase.
-    PHOrbGoalSet columns{};
-    columns.count = PHOrbBasicTypes;
-    for (unsigned c = 0; c < PHOrbBasicTypes; ++c)
-        columns.items[c] = {PHOrbGoalPureColumn, uint8_t(1u << c), 1, 0};
     PHOrbEvaluation shapes{};
-    if (!PHOrbEvaluate(board,columns,shapes)) return nil;
+    if (!pureColumns) {
+        if (!PHOrbEvaluate(board,PHOrbPureColumnGoals(),shapes)) return nil;
+        pureColumns = shapes.goalHits;
+    }
     NSMutableArray *columnGroups = [NSMutableArray array], *goalHits = [NSMutableArray array];
     NSMutableArray *rows = [NSMutableArray array], *squares = [NSMutableArray array], *largest = [NSMutableArray array];
     for (unsigned c = 0; c < PHOrbBasicTypes; ++c) {
-        [columnGroups addObject:@(shapes.goalHits[c])];
+        [columnGroups addObject:@(pureColumns[c])];
         [rows addObject:@(value.rowGroups[c])];
         [squares addObject:@(value.squareGroups[c])];
         [largest addObject:@(value.largestGroups[c])];
@@ -260,7 +267,8 @@ NSDictionary *SpinnerPhaseResult(const PHOrbBoard &board, const PHOrbSolveOption
 }
 
 NSDictionary *ColorPhaseTrace(const PHOrbBoard &released, const PHOrbSolveOptions &options, int independentSpinner,
-                              NSDictionary *leaderProof, const PHOrbGoalSet &leaderGoals) {
+                              NSDictionary *leaderProof, const PHOrbGoalSet &leaderGoals,
+                              const PHOrbPhaseSummaries *summaries) {
     // Evaluate the verified prediction only. Freeze each legal phase without
     // letting a spinner-free copy opt into cascade shape credit.
     if (!PHOrbBoardValid(&released) || !PHOrbGoalsValid(&options.goals)) return @{ @"valid":@NO };
@@ -290,26 +298,39 @@ NSDictionary *ColorPhaseTrace(const PHOrbBoard &released, const PHOrbSolveOption
         others.flags[independentSpinner] |= PHOrbFlagLocked;
         sharedVariants = PHOrbSpinnerVariants(&others);
     }
+    const unsigned targetVariants = independent ? variants : 1;
+    // Choose one source for the entire grid, including a late mismatch in a
+    // multi-take cycle. Actual goals and leader proof are evaluated separately.
+    const auto *verified = summaries ? summaries->forGrid(sharedVariants,targetVariants) : nullptr;
     NSArray *names = @[@"火",@"水",@"木",@"光",@"闇",@"心"];
     NSMutableArray *phases = [NSMutableArray array];
     bool leaderFailed = false, leaderUnknown = false;
     unsigned failedUnion = 0;
     for (unsigned shared = 0; shared < sharedVariants; ++shared)
-        for (unsigned target = 0; target < (independent ? variants : 1); ++target) {
+        for (unsigned target = 0; target < targetVariants; ++target) {
             auto board = released;
             for (unsigned i = 0; i < size; ++i) if ((released.spinnerMask & (UINT64_C(1) << i)) &&
                 !(released.flags[i] & PHOrbFlagLocked))
                 board.types[i] = PHOrbSpinnerType(&released,i,independent && i == unsigned(independentSpinner) ? target : shared);
             board.spinnerMask = 0; board.spinnerColors = 0;
-            PHOrbEvaluation evaluation{};
-            if (!PHOrbEvaluateWithOptions(board,probe,evaluation)) return @{ @"valid":@NO };
-            unsigned matched = 0;
-            for (unsigned c = 0; c < 6; ++c) if (evaluation.goalHits[c]) matched |= 1u << c;
+            unsigned matched = 0, firstWaveColors = 0;
+            const uint8_t *pureColumns = nullptr;
+            if (verified) {
+                const auto &summary = verified[shared * targetVariants + target];
+                firstWaveColors = summary.firstWaveColors;
+                matched = probe.goals.bonusFirstWave ? firstWaveColors : summary.allWaveColors;
+                pureColumns = summary.pureColumnGroups;
+            } else {
+                PHOrbEvaluation evaluation{};
+                if (!PHOrbEvaluateWithOptions(board,probe,evaluation)) return @{ @"valid":@NO };
+                firstWaveColors = evaluation.firstWaveColors;
+                for (unsigned c = 0; c < PHOrbBasicTypes; ++c) if (evaluation.goalHits[c]) matched |= 1u << c;
+            }
             NSMutableArray *deficits = [NSMutableArray array];
             for (unsigned g : clauses) {
                 const auto &goal = options.goals.items[g];
                 const bool firstOnly = probe.goals.bonusFirstWave || PHOrbGoalNeedsFirstWaveHearts(&options.goals,&goal);
-                const unsigned clauseMatched = firstOnly ? evaluation.firstWaveColors : matched;
+                const unsigned clauseMatched = firstOnly ? firstWaveColors : matched;
                 const unsigned hits = unsigned(__builtin_popcount(clauseMatched & goal.colors));
                 if (hits >= goal.count) continue;
                 const unsigned missing = goal.colors & ~clauseMatched;
@@ -320,9 +341,9 @@ NSDictionary *ColorPhaseTrace(const PHOrbBoard &released, const PHOrbSolveOption
                     @"additionalColorsNeeded":@(goal.count - hits),@"absentAllowedColors":@(missing),@"absentAllowedColorNames":missingNames}];
             }
             NSMutableDictionary *phase = [@{@"sharedPhase":@(shared),@"independentPhase":independent ? @(target) : @(-1),
-                @"matchedColors":@(matched),@"firstWaveColors":@(evaluation.firstWaveColors),@"deficits":deficits} mutableCopy];
+                @"matchedColors":@(matched),@"firstWaveColors":@(firstWaveColors),@"deficits":deficits} mutableCopy];
             if (released.spinnerMask) {
-                NSDictionary *detail = SpinnerPhaseResult(board,frozenOptions,leaderProof,leaderGoals);
+                NSDictionary *detail = SpinnerPhaseResult(board,frozenOptions,leaderProof,leaderGoals,pureColumns);
                 if (!detail) return @{@"valid":@NO};
                 id met = detail[@"originalLeaderMet"];
                 if (met == NSNull.null) leaderUnknown = true;
@@ -336,6 +357,9 @@ NSDictionary *ColorPhaseTrace(const PHOrbBoard &released, const PHOrbSolveOption
     id leaderMet = !released.spinnerMask || (leaderUnknown && !leaderFailed) ? (id)NSNull.null : @(!leaderFailed);
     return @{@"valid":@YES,@"applicable":@YES,@"scope":independent ? @"target-independent-other-shared-phases" : @"all-shared-spinner-phases",
         @"source":@"predicted-board", @"colorClauseCount":@(clauses.size()),
+#ifdef PH_ORB_RUST_SHADOW
+        @"summarySource":verified ? @"rust" : @"cpp",
+#endif
         @"originalLeaderMet":leaderMet,
         @"firstWaveOnly":@(probe.goals.bonusFirstWave),@"firstWaveHeartsRequired":@(options.goals.firstWaveHearts),@"phases":phases,@"phaseCount":@(phases.count),
         @"missingInAnyFailedPhase":@(failedUnion),@"missingInAnyFailedPhaseNames":[missingNames componentsJoinedByString:@"／"],

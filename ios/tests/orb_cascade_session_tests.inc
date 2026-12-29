@@ -39,6 +39,12 @@ static void CascadeSessionTests() {
             "ordinary refill and unknown no-skyfall boards can predict existing-orb shapes only when opted in");
         if (mode) {
             NSDictionary *trace=session.snapshot[@"searchTrace"];
+#ifdef PH_ORB_RUST_SHADOW
+            NSDictionary *rust=trace[@"rustSimulation"];
+            Check([rust[@"matchedPhases"] isEqual:@1] && [rust[@"usedPhases"] isEqual:@0] &&
+                rust[@"summarySource"] == NSNull.null && [trace[@"colorPhases"][@"applicable"] isEqual:@NO],
+                "a shape-only ordinary board is compared without claiming consumption of a color summary");
+#endif
             Check([trace[@"cascadeShapes"][@"refillPossible"] boolValue] &&
                 [trace[@"cascadeShapes"][@"scope"] isEqual:@"existing-orbs-prediction"] &&
                 ![trace[@"cascadeShapes"][@"randomDropsPredicted"] boolValue] &&

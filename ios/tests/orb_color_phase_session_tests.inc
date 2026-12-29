@@ -26,9 +26,16 @@ static void ColorPhaseDiagnosticSessionTests() {
     NSDictionary *trace = session.snapshot[@"searchTrace"];
     NSDictionary *phases = trace[@"colorPhases"];
 #ifdef PH_ORB_RUST_SHADOW
-    Check([trace[@"rustSimulation"][@"status"] isEqual:@"match"] &&
-        [trace[@"rustSimulation"][@"matchedPhases"] isEqual:@6],
-        "the shadow compares a replayable unmet candidate across all six phases");
+    NSDictionary *failureRust = trace[@"rustSimulation"];
+    Check([failureRust[@"status"] isEqual:@"match"] && [failureRust[@"generation"] isEqual:trace[@"generation"]] &&
+        [failureRust[@"matchedPhases"] isEqual:@6] && [failureRust[@"usedPhases"] isEqual:@6] &&
+        [failureRust[@"comparisonMicros"] isKindOfClass:NSNumber.class] && [failureRust[@"comparisonMicros"] doubleValue] >= 0 &&
+        [failureRust[@"summarySource"] isEqual:@"rust"] && [phases[@"summarySource"] isEqual:@"rust"] &&
+        [[session.snapshot[@"spinnerHistory"] lastObject][@"rustSimulation"] isEqual:failureRust],
+        "an unmet preview uses six matched diagnostic phases and retains its comparison time");
+#else
+    Check(!trace[@"rustSimulation"] && !phases[@"summarySource"] && ![session.snapshot[@"spinnerHistory"] lastObject][@"rustSimulation"],
+        "the standard build retains its original diagnostics");
 #endif
     Check([phases[@"valid"] boolValue] && [phases[@"phaseCount"] isEqual:@6] &&
         [phases[@"missingInAnyFailedPhase"] isEqual:@16] &&
@@ -45,6 +52,9 @@ static void ColorPhaseDiagnosticSessionTests() {
             [phase[@"firstWaveCombos"] unsignedIntValue] >= 5 && [phase[@"firstWaveHeartOrbs"] unsignedIntValue] >= 3 &&
             phase[@"baselineHeartHealingEstimate"] == NSNull.null && [phase[@"pureColumnGroups"] count] == 6,
             "a manual failure keeps phase evidence without inferring leader or RCV data");
+        Check([phase[@"firstWaveColors"] isEqual:@47] && [phase[@"matchedColors"] isEqual:@47] &&
+            [phase[@"pureColumnGroups"][0] unsignedIntValue] == ([phase[@"sharedPhase"] unsignedIntValue] == 4),
+            "the fire column reaches full height only when spinner 28 turns from wood to fire");
     }
     Check([trace[@"spinnerLeaderProof"][@"reason"] isEqual:@"leader-evidence-unavailable"] &&
         [session.snapshot[@"lastSpinnerFailure"] isEqual:trace] && [session.snapshot[@"spinnerHistory"] count] == 1 &&
@@ -86,6 +96,14 @@ static void ColorPhaseDiagnosticSessionTests() {
     Check(UntilPhase(session,engine,@"complete"),"ordinary spinner avoidance completes a native release");
     NSDictionary *success = session.snapshot[@"lastSpinnerSuccess"];
     NSDictionary *summary = [session.snapshot[@"spinnerHistory"] lastObject];
+#ifdef PH_ORB_RUST_SHADOW
+    NSDictionary *successRust = solved[@"rustSimulation"];
+    Check([successRust[@"generation"] isEqual:success[@"generation"]] && ![successRust isEqual:failureRust] &&
+        [successRust[@"usedPhases"] isEqual:@6] && [summary[@"rustSimulation"] isEqual:successRust] &&
+        [[session.snapshot[@"executionHistory"] lastObject][@"search"][@"rustSimulation"] isEqual:successRust] &&
+        [session.snapshot[@"spinnerHistory"][0][@"rustSimulation"] isEqual:failureRust],
+        "release replaces the preview with the same comparison while preserving the earlier failure");
+#endif
     Check([success[@"capturedSearch"] isEqual:solved] && [success[@"releaseConfirmed"] boolValue] &&
         [success[@"search"][@"totalElapsedMS"] isEqual:solved[@"totalElapsedMS"]] &&
         [summary[@"stageTiming"] isEqual:solved[@"stageTiming"]] && [success[@"search"][@"stageTiming"] isEqual:solved[@"stageTiming"]] &&
@@ -100,6 +118,13 @@ static void ColorPhaseDiagnosticSessionTests() {
         Check(Preview(session,engine),"the next non-spinner board has a legal two-cell preview");
         Execute(session);
         Check(UntilPhase(session,engine,@"complete"),"a later non-spinner board releases");
+#ifdef PH_ORB_RUST_SHADOW
+        NSDictionary *execution = [session.snapshot[@"executionHistory"] lastObject];
+        NSDictionary *rust = execution[@"search"][@"rustSimulation"];
+        Check([rust[@"generation"] isEqual:execution[@"generation"]] && [rust[@"usedPhases"] isEqual:@1] &&
+            [rust isEqual:session.snapshot[@"searchTrace"][@"rustSimulation"]],
+            "an ordinary color goal retains its own single-phase comparison");
+#endif
     }
     [session queueStop:@"retention fixture finished"];
     Check([session configureQuality:@"balanced"] && [session.snapshot[@"executionHistory"] count] == 3 &&
@@ -116,6 +141,10 @@ static void ColorPhaseDiagnosticSessionTests() {
         [session queueStop:@"interrupted before preview"];
     }
     NSArray *history = session.snapshot[@"spinnerHistory"];
+#ifdef PH_ORB_RUST_SHADOW
+    for (NSDictionary *entry in history)
+        Check(entry[@"rustSimulation"] == NSNull.null, "an interrupted search cannot borrow an earlier comparison");
+#endif
     Check(history.count == 16 && [NSSet setWithArray:[history valueForKey:@"generation"]].count == 16 &&
         [[history lastObject][@"generation"] isEqual:session.snapshot[@"lastSpinnerFailure"][@"generation"]] &&
         [[history lastObject][@"status"] isEqual:@"cancelled"] && [history lastObject][@"deadline"] == NSNull.null &&

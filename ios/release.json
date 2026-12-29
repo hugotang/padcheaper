@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "dylib_version": "0.5.109-rust",
+  "dylib_version": "0.5.110-rust",
   "minimum_ios": "15.0",
   "architecture": "arm64",
   "platform": "iPhoneOS",
   "signing": "ad-hoc; use the existing Dopamine rootless injection setup, or re-sign in LiveContainer",
   "mode": "diagnostic by default; experimental writes opt in",
   "summary_features": {
-    "Rust 與 C++ 逐相位消珠對照": "rust_orb_simulation",
+    "Rust 逐相位消色與獨立直行診斷": "rust_orb_simulation",
     "補搜游標距離及落定後 Combo 容量": "recovery_guidance",
     "單人 Auto 共用補搜時間、轉轉攻擊評分與慢盤診斷": "solo_search_budget",
     "浮動轉珠頁滾動、停止後讀盤及 iPhone XS 自動執行緒": "orb_idle_monitoring",
@@ -119,7 +119,7 @@
     "斜轉六色四消搜尋時限": "six_four_diagonal_budget"
   },
   "features": {
-    "rust_orb_simulation": "The optional rust_shadow build compares Rust and C++ on replayed predictions. searchTrace.rustSimulation reports matching phases, removal groups, gravity and the first difference. The C++ solver selects routes and checks release safety. Policies that lift blocked colors during resolution skip the comparison.",
+    "rust_orb_simulation": "With rust_shadow enabled, colorPhases uses Rust first-wave and combined basic-color masks and first-wave pure columns after every phase matches the C++ reference for layout, groups, gravity and statistics. Skips and mismatches use C++ diagnostics for the entire board. rustSimulation records generation, summarySource, usedPhases and comparisonMicros including the C++ reference in search, execution and spinner histories. C++ selects routes and checks goals and release safety.",
     "recovery_guidance": "For selected recovery passes the cursor distance breaks ties between repairs. Total Combo recovery ranks existing matches plus usable supply after gravity in each phase. Replay checks the original goals and hazards.",
     "solo_search_budget": "Ordinary solo Auto grants each verified tier its quality preset and shares 2000 ms of extra search time across retries, single takes and multi-take plans on the same board. Charge elapsed time and reserve a share for a possible next tier on eligible spinner boards. A restarted pass needs at least 25% more time. Spinner attack guidance reuses exact original layout scores. After two optional directions stall on a safe solution, ordinary solo Auto may skip low-priority directions. Multi-take search reuses storage and sorts indices. Diagnostics include stageTiming and the current solo battle's slowestSpinnerFailure. Device timing and thermals await verification.",
     "orb_idle_monitoring": "Defer periodic Orb panel snapshots during scrolling, reuse a stable board preview and release passive UI reads after the last visible control closes. Derive normal board reads from current work and keep separate observation for in-battle progress, explicit recording and the configured 8P countdown. Phone smoothness and thermal effects await verification.",

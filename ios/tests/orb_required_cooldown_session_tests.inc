@@ -97,6 +97,11 @@ static void RequiredCooldownSessionTests() {
             if (scenario==CascadeHearts) {
                 NSDictionary *colors=session.snapshot[@"searchTrace"][@"colorPhases"];
                 NSDictionary *phase=[colors[@"phases"] firstObject], *deficit=[phase[@"deficits"] firstObject];
+#ifdef PH_ORB_RUST_SHADOW
+                Check([colors[@"summarySource"] isEqual:@"rust"] &&
+                    [session.snapshot[@"searchTrace"][@"rustSimulation"][@"usedPhases"] isEqual:@1],
+                    "the delayed-heart deficit uses both masks from one verified phase");
+#endif
                 Check([colors[@"firstWaveHeartsRequired"] boolValue] && [colors[@"missingInAnyFailedPhase"] isEqual:@32] &&
                     [phase[@"deficits"] count]==1 && [deficit[@"firstWaveOnly"] boolValue] && [deficit[@"absentAllowedColors"] isEqual:@32] &&
                     [phase[@"firstWaveColors"] isEqual:@1] && [phase[@"matchedColors"] isEqual:@35],
@@ -146,6 +151,17 @@ static void RequiredCooldownSessionTests() {
             if (scenario==UnmatchableLatent || scenario==ReappliedUnmatchable)
                 Check([[session.snapshot[@"executionHistory"] lastObject][@"releaseEvaluation"][@"unmatchableRecoveryPredicted"] boolValue],
                     "a required cooldown wait uses a current effective latent to unlock the shield color");
+#ifdef PH_ORB_RUST_SHADOW
+            if (scenario==UnmatchableLatent) {
+                NSDictionary *search=session.snapshot[@"searchTrace"], *rust=search[@"rustSimulation"];
+                NSDictionary *phase=[search[@"colorPhases"][@"phases"] firstObject];
+                Check([rust[@"status"] isEqual:@"skipped"] && [rust[@"reason"] isEqual:@"unmatchable-recovery"] &&
+                    [rust[@"summarySource"] isEqual:@"cpp"] && [rust[@"usedPhases"] isEqual:@0] && rust[@"comparisonMicros"] == NSNull.null &&
+                    !([phase[@"firstWaveColors"] unsignedIntValue] & 2) && ([phase[@"matchedColors"] unsignedIntValue] & 2) &&
+                    [[session.snapshot[@"executionHistory"] lastObject][@"search"][@"rustSimulation"] isEqual:rust],
+                    "the C++ fallback retains recovered water and records a skipped comparison on this execution");
+            }
+#endif
             if (scenario==ReappliedUnmatchable) {
                 Check(NextOrbTurn(session,e) && e->releases==2 && e->skillOrder.empty(),
                     "known residual or reapplied unmatchable starts a fresh plan rather than interrupting opted-in Auto");

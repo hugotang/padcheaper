@@ -40,16 +40,27 @@ const char *RustPhaseMismatch(const PHOrbRustPhase &cpp, const PHOrbRustPhase &r
     }
     return nullptr;
 }
-} // namespace
 
-PHOrbRustComparison PHOrbCompareRustSimulation(const PHOrbBoard &released,
-    const PHOrbSolveOptions &options, int independentCell) noexcept {
+const char *RustSummaryMismatch(const Score &cpp, const PHOrbPhaseSummary &rust, int &wave) {
+    wave = 0;
+    if (cpp.result.firstWaveColors != rust.firstWaveColors) return "first-wave-colors";
+    if (!std::equal(std::begin(rust.pureColumnGroups), std::end(rust.pureColumnGroups), cpp.result.goalHits))
+        return "pure-column-groups";
+    wave = -1; // The combined mask can include any cascade.
+    if ((cpp.matchedColors & 63u) != rust.allWaveColors) return "all-wave-colors";
+    return nullptr;
+}
+
+PHOrbRustComparison CompareRustPhases(const PHOrbBoard &released, const PHOrbSolveOptions &options,
+    int independentCell, decltype(&ph_orb_simulate_phase_v2) simulate) noexcept {
     if (!PHOrbBoardValid(&released)) return {"error", "invalid-board"};
     // This policy can clear blocked colors after the first native-order group.
     if (options.fixedBoard.unmatchableRecoveryColors) return {"skipped", "unmatchable-recovery"};
     try {
         const unsigned size = unsigned(released.width) * released.height;
-        const auto context = MakeContext(released, {}, false);
+        // One reference evaluation per phase covers both masks and the same
+        // six exact column goals used by the diagnostic fallback.
+        const auto context = MakeContext(released, PHOrbPureColumnGoals(), false);
         if (independentCell < -1 || independentCell >= int(size)) return {"error", "invalid-spinner"};
         const Bits target = independentCell < 0 ? 0 : Bits(1) << independentCell;
         if (target && !(context.dynamicSpinners & target)) return {"error", "invalid-spinner"};
@@ -69,10 +80,12 @@ PHOrbRustComparison PHOrbCompareRustSimulation(const PHOrbBoard &released,
                         context.spinnerStates[phase][i] : released.types[i];
                 }
                 std::copy_n(layout.begin(), size, cpp.layouts[0]);
-                EvaluateStatic(layout, context, {nullptr, &cpp});
-                const auto rust = ph_orb_simulate_phase_v1(input, independentCell, shared, independent);
+                const auto score = EvaluateStatic(layout, context, {nullptr, &cpp});
+                const auto rust = simulate(input, independentCell, shared, independent);
                 int wave = -1;
-                if (const char *reason = RustPhaseMismatch(cpp, rust, size, wave)) {
+                const char *reason = RustPhaseMismatch(cpp, rust.phase, size, wave);
+                if (!reason) reason = RustSummaryMismatch(score, rust.summary, wave);
+                if (reason) {
                     report.status = "mismatch";
                     report.reason = reason;
                     report.sharedPhase = int(shared);
@@ -80,13 +93,22 @@ PHOrbRustComparison PHOrbCompareRustSimulation(const PHOrbBoard &released,
                     report.wave = wave;
                     return report;
                 }
+                report.summaries.values[report.matchedPhases] = rust.summary;
                 ++report.matchedPhases;
                 report.waves += cpp.waves;
                 if (cpp.waves) report.groups += cpp.groupEnds[cpp.waves - 1];
             }
         }
+        report.summaries.sharedCount = sharedPhases;
+        report.summaries.independentCount = independentPhases;
         return report;
     } catch (...) {
         return {"error", "reference-failed"};
     }
+}
+} // namespace
+
+PHOrbRustComparison PHOrbCompareRustSimulation(const PHOrbBoard &released,
+    const PHOrbSolveOptions &options, int independentCell) noexcept {
+    return CompareRustPhases(released, options, independentCell, ph_orb_simulate_phase_v2);
 }

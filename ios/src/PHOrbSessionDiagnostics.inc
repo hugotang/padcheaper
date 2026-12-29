@@ -50,6 +50,9 @@
         @"peakWorkers":search[@"beamExpansion"][@"peakWorkers"] ?: NSNull.null, @"spinnerGuide":search[@"spinnerGuide"] ?: @{},
         @"elapsedMS":search[@"elapsedMS"] ?: NSNull.null, @"totalElapsedMS":search[@"totalElapsedMS"] ?: NSNull.null,
         @"stageTiming":search[@"stageTiming"] ?: @{},
+#ifdef PH_ORB_RUST_SHADOW
+        @"rustSimulation":RustSimulationForGeneration(search,record[@"generation"]),
+#endif
         @"budgetMS":search[@"budgetMS"] ?: NSNull.null, @"selectedBudgetMS":search[@"selectedBudgetMS"] ?: NSNull.null,
         @"deadline":deadline ?: NSNull.null, @"originalLeaderMet":phases[@"originalLeaderMet"] ?: NSNull.null,
         @"goalsMet":evaluation[@"goalsMet"] ?: NSNull.null, @"combos":evaluation[@"combos"] ?: NSNull.null,
@@ -307,6 +310,9 @@
             @"solveWindow":_searchTrace[@"solveWindow"] ?: @{},
             @"totalElapsedMS":_searchTrace[@"totalElapsedMS"] ?: (id)NSNull.null,
             @"stageTiming":_searchTrace[@"stageTiming"] ?: @{},
+#ifdef PH_ORB_RUST_SHADOW
+            @"rustSimulation":RustSimulationForGeneration(_searchTrace,@(_generation)),
+#endif
             @"ignoreComboAbsorb":_searchTrace[@"ignoreComboAbsorb"] ?: @NO,
             @"enemyCountermeasure":_searchTrace[@"enemyCountermeasure"] ?: @{},
             @"stageLightSearch":_searchTrace[@"stageLightSearch"] ?: @{},

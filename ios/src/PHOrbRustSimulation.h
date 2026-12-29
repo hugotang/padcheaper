@@ -1,4 +1,5 @@
 #pragma once
+#include "PHOrbPhaseDiagnostics.h"
 #include "PHOrbSolver.h"
 #include <cstddef>
 
@@ -19,19 +20,29 @@ struct PHOrbRustPhase {
     uint8_t waves, sharedPhases, independentPhases;
 };
 
-static_assert(PHOrbTypes == 10 && PHOrbMaxCells == 42);
+struct PHOrbRustPhaseResult {
+    PHOrbRustPhase phase;
+    PHOrbPhaseSummary summary;
+};
+
+static_assert(PHOrbTypes == 10 && PHOrbBasicTypes == 6 && PHOrbMaxCells == 42);
 static_assert(sizeof(PHOrbRustBoard) == 72 && offsetof(PHOrbRustBoard, types) == 24);
 static_assert(sizeof(PHOrbRustPhase) == 760 && offsetof(PHOrbRustPhase, groupEnds) == 742);
+static_assert(sizeof(PHOrbPhaseSummary) == 8 && offsetof(PHOrbPhaseSummary, pureColumnGroups) == 2);
+static_assert(sizeof(PHOrbRustPhaseResult) == 768 && offsetof(PHOrbRustPhaseResult, summary) == 760);
 
 // -1 keeps all spinners correlated. Zero phase counts indicate rejected input.
 extern "C" PHOrbRustPhase ph_orb_simulate_phase_v1(PHOrbRustBoard board, int32_t independentCell,
                                                  uint32_t shared, uint32_t independent);
+extern "C" PHOrbRustPhaseResult ph_orb_simulate_phase_v2(PHOrbRustBoard board, int32_t independentCell,
+                                                        uint32_t shared, uint32_t independent);
 
 struct PHOrbRustComparison {
     const char *status;
     const char *reason = "";
     unsigned matchedPhases = 0, waves = 0, groups = 0;
     int sharedPhase = -1, independentPhase = -1, wave = -1;
+    PHOrbPhaseSummaries summaries{};
 };
 
 PHOrbRustComparison PHOrbCompareRustSimulation(const PHOrbBoard &released,
