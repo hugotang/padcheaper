@@ -1,21 +1,31 @@
 # 分批開發與待驗證清單
 
-## 2026-12-29　0.5.109-rust 消珠模擬對照（exp/rust-ios，編譯測試中）
+## 2026-12-29　0.5.109-rust 消珠模擬對照（exp/rust-ios，已交付）
 
 - 實驗分支從 `fa1517d` 開出。Session 在背景核對候選路徑重播後，將預測放手盤交給 Rust 及現有 C++ 評估器，逐相位比對初始珠色、每波消除組的格位及落珠後盤面。C++ 負責求路、目標、危險珠、路徑選擇和放手判定。對照發生在搜尋計時結束後。[Session](../src/PHOrbSession.mm) · [比對程式](../src/PHOrbRustSimulation.inc)
 - Rust 靜態庫按 5×4、6×5、7×6 盤面處理十種珠、最少連消、最小連通組、不可消色及現有珠的連鎖。每相位透過 C ABI 傳一次固定大小的值。未鎖轉轉按自訂色表同步推進，連撈取色格獨立枚舉。首組消除會改變不可消色的回復策略列為 `skipped`，原因為 `unmatchable-recovery`。重播核對未通過時記為 `unverified-replay`。[Rust 模擬器](../src/orb-rust/src/lib.rs) · [介面](../src/PHOrbRustSimulation.h)
 - 診斷 `searchTrace.rustSimulation` 的 `matchedPhases`、`waves`、`groups` 累計完整相符的相位、消除波數及組數。遇到 `mismatch` 時由 `reason`、`sharedPhase`、`independentPhase`、`wave` 定位第一處差異，索引由 0 起，未適用填 −1。這些資料描述預測盤，真機放手結果另見 `releaseEvaluation`。
 - 使用者於 2026-12-29 要求「編譯測試」。實驗預設關閉，本次手動工作流選 `solver_only=false`、`rust_shadow=true` 及 `ui_tests=full`。macOS 本機需 Rust 1.77 以上及 `aarch64-apple-ios` 目標，入口為 `PH_ORB_RUST_SHADOW=1 bash ios/test.sh` 和 `PH_ORB_RUST_SHADOW=1 bash ios/build.sh`。[版本說明](release-0.5.109.md)
-- Windows 使用 Rust 1.101.0 及 MinGW 15.2.0，23 組輸入共 95 個相位對照相符，含四轉轉荊棘、Coral B15、7843 G10／G12、G19 原盤及 27 步重播。已檢查異常輸入與差異定位，通過 Clippy 及 iPhoneOS arm64 Rust 靜態庫交叉編譯。待驗證完整套件、Apple 端連結及簽章，並在真機核對相位與額外耗時。[逐盤案例](../tests/orb_rust_simulation_tests.cpp) · [獨立驗算](../tests/orb_color_oracle.h) · [六相位預覽](../tests/orb_color_phase_session_tests.inc) · [連撈紀錄](../tests/orb_multi_fishing_session_tests.inc)
+- Windows（Rust 1.101.0、MinGW 15.2.0）與 macOS（Rust 1.100.1）各通過 23 組輸入、95 個相位的對照，含四轉轉荊棘、Coral B15、7843 G10／G12、G19 原盤及 27 步重播，另驗證異常輸入與差異定位。macOS 的 Session 測試核對未達標預覽的六相位，以及連撈紀錄的兩個與四個相位。[逐盤案例](../tests/orb_rust_simulation_tests.cpp) · [六相位預覽](../tests/orb_color_phase_session_tests.inc) · [連撈紀錄](../tests/orb_multi_fishing_session_tests.inc)
+- Windows 通過 rustfmt、Clippy、iPhoneOS arm64 Rust 靜態庫交叉編譯、五份生成標頭、可攜套件及 Python／JavaScript 測試。另以固定種子 109 生成三種尺寸各 5,000 盤，含 5,951 盤獨立取色，187,295 個相位通過 Rust／C++ 比對及獨立消除驗算。交付包的 `verification/` 目錄保留額外抽測程式 `windows-rust-sample.cpp` 與輸出 `windows-rust-sample.log`。[獨立驗算](../tests/orb_color_oracle.h) · [驗證收據](../research/verification-0.5.109.json)
 
-## 2026-12-29　參考 AutoDora-NEXT 的求路引導與逐盤 A/B（編譯測試中）
+### 參考 AutoDora-NEXT 的求路引導與逐盤 A/B
 
 - 普通多色及形狀補搜、回看先前淘汰的候選時，條件進度相同才用游標到缺格或可用同色珠的距離分勝負。已拿著可用的珠時，只量到缺格。先按斜移、膠帶、轉轉及起手荊棘算出各格可達的位置。接觸其他荊棘後停用這項引導。盤面快取保存缺格與供珠，每次交換後重算游標距離，包括同色交換。多相位只採用共同的修補位置。[求路器](../src/PHOrbSolver.cpp) · [候選選取](../src/PHOrbBeamSelection.inc)
 - 單一總 Combo 目標的最後一輪補搜，在現有珠子落定後，用已消組數加剩餘各色可分組數排序，最多計到要求的 Combo。分組門檻取最少連消與最小消除組大小的較大者，排除不可消色、毒、猛毒及炸彈的剩餘供應。容量相同先比實際 Combo，再看相鄰珠對，三消規則下也評估湊齊第三顆的距離。各轉轉相位分別計算再取最低值。放手依原目標與安全評估，首消限定目標沿用首消計分。[引導、快取及單／多執行緒案例](../tests/orb_recovery_guidance_tests.inc)
 - 手動 A/B 涵蓋 27 組原盤與預算。兩版各自採用配套的標頭、模型與求路器，共用盤面、隊伍及獨立消珠核對。每版暖機一輪後交替量五輪，記錄路徑、逐目標命中、重播與相位、首消與總 Combo、攻擊基準、心珠回復指標及步數。任一版漏盤、重播核對失敗或輸入不同均列為比較不完整。即使兩版都達標或都失敗，`qualityLossRounds` 也列出個別指標退步的輪次。[共用原盤](../tests/orb_history_fixtures.h) · [獨立核對](../tests/orb_color_oracle.h) · [量測](../research/orb_history_probe.cpp)
-- 求路耗時列中位數、P95、逐輪差值，另記首次達標與最後改善時間。舊版缺少的時間及連撈的最後改善時間記為 `null`。連撈的取色等待和總預留以幀數統計。下一次「編譯測試」可在 MSYS2 以 `BASELINE=5496a97 ORB_HISTORY_REPORT=build/orb-history-ab.json bash ios/tools/windows-tests.sh` 產生新報告。[逐盤比較](../research/orb_history_benchmark.py) · [比較案例](../tests/orb_history_benchmark_tests.py) · [手動入口](../tools/windows-tests.sh)
-- 待驗收以 0.5.108 為基準。四轉轉荊棘原盤、換色及旋轉三盤上版均達四色加心，目標為零荊棘接觸且六相位均達五色加心。歷史 8C 盤上版達總 7C，目標為重播達總 8C。兩項驗收都用 48 步、Beam 512、800 ms。同步核對 Coral B4／B5 的 800 及 2,000 ms、B15 指定補搜、7829 光直、7843 G10／G12 雙取心與 314 幀預留、G19 兩條執行緒的攻擊基準及 15 Combo 門檻，以及 4P 18 木／16 火的首消 8C。[上版驗證收據](../research/verification-0.5.108.json)
-- 首次 Windows 與 CI #337 在兩個指定補搜輪次的斷言失敗。以 0.5.108 和 `12d1505` 重播，種子 82 的光 T 加心四由第 3 輪 23 步提前到第 2 輪 22 步。第一張 6×5 光九宮格由第 5 輪 27 步 4 Combo 變成第 2 輪 46 步 5 Combo。保留原盤與獨立消除驗算，新增種子 35 驗證兩次整盤搜尋落空後的有限回溯。6×5 九宮格加心四及 7×6 九宮格仍須專用補搜。修正測試後，Windows 求路及內部引導套件通過，待同源完整重測、逐盤 A/B、iOS 建置與真機驗收。[CI #337](https://github.com/hugotang/padcheaper/actions/runs/52492832297) · [有限回溯](../tests/orb_search_recovery_tests.inc) · [九宮格](../tests/orb_square_recovery_tests.inc)
+- 求路耗時列中位數、P95、逐輪差值，另記首次達標與最後改善時間。舊版缺少的時間及連撈的最後改善時間記為 `null`。連撈的取色等待和總預留以幀數統計。在 MSYS2 可用 `BASELINE=5496a97 ORB_HISTORY_REPORT=build/orb-history-ab.json bash ios/tools/windows-tests.sh` 產生新報告。[逐盤比較](../research/orb_history_benchmark.py) · [比較案例](../tests/orb_history_benchmark_tests.py) · [手動入口](../tools/windows-tests.sh)
+- 首次 Windows 與 CI #337 在兩個指定補搜輪次的斷言失敗。以 0.5.108 和 `12d1505` 重播，種子 82 的光 T 加心四由第 3 輪 23 步提前到第 2 輪 22 步。第一張 6×5 光九宮格由第 5 輪 27 步 4 Combo 變成第 2 輪 46 步 5 Combo。保留原盤與獨立消除驗算，新增種子 35 驗證兩次整盤搜尋落空後的有限回溯。Windows 和 CI #339 的種子 35 均在兩次回溯後解出，6×5 九宮格加心四及 7×6 九宮格均用一次專用補搜。[CI #337](https://github.com/hugotang/padcheaper/actions/runs/52492832297) · [有限回溯](../tests/orb_search_recovery_tests.inc) · [九宮格](../tests/orb_square_recovery_tests.inc)
+- Windows 比較 0.5.108 的 `5496a97` 與本版 `2c79ef8`。兩版均有 23 組五輪全過，合計各 115／135 次達標。逐項檢查目標、Combo、攻擊、回復、危險珠和重播，`qualityLossRounds` 為空。時間只涵蓋 C++ 求路，Rust 對照及持珠等待另計。交付包 `verification/windows-history-ab.json` 保存每輪輸入與結果。[上版驗證收據](../research/verification-0.5.108.json)
+- 四轉轉加荊棘原盤、換色、旋轉三盤使用 48 步、Beam 512、800 ms，在六相位取最低值仍為四色加心，荊棘接觸零次。原盤由 46 步增至 47 步。舊 4P 8C 盤用相同預算由 39 步縮至 28 步，首消由 4 增至 5，總計仍為 7 Combo。18 木和 16 火兩盤均達首消 8 Combo。
+- G10／G12 雙取心分別用 8／12 步，保留 314 幀取色等待。G19 用兩條執行緒達 27 步、首消 6 加 9 Combo、心珠 6 顆，兩版五輪路徑一致。G10、G12、G19 的 Windows 求路中位數依序由 7.493、20.183、578.918 ms 變為 7.296、19.434、579.276 ms。B15 指定補搜由 948.238 增至 1,007.204 ms，兩版均以 44 步達 6/6。
+
+### 編譯測試及交付
+
+- 建置來源 `2c79ef8198b0b38af1cb45c325d49f416520f40b`。CI #338 因 GitHub macOS ARM64 主機容量不足在排隊期間結束。相同提交手動派送 CI #339，第一次執行在 `macos-26` 通過原生、Profiles、Session、求路、ASan／UBSan、iPhoneOS arm64、嚴格簽章、瀏覽器和四輪模擬器測試。[CI #338](https://github.com/hugotang/padcheaper/actions/runs/52494757943) · [CI #339](https://github.com/hugotang/padcheaper/actions/runs/52497545275) · [驗證收據](../research/verification-0.5.109.json)
+- Windows 與 macOS 的 Coral B4、B5 普通搜尋各通過 24 條路徑、144 個相位。macOS 另跑 B4 條件式單取 0／48、連撈 0／24 達標。7829 光直在兩平台均為 19 步、首消至少 5 Combo。G19 的套件單次求路為 Windows 580 ms、macOS 587 ms。[驗收入口](../test.sh)
+- 模擬器使用標準 C++ 求路器檢查介面。overlay 和 legacy 各首次啟動與重啟，四份報告均為 `done`、零失敗。逐張核對七張模擬器截圖和 320 px 瀏覽器重播頁。預覽停在第 3／6 步，4P 顯示配對、執行中三項開關、等待 HOLD 和停止按鈕。橫向收合時，測試程式的 UUID 不符，氣泡按預期顯示「錯誤」。重播頁顯示三筆紀錄與第 2／2 步放手盤面。[介面驗證](../tests/overlay_probe.m) · [重播頁驗證](../tests/solver_replay_ui_tests.js)
+- 交付 `E:/ipa/PADCheaper-0.5.109-rust`。dylib 為 15,016,128 bytes，SHA-256 `16c59c0f08aa1b896642e0fcb97bdfd05e023c951c8f1a7d195252bc541c13bc`，已核對 Rust 函數與診斷標記。回讀 698 份檔案雜湊、699 個 ZIP 項目和 1,590 個本機連結，另重驗 0.5.108 交付。真機待驗 `rustSimulation` 相位、額外耗時、實際放手、幀間隔、發熱與多人同步。[真機步驟](release-0.5.109.md)
 
 ## 2026-12-27　0.5.108-orbs 單人 Auto 補搜時間與轉轉求路（已交付）
 

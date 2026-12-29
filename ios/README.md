@@ -1,6 +1,8 @@
 # 編譯及載入 PADCheaper
 
-目前交付 **0.5.108-orbs**，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。一般單人 Auto 在同一盤共用 2,000 ms 補搜時間，診斷可查看各階耗時及本場最慢的轉轉失敗盤。Windows 同盤對照中，G19 求路中位數從 800.413 降至 578.298 ms，六相位均保留 27 步、首消 6 加 9 Combo。完整測試及簽章通過，真機耗時、幀間隔及發熱待驗。[版本說明](docs/release-0.5.108.md) · [CI #336](https://github.com/hugotang/padcheaper/actions/runs/51982894434) · [驗證收據](research/verification-0.5.108.json)
+目前交付 **0.5.109-rust**，`exp/rust-ios` 實驗版，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。C++ 求路及判定放手，Rust 逐相位核對預測盤的消除和落珠。按「轉珠 → 讀盤並求路」，預覽完成後複製診斷，查看 `searchTrace.rustSimulation`。Windows 與 macOS 的固定案例均相符，Windows 另通過 15,000 盤抽測。真機的相位、額外耗時與放手結果待驗。[版本說明](docs/release-0.5.109.md) · [CI #339](https://github.com/hugotang/padcheaper/actions/runs/52497545275) · [驗證收據](research/verification-0.5.109.json)
+
+前次交付 **0.5.108-orbs**，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。一般單人 Auto 在同一盤共用 2,000 ms 補搜時間，診斷可查看各階耗時及本場最慢的轉轉失敗盤。Windows 同盤對照中，G19 求路中位數從 800.413 降至 578.298 ms，六相位均保留 27 步、首消 6 加 9 Combo。完整測試及簽章通過，真機耗時、幀間隔及發熱待驗。[版本說明](docs/release-0.5.108.md) · [CI #336](https://github.com/hugotang/padcheaper/actions/runs/51982894434) · [驗證收據](research/verification-0.5.108.json)
 
 前次交付 **0.5.107-orbs**，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。轉珠頁會等捲動結束再刷新，保留同一路徑的預覽步數。關閉轉珠頁並收合快捷列後，停止介面要求的讀盤。iPhone XS 的自動求路上限調為兩條執行緒，可在「盤面與求路」手動切換。完整測試與簽章通過，真機流暢度、發熱及多人同步待驗。[版本說明](docs/release-0.5.107.md) · [CI #334](https://github.com/hugotang/padcheaper/actions/runs/51916103118) · [驗證收據](research/verification-0.5.107.json)
 
@@ -90,7 +92,9 @@ iOS 已採用手動建置流程：推送及 PR 不會啟動 [.github/workflows/i
 
 UI 檢查可依實際改動選擇 `ui_tests=full`（預設）、`stage`（Stage 區段）或 `none`（無 UI 影響）；編譯／原生回歸仍執行，略過項目明確記錄。CLI 例如 `gh workflow run ios-dylib.yml --ref <branch> -f ui_tests=none`。
 
-完成後下載 `PADCheaper-iOS-arm64-<run number>` artifact，內容為：
+重現本版完整測試時選 `exp/rust-ios`、`solver_only=false`、`rust_shadow=true` 及 `ui_tests=full`。Rust 對照預設關閉。開啟後，macOS 的比對與 Session 測試及 iPhoneOS dylib 會連入 Rust 靜態庫。模擬器的介面測試使用標準 C++ 求路器。
+
+建置產物為 `PADCheaper-iOS-arm64-<run number>`，開啟 Rust 對照時名稱加上 `-rust-shadow`。包內提供下列檔案。
 
 - PADCheaper.dylib
 - config.example.json
@@ -108,6 +112,8 @@ macOS 安裝完整 Xcode 並選取其 Command Line Tools 後，在 repo 根目�
 bash ios/test.sh
 bash ios/build.sh
 ```
+
+本機啟用 Rust 對照時，使用 Rust 1.77 以上，先執行 `rustup target add aarch64-apple-ios`，再分別用 `PH_ORB_RUST_SHADOW=1 bash ios/test.sh` 和 `PH_ORB_RUST_SHADOW=1 bash ios/build.sh`。
 
 輸出在 build/ios/。預設最低 iOS 15.0，只生成 arm64 slice；無需 Theos、Substrate、JIT、第三方 Hook framework 或 GitHub secrets。
 

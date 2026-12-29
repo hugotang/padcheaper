@@ -1,5 +1,11 @@
 # PADCheaper iOS 版本紀錄
 
+## 0.5.109-rust（2026-12-29 實驗版交付）
+
+- iOS 實驗分支啟用 Rust 消珠模擬對照。C++ 選路並核對放手條件，`searchTrace.rustSimulation` 記錄與 Rust 相符的相位數或首個差異。Windows 與 macOS 各通過 23 盤、95 個相位，Windows 另以固定種子抽測 15,000 盤、187,295 個相位，全部相符。[版本說明](docs/release-0.5.109.md)
+- 普通多色和形狀補搜加入游標距離，總 Combo 補搜估算落定後的剩餘珠量。Windows 以 0.5.108 對照 27 組盤面和預算，兩版各有 23 組連續五輪達標。歷史 4P 8C 盤由 39 步縮至 28 步，總計仍為 7C。四轉轉加荊棘三盤仍為四色加心。[逐盤結果](docs/development.md)
+- 通過 macOS 原生與 Session 測試、ASan／UBSan、iPhoneOS arm64 編譯和嚴格簽章、瀏覽器及四輪模擬器介面驗證。待真機核對相位、額外耗時、放手與多人同步。[CI #339](https://github.com/hugotang/padcheaper/actions/runs/52497545275) · [驗證收據](research/verification-0.5.109.json)
+
 ## 0.5.108-orbs（2026-12-27 交付）
 
 - 一般單人 Auto 在同一盤的普通重試、單撈及連撈共用 2,000 ms 補搜時間。轉轉攻擊補搜會重用原目標評分，已有安全解且連續兩個方向未改善時可提早結束。診斷新增分段耗時、首次達標、最後改善與本場最慢的轉轉失敗盤。[版本說明](docs/release-0.5.108.md)
