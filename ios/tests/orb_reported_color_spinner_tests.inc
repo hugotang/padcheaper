@@ -1,21 +1,5 @@
 // Sanitized 0.5.40 regression fixtures. No successful route is seeded.
 // Independently replay and score returned candidates; unfinished goals remain failures.
-static PHOrbBoard FourSpinnerThornBoard() {
-    auto board = Board(6,5,1);
-    const uint8_t types[] = {0,5,0,3,5,4,3,4,2,4,2,3,1,2,4,2,1,1,2,1,5,2,3,4,0,5,3,2,2,5};
-    std::copy(std::begin(types),std::end(types),board.types);
-    const uint32_t flags[] = {0,524288,0,0,0,524288,0,0,0,0,0,524288,0,524288,0,524288,0,524288,0,0,524288,0,0,524288,0,0,0,0,0,0};
-    std::copy(std::begin(flags),std::end(flags),board.flags);
-    const uint32_t enhancementBits[] = {1031127695,0,0,0,0,0,0,1031127695,1031127695,0,0,0,0,0,0,1031127695,0,1031127695,1031127695,0,1031127695,1031127695,1031127695,0,0,0,0,0,0,0};
-    std::copy(std::begin(enhancementBits),std::end(enhancementBits),board.enhancement);
-    const uint8_t blindTurns[] = {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0};
-    std::copy(std::begin(blindTurns),std::end(blindTurns),board.blindTurns);
-    const uint8_t thornPercent[] = {0,4,0,0,0,4,0,0,0,0,0,4,0,4,0,4,0,4,0,0,4,0,0,4,0,0,0,0,0,0};
-    std::copy(std::begin(thornPercent),std::end(thornPercent),board.thornDamage);
-    board.minErase = 3; board.spinnerColors = 63; board.spinnerMask = UINT64_C(4719744);
-    return board;
-}
-
 static PHOrbBoard SingleSpinnerBlindBoard() {
     auto board = Board(6,5,1);
     const uint8_t types[] = {1,4,3,1,4,4,3,0,5,5,1,2,2,3,1,5,2,1,5,4,2,1,3,0,5,3,3,0,3,1};
@@ -34,26 +18,10 @@ static PHOrbBoard SingleSpinnerBlindBoard() {
 
 static void ReportedColorSpinnerSolverTests() {
     std::atomic_bool cancel{false}; PHOrbRoute route{};
-    auto options = PHOrbOptionsForQuality(PHOrbSearchQuality::Thorough);
-    options.goals = ColorSpinnerGoals(); options.diagonal = true;
-    options.allowPoisonWithHeartFour = true; options.thornComboPriority = true;
-    // Thorn HP remains unknown; never borrow unrelated main-panel HP.
-    options.thorns = {};
+    const auto options = ReportedColorOptions();
     for (unsigned fixture = 0; fixture < 2; ++fixture) for (unsigned variant = 0; variant < 3; ++variant) {
         const auto original = fixture ? SingleSpinnerBlindBoard() : FourSpinnerThornBoard();
-        auto board = original;
-        if (variant == 1) {
-            for (unsigned i = 0; i < 30; ++i) if (board.types[i] < 5) board.types[i] = uint8_t((board.types[i] + 1) % 5);
-        } else if (variant == 2) {
-            board.spinnerMask = 0;
-            for (unsigned i = 0; i < 30; ++i) {
-                const unsigned source = 29-i;
-                board.types[i] = original.types[source]; board.flags[i] = original.flags[source];
-                board.tokens[i] = original.tokens[source]; board.enhancement[i] = original.enhancement[source];
-                board.blindTurns[i] = original.blindTurns[source]; board.thornDamage[i] = original.thornDamage[source];
-                if (original.spinnerMask & (UINT64_C(1) << source)) board.spinnerMask |= UINT64_C(1) << i;
-            }
-        }
+        const auto board = ReportedSpinnerVariant(original,variant);
         const auto before = board;
         const auto status = PHOrbSolve(board,options,cancel,route);
         Check(status == PHOrbSolveStatus::Solved || status == PHOrbSolveStatus::GoalsUnmet ||

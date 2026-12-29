@@ -1,21 +1,8 @@
 static void RecordedLightColumnTests() {
-    // 0.5.105, dungeon 7829 B1, generation 34. The phone stopped before
-    // search. Positions and enhancement are recorded, bonus proof is a fixture.
-    auto board = ShapeBoard(6,5,{});
-    const uint8_t cells[] = {3,3,2,2,5,5, 2,4,5,3,3,5, 3,2,2,5,3,3, 2,5,5,3,3,3, 2,2,3,3,5,2};
-    std::copy(std::begin(cells),std::end(cells),board.types);
-    std::fill_n(board.enhancement,30,1031127695u);
-    for (unsigned i : {4u,9u,11u,13u,20u,21u,29u}) board.enhancement[i] = 0;
-    board.minErase = 3; board.spinnerMask = UINT64_C(1)<<7; board.spinnerColors = 63;
-    auto options = PHOrbOptionsForQuality(PHOrbSearchQuality::Thorough);
-    options.diagonal = options.thornComboPriority = options.allowPoisonWithHeartFour = true;
-    options.allowThornsWithHeartMatch = options.allowThornFishing = true;
-    auto &goals = options.goals;
-    goals.items[goals.count++] = {PHOrbGoalMatch,8,2,3};
-    goals.items[goals.count++] = {PHOrbGoalFour,32,1,0};
-    goals.items[goals.count++] = {PHOrbGoalPureColumn,8,1,0};
-    goals.items[goals.count++] = {PHOrbGoalCombo,0,1,0};
-    goals.comboFirstWave = goals.bonusFirstWave = true;
+    const auto puzzle = RecordedLightColumn();
+    const auto &board = puzzle.board;
+    const auto &options = puzzle.options;
+    const auto &goals = options.goals;
     Check(PHOrbSpinnerVariants(&board)==6 && options.steps==48 && options.beam==512 && options.milliseconds==800,
         "recorded light-column board retains its single six-color spinner and original search limits");
     auto checkRoute = [&](const PHOrbRoute &route) {

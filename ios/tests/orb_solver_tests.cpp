@@ -11,6 +11,8 @@
 #include "PHEnemyDispatch.h"
 #include "PHEnemyDamage.h"
 #include "orb_seeded_board.h"
+#include "orb_history_fixtures.h"
+#include "orb_color_oracle.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>

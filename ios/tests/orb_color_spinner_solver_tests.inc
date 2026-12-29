@@ -14,49 +14,6 @@ static PHOrbBoard RecordedColorSpinnerBoard() {
     return board;
 }
 
-static PHOrbGoalSet ColorSpinnerGoals() {
-    auto goals = Goals(PHOrbGoalColors,31,5);
-    goals.items[goals.count++] = {PHOrbGoalMatch,32,1,3}; return goals;
-}
-
-static bool ColorSpinnerIndependentReplay(const PHOrbBoard &board, const PHOrbRoute &route, PHOrbBoard &released) {
-    const unsigned width = board.width, cells = width * board.height;
-    if (route.count < 2 || route.count > PHOrbMaxSteps + 1 || route.fishingExchangeCount ||
-        (board.fixedStart && unsigned(route.cells[0]) + 1 != board.fixedStart)) return false;
-    if (route.fishing && (route.fishCell >= cells || route.fishColor >= 6 ||
-        !(board.spinnerMask & (UINT64_C(1) << route.fishCell)) ||
-        (board.flags[route.fishCell] & PHOrbFlagLocked) || !(board.spinnerColors & (1u << route.fishColor)))) return false;
-    bool took = false;
-    released = board;
-    for (unsigned step = 0; step < route.count; ++step) {
-        const unsigned target = route.cells[step];
-        if (target >= cells || (board.tapeMask & (UINT64_C(1) << target))) return false;
-        if (!step) {
-            if (board.spinnerMask & (UINT64_C(1) << target)) return false;
-            continue;
-        }
-        const unsigned previous = route.cells[step-1];
-        const int dx = std::abs(int(previous % width) - int(target % width));
-        const int dy = std::abs(int(previous / width) - int(target / width));
-        if (route.diagonal ? (dx > 1 || dy > 1 || !(dx || dy)) : dx + dy != 1) return false;
-        if (board.spinnerMask & (UINT64_C(1) << target)) {
-            if (!route.fishing || took || target != route.fishCell ||
-                !(board.spinnerColors & (1u << released.types[previous]))) return false;
-            took = true; released.types[target] = route.fishColor;
-        } else if (route.fishing && previous == route.fishCell &&
-            !(board.spinnerColors & (1u << released.types[target]))) return false;
-        std::swap(released.types[previous],released.types[target]);
-        std::swap(released.tokens[previous],released.tokens[target]);
-        std::swap(released.flags[previous],released.flags[target]);
-        std::swap(released.enhancement[previous],released.enhancement[target]);
-        std::swap(released.blindTurns[previous],released.blindTurns[target]);
-        std::swap(released.thornDamage[previous],released.thornDamage[target]);
-        released.flags[previous] &= ~PHOrbFlagBlindTouch;
-        released.flags[target] &= ~PHOrbFlagBlindTouch;
-    }
-    return took == route.fishing;
-}
-
 static void PairedMinimumMatchSolverTests() {
     for (auto colors : {std::pair<unsigned,unsigned>{3,5}, {0,1}}) {
         auto board=Board(6,5,42);
@@ -121,49 +78,9 @@ static void CheckColorSpinnerRoute(const PHOrbBoard &board, const PHOrbSolveOpti
 }
 
 static void RecordedSoloSpinnerAttackTests() {
-    // 0.5.107, 7843-2 B5, observed turn 7, generation 19. The leader-attack
-    // search and the acknowledged release retained the same starting board.
-    auto board = Board(6,5,1);
-    const uint8_t types[] = {5,3,5,2,2,5, 2,2,5,3,2,2, 5,0,2,2,3,5, 5,3,3,3,3,0, 2,3,3,3,5,2};
-    std::copy_n(types,30,board.types);
-    std::fill_n(board.enhancement,30,1031127695u);
-    for (unsigned i : {1u,4u,5u,8u,13u,17u,23u}) board.enhancement[i] = 0;
-    board.minErase = 3;
-    board.spinnerMask = UINT64_C(1) << 13;
-    board.spinnerColors = 63;
-    auto options = PHOrbOptionsForQuality(PHOrbSearchQuality::Thorough);
-    options.threads = 2; // Effective iPhone XS automatic limit in this capture.
-    options.diagonal = options.thornComboPriority = true;
-    options.goals = {4, {{PHOrbGoalMatch,8,1,3}, {PHOrbGoalMatch,32,1,3},
-        {PHOrbGoalPureColumn,8,1,0}, {PHOrbGoalCombo,0,1,0}}, true, true, false, 0};
-    options.attack.comboAdjustment = 4 + 3 + 2; // Leader, helper and skill. The pure column must trigger on wave one.
-    options.attack.column[3] = 6;
-    auto &roster = options.attack.roster;
-    roster.known = true;
-    roster.signature = UINT64_C(13458091702156740338);
-    roster.colors = 9;
-    const unsigned numbers[] = {14501,14501,14524,14512,14494,14510};
-    const double light[] = {72638.40000000001,72976.8,32930.4,45118.5,47152.799999999996,1890441.5999999999};
-    const double combo10[] = {625,625,5,625,625,1};
-    for (unsigned i = 0; i < 6; ++i) {
-        auto &m = roster.members[i];
-        m.number = numbers[i];
-        m.attribute[3] = light[i];
-        m.four = m.ell = m.tee = m.cross = m.square = m.link12 = 1;
-        m.combo7 = i < 2 ? 4 : 1;
-        m.combo10 = combo10[i];
-        m.combo14 = i < 2 ? 9 : 1;
-        m.combo15 = i == 2 || i == 5 ? 100 : 1;
-        std::fill_n(m.paired,3,1);
-        std::fill_n(m.rainbow,3,1);
-        std::fill_n(m.column,5,1);
-        m.column[3] = 7;
-    }
-    roster.members[2].column[2] = roster.members[4].column[2] = 7;
-    roster.members[2].ell = 23.425600000000006;
-    roster.members[3].attribute[0] = 14323.333333333332;
-    roster.members[4].tee = 8;
-    roster.members[5].cross = 9;
+    auto puzzle = RecordedSoloSpinnerAttack();
+    const auto &board = puzzle.board;
+    auto &options = puzzle.options;
     Check(PHOrbSpinnerVariants(&board) == 6 && options.steps == 48 && options.beam == 512 && options.milliseconds == 800,
         "G19 keeps the six spinner phases and original Thorough search limits");
 
@@ -195,11 +112,7 @@ static void RecordedSoloSpinnerAttackTests() {
         }
         return worst.attackBaseline == minimumAttack && worst.firstWaveCombos == minimumFirst;
     };
-    const uint8_t path[] = {1,8,3,4,9,10,16,21,28,27,21,14,19,12,7,8,14,20,25,18,12,7,14,20,26,19,12,6};
-    PHOrbRoute phone{};
-    phone.diagonal = true;
-    phone.count = sizeof(path);
-    std::copy_n(path,phone.count,phone.cells);
+    const auto phone = RecordedSoloSpinnerRelease();
     PHOrbEvaluation reference{};
     Check(verified(phone,reference,true) && reference.firstWaveCombos + options.attack.comboAdjustment == 15,
         "G19 phone route preserves 6+9 Combo, both heart groups and the member attack baseline in all six phases");

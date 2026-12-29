@@ -66,36 +66,14 @@ static void MultiFishingRecordedDoubleSpinnerTests() {
 // 0.5.107, dungeon 7843/2 B4, generations 10 and 12. Replay the recorded
 // colors, leader goals and selected search budget with one fixed heart.
 static void MultiFishingRecordedTwoHeartTests() {
-    const struct {
-        unsigned spinner;
-        uint8_t types[20];
-    } boards[] = {
-        {9, {3,3,2,2,5, 3,2,2,2,3, 3,3,2,3,2, 3,3,3,2,3}},
-        {3, {2,3,3,5,3, 2,2,2,3,3, 5,3,2,2,2, 2,2,3,3,2}}
-    };
-    const PHOrbTimedFishingTiming timing{420,2,6,12,30,PHOrbFishingMinimumCountdown};
     std::atomic_bool cancel{false};
-    for (const auto &record : boards) {
-        auto board = ShapeBoard(5,4,{});
-        std::copy(std::begin(record.types),std::end(record.types),board.types);
-        board.spinnerMask = UINT64_C(1) << record.spinner;
-        board.spinnerColors = 63;
-        board.minErase = 3;
-        auto options = PHOrbOptionsForQuality(PHOrbSearchQuality::Thorough);
-        options.milliseconds = 799;
-        options.diagonal = options.thornComboPriority = true;
-        options.fishCell = int(record.spinner);
-        options.attack.column[3] = 6;
-        options.attack.comboAdjustment = 9;
-        auto &goals = options.goals;
-        goals.items[goals.count++] = {PHOrbGoalMatch,8,1,3};
-        goals.items[goals.count++] = {PHOrbGoalMatch,32,1,3};
-        goals.items[goals.count++] = {PHOrbGoalPureColumn,8,1,0};
-        goals.items[goals.count++] = {PHOrbGoalCombo,0,4,0};
-        goals.comboFirstWave = goals.bonusFirstWave = true;
+    for (const auto &record : RecordedHeartBoards) {
+        const auto puzzle = RecordedTwoHeartTakes(record);
+        const auto &board = puzzle.board;
+        const auto &options = puzzle.options;
 
         PHOrbMultiFishingResult result{};
-        const auto status = PHOrbSolveMultiFishing(board,options,nullptr,timing,PHOrbMultiFishingMaxExchanges,
+        const auto status = PHOrbSolveMultiFishing(board,options,nullptr,RecordedHeartTiming,PHOrbMultiFishingMaxExchanges,
             cancel,result,PHOrbMultiFishingMaxGeometryExtra);
         PHOrbBoard replay{};
         const bool solved = status == PHOrbSolveStatus::Solved && result.route.exchangeCount == 2 &&
@@ -103,7 +81,7 @@ static void MultiFishingRecordedTwoHeartTests() {
             result.firstSolutionMicros / 1000 <= result.elapsedMS &&
             PHOrbReplayMultiFishing(board,result.route,result.route.count - 1,replay);
         std::printf("7843-2 B4 G%u: status=%u replayed=%u heartTakes=%u steps=%u budgetMS=%u elapsedMS=%u firstSolutionMS=%.3f\n",
-            record.spinner == 9 ? 10u : 12u, unsigned(status), unsigned(solved), unsigned(result.route.plan.take[5]),
+            record.generation, unsigned(status), unsigned(solved), unsigned(result.route.plan.take[5]),
             result.route.count ? result.route.count - 1u : 0u, options.milliseconds, result.elapsedMS, result.firstSolutionMicros / 1000.0);
         Check(solved,"both recorded 5x4 boards solve with two heart takes inside the original move clock");
         if (!solved) continue;

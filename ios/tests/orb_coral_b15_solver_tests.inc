@@ -1,17 +1,7 @@
 static void CoralB15PanelFourTests() {
-    auto board = Board(7,6,1);
-    const uint8_t types[] = {7,2,4,2,2,7,4, 3,5,1,0,0,0,2, 1,3,2,7,0,5,1,
-        7,1,1,7,4,2,5, 1,0,2,4,1,5,5, 7,7,5,3,3,2,3};
-    std::copy(std::begin(types),std::end(types),board.types);
-    for (unsigned cell : {1u,2u,3u,4u,8u,10u,11u,16u,18u,22u,23u,26u,27u,28u,29u,31u,37u,38u,39u,41u})
-        board.enhancement[cell] = UINT32_C(1031127695);
-    for (unsigned cell : {13u,20u,27u,39u,41u}) { board.flags[cell] = PHOrbFlagThorn; board.thornDamage[cell] = 4; }
-    board.spinnerMask = UINT64_C(1)<<12; board.spinnerColors = 63; board.minErase = 3;
-    auto options = PHOrbOptionsForQuality(PHOrbSearchQuality::Thorough);
-    options.diagonal = options.thornComboPriority = options.allowPoisonWithHeartFour = true;
-    options.allowThornsWithHeartMatch = options.allowThornFishing = true; options.thorns = {398118,398118,0,true};
-    for (unsigned mask : {1u,32u,2u,8u,4u,16u})
-        options.goals.items[options.goals.count++] = {PHOrbGoalFour,uint8_t(mask),1,0};
+    auto puzzle = CoralB15Panel();
+    const auto &board = puzzle.board;
+    auto &options = puzzle.options;
     const uint8_t firstPath[] = {15,9,16,10,2,9,8,14,21,29,23,24,32,26,34,40};
     const uint8_t retryPath[] = {20,19,11,17,10,2,9,16,15,22,29,23,24,16,23,22,14,8,2,9,16,23,24,32,40,41,33,32,24,31,23,30,37,31,23,22,28,36,30,31,32,26};
     PHOrbRoute prior{}; prior.diagonal = true; prior.count = sizeof(firstPath); prior.goalCount = options.goals.count;

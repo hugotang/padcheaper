@@ -1,12 +1,9 @@
 // Recorded source: fixtures/four-player-combo-20261204.json. A search miss is
 // not an input failure, and an inventory ceiling alone is not a route proof.
 static void FourComboSolverTests() {
-    PHOrbBoard board{}; board.width=6; board.height=5; board.minErase=3;
-    const uint8_t cells[]={0,3,5,1,3,3, 2,5,1,5,3,0, 2,5,3,2,1,1,
-        0,4,5,5,0,5, 5,5,2,4,2,3};
-    std::copy_n(cells,30,board.types);
-    auto options=PHOrbOptionsForQuality(PHOrbSearchQuality::Thorough);
-    options.goals=Goals(PHOrbGoalCombo,0,8);
+    const auto puzzle = RecordedTotalCombo();
+    const auto &board = puzzle.board;
+    const auto &options = puzzle.options;
     std::atomic_bool cancel{false}; PHOrbRoute route{};
     const auto started=std::chrono::steady_clock::now();
     const auto status=PHOrbSolve(board,options,cancel,route);
@@ -107,48 +104,9 @@ static void FourFirstWaveGeometryTests() {
 static void FourFiveGroupSolverTests() {
     std::atomic_bool cancel{false};
     for (bool wood : {true, false}) {
-        const char *cells = wood ? "312442222222123222222342112214" : "403300242040030004020300220040";
-        auto board = Board(6, 5, 1);
-        board.minErase = 3;
-        for (unsigned i = 0; i < 30; ++i) board.types[i] = uint8_t(cells[i] - '0');
-        if (wood) board.enhancement[15] = board.enhancement[19] = 1031127695;
-        else for (unsigned i : {4u,5u,9u,22u}) board.enhancement[i] = 1031127695;
-        auto options = PHOrbOptionsForQuality(PHOrbSearchQuality::Thorough);
-        options.diagonal = options.thornComboPriority = options.allowPoisonWithHeartFour = options.allowThornsWithHeartMatch = true;
-        options.milliseconds = wood ? 362 : 395;
-        options.activity.preferFirstWaveCombos = true;
-        if (wood) options.goals = Goals(PHOrbGoalMatch, 30, 1, 3);
-        options.goals.items[options.goals.count++] = {PHOrbGoalCombo, 0, uint8_t(wood ? 8 : 6), 0};
-        options.goals.comboFirstWave = true;
-        auto &roster = options.attack.roster;
-        roster.known = true;
-        roster.signature = wood ? UINT64_C(17519022538310171622) : UINT64_C(4714257075793085464);
-        roster.colors = wood ? 30 : 31;
-        roster.rowBonus[wood ? 2 : 0] = roster.rowBonus[wood ? 3 : 1] = 0.6;
-        struct Member { unsigned number, primary, secondary, combo7; };
-        const Member woodTeam[] = {{12729,1,4,4},{2711,1,3,1},{12681,2,2,1},{2237,2,4,2},{2395,3,1,1}};
-        const Member fireTeam[] = {{10644,4,4,8},{2393,1,4,1},{2594,2,4,1},{2235,0,3,2},{2943,3,4,1}};
-        for (unsigned i = 0; i < 5; ++i) {
-            const auto &member = wood ? woodTeam[i] : fireTeam[i];
-            auto &m = roster.members[i];
-            m.number = member.number;
-            m.attribute[member.primary] = i ? 1000 : wood ? 1050 : 1150;
-            if (member.primary != member.secondary) m.attribute[member.secondary] = 1000.0 / 3;
-            m.combo7 = m.combo14 = member.combo7;
-            m.combo10 = wood && !i ? 5 : 1;
-            m.four = m.ell = m.tee = m.cross = m.square = m.combo15 = m.link12 = 1;
-            std::fill_n(m.rainbow, 3, 1);
-            std::fill_n(m.paired, 3, 1);
-            std::fill_n(m.column, 5, 1);
-            if (wood ? i == 1 : i == 2 || i == 4) {
-                m.four = 1.7;
-                m.rainbow[1] = 4.5;
-                ++options.attack.four[member.primary];
-                ++options.attack.four[member.secondary];
-            }
-        }
-        roster.members[wood ? 4 : 1].square = 12.25;
-        if (wood) roster.members[2].tee = 8;
+        auto puzzle = RecordedFiveGroups(wood);
+        const auto &board = puzzle.board;
+        auto &options = puzzle.options;
         const uint8_t woodPath[] = {0,7,1,2,3,10,4,9,14,7,13,14,21,28,23,29,28,27,26,25,20,15,10,9,14,21,15,16,11};
         const uint8_t firePath[] = {11,17,23,28,27,26,19,14,8,3,9,2,7,6,12,13,8,15,14,9,16,22,15,9,2,7};
         PHOrbRoute witness{};

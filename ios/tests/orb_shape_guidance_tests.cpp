@@ -77,7 +77,9 @@ static bool SameScore(const Score &a, const Score &b) {
         a.jointPenalty == b.jointPenalty && a.fixedProgress == b.fixedProgress && a.goalProgress == b.goalProgress && a.layouts == b.layouts &&
         a.colorProgress == b.colorProgress && a.colorGuidedProgress == b.colorGuidedProgress &&
         a.matchedColors == b.matchedColors && a.missingColors == b.missingColors && a.weakestColor == b.weakestColor &&
-        a.missing == b.missing && a.focus == b.focus && a.dropProgress == b.dropProgress;
+        a.missing == b.missing && a.focus == b.focus && a.dropProgress == b.dropProgress &&
+        a.repair.holes == b.repair.holes && a.repair.donors == b.repair.donors &&
+        a.comboCapacity == b.comboCapacity && a.settledCluster == b.settledCluster;
 }
 
 static PHOrbGoalSet Goal(unsigned kind, unsigned colors = 1, unsigned count = 1) {
@@ -319,6 +321,7 @@ static void FishingTransitionKeys() {
 #include "orb_fishing_budget_tests.inc"
 #include "orb_color_spinner_guidance_tests.inc"
 #include "orb_thorn_color_guidance_tests.inc"
+#include "orb_recovery_guidance_tests.inc"
 #include "orb_beam_bucket_tests.inc"
 #include "orb_score_policy_tests.inc"
 
@@ -732,6 +735,9 @@ int main() {
     FishingBudgetTests();
     ColorSpinnerGuidanceTests();
     ThornColorGuidanceTests();
+    CursorRepairTests();
+    SettledComboTests();
+    RecoveryWorkerTests();
     BeamBucketTests();
     BeamRepairSelectionTests();
     RouteOrderTests();

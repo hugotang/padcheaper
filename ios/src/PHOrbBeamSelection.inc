@@ -84,7 +84,7 @@ void SelectBeam(std::vector<Node> &next, std::vector<Node> &beam, unsigned limit
         for (unsigned lane=0;lane<context.goals.count && repairs<repairCap;++lane) {
             const unsigned goal=(lane+depth)%context.goals.count;
             if (leader.goalHits[goal]>=context.goals.items[goal].count) continue;
-            unsigned progress=0;
+            uint16_t progress=0;
             for (size_t rank:chosen) progress=std::max(progress,next[indices[rank]].score.goalProgress[goal]);
             size_t winner=none;
             for (size_t rank=elite;rank<next.size();++rank) {

@@ -174,6 +174,7 @@ struct Context {
     uint16_t spinnerColors = 0;
     bool comboDiversity = false;
     bool repairDiversity = false; // Existing ordinary recovery passes only.
+    bool cursorGuidance = false;
     bool squareUniqueSupply = false;
     bool guideHeartMatch = false;
     bool fourStandardBoard = false;
@@ -194,6 +195,7 @@ struct Context {
     // orb supply only; they are not a claim about a continuous drag route.
     std::array<std::array<Bits, PHOrbMaxCells>, PHOrbMaxCells> distanceMasks{};
     std::array<unsigned, PHOrbMaxCells> distanceDepth{};
+    std::array<Bits, PHOrbMaxCells> reachable{};
 };
 // In a zero-contact search, every thorn except the initially held token
 // stays at its original cell. Recovery hints use that start's movement graph;
@@ -202,18 +204,25 @@ struct ColorMovement {
     Bits blocked = 0;
     std::array<std::array<Bits, PHOrbMaxCells>, PHOrbMaxCells> distanceMasks{};
     std::array<unsigned, PHOrbMaxCells> distanceDepth{};
+    std::array<Bits, PHOrbMaxCells> reachable{};
 };
+// Only the work on the original layout can be shared by drag endpoints.
+struct RepairTarget { Bits holes = 0, donors = 0; };
 struct Score {
     PHOrbEvaluation result{};
+    RepairTarget repair{};
     unsigned progress = 0, potential = 0, jointPenalty = 0, fixedProgress = 0;
-    std::array<unsigned, PHOrbMaxGoals> goalProgress{};
+    // Individual hints use the 0..4096 scale. Keep the sums wide and fit
+    // the two repair masks without growing the per-layout score on arm64.
+    std::array<uint16_t, PHOrbMaxGoals> goalProgress{};
     std::array<uint16_t, PHOrbMaxGoals> layouts{};
-    std::array<unsigned, PHOrbBasicTypes> colorProgress{};
+    std::array<uint16_t, PHOrbBasicTypes> colorProgress{};
     unsigned colorGuidedProgress = 0;
     uint8_t matchedColors = 0, missingColors = 0, weakestColor = 0;
     uint8_t missing = 0, focus = 0;
     uint8_t heartDistance = 0;
     uint16_t dropProgress = 0;
+    uint8_t comboCapacity = 0, settledCluster = 0;
 };
 struct Node {
     Cells cells{};
@@ -226,6 +235,7 @@ struct Node {
     bool fished = false;
     uint8_t masterTakes = 0; // Multi-take nodes supply their actual exchange count.
     bool masterMulti = false;
+    uint8_t repairDistance = PHOrbMaxCells;
     Score score;
 };
 
@@ -243,8 +253,10 @@ Bits MoveNeighbours(Bits cells, const Context &context) {
     return result;
 }
 
-ColorMovement MakeColorMovement(const Context &context, Bits stationaryThorns) {
-    ColorMovement movement; movement.blocked = context.blocked | stationaryThorns;
+// Both the ordinary and stationary-thorn graphs are immutable during a pass.
+// Save the whole component once so a new endpoint only scans to its first target.
+template <typename Movement>
+void PrepareDistances(const Context &context, Movement &movement) {
     const unsigned size = context.width * context.height;
     for (unsigned i = 0; i < size; ++i) {
         Bits frontier = Bits(1) << i, seen = frontier;
@@ -256,7 +268,13 @@ ColorMovement MakeColorMovement(const Context &context, Bits stationaryThorns) {
             movement.distanceDepth[i] = distance;
             seen |= frontier;
         }
+        movement.reachable[i] = seen;
     }
+}
+
+ColorMovement MakeColorMovement(const Context &context, Bits stationaryThorns) {
+    ColorMovement movement; movement.blocked = context.blocked | stationaryThorns;
+    PrepareDistances(context,movement);
     return movement;
 }
 
@@ -456,17 +474,7 @@ Context MakeContext(const PHOrbBoard &board, const PHOrbGoalSet &goals, bool gui
     }
     for (unsigned i = 0; i < w * h; ++i)
         if (board.flags[i] & PHOrbFlagThorn) context.fixedColorGuidance = false;
-    if (context.guidance && (context.shapeGoals || context.colorRecovery)) for (unsigned i = 0; i < w * h; ++i) {
-        Bits frontier = Bits(1) << i, seen = frontier;
-        if (frontier & context.blocked) continue;
-        for (unsigned distance = 1; distance < w * h; ++distance) {
-            frontier = MoveNeighbours(frontier, context) & ~seen & ~context.blocked;
-            if (!frontier) break;
-            context.distanceMasks[i][distance] = frontier;
-            context.distanceDepth[i] = distance;
-            seen |= frontier;
-        }
-    }
+    if (context.guidance && (context.shapeGoals || context.colorRecovery)) PrepareDistances(context,context);
     return context;
 }
 
@@ -845,6 +853,36 @@ unsigned ThornStartColor(const Cells &initial, const Context &context, const std
     return best;
 }
 
+// A tag identifies a template on the board before gravity. Keep the actual
+// missing cells and unused supply, excluding phase-dependent spinner colours.
+RepairTarget LayoutRepair(const Context &context, unsigned goal, uint16_t tag,
+    const std::array<Bits, PHOrbTypes> &colors, Bits used = 0) {
+    if (!tag) return {};
+    const Bits cells = context.patterns[goal][(tag - 1) / PHOrbBasicTypes].cells;
+    if (cells & context.dynamicSpinners) return {};
+    const Bits color = colors[(tag - 1) % PHOrbBasicTypes];
+    return {cells & ~color, color & ~(cells | used | context.blocked)};
+}
+
+// Only an endpoint in the same legal component as the holes and enough
+// distinct donors can help. A held donor needs to reach a hole. Otherwise
+// either end of a transfer can be the next useful swap.
+template <typename Movement>
+uint8_t CursorRepairDistance(const Node &node, const Movement &movement) {
+    const auto &repair = node.score.repair;
+    if (node.thornContacts || !repair.holes) return PHOrbMaxCells;
+    const unsigned cursor = node.path[node.length - 1];
+    const Bits reachable = movement.reachable[cursor];
+    const Bits donors = repair.donors & reachable;
+    if ((repair.holes & ~reachable) || Count(donors) < Count(repair.holes)) return PHOrbMaxCells;
+    const Bits held = Bits(1) << cursor;
+    const Bits targets = (donors & held) ? repair.holes : repair.holes | donors;
+    if (targets & held) return 0;
+    for (unsigned d = 1; d <= movement.distanceDepth[cursor]; ++d)
+        if (movement.distanceMasks[cursor][d] & targets) return uint8_t(d);
+    return PHOrbMaxCells;
+}
+
 void ColorGuidance(Score &score, const std::array<Bits, PHOrbTypes> &colors, const Context &context,
     const ColorMovement *movement = nullptr) {
     if (!context.colorGuidance) return;
@@ -868,7 +906,7 @@ void ColorGuidance(Score &score, const std::array<Bits, PHOrbTypes> &colors, con
             score.colorProgress[c] = hints[c].value;
         }
     }
-    unsigned weakest = 4096;
+    unsigned weakest = 4096, repairColor = PHOrbBasicTypes;
     for (unsigned g = 0; g < context.goals.count; ++g) {
         const auto &goal = context.goals.items[g];
         const bool colorGoal = goal.kind == PHOrbGoalColors || (context.colorRecovery && goal.kind == PHOrbGoalMatch);
@@ -892,15 +930,23 @@ void ColorGuidance(Score &score, const std::array<Bits, PHOrbTypes> &colors, con
         // every colour named in the mask. No new mandatory goal is added.
         for (unsigned i = 0; i < unsigned(goal.count - hits); ++i) {
             const unsigned c = order[i];
-            near += value(c);
-            if ((missing & (1u << c)) && value(c) < weakest) {
-                weakest = value(c); score.weakestColor = uint8_t(c);
+            if (!(missing & (1u << c))) continue;
+            near += hints[c].value;
+            if (hints[c].value < weakest) {
+                weakest = hints[c].value; score.weakestColor = uint8_t(c);
             }
-            if (missing & (1u << c)) score.layouts[g] = hints[c].tag;
+            score.layouts[g] = hints[c].tag;
+            // Only choose among the colours needed by this subset. Prefer
+            // the pass's focus, then the weakest repair with a fixed layout.
+            if (context.cursorGuidance && hints[c].tag &&
+                (repairColor == PHOrbBasicTypes || c == context.colorFocus ||
+                 (repairColor != context.colorFocus && hints[c].value < hints[repairColor].value))) repairColor = c;
         }
         score.missingColors |= uint8_t(missing);
         score.colorGuidedProgress += (hits * 4096 + near) / goal.count;
     }
+    if (context.cursorGuidance) score.repair = repairColor == PHOrbBasicTypes ? RepairTarget{} :
+        LayoutRepair(context,context.colorPatternGoal,hints[repairColor].tag,colors);
 }
 
 constexpr unsigned HintLimit = 6;
@@ -1166,6 +1212,20 @@ void JointGuidance(Score &score, const std::array<ShapeHints, PHOrbMaxGoals> &hi
     score.jointPenalty = pairs ? penalty / pairs : 0;
 }
 
+// Follow the chosen joint layout for the weakest unfinished shape. A group
+// already counted for another copy of this shape cannot supply its donors.
+RepairTarget ShapeRepair(const Score &score, const Context &context,
+    const std::array<Bits, PHOrbTypes> &colors, const std::array<Bits, PHOrbMaxGoals> &used) {
+    RepairTarget repair;
+    unsigned weakest = 4096;
+    for (unsigned g = 0; g < context.goals.count; ++g) {
+        if (!ShapeGoal(context.goals.items[g].kind) || score.goalProgress[g] >= weakest) continue;
+        const auto target = LayoutRepair(context,g,score.layouts[g],colors,used[g]);
+        if (target.holes) { repair = target; weakest = score.goalProgress[g]; }
+    }
+    return repair;
+}
+
 unsigned FirstWaveComboProgress(const Score &score, const Context &context) {
     const unsigned required = context.goals.minimumFirstWaveCombos;
     return required ? 4096u * std::min(required,unsigned(score.result.firstWaveCombos)) / required : 0;
@@ -1213,6 +1273,51 @@ unsigned ThreeOrbLineDistance(Bits orbs,unsigned width,unsigned height) {
         return std::abs(starts[0]-start)+std::abs(starts[1]-start)+std::abs(starts[2]-start);
     };
     return unsigned(std::min(along(xs,int(width))+ys[2]-ys[0],along(ys,int(height))+xs[2]-xs[0]));
+}
+
+// Geometry after gravity describes a possible next group, not a drag on the
+// original board. Measure each orthogonal pair once, without wrapping rows.
+unsigned SettledCluster(Bits orbs, unsigned count, unsigned minimum, const Context &context) {
+    const Bits pairs[] = {orbs & (orbs >> 1) & ~context.rightEdge, orbs & (orbs >> context.width)};
+    const unsigned adjacent = Count(pairs[0]) + Count(pairs[1]);
+    if (minimum != 3) return adjacent;
+    const unsigned span = context.width + context.height - 2;
+    if (count == 3) return adjacent + span - std::min(span,ThreeOrbLineDistance(orbs,context.width,context.height));
+
+    // Larger inventories may contain several pairs. Find the nearest third
+    // orb outside a pair, stopping as soon as another pair cannot improve it.
+    unsigned nearest = span;
+    for (unsigned axis = 0; axis < 2; ++axis) {
+        for (Bits starts = pairs[axis]; starts && nearest > 1; starts &= starts - 1) {
+            const Bits start = starts & (~starts + 1);
+            const Bits pair = start | (start << (axis ? context.width : 1));
+            Bits reached = pair;
+            for (unsigned d = 1; d < nearest; ++d) {
+                reached |= Neighbours(reached,context);
+                if (reached & orbs & ~pair) { nearest = d; break; }
+            }
+        }
+    }
+    return adjacent + span - nearest;
+}
+
+// The ordinary total-Combo rescue has no shape clauses. Charge the actual
+// groups already consumed, then count whole groups left per matchable colour.
+// Never encourage a future poison or bomb clear to make up a shortfall.
+void SettledComboGuidance(Score &score, const std::array<Bits, PHOrbTypes> &settled, const Context &context) {
+    if (!context.runStarts[0] && !context.runStarts[1]) return;
+    const unsigned minimum = std::max(context.minErase,context.minMatch);
+    unsigned capacity = score.result.combos, cluster = 0;
+    for (unsigned color = 0; color <= PHOrbJammer; ++color) {
+        if (context.unmatchable & (1u << color)) continue;
+        const unsigned count = Count(settled[color]);
+        if (count < minimum) continue;
+        capacity += count / minimum;
+        cluster += SettledCluster(settled[color],count,minimum,context);
+    }
+    score.comboCapacity = uint8_t(capacity);
+    // At most 71 adjacent edges plus 7 colour spans of at most 11 on a 7x6.
+    score.settledCluster = uint8_t(cluster);
 }
 
 // Called only when the first wave has no exact four. A filled window then
@@ -1477,6 +1582,7 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
             while (target >= 0) cells[unsigned(target--) * width + column] = Empty;
         }
     }
+    if (context.comboDiversity) SettledComboGuidance(score,waveColors,context);
     // Sum (count+1)/4 for each first-wave heart group, then multiply by
     // (Combo+3)/4. Keep the integer numerator: this compares ordinary heart
     // recovery without inventing member RCV or crediting future drops/bonuses.
@@ -1579,6 +1685,8 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
     }
     if (context.guidance && context.shapeGoals > 1 && !context.cascadeShapes && !context.spinnerLineRepair)
         JointGuidance(score, hints, context);
+    if (context.cursorGuidance && context.shapeGoals && !context.spinnerLineRepair)
+        score.repair = ShapeRepair(score,context,colors,used);
     FinishProgress(score, context);
     score.matchedColors = uint8_t(goalColors);
     result.firstWaveColors = uint8_t(firstColors & 63u);
@@ -1732,6 +1840,17 @@ Score Evaluate(Cells cells, const Context &context) {
         worst.dropProgress += variant.dropProgress;
         worst.potential = std::min(worst.potential, variant.potential);
         worst.matchedColors &= variant.matchedColors;
+        if (context.comboDiversity) {
+            // Take the minimum of each phase's complete estimate. Inventory
+            // from one phase cannot supplement matches from another phase.
+            worst.comboCapacity = std::min(worst.comboCapacity,variant.comboCapacity);
+            worst.settledCluster = std::min(worst.settledCluster,variant.settledCluster);
+        }
+        if (context.cursorGuidance && context.shapeGoals) {
+            // Retain only work with the same holes and common donors.
+            if (worst.repair.holes != variant.repair.holes) worst.repair = {};
+            worst.repair.donors &= variant.repair.donors;
+        }
     }
     // Partial phase coverage is a search hint. Only the intersection above
     // can give a required colour full credit.
@@ -1753,6 +1872,7 @@ Score Evaluate(Cells cells, const Context &context) {
             if (!hits) worst.goalProgress[g] = ShapeNear(hints[g],1);
         }
         if (context.shapeGoals > 1) JointGuidance(worst,hints,context);
+        if (context.cursorGuidance) worst.repair = ShapeRepair(worst,context,fixed,{});
     }
     FinishProgress(worst, context);
     if (context.colorGuidance) {
@@ -2222,24 +2342,40 @@ bool BetterForSearch(const Node &a, const Node &b, unsigned focus, bool thornCom
         const int left=merit(a.score), right=merit(b.score);
         if (left!=right) return left>right;
     }
-    if (context.colorGuidance && a.score.result.hazardsSafe == b.score.result.hazardsSafe &&
-        !a.score.result.goalsMet && !b.score.result.goalsMet &&
-        (allowPoisonWithHeartFour || a.score.result.poisonErased == b.score.result.poisonErased) &&
-        a.score.result.unmatchedBombs == b.score.result.unmatchedBombs) {
-        const unsigned color = context.colorFocus;
-        const unsigned av = a.score.colorGuidedProgress + FirstWaveComboProgress(a.score,context) +
-            (color < PHOrbBasicTypes ? 3 * a.score.colorProgress[color] : 0);
-        const unsigned bv = b.score.colorGuidedProgress + FirstWaveComboProgress(b.score,context) +
-            (color < PHOrbBasicTypes ? 3 * b.score.colorProgress[color] : 0);
-        if (av != bv) return av > bv;
-    }
-    if (focus < PHOrbMaxGoals && a.score.result.hazardsSafe == b.score.result.hazardsSafe &&
-        !a.score.result.goalsMet && !b.score.result.goalsMet &&
-        (allowPoisonWithHeartFour || a.score.result.poisonErased == b.score.result.poisonErased) &&
-        a.score.result.unmatchedBombs == b.score.result.unmatchedBombs) {
-        const unsigned av = a.score.progress + 3 * a.score.goalProgress[focus];
-        const unsigned bv = b.score.progress + 3 * b.score.goalProgress[focus];
-        if (av != bv) return av > bv;
+    const auto &ar = a.score.result, &br = b.score.result;
+    if ((context.colorGuidance || focus < PHOrbMaxGoals || context.comboDiversity || context.cursorGuidance) &&
+        ar.hazardsSafe == br.hazardsSafe && !ar.goalsMet && !br.goalsMet &&
+        (allowPoisonWithHeartFour || ar.poisonErased == br.poisonErased) && ar.unmatchedBombs == br.unmatchedBombs) {
+        if (context.comboDiversity && ar.hazardsSafe) {
+            // A large merged group can spend the last triple needed for the
+            // target. Preserve that capacity, then favour actual Combo first.
+            const uint8_t required = context.goals.items[0].count;
+            const auto left = std::min(required,a.score.comboCapacity);
+            const auto right = std::min(required,b.score.comboCapacity);
+            if (left != right) return left > right;
+            if (ar.combos != br.combos) return ar.combos > br.combos;
+            if (a.thornDamage == b.thornDamage && a.score.settledCluster != b.score.settledCluster)
+                return a.score.settledCluster > b.score.settledCluster;
+        }
+        if (context.colorGuidance) {
+            const unsigned color = context.colorFocus;
+            const unsigned av = a.score.colorGuidedProgress + FirstWaveComboProgress(a.score,context) +
+                (color < PHOrbBasicTypes ? 3 * a.score.colorProgress[color] : 0);
+            const unsigned bv = b.score.colorGuidedProgress + FirstWaveComboProgress(b.score,context) +
+                (color < PHOrbBasicTypes ? 3 * b.score.colorProgress[color] : 0);
+            if (av != bv) return av > bv;
+        }
+        if (focus < PHOrbMaxGoals) {
+            const unsigned av = a.score.progress + 3 * a.score.goalProgress[focus];
+            const unsigned bv = b.score.progress + 3 * b.score.goalProgress[focus];
+            if (av != bv) return av > bv;
+        }
+        // Keep the ordinary progress and damage order, including Combo
+        // before damage for boards that explicitly request that priority.
+        if (context.cursorGuidance && ar.hazardsSafe && a.score.progress == b.score.progress &&
+            (!thornComboPriority || ar.combos == br.combos) && a.thornDamage == b.thornDamage &&
+            a.repairDistance != b.repairDistance)
+            return a.repairDistance < b.repairDistance;
     }
     return Better(a, b, thornComboPriority, allowPoisonWithHeartFour, context.activity, false, context.fixedBoard,context.attack.masterTiming);
 }
@@ -2450,22 +2586,26 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         std::array<unsigned,PHOrbMaxCells> colorMovementIndex{};
         Bits thornCells = 0;
         for (unsigned i = 0; i < size; ++i) if (initialThorns[i]) thornCells |= Bits(1) << i;
-        if (context.colorRecovery && !budgetKnown && thornCells && (options.recoveryPasses || options.backtrackLimit)) {
+        const auto prepareThornMovements = [&]() {
+            if (!thornCells || !colorMovements.empty()) return true;
             // At most one shared graph plus one per legal thorn start. These
             // bounded setup costs are charged to the original search deadline.
             colorMovements.reserve(1 + Count(thornCells));
             colorMovements.push_back(MakeColorMovement(context,thornCells));
             for (const auto &node : starts) {
-                if (cancel.load(std::memory_order_relaxed)) return PHOrbSolveStatus::Cancelled;
+                if (cancel.load(std::memory_order_relaxed)) return false;
                 const unsigned cell = node.path[0];
                 if (!(thornCells & (Bits(1) << cell))) continue;
                 colorMovementIndex[cell] = unsigned(colorMovements.size());
                 colorMovements.push_back(MakeColorMovement(context,thornCells & ~(Bits(1) << cell)));
             }
-        }
-        const auto movementFor = [&](const Node &node, const Context &scoring) -> const ColorMovement * {
-            return !scoring.thornColorGuidance || colorMovements.empty() ? nullptr :
-                &colorMovements[colorMovementIndex[node.path[0]]];
+            return true;
+        };
+        const bool thornRecovery = context.colorRecovery && !budgetKnown && thornCells &&
+            (options.recoveryPasses || options.backtrackLimit);
+        if (thornRecovery && !prepareThornMovements()) return PHOrbSolveStatus::Cancelled;
+        const auto movementFor = [&](const Node &node) -> const ColorMovement * {
+            return colorMovements.empty() ? nullptr : &colorMovements[colorMovementIndex[node.path[0]]];
         };
         struct Frontier { unsigned depth; std::vector<Node> nodes; };
         std::vector<Frontier> saved;
@@ -2558,12 +2698,14 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         const bool retain = (context.shapeGoals || context.colorRecovery || comboSearch || comboGoal) && options.backtrackLimit && remainingSteps >= 12;
         const bool ordinary = options.fishCell < 0 && !context.activity.firstWaveOnly &&
             context.fixedBoard.mode == PHOrbFixedBoardMode::Normal;
-        const bool comboOnlyDiversity = ordinary && context.goals.count == 1 &&
+        const bool ordinaryRecovery = ordinary && !context.fixedBoard.unmatchableRecoveryColors &&
+            !context.fixedBoard.firstColors && !context.fixedBoard.requireHeartFour &&
+            !context.fixedBoard.forbiddenMatchColors && ActivityObjectiveNeutral(context.activity);
+        const bool cursorRecovery = ordinaryRecovery && !context.cascadeShapes && (context.colorRecovery || context.shapeGoals);
+        const bool comboOnlyDiversity = ordinaryRecovery && context.goals.count == 1 &&
             context.goals.items[0].kind == PHOrbGoalCombo && !context.goals.bonusFirstWave &&
             !context.goals.comboFirstWave && !context.goals.minimumFirstWaveCombos &&
-            !context.fixedBoard.firstColors && !context.fixedBoard.requireHeartFour &&
-            !context.fixedBoard.unmatchableRecoveryColors && !context.fixedBoard.forbiddenMatchColors &&
-            ActivityObjectiveNeutral(context.activity) && !context.healing.target && AttackObjectiveNeutral(context.attack) &&
+            !context.healing.target && AttackObjectiveNeutral(context.attack) &&
             options.milliseconds >= 20 && options.recoveryPasses && options.backtrackLimit &&
             options.beam >= 4 && remainingSteps >= 12;
         const auto primarySearchDeadline = comboOnlyDiversity ? deadline - comboReserve : deadline;
@@ -2679,7 +2821,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             hints.colorProgress.fill(0);
             std::array<Bits, PHOrbTypes> colors{};
             for (unsigned i = 0; i < size; ++i) colors[best.cells[i]] |= Bits(1) << i;
-            ColorGuidance(hints, colors, scoring, movementFor(best,scoring));
+            ColorGuidance(hints, colors, scoring, scoring.thornColorGuidance ? movementFor(best) : nullptr);
             return hints.missingColors ? unsigned(hints.weakestColor) : unsigned(PHOrbBasicTypes);
         };
         bool contactsPossible = false;
@@ -2701,6 +2843,8 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                 r.combos >= comboUpper && r.healingProgress >= context.healing.target && (hadContactCandidates || !contactsPossible);
         };
         auto search = [&](const Context &scoring, const SearchPass &pass) {
+            // Defer shape/known-HP graph construction until recovery really runs.
+            if (scoring.cursorGuidance && !prepareThornMovements()) return;
             ++passes;
             // Recovery changes hint policy/repair weights, so it must not
             // inherit another pass's scores. Exact validation is unchanged.
@@ -2842,7 +2986,14 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                     std::array<Bits,PHOrbTypes> colors{};
                     for (unsigned i = 0; i < size; ++i) colors[child.cells[i]] |= Bits(1) << i;
                     // Hint fields depend on the held thorn even after a cache hit.
-                    ColorGuidance(child.score, colors, scoring, movementFor(child, scoring));
+                    ColorGuidance(child.score, colors, scoring, movementFor(child));
+                }
+                if (scoring.cursorGuidance) {
+                    // Refresh even on identical-colour swaps. Once a contact
+                    // moves another thorn the original graph no longer applies.
+                    const auto *movement = movementFor(child);
+                    child.repairDistance = movement ? CursorRepairDistance(child,*movement) :
+                        CursorRepairDistance(child,scoring);
                 }
                 return true;
             };
@@ -3112,6 +3263,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             if (qualityGoal) recovery = MakeDerivedContext(board,context,qualityGoals,true,options.fishCell,options.fishColor);
             recovery.colorGuidance = context.colorRecovery || context.fixedColorGuidance;
             recovery.repairDiversity = ordinary && !options.fixedBoard.unmatchableRecoveryColors;
+            recovery.cursorGuidance = cursorRecovery;
             // Start with the full set of legal origins before pruning can
             // lose the only thorn that frees a scarce colour. A saved frontier
             // still explores the normal, phase-dependent colour direction.
@@ -3257,7 +3409,8 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             if (qualityGoal) revisit = MakeDerivedContext(board,context,qualityGoals,true,options.fishCell,options.fishColor);
             revisit.colorGuidance = context.colorRecovery || context.fixedColorGuidance;
             revisit.repairDiversity = ordinary && !options.fixedBoard.unmatchableRecoveryColors;
-            revisit.thornColorGuidance = !colorMovements.empty() && !(repairThornStarts && saved.empty());
+            revisit.cursorGuidance = cursorRecovery;
+            revisit.thornColorGuidance = thornRecovery && !(repairThornStarts && saved.empty());
             if (ordinaryShapeRecovery) {
                 revisit.alternateShapeHints = true;
                 // Saved frontiers already provide a different starting beam;
