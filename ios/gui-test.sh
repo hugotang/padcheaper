@@ -98,25 +98,8 @@ PY
 codesign --force --sign - --timestamp=none "$app_dir/Frameworks/PADCheaperTest.dylib"
 codesign --force --sign - --timestamp=none "$app_dir"
 
-runtime_id="$(xcrun simctl list runtimes --json | python3 -c '
-import json, sys
-def version(value):
-    parts = tuple(map(int, value.split(".")))
-    return parts + (0,) * (3 - len(parts))
-sdk = version(sys.argv[1])
-available = [r for r in json.load(sys.stdin)["runtimes"] if r.get("isAvailable") and r["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS-") and version(r["version"]) <= sdk]
-if not available:
-    raise SystemExit("No available iOS Simulator runtime compatible with SDK " + sys.argv[1])
-available.sort(key=lambda r: version(r["version"]))
-print(available[-1]["identifier"])
-' "$sdk_version")"
-device_type="$(xcrun simctl list --json | python3 -c '
-import json, sys
-inventory = json.load(sys.stdin)
-phones = [t for t in inventory["devicetypes"] if t.get("productFamily") == "iPhone"]
-preferred = [t for t in phones if t["name"] in ("iPhone 17", "iPhone 16", "iPhone 15")]
-print((preferred or phones)[-1]["identifier"])
-')"
+selection="$(xcrun simctl list --json | python3 ios/tools/select_gui_simulator.py "$sdk_version")"
+read -r runtime_id device_type <<< "$selection"
 device_id="$(run_limited 90 xcrun simctl create 'PADCheaper GUI probe' "$device_type" "$runtime_id")"
 cleanup() {
     run_limited 30 xcrun simctl shutdown "$device_id" >/dev/null 2>&1 || true

@@ -19,6 +19,7 @@ python3 ios/tools/check_target_consistency.py --require-generated
 python3 ios/tests/target_consistency_tests.py
 python3 ios/tests/release_metadata_tests.py
 python3 ios/tests/package_coverage_tests.py
+python3 ios/tests/gui_simulator_tests.py
 python3 ios/tests/leader_catalog_tests.py
 python3 ios/tests/editor_supplement_tests.py
 node ios/tests/formation_tests.js
