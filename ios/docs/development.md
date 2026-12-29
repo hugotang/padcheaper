@@ -1,6 +1,6 @@
 # 分批開發與待驗證清單
 
-## 2026-12-29　0.5.110-rust 逐相位消色及獨立直行診斷（exp/rust-ios，編譯測試中）
+## 2026-12-30　0.5.110-rust 逐相位消色及獨立直行診斷（exp/rust-ios，已交付）
 
 ### 0.5.109-rust 單人真機紀錄
 
@@ -8,18 +8,26 @@
 - G7 只有摘要。依 G8～G10 留下的起盤與路徑獨立重播，預測盤和三次觀察盤的差異都只在轉轉格，依序對應相位 4、2、3。逐盤六相位都消木、光、心，光獨立直行依序 1、1、2 組。四次求路合計 2,100 ms，其中攻擊方向補搜 1,660.058 ms。G10 求路 618 ms，持珠執行 1,833 ms，該版缺少獨立的對照計時。
 - 第 1046–1054、1059–1060 行顯示，Auto 第 5 回合（觀察回合 8）觸發必要規則 3 解覺醒無效。第 4 格本體 `67884` 在第 2 回合由規則 4 解不可消色，至此只有 3／4 充能。第 142、147 行確認「必要技能冷卻時嘗試耐久」關閉，本回合規則 1、9 已確認施放，最終因規則 3 未完成而停止，`requiredSkillStop.deferred=false`。[冷卻耐久條件](../src/PHOrbRequiredCooldownSession.inc) · [停止判定](../src/PHOrbAutomationSession.inc)
 
-### 本批原始碼與待驗證項目
+### Rust 摘要與 C++ 核對
 
 - 使用者於 2026-12-29 要求「編譯測試」。本批手動工作流採用 `solver_only=false`、`rust_shadow=true`、`ui_tests=full`。[版本說明](release-0.5.110.md)
-
 - 開啟 `PH_ORB_RUST_SHADOW` 時，Rust 在分組消除時統計首波、所有波次的六色遮罩與首波各色獨立直行數。C ABI v2 每相位一次傳回盤面與 8 bytes 摘要，保留 v1 介面。C++ 每盤建立一次獨立直行目標，沿用逐波核對同步檢查三項統計。全部共享及獨立相位通過後，`colorPhases` 才採用 Rust 摘要。差異、跳過或相位維度不符時，整盤使用原有 C++ 診斷。目標、首消限定、隊長條件、危險珠、求路與放手由 C++ 判定。[Rust](../src/orb-rust/src/lib.rs) · [對照](../src/PHOrbRustSimulation.inc) · [相位摘要](../src/PHOrbPhaseDiagnostics.h) · [逐相位診斷](../src/PHOrbDiagnosticPresentation.inc)
 - `searchTrace.rustSimulation` 新增 `generation`、`comparisonMicros`、`summarySource` 和 `usedPhases`。微秒數涵蓋搜尋結束後的 C++ 參照、Rust 模擬及比對，跳過填 `null`。來源為 `rust`、`cpp` 或無適用統計時的 `null`，`usedPhases` 只計實際採用的 Rust 相位。同代報告保留在最近三筆 `executionHistory[].search.rustSimulation` 及十六筆 `spinnerHistory[].rustSimulation`，依 `generation` 去重。求路中斷且沒有本代報告時，摘要填 `null`。[背景工作](../src/PHOrbSession.mm) · [診斷歷史](../src/PHOrbSessionDiagnostics.inc)
-- 已核對 G8～G10 案例常數與附件，通過 `rustfmt --check`、GCC／Clang C++17 語法檢查及 `git diff --check`。待驗證 Rust 靜態庫、Apple SDK 編譯及連結、獨立消除驗算、10×10 最後相位差異回退、首消心珠、不可消回復、連撈與歷史保留。真機待核對每代採用數、額外耗時及實際放手。[盤面與路徑案例](../tests/orb_rust_simulation_tests.cpp) · [歷史](../tests/orb_color_phase_session_tests.inc) · [連撈](../tests/orb_multi_fishing_session_tests.inc) · [首消與回復](../tests/orb_required_cooldown_session_tests.inc) · [普通形狀盤](../tests/orb_cascade_session_tests.inc)
+- 已核對 G8～G10 案例常數與附件。Windows（Rust 1.101.0）和 macOS（Rust 1.100.1）各通過 29 組輸入、216 個相位的比對與獨立驗算。另對 10×10 組合的最後一個相位注入差異，確認前 99 個相位即使相符也不會交出部分摘要。Session 測試涵蓋首消心珠、不可消回復、六相位預覽、連撈、形狀盤及取消後的歷史保留。[盤面與路徑案例](../tests/orb_rust_simulation_tests.cpp) · [歷史](../tests/orb_color_phase_session_tests.inc) · [連撈](../tests/orb_multi_fishing_session_tests.inc) · [首消與回復](../tests/orb_required_cooldown_session_tests.inc) · [普通形狀盤](../tests/orb_cascade_session_tests.inc)
 
 ### 模擬器相容性修正與重驗
 
 - `0b49b8d` 在 Windows 通過 29 組輸入的 216 個相位，額外抽測 15,000 盤、187,295 個相位。CI #340、#341、#343、#344 在等候 GitHub 的 macOS 主機時結束。CI #342 的 Intel Mac 通過 Rust、Session 和 sanitizer，Coral B5 普通搜尋達標 21／24。0.5.50 原盤的三次 800 ms 求路均停在第 12～15 輪引導，六個相位都缺水四消。2,000 ms 的三次在第 17 輪達標，實耗 1,183～1,334 ms。[CI #342](https://github.com/hugotang/padcheaper/actions/runs/52530324128) · [原盤與預算](../research/coral_b5_six_fours_probe.cpp)
-- 同一提交的 CI #345 在 Xcode 27 通過原生、Session、ASan／UBSan、Coral B4 和 B5 各 24 條路徑、arm64 編譯、嚴格簽章及瀏覽器。上述 B5 原盤的三次 800 ms 測試用時 497～571 ms。GUI 測試分開選了 iOS 27.1 和 iPhone 15，建立裝置時收到 `SimError 403 Incompatible device`。改從同一份 `simctl` 清單選取相容的系統和機型，優先使用支援標準 iPhone 的系統。已在 Windows 通過三組選擇案例。待修正後的提交重跑完整測試與首次啟動、重啟四份報告。[CI #345](https://github.com/hugotang/padcheaper/actions/runs/52548971079) · [機型選擇](../tools/select_gui_simulator.py) · [相容性案例](../tests/gui_simulator_tests.py)
+- 同一提交的 CI #345 在 Xcode 27 通過原生、Session、ASan／UBSan、Coral B4 和 B5 各 24 條路徑、arm64 編譯、嚴格簽章及瀏覽器。上述 B5 原盤的三次 800 ms 測試用時 497～571 ms。GUI 測試分開選了 iOS 27.1 和 iPhone 15，建立裝置時收到 `SimError 403 Incompatible device`。`daac858` 改從同一份 `simctl` 清單選取相容的系統和機型，優先使用支援標準 iPhone 的系統。三組選擇案例均通過，Xcode 27 的實際啟動待驗。[CI #345](https://github.com/hugotang/padcheaper/actions/runs/52548971079) · [機型選擇](../tools/select_gui_simulator.py) · [相容性案例](../tests/gui_simulator_tests.py)
+- 修正後的 CI #346～#348、#350、#351 在排隊期間結束。CI #349 的 Intel Mac 通過 Rust、Session 和 sanitizer，B5 達標 21／24。與 #342 比對，六次 800 ms 未達標的路徑均相同。#349 的 2,000 ms 測項三次都達標，實耗 981～1,054 ms。B5 使用標準 C++ 求路器。兩次失敗的逐盤資料及先前排隊紀錄收在 `earlierRuns`。[CI #349](https://github.com/hugotang/padcheaper/actions/runs/52566982088) · [驗收入口](../test.sh) · [驗證收據](../research/verification-0.5.110.json)
+
+### daac858 編譯測試與交付
+
+- Windows 重新通過 rustfmt、Clippy、Windows 與 `aarch64-apple-ios` Rust 靜態庫編譯、1,679 項目標檢查、831 個符號、五份生成標頭、12 套 Python／JavaScript 測試及可攜 C/C++ 測試。以固定種子 109 抽測 5×4、6×5、7×6 各 5,000 盤，其中 5,951 盤有獨立取色相位，合計 187,295 個相位均相符。[獨立驗算](../tests/orb_color_oracle.h)
+- Windows 比較前版 `2c79ef8` 與本版 `daac858`，各暖機一輪再交替跑五輪。兩版皆有 23 組全過，合計各 115／135 次達標，`qualityLossRounds` 為空。舊 4P 8C 盤仍為 7 Combo，四轉轉加荊棘的原盤、換色及旋轉仍為四色加心。計時只涵蓋 C++ 求路，另在手機看 `comparisonMicros`。[逐盤比較](../research/orb_history_benchmark.py)
+- CI #352 第 1 次執行在 `macos-26` 通過原生、Profiles、Session、求路、C++ ASan／UBSan、iPhoneOS arm64 編譯、嚴格簽章及瀏覽器。Windows 與 macOS 的 Coral B4 和 B5 普通搜尋每層各驗算 24 條路徑、144 個相位。macOS 的 B5 原盤在 800 ms 測項用時 497、499、448 ms。B4 額外的條件式取色診斷仍為單取 0／48、連撈 0／24。[CI #352](https://github.com/hugotang/padcheaper/actions/runs/52579588397) · [首波驗算](../tools/verify_coral_first_waves.py)
+- iOS 26.5 的 iPhone 15 模擬器使用標準 C++ 求路器。overlay、legacy 首次啟動及重啟四份報告均為 `done`、零失敗。逐張核對七張模擬器畫面，預覽停在第 3／6 步，4P 入口與執行中三個開關、等待 HOLD 和停止按鈕符合狀態。橫向收合的紅色「錯誤」對應測試程式 UUID 與遊戲不符。320 px 瀏覽器重播頁可見三筆紀錄、第 2／2 步及放手確認。[GUI 驗證](../gui-test.sh) · [重播頁](../tests/solver_replay_ui_tests.js)
+- 交付 `E:/ipa/PADCheaper-0.5.110-rust`。dylib 共 15,016,352 bytes，SHA-256 `f8bed7ab525eff9efeb719cad8a5c74acfa3ac81b0af567c44001d3cf568c3ef`。已核對 Rust v2 函數與診斷標記，回讀 701 份檔案雜湊、702 個 ZIP 項目和 1,605 個本機連結，另重驗 0.5.109 交付。真機待驗每代採用相位數、額外耗時、實際放手、幀間隔、熱狀態及多人同步。[真機步驟](release-0.5.110.md) · [驗證收據](../research/verification-0.5.110.json)
 
 ## 2026-12-29　0.5.109-rust 消珠模擬對照（exp/rust-ios，已交付）
 

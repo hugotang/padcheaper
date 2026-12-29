@@ -1,0 +1,3153 @@
+{
+  "version": "0.5.110-rust",
+  "commit": "daac8589099a40adf4582604fae103865ded224a",
+  "target": "jp.gungho.pad-ios-23.7.0-108626",
+  "buildVerified": true,
+  "testSuitesExecuted": true,
+  "simulator": {
+    "sdk": "26.5",
+    "runtime": "com.apple.CoreSimulator.SimRuntime.iOS-26-5",
+    "deviceType": "com.apple.CoreSimulator.SimDeviceType.iPhone-15",
+    "logSHA256": "b6b323009c7a683393ff18a60a9c8a41a628cd4f38bfc0ed4c762bae2e2bede8"
+  },
+  "deviceVerified": false,
+  "regressionSourcesSHA256": {
+    ".github/workflows/ios-dylib.yml": "9627d162470388177cc215f710640ca691250d496c9ae1c00770d4b7994a887c",
+    "ios/build.sh": "d9ff82f7fdd51f8d1df9eb5c9c513e5454a9eb137d894e8a8583f489e5c20a6b",
+    "ios/test.sh": "274c1c16a8cb003261cd4ff6a90a0aed660dbec8223e9fb32d0b98ca7b246784",
+    "ios/src/orb-rust/Cargo.toml": "4436f58d1f92b0419a40f6d8146bd064957c7314966084d7f4631cd4743a5400",
+    "ios/src/orb-rust/Cargo.lock": "ecd5b33627938a1f8b188512cdcb744cd9db4f2346926ad1980b20445342d99b",
+    "ios/src/orb-rust/src/lib.rs": "77caf4912a336f70cdecc4ff97578ade87bb6b0fbe17476987a6fdeebc7b6ad3",
+    "ios/src/PHOrbRustSimulation.h": "814e1de4d64ff72cce3fe4d13e8b79a42bd494a9b352f0d28a7b118e0a36a984",
+    "ios/src/PHOrbRustSimulation.inc": "70686aee5fead677275f13577d7904bc3a689582dc9033da14f9a133f411f843",
+    "ios/src/PHOrbPhaseDiagnostics.h": "aeaf0ecf10eb5178cc7f0edd326e3a3a8c1667f1ca8683ae41fef399168f1bb2",
+    "ios/src/PHOrbDiagnosticPresentation.inc": "7042dadaebaf8577b1a5a50fdbf3d914e1aab7cc5f9f28e19de8a499cd8e31f3",
+    "ios/tests/orb_rust_simulation_tests.cpp": "9c812eb67eb596287f18c871d000c47e1c846ba653b636490b32847c50cbff47",
+    "ios/tests/orb_history_fixtures.h": "786ed50fa379d44695db0921c082beb29cf76da1dc8685077d1f3d6abd1f3f3f",
+    "ios/research/orb_history_benchmark.py": "17d7588a88873d4ee3a2225c03ad477afe07401d7820de407ae2934c279ef284",
+    "ios/research/orb_history_probe.cpp": "c8343493fa99406ef8852b7a5a8d45f4db7785a2d9b0988b0f36c21644759913",
+    "ios/tests/orb_recovery_guidance_tests.inc": "0253ab29a6126c8d803750562199dc180c5e62ddd10cacb1413cb021a003e0c8",
+    "ios/tests/orb_search_recovery_tests.inc": "0dc568dac319794520ee926678cecb098fbde35c369f47a523c7368a719b0442",
+    "ios/tests/orb_square_recovery_tests.inc": "ce7e6b20ab901cad4d8febe06227eb06a80372c4b30a2f394925b91c27e099d0",
+    "ios/gui-test.sh": "5e519a08d9b8e38b6ca03dd32c3b0fbae7a0d6199e1e67117dcb56746112a319",
+    "ios/tools/select_gui_simulator.py": "08135b76cb3c0650718f297b88c775d7635db9838d4d4c50a41c9214cc55c8c2",
+    "ios/tests/gui_simulator_tests.py": "87bb98a020ca829158ce9765a44cdb13c84d466c7b52ccfce347dde3f5764c09",
+    "ios/tests/overlay_probe.m": "0dbdf04f48453132f18e8255823a8082530bfc009f2b038a0b815be5675fcf52",
+    "ios/tests/solver_replay_ui_tests.js": "0b1f4ab389908d73d6042c14e80600965a6653576a662f3ec016692226881eb5",
+    "ios/tests/orb_solver_tests.cpp": "53cbd53a8b29b18b5b5021586f27341d46d8fabee4953eb8fe4a3198a1e100ec",
+    "ios/tests/orb_color_spinner_solver_tests.inc": "19046e84c0c2b68661d35a05e7f30838f6346fd3227ac530716c7f405f7f85e1",
+    "ios/tests/orb_multi_fishing_tests.inc": "8d2ade39431776a280f5162a5815f12842af9b56bc42236df65d7c33ee6e4b78",
+    "ios/tests/orb_shape_guidance_tests.cpp": "87f78e1917440997f32322e10adaabd8e61b35d2fb301b593f9a34bea75c0ae4",
+    "ios/tests/orb_attack_policy_tests.inc": "4973e794bc7d17f7958fc6bd594d98467685d31f95cc06cae57af46b36f8e345",
+    "ios/tests/orb_attack_alternatives_tests.inc": "979f57d2a445be6f2281dd58ce09d17372dca572f1b7fcc48138c8054ac154e4",
+    "ios/tests/orb_score_policy_tests.inc": "46479262389b53fc977bf19212a7476562ef848e2170a40cb832032331dcc104",
+    "ios/tests/orb_session_tests.mm": "334a0b1004731e7103b39313af675a6af9b6db41e8b7c3dbe92e7d6cc3d98603",
+    "ios/tests/orb_search_attempt_session_tests.inc": "e1449bbf641cd733a12e2cb3aff16cfef81188fcd6abcec09c2fe093ee09e40d",
+    "ios/tests/orb_team_turn_session_tests.inc": "0ec844522067dd3226928c0b37d9a20054bacb9a9493e226956779b4f4fc813f",
+    "ios/tests/orb_color_phase_session_tests.inc": "980789f4d76760c7b513351f5fe932eb3e93c695b47581996e13ef10a5582be5",
+    "ios/tests/orb_required_cooldown_session_tests.inc": "d38a9a59846a96cd9e7eaa830885c69b6b6940c4ac398a22cbe09e2cc23441b7",
+    "ios/tests/orb_cascade_session_tests.inc": "6c163adb12da67645a5548980dab2107b6fce864a68c380c88d869c910dd599a",
+    "ios/tests/orb_multi_fishing_session_tests.inc": "ea50b699f267ff0e34646c66cbd9b5a79e2020e635ba6a00e2433b193b10e073",
+    "ios/tests/orb_three_fishing_session_tests.inc": "de699595b59eb50685c98d33c64a329e95f17be2dddb6ea84922599093e77100",
+    "ios/tests/solver_replay_tests.js": "1c2841a47d25ecf6cb402703b7f8247bf840451b4d79476b3af283b0c21b0a72",
+    "ios/tools/solver-replay/model.js": "93f736af5d47ac28969a65b47201146b39540ef553d60aa34a4220dc70d2e1d7",
+    "ios/src/PHOrbSearchAttempt.h": "7bc6fc113ad979fcdbf356b2f99ba6e529909fa81c8d89a52faeac21337d94d8",
+    "ios/src/PHOrbSession.mm": "e4b16a19abcb338ce95d5f4097fb78f8506f67f5b9087a3015cde80b1f93b03a",
+    "ios/src/PHOrbSessionDiagnostics.inc": "d95a1663c41349393e275985db0137bbde261415b9e62a897c736106062381e9",
+    "ios/src/PHOrbSkillEvidence.inc": "8765c070153a310ef11b6bc8bd83d13316d2659323beb848ee5e854c405d3dd1",
+    "ios/src/PHRuntime.m": "ac89f23fe163ed4e2169f0486908984ea6485090d4bde3df649c2e21b3987315",
+    "ios/src/PHOrbSolver.cpp": "8d5a423fdea4ddca15a93586dd5abf4bfcffa404784da7a9b2056faf47ae63d7",
+    "ios/src/PHOrbAssistFishing.inc": "9547408363000c526129d1e7dcde25b925d8f6c3fa157c4e329d3a0c8a7158e8"
+  },
+  "artifacts": [
+    {
+      "name": "PADCheaper-iOS-arm64-352-rust-shadow",
+      "id": 18170643409,
+      "createdAt": "2026-12-29T18:25:35Z",
+      "sha256": "287b397334815108067f68dce8f8a79d3e87bc4653302b016c6ed5c3af24f954",
+      "sizeBytes": 11379950,
+      "extractedFiles": 459
+    },
+    {
+      "name": "PADCheaper-Coral-acceptance-352",
+      "id": 18169609884,
+      "createdAt": "2026-12-29T18:24:46Z",
+      "sha256": "c8db2f7ff1d6739267881303f4110fcc84cbb3db3492d8292477fcac09b10ee8",
+      "sizeBytes": 3862,
+      "extractedFiles": 4
+    },
+    {
+      "name": "PADCheaper-Editor-browser-352",
+      "id": 18169734893,
+      "createdAt": "2026-12-29T18:25:31Z",
+      "sha256": "ed3032f444d71a7d97020055a26ce0ea1bde35c90fb65607bad195ccf8c02a3a",
+      "sizeBytes": 14369193,
+      "extractedFiles": 19
+    },
+    {
+      "name": "PADCheaper-GUI-probe-352",
+      "id": 18170883993,
+      "createdAt": "2026-12-29T18:35:23Z",
+      "sha256": "9171290420059ecc1acf90cd16c5d9c4e7ec11601a70fb1317ef8ad84fd6384d",
+      "sizeBytes": 56008855,
+      "extractedFiles": 125
+    }
+  ],
+  "guiReports": {
+    "overlay-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full"
+    },
+    "overlay-restart-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full"
+    },
+    "legacy-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full"
+    },
+    "legacy-restart-probe.json": {
+      "phase": "done",
+      "success": 1,
+      "failures": [],
+      "scope": "full"
+    }
+  },
+  "binary": {
+    "sha256": "f8bed7ab525eff9efeb719cad8a5c74acfa3ac81b0af567c44001d3cf568c3ef",
+    "size": 15016352,
+    "architecture": "arm64",
+    "platform": "iPhoneOS",
+    "minimumIOS": "15.0",
+    "signatureVerified": true,
+    "signatureSizeBytes": 134560
+  },
+  "ci": {
+    "number": 352,
+    "id": "52579588397",
+    "attempt": 1,
+    "url": "https://github.com/hugotang/padcheaper/actions/runs/52579588397/attempts/1",
+    "job": 162692710953,
+    "runner": "macos-26",
+    "event": "workflow_dispatch",
+    "conclusion": "success",
+    "branch": "exp/rust-ios",
+    "builtAtUTC": "2026-12-29T18:24:45Z",
+    "completedAtUTC": "2026-12-29T18:35:29Z",
+    "steps": {
+      "Set up job": "success",
+      "Checkout": "success",
+      "Show iOS SDK toolchain": "success",
+      "Validate target and run protocol tests": "success",
+      "Compile arm64 iPhoneOS dylib": "success",
+      "Record selected UI coverage": "success",
+      "Preserve Coral search acceptance results": "success",
+      "Verify editor save and mobile interactions": "success",
+      "Upload editor browser diagnostics": "success",
+      "Inspect Mach-O and signature": "success",
+      "Upload dylib and installation notes": "success",
+      "Verify floating GUI in iOS Simulator": "success",
+      "Upload GUI probe diagnostics": "success",
+      "Build summary": "success",
+      "Post Checkout": "success",
+      "Complete job": "success"
+    },
+    "ui": "full",
+    "solverOnly": false,
+    "rustShadow": true,
+    "skipped": [],
+    "logSHA256": "6938fd4ee0577846638d5476d656ea57d9d98ce12156b57c684cb6e1d2e4348a",
+    "nativeMarkers": [
+      "Target consistency OK",
+      "Orb rules tests: passed",
+      "Orb planning tests: passed",
+      "stage session: 0 failures",
+      "stage native: 0 failures",
+      "solver replay model checks passed",
+      "B4 ordinary acceptance passed",
+      "B5 recorded route acceptance passed",
+      "Orb profiles tests: passed",
+      "four session failures: 0",
+      "four native failures: 0",
+      "Orb solver/model tests: passed (24 seeded boards",
+      "Private shape guidance tests: passed",
+      "Sanitized solve tests: 0 failures",
+      "Orb native tests: passed",
+      "Orb session tests: passed",
+      "Editor browser checks passed:",
+      "solver replay browser checks passed",
+      "codesign --verify --strict build/ios/PADCheaper.dylib"
+    ]
+  },
+  "rustMacOS": {
+    "boards": 29,
+    "phases": 216,
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "passed": true,
+    "sessionPreview": true,
+    "sessionMultiTake": true,
+    "arm64ShadowLinked": true
+  },
+  "recoveryMacOS": {
+    "squares": {
+      "6x5 heart=0": {
+        "status": 0,
+        "passes": 2,
+        "backtracks": 0,
+        "squarePasses": 0,
+        "steps": 46,
+        "combos": 5
+      },
+      "6x5 heart=1": {
+        "status": 0,
+        "passes": 5,
+        "backtracks": 2,
+        "squarePasses": 1,
+        "steps": 46,
+        "combos": 2
+      },
+      "7x6 heart=0": {
+        "status": 0,
+        "passes": 5,
+        "backtracks": 2,
+        "squarePasses": 1,
+        "steps": 48,
+        "combos": 5
+      }
+    },
+    "lightTAndHeart": {
+      "82": {
+        "solvedAfterRepair": true,
+        "passes": 2,
+        "backtracks": 0
+      },
+      "55": {
+        "solvedAfterRepair": true,
+        "passes": 2,
+        "backtracks": 0
+      },
+      "35": {
+        "solvedAfterRepair": false,
+        "passes": 4,
+        "backtracks": 2
+      }
+    },
+    "recordedEightCombo": {
+      "status": "goals-unmet",
+      "combos": 7,
+      "steps": 28
+    }
+  },
+  "coralB4ConditionalMacOS": {
+    "single": {
+      "attempts": 48,
+      "solved": 0,
+      "replayed": 48,
+      "sha256": "dacf631380c60b24c3746cb38cbf6bc9fba4da5f748220519ee60926ca6657a3"
+    },
+    "multi": {
+      "attempts": 24,
+      "solved": 0,
+      "replayed": 24,
+      "sha256": "07871af6dc737772339c36e0b7b869696656e48dc578185fd4966acfbdd7c924"
+    }
+  },
+  "priorRelease": {
+    "version": "0.5.109-rust",
+    "files": {
+      "verification.json": "1ace2ddfad978775b7dc357868ff2ca7ef1293e30c49dee3832c8a66f466c949",
+      "PADCheaper.dylib": "16c59c0f08aa1b896642e0fcb97bdfd05e023c951c8f1a7d195252bc541c13bc",
+      "PACKAGE_SHA256SUMS": "35b9d73c5ed86a0d3878bc8fa1685c4a257b5b094fad7e2ec682a74e3eae5874",
+      "PADCheaper-0.5.109-rust.zip": "cf03806018456f7654769e0faa5e1fec9bd2f56937001d1290eab1dcdf8e764f",
+      "PADCheaper-0.5.109-rust.zip.sha256": "02050252e3bedd219b0716a551d938da067341a248710cd14dd7bf755a3ec75c"
+    }
+  },
+  "earlierRuns": [
+    {
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/52524328344/attempts/1",
+      "head": "0b49b8da32c22909ab5c93336f55771cd29d1fc4",
+      "number": 340,
+      "attempt": 1,
+      "runner": "macos-26",
+      "job": 162501438004,
+      "conclusion": "failure",
+      "stepsStarted": 0,
+      "annotations": [
+        "The job was not acquired by Runner of type hosted even after multiple attempts",
+        "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+      ]
+    },
+    {
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/52527067101/attempts/1",
+      "head": "0b49b8da32c22909ab5c93336f55771cd29d1fc4",
+      "number": 341,
+      "attempt": 1,
+      "runner": "macos-15",
+      "job": 162510726547,
+      "conclusion": "failure",
+      "stepsStarted": 0,
+      "annotations": [
+        "The job was not acquired by Runner of type hosted even after multiple attempts",
+        "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+      ]
+    },
+    {
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/52530324128/attempts/1",
+      "head": "0b49b8da32c22909ab5c93336f55771cd29d1fc4",
+      "number": 342,
+      "attempt": 1,
+      "runner": "macos-15-intel",
+      "job": 162521807205,
+      "conclusion": "failure",
+      "stepsStarted": 9,
+      "annotations": [
+        "Process completed with exit code 2."
+      ],
+      "logSHA256": "8a182fac144e20273599dd9ed508b12a3011bde40d76b896430189ae2593f51d",
+      "failures": [
+        "B5 recorded route acceptance NOT PASSED"
+      ],
+      "coralB5": {
+        "artifactId": 18150452707,
+        "archiveDigest": "sha256:69eb43916f8096dcf5a6519bf2917ffc728082d66eab9351493c42f3f6c2bb13",
+        "sha256": "0398eef69a32e4c6ba08c341195865cfd80513c1bed2dd7b966524d5e42678c2",
+        "cases": 24,
+        "solved": 21,
+        "replayed": 24,
+        "misses": [
+          {
+            "fixture": "0.5.50-orbs",
+            "budgetMS": 800,
+            "trial": 0,
+            "status": 1,
+            "solved": false,
+            "replayed": true,
+            "steps": 47,
+            "elapsedMS": 800,
+            "firstFourColors": 61,
+            "firstFours": 5,
+            "firstCombos": 6,
+            "repairPasses": 0,
+            "repairCandidates": 0,
+            "guidePasses": 15,
+            "guideCandidates": 1745272,
+            "deviceVerified": false,
+            "path": [
+              10,
+              18,
+              19,
+              12,
+              20,
+              13,
+              19,
+              25,
+              17,
+              23,
+              29,
+              37,
+              30,
+              24,
+              23,
+              31,
+              39,
+              33,
+              40,
+              34,
+              26,
+              33,
+              39,
+              31,
+              38,
+              30,
+              22,
+              28,
+              21,
+              14,
+              22,
+              30,
+              36,
+              28,
+              22,
+              16,
+              23,
+              15,
+              16,
+              23,
+              29,
+              21,
+              14,
+              7,
+              1,
+              2,
+              3,
+              4
+            ]
+          },
+          {
+            "fixture": "0.5.50-orbs",
+            "budgetMS": 800,
+            "trial": 1,
+            "status": 1,
+            "solved": false,
+            "replayed": true,
+            "steps": 47,
+            "elapsedMS": 800,
+            "firstFourColors": 61,
+            "firstFours": 5,
+            "firstCombos": 6,
+            "repairPasses": 0,
+            "repairCandidates": 0,
+            "guidePasses": 13,
+            "guideCandidates": 1576645,
+            "deviceVerified": false,
+            "path": [
+              10,
+              18,
+              19,
+              12,
+              20,
+              13,
+              19,
+              25,
+              17,
+              23,
+              29,
+              37,
+              30,
+              24,
+              23,
+              31,
+              39,
+              33,
+              40,
+              34,
+              26,
+              33,
+              39,
+              31,
+              38,
+              30,
+              22,
+              28,
+              21,
+              14,
+              22,
+              30,
+              36,
+              28,
+              22,
+              16,
+              23,
+              15,
+              16,
+              23,
+              29,
+              21,
+              14,
+              7,
+              1,
+              2,
+              3,
+              4
+            ]
+          },
+          {
+            "fixture": "0.5.50-orbs",
+            "budgetMS": 800,
+            "trial": 2,
+            "status": 1,
+            "solved": false,
+            "replayed": true,
+            "steps": 47,
+            "elapsedMS": 800,
+            "firstFourColors": 61,
+            "firstFours": 5,
+            "firstCombos": 6,
+            "repairPasses": 0,
+            "repairCandidates": 0,
+            "guidePasses": 12,
+            "guideCandidates": 1421017,
+            "deviceVerified": false,
+            "path": [
+              10,
+              18,
+              19,
+              12,
+              20,
+              13,
+              19,
+              25,
+              17,
+              23,
+              29,
+              37,
+              30,
+              24,
+              23,
+              31,
+              39,
+              33,
+              40,
+              34,
+              26,
+              33,
+              39,
+              31,
+              38,
+              30,
+              22,
+              28,
+              21,
+              14,
+              22,
+              30,
+              36,
+              28,
+              22,
+              16,
+              23,
+              15,
+              16,
+              23,
+              29,
+              21,
+              14,
+              7,
+              1,
+              2,
+              3,
+              4
+            ]
+          }
+        ],
+        "sameFixtureSolved": [
+          {
+            "fixture": "0.5.50-orbs",
+            "budgetMS": 2000,
+            "trial": 0,
+            "status": 0,
+            "solved": true,
+            "replayed": true,
+            "steps": 47,
+            "elapsedMS": 1183,
+            "firstFourColors": 63,
+            "firstFours": 6,
+            "firstCombos": 6,
+            "repairPasses": 0,
+            "repairCandidates": 0,
+            "guidePasses": 17,
+            "guideCandidates": 2080538,
+            "deviceVerified": false,
+            "path": [
+              29,
+              37,
+              31,
+              23,
+              30,
+              38,
+              31,
+              25,
+              33,
+              40,
+              39,
+              31,
+              23,
+              16,
+              8,
+              2,
+              10,
+              18,
+              19,
+              12,
+              20,
+              27,
+              19,
+              20,
+              12,
+              19,
+              11,
+              17,
+              18,
+              10,
+              17,
+              9,
+              1,
+              2,
+              3,
+              4,
+              10,
+              9,
+              3,
+              2,
+              1,
+              7,
+              14,
+              21,
+              28,
+              22,
+              15,
+              9
+            ]
+          },
+          {
+            "fixture": "0.5.50-orbs",
+            "budgetMS": 2000,
+            "trial": 1,
+            "status": 0,
+            "solved": true,
+            "replayed": true,
+            "steps": 47,
+            "elapsedMS": 1334,
+            "firstFourColors": 63,
+            "firstFours": 6,
+            "firstCombos": 6,
+            "repairPasses": 0,
+            "repairCandidates": 0,
+            "guidePasses": 17,
+            "guideCandidates": 2080538,
+            "deviceVerified": false,
+            "path": [
+              29,
+              37,
+              31,
+              23,
+              30,
+              38,
+              31,
+              25,
+              33,
+              40,
+              39,
+              31,
+              23,
+              16,
+              8,
+              2,
+              10,
+              18,
+              19,
+              12,
+              20,
+              27,
+              19,
+              20,
+              12,
+              19,
+              11,
+              17,
+              18,
+              10,
+              17,
+              9,
+              1,
+              2,
+              3,
+              4,
+              10,
+              9,
+              3,
+              2,
+              1,
+              7,
+              14,
+              21,
+              28,
+              22,
+              15,
+              9
+            ]
+          },
+          {
+            "fixture": "0.5.50-orbs",
+            "budgetMS": 2000,
+            "trial": 2,
+            "status": 0,
+            "solved": true,
+            "replayed": true,
+            "steps": 47,
+            "elapsedMS": 1315,
+            "firstFourColors": 63,
+            "firstFours": 6,
+            "firstCombos": 6,
+            "repairPasses": 0,
+            "repairCandidates": 0,
+            "guidePasses": 17,
+            "guideCandidates": 2080538,
+            "deviceVerified": false,
+            "path": [
+              29,
+              37,
+              31,
+              23,
+              30,
+              38,
+              31,
+              25,
+              33,
+              40,
+              39,
+              31,
+              23,
+              16,
+              8,
+              2,
+              10,
+              18,
+              19,
+              12,
+              20,
+              27,
+              19,
+              20,
+              12,
+              19,
+              11,
+              17,
+              18,
+              10,
+              17,
+              9,
+              1,
+              2,
+              3,
+              4,
+              10,
+              9,
+              3,
+              2,
+              1,
+              7,
+              14,
+              21,
+              28,
+              22,
+              15,
+              9
+            ]
+          }
+        ]
+      },
+      "rustMacOS": {
+        "boards": 29,
+        "phases": 216,
+        "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+        "passed": true,
+        "sessionPreview": true,
+        "sessionMultiTake": true,
+        "arm64ShadowLinked": false
+      }
+    },
+    {
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/52538610743/attempts/1",
+      "head": "0b49b8da32c22909ab5c93336f55771cd29d1fc4",
+      "number": 343,
+      "attempt": 1,
+      "runner": "macos-26",
+      "job": 162550263300,
+      "conclusion": "failure",
+      "stepsStarted": 0,
+      "annotations": [
+        "The job was not acquired by Runner of type hosted even after multiple attempts",
+        "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+      ]
+    },
+    {
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/52542631408/attempts/1",
+      "head": "0b49b8da32c22909ab5c93336f55771cd29d1fc4",
+      "number": 344,
+      "attempt": 1,
+      "runner": "macos-26",
+      "job": 162564102527,
+      "conclusion": "failure",
+      "stepsStarted": 0,
+      "annotations": [
+        "The job was not acquired by Runner of type hosted even after multiple attempts",
+        "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+      ]
+    },
+    {
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/52548971079/attempts/1",
+      "head": "0b49b8da32c22909ab5c93336f55771cd29d1fc4",
+      "number": 345,
+      "attempt": 1,
+      "runner": "xcode-27",
+      "job": 162586005117,
+      "conclusion": "failure",
+      "stepsStarted": 15,
+      "annotations": [
+        "Process completed with exit code 147."
+      ],
+      "logSHA256": "c2d20fffb61de2d7a449eb9d5c75af432f871f0ca9c6e04a8ab9347aa3e108b7",
+      "failures": [
+        "simctl create: SimError 403 Incompatible device"
+      ],
+      "simulator": {
+        "sdk": "27.1",
+        "runtime": "com.apple.CoreSimulator.SimRuntime.iOS-27-1",
+        "deviceType": "com.apple.CoreSimulator.SimDeviceType.iPhone-15",
+        "logSHA256": "15bf863a66eb17bb57cf7ab61c54895673be947911856be38d92de09c697d0fb"
+      },
+      "rustMacOS": {
+        "boards": 29,
+        "phases": 216,
+        "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+        "passed": true,
+        "sessionPreview": true,
+        "sessionMultiTake": true,
+        "arm64ShadowLinked": true
+      }
+    },
+    {
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/52557987456/attempts/1",
+      "head": "daac8589099a40adf4582604fae103865ded224a",
+      "number": 346,
+      "attempt": 1,
+      "runner": "xcode-27",
+      "job": 162617443591,
+      "conclusion": "failure",
+      "stepsStarted": 0,
+      "annotations": [
+        "The job was not acquired by Runner of type hosted even after multiple attempts"
+      ]
+    },
+    {
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/52561094679/attempts/1",
+      "head": "daac8589099a40adf4582604fae103865ded224a",
+      "number": 347,
+      "attempt": 1,
+      "runner": "xcode-27",
+      "job": 162628241479,
+      "conclusion": "failure",
+      "stepsStarted": 0,
+      "annotations": [
+        "The job was not acquired by Runner of type hosted even after multiple attempts"
+      ]
+    },
+    {
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/52564106022/attempts/1",
+      "head": "daac8589099a40adf4582604fae103865ded224a",
+      "number": 348,
+      "attempt": 1,
+      "runner": "macos-26",
+      "job": 162638737657,
+      "conclusion": "failure",
+      "stepsStarted": 0,
+      "annotations": [
+        "The job was not acquired by Runner of type hosted even after multiple attempts",
+        "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+      ]
+    },
+    {
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/52566982088/attempts/1",
+      "head": "daac8589099a40adf4582604fae103865ded224a",
+      "number": 349,
+      "attempt": 1,
+      "runner": "macos-26-intel",
+      "job": 162648775417,
+      "conclusion": "failure",
+      "stepsStarted": 9,
+      "annotations": [
+        "Process completed with exit code 2."
+      ],
+      "logSHA256": "a0e7bdc1e184e93b9066f44742cdd285517a9b4700b3e3770674788269a1fec8",
+      "failures": [
+        "B5 recorded route acceptance NOT PASSED"
+      ],
+      "coralB5": {
+        "artifactId": 18166526585,
+        "archiveDigest": "sha256:615ca74b42aaf89ac8c6af7f4eeb265832dffd6d12b7a0208894168ab917bb6b",
+        "sha256": "59f21ff0c382c986d60d216b3772fda8a2e5f1d21ab46daf8fc31a8673738997",
+        "cases": 24,
+        "solved": 21,
+        "replayed": 24,
+        "misses": [
+          {
+            "fixture": "0.5.50-orbs",
+            "budgetMS": 800,
+            "trial": 0,
+            "status": 1,
+            "solved": false,
+            "replayed": true,
+            "steps": 47,
+            "elapsedMS": 800,
+            "firstFourColors": 61,
+            "firstFours": 5,
+            "firstCombos": 6,
+            "repairPasses": 0,
+            "repairCandidates": 0,
+            "guidePasses": 13,
+            "guideCandidates": 1586807,
+            "deviceVerified": false,
+            "path": [
+              10,
+              18,
+              19,
+              12,
+              20,
+              13,
+              19,
+              25,
+              17,
+              23,
+              29,
+              37,
+              30,
+              24,
+              23,
+              31,
+              39,
+              33,
+              40,
+              34,
+              26,
+              33,
+              39,
+              31,
+              38,
+              30,
+              22,
+              28,
+              21,
+              14,
+              22,
+              30,
+              36,
+              28,
+              22,
+              16,
+              23,
+              15,
+              16,
+              23,
+              29,
+              21,
+              14,
+              7,
+              1,
+              2,
+              3,
+              4
+            ]
+          },
+          {
+            "fixture": "0.5.50-orbs",
+            "budgetMS": 800,
+            "trial": 1,
+            "status": 1,
+            "solved": false,
+            "replayed": true,
+            "steps": 47,
+            "elapsedMS": 800,
+            "firstFourColors": 61,
+            "firstFours": 5,
+            "firstCombos": 6,
+            "repairPasses": 0,
+            "repairCandidates": 0,
+            "guidePasses": 15,
+            "guideCandidates": 1792064,
+            "deviceVerified": false,
+            "path": [
+              10,
+              18,
+              19,
+              12,
+              20,
+              13,
+              19,
+              25,
+              17,
+              23,
+              29,
+              37,
+              30,
+              24,
+              23,
+              31,
+              39,
+              33,
+              40,
+              34,
+              26,
+              33,
+              39,
+              31,
+              38,
+              30,
+              22,
+              28,
+              21,
+              14,
+              22,
+              30,
+              36,
+              28,
+              22,
+              16,
+              23,
+              15,
+              16,
+              23,
+              29,
+              21,
+              14,
+              7,
+              1,
+              2,
+              3,
+              4
+            ]
+          },
+          {
+            "fixture": "0.5.50-orbs",
+            "budgetMS": 800,
+            "trial": 2,
+            "status": 1,
+            "solved": false,
+            "replayed": true,
+            "steps": 47,
+            "elapsedMS": 800,
+            "firstFourColors": 61,
+            "firstFours": 5,
+            "firstCombos": 6,
+            "repairPasses": 0,
+            "repairCandidates": 0,
+            "guidePasses": 14,
+            "guideCandidates": 1657316,
+            "deviceVerified": false,
+            "path": [
+              10,
+              18,
+              19,
+              12,
+              20,
+              13,
+              19,
+              25,
+              17,
+              23,
+              29,
+              37,
+              30,
+              24,
+              23,
+              31,
+              39,
+              33,
+              40,
+              34,
+              26,
+              33,
+              39,
+              31,
+              38,
+              30,
+              22,
+              28,
+              21,
+              14,
+              22,
+              30,
+              36,
+              28,
+              22,
+              16,
+              23,
+              15,
+              16,
+              23,
+              29,
+              21,
+              14,
+              7,
+              1,
+              2,
+              3,
+              4
+            ]
+          }
+        ],
+        "sameFixtureSolved": [
+          {
+            "fixture": "0.5.50-orbs",
+            "budgetMS": 2000,
+            "trial": 0,
+            "status": 0,
+            "solved": true,
+            "replayed": true,
+            "steps": 47,
+            "elapsedMS": 981,
+            "firstFourColors": 63,
+            "firstFours": 6,
+            "firstCombos": 6,
+            "repairPasses": 0,
+            "repairCandidates": 0,
+            "guidePasses": 17,
+            "guideCandidates": 2080538,
+            "deviceVerified": false,
+            "path": [
+              29,
+              37,
+              31,
+              23,
+              30,
+              38,
+              31,
+              25,
+              33,
+              40,
+              39,
+              31,
+              23,
+              16,
+              8,
+              2,
+              10,
+              18,
+              19,
+              12,
+              20,
+              27,
+              19,
+              20,
+              12,
+              19,
+              11,
+              17,
+              18,
+              10,
+              17,
+              9,
+              1,
+              2,
+              3,
+              4,
+              10,
+              9,
+              3,
+              2,
+              1,
+              7,
+              14,
+              21,
+              28,
+              22,
+              15,
+              9
+            ]
+          },
+          {
+            "fixture": "0.5.50-orbs",
+            "budgetMS": 2000,
+            "trial": 1,
+            "status": 0,
+            "solved": true,
+            "replayed": true,
+            "steps": 47,
+            "elapsedMS": 992,
+            "firstFourColors": 63,
+            "firstFours": 6,
+            "firstCombos": 6,
+            "repairPasses": 0,
+            "repairCandidates": 0,
+            "guidePasses": 17,
+            "guideCandidates": 2080538,
+            "deviceVerified": false,
+            "path": [
+              29,
+              37,
+              31,
+              23,
+              30,
+              38,
+              31,
+              25,
+              33,
+              40,
+              39,
+              31,
+              23,
+              16,
+              8,
+              2,
+              10,
+              18,
+              19,
+              12,
+              20,
+              27,
+              19,
+              20,
+              12,
+              19,
+              11,
+              17,
+              18,
+              10,
+              17,
+              9,
+              1,
+              2,
+              3,
+              4,
+              10,
+              9,
+              3,
+              2,
+              1,
+              7,
+              14,
+              21,
+              28,
+              22,
+              15,
+              9
+            ]
+          },
+          {
+            "fixture": "0.5.50-orbs",
+            "budgetMS": 2000,
+            "trial": 2,
+            "status": 0,
+            "solved": true,
+            "replayed": true,
+            "steps": 47,
+            "elapsedMS": 1054,
+            "firstFourColors": 63,
+            "firstFours": 6,
+            "firstCombos": 6,
+            "repairPasses": 0,
+            "repairCandidates": 0,
+            "guidePasses": 17,
+            "guideCandidates": 2080538,
+            "deviceVerified": false,
+            "path": [
+              29,
+              37,
+              31,
+              23,
+              30,
+              38,
+              31,
+              25,
+              33,
+              40,
+              39,
+              31,
+              23,
+              16,
+              8,
+              2,
+              10,
+              18,
+              19,
+              12,
+              20,
+              27,
+              19,
+              20,
+              12,
+              19,
+              11,
+              17,
+              18,
+              10,
+              17,
+              9,
+              1,
+              2,
+              3,
+              4,
+              10,
+              9,
+              3,
+              2,
+              1,
+              7,
+              14,
+              21,
+              28,
+              22,
+              15,
+              9
+            ]
+          }
+        ]
+      },
+      "rustMacOS": {
+        "boards": 29,
+        "phases": 216,
+        "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+        "passed": true,
+        "sessionPreview": true,
+        "sessionMultiTake": true,
+        "arm64ShadowLinked": false
+      }
+    },
+    {
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/52573651494/attempts/1",
+      "head": "daac8589099a40adf4582604fae103865ded224a",
+      "number": 350,
+      "attempt": 1,
+      "runner": "xcode-27",
+      "job": 162672023780,
+      "conclusion": "failure",
+      "stepsStarted": 0,
+      "annotations": [
+        "The job was not acquired by Runner of type hosted even after multiple attempts"
+      ]
+    },
+    {
+      "url": "https://github.com/hugotang/padcheaper/actions/runs/52576677863/attempts/1",
+      "head": "daac8589099a40adf4582604fae103865ded224a",
+      "number": 351,
+      "attempt": 1,
+      "runner": "macos-15",
+      "job": 162682584762,
+      "conclusion": "failure",
+      "stepsStarted": 0,
+      "annotations": [
+        "The job was not acquired by Runner of type hosted even after multiple attempts",
+        "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+      ]
+    }
+  ],
+  "narutoTemplateSHA256": {
+    "README.md": "038f4732cb2ad56d585f315cb7d103a383725e7bbf667274ab2bc10637a5d283",
+    "coral.formation-share.txt": "7fa7fd56332f99af691ae8ea27468b825d1e0b361258a0a6feee066289043458",
+    "coral.formation.json": "036ea9aec74ea6e3877a0136adac339f3664cd26c619a9631aafd930a63b6d5d",
+    "formation-share.txt": "710914269c8da9f2c48d23323bba3f5b509f32b40c9611f1aa557066b85ed436",
+    "formation.json": "05b96e6caebad71792f6c6549a708ade12be76e2778b2380077727e1418104be",
+    "post-opening.json": "97d96a2444130305835072e838a9f1e94afe7022172a7ae2140021a45bf3d4fa",
+    "strategy.reference.json": "58e3c8bb793e670fa7bbcf503e73776ab46cf47e271d4509c9e326611b6b791b",
+    "team-plan.json": "f9e725adea6916d38d6519c07840baaa3df1714bfcaedbb6bfa83c97eab85ceb",
+    "validation.json": "646be6920e1b3260d1c387583913825d588e4b61bd35bb0d0fbe4f922a9ff57e"
+  },
+  "spinnerMacOS": {
+    "fourSpinnersWithThornsOriginal": {
+      "status": 1,
+      "colours": 4,
+      "heart": 1,
+      "steps": 47,
+      "ms": 582,
+      "passes": 4,
+      "calls": 76518,
+      "hits": 83589,
+      "dropMask": 2,
+      "repair": 50341,
+      "solved": 0
+    },
+    "fourSpinnersWithThornsRelabelled": {
+      "status": 1,
+      "colours": 4,
+      "heart": 1,
+      "steps": 45,
+      "ms": 475,
+      "passes": 4,
+      "calls": 77792,
+      "hits": 83362,
+      "dropMask": 4,
+      "repair": 50288,
+      "solved": 0
+    },
+    "fourSpinnersWithThornsRotated": {
+      "status": 1,
+      "colours": 4,
+      "heart": 1,
+      "steps": 46,
+      "ms": 494,
+      "passes": 4,
+      "calls": 76999,
+      "hits": 85280,
+      "dropMask": 2,
+      "repair": 50236,
+      "solved": 0
+    },
+    "singleBlindOriginal": {
+      "status": 0,
+      "colours": 5,
+      "heart": 1,
+      "steps": 31,
+      "ms": 425,
+      "passes": 2,
+      "calls": 100975,
+      "hits": 64781,
+      "dropMask": 0,
+      "repair": 0,
+      "solved": 0
+    },
+    "singleBlindRelabelled": {
+      "status": 0,
+      "colours": 5,
+      "heart": 1,
+      "steps": 32,
+      "ms": 415,
+      "passes": 2,
+      "calls": 101233,
+      "hits": 66144,
+      "dropMask": 0,
+      "repair": 0,
+      "solved": 0
+    },
+    "singleBlindRotated": {
+      "status": 0,
+      "colours": 5,
+      "heart": 1,
+      "steps": 35,
+      "ms": 302,
+      "passes": 2,
+      "calls": 99259,
+      "hits": 62914,
+      "dropMask": 0,
+      "repair": 0,
+      "solved": 0
+    }
+  },
+  "soloSpinnerMacOS": {
+    "g19": {
+      "status": 0,
+      "replayed": 1,
+      "first": 6,
+      "bonus": 9,
+      "hearts": 6,
+      "attack": 119720671912.17001,
+      "steps": 27,
+      "budgetMS": 800,
+      "elapsedMS": 666,
+      "firstSolutionMS": 101.998,
+      "lastImprovementMS": 244.107,
+      "attackAlternativeMS": 267.18,
+      "directions": 2,
+      "candidates": 35559,
+      "improvements": 0,
+      "stoppedEarly": 1
+    },
+    "twoHeartCases": {
+      "G10": {
+        "status": 0,
+        "replayed": 1,
+        "heartTakes": 2,
+        "steps": 8,
+        "budgetMS": 799,
+        "elapsedMS": 13,
+        "firstSolutionMS": 13.145
+      },
+      "G12": {
+        "status": 0,
+        "replayed": 1,
+        "heartTakes": 2,
+        "steps": 12,
+        "budgetMS": 799,
+        "elapsedMS": 63,
+        "firstSolutionMS": 63.652
+      }
+    },
+    "himmel": {
+      "13": {
+        "status": 0,
+        "steps": 29,
+        "evaluated": 50788,
+        "calls": 30287,
+        "hits": 20501,
+        "ms": 361
+      },
+      "16": {
+        "status": 0,
+        "steps": 27,
+        "evaluated": 47897,
+        "calls": 29277,
+        "hits": 18620,
+        "ms": 305
+      }
+    }
+  },
+  "browserChecks": {
+    "test-result.json": 34,
+    "dungeon-test-result.json": 14,
+    "solverReplayScreenshotSHA256": "3ff00c59a984936dc5c966d5c6509524461e1c546aeca8eed82e52ad52522172"
+  },
+  "parallelCancellationMacOS": [
+    {
+      "helperPolls": 64,
+      "status": 4,
+      "routeCount": 0,
+      "latencyMS": 0.044
+    },
+    {
+      "helperPolls": 64,
+      "status": 4,
+      "routeCount": 0,
+      "latencyMS": 0.402
+    }
+  ],
+  "linkAcceptanceMacOS": {
+    "albert-full": {
+      "board": 13,
+      "tier": "full",
+      "status": 0,
+      "budgetMS": 306,
+      "elapsedMS": 306,
+      "firstCombo": 4,
+      "fire": 8,
+      "rows": 1,
+      "hearts": 3,
+      "heartGuides": 3,
+      "path": [
+        3,
+        8,
+        9,
+        10,
+        17,
+        22,
+        16,
+        9,
+        10,
+        15,
+        16,
+        17,
+        23,
+        22,
+        21,
+        14,
+        13,
+        18,
+        24,
+        19,
+        18,
+        13,
+        12,
+        19,
+        14,
+        15,
+        16,
+        11,
+        10,
+        9,
+        8,
+        7
+      ]
+    },
+    "albert-attack": {
+      "board": 13,
+      "tier": "attack",
+      "status": 0,
+      "budgetMS": 306,
+      "elapsedMS": 306,
+      "firstCombo": 6,
+      "fire": 8,
+      "rows": 1,
+      "hearts": 3,
+      "heartGuides": 3,
+      "path": [
+        5,
+        10,
+        17,
+        22,
+        16,
+        15,
+        8,
+        7,
+        12,
+        19,
+        14,
+        21,
+        22,
+        15,
+        9,
+        2,
+        7,
+        14,
+        9,
+        4,
+        11,
+        17,
+        23,
+        16,
+        9,
+        15,
+        14,
+        19,
+        24,
+        18,
+        12,
+        19,
+        13,
+        7,
+        12,
+        6,
+        0,
+        7,
+        12,
+        13,
+        20,
+        27,
+        21,
+        14,
+        7,
+        12
+      ]
+    },
+    "run2-6": {
+      "status": 0,
+      "firstCombo": 5,
+      "heartFour": 0,
+      "link": 8,
+      "atk": 16550.0,
+      "steps": 48,
+      "elapsedMS": 396
+    },
+    "run2-12": {
+      "status": 0,
+      "firstCombo": 5,
+      "heartFour": 1,
+      "link": 9,
+      "atk": 20416.7,
+      "steps": 34,
+      "elapsedMS": 396
+    },
+    "run2-13": {
+      "status": 0,
+      "firstCombo": 4,
+      "heartFour": 1,
+      "link": 8,
+      "atk": 11200.0,
+      "steps": 39,
+      "elapsedMS": 396
+    }
+  },
+  "lightColumnMacOS": {
+    "dungeon": 7829,
+    "floor": 1,
+    "generation": 34,
+    "spinnerCell": 7,
+    "width": 6,
+    "height": 5,
+    "diagonal": true,
+    "stepLimit": 48,
+    "beam": 512,
+    "budgetMS": 800,
+    "elapsedMS": 139,
+    "evaluated": 38507,
+    "minFirstCombos": 5,
+    "simulatedLeaderBonuses": [
+      4,
+      3
+    ],
+    "independentFirstRemovalReplay": true,
+    "witness": {
+      "steps": 17,
+      "path": [
+        29,
+        23,
+        22,
+        28,
+        21,
+        14,
+        9,
+        3,
+        4,
+        5,
+        10,
+        11,
+        17,
+        16,
+        15,
+        20,
+        26,
+        27
+      ],
+      "phases": [
+        {
+          "color": 0,
+          "firstCombos": 3,
+          "lightGroups": 2,
+          "pureLightColumns": [
+            5
+          ],
+          "heartFours": [
+            [
+              4,
+              10,
+              16,
+              22
+            ]
+          ]
+        },
+        {
+          "color": 1,
+          "firstCombos": 3,
+          "lightGroups": 2,
+          "pureLightColumns": [
+            5
+          ],
+          "heartFours": [
+            [
+              4,
+              10,
+              16,
+              22
+            ]
+          ]
+        },
+        {
+          "color": 2,
+          "firstCombos": 3,
+          "lightGroups": 2,
+          "pureLightColumns": [
+            5
+          ],
+          "heartFours": [
+            [
+              4,
+              10,
+              16,
+              22
+            ]
+          ]
+        },
+        {
+          "color": 3,
+          "firstCombos": 3,
+          "lightGroups": 2,
+          "pureLightColumns": [
+            5
+          ],
+          "heartFours": [
+            [
+              4,
+              10,
+              16,
+              22
+            ]
+          ]
+        },
+        {
+          "color": 4,
+          "firstCombos": 3,
+          "lightGroups": 2,
+          "pureLightColumns": [
+            5
+          ],
+          "heartFours": [
+            [
+              4,
+              10,
+              16,
+              22
+            ]
+          ]
+        },
+        {
+          "color": 5,
+          "firstCombos": 3,
+          "lightGroups": 2,
+          "pureLightColumns": [
+            5
+          ],
+          "heartFours": [
+            [
+              4,
+              10,
+              16,
+              22
+            ]
+          ]
+        }
+      ]
+    },
+    "solver": {
+      "steps": 19,
+      "path": [
+        5,
+        10,
+        11,
+        16,
+        21,
+        28,
+        29,
+        22,
+        15,
+        16,
+        21,
+        26,
+        25,
+        18,
+        12,
+        6,
+        1,
+        8,
+        2,
+        9
+      ],
+      "phases": [
+        {
+          "color": 0,
+          "firstCombos": 5,
+          "lightGroups": 2,
+          "pureLightColumns": [
+            5
+          ],
+          "heartFours": [
+            [
+              4,
+              10,
+              16,
+              22
+            ]
+          ]
+        },
+        {
+          "color": 1,
+          "firstCombos": 5,
+          "lightGroups": 2,
+          "pureLightColumns": [
+            5
+          ],
+          "heartFours": [
+            [
+              4,
+              10,
+              16,
+              22
+            ]
+          ]
+        },
+        {
+          "color": 2,
+          "firstCombos": 5,
+          "lightGroups": 2,
+          "pureLightColumns": [
+            5
+          ],
+          "heartFours": [
+            [
+              4,
+              10,
+              16,
+              22
+            ]
+          ]
+        },
+        {
+          "color": 3,
+          "firstCombos": 5,
+          "lightGroups": 2,
+          "pureLightColumns": [
+            5
+          ],
+          "heartFours": [
+            [
+              4,
+              10,
+              16,
+              22
+            ]
+          ]
+        },
+        {
+          "color": 4,
+          "firstCombos": 5,
+          "lightGroups": 2,
+          "pureLightColumns": [
+            5
+          ],
+          "heartFours": [
+            [
+              4,
+              10,
+              16,
+              22
+            ]
+          ]
+        },
+        {
+          "color": 5,
+          "firstCombos": 5,
+          "lightGroups": 2,
+          "pureLightColumns": [
+            5
+          ],
+          "heartFours": [
+            [
+              4,
+              10,
+              16,
+              22
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "recordedBoardsMacOS": {
+    "wood": {
+      "budget": 362,
+      "elapsed": 362,
+      "passes": 1,
+      "candidates": 29751,
+      "improved": 1,
+      "first": 8,
+      "steps": 32
+    },
+    "fire": {
+      "budget": 395,
+      "elapsed": 398,
+      "passes": 1,
+      "candidates": 23171,
+      "improved": 1,
+      "first": 8,
+      "steps": 22
+    }
+  },
+  "coralMacOS": {
+    "B4": {
+      "floor": 4,
+      "routes": 24,
+      "phases": 144,
+      "passed": true,
+      "scope": "legal paths and exact first-removal groups; no damage or native timing"
+    },
+    "B5": {
+      "floor": 5,
+      "routes": 24,
+      "phases": 144,
+      "passed": true,
+      "scope": "legal paths and exact first-removal groups; no damage or native timing"
+    }
+  },
+  "windows": {
+    "sourceCommit": "daac8589099a40adf4582604fae103865ded224a",
+    "rust": {
+      "sourceCommit": "daac8589099a40adf4582604fae103865ded224a",
+      "logSHA256": "9969abb61e3bd8b77e578f4170cbdbae4e58b73191b4cf4be0b488a4ed8207b4",
+      "rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+      "host": "x86_64-pc-windows-gnu",
+      "iOSTarget": "aarch64-apple-ios",
+      "minimumIOS": "15.0",
+      "fmt": true,
+      "clippy": true,
+      "boards": 29,
+      "phases": 216,
+      "passed": true,
+      "archiveSHA256": {
+        "host": "31024efd1a666433e1cd9b06eb21c78b69c96eaa6fec51ae8063a78e81e667dd",
+        "crossBuiltApple": "ce5e06ec4d02a4119c8238fbcf406b2871b167e66088a7ea7c8b9174a564ea63"
+      },
+      "hostTestBinarySHA256": "a1541b2badfb9954e27cbcae60e128f533bafaa712c124e21cf454d33448a926"
+    },
+    "comparisons": {
+      "retained": 23,
+      "still_failing": 4
+    },
+    "suites": [
+      "catalog_update_tests.js",
+      "editor_supplement_tests.py",
+      "formation_tests.js",
+      "gui_simulator_tests.py",
+      "leader_catalog_tests.py",
+      "orb_history_benchmark_tests.py",
+      "package_coverage_tests.py",
+      "release_metadata_tests.py",
+      "solver_replay_tests.js",
+      "target_consistency_tests.py",
+      "team_dungeon_tests.js",
+      "team_model_tests.js"
+    ],
+    "portablePassed": true,
+    "windowsSanitizer": false,
+    "coral": {
+      "B4": {
+        "floor": 4,
+        "routes": 24,
+        "phases": 144,
+        "passed": true,
+        "scope": "legal paths and exact first-removal groups; no damage or native timing"
+      },
+      "B5": {
+        "floor": 5,
+        "routes": 24,
+        "phases": 144,
+        "passed": true,
+        "scope": "legal paths and exact first-removal groups; no damage or native timing"
+      }
+    },
+    "logSHA256": {
+      "generated-header-preflight.log": "33c4af21f9ca2a2dff3bb802f858aa2196840be89c257343181626a8d30977e2",
+      "windows-rust.log": "9969abb61e3bd8b77e578f4170cbdbae4e58b73191b4cf4be0b488a4ed8207b4",
+      "windows-rust.json": "244b2f5713c4c941a59896add596c560b0f3030326dc25542e84b3299348b7a4",
+      "windows-history-ab.json": "34eaed61a2025b880b4e87cc44f7c0f0c00d1953966a275426e7bf0380346ef8",
+      "windows-suite.log": "242f5b49f40e7e3b0cf56fdd507061208e871d201a1fb7246a58c66c8f8c770c",
+      "windows-solver.log": "f5ce59bcc0795a6fee850baa469726de0631b55b0a41745277e5d749b035a5bc",
+      "windows-solve-smoke.log": "d7759aca6150ae3076d33739dc5594386b98abad44749b4f8699d0c0f4cecb3d",
+      "windows-coral-b4-ordinary.jsonl": "4545a7d910dc827b7a9ec1dd8efee32f34623887be668bd182de78f10b37509f",
+      "windows-coral-b5-acceptance.jsonl": "7151770fb2c0a70a3e9b0565224d5d5952893f440464f6e9de06a8a0cf11a401",
+      "release_metadata_tests.py.log": "75a7b6f03ce869e863bbe76418c09ff196178108a34eb207214bcb29af178f0a",
+      "package_coverage_tests.py.log": "8ee4669655aaed29bbc70e28a8ef25f73d1ebe2b002448e637699b5a2cbcaa41",
+      "gui_simulator_tests.py.log": "8ee4669655aaed29bbc70e28a8ef25f73d1ebe2b002448e637699b5a2cbcaa41",
+      "leader_catalog_tests.py.log": "6763ff0385b8cd779dbc5a5a0ad6ed484a18524b6f8625a0860e884ff9f1e0c4",
+      "editor_supplement_tests.py.log": "d4df31664fb00eb557fb55c0963a2bb2734198e4a844216480281916384b9b7e",
+      "orb_history_benchmark_tests.py.log": "ba9882e9ac323861c4e47fd88f712e12a56b4bd76a6d541faec02026dfe5f209",
+      "formation_tests.js.log": "c18539b55e20438bac91c155749854447e030e22d7d107afeb30a6f12133c339",
+      "catalog_update_tests.js.log": "f0c343377be1a6d4fcb8dea7554bc2ba526be54c964aeb2455be494b87ffd7df",
+      "team_model_tests.js.log": "6fbddd3ffce30068d721882aa5a8be6febc2ea3d6347b0f73354ed5e43d6b951",
+      "team_dungeon_tests.js.log": "3e815868ed9d96efa4890a776bae420a3a8b76e69180879d84b331a24edc2d82",
+      "solver_replay_tests.js.log": "98f2ae11859053c92bcf424f975258620fa51b5971b4e570418bce7baacdf5d9"
+    },
+    "rustSample": {
+      "seed": 109,
+      "boards": 15000,
+      "phases": 187295,
+      "staticOrLockedOnly": 3087,
+      "anyLockedSpinner": 9273,
+      "independent": 5951,
+      "combined": 5621,
+      "boardsPerSize": 5000,
+      "phasesPerSize": {
+        "5x4": 58743,
+        "6x5": 64008,
+        "7x6": 64544
+      },
+      "passed": true,
+      "logSHA256": "9fb552e679a007e73096f14fb7b908eec048ddcc6252df6269e0ab1620326635",
+      "generatorSHA256": "bc40e784dd9914c1948a2e1d08f6a3ed2fb1e3c3f58e8f22778db4548963e184",
+      "baseHarnessSHA256": "9c812eb67eb596287f18c871d000c47e1c846ba653b636490b32847c50cbff47",
+      "scope": "Additional local Windows comparison using recorded Compare and the independent ColorOracle. Create recorded_harness.inc from ios/tests/orb_rust_simulation_tests.cpp by replacing int main() with void recorded_rust_cases(). Compile the generator with the same objects, Rust library and -Iios/tests."
+    },
+    "recordedBoards": {
+      "wood": {
+        "budget": 362,
+        "elapsed": 187,
+        "passes": 1,
+        "candidates": 29751,
+        "improved": 1,
+        "first": 8,
+        "steps": 32
+      },
+      "fire": {
+        "budget": 395,
+        "elapsed": 240,
+        "passes": 1,
+        "candidates": 23171,
+        "improved": 1,
+        "first": 8,
+        "steps": 22
+      }
+    },
+    "spinner": {
+      "fourSpinnersWithThornsOriginal": {
+        "status": 1,
+        "colours": 4,
+        "heart": 1,
+        "steps": 47,
+        "ms": 197,
+        "passes": 4,
+        "calls": 78707,
+        "hits": 81400,
+        "dropMask": 2,
+        "repair": 50341,
+        "solved": 0
+      },
+      "fourSpinnersWithThornsRelabelled": {
+        "status": 1,
+        "colours": 4,
+        "heart": 1,
+        "steps": 45,
+        "ms": 199,
+        "passes": 4,
+        "calls": 79939,
+        "hits": 81215,
+        "dropMask": 4,
+        "repair": 50288,
+        "solved": 0
+      },
+      "fourSpinnersWithThornsRotated": {
+        "status": 1,
+        "colours": 4,
+        "heart": 1,
+        "steps": 46,
+        "ms": 197,
+        "passes": 4,
+        "calls": 79131,
+        "hits": 83148,
+        "dropMask": 2,
+        "repair": 50236,
+        "solved": 0
+      },
+      "singleBlindOriginal": {
+        "status": 0,
+        "colours": 5,
+        "heart": 1,
+        "steps": 31,
+        "ms": 188,
+        "passes": 2,
+        "calls": 100442,
+        "hits": 65314,
+        "dropMask": 0,
+        "repair": 0,
+        "solved": 0
+      },
+      "singleBlindRelabelled": {
+        "status": 0,
+        "colours": 5,
+        "heart": 1,
+        "steps": 32,
+        "ms": 187,
+        "passes": 2,
+        "calls": 100483,
+        "hits": 66894,
+        "dropMask": 0,
+        "repair": 0,
+        "solved": 0
+      },
+      "singleBlindRotated": {
+        "status": 0,
+        "colours": 5,
+        "heart": 1,
+        "steps": 35,
+        "ms": 198,
+        "passes": 2,
+        "calls": 100338,
+        "hits": 61835,
+        "dropMask": 0,
+        "repair": 0,
+        "solved": 0
+      }
+    },
+    "soloSpinner": {
+      "g19": {
+        "status": 0,
+        "replayed": 1,
+        "first": 6,
+        "bonus": 9,
+        "hearts": 6,
+        "attack": 119720671912.17001,
+        "steps": 27,
+        "budgetMS": 800,
+        "elapsedMS": 578,
+        "firstSolutionMS": 31.047,
+        "lastImprovementMS": 80.277,
+        "attackAlternativeMS": 443.168,
+        "directions": 2,
+        "candidates": 121700,
+        "improvements": 0,
+        "stoppedEarly": 1
+      },
+      "twoHeartCases": {
+        "G10": {
+          "status": 0,
+          "replayed": 1,
+          "heartTakes": 2,
+          "steps": 8,
+          "budgetMS": 799,
+          "elapsedMS": 6,
+          "firstSolutionMS": 6.987
+        },
+        "G12": {
+          "status": 0,
+          "replayed": 1,
+          "heartTakes": 2,
+          "steps": 12,
+          "budgetMS": 799,
+          "elapsedMS": 20,
+          "firstSolutionMS": 20.227
+        }
+      },
+      "himmel": {
+        "13": {
+          "status": 0,
+          "steps": 29,
+          "evaluated": 50788,
+          "calls": 30287,
+          "hits": 20501,
+          "ms": 182
+        },
+        "16": {
+          "status": 0,
+          "steps": 27,
+          "evaluated": 47897,
+          "calls": 29277,
+          "hits": 18620,
+          "ms": 184
+        }
+      }
+    },
+    "parallelCancellation": [
+      {
+        "helperPolls": 64,
+        "status": 4,
+        "routeCount": 0,
+        "latencyMS": 0.127
+      }
+    ],
+    "linkAcceptance": {
+      "albert-full": {
+        "board": 13,
+        "tier": "full",
+        "status": 0,
+        "budgetMS": 306,
+        "elapsedMS": 268,
+        "firstCombo": 5,
+        "fire": 8,
+        "rows": 1,
+        "hearts": 3,
+        "heartGuides": 3,
+        "path": [
+          16,
+          17,
+          10,
+          3,
+          8,
+          9,
+          16,
+          10,
+          15,
+          21,
+          16,
+          15,
+          20,
+          19,
+          24,
+          25,
+          20,
+          19,
+          12,
+          6,
+          1,
+          2,
+          9,
+          3,
+          2,
+          7,
+          1,
+          8,
+          7,
+          12,
+          6,
+          7,
+          8,
+          13,
+          18,
+          12,
+          7,
+          8,
+          13,
+          6,
+          7,
+          0
+        ]
+      },
+      "albert-attack": {
+        "board": 13,
+        "tier": "attack",
+        "status": 0,
+        "budgetMS": 306,
+        "elapsedMS": 284,
+        "firstCombo": 6,
+        "fire": 8,
+        "rows": 1,
+        "hearts": 3,
+        "heartGuides": 3,
+        "path": [
+          5,
+          10,
+          17,
+          22,
+          16,
+          15,
+          8,
+          7,
+          12,
+          19,
+          14,
+          21,
+          22,
+          15,
+          9,
+          2,
+          7,
+          14,
+          9,
+          4,
+          11,
+          17,
+          23,
+          16,
+          9,
+          15,
+          14,
+          19,
+          24,
+          18,
+          12,
+          19,
+          13,
+          7,
+          12,
+          6,
+          0,
+          7,
+          12,
+          13,
+          20,
+          27,
+          21,
+          14,
+          7,
+          12
+        ]
+      },
+      "run2-6": {
+        "status": 0,
+        "firstCombo": 5,
+        "heartFour": 0,
+        "link": 8,
+        "atk": 16550.0,
+        "steps": 48,
+        "elapsedMS": 320
+      },
+      "run2-12": {
+        "status": 0,
+        "firstCombo": 5,
+        "heartFour": 1,
+        "link": 9,
+        "atk": 81729.2,
+        "steps": 41,
+        "elapsedMS": 316
+      },
+      "run2-13": {
+        "status": 0,
+        "firstCombo": 5,
+        "heartFour": 1,
+        "link": 8,
+        "atk": 27250.0,
+        "steps": 39,
+        "elapsedMS": 313
+      }
+    },
+    "lightColumn": {
+      "dungeon": 7829,
+      "floor": 1,
+      "generation": 34,
+      "spinnerCell": 7,
+      "width": 6,
+      "height": 5,
+      "diagonal": true,
+      "stepLimit": 48,
+      "beam": 512,
+      "budgetMS": 800,
+      "elapsedMS": 48,
+      "evaluated": 38507,
+      "minFirstCombos": 5,
+      "simulatedLeaderBonuses": [
+        4,
+        3
+      ],
+      "independentFirstRemovalReplay": true,
+      "witness": {
+        "steps": 17,
+        "path": [
+          29,
+          23,
+          22,
+          28,
+          21,
+          14,
+          9,
+          3,
+          4,
+          5,
+          10,
+          11,
+          17,
+          16,
+          15,
+          20,
+          26,
+          27
+        ],
+        "phases": [
+          {
+            "color": 0,
+            "firstCombos": 3,
+            "lightGroups": 2,
+            "pureLightColumns": [
+              5
+            ],
+            "heartFours": [
+              [
+                4,
+                10,
+                16,
+                22
+              ]
+            ]
+          },
+          {
+            "color": 1,
+            "firstCombos": 3,
+            "lightGroups": 2,
+            "pureLightColumns": [
+              5
+            ],
+            "heartFours": [
+              [
+                4,
+                10,
+                16,
+                22
+              ]
+            ]
+          },
+          {
+            "color": 2,
+            "firstCombos": 3,
+            "lightGroups": 2,
+            "pureLightColumns": [
+              5
+            ],
+            "heartFours": [
+              [
+                4,
+                10,
+                16,
+                22
+              ]
+            ]
+          },
+          {
+            "color": 3,
+            "firstCombos": 3,
+            "lightGroups": 2,
+            "pureLightColumns": [
+              5
+            ],
+            "heartFours": [
+              [
+                4,
+                10,
+                16,
+                22
+              ]
+            ]
+          },
+          {
+            "color": 4,
+            "firstCombos": 3,
+            "lightGroups": 2,
+            "pureLightColumns": [
+              5
+            ],
+            "heartFours": [
+              [
+                4,
+                10,
+                16,
+                22
+              ]
+            ]
+          },
+          {
+            "color": 5,
+            "firstCombos": 3,
+            "lightGroups": 2,
+            "pureLightColumns": [
+              5
+            ],
+            "heartFours": [
+              [
+                4,
+                10,
+                16,
+                22
+              ]
+            ]
+          }
+        ]
+      },
+      "solver": {
+        "steps": 19,
+        "path": [
+          5,
+          10,
+          11,
+          16,
+          21,
+          28,
+          29,
+          22,
+          15,
+          16,
+          21,
+          26,
+          25,
+          18,
+          12,
+          6,
+          1,
+          8,
+          2,
+          9
+        ],
+        "phases": [
+          {
+            "color": 0,
+            "firstCombos": 5,
+            "lightGroups": 2,
+            "pureLightColumns": [
+              5
+            ],
+            "heartFours": [
+              [
+                4,
+                10,
+                16,
+                22
+              ]
+            ]
+          },
+          {
+            "color": 1,
+            "firstCombos": 5,
+            "lightGroups": 2,
+            "pureLightColumns": [
+              5
+            ],
+            "heartFours": [
+              [
+                4,
+                10,
+                16,
+                22
+              ]
+            ]
+          },
+          {
+            "color": 2,
+            "firstCombos": 5,
+            "lightGroups": 2,
+            "pureLightColumns": [
+              5
+            ],
+            "heartFours": [
+              [
+                4,
+                10,
+                16,
+                22
+              ]
+            ]
+          },
+          {
+            "color": 3,
+            "firstCombos": 5,
+            "lightGroups": 2,
+            "pureLightColumns": [
+              5
+            ],
+            "heartFours": [
+              [
+                4,
+                10,
+                16,
+                22
+              ]
+            ]
+          },
+          {
+            "color": 4,
+            "firstCombos": 5,
+            "lightGroups": 2,
+            "pureLightColumns": [
+              5
+            ],
+            "heartFours": [
+              [
+                4,
+                10,
+                16,
+                22
+              ]
+            ]
+          },
+          {
+            "color": 5,
+            "firstCombos": 5,
+            "lightGroups": 2,
+            "pureLightColumns": [
+              5
+            ],
+            "heartFours": [
+              [
+                4,
+                10,
+                16,
+                22
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    "recovery": {
+      "squares": {
+        "6x5 heart=0": {
+          "status": 0,
+          "passes": 2,
+          "backtracks": 0,
+          "squarePasses": 0,
+          "steps": 46,
+          "combos": 5
+        },
+        "6x5 heart=1": {
+          "status": 0,
+          "passes": 5,
+          "backtracks": 2,
+          "squarePasses": 1,
+          "steps": 46,
+          "combos": 2
+        },
+        "7x6 heart=0": {
+          "status": 0,
+          "passes": 5,
+          "backtracks": 2,
+          "squarePasses": 1,
+          "steps": 48,
+          "combos": 5
+        }
+      },
+      "lightTAndHeart": {
+        "82": {
+          "solvedAfterRepair": true,
+          "passes": 2,
+          "backtracks": 0
+        },
+        "55": {
+          "solvedAfterRepair": true,
+          "passes": 2,
+          "backtracks": 0
+        },
+        "35": {
+          "solvedAfterRepair": false,
+          "passes": 4,
+          "backtracks": 2
+        }
+      },
+      "recordedEightCombo": {
+        "status": "goals-unmet",
+        "combos": 7,
+        "steps": 28
+      }
+    },
+    "boardComparison": {
+      "sources": {
+        "baseline": "2c79ef8198b0b38af1cb45c325d49f416520f40b",
+        "candidate": "daac8589099a40adf4582604fae103865ded224a"
+      },
+      "sha256": "34eaed61a2025b880b4e87cc44f7c0f0c00d1953966a275426e7bf0380346ef8",
+      "warmupsPerVersion": 1,
+      "roundsPerVersion": 5,
+      "cases": 27,
+      "counts": {
+        "retained": 23,
+        "still_failing": 4
+      },
+      "accepted": {
+        "baseline": 115,
+        "candidate": 115
+      },
+      "measuredPerVersion": 135,
+      "qualityLossRounds": {},
+      "selected": {
+        "4P/16-fire": {
+          "verdict": "retained",
+          "samePath": true,
+          "phasesChecked": [
+            1
+          ],
+          "baseline": {
+            "accepted": 5,
+            "p95WallMS": 222.0348,
+            "median": {
+              "wallMS": 216.4593,
+              "steps": 22,
+              "combos": 8,
+              "firstWaveCombos": 8,
+              "heartOrbs": 0,
+              "thornContacts": 0,
+              "matchedGoals": 1,
+              "goalHits[0]": 8,
+              "attackBaseline": 88550
+            }
+          },
+          "candidate": {
+            "accepted": 5,
+            "p95WallMS": 332.2595,
+            "median": {
+              "wallMS": 235.3764,
+              "steps": 22,
+              "combos": 8,
+              "firstWaveCombos": 8,
+              "heartOrbs": 0,
+              "thornContacts": 0,
+              "matchedGoals": 1,
+              "goalHits[0]": 8,
+              "attackBaseline": 88550
+            }
+          }
+        },
+        "4P/18-wood": {
+          "verdict": "retained",
+          "samePath": true,
+          "phasesChecked": [
+            1
+          ],
+          "baseline": {
+            "accepted": 5,
+            "p95WallMS": 188.9503,
+            "median": {
+              "wallMS": 184.8647,
+              "steps": 32,
+              "combos": 8,
+              "firstWaveCombos": 8,
+              "heartOrbs": 0,
+              "thornContacts": 0,
+              "matchedGoals": 2,
+              "goalHits[0]": 8,
+              "goalHits[1]": 8,
+              "attackBaseline": 78466.66666666666
+            }
+          },
+          "candidate": {
+            "accepted": 5,
+            "p95WallMS": 201.1892,
+            "median": {
+              "wallMS": 187.416,
+              "steps": 32,
+              "combos": 8,
+              "firstWaveCombos": 8,
+              "heartOrbs": 0,
+              "thornContacts": 0,
+              "matchedGoals": 2,
+              "goalHits[0]": 8,
+              "goalHits[1]": 8,
+              "attackBaseline": 78466.66666666666
+            }
+          }
+        },
+        "4P/total-8C": {
+          "verdict": "still_failing",
+          "samePath": true,
+          "phasesChecked": [
+            1
+          ],
+          "baseline": {
+            "accepted": 0,
+            "p95WallMS": 54.8138,
+            "median": {
+              "wallMS": 51.4927,
+              "steps": 28,
+              "combos": 7,
+              "firstWaveCombos": 5,
+              "heartOrbs": 9,
+              "thornContacts": 0,
+              "matchedGoals": 0,
+              "goalHits[0]": 7
+            }
+          },
+          "candidate": {
+            "accepted": 0,
+            "p95WallMS": 57.9484,
+            "median": {
+              "wallMS": 51.9376,
+              "steps": 28,
+              "combos": 7,
+              "firstWaveCombos": 5,
+              "heartOrbs": 9,
+              "thornContacts": 0,
+              "matchedGoals": 0,
+              "goalHits[0]": 7
+            }
+          }
+        },
+        "7829/B1/light-column": {
+          "verdict": "retained",
+          "samePath": true,
+          "phasesChecked": [
+            6
+          ],
+          "baseline": {
+            "accepted": 5,
+            "p95WallMS": 48.1199,
+            "median": {
+              "wallMS": 45.2078,
+              "steps": 19,
+              "combos": 8,
+              "firstWaveCombos": 5,
+              "heartOrbs": 4,
+              "thornContacts": 0,
+              "matchedGoals": 4,
+              "goalHits[0]": 2,
+              "goalHits[1]": 1
+            }
+          },
+          "candidate": {
+            "accepted": 5,
+            "p95WallMS": 50.7933,
+            "median": {
+              "wallMS": 46.0123,
+              "steps": 19,
+              "combos": 8,
+              "firstWaveCombos": 5,
+              "heartOrbs": 4,
+              "thornContacts": 0,
+              "matchedGoals": 4,
+              "goalHits[0]": 2,
+              "goalHits[1]": 1
+            }
+          }
+        },
+        "7843/B4/G10": {
+          "verdict": "retained",
+          "samePath": true,
+          "phasesChecked": [
+            6
+          ],
+          "baseline": {
+            "accepted": 5,
+            "p95WallMS": 7.7596,
+            "median": {
+              "wallMS": 6.958,
+              "steps": 8,
+              "combos": 4,
+              "firstWaveCombos": 4,
+              "heartOrbs": 3,
+              "thornContacts": 0,
+              "matchedGoals": 4,
+              "goalHits[0]": 2,
+              "goalHits[1]": 1
+            }
+          },
+          "candidate": {
+            "accepted": 5,
+            "p95WallMS": 9.841,
+            "median": {
+              "wallMS": 8.1349,
+              "steps": 8,
+              "combos": 4,
+              "firstWaveCombos": 4,
+              "heartOrbs": 3,
+              "thornContacts": 0,
+              "matchedGoals": 4,
+              "goalHits[0]": 2,
+              "goalHits[1]": 1
+            }
+          }
+        },
+        "7843/B4/G12": {
+          "verdict": "retained",
+          "samePath": true,
+          "phasesChecked": [
+            6
+          ],
+          "baseline": {
+            "accepted": 5,
+            "p95WallMS": 19.4861,
+            "median": {
+              "wallMS": 19.1157,
+              "steps": 12,
+              "combos": 4,
+              "firstWaveCombos": 4,
+              "heartOrbs": 3,
+              "thornContacts": 0,
+              "matchedGoals": 4,
+              "goalHits[0]": 1,
+              "goalHits[1]": 1
+            }
+          },
+          "candidate": {
+            "accepted": 5,
+            "p95WallMS": 51.7123,
+            "median": {
+              "wallMS": 24.0207,
+              "steps": 12,
+              "combos": 4,
+              "firstWaveCombos": 4,
+              "heartOrbs": 3,
+              "thornContacts": 0,
+              "matchedGoals": 4,
+              "goalHits[0]": 1,
+              "goalHits[1]": 1
+            }
+          }
+        },
+        "7843/B5/G19": {
+          "verdict": "retained",
+          "samePath": true,
+          "phasesChecked": [
+            6
+          ],
+          "baseline": {
+            "accepted": 5,
+            "p95WallMS": 582.6132,
+            "median": {
+              "wallMS": 578.8342,
+              "steps": 27,
+              "combos": 6,
+              "firstWaveCombos": 6,
+              "heartOrbs": 6,
+              "thornContacts": 0,
+              "matchedGoals": 4,
+              "goalHits[0]": 2,
+              "goalHits[1]": 2,
+              "attackBaseline": 119720671912.17001
+            }
+          },
+          "candidate": {
+            "accepted": 5,
+            "p95WallMS": 584.0563,
+            "median": {
+              "wallMS": 582.773,
+              "steps": 27,
+              "combos": 6,
+              "firstWaveCombos": 6,
+              "heartOrbs": 6,
+              "thornContacts": 0,
+              "matchedGoals": 4,
+              "goalHits[0]": 2,
+              "goalHits[1]": 2,
+              "attackBaseline": 119720671912.17001
+            }
+          }
+        },
+        "Coral/B15/retry": {
+          "verdict": "retained",
+          "samePath": true,
+          "phasesChecked": [
+            6
+          ],
+          "baseline": {
+            "accepted": 5,
+            "p95WallMS": 949.6612,
+            "median": {
+              "wallMS": 938.5105,
+              "steps": 44,
+              "combos": 6,
+              "firstWaveCombos": 6,
+              "heartOrbs": 4,
+              "thornContacts": 4,
+              "matchedGoals": 6,
+              "goalHits[0]": 1,
+              "goalHits[1]": 1
+            }
+          },
+          "candidate": {
+            "accepted": 5,
+            "p95WallMS": 976.3546,
+            "median": {
+              "wallMS": 944.9454,
+              "steps": 44,
+              "combos": 6,
+              "firstWaveCombos": 6,
+              "heartOrbs": 4,
+              "thornContacts": 4,
+              "matchedGoals": 6,
+              "goalHits[0]": 1,
+              "goalHits[1]": 1
+            }
+          }
+        },
+        "thorn-spinners/original": {
+          "verdict": "still_failing",
+          "samePath": true,
+          "phasesChecked": [
+            6
+          ],
+          "baseline": {
+            "accepted": 0,
+            "p95WallMS": 198.1978,
+            "median": {
+              "wallMS": 196.1987,
+              "steps": 47,
+              "combos": 5,
+              "firstWaveCombos": 3,
+              "heartOrbs": 0,
+              "thornContacts": 0,
+              "matchedGoals": 1,
+              "goalHits[0]": 4,
+              "goalHits[1]": 1
+            }
+          },
+          "candidate": {
+            "accepted": 0,
+            "p95WallMS": 210.7036,
+            "median": {
+              "wallMS": 207.0404,
+              "steps": 47,
+              "combos": 5,
+              "firstWaveCombos": 3,
+              "heartOrbs": 0,
+              "thornContacts": 0,
+              "matchedGoals": 1,
+              "goalHits[0]": 4,
+              "goalHits[1]": 1
+            }
+          }
+        },
+        "thorn-spinners/relabeled": {
+          "verdict": "still_failing",
+          "samePath": true,
+          "phasesChecked": [
+            6
+          ],
+          "baseline": {
+            "accepted": 0,
+            "p95WallMS": 212.3925,
+            "median": {
+              "wallMS": 198.1455,
+              "steps": 45,
+              "combos": 5,
+              "firstWaveCombos": 3,
+              "heartOrbs": 3,
+              "thornContacts": 0,
+              "matchedGoals": 1,
+              "goalHits[0]": 4,
+              "goalHits[1]": 1
+            }
+          },
+          "candidate": {
+            "accepted": 0,
+            "p95WallMS": 210.198,
+            "median": {
+              "wallMS": 206.5756,
+              "steps": 45,
+              "combos": 5,
+              "firstWaveCombos": 3,
+              "heartOrbs": 3,
+              "thornContacts": 0,
+              "matchedGoals": 1,
+              "goalHits[0]": 4,
+              "goalHits[1]": 1
+            }
+          }
+        },
+        "thorn-spinners/rotated": {
+          "verdict": "still_failing",
+          "samePath": true,
+          "phasesChecked": [
+            6
+          ],
+          "baseline": {
+            "accepted": 0,
+            "p95WallMS": 196.8172,
+            "median": {
+              "wallMS": 195.2118,
+              "steps": 46,
+              "combos": 5,
+              "firstWaveCombos": 3,
+              "heartOrbs": 0,
+              "thornContacts": 0,
+              "matchedGoals": 1,
+              "goalHits[0]": 4,
+              "goalHits[1]": 1
+            }
+          },
+          "candidate": {
+            "accepted": 0,
+            "p95WallMS": 203.1538,
+            "median": {
+              "wallMS": 197.7381,
+              "steps": 46,
+              "combos": 5,
+              "firstWaveCombos": 3,
+              "heartOrbs": 0,
+              "thornContacts": 0,
+              "matchedGoals": 1,
+              "goalHits[0]": 4,
+              "goalHits[1]": 1
+            }
+          }
+        }
+      },
+      "scope": "Windows MinGW -O2, C++ solver call only, alternating builds, excluding warmup, gesture waits and Rust comparison"
+    }
+  },
+  "screenshots": {
+    "overlay-orbs-four-entry.png": {
+      "sha256": "da35d871672d903cf3ff23b3e181f84479ccadc5d1d29be16ddcd75bd093a417",
+      "sizeBytes": 386024,
+      "width": 1179,
+      "height": 2556
+    },
+    "overlay-orbs-four-running.png": {
+      "sha256": "cc53c6a6219688174087e12a28196deda9061dadebe60f6e7258a0da279a3170",
+      "sizeBytes": 524478,
+      "width": 1179,
+      "height": 2556
+    },
+    "overlay-orbs-preview.png": {
+      "sha256": "88b5952f58862c9a0e0829f14aebf4205111d291669bb362ae360dedcec631af",
+      "sizeBytes": 539512,
+      "width": 1179,
+      "height": 2556
+    },
+    "legacy-orbs-four-entry.png": {
+      "sha256": "da35d871672d903cf3ff23b3e181f84479ccadc5d1d29be16ddcd75bd093a417",
+      "sizeBytes": 386024,
+      "width": 1179,
+      "height": 2556
+    },
+    "legacy-orbs-four-running.png": {
+      "sha256": "cc53c6a6219688174087e12a28196deda9061dadebe60f6e7258a0da279a3170",
+      "sizeBytes": 524478,
+      "width": 1179,
+      "height": 2556
+    },
+    "legacy-orbs-preview.png": {
+      "sha256": "88b5952f58862c9a0e0829f14aebf4205111d291669bb362ae360dedcec631af",
+      "sizeBytes": 539512,
+      "width": 1179,
+      "height": 2556
+    },
+    "overlay-orb-folded-landscape.png": {
+      "sha256": "fe9ff2b433cb28feb7e8c71caa175b222d5765ad3034136da36f58eed79b3c79",
+      "sizeBytes": 243266,
+      "width": 2556,
+      "height": 1179
+    }
+  },
+  "b15": {
+    "macOS": {
+      "focus": 5,
+      "status": 0,
+      "goals": 6,
+      "steps": 44,
+      "elapsedMS": 1779
+    },
+    "windows": {
+      "focus": 5,
+      "status": 0,
+      "goals": 6,
+      "steps": 44,
+      "elapsedMS": 868
+    }
+  },
+  "collectedOn": "2026-12-30",
+  "screenshotsVisuallyReviewed": true,
+  "checkedOn": "2026-12-30",
+  "buildVerificationSHA256": "5decae40d57bbf28e78c2ffb6e5543cea2b6bdc404650a2c2f261a0690709324",
+  "package": {
+    "folder": "E:\\ipa\\PADCheaper-0.5.110-rust",
+    "zip": "E:\\ipa\\PADCheaper-0.5.110-rust.zip",
+    "localLinksVerified": 1605,
+    "priorUnchanged": true,
+    "zipSHA256": "7cf17074e771b2826c66b31dcc0592e242fc4f9e994554c0ac4aab79a6df3213",
+    "manifestSHA256": "92899ddacd186570cf8de7e1a25574b06abb8a7dc0f39c24d7b446c14bea083b",
+    "packageFileHashesVerified": 701,
+    "zipEntriesVerified": 702
+  }
+}

@@ -1,6 +1,8 @@
 # 編譯及載入 PADCheaper
 
-目前交付 **0.5.109-rust**，`exp/rust-ios` 實驗版，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。C++ 求路及判定放手，Rust 逐相位核對預測盤的消除和落珠。按「轉珠 → 讀盤並求路」，預覽完成後複製診斷，查看 `searchTrace.rustSimulation`。Windows 與 macOS 的固定案例均相符，Windows 另通過 15,000 盤抽測。真機的相位、額外耗時與放手結果待驗。[版本說明](docs/release-0.5.109.md) · [CI #339](https://github.com/hugotang/padcheaper/actions/runs/52497545275) · [驗證收據](research/verification-0.5.109.json)
+目前交付 **0.5.110-rust**，`exp/rust-ios` 實驗版，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。所有相位與 C++ 核對一致後，消色和獨立直行診斷採用 Rust 摘要。C++ 負責求路及放手安全。按「轉珠 → 讀盤並求路」，預覽完成後複製診斷，查看 `searchTrace.rustSimulation` 的 `summarySource`、`usedPhases` 和 `comparisonMicros`。完整編譯測試與簽章通過，真機耗時與放手結果待驗。[版本說明](docs/release-0.5.110.md) · [CI #352](https://github.com/hugotang/padcheaper/actions/runs/52579588397) · [驗證收據](research/verification-0.5.110.json)
+
+前次交付 **0.5.109-rust**，`exp/rust-ios` 實驗版，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。C++ 求路及判定放手，Rust 逐相位核對預測盤的消除和落珠。Windows 與 macOS 的固定案例均相符，Windows 另通過 15,000 盤抽測。其後單人真機 7854／1 的 G10 六相位比對相符，G7～G10 均確認放手。[版本說明](docs/release-0.5.109.md) · [CI #339](https://github.com/hugotang/padcheaper/actions/runs/52497545275) · [驗證收據](research/verification-0.5.109.json)
 
 前次交付 **0.5.108-orbs**，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。一般單人 Auto 在同一盤共用 2,000 ms 補搜時間，診斷可查看各階耗時及本場最慢的轉轉失敗盤。Windows 同盤對照中，G19 求路中位數從 800.413 降至 578.298 ms，六相位均保留 27 步、首消 6 加 9 Combo。完整測試及簽章通過，真機耗時、幀間隔及發熱待驗。[版本說明](docs/release-0.5.108.md) · [CI #336](https://github.com/hugotang/padcheaper/actions/runs/51982894434) · [驗證收據](research/verification-0.5.108.json)
 

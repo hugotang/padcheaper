@@ -1,5 +1,11 @@
 # PADCheaper iOS 版本紀錄
 
+## 0.5.110-rust（2026-12-30 實驗版交付）
+
+- `colorPhases` 採用通過整盤核對的 Rust 首波與全波消色、首波獨立直行數。有差異或跳過比對時，整盤使用 C++ 診斷。`rustSimulation` 新增代次、比對微秒數、摘要來源和實際採用相位數，並保留在執行與轉轉歷史。[版本說明](docs/release-0.5.110.md)
+- Windows 和 macOS 各通過 29 組輸入、216 個相位，含前版真機 7854／1 的 G8～G10。Windows 另抽測 15,000 盤、187,295 個相位，全部相符。27 組歷史求路與前版同為 115／135 次達標。[開發紀錄](docs/development.md)
+- 修正 GUI 測試選到不相容的 iOS 系統與機型。CI #352 通過原生、Session、ASan／UBSan、iPhoneOS arm64 編譯與嚴格簽章、瀏覽器及四輪模擬器測試。真機的相位採用數、耗時和實際放手待驗。[CI #352](https://github.com/hugotang/padcheaper/actions/runs/52579588397) · [驗證收據](research/verification-0.5.110.json)
+
 ## 0.5.109-rust（2026-12-29 實驗版交付）
 
 - iOS 實驗分支啟用 Rust 消珠模擬對照。C++ 選路並核對放手條件，`searchTrace.rustSimulation` 記錄與 Rust 相符的相位數或首個差異。Windows 與 macOS 各通過 23 盤、95 個相位，Windows 另以固定種子抽測 15,000 盤、187,295 個相位，全部相符。[版本說明](docs/release-0.5.109.md)
