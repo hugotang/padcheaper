@@ -15,7 +15,7 @@
 - 手動 A/B 涵蓋 27 組原盤與預算。兩版各自採用配套的標頭、模型與求路器，共用盤面、隊伍及獨立消珠核對。每版暖機一輪後交替量五輪，記錄路徑、逐目標命中、重播與相位、首消與總 Combo、攻擊基準、心珠回復指標及步數。任一版漏盤、重播核對失敗或輸入不同均列為比較不完整。即使兩版都達標或都失敗，`qualityLossRounds` 也列出個別指標退步的輪次。[共用原盤](../tests/orb_history_fixtures.h) · [獨立核對](../tests/orb_color_oracle.h) · [量測](../research/orb_history_probe.cpp)
 - 求路耗時列中位數、P95、逐輪差值，另記首次達標與最後改善時間。舊版缺少的時間及連撈的最後改善時間記為 `null`。連撈的取色等待和總預留以幀數統計。下一次「編譯測試」可在 MSYS2 以 `BASELINE=5496a97 ORB_HISTORY_REPORT=build/orb-history-ab.json bash ios/tools/windows-tests.sh` 產生新報告。[逐盤比較](../research/orb_history_benchmark.py) · [比較案例](../tests/orb_history_benchmark_tests.py) · [手動入口](../tools/windows-tests.sh)
 - 待驗收以 0.5.108 為基準。四轉轉荊棘原盤、換色及旋轉三盤上版均達四色加心，目標為零荊棘接觸且六相位均達五色加心。歷史 8C 盤上版達總 7C，目標為重播達總 8C。兩項驗收都用 48 步、Beam 512、800 ms。同步核對 Coral B4／B5 的 800 及 2,000 ms、B15 指定補搜、7829 光直、7843 G10／G12 雙取心與 314 幀預留、G19 兩條執行緒的攻擊基準及 15 Combo 門檻，以及 4P 18 木／16 火的首消 8C。[上版驗證收據](../research/verification-0.5.108.json)
-- 目前完成 C++17 語法、Python AST、Bash 語法及差異空白檢查。實際求路、逐盤 A/B、完整套件、iOS 建置與真機耗時待驗證。
+- 首次 Windows 與 CI #337 在兩個指定補搜輪次的斷言失敗。以 0.5.108 和 `12d1505` 重播，種子 82 的光 T 加心四由第 3 輪 23 步提前到第 2 輪 22 步。第一張 6×5 光九宮格由第 5 輪 27 步 4 Combo 變成第 2 輪 46 步 5 Combo。保留原盤與獨立消除驗算，新增種子 35 驗證兩次整盤搜尋落空後的有限回溯。6×5 九宮格加心四及 7×6 九宮格仍須專用補搜。修正測試後，Windows 求路及內部引導套件通過，待同源完整重測、逐盤 A/B、iOS 建置與真機驗收。[CI #337](https://github.com/hugotang/padcheaper/actions/runs/52492832297) · [有限回溯](../tests/orb_search_recovery_tests.inc) · [九宮格](../tests/orb_square_recovery_tests.inc)
 
 ## 2026-12-27　0.5.108-orbs 單人 Auto 補搜時間與轉轉求路（已交付）
 

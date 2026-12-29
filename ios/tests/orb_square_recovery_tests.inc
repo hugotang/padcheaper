@@ -22,10 +22,20 @@ static void SquareRecoveryTests() {
             "retained square witness establishes a route within the unchanged step bound");
         std::atomic_bool cancel{false}; PHOrbRoute route{};
         const auto status = PHOrbSolve(board,options,cancel,route);
-        Check(status == PHOrbSolveStatus::Solved && route.squareRecoveryPasses > 0 && route.squareRecoveryPasses <= 2 &&
+        std::printf("Square recovery %ux%u heart=%u: status=%u passes=%u backtracks=%u square=%u steps=%u combos=%u\n",
+            item.w,item.h,unsigned(item.heart),unsigned(status),route.searchPasses,route.backtracks,
+            route.squareRecoveryPasses,unsigned(route.count - 1),route.combos);
+        Check(status == PHOrbSolveStatus::Solved && route.goalsMet && route.squareRecoveryPasses <= 2 &&
             route.searchPasses <= 4 + route.squareRecoveryPasses && route.backtracks <= options.backtrackLimit &&
             route.count <= options.steps+1 && !std::memcmp(&before,&board,sizeof(board)),
-            "square-only fallback recovers the recorded ordinary miss within bounded passes and moves");
+            "recorded squares solve within bounded passes and moves on the original board");
+        if (&item == &cases[0]) {
+            Check(route.searchPasses == 2 && !route.backtracks && !route.squareRecoveryPasses,
+                "cursor-guided recovery completes the 6x5 square before the square-only fallback");
+        } else {
+            Check(route.squareRecoveryPasses > 0,
+                "the square-only fallback rescues the heart-four and 7x6 boards");
+        }
         if (route.count >= 2 && PHOrbReplay(&board,&route,route.count-1,&replay)) {
             const auto score = Oracle(replay);
             Check(AlternateShapeOracle(replay,options.goals.items[0]) >= 1 &&

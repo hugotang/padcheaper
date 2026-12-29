@@ -68,9 +68,9 @@ static void SearchRecoveryTests() {
         Check(PHOrbSolve(near,options,cancel,route) == PHOrbSolveStatus::Solved && route.count == 2,
             "stable-color, locked and target-excluding spinner cycles retain valid shape guidance");
     }
-    // Seed 36 became a primary-beam solve once exact shapes followed the
-    // native removed group (2026-11-03); seed 82 now witnesses one revisit.
-    for (unsigned seed : {82u,55u}) {
+    // Cursor guidance now rescues seed 82 in the whole-board recovery.
+    // Seed 35 still needs a saved frontier with the same beam and step budget.
+    for (unsigned seed : {82u,55u,35u}) {
         const auto ordinary = Board(6,5,seed);
         PHOrbSolveOptions primary{24,32,1000}; primary.goals = goals; primary.recoveryPasses = 0;
         PHOrbRoute first{}, second{}, third{};
@@ -84,12 +84,18 @@ static void SearchRecoveryTests() {
             unsigned(thirdStatus),third.searchPasses,third.backtracks);
         Check(firstStatus == PHOrbSolveStatus::GoalsUnmet && !first.deadlineReached,
             "bounded primary beam reproduces a missed solution");
-        if (seed == 55) Check(secondStatus == PHOrbSolveStatus::Solved && second.searchPasses == 2,
-            "missing-goal recovery finds a real solution discarded by the primary score");
-        else Check(secondStatus == PHOrbSolveStatus::GoalsUnmet && thirdStatus == PHOrbSolveStatus::Solved &&
-            third.backtracks > 0 && third.searchPasses > 2,
-            "bounded revisit of discarded frontiers rescues a board missed by both whole-board searches");
-        Check(third.goalsMet && PHOrbReplay(&ordinary,&third,third.count - 1,&replay) &&
+        if (seed == 35) {
+            Check(secondStatus == PHOrbSolveStatus::GoalsUnmet && !second.deadlineReached &&
+                second.searchPasses == 2 && third.backtracks > 0 && third.backtracks <= recovery.backtrackLimit &&
+                third.searchPasses == 2 + third.backtracks,
+                "bounded revisit of discarded frontiers rescues a board missed by both whole-board searches");
+        } else {
+            Check(secondStatus == PHOrbSolveStatus::Solved && second.searchPasses == 2 &&
+                third.searchPasses == 2 && third.backtracks == 0,
+                "missing-goal recovery finds the solution before revisiting any discarded frontier");
+        }
+        Check(thirdStatus == PHOrbSolveStatus::Solved && third.goalsMet && third.count <= recovery.steps + 1 &&
+            PHOrbReplay(&ordinary,&third,third.count - 1,&replay) &&
             NativeTOracle(replay,3) >= 1 && FourOracle(replay,5) >= 1 && Oracle(replay).first == third.combos,
             "recovery and backtracking witnesses satisfy independent first-wave and gravity oracles");
     }
