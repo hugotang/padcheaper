@@ -1,0 +1,38 @@
+#pragma once
+#include "PHOrbSolver.h"
+#include <cstddef>
+
+// Plain C values shared with orb-rust/src/lib.rs. One call per phase, never
+// per cell. The comparison runs after route replay on the session worker.
+struct PHOrbRustBoard {
+    uint64_t spinnerMask, lockedMask;
+    uint16_t spinnerColors, unmatchableColors;
+    uint8_t width, height, minErase, minMatch;
+    uint8_t types[PHOrbMaxCells];
+};
+
+struct PHOrbRustPhase {
+    uint64_t groups[PHOrbMaxCells / 3];
+    // Layout 0 includes spinner offsets. Layout k follows k removals and falls.
+    uint8_t layouts[PHOrbMaxCells / 3 + 1][PHOrbMaxCells];
+    uint8_t groupEnds[PHOrbMaxCells / 3]; // Exclusive cumulative group counts.
+    uint8_t waves, sharedPhases, independentPhases;
+};
+
+static_assert(PHOrbTypes == 10 && PHOrbMaxCells == 42);
+static_assert(sizeof(PHOrbRustBoard) == 72 && offsetof(PHOrbRustBoard, types) == 24);
+static_assert(sizeof(PHOrbRustPhase) == 760 && offsetof(PHOrbRustPhase, groupEnds) == 742);
+
+// -1 keeps all spinners correlated. Zero phase counts indicate rejected input.
+extern "C" PHOrbRustPhase ph_orb_simulate_phase_v1(PHOrbRustBoard board, int32_t independentCell,
+                                                 uint32_t shared, uint32_t independent);
+
+struct PHOrbRustComparison {
+    const char *status;
+    const char *reason = "";
+    unsigned matchedPhases = 0, waves = 0, groups = 0;
+    int sharedPhase = -1, independentPhase = -1, wave = -1;
+};
+
+PHOrbRustComparison PHOrbCompareRustSimulation(const PHOrbBoard &released,
+    const PHOrbSolveOptions &options, int independentCell = -1) noexcept;

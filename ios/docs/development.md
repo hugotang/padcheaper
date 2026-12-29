@@ -1,6 +1,14 @@
 # 分批開發與待驗證清單
 
-## 2026-12-29　參考 AutoDora-NEXT 的求路引導與逐盤 A/B（源碼，待編譯測試）
+## 2026-12-29　0.5.109-rust 消珠模擬對照（exp/rust-ios，編譯測試中）
+
+- 實驗分支從 `fa1517d` 開出。Session 在背景核對候選路徑重播後，將預測放手盤交給 Rust 及現有 C++ 評估器，逐相位比對初始珠色、每波消除組的格位及落珠後盤面。C++ 負責求路、目標、危險珠、路徑選擇和放手判定。對照發生在搜尋計時結束後。[Session](../src/PHOrbSession.mm) · [比對程式](../src/PHOrbRustSimulation.inc)
+- Rust 靜態庫按 5×4、6×5、7×6 盤面處理十種珠、最少連消、最小連通組、不可消色及現有珠的連鎖。每相位透過 C ABI 傳一次固定大小的值。未鎖轉轉按自訂色表同步推進，連撈取色格獨立枚舉。首組消除會改變不可消色的回復策略列為 `skipped`，原因為 `unmatchable-recovery`。重播核對未通過時記為 `unverified-replay`。[Rust 模擬器](../src/orb-rust/src/lib.rs) · [介面](../src/PHOrbRustSimulation.h)
+- 診斷 `searchTrace.rustSimulation` 的 `matchedPhases`、`waves`、`groups` 累計完整相符的相位、消除波數及組數。遇到 `mismatch` 時由 `reason`、`sharedPhase`、`independentPhase`、`wave` 定位第一處差異，索引由 0 起，未適用填 −1。這些資料描述預測盤，真機放手結果另見 `releaseEvaluation`。
+- 使用者於 2026-12-29 要求「編譯測試」。實驗預設關閉，本次手動工作流選 `solver_only=false`、`rust_shadow=true` 及 `ui_tests=full`。macOS 本機需 Rust 1.77 以上及 `aarch64-apple-ios` 目標，入口為 `PH_ORB_RUST_SHADOW=1 bash ios/test.sh` 和 `PH_ORB_RUST_SHADOW=1 bash ios/build.sh`。[版本說明](release-0.5.109.md)
+- Windows 使用 Rust 1.101.0 及 MinGW 15.2.0，23 組輸入共 95 個相位對照相符，含四轉轉荊棘、Coral B15、7843 G10／G12、G19 原盤及 27 步重播。已檢查異常輸入與差異定位，通過 Clippy 及 iPhoneOS arm64 Rust 靜態庫交叉編譯。待驗證完整套件、Apple 端連結及簽章，並在真機核對相位與額外耗時。[逐盤案例](../tests/orb_rust_simulation_tests.cpp) · [獨立驗算](../tests/orb_color_oracle.h) · [六相位預覽](../tests/orb_color_phase_session_tests.inc) · [連撈紀錄](../tests/orb_multi_fishing_session_tests.inc)
+
+## 2026-12-29　參考 AutoDora-NEXT 的求路引導與逐盤 A/B（編譯測試中）
 
 - 普通多色及形狀補搜、回看先前淘汰的候選時，條件進度相同才用游標到缺格或可用同色珠的距離分勝負。已拿著可用的珠時，只量到缺格。先按斜移、膠帶、轉轉及起手荊棘算出各格可達的位置。接觸其他荊棘後停用這項引導。盤面快取保存缺格與供珠，每次交換後重算游標距離，包括同色交換。多相位只採用共同的修補位置。[求路器](../src/PHOrbSolver.cpp) · [候選選取](../src/PHOrbBeamSelection.inc)
 - 單一總 Combo 目標的最後一輪補搜，在現有珠子落定後，用已消組數加剩餘各色可分組數排序，最多計到要求的 Combo。分組門檻取最少連消與最小消除組大小的較大者，排除不可消色、毒、猛毒及炸彈的剩餘供應。容量相同先比實際 Combo，再看相鄰珠對，三消規則下也評估湊齊第三顆的距離。各轉轉相位分別計算再取最低值。放手依原目標與安全評估，首消限定目標沿用首消計分。[引導、快取及單／多執行緒案例](../tests/orb_recovery_guidance_tests.inc)

@@ -17,16 +17,25 @@ python3 ios/tools/generate_leaders.py
 sdk_path="$(xcrun --sdk iphoneos --show-sdk-path)"
 clang_path="$(xcrun --sdk iphoneos --find clang)"
 min_version="${IPHONEOS_DEPLOYMENT_TARGET:-$(python3 ios/tools/release_metadata.py minimum-ios)}"
+cpp_flags=(-std=c++17 -O2 -Wall -Wextra -Werror -Iios/src)
+native_libs=(-lc++ -lz)
+if [ "${PH_ORB_RUST_SHADOW:-0}" = 1 ]; then
+    # Keep Cargo's intermediate files outside the packaged dylib directory.
+    rust_dir="$repo_dir/build/orb-rust"
+    SDKROOT="$sdk_path" IPHONEOS_DEPLOYMENT_TARGET="$min_version" cargo build --frozen --release \
+        --manifest-path ios/src/orb-rust/Cargo.toml --target-dir "$rust_dir" --target aarch64-apple-ios
+    cpp_flags+=(-DPH_ORB_RUST_SHADOW=1)
+    native_libs+=("$rust_dir/aarch64-apple-ios/release/libph_orb_sim.a" -liconv -framework Security)
+fi
 
 for native in PHBattleNative PHTimer PHMusic PHOrbNative PHOrbSession PHStageNative PHStageSession PHFourNative PHFourSession; do
 "$clang_path" -arch arm64 -isysroot "$sdk_path" \
-    "-miphoneos-version-min=$min_version" -std=c++17 -fobjc-arc -fblocks -fexceptions \
-    -O2 -Wall -Wextra -Werror -Wno-unused-parameter -Wno-unused-const-variable \
-    -Iios/src -Iios/generated -c "ios/src/$native.mm" -o "$build_dir/$native.o"
+    "-miphoneos-version-min=$min_version" "${cpp_flags[@]}" -fobjc-arc -fblocks -fexceptions \
+    -Wno-unused-parameter -Wno-unused-const-variable -Iios/generated -c "ios/src/$native.mm" -o "$build_dir/$native.o"
 done
 
 "$clang_path" -arch arm64 -isysroot "$sdk_path" "-miphoneos-version-min=$min_version" \
-    -std=c++17 -O2 -Wall -Wextra -Werror -Iios/src -c ios/src/PHOrbSolver.cpp -o "$build_dir/PHOrbSolver.o"
+    "${cpp_flags[@]}" -c ios/src/PHOrbSolver.cpp -o "$build_dir/PHOrbSolver.o"
 
 "$clang_path" -arch arm64 -isysroot "$sdk_path" \
     "-miphoneos-version-min=$min_version" -std=gnu11 -fobjc-arc -fblocks \
@@ -39,7 +48,7 @@ done
     ios/src/PHTimerModel.c ios/src/PHOrbModel.c ios/src/PHOrbController.m ios/src/PHOrbPlanning.m ios/src/PHOrbRules.m ios/src/PHOrbRuleEditor.m ios/src/PHOrbRecoveryEditor.m ios/src/PHOrbProfiles.m ios/src/PHOrbEight.m ios/src/PHOrbProfileEditor.m ios/src/PHOrbDungeonReport.m \
     "$build_dir/PHOrbNative.o" "$build_dir/PHOrbSession.o" "$build_dir/PHOrbSolver.o" \
     "$build_dir/PHBattleNative.o" "$build_dir/PHTimer.o" "$build_dir/PHMusic.o" "$build_dir/PHStageNative.o" "$build_dir/PHStageSession.o" \
-    "$build_dir/PHFourNative.o" "$build_dir/PHFourSession.o" -lc++ -lz \
+    "$build_dir/PHFourNative.o" "$build_dir/PHFourSession.o" "${native_libs[@]}" \
     -framework Foundation -framework CoreFoundation -framework UIKit -framework CoreGraphics -framework QuartzCore -framework WebKit -framework UniformTypeIdentifiers \
     -Wl,-dead_strip -o "$build_dir/PADCheaper.dylib"
 
@@ -208,6 +217,7 @@ cp ios/research/coral_b2_unmatchable_probe.cpp "$build_dir/research/"
 cp ios/research/orb-shape-simulation-20261106.json ios/research/orb-shape-results-20261106.json ios/research/orb-shape-recovery-results-20261106.json ios/research/orb-shape-holdout-20261106.json "$build_dir/research/"
 cp ios/research/orb_shape_simulation.cpp ios/research/orb_shape_simulation.py ios/research/orb_shape_hint_audit.cpp "$build_dir/research/"
 cp ios/research/orb_timed_fishing_probe.cpp "$build_dir/research/"
+cp ios/research/orb_history_probe.cpp ios/research/orb_history_benchmark.py "$build_dir/research/"
 cp ios/research/orb-multifishing-native-20261107.json ios/research/solver-fishing-gap-20261107.json ios/research/solver-route-review-20261107.json "$build_dir/research/"
 cp ios/research/solver-colors-spinner-20261107.json ios/research/solver-native-rules-20261107.json "$build_dir/research/"
 cp ios/research/solver-four-spinners-20261107.json ios/research/solver-single-spinner-20261107.json "$build_dir/research/"

@@ -25,6 +25,11 @@ static void ColorPhaseDiagnosticSessionTests() {
     Check(Preview(session,engine),"known unmet layout remains available as a checked preview");
     NSDictionary *trace = session.snapshot[@"searchTrace"];
     NSDictionary *phases = trace[@"colorPhases"];
+#ifdef PH_ORB_RUST_SHADOW
+    Check([trace[@"rustSimulation"][@"status"] isEqual:@"match"] &&
+        [trace[@"rustSimulation"][@"matchedPhases"] isEqual:@6],
+        "the shadow compares a replayable unmet candidate across all six phases");
+#endif
     Check([phases[@"valid"] boolValue] && [phases[@"phaseCount"] isEqual:@6] &&
         [phases[@"missingInAnyFailedPhase"] isEqual:@16] &&
         [phases[@"missingInAnyFailedPhaseNames"] isEqual:@"闇"] &&

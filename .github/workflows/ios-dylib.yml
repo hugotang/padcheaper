@@ -18,6 +18,10 @@ on:
         description: Compile the standalone arm64 solver and run the portable model tests
         type: boolean
         default: false
+      rust_shadow:
+        description: Compare Rust and C++ orb simulation on macOS and in the iOS dylib (solver_only=false)
+        type: boolean
+        default: false
       ui_tests:
         description: UI coverage (full; stage controls only; none for changes without UI impact)
         type: choice
@@ -99,6 +103,8 @@ jobs:
   build:
     if: ${{ !inputs.solver_only }}
     runs-on: ${{ inputs.runner || 'macos-26' }}
+    env:
+      PH_ORB_RUST_SHADOW: ${{ inputs.rust_shadow && '1' || '0' }}
     # CI242/CI324 non-UI tests took ~27 min; full GUI on Intel runners can need
     # up to ~25-30 min including cold simulator migration. Leave room for both,
     # compilation and artifact upload.
@@ -112,6 +118,10 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
           xcrun --sdk iphoneos --find clang
+          if [ "$PH_ORB_RUST_SHADOW" = 1 ]; then
+            rustup target add aarch64-apple-ios
+            rustc --version
+          fi
 
       - name: Validate target and run protocol tests
         run: |
@@ -174,7 +184,7 @@ jobs:
       - name: Upload dylib and installation notes
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: PADCheaper-iOS-arm64-${{ github.run_number }}
+          name: PADCheaper-iOS-arm64-${{ github.run_number }}${{ inputs.rust_shadow && '-rust-shadow' || '' }}
           path: build/ios/
           if-no-files-found: error
           retention-days: 30

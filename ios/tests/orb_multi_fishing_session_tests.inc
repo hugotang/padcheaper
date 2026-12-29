@@ -115,6 +115,11 @@ static void MultiFishingSessionTests() {
             [record[@"evaluationScope"] isEqual:@"target-independent-other-shared-phases"],
             "execution diagnostics retain both exchanges and the final successful release");
         NSDictionary *spinner = state[@"lastSpinnerSuccess"];
+#ifdef PH_ORB_RUST_SHADOW
+        NSDictionary *rust = spinner[@"capturedSearch"][@"rustSimulation"];
+        Check([rust[@"status"] isEqual:@"match"] && [rust[@"matchedPhases"] unsignedIntValue] == (several ? 4u : 2u),
+            "the shadow pairs the independent source with every shared phase on the captured generation");
+#endif
         Check([spinner[@"capturedSearch"][@"generation"] isEqual:record[@"generation"]] &&
             [[state[@"spinnerHistory"] lastObject][@"plannedTakes"] isEqual:@2] &&
             [spinner[@"colorPhases"][@"phaseCount"] unsignedIntValue] == (several ? 4u : 2u) &&

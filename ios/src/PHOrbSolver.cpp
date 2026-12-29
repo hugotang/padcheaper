@@ -6,6 +6,9 @@
 #include "PHOrbAssistFishing.h"
 #include "PHOrbAttackScore.h"
 #include "PHOrbInventory.h"
+#ifdef PH_ORB_RUST_SHADOW
+#include "PHOrbRustSimulation.h"
+#endif
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -1254,6 +1257,12 @@ bool ReleaseHazardsSafe(const PHOrbEvaluation &result, bool allowPoisonWithHeart
 }
 
 using FirstWaveGroups = std::array<Bits, PHOrbMaxCells / 3>;
+struct RemovalCapture {
+    FirstWaveGroups *first = nullptr;
+#ifdef PH_ORB_RUST_SHADOW
+    PHOrbRustPhase *phase = nullptr;
+#endif
+};
 
 // With three donors, the least total grid distance to a straight triple has
 // a closed form. Assign sorted coordinates to three consecutive cells. Their
@@ -1357,7 +1366,7 @@ unsigned HeartRecoveryLineHoles(Bits hearts, const Context &context) {
     return holes;
 }
 
-Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *firstWaveGroups = nullptr) {
+Score EvaluateStatic(Cells cells, const Context &context, RemovalCapture capture = {}) {
     Score score;
     auto &result = score.result;
     const unsigned width = context.width, height = context.height, size = width * height;
@@ -1500,6 +1509,9 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
                 result.recoveredColors |= uint8_t(1u << color);
                 if (color == 5 && count == 4) ++result.recoveryHeartFours;
             }
+#ifdef PH_ORB_RUST_SHADOW
+            if (capture.phase) capture.phase->groups[resolvedCombos] = group;
+#endif
             ++resolvedCombos;
             if (color < PHOrbBasicTypes && count == 4) {
                 ++result.resolvedFours;
@@ -1520,7 +1532,7 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
                 ++result.combos; result.erased += uint8_t(count); matchedColors |= 1u << color;
             }
             if (!wave) {
-                if (firstWaveGroups) (*firstWaveGroups)[result.firstWaveCombos] = group;
+                if (capture.first) (*capture.first)[result.firstWaveCombos] = group;
                 ++result.firstWaveCombos;
                 firstColors |= 1u << color;
             }
@@ -1581,6 +1593,13 @@ Score EvaluateStatic(Cells cells, const Context &context, FirstWaveGroups *first
             }
             while (target >= 0) cells[unsigned(target--) * width + column] = Empty;
         }
+#ifdef PH_ORB_RUST_SHADOW
+        if (capture.phase) {
+            capture.phase->groupEnds[wave] = uint8_t(resolvedCombos);
+            capture.phase->waves = uint8_t(wave + 1);
+            std::copy_n(cells.begin(), size, capture.phase->layouts[wave + 1]);
+        }
+#endif
     }
     if (context.comboDiversity) SettledComboGuidance(score,waveColors,context);
     // Sum (count+1)/4 for each first-wave heart group, then multiply by
@@ -3833,7 +3852,7 @@ bool PHOrbAddsOrdinaryAttackCombo(const PHOrbBoard &board, const PHOrbRoute &bas
                 colors[cell] = (context.dynamicSpinners & (Bits(1) << cell)) ? context.spinnerStates[phase][cell] : layout.types[cell];
             }
             FirstWaveGroups removed{};
-            const auto score = EvaluateStatic(colors, context, &removed).result;
+            const auto score = EvaluateStatic(colors, context, {&removed}).result;
             Wave wave{{}, score.poisonErased, score.mortalPoisonErased};
             wave.groups.reserve(score.firstWaveCombos);
             for (unsigned index = 0; index < score.firstWaveCombos; ++index) {
@@ -3870,3 +3889,6 @@ bool PHOrbAddsOrdinaryAttackCombo(const PHOrbBoard &board, const PHOrbRoute &bas
 #include "PHOrbTimedFishing.inc"
 #include "PHOrbAssistFishing.inc"
 #include "PHOrbMonochromeTemplate.inc"
+#ifdef PH_ORB_RUST_SHADOW
+#include "PHOrbRustSimulation.inc"
+#endif

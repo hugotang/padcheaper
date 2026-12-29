@@ -8,6 +8,9 @@
 #import "PHOrbSkillWindow.h"
 #import "PHStageTeams.h"
 #include "PHOrbSolver.h"
+#ifdef PH_ORB_RUST_SHADOW
+#include "PHOrbRustSimulation.h"
+#endif
 #include "PHOrbMultiFishing.h"
 #include "PHOrbFishingTiming.h"
 #include "PHOrbMonochromeTemplate.h"
@@ -2165,6 +2168,10 @@ struct EightPreparationState {
             std::equal(std::begin(evaluation.goalHits),std::end(evaluation.goalHits),route.goalHits);
         NSDictionary *phases = verifiedReplay ? ColorPhaseTrace(predicted,checkedOptions,
             selectedMulti ? int(route.fishCell) : -1,leaderProof,originalLeaderGoals) : nil;
+#ifdef PH_ORB_RUST_SHADOW
+        const auto rust = verifiedReplay ? PHOrbCompareRustSimulation(predicted, checkedOptions,
+            selectedMulti ? int(route.fishCell) : -1) : PHOrbRustComparison{"skipped", "unverified-replay"};
+#endif
         NSDictionary *fourLeaderOutcome = verifiedReplay && recordFourLeader ?
             FourLeaderOutcome(leaderProof,originalLeaderGoals,predicted,goalPlan[@"teamTurnTier"],evaluation) : nil;
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -2174,6 +2181,11 @@ struct EightPreparationState {
             if (sharedSolo) session->_soloSupplementMS = supplementAfterMS;
             NSMutableDictionary *trace = [session->_searchTrace mutableCopy];
             trace[@"stageTiming"] = stageTiming;
+#ifdef PH_ORB_RUST_SHADOW
+            trace[@"rustSimulation"] = @{@"status":@(rust.status), @"reason":@(rust.reason),
+                @"matchedPhases":@(rust.matchedPhases), @"waves":@(rust.waves), @"groups":@(rust.groups),
+                @"sharedPhase":@(rust.sharedPhase), @"independentPhase":@(rust.independentPhase), @"wave":@(rust.wave)};
+#endif
             // Frame callbacks cover the complete queued job, including retries.
             // A short solve may finish before two frames can be sampled.
             trace[@"solveWindow"] = @{@"machine":@(PHOrbSolverMachine()), @"requestedThreads":@(options.threads),
