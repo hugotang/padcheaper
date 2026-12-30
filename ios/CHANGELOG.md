@@ -1,5 +1,11 @@
 # PADCheaper iOS 版本紀錄
 
+## 0.5.111-rust（2026-12-30 實驗版交付）
+
+- Rust v3 新增逐相位首消與總 Combo、連消、四消、各色最大消除組及首消心珠統計。所有相位都與 C++ 相符後，轉轉盤診斷才採用 Rust 結果。`stageTiming` 彙總同代攻擊補搜的輪數、候選數與改善次數。[版本說明](docs/release-0.5.111.md)
+- Windows 和 macOS 各通過 37 組輸入、259 個相位。Windows 另抽測 15,000 盤、187,295 個相位，並用前兩版的 10 盤實機紀錄核對 720 項欄位，全部相符。27 組歷史盤面與前版同為 115／135 次達標。[開發紀錄](docs/development.md)
+- CI #353 通過原生、Session、C++ ASan／UBSan、iPhoneOS arm64 編譯與嚴格簽章、瀏覽器和四輪模擬器測試。新版本的真機相位採用數、耗時及放手結果待驗。[CI #353](https://github.com/hugotang/padcheaper/actions/runs/52722114142) · [驗證收據](research/verification-0.5.111.json)
+
 ## 0.5.110-rust（2026-12-30 實驗版交付）
 
 - `colorPhases` 採用通過整盤核對的 Rust 首波與全波消色、首波獨立直行數。有差異或跳過比對時，整盤使用 C++ 診斷。`rustSimulation` 新增代次、比對微秒數、摘要來源和實際採用相位數，並保留在執行與轉轉歷史。[版本說明](docs/release-0.5.110.md)

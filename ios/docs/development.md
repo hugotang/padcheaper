@@ -1,6 +1,6 @@
 # 分批開發與待驗證清單
 
-## 2026-12-30　0.5.111-rust 逐相位 Combo、心珠與連消統計（exp/rust-ios，編譯測試中）
+## 2026-12-30　0.5.111-rust 逐相位 Combo、心珠與連消統計（exp/rust-ios，已交付）
 
 ### 0.5.110-rust 真機紀錄（C ABI v2）
 
@@ -16,8 +16,15 @@
 - `rustSimulation.abiVersion=3`。逐波盤面、分組和全部統計都與 C++ 相符後，轉轉盤的 `colorPhases.phases` 才採用 Rust 結果，並逐相位列出 `cascadeWaves`。活動限首消時 `combos` 只計首波，單項首消目標則按該目標計分。差異、跳過或相位維度不合時整盤回退至 C++。求路、隊長條件、回血估值、危險珠及放手判定由 C++ 負責。[核對](../src/PHOrbRustSimulation.inc) · [相位診斷](../src/PHOrbDiagnosticPresentation.inc)
 - `stageTiming` 的攻擊補搜耗時配上同代所有嘗試的 `attackAlternativePasses`、`attackAlternativeCandidates`、`attackAlternativeImprovements`。統計不完整時三項填 `null`。轉轉摘要隨同保留，搜尋頂層計數仍對應選中的嘗試。[Session](../src/PHOrbSession.mm) · [統計案例](../tests/orb_search_attempt_session_tests.inc)
 - 新增 G7、G8、G11、G21、G45～G47 的起盤和路徑。G11 相位 4 首消 8 Combo，其餘首消 7 再連消 1。G21 是 5×4 固定起點第 5 步撈心，G45 相位 1 有兩組心四消，G46 相位 3 多一條木直行。另有回復係數分子超過 255、第 100 個相位差異觸發整盤回退，以及 G11 盤面在普通與 8P 首消限定下的預覽案例。[重播及對照](../tests/orb_rust_simulation_tests.cpp) · [Session 預覽](../tests/orb_color_phase_session_tests.inc)
-- 已核對三份附件的 10 組路徑與相位常數、Rust 格式和 C++17 語法。Objective-C++ 變更片段以專案標頭和簡化平台宣告進行 libclang 語法解析。
-- 使用者於 2026-12-30 要求「編譯測試」。本批手動工作流採用 `solver_only=false`、`rust_shadow=true`、`ui_tests=full`。待驗 Rust 與 C++ 對照、Session、完整測試、iOS arm64 建置及交付。新版本真機待驗 v3 各相位計數與回退、額外耗時、連撈獨立相位、放手及多人同步。[版本說明](release-0.5.111.md)
+
+### 53171f0 編譯測試與交付
+
+- 使用者於 2026-12-30 要求「編譯測試」。手動工作流採用 `solver_only=false`、`rust_shadow=true`、`ui_tests=full`。CI #353 第 1 次在 `macos-26` 通過原生、Profiles、Session、求路、C++ ASan／UBSan、iPhoneOS arm64 編譯、嚴格簽章和瀏覽器測試。iOS 26.5 的 iPhone 15 模擬器通過 Scene 及舊版視窗的首次啟動與重啟，共四輪。模擬器介面使用標準 C++ 求路器，macOS Session 及交付的 dylib 啟用 Rust。[CI #353](https://github.com/hugotang/padcheaper/actions/runs/52722114142) · [版本說明](release-0.5.111.md)
+- Windows 通過 rustfmt、Clippy、主機與 `aarch64-apple-ios` Rust 靜態庫編譯、1,679 項目標檢查、831 個符號、五份生成標頭、12 套 Python／JavaScript 測試及可攜 C／C++ 測試。Windows 與 macOS 各通過 37 組輸入、259 個相位，涵蓋 10 條實機路徑、回復係數分子 476、零消除、v2 直行相容及第 100 個相位差異回退。Windows 額外抽測 15,000 盤、187,295 個相位，其中 5,951 盤帶獨立相位，Rust 與 C++ 及獨立驗算全部相符。[獨立驗算](../tests/orb_color_oracle.h)
+- Windows 將三份實機紀錄的 10 盤放手預測盤傳入 v3，逐相位與 0.5.109-rust、0.5.110-rust 留下的 12 個診斷欄位離線比對，60 個相位共 720 項全部相符。G11 合計 48 組、11 波，G21 合計 25 組、6 波。測試結果收在交付包 `verification/windows-recorded-v3.json`。
+- Windows 以 `daac858` 為基準，兩版各暖機一次再交替求路五輪，27 組歷史盤面各達標 115／135 次，`qualityLossRounds` 為空。舊 4P 8C 盤仍為首消 5、共 7 Combo，另有四轉轉加荊棘的原盤、換色及旋轉三組未達標。G19 兩版求路中位數為 580.015 和 581.367 ms，均為 27 步、首消 6 加 9 Combo。[歷史盤面比較](../research/orb_history_benchmark.py)
+- Windows 與 macOS 的 Coral B4、B5 普通搜尋每層各通過 24 條路徑、144 個相位。macOS B5 原盤三次 800 ms 測項用時 527、667、536 ms。B4 額外的條件式取色診斷仍為單取 0／48、連撈 0／24。B15 補搜兩平台皆達標 6／6、44 步。[首波驗算](../tools/verify_coral_first_waves.py)
+- 交付至 `E:/ipa/PADCheaper-0.5.111-rust`，核對 704 個檔案雜湊、705 個 ZIP 項目與 1,620 個相對連結。ZIP SHA-256 為 `a1f1af4ed445ee3a685e5114ef2382b03e2edbfe5af390efdc07d08fc2121d7c`。新版本真機待驗 v3 各相位統計及回退、比對耗時、連撈獨立相位、放手與多人同步。[驗證收據](../research/verification-0.5.111.json)
 
 ## 2026-12-30　0.5.110-rust 逐相位消色及獨立直行診斷（exp/rust-ios，已交付）
 
