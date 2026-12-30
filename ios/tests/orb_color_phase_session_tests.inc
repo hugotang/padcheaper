@@ -1,3 +1,5 @@
+#include "orb_attack_fixture.h"
+
 @interface PHOrbSession (SpinnerFailureDiagnosticsTests)
 - (void)rememberFailedSearch;
 @end
@@ -29,9 +31,9 @@ static void SpinnerCascadeStatsSessionTests() {
         Check(phases.count == 6, "G11 keeps all six spinner offsets");
 #ifdef PH_ORB_RUST_SHADOW
         NSDictionary *rust = trace[@"rustSimulation"];
-        Check([rust[@"abiVersion"] isEqual:@3] && [rust[@"summarySource"] isEqual:@"rust"] &&
+        Check([rust[@"abiVersion"] isEqual:@4] && [rust[@"summarySource"] isEqual:@"rust"] &&
             [rust[@"usedPhases"] isEqual:@6] && [rust[@"groups"] isEqual:@48] && [rust[@"waves"] isEqual:@11],
-            "G11 uses the complete v3 grid under both Combo policies");
+            "G11 uses the complete v4 grid under both Combo policies");
 #endif
         for (NSDictionary *phase in phases) {
             const bool direct = [phase[@"sharedPhase"] isEqual:@4];
@@ -49,8 +51,77 @@ static void SpinnerCascadeStatsSessionTests() {
     }
 }
 
+static void SpinnerShapeSessionTests() {
+    // Freeze G46's released layout (72ab2dc0fdae) and a second layout where
+    // the spinner decides whether a water cross appears beside a fire square.
+    for (bool recorded : {true,false}) {
+        auto engine=[[FakeOrbEngine alloc] initWithWidth:7 height:6];
+        auto &board=engine->live.board;
+        const char *layout=recorded ? "053212335324535232333533445255345325533222" :
+            "0002415" "0004111" "0005214" "4444444" "2310531" "3121052";
+        const unsigned start=recorded ? 28 : 0;
+        board.spinnerMask=UINT64_C(1) << (recorded ? 31 : 5);
+        board.spinnerColors=recorded ? 63 : 6;
+        board.fixedStart=uint8_t(start+1);
+        board.tapeMask=((UINT64_C(1)<<42)-1) & ~(UINT64_C(3)<<start);
+        for (unsigned i=0;i<42;++i) {
+            board.types[i]=uint8_t(layout[i]-'0');
+            board.flags[i]=board.tapeMask & (UINT64_C(1)<<i) ? PHOrbFlagTape : 0;
+        }
+        auto session=[[PHOrbSession alloc] initWithEngine:engine];
+        NSDictionary *settings=@{@"mode":@"manual",@"quality":@"fast",@"rules":@[],
+            @"goals":@[@{@"kind":@"match",@"colors":@(recorded ? 8 : 1),@"count":@1,@"length":@3}]};
+        Check([session configureSettings:settings] && Preview(session,engine) && !engine->stages,
+            "frozen shape preview does not stage input");
+        NSDictionary *trace=session.snapshot[@"searchTrace"];
+        NSArray *phases=trace[@"colorPhases"][@"phases"];
+        Check(phases.count==(recorded ? 6u : 2u),"shape previews retain every spinner offset");
+#ifdef PH_ORB_RUST_SHADOW
+        Check([trace[@"rustSimulation"][@"abiVersion"] isEqual:@4] &&
+            [trace[@"rustSimulation"][@"summarySource"] isEqual:@"rust"] &&
+            [trace[@"rustSimulation"][@"usedPhases"] isEqual:@(phases.count)],
+            "the full v4 shape grid is adopted for this preview");
+#endif
+        for (NSDictionary *phase in phases) {
+            if (recorded) {
+                Check([phase[@"lGroups"] isEqual:@[@0,@0,@1,@1,@0,@0]] && [phase[@"goalHits"] isEqual:@[@2]],
+                    "G46 retains both L groups and evaluates the requested light goal separately");
+            } else {
+                const BOOL cross=[phase[@"sharedPhase"] isEqual:@0];
+                Check([phase[@"crossGroups"] isEqual:@[@0,@(cross ? 1 : 0),@0,@0,@0,@0]] &&
+                    [phase[@"rowGroups"] isEqual:@[@0,@0,@0,@0,@1,@0]] &&
+                    [phase[@"squareGroups"] isEqual:@[@1,@0,@0,@0,@0,@0]],
+                    "only the cross changes when its top cell rotates");
+            }
+        }
+        if (recorded) {
+            // G46's frozen board can only repeat the same swap. Supply three
+            // missing optional shapes to observe the stop without a time race.
+            auto &team=engine->live.assistRecovery;
+            team.attackAwakeningsKnown=true;
+            team.attackRoster=AttackRosterFixture();
+            team.attackRoster.colors=8;
+            team.attackRoster.members[1]={};
+            auto &light=team.attackRoster.members[0];
+            light.attribute[0]=0; light.attribute[3]=1000;
+            light.four=light.tee=light.cross=4;
+            engine->live.enemyCombo.bonus.valid=true;
+            auto automatic=AssistSession(engine,settings);
+            Check(UntilPhase(automatic,engine,@"arming"),"the frozen release has a legal solo attack plan");
+            NSDictionary *attempt=automatic.snapshot[@"searchTrace"];
+            CheckSearchAttemptTrace(attempt);
+            NSArray *directions=attempt[@"stageTiming"][@"attackDirections"];
+            Check(directions.count==2 && ![directions[0][@"pastOneStallStop"] boolValue] &&
+                [directions[1][@"pastOneStallStop"] boolValue] && [attempt[@"stageTiming"][@"attackAlternativesStoppedEarly"] boolValue],
+                "the second unproductive direction stays observable before the two-stall stop");
+            [automatic stopByUser];
+        }
+    }
+}
+
 static void ColorPhaseDiagnosticSessionTests() {
     SpinnerCascadeStatsSessionTests();
+    SpinnerShapeSessionTests();
     // Keep only an equal-colour adjacent pair movable: preview returns the
     // same known failed layout, independent of search beam or route length.
     FakeOrbEngine *engine = [FakeOrbEngine new];

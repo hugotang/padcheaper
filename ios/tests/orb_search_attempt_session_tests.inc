@@ -1,3 +1,5 @@
+#include <cmath>
+
 static void SearchAttemptPolicyTests() {
     // Model elapsed work, independent of the host's beam speed. The 0.5.107
     // 5,550 ms failed generation retained no per-stage split.
@@ -340,6 +342,33 @@ static void CheckSearchAttemptTrace(NSDictionary *trace) {
     Check([trace[@"totalElapsedMS"] unsignedLongLongValue] >= wallMS,
         "the complete job covers the summed wall time of its search attempts");
     NSDictionary *timing = trace[@"stageTiming"];
+    NSArray<NSDictionary *> *directions = timing[@"attackDirections"];
+    Check([directions isKindOfClass:NSArray.class] && directions.count == attackPasses,
+        "attack direction receipts cover every attempted pass, including link rescue");
+    NSUInteger cursor = 0;
+    for (NSUInteger i = 0; i < attempts.count; ++i) {
+        NSDictionary *attempt = attempts[i];
+        unsigned candidates = 0, improvements = 0;
+        double elapsed = 0;
+        const unsigned count = [attempt[@"attackAlternativePasses"] unsignedIntValue];
+        for (unsigned j = 0; j < count && cursor < directions.count; ++j) {
+            NSDictionary *direction = directions[cursor++];
+            const bool rescue = [direction[@"linkRescue"] boolValue];
+            const bool hypothetical = [direction[@"pastOneStallStop"] boolValue];
+            Check([direction[@"attemptIndex"] isEqual:@(i)] && direction[@"goal"][@"kind"] &&
+                [direction[@"skippedRescores"] unsignedIntValue] <= [direction[@"candidates"] unsignedIntValue] &&
+                (!hypothetical || (j && !rescue && [attempt[@"stopStalledAttackAlternatives"] boolValue])) &&
+                (rescue ? direction[@"elapsedMS"] == NSNull.null : [direction[@"elapsedMS"] isKindOfClass:NSNumber.class]),
+                "each direction carries its attempt, optional goal, comparison scope and timer");
+            candidates += [direction[@"candidates"] unsignedIntValue];
+            improvements += [direction[@"improved"] boolValue];
+            if (!rescue) elapsed += [direction[@"elapsedMS"] doubleValue];
+        }
+        Check(candidates == [attempt[@"attackAlternativeCandidates"] unsignedIntValue] &&
+            improvements == [attempt[@"attackAlternativeImprovements"] unsignedIntValue] &&
+            std::abs(elapsed - [attempt[@"attackAlternativeMS"] doubleValue]) < 0.0001,
+            "per-direction receipts reconcile to their own attempt, with only post-solution time charged");
+    }
     Check([timing[@"attackAlternativePasses"] isEqual:(complete ? @(attackPasses) : (id)NSNull.null)] &&
         [timing[@"attackAlternativeCandidates"] isEqual:(complete ? @(attackCandidates) : (id)NSNull.null)] &&
         [timing[@"attackAlternativeImprovements"] isEqual:(complete ? @(attackImprovements) : (id)NSNull.null)],

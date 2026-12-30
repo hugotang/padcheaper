@@ -36,10 +36,7 @@
     } else if (![self readUnmatchableRecovery:state reason:&reason]) {
         reason=reason ?: @"缺少可核對的原生不可消回復資料";
     }
-    unsigned colors=0;
-    for (unsigned c=0;!reason && c<5;++c) if (!(state->board.unmatchableColors&(1u<<c)) &&
-        state->unmatchableRecovery.providers[c] && state->unmatchableRecovery.perColor[c]>=state->unmatchableTurns)
-        colors|=1u<<c;
+    const unsigned colors=reason ? 0 : PHOrbEligibleUnmatchableRecoveryColors(state);
     if (!reason && !colors) reason=@"未確認能以可消屬性四連覆蓋剩餘回合的二體攻擊／不可消回復潛覺";
     NSMutableDictionary *trace=[[self unmatchableRecoveryTrace:state status:colors ? @"planned" : @"no-provider"] mutableCopy];
     trace[@"scope"]=@"solo-current-team-first-native-four-full-duration-existing-orb-cascade";

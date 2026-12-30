@@ -1300,22 +1300,8 @@ struct EightPreparationState {
             [self recordPlanningStatus:@"unmatchable-recovery-unavailable" reason:_message]; return;
         }
         if (_requiredWaitRules && _preview.unmatchableRecovery.valid) _unmatchableRecoveryRequired=true;
-        if (_requiredWaitRules) {
-            const auto &e=_preview.assistRecovery;
-            const bool shield=e.leaderShieldKnown && !e.leaderShieldUnavailable &&
-                (e.leaderShieldGoals.count || e.leaderShieldMinimumCombo);
-            if (!shield && [_engine respondsToSelector:@selector(readEnemyTurnBound:frame:)])
-                [_engine readEnemyTurnBound:&_preview frame:_frame];
-            _goalPlan=PHOrbPlanForSkillCooldown(_goalPlan,&_preview);
-            NSMutableDictionary *trace=[_requiredWaitTrace mutableCopy];
-            trace[@"status"]=[_goalPlan[@"available"] boolValue] ? @"planned" : @"blocked";
-            trace[@"tier"]=_goalPlan[@"teamTurnTier"] ?: @"";
-            trace[@"reason"]=_goalPlan[@"teamTurnReason"] ?: _goalPlan[@"message"] ?: @"";
-            trace[@"enemyTurnBoundKnown"]=@(_preview.enemyTurn.known);
-            _requiredWaitTrace=[trace copy];
-            NSMutableDictionary *plan=[_goalPlan mutableCopy]; plan[@"skillCooldownWaitTrace"]=_requiredWaitTrace;
-            _goalPlan=[plan copy];
-        } else _goalPlan=PHOrbPlanForTeamTurn(_goalPlan,&_preview,
+        if (_requiredWaitRules) [self planRequiredCooldown];
+        else _goalPlan=PHOrbPlanForTeamTurn(_goalPlan,&_preview,
             (assistForBoard && _preview.assistRecovery.turns) || _preview.unmatchableRecovery.valid);
         if (_preview.unmatchableRecovery.valid) {
             const unsigned colors=[_unmatchableTrace[@"eligibleColors"] unsignedIntValue];
@@ -1354,7 +1340,8 @@ struct EightPreparationState {
     // retains the configured minimum alongside native leader/enemy minima.
     const NSUInteger totalCombo = MAX(((leaderMinimum && ![_goalPlan[@"teamTurnPreserveRequiredGoals"] boolValue]) || _fourPuzzle) ? NSUInteger(0) : _minimumTotalCombo,
         [_goalPlan[@"teamTurnLeaderMinimumCombo"] unsignedIntegerValue]);
-    if ((_auto.active() || _fixedOnceActive) && !_auto.eight() && (!fixedBoard || [self fixedAttackBoard])) {
+    if ((_auto.active() || _fixedOnceActive) && !_auto.eight() && (!fixedBoard || [self fixedAttackBoard]) &&
+        !_goalPlan[@"skillCooldownBlockedGoal"]) {
         const bool ignore = _ignoreComboAbsorb && !fixedBoard &&
             !_activeProfile[@"activity"] && _preview.multiplayer.kind == PHOrbMultiplayerNone &&
             _preview.identity.sourceMode == 0 && PHBattleIsSinglePlayer(_preview.identity.entryMode,_preview.identity.multiplayer);
@@ -1701,6 +1688,7 @@ struct EightPreparationState {
         PHOrbSolveStatus result = PHOrbSolveStatus::NoRoute;
         NSDictionary *selectedAssist = @{};
         NSMutableArray<NSMutableDictionary *> *attempts = [NSMutableArray array];
+        NSMutableArray *attackDirections = [NSMutableArray array];
         NSInteger selectedAttemptIndex = -1;
         NSString *soloRetrySkipped = solo ? @"not-required" : @"not-single-player";
         NSString *singleNotAttempted = [singleFishingEligibility isEqual:@"eligible"] ?
@@ -1723,6 +1711,7 @@ struct EightPreparationState {
             const auto status = attackPrefix ? PHOrbSolveFixedAttackSuffix(board,trial,*attackPrefix,*cancel,candidate) :
                 PHOrbSolve(board,trial,*cancel,candidate);
             NSMutableDictionary *attempt = SearchAttemptTrace(trial, status, candidate, start, attemptStart);
+            AppendAttackDirections(attackDirections, candidate, attempts.count);
             [attempt addEntriesFromDictionary:details]; [attempts addObject:attempt];
             return status;
         };
@@ -2145,6 +2134,7 @@ struct EightPreparationState {
         NSDictionary *stageTiming = @{@"ordinaryMS":@(ordinaryMS), @"singleFishingMS":@(beforeMultiMS - ordinaryMS),
             @"multiFishingMS":@(beforeQualityMS - beforeMultiMS), @"attackRefinementMS":@(searchElapsed - beforeQualityMS),
             @"retryMS":@(retryMS), @"attackAlternativeMS":@(attackAlternativeMS), @"attackAlternativesStoppedEarly":@(stoppedEarly),
+            @"attackDirections":[attackDirections copy],
             @"attackAlternativePasses":totalStatisticsComplete ? @(attackAlternativePasses) : (id)NSNull.null,
             @"attackAlternativeCandidates":totalStatisticsComplete ? @(attackAlternativeCandidates) : (id)NSNull.null,
             @"attackAlternativeImprovements":totalStatisticsComplete ? @(attackAlternativeImprovements) : (id)NSNull.null,
@@ -2192,7 +2182,7 @@ struct EightPreparationState {
         // Keep the bounded phase table on this worker. Time includes the C++
         // reference and Rust comparison, outside the selected search budget.
         NSString *source = phases[@"summarySource"];
-        NSDictionary *rustSimulation = @{@"generation":@(generation), @"abiVersion":@3, @"status":@(rust.status), @"reason":@(rust.reason),
+        NSDictionary *rustSimulation = @{@"generation":@(generation), @"abiVersion":@4, @"status":@(rust.status), @"reason":@(rust.reason),
             @"matchedPhases":@(rust.matchedPhases), @"waves":@(rust.waves), @"groups":@(rust.groups),
             @"sharedPhase":@(rust.sharedPhase), @"independentPhase":@(rust.independentPhase), @"wave":@(rust.wave),
             @"comparisonMicros":std::strcmp(rust.status,"skipped") ? @(comparisonMicros) : (id)NSNull.null,

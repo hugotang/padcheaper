@@ -63,8 +63,16 @@ const char *RustSummaryMismatch(const Score &cpp, const PHOrbPhaseStats &rust, i
     return nullptr;
 }
 
+const char *RustShapeMismatch(const PHOrbPhaseShapes &cpp, const PHOrbPhaseShapes &rust) {
+    if (!std::equal(std::begin(cpp.lGroups), std::end(cpp.lGroups), rust.lGroups)) return "l-groups";
+    if (!std::equal(std::begin(cpp.crossGroups), std::end(cpp.crossGroups), rust.crossGroups)) return "cross-groups";
+    if (!std::equal(std::begin(cpp.rowGroups), std::end(cpp.rowGroups), rust.rowGroups)) return "row-groups";
+    if (!std::equal(std::begin(cpp.squareGroups), std::end(cpp.squareGroups), rust.squareGroups)) return "square-groups";
+    return nullptr;
+}
+
 PHOrbRustComparison CompareRustPhases(const PHOrbBoard &released, const PHOrbSolveOptions &options,
-    int independentCell, decltype(&ph_orb_simulate_phase_v3) simulate) noexcept {
+    int independentCell, decltype(&ph_orb_simulate_phase_v4) simulate) noexcept {
     if (!PHOrbBoardValid(&released)) return {"error", "invalid-board"};
     // This policy can clear blocked colors after the first native-order group.
     if (options.fixedBoard.unmatchableRecoveryColors) return {"skipped", "unmatchable-recovery"};
@@ -97,6 +105,10 @@ PHOrbRustComparison CompareRustPhases(const PHOrbBoard &released, const PHOrbSol
                 int wave = -1;
                 const char *reason = RustPhaseMismatch(cpp, rust.phase, size, wave);
                 if (!reason) reason = RustSummaryMismatch(score, rust.summary, wave);
+                if (!reason) {
+                    wave = 0;
+                    reason = RustShapeMismatch(FirstWaveShapes(score.result, layout, cpp.groups, context), rust.shapes);
+                }
                 if (reason) {
                     report.status = "mismatch";
                     report.reason = reason;
@@ -105,7 +117,7 @@ PHOrbRustComparison CompareRustPhases(const PHOrbBoard &released, const PHOrbSol
                     report.wave = wave;
                     return report;
                 }
-                report.summaries.values[report.matchedPhases] = rust.summary;
+                report.summaries.values[report.matchedPhases] = {rust.summary, rust.shapes};
                 ++report.matchedPhases;
                 report.waves += cpp.waves;
                 if (cpp.waves) report.groups += cpp.groupEnds[cpp.waves - 1];
@@ -122,5 +134,5 @@ PHOrbRustComparison CompareRustPhases(const PHOrbBoard &released, const PHOrbSol
 
 PHOrbRustComparison PHOrbCompareRustSimulation(const PHOrbBoard &released,
     const PHOrbSolveOptions &options, int independentCell) noexcept {
-    return CompareRustPhases(released, options, independentCell, ph_orb_simulate_phase_v3);
+    return CompareRustPhases(released, options, independentCell, ph_orb_simulate_phase_v4);
 }

@@ -58,6 +58,14 @@ struct PhaseStats {
     heart_recovery_units: u16,
 }
 
+#[repr(C)]
+struct PhaseShapes {
+    l_groups: [u8; BASIC_COLORS],
+    cross_groups: [u8; BASIC_COLORS],
+    row_groups: [u8; BASIC_COLORS],
+    square_groups: [u8; BASIC_COLORS],
+}
+
 // Each entry point returns its original C layout from one simulation.
 #[repr(C)]
 pub struct PhaseResult {
@@ -71,6 +79,13 @@ pub struct PhaseResultV3 {
     summary: PhaseStats,
 }
 
+#[repr(C)]
+pub struct PhaseResultV4 {
+    phase: Phase,
+    summary: PhaseStats,
+    shapes: PhaseShapes,
+}
+
 const _: () = {
     assert!(size_of::<Board>() == 72 && offset_of!(Board, types) == 24);
     assert!(size_of::<Phase>() == 760 && offset_of!(Phase, group_ends) == 742);
@@ -80,9 +95,15 @@ const _: () = {
     assert!(offset_of!(PhaseStats, largest_groups) == 16);
     assert!(offset_of!(PhaseStats, heart_recovery_units) == 22);
     assert!(size_of::<PhaseResultV3>() == 784 && offset_of!(PhaseResultV3, summary) == 760);
+    assert!(size_of::<PhaseShapes>() == 24 && offset_of!(PhaseShapes, cross_groups) == 6);
+    assert!(
+        offset_of!(PhaseShapes, row_groups) == 12 && offset_of!(PhaseShapes, square_groups) == 18
+    );
+    assert!(size_of::<PhaseResultV4>() == 808 && offset_of!(PhaseResultV4, summary) == 760);
+    assert!(offset_of!(PhaseResultV4, shapes) == 784);
 };
 
-impl PhaseResultV3 {
+impl PhaseResultV4 {
     // Every valid release, even a motionless one, has at least one phase.
     const INVALID: Self = Self {
         phase: Phase {
@@ -110,11 +131,68 @@ impl PhaseResultV3 {
             largest_groups: [0; BASIC_COLORS],
             heart_recovery_units: 0,
         },
+        shapes: PhaseShapes {
+            l_groups: [0; BASIC_COLORS],
+            cross_groups: [0; BASIC_COLORS],
+            row_groups: [0; BASIC_COLORS],
+            square_groups: [0; BASIC_COLORS],
+        },
     };
 }
 
+impl PhaseShapes {
+    fn record(&mut self, group: u64, color: usize, count: usize, width: usize, height: usize) {
+        // Count a connected group once even if it spans multiple full rows.
+        let row = (1u64 << width) - 1;
+        if count >= width && (0..height).any(|y| (group >> (y * width)) & row == row) {
+            self.row_groups[color] += 1;
+        }
+        if count != 5 && count != 9 {
+            return;
+        }
+
+        // Align the marked cells to their bounding box. The topmost cell
+        // need not be the leftmost cell of a rotated L or a cross.
+        let top = group.trailing_zeros() as usize / width;
+        let mut left = width;
+        let mut rest = group;
+        while rest != 0 {
+            left = left.min(rest.trailing_zeros() as usize % width);
+            rest &= rest - 1;
+        }
+        if left + 3 > width || top + 3 > height {
+            return;
+        }
+        let cells = group >> (top * width + left);
+        let horizontal = 0b111u64;
+        let vertical = 1u64 | (1 << width) | (1 << (2 * width));
+        if count == 9 {
+            if cells == (vertical | (vertical << 1) | (vertical << 2)) {
+                self.square_groups[color] += 1;
+            }
+        } else if cells == ((horizontal << width) | (vertical << 1)) {
+            self.cross_groups[color] += 1;
+        } else {
+            let contains = |line: u64| cells & line == line;
+            if (contains(horizontal) || contains(horizontal << (2 * width)))
+                && (contains(vertical) || contains(vertical << 2))
+            {
+                self.l_groups[color] += 1;
+            }
+        }
+    }
+}
+
 impl PhaseStats {
-    fn record(&mut self, cells: &Layout, group: u64, wave: usize, width: usize, height: usize) {
+    fn record(
+        &mut self,
+        cells: &Layout,
+        group: u64,
+        wave: usize,
+        width: usize,
+        height: usize,
+        shapes: &mut PhaseShapes,
+    ) {
         let start = group.trailing_zeros() as usize;
         let color = usize::from(cells[start]);
         if color >= BASIC_COLORS {
@@ -126,6 +204,7 @@ impl PhaseStats {
         }
         self.colors.first_wave_colors |= 1 << color;
         let count = group.count_ones() as usize;
+        shapes.record(group, color, count, width, height);
         self.largest_groups[color] = self.largest_groups[color].max(count as u8);
         if count == 4 {
             self.first_wave_fours += 1;
@@ -164,9 +243,9 @@ impl Board {
             && self.types[..size].iter().all(|&color| color < COLORS)
     }
 
-    fn simulate(&self, independent_cell: i32, shared: u32, independent: u32) -> PhaseResultV3 {
+    fn simulate(&self, independent_cell: i32, shared: u32, independent: u32) -> PhaseResultV4 {
         if !self.valid() {
-            return PhaseResultV3::INVALID;
+            return PhaseResultV4::INVALID;
         }
         let width = usize::from(self.width);
         let height = usize::from(self.height);
@@ -175,13 +254,13 @@ impl Board {
         let target: u64 = match independent_cell {
             -1 => 0,
             cell if (0..size as i32).contains(&cell) && dynamic & (1 << cell) != 0 => 1 << cell,
-            _ => return PhaseResultV3::INVALID,
+            _ => return PhaseResultV4::INVALID,
         };
         let variants = self.spinner_colors.count_ones();
         let shared_phases = if dynamic == target { 1 } else { variants };
         let independent_phases = if target == 0 { 1 } else { variants };
         if shared >= shared_phases || independent >= independent_phases {
-            return PhaseResultV3::INVALID;
+            return PhaseResultV4::INVALID;
         }
 
         // Unlocked spinners advance together from their observed colors. Only
@@ -193,7 +272,7 @@ impl Board {
                 continue;
             }
             if self.spinner_colors & (1 << *color) == 0 {
-                return PhaseResultV3::INVALID;
+                return PhaseResultV4::INVALID;
             }
             let steps = if bit == target { independent } else { shared };
             for _ in 0..steps {
@@ -206,7 +285,7 @@ impl Board {
             }
         }
 
-        let mut result = PhaseResultV3::INVALID;
+        let mut result = PhaseResultV4::INVALID;
         let phase = &mut result.phase;
         phase.shared_phases = shared_phases as u8;
         phase.independent_phases = independent_phases as u8;
@@ -222,7 +301,9 @@ impl Board {
                 pending &= !group;
                 if group.count_ones() >= u32::from(self.min_match) {
                     phase.groups[count] = group;
-                    result.summary.record(&cells, group, wave, width, height);
+                    result
+                        .summary
+                        .record(&cells, group, wave, width, height, &mut result.shapes);
                     count += 1;
                     erased |= group;
                 }
@@ -331,7 +412,7 @@ pub extern "C" fn ph_orb_simulate_phase_v1(
     shared: u32,
     independent: u32,
 ) -> Phase {
-    ph_orb_simulate_phase_v3(board, independent_cell, shared, independent).phase
+    ph_orb_simulate_phase_v4(board, independent_cell, shared, independent).phase
 }
 
 #[no_mangle]
@@ -341,7 +422,7 @@ pub extern "C" fn ph_orb_simulate_phase_v2(
     shared: u32,
     independent: u32,
 ) -> PhaseResult {
-    let result = ph_orb_simulate_phase_v3(board, independent_cell, shared, independent);
+    let result = ph_orb_simulate_phase_v4(board, independent_cell, shared, independent);
     PhaseResult {
         phase: result.phase,
         summary: result.summary.colors,
@@ -355,6 +436,20 @@ pub extern "C" fn ph_orb_simulate_phase_v3(
     shared: u32,
     independent: u32,
 ) -> PhaseResultV3 {
+    let result = ph_orb_simulate_phase_v4(board, independent_cell, shared, independent);
+    PhaseResultV3 {
+        phase: result.phase,
+        summary: result.summary,
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn ph_orb_simulate_phase_v4(
+    board: Board,
+    independent_cell: i32,
+    shared: u32,
+    independent: u32,
+) -> PhaseResultV4 {
     std::panic::catch_unwind(|| board.simulate(independent_cell, shared, independent))
-        .unwrap_or(PhaseResultV3::INVALID)
+        .unwrap_or(PhaseResultV4::INVALID)
 }

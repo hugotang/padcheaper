@@ -212,6 +212,20 @@ NSDictionary *FourSupplyTrace(const PHOrbFourSupply &supply, bool providersKnown
     return [trace copy];
 }
 
+void AppendAttackDirections(NSMutableArray *directions, const PHOrbRoute &route, NSUInteger attemptIndex) {
+    for (unsigned i = 0; i < route.attackAlternativePasses; ++i) {
+        const auto &direction = route.attackDirections[i];
+        PHOrbGoalSet focus{};
+        focus.count = 1;
+        focus.items[0] = direction.goal;
+        [directions addObject:@{@"attemptIndex":@(attemptIndex), @"goal":PHOrbGoalsJSON(&focus).firstObject,
+            @"linkRescue":@(direction.linkRescue), @"candidates":@(direction.candidates),
+            @"skippedRescores":@(direction.skippedRescores), @"improved":@(direction.improved),
+            @"pastOneStallStop":@(direction.pastOneStallStop),
+            @"elapsedMS":direction.linkRescue ? (id)NSNull.null : @(direction.elapsedMicros / 1000.0)}];
+    }
+}
+
 NSDictionary *BeamExpansionTrace(const PHOrbRoute &route) {
     const auto &d = route.beamExpansion;
     if (!d.peakWorkers) return @{@"known":@NO};
@@ -233,7 +247,7 @@ id RustSimulationForGeneration(NSDictionary *search, NSNumber *generation) {
 // A later tier may have dropped a recipe or attack requirement.
 NSDictionary *SpinnerPhaseResult(const PHOrbBoard &board, const PHOrbSolveOptions &options,
                                  NSDictionary *leaderProof, const PHOrbGoalSet &leaderGoals,
-                                 const PHOrbPhaseStats *summary) {
+                                 const PHOrbPhaseSummaries::Entry *entry) {
     PHOrbEvaluation value{};
     if (!PHOrbEvaluateWithOptions(board,options,value)) return nil;
     id leaderMet = leaderProof[@"originalLeaderMet"] ?: NSNull.null;
@@ -241,35 +255,41 @@ NSDictionary *SpinnerPhaseResult(const PHOrbBoard &board, const PHOrbSolveOption
         PHOrbEvaluation original{};
         if (PHOrbEvaluate(board,leaderGoals,original)) leaderMet = @(original.goalsMet);
     }
-    PHOrbEvaluation shapes{};
-    const uint8_t *pureColumns = shapes.goalHits;
-    if (summary) {
+    uint8_t columns[PHOrbBasicTypes]{};
+    PHOrbPhaseShapes fallback{};
+    if (entry) {
         // This evaluation is local to the display. Only activity scoring limits
         // the Combo total. A first-wave goal restricts its own hits separately.
-        pureColumns = summary->colors.pureColumnGroups;
-        value.firstWaveCombos = summary->firstWaveCombos;
-        value.combos = options.activity.firstWaveOnly ? summary->firstWaveCombos : summary->allWaveCombos;
-        value.cascadeWaves = summary->cascadeWaves;
-        value.firstWaveFours = summary->firstWaveFours;
-        value.firstWaveFourColors = summary->firstWaveFourColors;
-        value.firstWaveHeartOrbs = summary->firstWaveHeartOrbs;
-        value.heartMatches = summary->heartMatches;
-        value.heartFours = summary->heartFours;
-        value.heartRecoveryUnits = summary->heartRecoveryUnits;
-        std::copy_n(summary->largestGroups, PHOrbBasicTypes, value.largestGroups);
-    } else if (!PHOrbEvaluate(board,PHOrbPureColumnGoals(),shapes)) return nil;
+        const auto &summary = entry->stats;
+        std::copy_n(summary.colors.pureColumnGroups, PHOrbBasicTypes, columns);
+        value.firstWaveCombos = summary.firstWaveCombos;
+        value.combos = options.activity.firstWaveOnly ? summary.firstWaveCombos : summary.allWaveCombos;
+        value.cascadeWaves = summary.cascadeWaves;
+        value.firstWaveFours = summary.firstWaveFours;
+        value.firstWaveFourColors = summary.firstWaveFourColors;
+        value.firstWaveHeartOrbs = summary.firstWaveHeartOrbs;
+        value.heartMatches = summary.heartMatches;
+        value.heartFours = summary.heartFours;
+        value.heartRecoveryUnits = summary.heartRecoveryUnits;
+        std::copy_n(summary.largestGroups, PHOrbBasicTypes, value.largestGroups);
+    } else if (!PHOrbEvaluateFirstWaveShapes(board, columns, fallback)) return nil;
+    const auto &shapes = entry ? entry->shapes : fallback;
     NSMutableArray *columnGroups = [NSMutableArray array], *goalHits = [NSMutableArray array];
+    NSMutableArray *lGroups = [NSMutableArray array], *crossGroups = [NSMutableArray array];
     NSMutableArray *rows = [NSMutableArray array], *squares = [NSMutableArray array], *largest = [NSMutableArray array];
     for (unsigned c = 0; c < PHOrbBasicTypes; ++c) {
-        [columnGroups addObject:@(pureColumns[c])];
-        [rows addObject:@(value.rowGroups[c])];
-        [squares addObject:@(value.squareGroups[c])];
+        [columnGroups addObject:@(columns[c])];
+        [lGroups addObject:@(shapes.lGroups[c])];
+        [crossGroups addObject:@(shapes.crossGroups[c])];
+        [rows addObject:@(shapes.rowGroups[c])];
+        [squares addObject:@(shapes.squareGroups[c])];
         [largest addObject:@(value.largestGroups[c])];
     }
     for (unsigned g = 0; g < options.goals.count; ++g) [goalHits addObject:@(value.goalHits[g])];
     return @{@"originalLeaderMet":leaderMet, @"goalsMet":@(value.goalsMet), @"goalHits":goalHits,
         @"firstWaveCombos":@(value.firstWaveCombos), @"combos":@(value.combos), @"cascadeWaves":@(value.cascadeWaves),
-        @"pureColumnGroups":columnGroups, @"rowGroups":rows, @"squareGroups":squares, @"largestGroups":largest,
+        @"pureColumnGroups":columnGroups, @"lGroups":lGroups, @"crossGroups":crossGroups,
+        @"rowGroups":rows, @"squareGroups":squares, @"largestGroups":largest,
         @"firstWaveFourColors":@(value.firstWaveFourColors), @"firstWaveFours":@(value.firstWaveFours),
         @"effectiveAttackFourColors":@(value.attackFourColors), @"resolvedAttackColors":@(value.resolvedAttackColors),
         @"attackShapeHeuristic":@(value.attackShapeValue), @"firstWaveHeartOrbs":@(value.firstWaveHeartOrbs),
@@ -326,10 +346,10 @@ NSDictionary *ColorPhaseTrace(const PHOrbBoard &released, const PHOrbSolveOption
                 board.types[i] = PHOrbSpinnerType(&released,i,independent && i == unsigned(independentSpinner) ? target : shared);
             board.spinnerMask = 0; board.spinnerColors = 0;
             unsigned matched = 0, firstWaveColors = 0;
-            const auto *summary = verified ? &verified[shared * targetVariants + target] : nullptr;
-            if (summary) {
-                firstWaveColors = summary->colors.firstWaveColors;
-                matched = probe.goals.bonusFirstWave ? firstWaveColors : summary->colors.allWaveColors;
+            const auto *entry = verified ? &verified[shared * targetVariants + target] : nullptr;
+            if (entry) {
+                firstWaveColors = entry->stats.colors.firstWaveColors;
+                matched = probe.goals.bonusFirstWave ? firstWaveColors : entry->stats.colors.allWaveColors;
             } else {
                 PHOrbEvaluation evaluation{};
                 if (!PHOrbEvaluateWithOptions(board,probe,evaluation)) return @{ @"valid":@NO };
@@ -353,7 +373,7 @@ NSDictionary *ColorPhaseTrace(const PHOrbBoard &released, const PHOrbSolveOption
             NSMutableDictionary *phase = [@{@"sharedPhase":@(shared),@"independentPhase":independent ? @(target) : @(-1),
                 @"matchedColors":@(matched),@"firstWaveColors":@(firstWaveColors),@"deficits":deficits} mutableCopy];
             if (released.spinnerMask) {
-                NSDictionary *detail = SpinnerPhaseResult(board,frozenOptions,leaderProof,leaderGoals,summary);
+                NSDictionary *detail = SpinnerPhaseResult(board,frozenOptions,leaderProof,leaderGoals,entry);
                 if (!detail) return @{@"valid":@NO};
                 id met = detail[@"originalLeaderMet"];
                 if (met == NSNull.null) leaderUnknown = true;

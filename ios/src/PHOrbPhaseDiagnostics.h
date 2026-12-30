@@ -18,13 +18,29 @@ struct PHOrbPhaseStats {
     uint16_t heartRecoveryUnits;
 };
 
+// v4 counts marked, connected groups on the first removal, once per shape
+// and group. Adjacent full rows of a single color can form one group.
+struct PHOrbPhaseShapes {
+    uint8_t lGroups[PHOrbBasicTypes], crossGroups[PHOrbBasicTypes];
+    uint8_t rowGroups[PHOrbBasicTypes], squareGroups[PHOrbBasicTypes];
+};
+
+// C++ fallback for a frozen spinner offset. Keep extra counters out of
+// PHOrbEvaluation, which the beam copies for every candidate.
+bool PHOrbEvaluateFirstWaveShapes(const PHOrbBoard &board, uint8_t (&columns)[PHOrbBasicTypes],
+                                 PHOrbPhaseShapes &shapes) noexcept;
+
 // Shared phase is the outer loop, independent source phase the inner loop.
 // Publish the dimensions only once every entry has been verified.
 struct PHOrbPhaseSummaries {
+    struct Entry {
+        PHOrbPhaseStats stats;
+        PHOrbPhaseShapes shapes;
+    };
     unsigned sharedCount = 0, independentCount = 0;
-    PHOrbPhaseStats values[PHOrbTypes * PHOrbTypes]{};
+    Entry values[PHOrbTypes * PHOrbTypes]{};
 
-    const PHOrbPhaseStats *forGrid(unsigned shared, unsigned independent) const noexcept {
+    const Entry *forGrid(unsigned shared, unsigned independent) const noexcept {
         if (!shared || !independent || shared > PHOrbTypes || independent > PHOrbTypes ||
             shared != sharedCount || independent != independentCount) return nullptr;
         return values;

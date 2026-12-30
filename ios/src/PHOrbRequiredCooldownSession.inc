@@ -27,9 +27,45 @@ static BOOL RequiredCooldownRule(NSDictionary *rule) {
     _requiredWaitTrace=@{@"status":@"pending-plan",@"rules":rules,@"observedTurn":@(_observedTurn),
         @"wave":@(_live.wave),@"deferred":@YES,@"skillConfirmed":@NO,
         @"futureChargeKnown":@NO,@"survivalKnown":@NO};
-    for (NSUInteger i=0;i<_skillRules.count;++i) if (required & (1u<<i))
-        _ruleDecisions[i]=[_ruleDecisions[i] stringByAppendingString:@"；本回合嘗試減傷回血，下一回合重查技能"];
     return YES;
+}
+- (void)planRequiredCooldown {
+    const auto &leader=_preview.assistRecovery;
+    const bool shield=leader.leaderShieldKnown && !leader.leaderShieldUnavailable &&
+        (leader.leaderShieldGoals.count || leader.leaderShieldMinimumCombo);
+    if (!shield && [_engine respondsToSelector:@selector(readEnemyTurnBound:frame:)])
+        [_engine readEnemyTurnBound:&_preview frame:_frame];
+
+    NSMutableDictionary *plan=[PHOrbPlanForSkillCooldown(_goalPlan,&_preview) mutableCopy];
+    NSMutableDictionary *trace=[_requiredWaitTrace mutableCopy];
+    const BOOL available=[plan[@"available"] boolValue];
+    if (available) {
+        for (NSUInteger i=0;i<_skillRules.count;++i) if (_requiredWaitRules & (1u<<i))
+            _ruleDecisions[i]=[_ruleDecisions[i] stringByAppendingString:@"；本回合嘗試減傷回血，下一回合重查技能"];
+    } else if (plan[@"skillCooldownBlockedGoal"]) {
+        NSMutableArray *charges=[NSMutableArray array];
+        for (NSDictionary *rule in trace[@"rules"]) {
+            NSDictionary *decision=rule[@"nativeDecision"];
+            const unsigned charge=[decision[@"charge"] unsignedIntValue];
+            const unsigned cooldown=charge+[decision[@"bodyChargeDeficit"] unsignedIntValue];
+            [charges addObject:[NSString stringWithFormat:@"第 %@ 格 #%@ 本體冷卻中（充能 %u/%u）",
+                rule[@"slot"],decision[@"number"],charge,cooldown]];
+        }
+        plan[@"message"]=[NSString stringWithFormat:@"%@，%@",[charges componentsJoinedByString:@"、"],plan[@"message"]];
+        plan[@"teamTurnReason"]=plan[@"message"];
+        trace[@"blocker"]=@"unmatchable-goal";
+        trace[@"blockedGoal"]=plan[@"skillCooldownBlockedGoal"];
+        trace[@"unmatchableColors"]=@(_preview.board.unmatchableColors);
+        trace[@"unmatchableTurns"]=@(_preview.unmatchableTurns);
+    }
+    trace[@"status"]=available ? @"planned" : @"blocked";
+    trace[@"deferred"]=@(available);
+    trace[@"tier"]=plan[@"teamTurnTier"] ?: @"";
+    trace[@"reason"]=(available ? plan[@"teamTurnReason"] : plan[@"message"]) ?: @"";
+    trace[@"enemyTurnBoundKnown"]=@(_preview.enemyTurn.known);
+    _requiredWaitTrace=[trace copy];
+    plan[@"skillCooldownWaitTrace"]=_requiredWaitTrace;
+    _goalPlan=[plan copy];
 }
 - (BOOL)validateRequiredCooldown:(const PHOrbSnapshot *)state {
     if (!_requiredWaitRules) return YES;

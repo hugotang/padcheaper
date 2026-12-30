@@ -1,5 +1,5 @@
-// Optional search directions, never release requirements. Every candidate is
-// rescored against the original Context before it may replace the retained drag.
+// Optional directions guide the beam. Only a candidate rescored against the
+// original Context may replace the retained drag.
 struct AttackAlternative {
     PHOrbGoalSet goals{};
     unsigned focus=PHOrbMaxGoals;
@@ -249,6 +249,6 @@ std::vector<AttackAlternative> AttackAlternatives(const PHOrbBoard &board, const
         if (a.comboRefinement!=b.comboRefinement) return a.comboRefinement;
         return a.priority>b.priority;
     });
-    if (choices.size()>4) choices.resize(4);
+    if (choices.size()>PHOrbAttackDirectionLimit) choices.resize(PHOrbAttackDirectionLimit);
     return choices;
 }

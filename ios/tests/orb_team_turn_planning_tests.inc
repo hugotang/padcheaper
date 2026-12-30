@@ -273,6 +273,54 @@ static void TeamTurnPlanningTests(void) {
     NSDictionary *strictWait=PHOrbPlanWithRecovery(wait,@{@"hpAtMost":@60,@"groups":@2,@"shape":@"four"},&waiting,YES);
     Check([strictWait[@"available"] boolValue] && [strictWait[@"goals"] containsObject:Goal(@"four",32,2,0)],
         "cooldown waiting preserves the user's stricter low-HP rule");
+    PHOrbSnapshot blocked=waiting;
+    blocked.unmatchableKnown=true; blocked.unmatchableTurns=4; blocked.board.unmatchableColors=24;
+    PHOrbGoal *shield=&blocked.assistRecovery.leaderShieldGoals.items[0];
+    *shield=(PHOrbGoal){PHOrbGoalMatch,10,2,3};
+    Check([PHOrbPlanForSkillCooldown(base,&blocked)[@"available"] boolValue],
+        "two water-or-light groups can both use water while light is blocked");
+    *shield=(PHOrbGoal){PHOrbGoalColors,14,2,0};
+    Check([PHOrbPlanForSkillCooldown(base,&blocked)[@"available"] boolValue],
+        "a distinct-color shield can still use water and wood");
+    shield->count=3;
+    blocked.unmatchableRecovery.valid=true; blocked.unmatchableRecovery.turns=4;
+    blocked.unmatchableRecovery.providers[0]=1; blocked.unmatchableRecovery.perColor[0]=3;
+    NSDictionary *shortRecovery=PHOrbPlanForSkillCooldown(base,&blocked);
+    Check(![shortRecovery[@"available"] boolValue] &&
+        [shortRecovery[@"skillCooldownBlockedGoal"] isEqual:Goal(@"colors",14,3,0)],
+        "a partial latent cannot supply the third required color on this turn");
+    blocked.unmatchableRecovery.perColor[0]=4;
+    Check([PHOrbPlanForSkillCooldown(base,&blocked)[@"available"] boolValue],
+        "full-duration recovery keeps the subsequent latent puzzle proof available");
+    blocked.unmatchableRecovery.turns=3;
+    Check(![PHOrbPlanForSkillCooldown(base,&blocked)[@"available"] boolValue],
+        "stale latent duration cannot bypass the blocked-color check");
+    blocked.board.unmatchableColors=32;
+    *shield=(PHOrbGoal){PHOrbGoalCombo,0,4,0};
+    NSDictionary *hearts=PHOrbPlanForSkillCooldown(base,&blocked);
+    Check([hearts[@"skillCooldownBlockedGoal"] isEqual:Goal(@"match",32,1,3)] &&
+        [hearts[@"message"] containsString:@"耐久回血"],
+        "an injured team with a Combo shield still needs a matchable healing group");
+    blocked.unmatchableRecovery.turns=4;
+    NSDictionary *afterClear=PHOrbPlanForUnmatchableTurn(PHOrbPlanForSkillCooldown(base,&blocked),&blocked,1);
+    Check([afterClear[@"available"] boolValue] && [afterClear[@"unmatchableRecoveryActive"] boolValue] &&
+        ![afterClear[@"teamTurnNeedsFirstHearts"] boolValue],
+        "a complete latent may unlock later hearts without first-wave healing credit");
+    blocked.board.unmatchableColors=8;
+    *shield=(PHOrbGoal){PHOrbGoalExact,8,1,5};
+    Check([PHOrbPlanForSkillCooldown(base,&blocked)[@"skillCooldownBlockedGoal"] isEqual:Goal(@"exact",8,1,5)],
+        "the cooldown contract keeps an exact count on the first wave even with full latent coverage");
+    blocked.board.unmatchableColors=32;
+    blocked.assistRecovery.leaderShieldKnown=false;
+    blocked.assistRecovery.leaderAttackGoalsKnown=true;
+    blocked.assistRecovery.leaderAttackGoals=blocked.assistRecovery.leaderGoals;
+    blocked.enemyTurn.known=true; blocked.enemyTurn.enemies=1;
+    blocked.enemyTurn.damageUpper=600; blocked.enemyTurn.oneHeartHealLower=200;
+    NSDictionary *firstHearts=PHOrbPlanForSkillCooldown(base,&blocked);
+    Check([firstHearts[@"teamTurnTier"] isEqual:@"unshielded-attack"] &&
+        [firstHearts[@"skillCooldownBlockedGoal"] isEqual:Goal(@"match",32,1,3)] &&
+        [firstHearts[@"message"] containsString:@"首消心"],
+        "hearts freed after the first wave cannot prove the HP floor against a known enemy hit");
     for (unsigned scenario=0;scenario<4;++scenario) {
         PHOrbSnapshot invalid=waiting;
         if (scenario==0) invalid.automation.hpKnown=false;

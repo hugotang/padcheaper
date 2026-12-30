@@ -14,8 +14,9 @@ static void Require(bool condition, const char *message) {
     std::exit(1);
 }
 
-static void CheckPhaseStats(const PHOrbPhaseStats &stats, const PHOrbBoard &board,
+static void CheckPhaseStats(const PHOrbPhaseSummaries::Entry &entry, const PHOrbBoard &board,
                             const ColorOracleResult &oracle, const std::vector<ColorOracleGroup> &details) {
+    const auto &stats = entry.stats;
     Require(stats.colors.firstWaveColors == (oracle.firstColors & 63u) &&
         stats.colors.allWaveColors == (oracle.colors & 63u), "wrong first or combined basic-color mask");
     const auto cascades = oracle.waveColors.empty() ? 0 : oracle.waveColors.size() - 1;
@@ -23,6 +24,7 @@ static void CheckPhaseStats(const PHOrbPhaseStats &stats, const PHOrbBoard &boar
         stats.cascadeWaves == cascades, "wrong Combo or cascade totals");
 
     std::array<unsigned, PHOrbBasicTypes> columns{}, largest{};
+    PHOrbPhaseShapes expected{};
     unsigned fours = 0, fourColors = 0, heartOrbs = 0, hearts = 0, heartFours = 0;
     for (const auto &group : details) {
         if (!group.first || group.color >= PHOrbBasicTypes) continue;
@@ -32,6 +34,28 @@ static void CheckPhaseStats(const PHOrbPhaseStats &stats, const PHOrbBoard &boar
             return cell % board.width == column;
         });
         if (vertical && count == board.height) ++columns[group.color];
+        // Classify by how many marked cells occupy each row and column.
+        // For five cells the intersection is either at both ends (L),
+        // both middles (cross), or one of each (T).
+        std::array<unsigned, 6> rows{};
+        std::array<unsigned, 7> cols{};
+        for (unsigned cell : group.cells) {
+            ++rows[cell / board.width];
+            ++cols[cell % board.width];
+        }
+        if (std::count(rows.begin(), rows.end(), board.width)) ++expected.rowGroups[group.color];
+        if (count == 9 && std::count(rows.begin(), rows.end(), 3) == 3 &&
+            std::count(cols.begin(), cols.end(), 3) == 3) ++expected.squareGroups[group.color];
+        if (count == 5) {
+            const auto row = std::find(rows.begin(), rows.end(), 3);
+            const auto col = std::find(cols.begin(), cols.end(), 3);
+            if (row != rows.end() && col != cols.end()) {
+                const bool middleRow = row != rows.begin() && row + 1 != rows.end() && row[-1] && row[1];
+                const bool middleCol = col != cols.begin() && col + 1 != cols.end() && col[-1] && col[1];
+                if (middleRow && middleCol) ++expected.crossGroups[group.color];
+                if (!middleRow && !middleCol) ++expected.lGroups[group.color];
+            }
+        }
         largest[group.color] = std::max(largest[group.color], count);
         if (count == 4) {
             ++fours;
@@ -46,6 +70,12 @@ static void CheckPhaseStats(const PHOrbPhaseStats &stats, const PHOrbBoard &boar
         }
     }
     Require(std::equal(columns.begin(), columns.end(), stats.colors.pureColumnGroups), "wrong pure column counts");
+    Require(!RustShapeMismatch(expected, entry.shapes), "wrong Rust first-wave shape counts");
+    PHOrbPhaseShapes fallback{};
+    uint8_t fallbackColumns[PHOrbBasicTypes]{};
+    Require(PHOrbEvaluateFirstWaveShapes(board, fallbackColumns, fallback) &&
+        std::equal(columns.begin(), columns.end(), fallbackColumns) && !RustShapeMismatch(expected, fallback),
+        "the frozen C++ fallback disagrees with the independent groups");
     Require(std::equal(largest.begin(), largest.end(), stats.largestGroups), "wrong first-wave group sizes");
     Require(stats.firstWaveFours == fours && stats.firstWaveFourColors == fourColors, "wrong first-wave fours");
     Require(stats.firstWaveHeartOrbs == heartOrbs && stats.heartMatches == hearts && stats.heartFours == heartFours &&
@@ -161,7 +191,7 @@ static void RemovalCases() {
         Require(cross.groupEnds[0] == (minimum == 5), "unmarked neighbor joined the cross");
     }
     const auto noMatch = Compare({SmallBoard("12300" "01234" "23451" "34512"), {}});
-    const auto &empty = noMatch.summaries.values[0];
+    const auto &empty = noMatch.summaries.values[0].stats;
     Require(!noMatch.waves && !empty.firstWaveCombos && !empty.allWaveCombos && !empty.cascadeWaves,
         "a run across a row boundary must leave a valid zero-removal phase");
     board = Board(7, 6, 1);
@@ -172,7 +202,7 @@ static void RemovalCases() {
     // upper byte of the recovery numerator on a full 7x6 board.
     for (unsigned i = 0; i < 42; ++i) board.types[i] = (i % 7) % 2 == i / 21 ? 5 : 1;
     const auto full = Compare({board, {}});
-    Require(full.summaries.values[0].heartRecoveryUnits == 476, "heart recovery numerator was truncated");
+    Require(full.summaries.values[0].stats.heartRecoveryUnits == 476, "heart recovery numerator was truncated");
     std::fill_n(board.types, 42, 2);
     board.minErase = 7;
     board.minMatch = 42;
@@ -185,10 +215,40 @@ static void RemovalCases() {
     Compare({board, {}});
 }
 
+static void ShapeCases() {
+    for (unsigned row = 0; row < 3; ++row) for (unsigned col = 0; col < 3; ++col) {
+        auto board = SmallBoard("01234" "12340" "23401" "34012");
+        for (unsigned i = 0; i < 3; ++i) {
+            board.types[(1 + row) * 5 + 2 + i] = 5;
+            board.types[(1 + i) * 5 + 2 + col] = 5;
+        }
+        const auto shapes = Compare({board, {}}).summaries.values[0].shapes;
+        Require(shapes.lGroups[5] == (row != 1 && col != 1) &&
+            shapes.crossGroups[5] == (row == 1 && col == 1), "heart L, cross or T at board edge");
+    }
+    auto board = SmallBoard("22212" "22234" "22201" "45123");
+    board.spinnerMask = 1u << 3;
+    board.spinnerColors = 6;
+    const auto square = Compare({board, {}});
+    const auto &phases = square.summaries.values;
+    Require(phases[0].shapes.squareGroups[2] == 1 && !phases[0].shapes.rowGroups[2] &&
+        !phases[1].shapes.squareGroups[2] && phases[1].shapes.rowGroups[2] == 1,
+        "an attached marked branch converts the square into a row-containing group");
+    board.unmatchableColors = 4;
+    const auto blocked = Compare({board, {}});
+    Require(!blocked.summaries.values[0].shapes.squareGroups[2] && !blocked.summaries.values[1].shapes.rowGroups[2],
+        "blocked groups cannot receive shape credit");
+    const auto rows = Compare({SmallBoard("00000" "00000" "12345" "00000"), {}});
+    Require(rows.summaries.values[0].shapes.rowGroups[0] == 2, "adjacent rows form a single connected group");
+    const auto cascade = Compare({SmallBoard("12534" "23041" "34012" "55055"), {}});
+    Require(cascade.waves == 2 && !cascade.summaries.values[0].shapes.rowGroups[5],
+        "heart row after gravity is outside first-wave statistics");
+}
+
 static void SummaryCases() {
     const auto cascade = SmallBoard("12349" "31245" "23551" "00055");
     const auto report = Compare({cascade, {}});
-    const auto &summary = report.summaries.values[0];
+    const auto &summary = report.summaries.values[0].stats;
     Require(summary.colors.firstWaveColors == 1 && summary.colors.allWaveColors == 33 &&
         summary.firstWaveCombos == 1 && summary.allWaveCombos == 2 && summary.cascadeWaves == 1 &&
         !summary.heartMatches && !summary.firstWaveHeartOrbs && !summary.largestGroups[5],
@@ -196,20 +256,24 @@ static void SummaryCases() {
     const auto legacy = ph_orb_simulate_phase_v2(RustBoard(cascade), -1, 0, 0);
     Require(legacy.phase.waves == 2 && legacy.summary.firstWaveColors == 1 && legacy.summary.allWaveColors == 33,
         "the v2 entry point lost its original phase or masks");
+    const auto legacyStats = ph_orb_simulate_phase_v3(RustBoard(cascade), -1, 0, 0);
+    Require(legacyStats.phase.waves == 2 && legacyStats.summary.firstWaveCombos == 1 &&
+        legacyStats.summary.allWaveCombos == 2 && legacyStats.summary.cascadeWaves == 1,
+        "the v3 entry point lost its original totals");
 
     auto board = SmallBoard("01234" "02345" "00123" "04512");
     board.spinnerMask = UINT64_C(1) << 12;
     board.spinnerColors = 3;
     const auto columns = Compare({board, {}});
     const auto *shared = columns.summaries.forGrid(2, 1);
-    Require(shared && shared[0].colors.pureColumnGroups[0] == 1 && shared[1].colors.pureColumnGroups[0] == 0,
+    Require(shared && shared[0].stats.colors.pureColumnGroups[0] == 1 && shared[1].stats.colors.pureColumnGroups[0] == 0,
         "only a marked branch can disqualify the full fire column");
     const auto legacyColumn = ph_orb_simulate_phase_v2(RustBoard(board), -1, 0, 0);
     Require(legacyColumn.phase.sharedPhases == 2 && legacyColumn.summary.pureColumnGroups[0] == 1,
         "the v2 entry point must still publish a nonzero pure column count");
     Require(!columns.summaries.forGrid(1, 2), "shared and independent phase grids interchanged");
 
-    auto changed = shared[0];
+    auto changed = shared[0].stats;
     Cells layout{};
     std::copy_n(board.types, 20, layout.begin());
     const auto score = EvaluateStatic(layout, MakeContext(board, PHOrbPureColumnGoals(), false));
@@ -233,12 +297,23 @@ static void SummaryCases() {
     checkMismatch(changed.colors.allWaveColors, "all-wave-colors", -1);
     checkMismatch(changed.allWaveCombos, "all-wave-combos", -1);
     checkMismatch(changed.cascadeWaves, "cascade-waves", -1);
+    auto shapes = shared[0].shapes;
+    const auto checkShapeMismatch = [&](uint8_t &counter, const char *expected) {
+        ++counter;
+        const char *reason = RustShapeMismatch(shared[0].shapes, shapes);
+        Require(reason && !std::strcmp(reason, expected), expected);
+        --counter;
+    };
+    checkShapeMismatch(shapes.lGroups[5], "l-groups");
+    checkShapeMismatch(shapes.crossGroups[3], "cross-groups");
+    checkShapeMismatch(shapes.rowGroups[0], "row-groups");
+    checkShapeMismatch(shapes.squareGroups[4], "square-groups");
 
     board.spinnerMask |= UINT64_C(1) << 19;
     board.spinnerColors = (1u << PHOrbTypes) - 1;
     Compare({board, {}}, 12); // Full capacity, ten shared offsets by ten independent offsets.
     const auto changeLast = [](PHOrbRustBoard input, int32_t cell, uint32_t shared, uint32_t independent) {
-        auto result = ph_orb_simulate_phase_v3(input, cell, shared, independent);
+        auto result = ph_orb_simulate_phase_v4(input, cell, shared, independent);
         if (shared == 9 && independent == 9) ++result.summary.cascadeWaves;
         return result;
     };
@@ -247,6 +322,15 @@ static void SummaryCases() {
         mismatch.sharedPhase == 9 && mismatch.independentPhase == 9 && mismatch.wave == -1 &&
         mismatch.matchedPhases == 99 && !mismatch.summaries.forGrid(10, 10),
         "a mismatch in the final phase must withhold the entire diagnostic grid");
+    const auto changeLastShape = [](PHOrbRustBoard input, int32_t cell, uint32_t shared, uint32_t independent) {
+        auto result = ph_orb_simulate_phase_v4(input, cell, shared, independent);
+        if (shared == 9 && independent == 9) ++result.shapes.lGroups[5];
+        return result;
+    };
+    const auto late = CompareRustPhases(board, {}, 12, changeLastShape);
+    Require(!std::strcmp(late.status, "mismatch") && !std::strcmp(late.reason, "l-groups") && late.wave == 0 &&
+        late.sharedPhase == 9 && late.independentPhase == 9 && late.matchedPhases == 99 &&
+        !late.summaries.forGrid(10, 10), "a late shape mismatch must withhold all v4 statistics");
 }
 
 static void SpinnerCases() {
@@ -283,6 +367,10 @@ static void SpinnerCases() {
     Require(!invalidStats.phase.sharedPhases && !invalidStats.phase.independentPhases &&
         !invalidStats.summary.firstWaveCombos && !invalidStats.summary.allWaveCombos &&
         !invalidStats.summary.heartRecoveryUnits, "v3 published statistics for invalid dimensions");
+    const auto invalidShapes = ph_orb_simulate_phase_v4(input, -1, 0, 0);
+    Require(!invalidShapes.phase.sharedPhases && !invalidShapes.phase.independentPhases &&
+        !invalidShapes.summary.firstWaveCombos && !RustShapeMismatch({}, invalidShapes.shapes),
+        "v4 published a phase or shapes for invalid dimensions");
 }
 
 static void RecordedSpinnerReleases() {
@@ -301,6 +389,7 @@ static void RecordedSpinnerReleases() {
         unsigned differentPhase = 6;
         Expected different{};
         uint8_t fixedStart = 0, fishStep = 0, fishColor = 0;
+        uint64_t thorns = 0;
     };
     const Release records[] = {
         // 0.5.109-rust solo 7854/1, executionHistory G8, G9, G10 (30a98dae567c).
@@ -343,6 +432,18 @@ static void RecordedSpinnerReleases() {
             3, {6,6,1, {0,0,2,2,0,0}}},
         {6,5, "533222533324532337245555333532", "532232532534532537233535334532", 916585385, 0,
             11, 2, 0, {5,5,1, {0,0,0,2,0,0}}, {8,3,10,15,22,16,9,15,20,26,19,13,7,2,3,4}},
+        // 0.5.111-rust 7854/1 G46–G48 (72ab2dc0fdae). G46 has separate wood
+        // and light L groups. G47 adds a first-wave Combo at observed offset 3.
+        {7,6, "055312235324335223543533325253344525532323", "053212335324535232333533445255345325533222",
+            UINT64_C(4392096104415), 0, 31, 3, 1, {5,5,1, {0,0,0,1,0,0}},
+            {6,12,18,17,25,19,18,24,16,22,29,21,14,8,2,3,10,17,24,32,38,39,33,41,40,32,39}},
+        {7,6, "355325525233533233223233235355532533533535", "325325532533533253253352325335532333523553",
+            UINT64_C(4393126064126), 0, 30, 3, 2, {8,9,1, {0,0,0,2,0,0}},
+            {19,26,33,40,41,33,25,24,23,15,7,14,22,16,15,21,22,28,35,36,37,29,35,36,29,22,16,8,9,1,8,15,22,29,37},
+            3, {9,10,1, {0,0,0,2,0,0}}},
+        {6,5, "322352033335345255235035302353", "432352032335532355032335532305", 1027341787, 0,
+            6, 3, 3, {4,4,1, {0,0,1,2,0,0}}, {14,8,15,22,29,28,21,14,13,18,19,20,13,7,14,8,1,0,7,12,19,18,25,24},
+            6, {}, 0, 0, 0, 131592},
     };
     for (const auto &record : records) {
         const unsigned size = record.width * record.height;
@@ -361,6 +462,10 @@ static void RecordedSpinnerReleases() {
             if (record.blind & (UINT64_C(1) << i)) {
                 board.flags[i] = PHOrbFlagBlind;
                 board.blindTurns[i] = 1;
+            }
+            if (record.thorns & (UINT64_C(1) << i)) {
+                board.flags[i] = PHOrbFlagThorn;
+                board.thornDamage[i] = 4;
             }
             if (board.fixedStart && i + 1 != board.fixedStart) board.flags[i] |= PHOrbFlagStartDim;
         }
@@ -387,7 +492,7 @@ static void RecordedSpinnerReleases() {
         const auto *shared = report.summaries.forGrid(6, 1);
         Require(shared, "recorded six-phase release lost its summaries");
         for (unsigned phase = 0; phase < 6; ++phase) {
-            const auto &stats = shared[phase];
+            const auto &stats = shared[phase].stats;
             const auto &expected = phase == record.differentPhase ? record.different : record.normal;
             Require(stats.firstWaveCombos == expected.firstCombos && stats.allWaveCombos == expected.combos &&
                 stats.heartFours == expected.heartFours, "recorded first-wave Combos, total Combos or heart four changed");
@@ -400,6 +505,7 @@ static void RecordedSpinnerReleases() {
 
 int main() {
     RemovalCases();
+    ShapeCases();
     SummaryCases();
     SpinnerCases();
     RecordedSpinnerReleases();

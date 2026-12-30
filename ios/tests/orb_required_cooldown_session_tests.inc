@@ -1,4 +1,75 @@
+static void RecordedBlockedCooldownTest() {
+    // 0.5.111-rust 7854/1 B4 G49 (72ab2dc0fdae). Isolate the last
+    // required body check on the actual post-skill board.
+    auto engine=[[FixedTestEngine alloc] initWithWidth:7 height:6];
+    auto &state=engine->live;
+    state.identity.dungeon=7854; state.identity.floor=1; state.wave=3;
+    state.automation.hp=225468; state.automation.maximumHP=594833;
+    state.thorns={225468,594833,0,true};
+    state.remainingFrames=420; state.fps=30;
+    state.spinnerCountdownKnown=true; state.spinnerCountdown=26; state.spinnerPeriodFrames=30;
+    state.unmatchableTurns=4;
+    auto &board=state.board;
+    board.minErase=3; board.unmatchableColors=24; board.spinnerMask=512; board.spinnerColors=63;
+    const char *colors="523252333415353332335553553533223055222523";
+    for (unsigned i=0;i<42;++i) {
+        board.types[i]=uint8_t(colors[i]-'0');
+        if (UINT64_C(3022314765309)&(UINT64_C(1)<<i)) board.enhancement[i]=1031127695;
+    }
+    for (unsigned i : {17u,33u,38u}) {
+        board.flags[i]=PHOrbFlagThorn;
+        board.thornDamage[i]=4;
+    }
+    state.leadersValid=true; state.automation.skillUses=2;
+    state.leaderNumbers[0]=state.automation.members[0].number=14501;
+    state.leaderNumbers[1]=state.automation.members[5].number=14510;
+    state.automation.members[0].nativeCatalogIDs[0]=14601;
+    state.automation.members[5].nativeCatalogIDs[0]=14610;
+    auto &leader=state.assistRecovery;
+    leader.leaderSignature=77;
+    leader.leaderSkillIDs[0]=67851; leader.leaderSkillIDs[1]=67881;
+    leader.leaderGoalsKnown=leader.leaderShieldKnown=leader.leaderAttackGoalsKnown=leader.leaderAttackFloorKnown=true;
+    leader.heartFourKnown=leader.attackAwakeningsKnown=true; leader.heartFourProviders=8;
+    leader.leaderShieldMinimumCombo=leader.leaderMinimumTotalCombo=6;
+    leader.leaderShieldGoals.count=2;
+    leader.leaderShieldGoals.items[0]={PHOrbGoalMatch,8,1,3};
+    leader.leaderShieldGoals.items[1]={PHOrbGoalMatch,32,1,3};
+    leader.leaderGoals=leader.leaderShieldGoals;
+    leader.leaderAttackGoals.count=1; leader.leaderAttackGoals.items[0]={PHOrbGoalPureColumn,8,1,0};
+    leader.leaderGoals.items[leader.leaderGoals.count++]=leader.leaderAttackGoals.items[0];
+    leader.leaderRecoveryGoals.count=1; leader.leaderRecoveryGoals.items[0]={PHOrbGoalMatch,8,2,3};
+    leader.leaderRecoverySkillUses=2;
+    state.automation.members[3].number=14512; state.automation.members[3].charge=3;
+    engine->minimumSkillCharge[3]=4; engine->chosenSource[3]=PHOrbSkillBody; engine->chosenSkill[3]=67884;
+    NSMutableDictionary *rule=CommonRescueRule();
+    rule[@"slot"]=@4; rule[@"monster"]=@14512; rule[@"skill"]=@67884; rule[@"group"]=@2;
+    NSMutableDictionary *settings=[AssistSettings(YES,@[],@[rule]) mutableCopy];
+    settings[@"mode"]=@"leaders"; settings[@"waitRequiredSkill"]=@YES; settings[@"quality"]=@"thorough";
+    settings[@"allowThornFishing"]=@YES; settings[@"allowThornsWithHeartMatch"]=@YES;
+    auto session=AssistSession(engine,settings);
+    Check(UntilPhase(session,engine,@"stopped") && engine->skillAttempts==1 && engine->skillOrder.empty() &&
+        !engine->stages && !engine->releases && !engine->unmatchableReads && !engine->enemyComboReads,
+        "G49 retains the cooldown refusal and stops before any gesture on the thorn board");
+    NSDictionary *snapshot=session.snapshot, *search=snapshot[@"searchTrace"];
+    NSDictionary *wait=snapshot[@"requiredSkillWait"][@"lastPlan"];
+    Check([wait[@"status"] isEqual:@"blocked"] && ![wait[@"deferred"] boolValue] &&
+        [wait[@"blocker"] isEqual:@"unmatchable-goal"] && [wait[@"tier"] isEqual:@"shield"] &&
+        [wait[@"unmatchableColors"] isEqual:@24] && [wait[@"unmatchableTurns"] isEqual:@4] &&
+        [wait[@"blockedGoal"][@"colors"] isEqual:@8] && [wait isEqual:search[@"turnObjectives"][@"skillCooldownWaitTrace"]] &&
+        [search[@"goalMode"] isEqual:@"leaders"] && [search[@"turnObjectives"][@"teamTurnLeaderMinimumCombo"] isEqual:@6] &&
+        [search[@"goals"] isEqual:PHOrbGoalsJSON(&leader.leaderShieldGoals)],
+        "G49 records the required light clause and the full blocked mask in the same planning attempt");
+    Check([search[@"status"] isEqual:@"planning-blocked"] && ![search[@"solverStarted"] boolValue] &&
+        ![search[@"planAvailable"] boolValue] && !search[@"multiFishingAttempts"] && !search[@"rustSimulation"] &&
+        [snapshot[@"lastSpinnerFailure"] isEqual:search] && [snapshot[@"requiredSkillStop"][@"slot"] isEqual:@4] &&
+        [search[@"reason"] containsString:@"第 4 格 #14512 本體冷卻中（充能 3/4）"] &&
+        [search[@"reason"] containsString:@"光／暗不可消剩 4 回合"] && [search[@"reason"] containsString:@"隊長減傷"] &&
+        [snapshot[@"message"] isEqual:search[@"reason"]],
+        "G49 explains the impossible shield before solver, fishing or phase comparison");
+}
+
 static void RequiredCooldownSessionTests() {
+    RecordedBlockedCooldownTest();
     enum Case { WaitReady, Attribute, MissingShield, MissingHP, MissingHearts, CascadeHearts, OtherRequired,
         WrongSkill, NoDeficit, ChargeChanged, AbsorbChanged, HeldChargeChanged, StopRestart,
         KnownBound, LethalBound, SavedCombo, UpperCombo, DamageVoid, Combo, Disabled, AwokenCombo,

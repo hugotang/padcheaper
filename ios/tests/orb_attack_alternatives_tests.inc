@@ -83,9 +83,18 @@ static void StalledAttackDirectionTests(const PHOrbBoard &board, PHOrbSolveOptio
           shortened.lastImprovementMicros + shortened.attackAlternativeMicros <= shortened.elapsedMS * UINT64_C(1000) &&
           shortened.attackAlternativeMicros > 0 && shortened.attackAlternativeMicros < full.attackAlternativeMicros,
         "caller timing separates the first solution, its later tie-break and the optional attack passes");
+    const auto &first = shortened.attackDirections[0];
+    const auto &second = shortened.attackDirections[1];
+    Check(!first.pastOneStallStop && second.pastOneStallStop && !full.attackDirections[1].pastOneStallStop &&
+          !first.improved && !second.improved && !first.linkRescue && !second.linkRescue &&
+          !first.skippedRescores && !second.skippedRescores && first.goal.colors == 2 && second.goal.colors == 2 &&
+          first.candidates + second.candidates == shortened.attackAlternativeCandidates &&
+          first.elapsedMicros + second.elapsedMicros == shortened.attackAlternativeMicros,
+        "only the second direction lies beyond a one-stall stop and equal outputs still need canonical scoring");
     options.healing = {10, 10, 1};
     solve(recovery);
-    Check(recovery.attackAlternativePasses == 4 && !recovery.attackAlternativesStoppedEarly,
+    Check(recovery.attackAlternativePasses == 4 && !recovery.attackAlternativesStoppedEarly &&
+          !recovery.attackDirections[3].pastOneStallStop,
         "a missing first-wave healing target keeps all remaining improvement opportunities");
 
     options.healing = {};
@@ -109,6 +118,66 @@ static void StalledAttackDirectionTests(const PHOrbBoard &board, PHOrbSolveOptio
     last.goals = Goal(PHOrbGoalFour, 2);
     best.score.result.hazardsSafe = false;
     Check(!CanSkipAttackDirections(options, best, remaining, 0), "an unsafe candidate cannot trigger a stall stop");
+}
+
+static void RecordedAttackRescoreTests() {
+    // G47 released layouts from 0.5.110 (732804761290) and 0.5.111
+    // (72ab2dc0fdae). Compare the same one-swap neighbourhood with a single
+    // optional light cross and the two existing light columns in play.
+    for (bool large : {false, true}) {
+        PHOrbBoard board{};
+        board.width = large ? 7 : 6;
+        board.height = large ? 6 : 5;
+        board.spinnerMask = UINT64_C(1) << (large ? 30 : 11);
+        board.spinnerColors = 63;
+        const char *layout = large ? "325325532533533253253352325335532333523553" : "532232532534532537233535334532";
+        for (unsigned i = 0; i < unsigned(board.width) * board.height; ++i) {
+            board.tokens[i] = i + 1;
+            board.types[i] = uint8_t(layout[i] - '0');
+        }
+        PHOrbSolveOptions options;
+        options.steps = 1;
+        options.diagonal = true;
+        options.milliseconds = PHOrbMaxSearchMilliseconds;
+        options.goals.count = 4;
+        options.goals.items[0] = {PHOrbGoalMatch, 8, 2, 3};
+        options.goals.items[1] = {PHOrbGoalFour, 32, 1, 0};
+        options.goals.items[2] = {PHOrbGoalPureColumn, 8, 1, 0};
+        options.goals.items[3] = {PHOrbGoalCombo, 0, 1, 0};
+        options.attack.comboAdjustment = large ? 11 : 9;
+        auto &roster = options.attack.roster;
+        roster = AttackRosterFixture();
+        roster.colors = 8;
+        roster.members[1] = {};
+        auto &light = roster.members[0];
+        light.attribute[0] = 0;
+        light.attribute[3] = 1000;
+        light.column[3] = 7;
+        light.cross = 9;
+        std::atomic_bool cancel{false};
+        for (unsigned workers : {1u, 2u}) {
+            options.threads = workers;
+            PHOrbRoute full{}, bounded{}, timed{};
+            const auto solve = [&](PHOrbRoute &route, bool optIn, bool master) {
+                options.stopStalledAttackAlternatives = optIn;
+                light.masterRainbow = master;
+                Check(PHOrbSolve(board, options, cancel, route) == PHOrbSolveStatus::Solved && !route.deadlineReached &&
+                      route.attackAlternativePasses == 1 && route.attackDirections[0].goal.kind == PHOrbGoalCross &&
+                      route.beamExpansion.peakWorkers == workers && route.goalHits[2] >= 2,
+                    "both G47 layouts retain their double column while probing a light cross");
+            };
+            solve(full, false, false);
+            solve(bounded, true, false);
+            solve(timed, true, true);
+            const auto skipped = bounded.attackDirections[0].skippedRescores;
+            Check(skipped && skipped < bounded.attackAlternativeCandidates && !full.attackDirections[0].skippedRescores &&
+                  !timed.attackDirections[0].skippedRescores && bounded.evaluated == full.evaluated &&
+                  bounded.attackAlternativeCandidates == full.attackAlternativeCandidates &&
+                  bounded.evaluationCalls + bounded.evaluationCacheHits + skipped == full.evaluationCalls + full.evaluationCacheHits &&
+                  bounded.count == full.count && std::equal(full.cells, full.cells + full.count, bounded.cells),
+                "strict output losses skip only the extra rescore in serial and parallel, excluding timed master output");
+        }
+    }
 }
 
 static void SpinnerAttackCacheTests() {
@@ -193,6 +262,7 @@ static void SpinnerAttackCacheTests() {
 static void AttackAlternativePolicyTests() {
     GuidedSolutionTimingTest();
     SpinnerAttackCacheTests();
+    RecordedAttackRescoreTests();
     auto board=ShapeFixture(PHOrbGoalL);
     auto goals=Goal(PHOrbGoalExact,63); goals.items[0].length=5;
     goals.items[goals.count++]={PHOrbGoalMatch,32,1,3}; goals.firstWaveHearts=true;

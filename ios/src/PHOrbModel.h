@@ -551,6 +551,14 @@ typedef struct {
     uint32_t candidates;
 } PHOrbSpinnerGuideDiagnostics;
 
+enum { PHOrbAttackDirectionLimit = 4 };
+typedef struct {
+    uint64_t elapsedMicros; // Post-solution search only. Link rescue is outside this timer.
+    PHOrbGoal goal;
+    uint32_t candidates, skippedRescores;
+    bool improved, linkRescue, pastOneStallStop;
+} PHOrbAttackDirection;
+
 typedef struct {
     uint8_t count, cells[PHOrbMaxSteps + 1]; // Includes the starting cell.
     uint8_t combos, erased;
@@ -582,7 +590,7 @@ typedef struct {
     uint8_t heartFourGuidePasses; // Passes seeking a first-wave four with effective recovery awakenings.
     uint8_t heartRecoveryGuidePasses; // Ordinary heart recovery when a separate effective four is unavailable.
     uint8_t attackAlternativePasses, attackAlternativeImprovements; // At most four optional directions, same deadline.
-    uint32_t attackAlternativeCandidates; // Canonically scored against the original goals.
+    uint32_t attackAlternativeCandidates; // Includes guided nodes that cannot beat the retained route.
     uint8_t sixFourRepairPasses; // Subset of searchPasses; full-gesture segment repair, at most two.
     uint32_t sixFourRepairCandidates; // Entire resulting layouts evaluated under the original contract.
     uint8_t sixFourGuidePasses; // Subset of searchPasses; cached per-colour template beams, at most 48.
@@ -598,6 +606,7 @@ typedef struct {
     uint64_t firstSolutionMicros, lastImprovementMicros;
     uint64_t attackAlternativeMicros; // Optional directions after a legal solution, excluding link rescue.
     bool attackAlternativesStoppedEarly;
+    PHOrbAttackDirection attackDirections[PHOrbAttackDirectionLimit]; // One per attempted direction, in search order.
 } PHOrbRoute;
 
 bool PHOrbDimensionsSupported(unsigned width, unsigned height);

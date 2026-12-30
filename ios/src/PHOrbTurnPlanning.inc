@@ -174,6 +174,18 @@ NSDictionary *PHOrbPlanForTeamTurn(NSDictionary *plan, const PHOrbSnapshot *stat
     return result;
 }
 
+// Only a currently matchable attacking color with enough native recovery
+// for the entire effect can unlock a later existing-orb cascade.
+unsigned PHOrbEligibleUnmatchableRecoveryColors(const PHOrbSnapshot *state) {
+    if (!state || !state->unmatchableKnown || !state->unmatchableTurns || !state->board.unmatchableColors ||
+        !state->unmatchableRecovery.valid || state->unmatchableRecovery.turns!=state->unmatchableTurns) return 0;
+    unsigned colors=0;
+    for (unsigned c=0;c<5;++c) if (!(state->board.unmatchableColors&(1u<<c)) &&
+        state->unmatchableRecovery.providers[c] && state->unmatchableRecovery.perColor[c]>=state->unmatchableTurns)
+        colors|=1u<<c;
+    return colors;
+}
+
 // The offensive recipe resumes after the actual native skill becomes ready.
 // A waiting turn needs current shield activation or an independent enemy-turn
 // bound; activating a shield alone is not a proof against every enemy action.
@@ -198,6 +210,7 @@ NSDictionary *PHOrbPlanForSkillCooldown(NSDictionary *plan, const PHOrbSnapshot 
     PHOrbGoalSet goals={0};
     if (!PHOrbReadGoals(result[@"goals"],&goals))
         return AssistBlocked(result,@"cooldown-goals-unavailable",@"等候必要解除技：耐久目標無法確認，已停止");
+    const unsigned recoveryColors=PHOrbEligibleUnmatchableRecoveryColors(state);
     if (state->automation.hp<state->automation.maximumHP) {
         // Injured turns require a heart group; the user's stricter low-HP
         // rule is merged later by the ordinary planner.
@@ -205,10 +218,36 @@ NSDictionary *PHOrbPlanForSkillCooldown(NSDictionary *plan, const PHOrbSnapshot 
             return AssistBlocked(result,@"goal-limit",@"等候必要解除技：減傷與回血目標超過六項，已停止");
         // A proved latent route may unlock hearts for a later existing-orb
         // cascade. It receives no first-wave healing lower-bound credit.
-        result[@"teamTurnNeedsFirstHearts"]=@(!shield || !(state->board.unmatchableColors&32u) ||
-            !state->unmatchableRecovery.valid);
+        goals.firstWaveHearts=!shield || !(state->board.unmatchableColors&32u) || !recoveryColors;
+        result[@"teamTurnNeedsFirstHearts"]=@(goals.firstWaveHearts);
     }
     result[@"goals"]=PHOrbGoalsJSON(&goals);
+    // Fishing can change the supply, but every exchange retains the same
+    // blocked colors. Match/shape groups may reuse any one allowed color.
+    const unsigned blocked=state->board.unmatchableColors&63u;
+    if (state->unmatchableKnown && state->unmatchableTurns && blocked) {
+        for (unsigned i=0;i<goals.count;++i) {
+            const PHOrbGoal goal=goals.items[i];
+            if (goal.kind==PHOrbGoalCombo) continue;
+            // Recovery takes effect after the first removal. A cooldown turn
+            // cannot defer an exact count or the first-wave HP proof.
+            const BOOL firstHearts=PHOrbGoalNeedsFirstWaveHearts(&goals,&goal);
+            if (recoveryColors && !firstHearts && goal.kind!=PHOrbGoalExact) continue;
+            const unsigned colorsNeeded=goal.kind==PHOrbGoalColors ? goal.count : 1;
+            if ((unsigned)__builtin_popcount(goal.colors & ~blocked)>=colorsNeeded) continue;
+            NSDictionary *clause=result[@"goals"][i];
+            const BOOL needsHealing=goal.colors==32 && ![result[@"teamTurnLeaderGoals"] containsObject:clause];
+            NSString *purpose=needsHealing ? @"耐久回血" : shield ? @"隊長減傷" : @"隊長攻擊";
+            NSString *reason=[NSString stringWithFormat:@"%@不可消剩 %u 回合，無法達成%@條件「%@%@」，已停止耐久",
+                blocked==63 ? @"全部六色" : PHOrbColorTitle(blocked), (unsigned)state->unmatchableTurns,
+                purpose, firstHearts ? @"首消" : @"", PHOrbGoalDescription(clause)];
+            result[@"available"]=@NO;
+            result[@"skillCooldownBlockedGoal"]=clause;
+            result[@"teamTurnReason"]=reason;
+            result[@"message"]=reason;
+            return result;
+        }
+    }
     result[@"skillCooldownWait"]=@YES;
     result[@"teamTurnReason"]=shield ? @"必要解除技冷卻中：本回合先發動隊長減傷與回血，下一回合重查技能" :
         @"必要解除技冷卻中：按已核對的敵傷上限繼續本回合，下一回合重查技能";
@@ -218,11 +257,8 @@ NSDictionary *PHOrbPlanForSkillCooldown(NSDictionary *plan, const PHOrbSnapshot 
 
 NSDictionary *PHOrbPlanForUnmatchableTurn(NSDictionary *plan, const PHOrbSnapshot *state, unsigned colors) {
     PHOrbGoalSet goals={0};
-    if (![plan[@"available"] boolValue] || !state || !state->unmatchableKnown || !state->unmatchableTurns ||
-        !state->unmatchableRecovery.valid || state->unmatchableRecovery.turns!=state->unmatchableTurns || !colors || colors>31 ||
-        (colors&state->board.unmatchableColors) || !PHOrbReadGoals(plan[@"goals"],&goals)) return plan;
-    for (unsigned c=0;c<5;++c) if ((colors&(1u<<c)) &&
-        (!state->unmatchableRecovery.providers[c] || state->unmatchableRecovery.perColor[c]<state->unmatchableTurns)) return plan;
+    if (![plan[@"available"] boolValue] || !colors || (colors & ~PHOrbEligibleUnmatchableRecoveryColors(state)) ||
+        !PHOrbReadGoals(plan[@"goals"],&goals)) return plan;
     NSMutableDictionary *result=[plan mutableCopy];
     if (!AssistMergeGoal(&goals,(PHOrbGoal){PHOrbGoalFour,(uint8_t)colors,1,0})) {
         result[@"teamTurnGoalLimit"]=@YES;

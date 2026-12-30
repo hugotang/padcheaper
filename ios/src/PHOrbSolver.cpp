@@ -6,6 +6,7 @@
 #include "PHOrbAssistFishing.h"
 #include "PHOrbAttackScore.h"
 #include "PHOrbInventory.h"
+#include "PHOrbPhaseDiagnostics.h"
 #ifdef PH_ORB_RUST_SHADOW
 #include "PHOrbRustSimulation.h"
 #endif
@@ -1366,6 +1367,43 @@ unsigned HeartRecoveryLineHoles(Bits hearts, const Context &context) {
     return holes;
 }
 
+// Shared by attack scoring and the diagnostic capture of a five-orb group.
+unsigned FiveOrbShape(Bits group, unsigned width, unsigned height) {
+    unsigned minX = width, minY = height, maxX = 0, maxY = 0;
+    for (Bits rest = group; rest; rest &= rest - 1) {
+        const unsigned cell = unsigned(__builtin_ctzll(rest));
+        minX = std::min(minX, cell % width);
+        maxX = std::max(maxX, cell % width);
+        minY = std::min(minY, cell / width);
+        maxY = std::max(maxY, cell / width);
+    }
+    if (maxX - minX != 2 || maxY - minY != 2) return PHOrbAttackPlain;
+    unsigned mask = 0;
+    for (unsigned y = 0; y < 3; ++y) for (unsigned x = 0; x < 3; ++x)
+        if (group & (Bits(1) << ((minY + y) * width + minX + x))) mask |= 1u << (y * 3 + x);
+    if (mask == 0xba) return PHOrbAttackCross;
+    if (mask == 0x1c9 || mask == 0x1e4 || mask == 0x04f || mask == 0x127) return PHOrbAttackL;
+    if (mask == 0x097 || mask == 0x1d2 || mask == 0x079 || mask == 0x13c) return PHOrbAttackT;
+    return PHOrbAttackPlain;
+}
+
+PHOrbPhaseShapes FirstWaveShapes(const PHOrbEvaluation &value, const Cells &layout,
+                                 const Bits *groups, const Context &context) {
+    PHOrbPhaseShapes shapes{};
+    std::copy_n(value.rowGroups, PHOrbBasicTypes, shapes.rowGroups);
+    std::copy_n(value.squareGroups, PHOrbBasicTypes, shapes.squareGroups);
+    for (unsigned i = 0; i < value.firstWaveCombos; ++i) {
+        const Bits group = groups[i];
+        if (Count(group) != 5) continue;
+        const unsigned color = layout[unsigned(__builtin_ctzll(group))];
+        if (color >= PHOrbBasicTypes) continue;
+        const unsigned shape = FiveOrbShape(group, context.width, context.height);
+        if (shape == PHOrbAttackL) ++shapes.lGroups[color];
+        if (shape == PHOrbAttackCross) ++shapes.crossGroups[color];
+    }
+    return shapes;
+}
+
 Score EvaluateStatic(Cells cells, const Context &context, RemovalCapture capture = {}) {
     Score score;
     auto &result = score.result;
@@ -1460,23 +1498,7 @@ Score EvaluateStatic(Cells cells, const Context &context, RemovalCapture capture
                 unsigned shape=PHOrbAttackPlain;
                 if (count==4) shape=PHOrbAttackFour;
                 if (square) shape=PHOrbAttackSquare;
-                if (count==5) {
-                    unsigned minX=width,minY=height,maxX=0,maxY=0;
-                    Bits rest=group;
-                    while (rest) {
-                        const unsigned cell=unsigned(__builtin_ctzll(rest)); rest&=rest-1;
-                        minX=std::min(minX,cell%width); maxX=std::max(maxX,cell%width);
-                        minY=std::min(minY,cell/width); maxY=std::max(maxY,cell/width);
-                    }
-                    if (maxX-minX==2 && maxY-minY==2) {
-                        unsigned mask=0;
-                        for (unsigned y=0;y<3;++y) for (unsigned x=0;x<3;++x)
-                            if (group&(Bits(1)<<((minY+y)*width+minX+x))) mask|=1u<<(y*3+x);
-                        if (mask==0xba) shape=PHOrbAttackCross;
-                        else if (mask==0x1c9 || mask==0x1e4 || mask==0x04f || mask==0x127) shape=PHOrbAttackL;
-                        else if (mask==0x097 || mask==0x1d2 || mask==0x079 || mask==0x13c) shape=PHOrbAttackT;
-                    }
-                }
+                if (count==5) shape=FiveOrbShape(group,width,height);
                 attackMatches.groups[color][shape]+=(count+1)*.25;
                 attackMatches.colors|=1u<<color;
                 attackMatches.largest[color]=std::max(attackMatches.largest[color],count);
@@ -2515,6 +2537,21 @@ bool PHOrbEvaluate(const PHOrbBoard &board, const PHOrbGoalSet &goals, PHOrbEval
     return PHOrbEvaluate(board, goals, result, false);
 }
 
+bool PHOrbEvaluateFirstWaveShapes(const PHOrbBoard &board, uint8_t (&columns)[PHOrbBasicTypes],
+                                 PHOrbPhaseShapes &shapes) noexcept {
+    if (board.spinnerMask || !PHOrbBoardValid(&board)) return false;
+    try {
+        Cells layout{};
+        std::copy_n(board.types, board.width * board.height, layout.begin());
+        const auto context = MakeContext(board, PHOrbPureColumnGoals(), false);
+        FirstWaveGroups groups{};
+        const auto value = EvaluateStatic(layout, context, {&groups}).result;
+        std::copy_n(value.goalHits, PHOrbBasicTypes, columns);
+        shapes = FirstWaveShapes(value, layout, groups.data(), context);
+        return true;
+    } catch (...) { return false; }
+}
+
 bool PHOrbEvaluateWithOptions(const PHOrbBoard &board, const PHOrbSolveOptions &options, PHOrbEvaluation &result) noexcept {
     result = {};
     if (!PHOrbBoardValid(&board) || !PHOrbGoalsValid(&options.goals) || !ActivityValid(board,options.activity) || !FixedBoardValid(board,options.fixedBoard) ||
@@ -2635,8 +2672,8 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         uint32_t comboDiversityCandidates = 0, comboDiversityRounds = 0;
         unsigned sixFourRepairPasses = 0, sixFourRepairCandidates = 0;
         unsigned sixFourGuidePasses = 0, sixFourGuideCandidates = 0;
-        unsigned attackAlternativePasses=0, attackAlternativeCandidates=0, attackAlternativeImprovements=0;
-        Clock::duration attackAlternativeTime{};
+        std::array<PHOrbAttackDirection, PHOrbAttackDirectionLimit> attackDirections{};
+        unsigned attackDirectionCount = 0;
         bool attackAlternativesStoppedEarly = false;
         std::optional<uint64_t> firstSolutionMicros;
         uint64_t lastImprovementMicros = 0;
@@ -2861,7 +2898,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             return r.hazardsSafe && r.goalsMet && !r.unmatchedBombs && !r.poisonErased && !best.thornDamage &&
                 r.combos >= comboUpper && r.healingProgress >= context.healing.target && (hadContactCandidates || !contactsPossible);
         };
-        auto search = [&](const Context &scoring, const SearchPass &pass) {
+        auto search = [&](const Context &scoring, const SearchPass &pass, PHOrbAttackDirection *boundedAttack = nullptr) {
             // Defer shape/known-HP graph construction until recovery really runs.
             if (scoring.cursorGuidance && !prepareThornMovements()) return;
             ++passes;
@@ -3016,7 +3053,12 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                 }
                 return true;
             };
-            const auto inferiorRecovery = [&](const Node &child) {
+            // Both contexts evaluate the same first-wave output across all spinner
+            // offsets. Freeze this floor for workers and the ordered merge. Keep
+            // lower-output nodes in the guided beam so later swaps can still win.
+            const double attackFloor = boundedAttack ? best.score.result.attackBaseline : 0;
+            const auto inferiorQuality = [&](const Node &child) {
+                if (boundedAttack) return child.score.result.attackBaseline < attackFloor;
                 return pass.qualityGoal && found && InferiorHeartRecoveryCandidate(child, best, context.activity);
             };
             const auto needsCanonical = [&](const Node &child, bool inferior) {
@@ -3028,7 +3070,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
             const auto accept = [&](WorkerCandidate &candidate, unsigned depth) {
                 Node &child = candidate.node;
                 const Score guidedScore = child.score;
-                const bool inferior = inferiorRecovery(child);
+                const bool inferior = inferiorQuality(child);
                 const auto normalize = [&]() {
                     if (candidate.hasCanonical) {
                         child.score = candidate.canonical;
@@ -3037,6 +3079,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                 };
                 const bool normalized = needsCanonical(child, inferior);
                 if (normalized) normalize();
+                else if (boundedAttack && inferior) ++boundedAttack->skippedRescores;
                 hadContactCandidates |= child.thornContacts != 0;
                 ++evaluated;
                 exploredDepth = std::max(exploredDepth, depth + 1);
@@ -3115,7 +3158,7 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                                 ++move;
                                 if (!expandMove(parent, direction, depth, workerVisited[tid], cache, candidate)) continue;
                                 const Node &child = candidate.node;
-                                candidate.hasCanonical = needsCanonical(child, inferiorRecovery(child));
+                                candidate.hasCanonical = needsCanonical(child, inferiorQuality(child));
                                 if (candidate.hasCanonical) {
                                     candidate.canonical = cache.canonicalScore(child.cells, context, &candidate.canonicalHit);
                                 }
@@ -3371,12 +3414,14 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                 if (cancel.load(std::memory_order_relaxed) || Clock::now()>=until) break;
                 beam=starts;
                 const unsigned before=evaluated;
-                ++attackAlternativePasses;
+                auto &direction = attackDirections[attackDirectionCount++];
+                direction.goal = target.goals.items[target.focus];
+                direction.linkRescue = true;
                 // qualityGoal normalizes every candidate against the original
                 // goals. A six-cell row cannot substitute for an eight-link.
                 search(guided, SearchPass{startDepth, target.focus, until}.forQualityGoal().withLimits(options.steps, 256));
-                attackAlternativeCandidates+=evaluated-before;
-                attackAlternativeImprovements+=met();
+                direction.candidates = evaluated - before;
+                direction.improved = met();
                 linkRescued=true;
                 break;
             }
@@ -3611,8 +3656,10 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         if (attackAlternatives && met() && !timedOut && !cancel.load(std::memory_order_relaxed)) {
             if (!attackTargetsPrepared) attackTargets=AttackAlternatives(board,context,best,cancel,deadline,&evaluationCache.calls);
             // The earlier link rescue counts toward the same four directions.
-            if (attackTargets.size()+attackAlternativePasses>4) attackTargets.resize(4-attackAlternativePasses);
+            const unsigned remaining = PHOrbAttackDirectionLimit - attackDirectionCount;
+            if (attackTargets.size() > remaining) attackTargets.resize(remaining);
             unsigned stalledDirections = 0;
+            bool pastOneStallStop = false;
             for (unsigned i=0;i<attackTargets.size();++i) {
                 const auto now=Clock::now();
                 if (now>=deadline || timedOut || cancel.load(std::memory_order_relaxed)) break;
@@ -3639,13 +3686,19 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                 if (Evaluate(best.cells,guided).result.goalsMet && unsigned(best.length-1)<=target.stepLimit) continue;
                 const auto directionStart = Clock::now();
                 if (cancel.load(std::memory_order_relaxed) || directionStart >= until) continue;
-                if (stalledDirections >= 2 && CanSkipAttackDirections(options, best, attackTargets, i)) {
+                const bool canStop = CanSkipAttackDirections(options, best, attackTargets, i);
+                if (stalledDirections >= 2 && canStop) {
                     attackAlternativesStoppedEarly = true;
                     break;
                 }
                 const unsigned before=evaluated;
                 const Node retained=best;
-                ++attackAlternativePasses;
+                auto &direction = attackDirections[attackDirectionCount++];
+                direction.goal = targetGoals.items[target.focus];
+                // Mark the entire suffix that a one-stall policy would have lost,
+                // even if a later improvement resets the real stall counter.
+                pastOneStallStop |= canStop && stalledDirections > 0;
+                direction.pastOneStallStop = pastOneStallStop;
                 // An already connected long group is often closer to a row or
                 // square than a fresh start. Spend at most half this existing
                 // direction's share extending its actual legal drag, then try
@@ -3668,11 +3721,19 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                     const bool splitHearts=comboFrontiers && context.activity.preferHeartRecovery &&
                         target.goals.firstWaveHearts && availableHearts>=6;
                     const unsigned refinementBeam=preferExactCombo || splitHearts ? 64u : 256u;
+                    // canStop requires a safe, complete route with maximal healing
+                    // credit and no outstanding priority. Without timed awakenings,
+                    // a strictly lower baseline loses even if all original goals hit.
+                    // Equal output still needs the original goals and tie-breaks.
+                    const auto &value = retained.score.result;
+                    const bool boundOutput = canStop && context.variants > 1 && value.attackBaselineKnown &&
+                        !value.masterAwakenings && value.attackBaseline > 0;
                     const auto freshStart=Clock::now();
                     beam=starts;
                     search(guided, SearchPass{startDepth, searchFocus, comboFrontiers ? freshStart + (until - freshStart) * 2 / 3 : until}
                         .withFrontiers(comboFrontiers).forQualityGoal()
-                        .withLimits(target.stepLimit, target.comboRefinement ? refinementBeam : options.beam));
+                        .withLimits(target.stepLimit, target.comboRefinement ? refinementBeam : options.beam),
+                        boundOutput ? &direction : nullptr);
                     // The optional combined Combo/heart goal can need a
                     // temporarily weaker layout even though the original
                     // leader route is already legal. Revisit discarded beams
@@ -3688,12 +3749,11 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
                             .forQualityGoal().withLimits(target.stepLimit, 256));
                     }
                 }
-                attackAlternativeTime += Clock::now() - directionStart;
-                attackAlternativeCandidates += evaluated - before;
-                if (betterRoute(best, retained)) {
-                    ++attackAlternativeImprovements;
-                    stalledDirections = 0;
-                } else if (evaluated > before) ++stalledDirections;
+                direction.elapsedMicros = uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - directionStart).count());
+                direction.candidates = evaluated - before;
+                direction.improved = betterRoute(best, retained);
+                if (direction.improved) stalledDirections = 0;
+                else if (direction.candidates) ++stalledDirections;
             }
         }
         // A feasible link/Combo route can crowd out incomplete, stronger row
@@ -3773,12 +3833,16 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
         route.searchPasses = uint8_t(passes); route.backtracks = uint8_t(backtracks); route.exploredDepth = uint8_t(exploredDepth);
         route.squareRecoveryPasses = uint8_t(squarePasses);
         route.cascadeRecoveryPasses = uint8_t(cascadePasses);
-        route.attackAlternativePasses=uint8_t(attackAlternativePasses);
-        route.attackAlternativeCandidates=attackAlternativeCandidates;
-        route.attackAlternativeImprovements=uint8_t(attackAlternativeImprovements);
+        route.attackAlternativePasses = uint8_t(attackDirectionCount);
+        for (unsigned i = 0; i < attackDirectionCount; ++i) {
+            const auto &direction = attackDirections[i];
+            route.attackDirections[i] = direction;
+            route.attackAlternativeCandidates += direction.candidates;
+            route.attackAlternativeImprovements += direction.improved;
+            route.attackAlternativeMicros += direction.elapsedMicros;
+        }
         route.firstSolutionMicros = firstSolutionMicros.value_or(0);
         route.lastImprovementMicros = lastImprovementMicros;
-        route.attackAlternativeMicros = uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(attackAlternativeTime).count());
         route.attackAlternativesStoppedEarly = attackAlternativesStoppedEarly;
         route.heartThreeGuidePasses=context.activity.preferHeartThree ? uint8_t(heartGuidePasses) : 0;
         route.heartFourGuidePasses=context.activity.preferHeartFour ? uint8_t(heartGuidePasses) : 0;

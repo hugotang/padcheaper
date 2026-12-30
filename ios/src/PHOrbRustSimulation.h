@@ -30,6 +30,12 @@ struct PHOrbRustPhaseResultV3 {
     PHOrbPhaseStats summary;
 };
 
+struct PHOrbRustPhaseResultV4 {
+    PHOrbRustPhase phase;
+    PHOrbPhaseStats summary;
+    PHOrbPhaseShapes shapes;
+};
+
 static_assert(PHOrbTypes == 10 && PHOrbBasicTypes == 6 && PHOrbMaxCells == 42);
 static_assert(sizeof(PHOrbRustBoard) == 72 && offsetof(PHOrbRustBoard, types) == 24);
 static_assert(sizeof(PHOrbRustPhase) == 760 && offsetof(PHOrbRustPhase, groupEnds) == 742);
@@ -38,6 +44,10 @@ static_assert(sizeof(PHOrbRustPhaseResult) == 768 && offsetof(PHOrbRustPhaseResu
 static_assert(sizeof(PHOrbPhaseStats) == 24 && offsetof(PHOrbPhaseStats, firstWaveCombos) == 8 &&
               offsetof(PHOrbPhaseStats, largestGroups) == 16 && offsetof(PHOrbPhaseStats, heartRecoveryUnits) == 22);
 static_assert(sizeof(PHOrbRustPhaseResultV3) == 784 && offsetof(PHOrbRustPhaseResultV3, summary) == 760);
+static_assert(sizeof(PHOrbPhaseShapes) == 24 && offsetof(PHOrbPhaseShapes, crossGroups) == 6 &&
+              offsetof(PHOrbPhaseShapes, rowGroups) == 12 && offsetof(PHOrbPhaseShapes, squareGroups) == 18);
+static_assert(sizeof(PHOrbRustPhaseResultV4) == 808 && offsetof(PHOrbRustPhaseResultV4, summary) == 760 &&
+              offsetof(PHOrbRustPhaseResultV4, shapes) == 784);
 
 // -1 keeps all spinners correlated. Zero phase counts indicate rejected input.
 extern "C" PHOrbRustPhase ph_orb_simulate_phase_v1(PHOrbRustBoard board, int32_t independentCell,
@@ -45,6 +55,8 @@ extern "C" PHOrbRustPhase ph_orb_simulate_phase_v1(PHOrbRustBoard board, int32_t
 extern "C" PHOrbRustPhaseResult ph_orb_simulate_phase_v2(PHOrbRustBoard board, int32_t independentCell,
                                                         uint32_t shared, uint32_t independent);
 extern "C" PHOrbRustPhaseResultV3 ph_orb_simulate_phase_v3(PHOrbRustBoard board, int32_t independentCell,
+                                                          uint32_t shared, uint32_t independent);
+extern "C" PHOrbRustPhaseResultV4 ph_orb_simulate_phase_v4(PHOrbRustBoard board, int32_t independentCell,
                                                           uint32_t shared, uint32_t independent);
 
 struct PHOrbRustComparison {
