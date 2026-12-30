@@ -219,6 +219,7 @@ static void CheckSearchAttemptTrace(NSDictionary *trace) {
         "completed search identifies the selected attempt by its zero-based index");
     if (!attempts.count || selected < 0 || NSUInteger(selected) >= attempts.count) return;
     uint64_t wallMS = 0, retryMS = 0, evaluated = 0, calls = 0, hits = 0;
+    uint64_t attackPasses = 0, attackCandidates = 0, attackImprovements = 0;
     NSNumber *firstSolutionMS = nil;
     unsigned passes = 0, backtracks = 0, deepest = 0, fishingRetries = 0;
     bool deadline = false, complete = true;
@@ -228,6 +229,7 @@ static void CheckSearchAttemptTrace(NSDictionary *trace) {
                 @"firstWaveCombos", @"comboDiversityPasses", @"comboDiversityCandidates", @"comboDiversityRounds",
                 @"backtracks", @"exploredDepth", @"stepLimit", @"beam",
                 @"fishingRequested", @"fishing", @"diagonal", @"startedAfterMS", @"attackAlternativeMS",
+                @"attackAlternativePasses", @"attackAlternativeCandidates", @"attackAlternativeImprovements",
                 @"stopStalledAttackAlternatives", @"attackAlternativesStoppedEarly"])
             Check([attempt[key] isKindOfClass:NSNumber.class], "each attempt retains its own limits and search statistics");
         if ([attempt[@"status"] isEqual:@"solved"]) {
@@ -309,6 +311,9 @@ static void CheckSearchAttemptTrace(NSDictionary *trace) {
                 "inventory failures do not fabricate evaluated goal results or an executable path");
         }
         wallMS += [attempt[@"wallElapsedMS"] unsignedLongLongValue];
+        attackPasses += [attempt[@"attackAlternativePasses"] unsignedLongLongValue];
+        attackCandidates += [attempt[@"attackAlternativeCandidates"] unsignedLongLongValue];
+        attackImprovements += [attempt[@"attackAlternativeImprovements"] unsignedLongLongValue];
         evaluated += [attempt[@"evaluated"] unsignedLongLongValue];
         calls += [attempt[@"evaluationCalls"] unsignedLongLongValue];
         hits += [attempt[@"evaluationCacheHits"] unsignedLongLongValue];
@@ -335,6 +340,10 @@ static void CheckSearchAttemptTrace(NSDictionary *trace) {
     Check([trace[@"totalElapsedMS"] unsignedLongLongValue] >= wallMS,
         "the complete job covers the summed wall time of its search attempts");
     NSDictionary *timing = trace[@"stageTiming"];
+    Check([timing[@"attackAlternativePasses"] isEqual:(complete ? @(attackPasses) : (id)NSNull.null)] &&
+        [timing[@"attackAlternativeCandidates"] isEqual:(complete ? @(attackCandidates) : (id)NSNull.null)] &&
+        [timing[@"attackAlternativeImprovements"] isEqual:(complete ? @(attackImprovements) : (id)NSNull.null)],
+        "attack counters cover all attempts in the timed generation and stay unknown for partial totals");
     Check([timing[@"ordinaryMS"] unsignedLongLongValue] + [timing[@"singleFishingMS"] unsignedLongLongValue] +
         [timing[@"multiFishingMS"] unsignedLongLongValue] + [timing[@"attackRefinementMS"] unsignedLongLongValue] ==
             [trace[@"totalElapsedMS"] unsignedLongLongValue] && [timing[@"retryMS"] isEqual:@(retryMS)] &&

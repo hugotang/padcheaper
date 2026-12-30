@@ -2101,10 +2101,13 @@ struct EightPreparationState {
         uint64_t totalEvaluated = 0, totalEvaluationCalls = 0, totalEvaluationCacheHits = 0;
         unsigned totalSearchPasses = 0, totalBacktracks = 0, maximumExploredDepth = 0;
         unsigned ordinarySearchPasses = 0, ordinaryBacktracks = 0, fishingRetries = 0;
-        bool anyAttemptDeadlineReached = false, totalStatisticsComplete = true, anyFishingAttempt = false;
+        bool anyAttemptDeadlineReached = false, anyFishingAttempt = false;
+        bool totalStatisticsComplete = attempts.count != 0;
         NSNumber *firstSolutionMS = nil, *lastImprovementMS = nil;
         uint64_t retryMS = 0;
         double attackAlternativeMS = 0;
+        uint64_t attackAlternativeCandidates = 0;
+        unsigned attackAlternativePasses = 0, attackAlternativeImprovements = 0;
         bool stoppedEarly = false;
         for (NSDictionary *attempt in attempts) {
             if ([attempt[@"firstSolutionMS"] isKindOfClass:NSNumber.class]) {
@@ -2115,6 +2118,9 @@ struct EightPreparationState {
             if ([attempt[@"qualityAccepted"] boolValue]) lastImprovementMS = attempt[@"qualityAcceptedAfterMS"];
             if ([attempt[@"soloRetry"] boolValue]) retryMS += [attempt[@"wallElapsedMS"] unsignedLongLongValue];
             attackAlternativeMS += [attempt[@"attackAlternativeMS"] doubleValue];
+            attackAlternativePasses += [attempt[@"attackAlternativePasses"] unsignedIntValue];
+            attackAlternativeCandidates += [attempt[@"attackAlternativeCandidates"] unsignedLongLongValue];
+            attackAlternativeImprovements += [attempt[@"attackAlternativeImprovements"] unsignedIntValue];
             stoppedEarly |= [attempt[@"attackAlternativesStoppedEarly"] boolValue];
             totalEvaluated += [attempt[@"evaluated"] unsignedLongLongValue];
             totalEvaluationCalls += [attempt[@"evaluationCalls"] unsignedLongLongValue];
@@ -2133,12 +2139,15 @@ struct EightPreparationState {
             }
             totalStatisticsComplete &= [attempt[@"statisticsAvailable"] boolValue] && [attempt[@"evaluationBreakdownKnown"] boolValue];
         }
-        // Four stages cover the worker search. Retries and
-        // optional attack directions are subsets of those intervals.
+        // Retries and optional attack directions are subsets of the four
+        // stages. Pair attack time with counts from the same attempts.
         const unsigned supplementAfterMS = soloBudget.carryMS(searchElapsed);
         NSDictionary *stageTiming = @{@"ordinaryMS":@(ordinaryMS), @"singleFishingMS":@(beforeMultiMS - ordinaryMS),
             @"multiFishingMS":@(beforeQualityMS - beforeMultiMS), @"attackRefinementMS":@(searchElapsed - beforeQualityMS),
             @"retryMS":@(retryMS), @"attackAlternativeMS":@(attackAlternativeMS), @"attackAlternativesStoppedEarly":@(stoppedEarly),
+            @"attackAlternativePasses":totalStatisticsComplete ? @(attackAlternativePasses) : (id)NSNull.null,
+            @"attackAlternativeCandidates":totalStatisticsComplete ? @(attackAlternativeCandidates) : (id)NSNull.null,
+            @"attackAlternativeImprovements":totalStatisticsComplete ? @(attackAlternativeImprovements) : (id)NSNull.null,
             @"firstSolutionMS":firstSolutionMS ?: (id)NSNull.null, @"lastImprovementMS":lastImprovementMS ?: (id)NSNull.null,
             @"soloBudgetShared":@(sharedSolo), @"tierBudgetMS":sharedSolo ? @(soloBudget.remainingMS(0)) : (id)NSNull.null,
             @"fallbackReservedMS":@(soloBudget.fallbackMS()),
@@ -2183,7 +2192,7 @@ struct EightPreparationState {
         // Keep the bounded phase table on this worker. Time includes the C++
         // reference and Rust comparison, outside the selected search budget.
         NSString *source = phases[@"summarySource"];
-        NSDictionary *rustSimulation = @{@"generation":@(generation), @"status":@(rust.status), @"reason":@(rust.reason),
+        NSDictionary *rustSimulation = @{@"generation":@(generation), @"abiVersion":@3, @"status":@(rust.status), @"reason":@(rust.reason),
             @"matchedPhases":@(rust.matchedPhases), @"waves":@(rust.waves), @"groups":@(rust.groups),
             @"sharedPhase":@(rust.sharedPhase), @"independentPhase":@(rust.independentPhase), @"wave":@(rust.wave),
             @"comparisonMicros":std::strcmp(rust.status,"skipped") ? @(comparisonMicros) : (id)NSNull.null,
@@ -2260,7 +2269,7 @@ struct EightPreparationState {
             trace[@"totalSearchPasses"] = @(totalSearchPasses); trace[@"totalBacktracks"] = @(totalBacktracks);
             trace[@"maximumExploredDepth"] = @(maximumExploredDepth);
             trace[@"anyAttemptDeadlineReached"] = @(anyAttemptDeadlineReached);
-            trace[@"totalStatisticsComplete"] = @(totalStatisticsComplete && attempts.count != 0);
+            trace[@"totalStatisticsComplete"] = @(totalStatisticsComplete);
             trace[@"goals"] = PHOrbGoalsJSON(&checkedOptions.goals);
             trace[@"goalCount"] = @(checkedOptions.goals.count);
             trace[@"totalElapsedMS"] = @(searchElapsed);

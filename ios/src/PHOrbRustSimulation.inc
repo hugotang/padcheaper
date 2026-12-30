@@ -41,25 +41,37 @@ const char *RustPhaseMismatch(const PHOrbRustPhase &cpp, const PHOrbRustPhase &r
     return nullptr;
 }
 
-const char *RustSummaryMismatch(const Score &cpp, const PHOrbPhaseSummary &rust, int &wave) {
+const char *RustSummaryMismatch(const Score &cpp, const PHOrbPhaseStats &rust, int &wave) {
+    const auto &value = cpp.result;
     wave = 0;
-    if (cpp.result.firstWaveColors != rust.firstWaveColors) return "first-wave-colors";
-    if (!std::equal(std::begin(rust.pureColumnGroups), std::end(rust.pureColumnGroups), cpp.result.goalHits))
+    if (value.firstWaveColors != rust.colors.firstWaveColors) return "first-wave-colors";
+    if (!std::equal(std::begin(rust.colors.pureColumnGroups), std::end(rust.colors.pureColumnGroups), value.goalHits))
         return "pure-column-groups";
-    wave = -1; // The combined mask can include any cascade.
-    if ((cpp.matchedColors & 63u) != rust.allWaveColors) return "all-wave-colors";
+    if (value.firstWaveCombos != rust.firstWaveCombos) return "first-wave-combos";
+    if (value.firstWaveFours != rust.firstWaveFours) return "first-wave-fours";
+    if (value.firstWaveFourColors != rust.firstWaveFourColors) return "first-wave-four-colors";
+    if (value.firstWaveHeartOrbs != rust.firstWaveHeartOrbs) return "first-wave-heart-orbs";
+    if (value.heartMatches != rust.heartMatches) return "heart-matches";
+    if (value.heartFours != rust.heartFours) return "heart-fours";
+    if (value.heartRecoveryUnits != rust.heartRecoveryUnits) return "heart-recovery-units";
+    if (!std::equal(std::begin(rust.largestGroups), std::end(rust.largestGroups), value.largestGroups))
+        return "largest-groups";
+    wave = -1; // Totals cover the complete sequence of removals.
+    if ((cpp.matchedColors & 63u) != rust.colors.allWaveColors) return "all-wave-colors";
+    if (value.combos != rust.allWaveCombos) return "all-wave-combos";
+    if (value.cascadeWaves != rust.cascadeWaves) return "cascade-waves";
     return nullptr;
 }
 
 PHOrbRustComparison CompareRustPhases(const PHOrbBoard &released, const PHOrbSolveOptions &options,
-    int independentCell, decltype(&ph_orb_simulate_phase_v2) simulate) noexcept {
+    int independentCell, decltype(&ph_orb_simulate_phase_v3) simulate) noexcept {
     if (!PHOrbBoardValid(&released)) return {"error", "invalid-board"};
     // This policy can clear blocked colors after the first native-order group.
     if (options.fixedBoard.unmatchableRecoveryColors) return {"skipped", "unmatchable-recovery"};
     try {
         const unsigned size = unsigned(released.width) * released.height;
-        // One reference evaluation per phase covers both masks and the same
-        // six exact column goals used by the diagnostic fallback.
+        // Neutral activity counts every removal. Gameplay policies select
+        // which Combo count to display only after the full grid matches.
         const auto context = MakeContext(released, PHOrbPureColumnGoals(), false);
         if (independentCell < -1 || independentCell >= int(size)) return {"error", "invalid-spinner"};
         const Bits target = independentCell < 0 ? 0 : Bits(1) << independentCell;
@@ -110,5 +122,5 @@ PHOrbRustComparison CompareRustPhases(const PHOrbBoard &released, const PHOrbSol
 
 PHOrbRustComparison PHOrbCompareRustSimulation(const PHOrbBoard &released,
     const PHOrbSolveOptions &options, int independentCell) noexcept {
-    return CompareRustPhases(released, options, independentCell, ph_orb_simulate_phase_v2);
+    return CompareRustPhases(released, options, independentCell, ph_orb_simulate_phase_v3);
 }

@@ -2,7 +2,55 @@
 - (void)rememberFailedSearch;
 @end
 
+static void SpinnerCascadeStatsSessionTests() {
+    // Freeze the 0.5.110-rust G11 prediction by allowing only a swap of two
+    // light orbs. The second preview applies the 8P first-removal policy to
+    // the same solo layout. Neither preview stages input.
+    for (bool firstOnly : {false, true}) {
+        FakeOrbEngine *engine = [[FakeOrbEngine alloc] initWithWidth:7 height:6];
+        if (firstOnly) SetMultiplayer(engine, 8, 7);
+        auto &board = engine->live.board;
+        const char *predicted = "321235335553503232352325235234523323250304";
+        board.spinnerMask = UINT64_C(1) << 29;
+        board.spinnerColors = 63;
+        board.fixedStart = 1;
+        board.tapeMask = ((UINT64_C(1) << 42) - 1) & ~(UINT64_C(1) | (UINT64_C(1) << 7));
+        for (unsigned i = 0; i < 42; ++i) {
+            board.types[i] = uint8_t(predicted[i] - '0');
+            board.flags[i] = board.tapeMask & (UINT64_C(1) << i) ? PHOrbFlagTape : 0;
+        }
+        PHOrbSession *session = [[PHOrbSession alloc] initWithEngine:engine];
+        NSDictionary *settings = @{@"quality":@"fast", @"mode":@"manual", @"rules":@[],
+            @"goals":@[@{@"kind":@"match", @"colors":@8, @"count":@1, @"length":@3}]};
+        Check([session configureSettings:settings] && Preview(session, engine) && !engine->stages,
+            "G11 frozen release reaches preview");
+        NSDictionary *trace = session.snapshot[@"searchTrace"];
+        NSArray *phases = trace[@"colorPhases"][@"phases"];
+        Check(phases.count == 6, "G11 keeps all six spinner offsets");
+#ifdef PH_ORB_RUST_SHADOW
+        NSDictionary *rust = trace[@"rustSimulation"];
+        Check([rust[@"abiVersion"] isEqual:@3] && [rust[@"summarySource"] isEqual:@"rust"] &&
+            [rust[@"usedPhases"] isEqual:@6] && [rust[@"groups"] isEqual:@48] && [rust[@"waves"] isEqual:@11],
+            "G11 uses the complete v3 grid under both Combo policies");
+#endif
+        for (NSDictionary *phase in phases) {
+            const bool direct = [phase[@"sharedPhase"] isEqual:@4];
+            const unsigned first = direct ? 8 : 7;
+            Check([phase[@"firstWaveCombos"] isEqual:@(first)] && [phase[@"combos"] isEqual:@(firstOnly ? first : 8u)] &&
+                [phase[@"cascadeWaves"] isEqual:@(direct ? 0 : 1)] && [phase[@"goalsMet"] boolValue],
+                "only the activity restricts displayed Combos while the underlying cascade stays observable");
+            Check([phase[@"firstWaveFours"] isEqual:@(direct ? 2 : 1)] &&
+                [phase[@"firstWaveFourColors"] isEqual:@(direct ? 36 : 32)] &&
+                [phase[@"largestGroups"] isEqual:@[@0,@0,@(direct ? 4 : 3),@6,@0,@4]] &&
+                [phase[@"firstWaveHeartOrbs"] isEqual:@10] && [phase[@"heartMatches"] isEqual:@3] &&
+                [phase[@"heartFours"] isEqual:@1] && [phase[@"heartRecoveryUnits"] isEqual:@(direct ? 143 : 130)],
+                "G11 sizes, fours and recovery use that offset's first removal");
+        }
+    }
+}
+
 static void ColorPhaseDiagnosticSessionTests() {
+    SpinnerCascadeStatsSessionTests();
     // Keep only an equal-colour adjacent pair movable: preview returns the
     // same known failed layout, independent of search beam or route length.
     FakeOrbEngine *engine = [FakeOrbEngine new];

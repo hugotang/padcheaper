@@ -1,5 +1,24 @@
 # 分批開發與待驗證清單
 
+## 2026-12-30　0.5.111-rust 逐相位 Combo、心珠與連消統計（exp/rust-ios，編譯測試中）
+
+### 0.5.110-rust 真機紀錄（C ABI v2）
+
+- 特殊地下城 #7842 首份紀錄（SHA-256 開頭 `8ddfc38689a6`，第 96–97、159、776、785–786、1034–1035 行）確認 G4～G8、G11 共 6 盤放手、201 步。36 個相位全部採用 Rust 摘要。第二個子關 B2 觸發必要規則 5 時，自來也本體充能 4／5，冷卻耐久關閉。
+- 第二份紀錄（`732804761290`，第 84–85、142、147、767、773–774、1020–1023 行）顯示 #7842 全部 Clear，累計 32 盤、輸入錯誤 0。冷卻耐久已開啟，`lastPlan` 為空。保留的 `requiredSkillStop` 與首份紀錄相同，`lastStopMatchesBattle=false`。第 5 個子關第 3 回合自來也本體以 5／5 充能確認施放。第 2 個子關 B2 是否靠耐久接續，仍需當回合紀錄確認。
+- 第二份紀錄的 `spinnerHistory` 保留 16 盤，另有 `lastFishingSuccess` 的 G21。依 `generation` 去重後，17 盤均達標並確認放手，共 492 步，102 個相位全部 `match` 且 `summarySource=rust`，合計 610 組、108 波。C++ 參照、Rust 模擬和比對平均每盤 10.26 μs。兩份合計可核對 23 盤、138 個相位，其中 7 盤保留完整路徑，獨立重播 197 步，預測盤與放手觀察盤的珠色差異只在轉轉格。
+- 第二份紀錄的 17 盤求路合計 6,927 ms，其中攻擊補搜 5,069.817 ms（73.19%）。G21 求路 59 ms，持珠執行 4,400 ms，第 4 至第 5 步撈心相隔 2,869 ms。
+- 第一份紀錄的 G7、G8、G11 共 454,592 個攻擊補搜候選，改善 0 次。第二份紀錄的 G47 有 244,954 個候選、3 輪補搜、1 次改善，耗時 528.327 ms。沿用現行提前停止條件，連續兩個方向沒有改善後，仍要核對回血需求和剩餘優先目標。[提前停止條件](../src/PHOrbSolver.cpp) · [補搜方向](../src/PHOrbAttackAlternatives.inc)
+
+### 本批源碼
+
+- 新增 C ABI v3，保留 v1、v2 的回傳格式。Rust 每相位的統計擴充至 24 位元組，包含首消及全波 Combo、連消波數、首消四連組數與顏色遮罩、各基本色的最大消除組、心珠數、心珠組數、橫直心四消與回復係數分子。Combo 計入十種珠，連消只模擬盤內既有珠。[Rust](../src/orb-rust/src/lib.rs) · [介面](../src/PHOrbRustSimulation.h) · [統計欄位](../src/PHOrbPhaseDiagnostics.h)
+- `rustSimulation.abiVersion=3`。逐波盤面、分組和全部統計都與 C++ 相符後，轉轉盤的 `colorPhases.phases` 才採用 Rust 結果，並逐相位列出 `cascadeWaves`。活動限首消時 `combos` 只計首波，單項首消目標則按該目標計分。差異、跳過或相位維度不合時整盤回退至 C++。求路、隊長條件、回血估值、危險珠及放手判定由 C++ 負責。[核對](../src/PHOrbRustSimulation.inc) · [相位診斷](../src/PHOrbDiagnosticPresentation.inc)
+- `stageTiming` 的攻擊補搜耗時配上同代所有嘗試的 `attackAlternativePasses`、`attackAlternativeCandidates`、`attackAlternativeImprovements`。統計不完整時三項填 `null`。轉轉摘要隨同保留，搜尋頂層計數仍對應選中的嘗試。[Session](../src/PHOrbSession.mm) · [統計案例](../tests/orb_search_attempt_session_tests.inc)
+- 新增 G7、G8、G11、G21、G45～G47 的起盤和路徑。G11 相位 4 首消 8 Combo，其餘首消 7 再連消 1。G21 是 5×4 固定起點第 5 步撈心，G45 相位 1 有兩組心四消，G46 相位 3 多一條木直行。另有回復係數分子超過 255、第 100 個相位差異觸發整盤回退，以及 G11 盤面在普通與 8P 首消限定下的預覽案例。[重播及對照](../tests/orb_rust_simulation_tests.cpp) · [Session 預覽](../tests/orb_color_phase_session_tests.inc)
+- 已核對三份附件的 10 組路徑與相位常數、Rust 格式和 C++17 語法。Objective-C++ 變更片段以專案標頭和簡化平台宣告進行 libclang 語法解析。
+- 使用者於 2026-12-30 要求「編譯測試」。本批手動工作流採用 `solver_only=false`、`rust_shadow=true`、`ui_tests=full`。待驗 Rust 與 C++ 對照、Session、完整測試、iOS arm64 建置及交付。新版本真機待驗 v3 各相位計數與回退、額外耗時、連撈獨立相位、放手及多人同步。[版本說明](release-0.5.111.md)
+
 ## 2026-12-30　0.5.110-rust 逐相位消色及獨立直行診斷（exp/rust-ios，已交付）
 
 ### 0.5.109-rust 單人真機紀錄
