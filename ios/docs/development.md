@@ -1,6 +1,6 @@
 # 分批開發與待驗證清單
 
-## 2026-12-30　0.5.112-rust 必要技能耐久、Rust 首消形狀與攻擊補搜（exp/rust-ios）
+## 2026-12-30　0.5.112-rust 必要技能耐久、Rust 首消形狀與攻擊補搜（exp/rust-ios，已交付）
 
 ### 0.5.111-rust 實機紀錄
 
@@ -20,12 +20,20 @@
 - 0.5.110 用保留完整路徑的 7 盤讀取選中嘗試的計數，0.5.111 的 4 盤有同代合計。當中一般單人共用預算且確有補搜的 8 盤，有 7 盤各搜兩輪，合計 1,066,753 個候選、2,614.549 ms、0 次改善。另一盤為 0.5.110 第二份 G47，3 輪、244,954 個候選、528.327 ms、1 次改善。0.5.111 G46 是武裝回復，另耗 571.697 ms。
 - 0.5.110 第二份 G44 求路 784 ms，最後改善在 576.823 ms，缺少逐輪資料，改善來源待確認。保留連續兩個有候選的方向都無改善才提早停止，改善後重新計數。新紀錄用 `stageTiming.attackDirections` 逐輪列出嘗試索引、目標、候選、重評略過數、耗時和改善。若一輪停滯就收尾會省去某方向，該方向及其後各輪標記 `pastOneStallStop=true`。達標前的長連救援計入方向數，耗時填 `null`。[方向統計](../src/PHOrbDiagnosticPresentation.inc) · [時間核對案例](../tests/orb_search_attempt_session_tests.inc)
 
-### 本批源碼與待驗證項目
+### 本批源碼
 
 - 必要技能冷卻時，先核對當回合選定的減傷或進攻條件和必要回血。多色目標計算仍可消的不同珠色數，其他形狀和組數保留可選色。當前有效二體攻擊及潛覺能覆蓋整段不可消時，允許後續連消的條款交由求路驗證解除次序。首消回血的 HP 下限和精確顆數仍需在解除前達成。已確定衝突時記錄 `planning-blocked`、`solverStarted=false` 及 `requiredSkillWait.lastPlan.blocker=unmatchable-goal`，顯示格位、圖鑑編號、充能、不可消色、剩餘回合與衝突條款。[耐久規劃](../src/PHOrbTurnPlanning.inc) · [停止原因](../src/PHOrbRequiredCooldownSession.inc) · [G49 案例](../tests/orb_required_cooldown_session_tests.inc)
 - C ABI v4 每相位增加 24 bytes，保留 v1～v3 介面。首波按六種基本色統計 L、十字、橫排、九宮格。L 和十字要求整組恰好五顆，九宮格要求完整九顆，含多條完整橫列的同一相連消除組只計一次。共享與獨立相位的分組、重力盤面和統計全部吻合才採用 Rust，任一相位有差異就整盤使用 C++ 診斷。[Rust](../src/orb-rust/src/lib.rs) · [相位核對](../src/PHOrbRustSimulation.inc) · [獨立驗算及第 100 相位差異案例](../tests/orb_rust_simulation_tests.cpp)
 - 一般單人 Auto 的多相位補搜，若已保留安全達標、回血進度已滿且無待處理優先方向的路徑，並確認隊伍沒有達人計時覺醒，取該方向開始時的攻擊基準作下限。低於下限的候選省去原目標重評，仍參與後續換珠。相同或更高的基準仍核對原目標及同分順序。兩版 G47 放手盤各新增單步、單執行緒與雙執行緒對照，使用只補搜光十字的測試隊伍。[求路與停止條件](../src/PHOrbSolver.cpp) · [方向案例](../tests/orb_attack_alternatives_tests.inc)
-- 使用者已要求「編譯測試」。本批待核對 Rust、C++、Session、歷史盤面 A/B 及完整 iOS CI。實機待確認 G49 同類停止原因、v4 逐色形狀、連撈獨立相位及整盤回退，並比較補搜重評略過數、後續改善、求路時間與放手品質。[Session 相位案例](../tests/orb_color_phase_session_tests.inc) · [版本說明](release-0.5.112.md)
+
+### 09b32f7 編譯測試與交付
+
+- 使用者於 2026-12-30 要求「編譯測試」。CI #354 第 1 次在 `macos-26` 手動執行，選用 `solver_only=false`、`rust_shadow=true` 和 `ui_tests=full`。通過原生、Profiles、Session、求路、C++ ASan／UBSan、iPhoneOS arm64 編譯、嚴格簽章與瀏覽器測試。iOS 26.5 的 iPhone 15 模擬器通過 Scene 和舊版視窗的首次啟動與重啟。模擬器介面使用標準 C++ 求路器，macOS Session 和交付的 dylib 啟用 Rust。[CI #354](https://github.com/hugotang/padcheaper/actions/runs/52753518016) · [版本說明](release-0.5.112.md)
+- Windows 通過 rustfmt、Clippy、主機與 `aarch64-apple-ios` Rust 靜態庫編譯、1,679 項目標檢查、831 個符號、五份生成標頭、12 套 Python／JavaScript 測試及可攜 C／C++ 測試。Windows 與 macOS 各通過 53 組輸入、292 個相位，包含 13 條實機路徑及第 100 個相位差異的整盤回退。Windows 另抽測 15,000 盤、187,295 相位，含 5,951 盤帶獨立相位，Rust 與 C++ 及獨立驗算全部相符。[獨立驗算](../tests/orb_color_oracle.h)
+- Windows 用 v4 重播四份舊版實機紀錄的 13 盤、372 步。78 個相位各 14 個共通欄位共 1,092 項，另含 0.5.111-rust 的 18 項連消波數，全部相符。L 和十字按 C++ 與獨立驗算比對。macOS Session 涵蓋 G46 首消木光雙 L、G49 耐久停止及每輪補搜計數。舊版重播收在交付包 `verification/windows-recorded-v4.json`。[Session 相位案例](../tests/orb_color_phase_session_tests.inc)
+- Windows 以 `53171f0` 為基準，兩版各暖機一次再交替求路五輪。27 組歷史盤面各達標 115／135 次，`qualityLossRounds` 為空。舊 4P 8C 盤仍為首消 5、共 7 Combo，另有四轉轉加荊棘的原盤、換色及旋轉三組未達標。G19 兩版同為 27 步、首消 6 加 9 Combo，C++ 求路中位數由 580.526 降至 470.655 ms，時間只涵蓋求路呼叫。[歷史盤面比較](../research/orb_history_benchmark.py)
+- Windows 和 macOS 的 Coral B4、B5 普通搜尋每層各通過 24 條路徑、144 個相位。macOS B5 原盤三次 800 ms 測項用時 463、463、484 ms。B4 另測條件式取色，單取 0／48、連撈 0／24 達標，連撈有 23 條可重播路徑。0.5.59 第 13 回合 800 ms 第三次（trial=2）為 `NoRoute`。B15 補搜兩平台皆達標 6／6、44 步。[首波驗算](../tools/verify_coral_first_waves.py)
+- 交付至 `E:/ipa/PADCheaper-0.5.112-rust`，核對 707 個檔案雜湊、708 個 ZIP 項目和 1,632 個相對連結。ZIP SHA-256 為 `b354e3ae953091949b95b2500996e60a5acaab65a6a4c031d873d247473f8e9a`。實機待確認 G49 同類停止原因、v4 逐色形狀、連撈獨立相位與整盤回退，並比較重評略過數、後續改善、耗時及放手品質。[驗證收據](../research/verification-0.5.112.json)
 
 ## 2026-12-30　0.5.111-rust 逐相位 Combo、心珠與連消統計（exp/rust-ios，已交付）
 

@@ -1,5 +1,11 @@
 # PADCheaper iOS 版本紀錄
 
+## 0.5.112-rust（2026-12-30 實驗版交付）
+
+- Rust v4 新增逐色首消 L、十字、橫排及九宮格，所有相位核對成功才採用。單人 Auto 會在等候必要技能前檢查不可消與耐久條件是否衝突。轉轉盤攻擊補搜可略過明確落敗的原目標重評，`stageTiming.attackDirections` 保留每輪候選數、略過數、耗時與改善結果。[版本說明](docs/release-0.5.112.md)
+- Windows 和 macOS 各通過 53 組輸入、292 個相位。Windows 另抽測 15,000 盤，重播四份舊版實機紀錄的 13 盤、372 步。歷史盤面兩版均達標 115／135 次。G19 保留相同的 27 步，C++ 求路中位數由 580.526 降至 470.655 ms。[開發紀錄](docs/development.md)
+- CI #354 通過原生、Session、C++ ASan／UBSan、iPhoneOS arm64 編譯與嚴格簽章、瀏覽器和四輪模擬器測試。實機的耐久停止原因、首消形狀、補搜耗時及放手品質待驗。[CI #354](https://github.com/hugotang/padcheaper/actions/runs/52753518016) · [驗證收據](research/verification-0.5.112.json)
+
 ## 0.5.111-rust（2026-12-30 實驗版交付）
 
 - Rust v3 新增逐相位首消與總 Combo、連消、四消、各色最大消除組及首消心珠統計。所有相位都與 C++ 相符後，轉轉盤診斷才採用 Rust 結果。`stageTiming` 彙總同代攻擊補搜的輪數、候選數與改善次數。[版本說明](docs/release-0.5.111.md)
