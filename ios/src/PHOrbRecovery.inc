@@ -104,7 +104,8 @@ NSDictionary *PHOrbPlanForRecoveryTurn(NSDictionary *plan, NSDictionary *setting
         return RecoveryBlocked(result, @"低血心珠：最少消珠限制無法達成獨立心四連");
     // Keep the policy threshold independent of stronger recipe shapes and
     // group counts. The solver still has to satisfy the full merged goals.
-    result[@"recoveryClauseMinimum"] = @(policyGroups * MAX(four ? 4u : 3u,MAX(state->board.minErase,state->board.minMatch)));
+    const unsigned minimum = MAX(four ? 4 : 3, MAX(state->board.minErase,state->board.minMatch));
+    result[@"recoveryClauseMinimum"] = @(policyGroups * minimum);
     result[@"message"] = PHOrbGoalsDescription(result[@"goals"]);
     result[@"recoveryMessage"] = [NSString stringWithFormat:@"本回合 HP %.1f%% ≤ %@%%，要求心珠%@ × %u 組",
         100.0 * player->hp / player->maximumHP, settings[@"hpAtMost"], heart.kind == PHOrbGoalFour ? @"四顆直線" : @"至少三連", heart.count];
@@ -125,7 +126,7 @@ NSDictionary *PHOrbPlanWithRecoveryInventory(NSDictionary *plan, const PHOrbSnap
     const PHOrbBoard *board = &state->board;
     unsigned hearts = 0, maximumHearts = 0;
     PHOrbColorCountRange(board,5,&hearts,&maximumHearts);
-    const unsigned groupSize = MAX(3u,MAX(board->minErase,board->minMatch));
+    const unsigned groupSize = MAX(3, MAX(board->minErase,board->minMatch));
     const unsigned minimum = PHOrbFixedGroupDemand(&goals,5,board->height,groupSize).orbs;
     const unsigned missing = minimum > hearts ? minimum - hearts : 0;
     // Only a shortage of the low-HP clause itself needs the new admission

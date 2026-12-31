@@ -23,6 +23,7 @@
 - 已核對 G52、G95、G46 三盤各 15 個 JSON 盤面欄位。寫入獨立排出的六色重播路徑，G52 單取心 32 步預留 245 幀，G95 雙取心完整配方 28 步預留 400 幀，隊長攻擊加心四 21 步預留 386 幀。G95 只記錄 420 幀原始時鐘，390 幀為假設扣 1 秒。兩盤 Session 的 +2 Combo 為合成資料，另寫缺少加算證據時停止的案例。[盤面重播](../tests/orb_low_heart_fishing_tests.inc) · [Session](../tests/orb_low_heart_fishing_session_tests.inc)
 - Windows 開發中以 800 ms、寬度 512、最多 48 步自由起手，假設技能 +2 及首消至少 4 Combo。加入直行引導前兩盤原配方各 0／5，加入後各 5／5。G52 搜得 27 步預留 235 幀，G95 原始時鐘搜得 28 步預留 400 幀。假設只餘 390 幀，G95 的雙取完整配方共有 22 個符合六相位的固定終局。即使手持珠可免費移動，其餘珠子放寬為最小距離配對也至少需 23 步，預留 344＋46＝390 幀，嚴格時鐘只容許 22 步。獨立測試的隊長攻擊加心四方案搜得 18 步預留 380 幀。以上為離線測量。[原盤搜尋](../tests/orb_low_heart_fishing_tests.inc)
 - 已做 Windows 可攜測試、簡化 Foundation 宣告下的 Planning／Session 語法、rustfmt 和差異檢查。尚待綁定本批提交的 Apple SDK 編譯、Rust 型別與連結檢查、Rust 開關兩種 Session 測試及完整 CI。實機待核對各色取珠與交還、實際首步扣時、放手心四、總 Combo、隊長攻守、武裝與 HP 讀回。[版本說明](release-0.5.114.md)
+- [CI #356](https://github.com/hugotang/padcheaper/actions/runs/52961547693) 在 `c578198` 編譯 PHOrbPlanning 時，Apple SDK 的 MAX 巨集將兩個最少消珠欄位提升為 int，與 unsigned 常數觸發兩處 -Wsign-compare。已用具備相同整數提升的本機宣告重現並統一比較型別，須重新執行完整驗證。
 
 ## 2026-12-31　0.5.113-rust 首步扣時與 Rust 不可消回復（exp/rust-ios，已交付）
 
