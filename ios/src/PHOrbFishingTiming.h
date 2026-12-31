@@ -1,5 +1,6 @@
 #pragma once
 #include "PHOrbTimedFishing.h"
+#include <algorithm>
 #include <climits>
 
 constexpr unsigned PHOrbFishingMinimumCountdown = 6;
@@ -49,4 +50,21 @@ inline PHOrbTimedFishingReservation PHOrbFishingReservation(unsigned table, unsi
     if (required > UINT32_MAX) return {};
     return {true,required < timing.remainingFrames,uint32_t(move),uint32_t(wait),0,
         uint32_t(settle),uint32_t(required)};
+}
+
+// Use the same strict frame boundary for inventory preflight, beam depth
+// and the explanation shown when the leader plan has to change.
+inline unsigned PHOrbFishingStepLimit(unsigned table, unsigned takes,
+    const PHOrbTimedFishingTiming &timing, unsigned stepLimit) {
+    const auto fixed = PHOrbFishingReservation(table,0,takes,timing);
+    if (!fixed.fits) return 0;
+    return std::min(stepLimit,(timing.remainingFrames - fixed.requiredFrames - 1) / timing.framesPerMove);
+}
+
+// Each explicit exchange needs a distinct entry and exit. Inventory may
+// still describe a more expensive option to explain a clock rejection.
+inline unsigned PHOrbFishingExchangeLimit(unsigned table, const PHOrbTimedFishingTiming &timing, unsigned stepLimit) {
+    unsigned takes = PHOrbRouteMaxFishingExchanges;
+    while (takes && PHOrbFishingStepLimit(table,takes,timing,stepLimit) < 2 * takes) --takes;
+    return takes;
 }

@@ -195,6 +195,7 @@ static void ShapeTests() {
 #include "orb_recorded_separator_tests.inc"
 #include "orb_small_pair_fishing_tests.inc"
 #include "orb_fishing_time_bound_tests.inc"
+#include "orb_low_heart_fishing_tests.inc"
 #include "orb_enemy_combo_solver_tests.inc"
 #include "orb_four_combo_solver_tests.inc"
 #include "orb_four_heart_solver_tests.inc"
@@ -360,6 +361,7 @@ int main() {
     SmallPairFishingTests();
     FishingTimeBoundTests();
     RecordedFourHeartFishingTests();
+    RecordedLowHeartFishingTests();
     EnemyActionModelTests();
     EnemySelectorModelTests();
     EnemyDispatchModelTests();

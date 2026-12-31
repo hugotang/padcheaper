@@ -3,15 +3,26 @@
 #define PH_ORB_RUST_SHADOW 1
 #include "../src/PHOrbSolver.cpp"
 #include "orb_history_fixtures.h"
+#include "orb_low_heart_fishing_fixture.h"
 #include "orb_color_oracle.h"
 #include <cstdio>
 
-static unsigned boards, phases;
+static unsigned boards, phases, inventories;
 
 static void Require(bool condition, const char *message) {
     if (condition) return;
     std::fprintf(stderr, "board %u: %s\n", boards + 1, message);
     std::exit(1);
+}
+
+static PHOrbRustInventoryComparison CheckRustInventory(const PHOrbBoard &board, const PHOrbGoalSet &goals) {
+    const auto report = PHOrbCompareRustInventory(board, goals);
+    if (!report.usedRust || std::strcmp(report.status, "match")) {
+        std::fprintf(stderr, "inventory %u, color %d: %s\n", inventories + 1, report.color, report.reason);
+        Require(false, report.status);
+    }
+    ++inventories;
+    return report;
 }
 
 static void CheckPhaseStats(const PHOrbPhaseSummaries::Entry &entry, const PHOrbBoard &board,
@@ -88,6 +99,7 @@ static void CheckPhaseStats(const PHOrbPhaseSummaries::Entry &entry, const PHOrb
 // Rotate by palette index here, independently of both production phase loops.
 static PHOrbRustComparison Compare(const RecordedPuzzle &puzzle, int target = -1) {
     const auto &board = puzzle.board;
+    CheckRustInventory(board, puzzle.options.goals);
     const auto report = PHOrbCompareRustSimulation(board, puzzle.options, target);
     if (std::strcmp(report.status, "match")) {
         std::fprintf(stderr, "shared=%d independent=%d wave=%d: %s\n", report.sharedPhase,
@@ -155,6 +167,105 @@ static PHOrbBoard SmallBoard(const char (&digits)[21]) {
     return board;
 }
 
+static void InventoryCases() {
+    const auto board = RecordedLowHeartG52();
+    PHOrbGoalSet recipe{};
+    recipe.items[recipe.count++] = {PHOrbGoalPureColumn, 8, 2, 0};
+    recipe.items[recipe.count++] = {PHOrbGoalPureColumn, 4, 1, 0};
+    recipe.items[recipe.count++] = {PHOrbGoalFour, 32, 1, 0};
+    const auto first = CheckRustInventory(board, recipe);
+    Require(first.colors[5].minimum == 3 && first.colors[5].maximum == 4 && first.colors[5].orbs == 4 &&
+        first.colors[3].minimum == 8 && first.colors[3].orbs == 8 && first.colors[2].orbs == 4,
+        "G52 requires one heart exchange despite its possible fourth heart");
+    const auto second = CheckRustInventory(RecordedLowHeartG95(), recipe);
+    Require(second.colors[5].minimum == 2 && second.colors[5].maximum == 3 && second.colors[5].orbs == 4,
+        "G95 requires two exchanges, beyond a single phase's maximum");
+
+    auto threeHearts = SmallBoard("55500" "11111" "22222" "33333");
+    PHOrbGoalSet healing{};
+    healing.items[healing.count++] = {PHOrbGoalMatch, 32, 1, 3};
+    Require(CheckRustInventory(threeHearts, healing).colors[5].orbs == 3, "zero minErase defaults to three");
+    threeHearts.minErase = 4;
+    const auto heart = CheckRustInventory(threeHearts, healing).colors[5];
+    Require(heart.minimum == 3 && heart.orbs == 4 && heart.groups == 1,
+        "a four-orb run minimum leaves a one-heart deficit even with minMatch zero");
+
+    const auto late = CompareRustInventory(board, recipe, [](PHOrbRustBoard input, PHOrbRustInventoryGoals goals) {
+        auto changed = ph_orb_inventory_v1(input, goals);
+        changed.colors[5].orbs = 3;
+        return changed;
+    });
+    Require(!late.usedRust && !std::strcmp(late.status, "mismatch") && !std::strcmp(late.reason, "orbs") &&
+        late.color == 5 && late.colors[5].orbs == 4 && late.colors[3].orbs == 8,
+        "the last color's mismatch must fall back to the complete C++ inventory");
+    const auto rejected = CompareRustInventory(board, recipe, [](PHOrbRustBoard, PHOrbRustInventoryGoals) {
+        return PHOrbRustInventoryResult{};
+    });
+    Require(!rejected.usedRust && !std::strcmp(rejected.reason, "rust-rejected") && rejected.color == -1 &&
+        rejected.colors[5].minimum == 3 && rejected.colors[5].orbs == 4, "inventory rejection lost C++ values");
+
+    auto cycle = SmallBoard("05579" "11111" "22222" "33333");
+    cycle.spinnerMask = 31;
+    cycle.spinnerColors = 1 | 32 | 512;
+    cycle.flags[3] = PHOrbFlagLocked;
+    const auto shared = CheckRustInventory(cycle, {});
+    Require(shared.colors[5].minimum == 1 && shared.colors[5].maximum == 2 && shared.colors[1].minimum == 5,
+        "shared spinner offsets retain one heart in every phase");
+    cycle.spinnerColors |= 64;
+    Require(CheckRustInventory(cycle, {}).colors[5].minimum == 0, "a missing hazard phase can remove all hearts");
+    auto raw = RustBoard(cycle);
+    raw.lockedMask = 0;
+    Require(!ph_orb_inventory_v1(raw, {}).sharedPhases, "unlocked out-of-cycle spinner accepted");
+    PHOrbRustInventoryGoals invalid{};
+    invalid.count = 1;
+    invalid.items[0] = {PHOrbGoalExact, 32, 1, 255};
+    Require(!ph_orb_inventory_v1(RustBoard(board), invalid).sharedPhases, "invalid length accepted");
+    invalid.count = 2;
+    invalid.items[0] = invalid.items[1] = recipe.items[0];
+    Require(!ph_orb_inventory_v1(RustBoard(board), invalid).sharedPhases, "duplicate requirement accepted");
+    invalid.count = PHOrbMaxGoals + 1;
+    Require(!ph_orb_inventory_v1(RustBoard(board), invalid).sharedPhases, "out-of-range goal count accepted");
+
+    recipe.items[recipe.count++] = {PHOrbGoalPureColumn, 32, 1, 0};
+    recipe.items[recipe.count++] = {PHOrbGoalMatch, 12, 2, 3};
+    recipe.items[recipe.count++] = {PHOrbGoalColors, 12, 2, 0};
+    const auto small = CheckRustInventory(board, recipe);
+    Require(small.colors[5].shapeOrbs == 4 && small.colors[5].groups == 1 && small.colors[2].groups == 1,
+        "a vertical four covers both 5x4 shapes and alternative colors add no fixed demand");
+
+    auto normal = RecordedLowHeartG95();
+    PHOrbGoalSet lines{};
+    lines.items[lines.count++] = {PHOrbGoalColumn, 8, 1, 0};
+    lines.items[lines.count++] = {PHOrbGoalExact, 8, 1, 7};
+    Require(CheckRustInventory(normal, lines).colors[3].orbs == 7, "a column can share a seven-orb group");
+    lines.bonusFirstWave = true;
+    Require(CheckRustInventory(normal, lines).colors[3].orbs == 12, "a bonus column must stay isolated");
+    lines.bonusFirstWave = false;
+    lines.items[1].length = 6;
+    Require(CheckRustInventory(normal, lines).colors[3].orbs == 11, "one side orb cannot extend the column");
+    lines.items[1] = {PHOrbGoalRow, 8, 1, 0};
+    const auto joined = CheckRustInventory(normal, lines);
+    Require(joined.colors[3].shapeOrbs == 10 && joined.colors[3].orbs == 10 && joined.colors[3].groups == 1,
+        "ordinary row and column share their intersection");
+    lines.items[0].kind = PHOrbGoalPureColumn;
+    lines.items[1] = {PHOrbGoalL, 8, 1, 0};
+    const auto separate = CheckRustInventory(normal, lines);
+    Require(separate.colors[3].shapeOrbs == 10 && separate.colors[3].orbs == 10 && separate.colors[3].groups == 2,
+        "a recovery L must be separate from the attack column");
+
+    PHOrbGoalSet mixed{};
+    for (uint8_t kind : {PHOrbGoalL, PHOrbGoalCross, PHOrbGoalT, PHOrbGoalSquare})
+        mixed.items[mixed.count++] = {kind, 8, 1, 0};
+    mixed.items[mixed.count++] = {PHOrbGoalExact, 8, 2, 5};
+    mixed.items[mixed.count++] = {PHOrbGoalMatch, 8, 5, 3};
+    normal.minMatch = 6;
+    const auto larger = CheckRustInventory(normal, mixed);
+    Require(larger.colors[3].shapeOrbs == 24 && larger.colors[3].groups == 5 && larger.colors[3].orbs == 33,
+        "exact fives can reuse shapes and the group minimum also applies to additional matches");
+    mixed.items[4] = {PHOrbGoalExact, 8, 14, PHOrbMaxCells};
+    Require(CheckRustInventory(normal, mixed).colors[3].orbs == 615, "large lower bounds must not truncate");
+}
+
 static void RemovalCases() {
     auto board = SmallBoard("12349" "31245" "23881" "77788");
     Compare({board, {}});
@@ -210,6 +321,7 @@ static void RemovalCases() {
 // expected first removal and post-recovery cascades directly.
 static PHOrbPhaseSummaries CompareRecovery(const PHOrbBoard &board, const PHOrbSolveOptions &options,
                                             unsigned variants = 1) {
+    CheckRustInventory(board, options.goals);
     const auto report = PHOrbCompareRustSimulation(board, options);
     Require(!std::strcmp(report.status, "match"), report.reason);
     Require(report.matchedPhases == variants && report.summaries.forGrid(variants, 1),
@@ -628,6 +740,7 @@ static void RecordedSpinnerReleases() {
 }
 
 int main() {
+    InventoryCases();
     RemovalCases();
     RecoveryCases();
     ShapeCases();
@@ -647,5 +760,6 @@ int main() {
     PHOrbBoard released{};
     Require(ColorSpinnerIndependentReplay(attack.board, RecordedSoloSpinnerRelease(), released), "G19 swap replay");
     Compare({released, attack.options});
+    std::printf("Rust/C++ orb inventory: %u inputs\n", inventories);
     std::printf("Rust/C++ orb simulation: %u boards, %u phases\n", boards, phases);
 }

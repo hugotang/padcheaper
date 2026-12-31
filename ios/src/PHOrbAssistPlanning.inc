@@ -269,6 +269,10 @@ static BOOL AssistCoveredLAvailable(const PHOrbBoard *board, PHOrbGoalSet goals,
     return YES;
 }
 
+static BOOL AssistRequiresFirstWave(NSDictionary *plan) {
+    return [plan[@"assistRecoveryLeaderReduced"] boolValue] || [plan[@"assistRecoveryLeaderRequired"] boolValue];
+}
+
 NSDictionary *PHOrbPlanWithAssistRecovery(NSDictionary *plan, BOOL enabled, const PHOrbSnapshot *state, BOOL automatic) {
     if (![plan isKindOfClass:NSDictionary.class]) plan = @{};
     NSMutableDictionary *result = [plan mutableCopy];
@@ -280,8 +284,7 @@ NSDictionary *PHOrbPlanWithAssistRecovery(NSDictionary *plan, BOOL enabled, cons
         result[@"assistRecoveryMessage"] = @"武裝回復 L 僅用於單人連續模式"; return [result copy];
     }
     // Apply the same column scope to inventory, allocation and final replay.
-    if ([plan[@"assistRecoveryLeaderReduced"] boolValue] || [plan[@"assistRecoveryLeaderRequired"] boolValue])
-        result[@"enemyComboBonusFirstWave"] = @YES;
+    if (AssistRequiresFirstWave(plan)) result[@"enemyComboBonusFirstWave"] = @YES;
     PHOrbGoalSet base = {0};
     if (![plan[@"available"] boolValue] || !PHOrbReadGoals(plan[@"goals"], &base))
         return AssistBlocked(result, @"base-plan-unavailable", plan[@"message"] ?: @"原有目標無法確認，未加入武裝回復 L");
@@ -343,7 +346,11 @@ NSDictionary *PHOrbPlanWithAssistRecovery(NSDictionary *plan, BOOL enabled, cons
     result[@"assistRecoveryInventory"] = [inventory copy];
     unsigned minimumTurns = 0;
     const unsigned covered = PHOrbCoveredRecoveryL(&state->board, &base, evidence, &minimumTurns);
-    if (covered && AssistCoveredLAvailable(&state->board, base, covered)) {
+    if (covered) {
+        // Every color of this existing L already pays the recovery cost. A
+        // shortage can be repaired by fishing without adding a seventh goal.
+        if (!AssistCoveredLAvailable(&state->board, base, covered))
+            return AssistBlocked(result, @"insufficient-inventory", @"保底珠量不足以同時完成原有目標和可回復武裝的 L");
         result[@"assistRecoveryCandidates"] = @[@{@"goals":result[@"assistRecoveryBaseGoals"], @"coveredLColors":@(covered),
             @"predictedTurns":@(minimumTurns), @"groups":@1, @"addedGroups":@0}];
         result[@"assistRecoveryMessage"] = [NSString stringWithFormat:@"原定 L 的任一顏色均可回復至少 %u 回合，共用一次搜尋", minimumTurns];

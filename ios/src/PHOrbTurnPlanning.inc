@@ -171,6 +171,16 @@ NSDictionary *PHOrbPlanForTeamTurn(NSDictionary *plan, const PHOrbSnapshot *stat
     else
         result[@"teamTurnReason"] = recovery ? @"先完成雙隊長、解除及回血要求，安全與回血相同時優先選有效攻擊消法，再比較步數" :
             @"完成隊長與指定條件後，依有效覺醒偏好多組四消及獨立縱列";
+    NSString *failure = plan[@"teamTurnFallback"][@"message"];
+    if (failure.length) {
+        NSString *detail = result[@"teamTurnReason"];
+        if (shieldOnly && !preserveRequiredGoals) {
+            NSString *status = result[@"teamTurnAttackStatus"];
+            detail = [status isEqual:@"unknown-enemy-turn"] ? @"敵傷上限未確認，改求隊長減傷" :
+                [status isEqual:@"lethal-bound"] ? @"無盾時 HP 不足，改求隊長減傷" : @"改求隊長減傷";
+        }
+        result[@"teamTurnReason"] = [NSString stringWithFormat:@"%@。%@",failure,detail];
+    }
     return result;
 }
 

@@ -181,7 +181,7 @@ bool AssistInventoryPasses(const Inventory &fixed, const PHOrbBoard &board, cons
 }
 PHOrbAssistFishingInventory AssistInventoryPlans(const PHOrbBoard &board, const PHOrbSolveOptions &options,
     const PHOrbAssistRecoveryState &recovery, unsigned limit, const std::atomic_bool *cancel = nullptr,
-    Clock::time_point deadline = Clock::time_point::max()) {
+    Clock::time_point deadline = Clock::time_point::max(), unsigned timedLimit = PHOrbAssistFishingMaxExchanges) {
     PHOrbAssistFishingInventory out; out.valid = out.enumerationComplete = true;
     const auto interrupted = [&]() {
         out.deadlineReached |= Clock::now() >= deadline;
@@ -306,8 +306,9 @@ PHOrbAssistFishingInventory AssistInventoryPlans(const PHOrbBoard &board, const 
     }
     std::array<std::vector<unsigned>,PHOrbBasicTypes> distances;
     const unsigned fish = unsigned(options.fishCell), width = board.width;
+    // A forced starting orb stays in hand through every donor exit.
     for (unsigned cell = 0; cell < board.width * board.height; ++cell)
-        if (!(board.spinnerMask & (Bits(1) << cell)) && !(board.tapeMask & (Bits(1) << cell)) &&
+        if (cell + 1 != board.fixedStart && !((board.spinnerMask | board.tapeMask) & (Bits(1) << cell)) &&
             board.types[cell] < PHOrbBasicTypes) {
             const unsigned dx = unsigned(std::abs(int(cell % width) - int(fish % width)));
             const unsigned dy = unsigned(std::abs(int(cell / width) - int(fish / width)));
@@ -332,11 +333,26 @@ PHOrbAssistFishingInventory AssistInventoryPlans(const PHOrbBoard &board, const 
     out.feasiblePlans = unsigned(feasible.size());
     if (!feasible.empty()) out.minimumExchanges = feasible.front().exchangeCount;
     std::unordered_set<uint32_t> chosenAllocations; std::vector<bool> selected(feasible.size());
-    // One plan per L allocation before alternate sacrifices consume the cap.
-    for (size_t p = 0; p < feasible.size() && out.count < PHOrbAssistFishingMaxPlans; ++p)
+    // Prioritize one plan per L allocation, then distinct take colors and
+    // counts. More expensive choices that cannot fit the clock must not
+    // displace affordable donor variants. Keep them for diagnostics below.
+    size_t priorityCount = feasible.size();
+    if (priorityCount > PHOrbAssistFishingMaxPlans) {
+        while (priorityCount && feasible[priorityCount - 1].exchangeCount > timedLimit) --priorityCount;
+    }
+    for (size_t p = 0; p < priorityCount && out.count < PHOrbAssistFishingMaxPlans; ++p)
         if (chosenAllocations.insert(AssistAllocationKey(feasible[p])).second) {
             out.plans[out.count++] = feasible[p]; selected[p] = true;
         }
+    if (feasible.size() > PHOrbAssistFishingMaxPlans) {
+        for (size_t p = 0; p < priorityCount && out.count < PHOrbAssistFishingMaxPlans; ++p) {
+            const auto &plan = feasible[p];
+            if (std::any_of(out.plans,out.plans + out.count,[&](const auto &prior) {
+                return std::equal(std::begin(plan.take),std::end(plan.take),prior.take);
+            })) continue;
+            out.plans[out.count++] = plan; selected[p] = true;
+        }
+    }
     for (size_t p = 0; p < feasible.size() && out.count < PHOrbAssistFishingMaxPlans; ++p)
         if (!selected[p]) out.plans[out.count++] = feasible[p];
     out.selectionTruncated = out.count < out.feasiblePlans;
@@ -526,6 +542,7 @@ struct AssistFishingNode {
     PHOrbTimedFishingStep exchanges[PHOrbAssistFishingMaxExchanges]{};
 };
 #include "PHOrbFourTakeGuide.inc"
+#include "PHOrbFishingColumnGuide.inc"
 uint64_t AssistFishingHash(const AssistFishingNode &node, unsigned size) {
     uint64_t key = Hash(node.drag,size);
     for (unsigned c = 0; c < PHOrbBasicTypes; ++c) {
@@ -756,7 +773,8 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
         const auto inventoryDeadline = std::min(searchDeadline,
             started + std::chrono::milliseconds(std::min(100u,std::max(1u,options.milliseconds / 4))));
         const PHOrbAssistRecoveryState ordinary{};
-        out.inventory = AssistInventoryPlans(board,options,recovery ? *recovery : ordinary,maxExchanges,&cancel,inventoryDeadline);
+        const unsigned timedLimit = PHOrbFishingExchangeLimit(board.spinnerColors,timing,options.steps);
+        out.inventory = AssistInventoryPlans(board,options,recovery ? *recovery : ordinary,maxExchanges,&cancel,inventoryDeadline,timedLimit);
         if (out.inventory.impossibleShape < PHOrbMaxGoals) {
             if (cancelled()) return PHOrbSolveStatus::Cancelled;
             stamp(); return PHOrbSolveStatus::IncompatibleGoals;
@@ -790,8 +808,7 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
             const auto &plan = out.inventory.plans[p]; auto fixed = original;
             for (unsigned c = 0; c < PHOrbBasicTypes; ++c) fixed[c] = fixed[c] + plan.take[c] - plan.leave[c];
             separatorRejected[p] = FishingSeparatorDeficit(fixed,board,fish,separators) != 0;
-            unsigned steps = options.steps;
-            while (steps && !AssistReserve(board,steps,plan.exchangeCount,timing).fits) --steps;
+            const unsigned steps = PHOrbFishingStepLimit(board.spinnerColors,plan.exchangeCount,timing,options.steps);
             if (steps >= std::max(1u,2u * plan.exchangeCount)) planSteps[p] = steps;
             // Impossible inventories and native-time failures consume no beam
             // share; deeper useful plans stay within the same total deadline.
@@ -836,9 +853,13 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
                 remainingWeight += searchWeights[next];
             const auto planDeadline = planStart + (stageDeadline - planStart) * searchWeights[p] / remainingWeight;
             const auto &context = scoring.select(plan.goals);
-            const bool tryGuide = fourGoal < PHOrbMaxGoals && plan.exchangeCount == 4 &&
+            const bool tryFourTake = fourGoal < PHOrbMaxGoals && plan.exchangeCount == 4 &&
                 plan.take[unsigned(__builtin_ctz(plan.goals.items[fourGoal].colors))] == 4;
-            if (tryGuide && !fourGuide) fourGuide.emplace(context,fourGoal,fish);
+            const auto guideDeadline = planStart + (planDeadline - planStart) * 2 / 3;
+            std::optional<FishingColumnGuide> columnGuide;
+            if (tryFourTake && !fourGuide) fourGuide.emplace(context,fourGoal,fish);
+            if (!tryFourTake && !recovery) columnGuide.emplace(context,board,plan,original,fish,cancel,guideDeadline,out);
+            const bool tryGuide = tryFourTake || (columnGuide && columnGuide->available());
             if (!scratch) {
                 // Only the selected spinner direction can branch by take color.
                 // Defer allocation until a plan passes the timing checks.
@@ -878,7 +899,7 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
             };
             for (unsigned pass = tryGuide ? 0u : 1u; pass < 2 && !solved; ++pass) {
                 const bool guided = pass == 0;
-                const auto sliceDeadline = guided ? planStart + (planDeadline - planStart) * 2 / 3 : planDeadline;
+                const auto sliceDeadline = guided ? guideDeadline : planDeadline;
                 if (!guided && tryGuide) beam = scratch->starts;
                 bool ended = false;
                 for (unsigned depth = 0; depth < steps && !beam.empty() && !ended && !solved; ++depth) {
@@ -902,6 +923,7 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
                                 if (candidateTime >= sliceDeadline) {
                                     ended = true;
                                     if (!guided) { ++out.planSlicesExpired; out.geometryPlanSlicesExpired += geometry; }
+                                    else if (!tryFourTake) out.columnGuideDeadlineReached = true;
                                     out.searchBudgetExhausted |= candidateTime >= searchDeadline; break;
                                 }
                                 AssistFishingNode child = parent;
@@ -926,9 +948,12 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
                                 const bool complete = child.entries == plan.exchangeCount && !entry;
                                 out.exploredDepth = uint8_t(std::max(unsigned(out.exploredDepth),depth + 1));
                                 if (guided) {
-                                    ++out.fourTakeGuideCandidates;
-                                    if (fourGuide->rank(child,context) && complete) {
-                                        ++out.fourTakeGuideChecks;
+                                    const bool hit = tryFourTake ? fourGuide->rank(child,context) : columnGuide->rank(child);
+                                    if (tryFourTake) ++out.fourTakeGuideCandidates;
+                                    else ++out.columnGuideCandidates;
+                                    if (hit && complete) {
+                                        if (tryFourTake) ++out.fourTakeGuideChecks;
+                                        else ++out.columnGuideChecks;
                                         auto terminal = child; scoreCandidate(terminal,true);
                                     }
                                 } else scoreCandidate(child,complete);
@@ -939,8 +964,8 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
                         if (ended || solved) break;
                     }
                     if (!next.empty() && !ended && !solved && depth + 1 < steps)
-                        SelectAssistFishingBeam(*scratch,guided ? std::min(128u,options.beam) : options.beam,
-                            fish,options,context,guided || out.shapeDiversity);
+                        SelectAssistFishingBeam(*scratch,guided && tryFourTake ? std::min(128u,options.beam) : options.beam,
+                            fish,options,context,(guided && tryFourTake) || out.shapeDiversity);
                     else break;
                 }
             }

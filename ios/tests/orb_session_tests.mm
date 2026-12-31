@@ -31,7 +31,7 @@ static void Check(bool ok, const char *message) { if (!ok) { std::fprintf(stderr
     NSUInteger dungeonReads;
     NSUInteger assistReads, failAssistRead;
     BOOL failAssist, changeAssistOnStart, changeAssistOnMove;
-    NSUInteger enemyComboReads;
+    NSUInteger enemyComboReads, changeComboSourceAtRead;
     BOOL failEnemyCombo, bypassComboWithSkill;
     BOOL replaceLeaderOnStart, replaceLeaderOnMove;
     BOOL wrongDiagonalTarget, closeWindowInUse;
@@ -193,6 +193,7 @@ static void Check(bool ok, const char *message) { if (!ok) { std::fprintf(stderr
         if (reason) *reason = @"fixture enemy Combo evidence unavailable";
         return NO;
     }
+    if (changeComboSourceAtRead && enemyComboReads == changeComboSourceAtRead) ++live.enemyCombo.bonus.sourceSignature;
     state->enemyCombo = live.enemyCombo;
     return state->enemyCombo.valid;
 }
@@ -616,6 +617,7 @@ static void UntilDragging(PHOrbSession *session, FakeOrbEngine *engine) {
 #include "orb_fixed_state_session_tests.inc"
 #include "orb_unmatchable_session_tests.inc"
 #include "orb_team_turn_session_tests.inc"
+#include "orb_low_heart_fishing_session_tests.inc"
 #include "orb_master_session_tests.inc"
 #include "orb_required_cooldown_session_tests.inc"
 #include "orb_smart_once_session_tests.inc"
@@ -648,6 +650,7 @@ int main() {
         SmartOnceSessionTests();
         OtherTemplateShieldSessionTests();
         RecoverySessionTests();
+        TestLowHeartFishingSession();
         if (failures) return 1;
         std::printf("Verified enemy-turn attack/shield Session tests: passed\n");
         std::printf("Team attack and shield fallback Session tests: passed\n");

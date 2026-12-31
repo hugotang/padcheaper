@@ -57,11 +57,87 @@ static void RecordedFirstSwapFishingTest() {
     Check(PHOrbAvailableMoveFrames(&state) == 420, "a co-op continuation keeps its own move clock");
 }
 
+// 0.5.113-rust B17 turn 24, 609afa706e04 line 646. Only a summary survives
+// for G45. Use the retained teamTurnAttackGoals with G46's board and clock.
+static void RecordedB17AssistInventoryTest() {
+    PHOrbSnapshot state{};
+    state.identity.entryMode = 1; state.fps = 30; state.remainingFrames = 390;
+    state.firstSwapPending = true; state.firstSwapModifierTenths = 10;
+    auto &board = state.board;
+    board.width = 6; board.height = 5; board.minErase = 3;
+    board.spinnerMask = UINT64_C(1) << 19; board.spinnerColors = 63;
+    const uint8_t types[] = {2,1,3,0,1,0, 0,4,3,5,3,5, 0,3,2,5,3,4, 3,1,0,1,0,1, 2,3,5,3,5,1};
+    std::copy_n(types,std::size(types),board.types);
+    for (unsigned i : {2u,5u,8u,9u,10u,11u,13u,14u,15u,16u,17u,20u,21u,23u,24u,25u,26u,27u,28u,29u})
+        board.enhancement[i] = 1031127695u;
+    for (unsigned i : {10u,14u,21u,24u,27u}) {
+        board.flags[i] = PHOrbFlagThorn;
+        board.thornDamage[i] = 4;
+    }
+    auto &recovery = state.assistRecovery;
+    recovery.valid = recovery.turnEndTickKnown = true; recovery.turns = 5;
+    recovery.providers[2] = recovery.providers[3] = 8; // Slot 4, #14524.
+    recovery.perColor[2] = recovery.perColor[3] = 4;
+    auto options = PHOrbOptionsForQuality(PHOrbSearchQuality::Thorough);
+    options.fishCell = 19; options.diagonal = true;
+    options.allowThornFishing = options.allowThornsWithHeartMatch = options.allowPoisonWithHeartFour = true;
+    options.thornComboPriority = true; options.thorns = {233034,466067,0,true};
+    options.goals = {3, {{PHOrbGoalPureColumn,8,1,0}, {PHOrbGoalMatch,32,1,3}, {PHOrbGoalCombo,0,1,0}},
+        true, true, false, 0};
+
+    const auto inventory = PHOrbPlanMultiFishing(board,options,&recovery);
+    Check(inventory.valid && inventory.enumerationComplete && !inventory.goalLimit &&
+        inventory.fixed[2] == 3 && inventory.fixed[3] == 8 && inventory.minimumExchanges == 2,
+        "B17 attack plus assist recovery needs at least two spinner takes");
+    bool wood = false, light = false;
+    for (unsigned i = 0; i < inventory.count; ++i) {
+        const auto &plan = inventory.plans[i];
+        if (plan.exchangeCount != inventory.minimumExchanges) continue;
+        const bool woodL = plan.take[2] == 2 && plan.lCounts[2] == 1;
+        const bool lightL = plan.take[3] == 2 && plan.lCounts[3] == 1;
+        Check((woodL || lightL) && plan.predictedTurns == 4 && plan.providers == 8,
+            "B17 minimum inventory supplies a four-turn L alongside the pure light column");
+        wood |= woodL; light |= lightL;
+    }
+    Check(wood && light,"B17 retains both two-wood and two-light inventories");
+    const PHOrbTimedFishingTiming timing{PHOrbAvailableMoveFrames(&state),2,6,12,30,PHOrbFishingMinimumCountdown};
+    Check(timing.remainingFrames == 360 &&
+        PHOrbFishingStepLimit(board.spinnerColors,inventory.minimumExchanges,timing,options.steps) == 7,
+        "B17 first-swap debit leaves at most seven moves for either minimum inventory");
+}
+
+static void FishingStepLimitTests() {
+    // At 30 fps two six-color takes reserve 314 wait, 18 settle and 12 release
+    // frames. A route that spends the final available frame cannot start.
+    PHOrbTimedFishingTiming timing{420,2,6,12,30,PHOrbFishingMinimumCountdown};
+    Check(PHOrbFishingStepLimit(63,2,timing,24) == 24,
+        "the configured route limit still caps a longer native window");
+    for (const auto &[available,expected] : {std::pair<unsigned,unsigned>{360,7}, {390,22}, {420,37}}) {
+        timing.remainingFrames = available;
+        const unsigned limit = PHOrbFishingStepLimit(63,2,timing,48);
+        const auto next = PHOrbFishingReservation(63,limit + 1,2,timing);
+        Check(limit == expected && PHOrbFishingReservation(63,limit,2,timing).fits &&
+            next.valid && next.requiredFrames == available && !next.fits,
+            "double-take depth agrees with the strict release reservation including B17's 360-frame budget");
+        ++timing.remainingFrames;
+        Check(PHOrbFishingStepLimit(63,2,timing,48) == expected + 1,
+            "one frame past equality admits the next complete move");
+    }
+    timing.remainingFrames = 352;
+    Check(PHOrbFishingStepLimit(63,2,timing,48) == 3 && !PHOrbFishingReservation(63,4,2,timing).fits,
+        "three affordable moves cannot pay for two entries and two exits");
+    timing.remainingFrames = 344;
+    Check(!PHOrbFishingStepLimit(63,2,timing,48),
+        "an exhausted fixed reservation does not underflow to a full gesture");
+}
+
 // Source cases for b7fc6eac / generation 120. Await the next authorized run.
 // The clock oracle advances one native frame at a time; it does not use the
 // production phase/distance calculation to obtain its expected wait.
 static void FishingTimeBoundTests() {
     RecordedFirstSwapFishingTest();
+    RecordedB17AssistInventoryTest();
+    FishingStepLimitTests();
     for (unsigned table = 1; table < 64; ++table) {
         std::vector<unsigned> colors;
         for (unsigned c = 0; c < 6; ++c) if (table & (1u << c)) colors.push_back(c);

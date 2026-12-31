@@ -1141,6 +1141,8 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     NSArray *activeGoals = plan[@"goals"], *hits = state[@"goalHits"];
     BOOL hasGoalResults = !liveLeaders && [state[@"path"] count] && activeGoals.count && hits.count == activeGoals.count;
     NSMutableArray *goalLines = [NSMutableArray array];
+    if ([plan[@"teamTurnFallback"] count] && [plan[@"teamTurnReason"] length])
+        [goalLines addObject:plan[@"teamTurnReason"]];
     if (activity && !hasGoalResults) {
         [goalLines addObject:plan[@"message"] ?: @"盤面目標依活動設定的樓層處理；開始後核對本層狀態。"];
     } else if (leaderMode) {

@@ -247,10 +247,30 @@ NSDictionary *BeamExpansionTrace(const PHOrbRoute &route) {
         @"cacheHitsIncludingExtras":@(uint64_t(route.evaluationCacheHits) + d.extraCacheHits)};
 }
 #ifdef PH_ORB_RUST_SHADOW
-id RustSimulationForGeneration(NSDictionary *search, NSNumber *generation) {
-    NSDictionary *report = search[@"rustSimulation"];
+id RustReportForGeneration(NSDictionary *report, NSNumber *generation) {
     if (![report isKindOfClass:NSDictionary.class] || ![report[@"generation"] isEqual:generation]) return NSNull.null;
     return report;
+}
+
+// Inventory belongs to the starting board and the assembled planning goals,
+// including attempts blocked before search. Keep it separate from route replay.
+NSDictionary *RustInventoryTrace(const PHOrbBoard &board, const PHOrbGoalSet &goals, NSNumber *generation) {
+    const auto start = std::chrono::steady_clock::now();
+    const auto report = PHOrbCompareRustInventory(board,goals);
+    const auto micros = std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now() - start).count();
+    const bool valid = std::strcmp(report.status,"error") != 0;
+    NSMutableArray *colors = [NSMutableArray array];
+    if (valid) for (unsigned c = 0; c < PHOrbBasicTypes; ++c) {
+        const auto &entry = report.colors[c];
+        const unsigned missing = entry.orbs > entry.minimum ? entry.orbs - entry.minimum : 0;
+        [colors addObject:@{@"color":@(c), @"minimum":@(entry.minimum), @"maximum":@(entry.maximum),
+            @"shapeOrbs":@(entry.shapeOrbs), @"groups":@(entry.groups), @"orbs":@(entry.orbs), @"missing":@(missing)}];
+    }
+    return @{@"generation":generation, @"abiVersion":@1, @"scope":@"start-board-fixed-color-lower-bounds",
+        @"status":@(report.status), @"reason":@(report.reason), @"mismatchColor":@(report.color),
+        @"comparisonMicros":@(micros), @"summarySource":valid ? (report.usedRust ? @"rust" : @"cpp") : (id)NSNull.null,
+        @"sharedPhases":@(PHOrbSpinnerVariants(&board)), @"goals":PHOrbGoalsJSON(&goals),
+        @"bonusFirstWave":@(goals.bonusFirstWave), @"colors":[colors copy]};
 }
 #endif
 

@@ -101,12 +101,32 @@ static void FirstSwapClockSessionTests() {
         if (!armed) continue;
         NSDictionary *trace = session.snapshot[@"searchTrace"];
         if (scenario == ShortAtSearch) {
-            NSDictionary *failed = session.snapshot[@"lastFailedSearch"];
+            NSDictionary *snapshot = session.snapshot, *failed = snapshot[@"lastFailedSearch"];
             NSDictionary *attempt = [failed[@"multiFishingAttempts"] firstObject];
+            NSDictionary *objectives = trace[@"turnObjectives"];
+            NSDictionary *fallback = objectives[@"teamTurnFallback"];
+            NSArray *hearts = @[@0,@0,@0,@0,@0,@2];
             Check([attempt[@"availableFrames"] isEqual:@351] && [attempt[@"minimumRequiredFrames"] isEqual:@352] &&
                 [attempt[@"minimumTimeFits"] isEqual:@NO] && [attempt[@"plansTimeRejected"] unsignedIntValue] &&
-                [trace[@"turnObjectives"][@"teamTurnTier"] isEqual:@"leader-attack"] && ![trace[@"fishing"] boolValue],
+                [attempt[@"minimumExchanges"] isEqual:@2] && [attempt[@"maximumStepsAtMinimum"] isEqual:@3] &&
+                [attempt[@"minimumTakeOptions"] isEqual:@[hearts]] &&
+                [objectives[@"teamTurnTier"] isEqual:@"leader-attack"] && ![trace[@"fishing"] boolValue],
                 "a pending debit excludes two takes and lets Auto plan its achievable leader before pickup");
+            Check([fallback isKindOfClass:NSDictionary.class] && [fallback[@"tier"] isEqual:@"recipe"] &&
+                [fallback[@"generation"] isEqual:failed[@"generation"]] &&
+                [failed[@"generation"] unsignedIntegerValue] + 1 == [trace[@"generation"] unsignedIntegerValue] &&
+                [fallback[@"status"] isEqual:failed[@"status"]] && [fallback[@"fixedColorDeficits"] isEqual:hearts] &&
+                [fallback[@"minimumKnown"] isEqual:@YES] && [fallback[@"minimumTakeOptions"] isEqual:@[hearts]] &&
+                [fallback[@"minimumExchanges"] isEqual:@2] && [fallback[@"maximumStepsAtMinimum"] isEqual:@3] &&
+                [fallback[@"availableFrames"] isEqual:@351] &&
+                [[snapshot[@"spinnerHistory"] lastObject][@"teamTurnFallback"] isEqual:fallback],
+                "the leader retry retains the failed recipe generation and its two-heart budget in spinner history");
+            NSString *reason = objectives[@"teamTurnReason"];
+            Check([reason isKindOfClass:NSString.class] && [reason containsString:@"原配方"] &&
+                [reason containsString:@"心 2 顆"] && [reason containsString:@"撈 2 次"] &&
+                [reason containsString:@"351 幀"] && [reason containsString:@"3 步"] && [reason containsString:@"攻擊"] &&
+                [snapshot[@"goalPlan"][@"teamTurnReason"] isEqual:reason],
+                "the displayed leader-attack reason explains missing hearts, required takes and the previous step limit");
             [session queueStop:@"end first swap fallback fixture"]; continue;
         }
         Check([trace[@"timing"][@"remainingFrames"] isEqual:@420] && [trace[@"timing"][@"moveBudgetFrames"] isEqual:@375] &&

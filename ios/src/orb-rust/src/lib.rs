@@ -1,5 +1,7 @@
-//! Deterministic removal of the orbs already on a released board.
+//! Starting orb inventory and deterministic removal on a released board.
 //! The solver owns routes, goals, hazard policy and all native state.
+
+mod inventory;
 
 use std::mem::{offset_of, size_of};
 

@@ -19,6 +19,12 @@ FOUNDATION_EXPORT NSString *PHOrbRecoveryDescription(NSDictionary *settings);
 // Base goals are retained for later editing; no healing is simulated here.
 FOUNDATION_EXPORT NSDictionary *PHOrbPlanWithRecovery(NSDictionary *plan, NSDictionary *settings,
                                                       const PHOrbSnapshot *state, BOOL automatic);
+// Session assembles the conditional goal before Combo proof, then checks
+// supply under the final column rules before allocating assist L providers.
+FOUNDATION_EXPORT NSDictionary *PHOrbPlanForRecoveryTurn(NSDictionary *plan, NSDictionary *settings,
+    const PHOrbSnapshot *state, BOOL automatic);
+FOUNDATION_EXPORT NSDictionary *PHOrbPlanWithRecoveryInventory(NSDictionary *plan,
+    const PHOrbSnapshot *state, unsigned heartTakeLimit);
 FOUNDATION_EXPORT NSDictionary *PHOrbPlanWithHealingPreference(NSDictionary *plan,
     const PHOrbSnapshot *state, BOOL enabled);
 FOUNDATION_EXPORT NSDictionary *PHOrbPlanForTeamTurn(NSDictionary *plan, const PHOrbSnapshot *state, BOOL recovery);

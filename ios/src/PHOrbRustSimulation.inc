@@ -16,6 +16,53 @@ PHOrbRustBoard RustBoard(const PHOrbBoard &board) {
     return input;
 }
 
+const char *RustInventoryMismatch(const PHOrbInventoryColor &cpp, const PHOrbInventoryColor &rust) {
+    if (cpp.minimum != rust.minimum) return "minimum";
+    if (cpp.maximum != rust.maximum) return "maximum";
+    if (cpp.shapeOrbs != rust.shapeOrbs) return "shape-orbs";
+    if (cpp.groups != rust.groups) return "groups";
+    if (cpp.orbs != rust.orbs) return "orbs";
+    return nullptr;
+}
+
+PHOrbRustInventoryComparison CompareRustInventory(const PHOrbBoard &board, const PHOrbGoalSet &goals,
+    decltype(&ph_orb_inventory_v1) inspect) noexcept {
+    if (!PHOrbBoardValid(&board)) return {"error", "invalid-board"};
+    if (!PHOrbGoalsValid(&goals)) return {"error", "invalid-goals"};
+
+    // Retain the complete starting inventory even if the first comparison fails.
+    // Every group must contain a valid run and meet the connected-size minimum.
+    PHOrbRustInventoryComparison report{"mismatch"};
+    const unsigned groupMinimum = std::max({3u, unsigned(board.minErase), unsigned(board.minMatch)});
+    for (unsigned color = 0; color < PHOrbBasicTypes; ++color) {
+        unsigned minimum = 0, maximum = 0;
+        PHOrbColorCountRange(&board, color, &minimum, &maximum);
+        const auto demand = PHOrbFixedGroupDemand(&goals, color, board.height, groupMinimum);
+        report.colors[color] = {minimum, maximum, demand.shapeOrbs, demand.groups, demand.orbs};
+    }
+
+    PHOrbRustInventoryGoals input{};
+    input.count = goals.count;
+    input.bonusFirstWave = goals.bonusFirstWave;
+    std::copy_n(goals.items, goals.count, input.items);
+    const auto rust = inspect(RustBoard(board), input);
+    if (rust.sharedPhases != PHOrbSpinnerVariants(&board)) {
+        report.reason = rust.sharedPhases ? "phase-count" : "rust-rejected";
+        return report;
+    }
+    for (unsigned color = 0; color < PHOrbBasicTypes; ++color) {
+        if (const char *reason = RustInventoryMismatch(report.colors[color], rust.colors[color])) {
+            report.reason = reason;
+            report.color = int(color);
+            return report;
+        }
+    }
+    std::copy_n(rust.colors, PHOrbBasicTypes, report.colors);
+    report.status = "match";
+    report.usedRust = true;
+    return report;
+}
+
 const char *RustPhaseMismatch(const PHOrbRustPhase &cpp, const PHOrbRustPhase &rust,
                               unsigned size, int &wave) {
     wave = -1;
@@ -149,6 +196,11 @@ PHOrbRustComparison CompareRustPhases(const PHOrbBoard &released, const PHOrbSol
     }
 }
 } // namespace
+
+PHOrbRustInventoryComparison PHOrbCompareRustInventory(const PHOrbBoard &board,
+    const PHOrbGoalSet &goals) noexcept {
+    return CompareRustInventory(board, goals, ph_orb_inventory_v1);
+}
 
 PHOrbRustComparison PHOrbCompareRustSimulation(const PHOrbBoard &released,
     const PHOrbSolveOptions &options, int independentCell) noexcept {

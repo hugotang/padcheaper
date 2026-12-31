@@ -2,6 +2,13 @@ static NSDictionary *AssistSettings(BOOL enabled, NSArray *goals = @[], NSArray 
     return @{@"quality":@"fast", @"mode":goals.count ? @"manual" : @"combo", @"goals":goals, @"rules":rules,
         @"assistRecoveryL":@(enabled)};
 }
+static void SetLightAssistRecovery(FakeOrbEngine *engine, unsigned turns) {
+    auto &assist = engine->live.assistRecovery;
+    assist = {}; assist.valid = true;
+    assist.turns = turns; assist.perColor[3] = 2;
+    assist.providers[3] = 1; assist.colors[0] = 8;
+    assist.awakenings[0] = 2; assist.latents[0] = 1;
+}
 static void SetAssistBoard(FakeOrbEngine *engine, unsigned turns = 2) {
     auto &board = engine->live.board;
     const uint8_t background[] = {0,1,2,4};
@@ -15,10 +22,7 @@ static void SetAssistBoard(FakeOrbEngine *engine, unsigned turns = 2) {
             ((board.tapeMask & (UINT64_C(1) << i)) ? PHOrbFlagTape : 0);
     board.fixedStart = 4;
     Check(PHOrbBoardValid(&board), "assist session fixture satisfies native board metadata invariants");
-    engine->live.assistRecovery = {}; engine->live.assistRecovery.valid = true;
-    engine->live.assistRecovery.turns = turns; engine->live.assistRecovery.perColor[3] = 2;
-    engine->live.assistRecovery.providers[3] = 1; engine->live.assistRecovery.colors[0] = 8;
-    engine->live.assistRecovery.awakenings[0] = 2; engine->live.assistRecovery.latents[0] = 1;
+    SetLightAssistRecovery(engine,turns);
 }
 static PHOrbSession *AssistSession(FakeOrbEngine *engine, NSDictionary *settings = nil) {
     PHOrbSession *session = [[PHOrbSession alloc] initWithEngine:engine];
@@ -285,6 +289,15 @@ static void AssistSessionTests() {
         [choice[@"counts"][4] unsignedIntValue] == 0 && [trace[@"goals"] isEqual:choice[@"goals"]] &&
         [session.snapshot[@"goalHits"][0] unsignedIntValue] == 1,
         "the second color candidate supplies the final goals, replay checks and actual release evaluation");
+#ifdef PH_ORB_RUST_SHADOW
+    NSDictionary *inventory = trace[@"rustInventory"];
+    NSArray *colors = inventory[@"colors"];
+    Check([inventory[@"generation"] isEqual:trace[@"generation"]] && [inventory[@"status"] isEqual:@"match"] &&
+        [inventory[@"summarySource"] isEqual:@"rust"] && [inventory[@"goals"] isEqual:choice[@"goals"]] &&
+        colors.count == PHOrbBasicTypes && [colors[3][@"orbs"] isEqual:@5] && [colors[3][@"shapeOrbs"] isEqual:@5] &&
+        [colors[4][@"orbs"] isEqual:@0] && [[session.snapshot[@"executionHistory"] lastObject][@"search"][@"rustInventory"] isEqual:inventory],
+        "the start inventory follows the chosen light L instead of the initially preferred dark L");
+#endif
     Check([trace[@"selectedAttemptIndex"] isEqual:@1] && [trace[@"soloRetrySkipped"] isEqual:@"assist-shared-budget"],
         "assist selection stays in its shared budget and does not enter the solo retry policy");
     const NSUInteger sharedBudget = [trace[@"budgetMS"] unsignedIntegerValue];

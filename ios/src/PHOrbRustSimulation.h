@@ -3,8 +3,8 @@
 #include "PHOrbSolver.h"
 #include <cstddef>
 
-// Plain C values shared with orb-rust/src/lib.rs. One call per phase, never
-// per cell. The comparison runs after route replay on the session worker.
+// Plain C values shared with orb-rust. Inventory compares the starting board
+// once per plan. Simulation compares the replayed board once per phase.
 struct PHOrbRustBoard {
     uint64_t spinnerMask, lockedMask;
     uint16_t spinnerColors, unmatchableColors;
@@ -84,3 +84,43 @@ struct PHOrbRustComparison {
 
 PHOrbRustComparison PHOrbCompareRustSimulation(const PHOrbBoard &released,
     const PHOrbSolveOptions &options, int independentCell = -1) noexcept;
+
+// Inventory has its own ABI. Only byte-valued goal fields cross the boundary.
+struct PHOrbRustInventoryGoals {
+    uint8_t count, bonusFirstWave;
+    PHOrbGoal items[PHOrbMaxGoals];
+};
+
+struct PHOrbInventoryColor {
+    uint32_t minimum, maximum, shapeOrbs, groups, orbs;
+};
+
+struct PHOrbRustInventoryResult {
+    uint32_t sharedPhases; // Zero indicates invalid input.
+    PHOrbInventoryColor colors[PHOrbBasicTypes];
+};
+
+static_assert(PHOrbGoalCombo == 0 && PHOrbGoalColors == 1 && PHOrbGoalMatch == 2 && PHOrbGoalL == 3 &&
+              PHOrbGoalCross == 4 && PHOrbGoalT == 5 && PHOrbGoalSquare == 6 && PHOrbGoalRow == 7 &&
+              PHOrbGoalColumn == 8 && PHOrbGoalFour == 9 && PHOrbGoalExact == 10 && PHOrbGoalPureColumn == 11);
+static_assert(sizeof(PHOrbGoal) == 4 && offsetof(PHOrbGoal, colors) == 1 &&
+              offsetof(PHOrbGoal, count) == 2 && offsetof(PHOrbGoal, length) == 3);
+static_assert(PHOrbMaxGoals == 6 && sizeof(PHOrbRustInventoryGoals) == 26 &&
+              offsetof(PHOrbRustInventoryGoals, items) == 2);
+static_assert(sizeof(PHOrbInventoryColor) == 20 && offsetof(PHOrbInventoryColor, shapeOrbs) == 8 &&
+              offsetof(PHOrbInventoryColor, groups) == 12 && offsetof(PHOrbInventoryColor, orbs) == 16);
+static_assert(sizeof(PHOrbRustInventoryResult) == 124 && offsetof(PHOrbRustInventoryResult, colors) == 4);
+
+extern "C" PHOrbRustInventoryResult ph_orb_inventory_v1(PHOrbRustBoard board, PHOrbRustInventoryGoals goals);
+
+struct PHOrbRustInventoryComparison {
+    const char *status;
+    const char *reason = "";
+    int color = -1;
+    bool usedRust = false;
+    // All six colors come from one implementation. Invalid inputs have no report.
+    PHOrbInventoryColor colors[PHOrbBasicTypes]{};
+};
+
+PHOrbRustInventoryComparison PHOrbCompareRustInventory(const PHOrbBoard &board,
+    const PHOrbGoalSet &goals) noexcept;

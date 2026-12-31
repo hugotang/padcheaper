@@ -1,12 +1,14 @@
 {
   "schema": 1,
-  "dylib_version": "0.5.113-rust",
+  "dylib_version": "0.5.114-rust",
   "minimum_ios": "15.0",
   "architecture": "arm64",
   "platform": "iPhoneOS",
   "signing": "ad-hoc; use the existing Dopamine rootless injection setup, or re-sign in LiveContainer",
   "mode": "diagnostic by default; experimental writes opt in",
   "summary_features": {
+    "單人轉轉六色補珠、低血回復與隊長降級原因": "general_fishing",
+    "Rust 起盤六色庫存與形狀需求比對": "rust_inventory",
     "單人首步扣時、撈珠預算與中途放手紀錄": "first_swap_clock",
     "Rust 逐相位不可消回復及解除後連消": "rust_orb_simulation",
     "補搜游標距離及落定後 Combo 容量": "recovery_guidance",
@@ -120,6 +122,8 @@
     "斜轉六色四消搜尋時限": "six_four_diagonal_budget"
   },
   "features": {
+    "general_fishing": "Ordinary solo Auto and a bound smart single turn combine low-HP requirements with leader shapes and verified Combo adjustments before checking supply. The single-entry and multi-take planners select from all available basic colors. Explicit exchanges reserve actual donors, movement, waits, settling and release within the adjusted clock. A bounded guide pairs independent columns with a straight four. Each retry records the prior shortages, available take options and step limit. Phone timing and HP readback pending.",
+    "rust_inventory": "With rust_shadow enabled, ph_orb_inventory_v1 compares six starting color ranges, fixed shape requirements, group counts and orb lower bounds against C++. The rustInventory summary uses Rust only after the entire board matches. Failed comparisons retain C++ values and identify the disagreement. The release simulator uses ABI v5. C++ selects routes and verifies execution.",
     "first_swap_clock": "Ordinary solo planning, arming and fishing reserve any pending native first-swap debit. Time extensions count once reflected in the native move clock. After the first swap use the live counter. Fishing records capture dragClock, firstSwapClock and the remaining route budget on a timing refusal. Phone confirmation pending.",
     "rust_orb_simulation": "With rust_shadow enabled, rustSimulation reports ABI version 5. Eligible unmatchable recovery uses the first qualifying isolated four in native component order only when it is the first removal. Rust reports recovery and later matches of the unblocked colors separately from first-wave shapes and healing. After every phase agrees with C++ on layouts, groups, gravity, recovery and statistics, colorPhases uses Rust summaries. Skips and mismatches use C++ diagnostics for the whole board. C++ selects routes and checks goals, healing and release safety.",
     "recovery_guidance": "For selected recovery passes the cursor distance breaks ties between repairs. Total Combo recovery ranks existing matches plus usable supply after gravity in each phase. Replay checks the original goals and hazards.",

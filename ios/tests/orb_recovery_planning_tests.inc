@@ -12,7 +12,78 @@ static PHOrbSnapshot RecoveryBoard(void) { return RecoverySizedBoard(6,5,9); }
 static NSDictionary *RecoveryBase(NSArray *goals) {
     return @{@"available":@YES, @"goals":goals, @"message":PHOrbGoalsDescription(goals), @"warning":@"原有提醒", @"leaders":@[@"隊長"]};
 }
+static void RecoveryInventoryPlanningTests(void) {
+    PHOrbSnapshot state = RecoverySizedBoard(6,5,2);
+    state.board.spinnerMask = UINT64_C(1) << 29;
+    state.board.spinnerColors = 36;
+    state.board.types[29] = 5;
+    state.assistRecovery.valid = true;
+    NSDictionary *four = @{@"hpAtMost":@40, @"groups":@1, @"shape":@"four"};
+    NSDictionary *common = PHOrbPlanForTeamTurn(RecoveryBase(@[]),&state,NO);
+    NSDictionary *turn = PHOrbPlanForRecoveryTurn(common,four,&state,YES);
+    NSDictionary *plan = PHOrbPlanWithRecoveryInventory(turn,&state,2);
+    Check([plan[@"available"] boolValue] && [plan[@"baseGoals"] isEqual:@[]] &&
+        [plan[@"goals"] isEqual:@[Goal(@"four",32,1,0)]] && [common[@"goals"] isEqual:@[Goal(@"match",32,1,3)]] &&
+        [plan[@"recoveryInventory"] isEqual:@{@"guaranteed":@2,@"possible":@3,@"policyRequired":@4,
+            @"required":@4,@"missing":@2,@"requiredTakes":@2,@"takeLimit":@2}],
+        "a real two-take budget can cover a heart four even if every single phase has fewer than four hearts");
+    Check(![PHOrbPlanWithRecovery(common,four,&state,YES)[@"available"] boolValue] &&
+        ![PHOrbPlanWithRecoveryInventory(turn,&state,1)[@"available"] boolValue],
+        "an unbound planner or one take cannot borrow the currently sampled heart");
+    state.board.spinnerColors = 5; state.board.types[29] = 2;
+    Check(![PHOrbPlanWithRecoveryInventory(turn,&state,2)[@"available"] boolValue],
+        "a budget alone cannot introduce a missing color into the native spinner table");
+    state.board.spinnerColors = 36; state.board.unmatchableColors = 32;
+    NSMutableDictionary *latent = [common mutableCopy]; latent[@"unmatchableRecoveryActive"] = @YES;
+    plan = PHOrbPlanForRecoveryTurn(latent,four,&state,YES);
+    Check(![PHOrbPlanWithRecoveryInventory(plan,&state,2)[@"available"] boolValue],
+        "an unmatchable recovery cascade cannot also plan heart takes");
+
+    state = RecoverySizedBoard(6,5,5);
+    state.board.spinnerMask = UINT64_C(1) << 29; state.board.spinnerColors = 63;
+    NSArray *mixed = @[Goal(@"match",32,2,3),Goal(@"four",32,1,0)];
+    turn = PHOrbPlanForRecoveryTurn(RecoveryBase(mixed),four,&state,YES);
+    plan = PHOrbPlanWithRecoveryInventory(turn,&state,2);
+    Check([plan[@"available"] boolValue] && [plan[@"goals"] isEqual:mixed] &&
+        [plan[@"recoveryInventory"][@"required"] isEqual:@7] && [plan[@"recoveryInventory"][@"missing"] isEqual:@2],
+        "two groups including a four cost seven hearts and the four is counted once");
+    NSArray *overlap = @[Goal(@"match",32,1,3),Goal(@"four",32,1,0)];
+    plan = PHOrbPlanWithRecovery(RecoveryBase(overlap),four,&state,YES);
+    Check([plan[@"goals"] isEqual:overlap] && [plan[@"recoveryInventory"][@"required"] isEqual:@4],
+        "a preceding ordinary requirement cannot replace the existing four with a duplicate clause");
+    NSDictionary *ordinary = @{@"hpAtMost":@40, @"groups":@1, @"shape":@"match"};
+    for (NSDictionary *goal in @[Goal(@"match",32,2,3),Goal(@"four",32,2,0)]) {
+        plan = PHOrbPlanWithRecovery(RecoveryBase(@[goal]),ordinary,&state,YES);
+        NSDictionary *inventory = plan[@"recoveryInventory"];
+        Check([plan[@"available"] boolValue] && [plan[@"goals"] isEqual:@[goal]] &&
+            [inventory[@"policyRequired"] isEqual:@3] && [inventory[@"requiredTakes"] isEqual:@0] &&
+            [inventory[@"required"] isEqual:[goal[@"kind"] isEqual:@"match"] ? @6 : @8],
+            "an already funded one-group policy preserves both groups of a stronger recipe for normal search");
+    }
+    NSDictionary *threeFours = @{@"hpAtMost":@40, @"groups":@3, @"shape":@"four"};
+    turn = PHOrbPlanForRecoveryTurn(RecoveryBase(@[]),threeFours,&state,YES);
+    Check(![PHOrbPlanWithRecoveryInventory(turn,&state,7)[@"available"] boolValue],
+        "the seventh missing heart is outside the route exchange limit");
+
+    state = RecoverySizedBoard(6,5,2);
+    state.board.spinnerMask = UINT64_C(1) << 29; state.board.spinnerColors = 63;
+    state.automation.enemiesKnown = state.enemyCombo.valid = state.enemyCombo.bonus.valid = true;
+    state.enemyCombo.bonus.count = 1;
+    state.enemyCombo.bonus.effects[0] = (PHOrbComboEffect){32,2,PHOrbComboLink,0,3,{0}};
+    NSDictionary *column = RecoveryBase(@[Goal(@"column",32,1,0),Goal(@"exact",32,1,7)]);
+    turn = PHOrbPlanForRecoveryTurn(column,ordinary,&state,YES);
+    plan = PHOrbPlanWithRecoveryInventory(turn,&state,5);
+    Check([plan[@"available"] boolValue] && [plan[@"recoveryInventory"][@"requiredTakes"] isEqual:@5],
+        "an ordinary heart column can share seven hearts before any first-wave proof");
+    NSDictionary *combo = PHOrbPlanWithTotalCombo(turn,&state,6);
+    plan = PHOrbPlanWithRecoveryInventory(combo,&state,5);
+    Check([combo[@"enemyComboBonusFirstWave"] boolValue] && [combo[@"totalComboRequired"] isEqual:@4] &&
+        ![plan[@"available"] boolValue] && [plan[@"recoveryInventory"][@"required"] isEqual:@12] &&
+        [plan[@"recoveryInventory"][@"missing"] isEqual:@10],
+        "bonus proof makes the column independent before the final recovery inventory check");
+}
 static void RecoveryPlanningTests(void) {
+    RecoveryInventoryPlanningTests();
     Check(PHOrbRecoveryValid(PHOrbDefaultRecovery()), "old settings acquire a valid disabled recovery plan");
     NSDictionary *settings = @{@"hpAtMost":@40, @"groups":@1, @"shape":@"match"};
     for (id invalid in @[@YES, @[], @{}, @{@"hpAtMost":@40}])

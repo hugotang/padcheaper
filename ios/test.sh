@@ -111,7 +111,6 @@ done
 "$build_dir/stage-native-tests"
 "$clang_path" -isysroot "$sdk_path" -std=c++17 -O2 -Wall -Wextra -Werror -Iios/src \
     -c ios/src/PHOrbSolver.cpp -o "$build_dir/PHOrbSolver.o"
-session_solver=("$build_dir/PHOrbSolver.o")
 if [ "${PH_ORB_RUST_SHADOW:-0}" = 1 ]; then
     SDKROOT="$sdk_path" cargo build --frozen --release --manifest-path ios/src/orb-rust/Cargo.toml \
         --target-dir "$build_dir/orb-rust"
@@ -124,7 +123,6 @@ if [ "${PH_ORB_RUST_SHADOW:-0}" = 1 ]; then
     # Exercise the same worker -> diagnostic path as the experimental dylib.
     "$clang_path" "${rust_cpp_flags[@]}" -DPH_ORB_RUST_SHADOW=1 -c ios/src/PHOrbSolver.cpp \
         -o "$build_dir/PHOrbSolver.rust.o"
-    session_solver=(-DPH_ORB_RUST_SHADOW=1 "$build_dir/PHOrbSolver.rust.o" "${rust_libs[@]}")
 fi
 "$clang_path" -isysroot "$sdk_path" -std=c++17 -O2 -Wall -Wextra -Werror -Iios/src \
     ios/tests/orb_solver_tests.cpp "$build_dir/PHOrbSolver.o" "$build_dir/PHOrbModel.o" \
@@ -198,11 +196,22 @@ done
     ios/tests/orb_native_tests.mm "$build_dir/PHOrbModel.o" "$build_dir/PHBattleModel.o" "$build_dir/PHInputModel.o" \
     -lc++ -framework Foundation -framework CoreFoundation -o "$build_dir/orb-native-tests"
 "$build_dir/orb-native-tests"
-"$clang_path" -isysroot "$sdk_path" -std=c++17 -fobjc-arc -fblocks -fexceptions \
-    -Wall -Wextra -Werror -Wno-unused-parameter -Iios/src -Iios/generated \
-    ios/src/PHOrbSession.mm ios/src/PHFourSession.mm ios/tests/orb_session_tests.mm "$build_dir/PHOrbDungeonReport.o" "$build_dir/PHOrbPlanning.o" "$build_dir/PHOrbRules.o" "$build_dir/PHOrbProfiles.o" "$build_dir/PHOrbEight.o" "$build_dir/PHFormationModel.o" "$build_dir/PHBattlePreset.o" "${session_solver[@]}" "$build_dir/PHOrbModel.o" \
-    "$build_dir/PHBattleModel.o" "$build_dir/PHInputModel.o" -lc++ -framework Foundation -framework CoreFoundation -o "$build_dir/orb-session-tests"
-"$build_dir/orb-session-tests"
+run_orb_session_tests() {
+    local binary="$build_dir/$1"
+    shift
+    "$clang_path" -isysroot "$sdk_path" -std=c++17 -fobjc-arc -fblocks -fexceptions \
+        -Wall -Wextra -Werror -Wno-unused-parameter -Iios/src -Iios/generated \
+        ios/src/PHOrbSession.mm ios/src/PHFourSession.mm ios/tests/orb_session_tests.mm \
+        "$build_dir/PHOrbDungeonReport.o" "$build_dir/PHOrbPlanning.o" "$build_dir/PHOrbRules.o" \
+        "$build_dir/PHOrbProfiles.o" "$build_dir/PHOrbEight.o" "$build_dir/PHFormationModel.o" \
+        "$build_dir/PHBattlePreset.o" "$@" "$build_dir/PHOrbModel.o" "$build_dir/PHBattleModel.o" \
+        "$build_dir/PHInputModel.o" -lc++ -framework Foundation -framework CoreFoundation -o "$binary"
+    "$binary"
+}
+run_orb_session_tests orb-session-tests "$build_dir/PHOrbSolver.o"
+if [ "${PH_ORB_RUST_SHADOW:-0}" = 1 ]; then
+    run_orb_session_tests orb-session-rust-tests -DPH_ORB_RUST_SHADOW=1 "$build_dir/PHOrbSolver.rust.o" "${rust_libs[@]}"
+fi
 "$clang_path" -isysroot "$sdk_path" -std=c++17 -fobjc-arc -fblocks -fexceptions \
     -Wall -Wextra -Werror -Wno-unused-parameter -Wno-unused-const-variable -Iios/src -Iios/generated \
     ios/tests/battle_native_tests.mm "$build_dir/PHInputModel.o" "$build_dir/PHBattleModel.o" "$build_dir/PHBattlePreset.o" \

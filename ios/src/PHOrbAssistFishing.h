@@ -51,10 +51,13 @@ struct PHOrbAssistFishingResult {
     PHOrbAssistFishingInventory inventory{};
     uint32_t evaluated = 0, elapsedMS = 0;
     uint64_t firstSolutionMicros = 0; // Elapsed to the complete, safe exchange candidate on a solved attempt.
-    // evaluated == evaluationCalls + evaluationCacheHits, excluding guide-only ranks.
+    // evaluated == evaluationCalls + evaluationCacheHits for actual path
+    // candidates. Guide ranks and projected layouts are counted separately.
     // Only identical layouts in the same scoring context can hit.
     uint32_t evaluationCalls = 0, evaluationCacheHits = 0;
     uint32_t fourTakeGuideCandidates = 0, fourTakeGuideChecks = 0;
+    uint32_t columnGuideCandidates = 0, columnGuideChecks = 0, columnGuideProjections = 0;
+    bool columnGuideDeadlineReached = false;
     uint8_t plansSearched = 0, plansTimeRejected = 0, exploredDepth = 0, planSlicesExpired = 0;
     bool searchBudgetExhausted = false, deadlineReached = false;
     uint8_t geometryPlansSearched = 0, geometryPlansTimeRejected = 0, geometryPlanSlicesExpired = 0;

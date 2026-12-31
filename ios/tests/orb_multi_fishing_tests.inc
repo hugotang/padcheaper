@@ -100,9 +100,115 @@ static void MultiFishingRecordedTwoHeartTests() {
         }
     }
 }
+static void MultiFishingShapeChoiceTests() {
+    // The fixed light T consumes all five light. The only dark is at 23,
+    // and the wood/light spinner cannot add dark for the light-or-dark L.
+    auto board = AssistFishingFiveBoard(); board.spinnerColors = 12;
+    auto options = AssistFishingOptions();
+    options.goals.items[options.goals.count++] = {PHOrbGoalL,24,1,0};
+    const auto below = PHOrbPlanMultiFishing(board,options,nullptr,4);
+    const auto inventory = PHOrbPlanMultiFishing(board,options,nullptr,5);
+    Check(below.valid && below.enumerationComplete && !below.count && inventory.enumerationComplete &&
+        inventory.fixed[3] == 5 && inventory.fixed[4] == 1 && inventory.minimumExchanges == 5 &&
+        inventory.count == 1 && inventory.plans[0].take[3] == 5 && inventory.plans[0].leave[2] == 5,
+        "the light T cannot also pay for a light-or-dark L on the wood/light table");
+    auto witness = AssistFishingFiveWitness();
+    witness.plan = inventory.plans[0];
+    PHOrbEvaluation value{};
+    Check(PHOrbEvaluateMultiFishing(board,witness,options,nullptr,value) && value.goalsMet && value.hazardsSafe &&
+        value.goalHits[0] == 1 && value.goalHits[1] == 1 && value.goalHits[2] == 1,
+        "five light takes replay the original T, heart four and independent L in every release color");
+
+    for (const auto &shared : {PHOrbGoal{PHOrbGoalL,8,1,0}, PHOrbGoal{PHOrbGoalExact,8,1,5},
+            PHOrbGoal{PHOrbGoalMatch,8,1,5}}) {
+        auto trial = options; trial.goals.items[0] = shared;
+        Check(PHOrbPlanMultiFishing(board,trial,nullptr,0).count == 1,
+            "an existing light L or compatible length can share the same five light with the choice");
+    }
+    // Nine fixed light and four fixed dark. The selected spinner supplies
+    // either the tenth light or the fifth dark, with no fixed choice of L.
+    board.spinnerColors = 24; board.types[14] = 3;
+    for (unsigned i : {7u,13u,19u,20u}) board.types[i] = 3;
+    for (unsigned i : {0u,1u,2u}) board.types[i] = 4;
+    Check(PHOrbPlanMultiFishing(board,options,nullptr,0).count == 1,
+        "different L colors may satisfy the inventory bound in different phases");
+    board.types[0] = 0;
+    Check(!PHOrbPlanMultiFishing(board,options,nullptr,0).count,
+        "one release phase lacking both independent L choices prevents a zero-take plan");
+}
+
+static void MultiFishingTakeChoiceTests() {
+    auto board = Board(6,5,1);
+    const uint8_t types[] = {3,4,5,0,3,0, 4,2,3,4,5,3, 5,2,2,2,3,4, 3,2,1,1,4,5, 5,3,4,5,3,0};
+    std::copy_n(types,std::size(types),board.types);
+    board.spinnerMask = UINT64_C(1) << 14; board.spinnerColors = 63; board.fixedStart = 8;
+    TapeExcept(board,{7,13,14,15,19});
+    auto options = AssistFishingOptions(); options.goals = Goals(PHOrbGoalL,3);
+    // The 15 possible donor pairs for two fire takes exceed the plan cap.
+    // Fire 3,5,29 are taped too far apart to share an L. Water 20,21 can.
+    const auto inventory = PHOrbPlanMultiFishing(board,options,nullptr,3);
+    Check(inventory.valid && inventory.enumerationComplete && inventory.selectionTruncated &&
+        inventory.count == PHOrbAssistFishingMaxPlans && inventory.minimumExchanges == 2 &&
+        inventory.plans[0].take[0] == 2 && inventory.plans[0].leave[2] == 2,
+        "the lowest-cost two-fire take remains first when donor alternatives fill the cap");
+    const auto end = inventory.plans + inventory.count;
+    const auto water = std::find_if(inventory.plans,end,[](const auto &plan) {
+        return plan.take[1] == 3 && plan.leave[2] == 3;
+    });
+    Check(water != end,"the three-water alternative survives the many two-fire donor pairs");
+    if (water == end) return;
+    PHOrbMultiFishingRoute route{};
+    const uint8_t path[] = {7,14,13,14,19,14,15};
+    route.count = uint8_t(std::size(path)); std::copy_n(path,route.count,route.cells);
+    route.diagonal = true; route.fishCell = 14; route.exchangeCount = 3; route.plan = *water;
+    route.exchanges[0] = {1,2,1,2}; route.exchanges[1] = {3,4,1,2}; route.exchanges[2] = {5,6,1,2};
+    PHOrbBoard replay{}; PHOrbEvaluation value{};
+    Check(PHOrbReplayMultiFishing(board,route,6,replay) && PHOrbEvaluateMultiFishing(board,route,options,nullptr,value) &&
+        value.goalsMet && value.hazardsSafe,"the retained water plan pays all three wood donors in six moves");
+    const std::set<unsigned> waterL{7,13,19,20,21};
+    for (unsigned color = 0; color < PHOrbBasicTypes; ++color) {
+        replay.types[14] = uint8_t(color);
+        const auto groups = AssistFishingFirstGroups(replay);
+        Check(replay.types[7] == 1 && std::find(groups.begin(),groups.end(),waterL) != groups.end(),
+            "the independent group oracle retains the exact water L in every release color");
+    }
+}
+
+static void FixedStartFishingDonorTest() {
+    // The two nearest water orbs could pay for two fire takes on paper,
+    // but the orb at cell 8 is held. Three or more takes miss this clock.
+    auto board = Board(6,5,1);
+    const uint8_t types[] = {2,2,2,2,2,3, 3,0,1,0,3,3, 3,1,2,2,3,4, 4,0,4,4,4,4, 5,5,5,5,5,5};
+    std::copy_n(types,std::size(types),board.types);
+    board.spinnerMask = UINT64_C(1) << 14; board.spinnerColors = 63; board.fixedStart = 9;
+    auto options = PHOrbOptionsForQuality(PHOrbSearchQuality::Thorough);
+    options.fishCell = 14; options.diagonal = false; options.goals = Goals(PHOrbGoalL,3);
+    const PHOrbTimedFishingTiming timing{390,2,6,12,30,PHOrbFishingMinimumCountdown};
+    std::atomic_bool cancel{false};
+    PHOrbMultiFishingResult result{};
+    const auto status = PHOrbSolveMultiFishing(board,options,nullptr,timing,PHOrbMultiFishingMaxExchanges,
+        cancel,result,PHOrbMultiFishingMaxGeometryExtra);
+    const auto &inventory = result.inventory;
+    Check(PHOrbFishingExchangeLimit(board.spinnerColors,timing,options.steps) == 2 && inventory.selectionTruncated &&
+        inventory.count == PHOrbAssistFishingMaxPlans && std::all_of(inventory.plans,inventory.plans + inventory.count,
+            [](const auto &plan) { return plan.exchangeCount == 2 && plan.take[0] == 2; }),
+        "unaffordable take vectors cannot crowd out two-fire donor alternatives");
+    PHOrbBoard replay{};
+    PHOrbEvaluation checked{};
+    const auto &route = result.route;
+    const bool solved = status == PHOrbSolveStatus::Solved && route.cells[0] == 8 && route.exchangeCount == 2 &&
+        route.plan.leave[1] <= 1 && result.reservation.fits && PHOrbReplayMultiFishing(board,route,route.count - 1,replay) &&
+        replay.tokens[route.cells[route.count - 1]] == board.tokens[8] &&
+        PHOrbEvaluateMultiFishing(board,route,options,nullptr,checked) && checked.goalsMet && checked.hazardsSafe;
+    Check(solved,"the held water orb survives both fire takes and funds neither exit");
+}
+
 static void MultiFishingTests() {
     MultiFishingRecordedDoubleSpinnerTests();
     MultiFishingRecordedTwoHeartTests();
+    MultiFishingShapeChoiceTests();
+    MultiFishingTakeChoiceTests();
+    FixedStartFishingDonorTest();
     auto board = MultiFishingRecordedHeartBoard(); auto options = MultiFishingHeartOptions();
     const auto one = PHOrbPlanMultiFishing(board,options,nullptr,1);
     const auto two = PHOrbPlanMultiFishing(board,options,nullptr,2);

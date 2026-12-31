@@ -48,6 +48,8 @@
     NSDictionary *summary = @{@"generation":record[@"generation"], @"dungeon":record[@"dungeon"], @"floor":record[@"floor"],
         @"wave":record[@"wave"], @"turn":record[@"turn"], @"observedTurn":record[@"observedTurn"] ?: NSNull.null,
         @"scope":record[@"scope"], @"tier":search[@"turnObjectives"][@"teamTurnTier"] ?: NSNull.null,
+        @"teamTurnFallback":search[@"turnObjectives"][@"teamTurnFallback"] ?: NSNull.null,
+        @"recoveryInventory":search[@"turnObjectives"][@"recoveryInventory"] ?: NSNull.null,
         @"width":board[@"width"], @"height":board[@"height"], @"spinnerMask":@(mask), @"spinnerColors":board[@"spinnerColors"],
         @"spinnerCount":@(__builtin_popcountll(mask)), @"phaseCount":phases[@"phaseCount"] ?: NSNull.null,
         @"status":record[@"status"], @"reason":record[@"reason"] ?: @"", @"releaseConfirmed":record[@"releaseConfirmed"] ?: @NO,
@@ -57,7 +59,8 @@
         @"elapsedMS":search[@"elapsedMS"] ?: NSNull.null, @"totalElapsedMS":search[@"totalElapsedMS"] ?: NSNull.null,
         @"stageTiming":search[@"stageTiming"] ?: @{},
 #ifdef PH_ORB_RUST_SHADOW
-        @"rustSimulation":RustSimulationForGeneration(search,record[@"generation"]),
+        @"rustSimulation":RustReportForGeneration(search[@"rustSimulation"],record[@"generation"]),
+        @"rustInventory":RustReportForGeneration(search[@"rustInventory"],record[@"generation"]),
 #endif
         @"budgetMS":search[@"budgetMS"] ?: NSNull.null, @"selectedBudgetMS":search[@"selectedBudgetMS"] ?: NSNull.null,
         @"deadline":deadline ?: NSNull.null, @"predictedOriginalLeaderMet":predictedLeader,
@@ -133,6 +136,13 @@
     trace[@"minimumFirstWaveCombos"] = @(goals.minimumFirstWaveCombos);
     trace[@"comboFirstWaveRequired"] = @(goals.comboFirstWave);
     trace[@"goalCount"] = @(goals.count);
+#ifdef PH_ORB_RUST_SHADOW
+    if (goalsKnown) trace[@"rustInventory"] = RustInventoryTrace(_preview.board,goals,trace[@"generation"]);
+    else [trace removeObjectForKey:@"rustInventory"];
+#endif
+    const unsigned requiredHeartTakes = [_goalPlan[@"recoveryInventory"][@"requiredTakes"] unsignedIntValue];
+    if (requiredHeartTakes && [status isEqual:@"searching"])
+        trace[@"ordinarySearchSkipped"] = @"recovery-heart-exchange-required";
     if (_preview.multiplayer.kind==PHOrbMultiplayerFour) {
         trace[@"fourSkillRecovery"]=_fourPuzzle ? (_fourRecoveryTrace ?: @{}) : @{@"status":@"manual-no-skills"};
         trace[@"fourComboBeforeAttack"]=@(_solveOptions.activity.comboBeforeAttack);
@@ -154,6 +164,7 @@
         @"teamTurnOriginalGoals",@"teamTurnPreserveRequiredGoals",@"teamTurnLeaderGoals",@"teamTurnLeaderRequired",@"teamTurnLeaderReduced",@"teamTurnLeaderPartial",
         @"teamTurnLeaderMinimumCombo",@"teamTurnLeaderSkillUsesRequired",@"teamTurnObservedSkillUses",
         @"teamTurnReason",@"teamTurnLeaderShieldGoals",@"teamTurnTier",@"teamTurnThreat",@"teamTurnNeedsFirstHearts",
+        @"teamTurnFallback",@"recoveryInventory",
         @"teamTurnAttackStatus",@"teamTurnAttackGoals",@"skillCooldownWait",@"skillCooldownWaitTrace",@"healingPreferenceActive",@"healingEstimateReason",
         @"healingTarget",@"healingNormalRCV",@"healingFourRCV",@"healingEstimateScope",@"healingSurvivalAuthorized"]];
     NSMutableArray *fours=[NSMutableArray array], *columns=[NSMutableArray array];
@@ -192,10 +203,11 @@
             @"settleFrames":@(_solveOptions.attack.masterTiming.settleFrames)},
         @"nativeFourPlayerScoreKnown":@NO,@"damageEstimated":@NO};
     const bool fishingOnce = _oneShot && _oneShotBound && PHOrbSameTurn(&_oneShotOrigin,&_preview);
-    trace[@"fishingEligibilityReason"] = _solveOptions.fixedBoard.unmatchableRecoveryColors ? @"unmatchable-recovery-ordinary-only" :
+    NSString *multi = _solveOptions.fixedBoard.unmatchableRecoveryColors ? @"unmatchable-recovery-ordinary-only" :
+        MultiFishingEligibilityReason(_preview,fishingOnce,_auto.active(),_solveOptions.allowThornFishing,requiredHeartTakes);
+    trace[@"multiFishingEligibilityReason"] = multi;
+    trace[@"fishingEligibilityReason"] = _solveOptions.fixedBoard.unmatchableRecoveryColors || requiredHeartTakes > 1 || [multi isEqual:@"eligible"] ? multi :
         FishingEligibilityReason(_preview,fishingOnce,_auto.active());
-    trace[@"multiFishingEligibilityReason"] = _solveOptions.fixedBoard.unmatchableRecoveryColors ? @"unmatchable-recovery-ordinary-only" :
-        MultiFishingEligibilityReason(_preview,fishingOnce,_auto.active(),_solveOptions.allowThornFishing);
     trace[@"fishingNotAttemptedReason"] = [status isEqual:@"searching"] ? @"search-pending" : @"planning-blocked";
     trace[@"soloRetrySkipped"] = PHBattleIsSinglePlayer(_preview.identity.entryMode,_preview.identity.multiplayer) ?
         @"search-not-completed" : @"not-single-player";
@@ -338,7 +350,8 @@
             @"totalElapsedMS":_searchTrace[@"totalElapsedMS"] ?: (id)NSNull.null,
             @"stageTiming":_searchTrace[@"stageTiming"] ?: @{},
 #ifdef PH_ORB_RUST_SHADOW
-            @"rustSimulation":RustSimulationForGeneration(_searchTrace,@(_generation)),
+            @"rustSimulation":RustReportForGeneration(_searchTrace[@"rustSimulation"],@(_generation)),
+            @"rustInventory":RustReportForGeneration(_searchTrace[@"rustInventory"],@(_generation)),
 #endif
             @"ignoreComboAbsorb":_searchTrace[@"ignoreComboAbsorb"] ?: @NO,
             @"enemyCountermeasure":_searchTrace[@"enemyCountermeasure"] ?: @{},

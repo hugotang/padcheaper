@@ -159,6 +159,7 @@ struct Context {
     std::array<std::vector<Pattern>, PHOrbMaxGoals> patterns;
     std::array<bool, PHOrbMaxGoals> exactShape{};
     std::array<PHOrbGroupDemand, PHOrbBasicTypes> fixedDemand{};
+    std::array<std::array<unsigned, PHOrbBasicTypes>, PHOrbMaxGoals> choiceDemand{};
     unsigned minErase = 3, minMatch = 0, variants = 1;
     uint16_t unmatchable = 0;
     Bits dynamicSpinners = 0;
@@ -352,6 +353,23 @@ Context MakeContext(const PHOrbBoard &board, const PHOrbGoalSet &goals, bool gui
         const unsigned color = unsigned(__builtin_ctz(goal.colors));
         if (color < PHOrbBasicTypes && !context.fixedDemand[color].groups)
             context.fixedDemand[color] = PHOrbFixedGroupDemand(&goals,color,h,std::max(context.minErase,context.minMatch));
+    }
+    // Price each alternative against the fixed groups once. A light T and a
+    // light-or-dark L need ten light if the L is light. A matching fixed L
+    // already covers the choice, and length goals may share the chosen group.
+    for (unsigned g = 0; g < goals.count; ++g) {
+        const auto &goal = goals.items[g];
+        if (goal.count != 1 || !(goal.colors & (goal.colors - 1)) || !RemovedGroupShape(goal.kind)) continue;
+        auto trial = goals;
+        for (unsigned c = 0; c < PHOrbBasicTypes; ++c) {
+            const auto mask = uint8_t(1u << c);
+            if (!(goal.colors & mask) || !context.fixedDemand[c].groups) continue;
+            if (std::any_of(goals.items,goals.items + goals.count,[&](const auto &other) {
+                return other.kind == goal.kind && other.colors == mask;
+            })) continue;
+            trial.items[g].colors = mask;
+            context.choiceDemand[g][c] = PHOrbFixedGroupDemand(&trial,c,h,std::max(context.minErase,context.minMatch)).orbs;
+        }
     }
     context.unmatchable = board.unmatchableColors;
     context.variants = PHOrbSpinnerVariants(&board);
@@ -670,9 +688,10 @@ PHOrbInventoryIssue CheckInventory(const Inventory &inventory, const Context &co
         // With only full-width horizontal runs, every row must be marked
         // in the same color for an ordinary column to survive the run rule.
         if (goal.kind == PHOrbGoalColumn && context.minErase > context.height) needed = context.width * context.height;
-        for (unsigned c = 0; c < PHOrbTypes; ++c)
+        // An alternative may use a different eligible color in each phase.
+        for (unsigned c = 0; c < PHOrbBasicTypes; ++c)
             if ((context.fixedBoard.unmatchableRecoveryColors || !(context.unmatchable & (1u << c))) &&
-                (goal.colors & (1u << c)))
+                (goal.colors & (1u << c)) && inventory[c] >= context.choiceDemand[g][c])
                 possible += goal.kind == PHOrbGoalColors ? unsigned(inventory[c] >= needed) : inventory[c] / needed;
         if (possible < goal.count) return fail(PHOrbInventoryKind::GoalCapacity, g, 0, goal.count, possible);
     }

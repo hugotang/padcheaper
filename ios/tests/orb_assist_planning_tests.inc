@@ -53,6 +53,15 @@ static void AssistPlanningTests(void) {
     Check([merged[@"assistRecoveryBlocker"] isEqual:@"insufficient-inventory"],
         "six fire and four water cannot supply a separate fire triple and either L in the second phase");
 
+    PHOrbSnapshot full = AssistBoard(13,13,2);
+    full.board.spinnerMask = UINT64_C(1) << 29; full.board.spinnerColors = 63;
+    NSDictionary *sixGoals = RecoveryBase(@[Goal(@"l",24,1,0),Goal(@"four",32,1,0),Goal(@"match",8,1,3),
+        Goal(@"match",16,1,3),Goal(@"combo",0,1,0),Goal(@"colors",24,2,0)]);
+    merged = PHOrbPlanWithAssistRecovery(sixGoals,YES,&full,YES);
+    Check([merged[@"assistRecoveryBlocker"] isEqual:@"insufficient-inventory"] &&
+        [merged[@"assistRecoveryBaseGoals"] isEqual:sixGoals[@"goals"]] && ![merged[@"assistRecoveryCandidates"] count],
+        "three fixed hearts and a covered light-or-dark L can request a heart take with all six goal slots occupied");
+
     PHOrbSnapshot lines = AssistBoard(10,5,2);
     NSDictionary *lineGoals = RecoveryBase(@[Goal(@"row",8,1,0),Goal(@"column",8,1,0)]);
     Check([PHOrbPlanWithAssistRecovery(lineGoals,YES,&lines,YES)[@"available"] boolValue],
