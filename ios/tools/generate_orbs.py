@@ -156,6 +156,7 @@ def generate(manifest, current=None, pad_manifest=None):
                                                'shapes': ['match', 'four'], 'combine': 'post-skill-conjunction'}}:
         raise ValueError('Unreviewed orb scope')
     required = {'PHOrbInitRVA', 'PHOrbGeometryRVA', 'PHOrbNearestRVA', 'PHOrbPlayerInputRVA',
+                'PHOrbFirstSwapArmRVA', 'PHOrbFirstSwapClockRVA', 'PHOrbFirstSwapApplyRVA',
                 'PHOrbSwapRVA', 'PHOrbInputUpdateRVA', 'PHOrbInputGetRVA', 'PHOrbInputTransformRVA',
                 'PHOrbInputHistoryRVA', 'PHOrbFlagsRVA', 'PHOrbCanUseSkillRVA', 'PHOrbStartSkillRVA',
                 'PHOrbSkillSelectionResetRVA', 'PHOrbCanChooseSkillRVA', 'PHOrbSkillChoiceSourceRVA',
@@ -404,6 +405,7 @@ def generate(manifest, current=None, pad_manifest=None):
         raise ValueError('Incomplete orb guards')
 
     required_field_groups = {
+        'PHOrbFirstSwap': {'PHOrbFirstSwapPendingOffset', 'PHOrbFirstSwapModifierOffset'},
         'PHOrbMulti': {
             'PHOrbMultiClockNumeratorRVA', 'PHOrbMultiClockDenominatorRVA',
             'PHOrbMultiConnectionRVA', 'PHOrbMultiNetworkFlagsOffset',

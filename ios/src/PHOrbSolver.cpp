@@ -103,6 +103,12 @@ bool FixedBoardValid(const PHOrbBoard &board, const PHOrbFixedBoardPolicy &polic
         (!policy.unmatchableRecoveryColors || policy.generalUnmatchableRecovery || (policy.mode == PHOrbFixedBoardMode::FourAttack &&
             policy.firstColors == 63 && policy.requireHeartFour));
 }
+
+bool FixedBoardOptionsValid(const PHOrbBoard &board, const PHOrbSolveOptions &options) {
+    return FixedBoardValid(board, options.fixedBoard) && (!options.fixedBoard.unmatchableRecoveryColors ||
+        (options.fishCell < 0 && !options.activity.firstWaveOnly && !options.goals.bonusFirstWave));
+}
+
 unsigned Count(Bits bits) { return unsigned(__builtin_popcountll(bits)); }
 const char *ColorRecoveryReason(const PHOrbBoard &board, const PHOrbGoalSet &goals,
     const PHOrbActivityObjective &activity, int fishCell) {
@@ -2554,8 +2560,8 @@ bool PHOrbEvaluateFirstWaveShapes(const PHOrbBoard &board, uint8_t (&columns)[PH
 
 bool PHOrbEvaluateWithOptions(const PHOrbBoard &board, const PHOrbSolveOptions &options, PHOrbEvaluation &result) noexcept {
     result = {};
-    if (!PHOrbBoardValid(&board) || !PHOrbGoalsValid(&options.goals) || !ActivityValid(board,options.activity) || !FixedBoardValid(board,options.fixedBoard) ||
-        (options.fixedBoard.unmatchableRecoveryColors && (options.activity.firstWaveOnly || options.goals.bonusFirstWave || options.fishCell>=0))) return false;
+    if (!PHOrbBoardValid(&board) || !PHOrbGoalsValid(&options.goals) || !ActivityValid(board,options.activity) ||
+        !FixedBoardOptionsValid(board, options)) return false;
     try {
         Cells cells{}; std::copy(board.types,board.types + board.width * board.height,cells.begin());
         result = Evaluate(cells,MakeContextFromOptions(board,options,false,false)).result;
@@ -2585,10 +2591,8 @@ static PHOrbSolveStatus Solve(const PHOrbBoard &board, PHOrbSolveOptions options
     if (!PHOrbBoardValid(&board) || !PHOrbGoalsValid(&options.goals) || !options.steps || options.steps > PHOrbMaxSteps ||
         !options.beam || options.beam > 512 || !options.milliseconds || options.milliseconds > PHOrbMaxSearchMilliseconds ||
         options.recoveryPasses > 1 || options.backtrackLimit > 2 || options.threads > kMaxSolverWorkers ||
-        !ActivityValid(board,options.activity) || !FixedBoardValid(board,options.fixedBoard)) return PHOrbSolveStatus::Invalid;
+        !ActivityValid(board,options.activity) || !FixedBoardOptionsValid(board, options)) return PHOrbSolveStatus::Invalid;
     if (!FishingOptionsValid(board, options.fishCell, options.fishColor)) return PHOrbSolveStatus::Invalid;
-    if (options.fixedBoard.unmatchableRecoveryColors &&
-        (options.fishCell>=0 || options.activity.firstWaveOnly || options.goals.bonusFirstWave)) return PHOrbSolveStatus::Invalid;
     if (attackPrefix && (options.fixedBoard.mode != PHOrbFixedBoardMode::FourAttack || options.fishCell >= 0 ||
         attackPrefix->fishing || attackPrefix->fishingExchangeCount || attackPrefix->diagonal != options.diagonal ||
         attackPrefix->count < 2 || attackPrefix->count > options.steps)) return PHOrbSolveStatus::Invalid;

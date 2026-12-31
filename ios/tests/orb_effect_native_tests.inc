@@ -54,8 +54,57 @@ static void OrbMotionNativeTests() {
         }
     }
 }
+static void FirstSwapClockNativeTests() {
+    // G117 reported 420 frames at 30 fps. The signed modifiers and the
+    // post-swap counter below are synthetic because that log omitted them.
+    Reset(); SpinnerFixture(6, 5, {29});
+    id<PHOrbEngine> engine = PHCreateOrbEngine(); PHOrbSnapshot state{}; NSString *reason = nil;
+    Put<uint8_t>(Header + PHBattleScaleRVA, 30);
+    Put<uint16_t>(Impl + PHOrbRemainingOffset, 420);
+    Put<int16_t>(Impl + PHOrbFirstSwapModifierOffset, -10);
+    Check([engine read:&state frame:Frame() reason:&reason] && state.firstSwapModifierTenths == -10 &&
+        PHOrbAvailableMoveFrames(&state) == 420 && !writes,
+        "an unconfirmed first-swap extension cannot finance a longer gesture");
+    Put<int16_t>(Impl + PHOrbFirstSwapModifierOffset, 10);
+    Check([engine read:&state frame:Frame() reason:&reason] && PHOrbCanPreview(&state) && !state.masterClock.known &&
+        state.firstSwapPending && state.remainingFrames == 420 && PHOrbAvailableMoveFrames(&state) == 390 && !writes,
+        "solo preview reserves the pending debit before pickup even without awakening 141");
+    [engine allowSpinnerEntry:29];
+    const BOOL began = [engine stageCell:12 down:YES beginning:YES expected:&state frame:Frame() reason:&reason];
+    Check(began, "a stable first-swap clock permits the fishing start");
+    if (!began) return;
+    NativeInputFrame();
+    Put<uintptr_t>(Impl + PHBattleDragPointerOffset, OrbCell(12));
+    Put<uint8_t>(Impl + PHOrbFirstSwapPendingOffset, 1);
+    Check([engine finishInput:&reason] && [engine read:&state frame:Frame() reason:&reason] &&
+        state.dragged == OrbCell(12) && state.firstSwapPending && PHOrbAvailableMoveFrames(&state) == 390,
+        "pickup leaves the first-swap debit pending");
+    const unsigned heldWrites = writes;
+    changeFishingDuringCoordinateRead = 8; // A further 0.1 s debit while converting the first target.
+    Check(![engine stageCell:19 down:YES beginning:NO expected:&state frame:Frame() reason:&reason] &&
+        !changeFishingDuringCoordinateRead && writes == heldWrites && GlobalInput() == Input,
+        "a smaller budget at the last native read blocks the first swap even above the emergency margin");
+    [engine allowSpinnerEntry:-1];
+    Check([engine stageCell:12 down:NO beginning:NO expected:&state frame:Frame() reason:&reason] &&
+        [engine finishInput:&reason] && GlobalInput() == Input,
+        "a rejected first swap still permits cleanup at the held starting token");
+
+    Reset(); engine = PHCreateOrbEngine();
+    Put<uint8_t>(Header + PHBattleScaleRVA, 30);
+    Put<uintptr_t>(Impl + PHBattleDragPointerOffset, OrbCell(19));
+    Put<uint32_t>(Impl + PHOrbMoveSerialOffset, 1);
+    Put<int16_t>(Impl + PHOrbFirstSwapModifierOffset, 10);
+    Put<uint16_t>(Impl + PHOrbRemainingOffset, 389);
+    Check([engine read:&state frame:Frame() reason:&reason] && state.ordinary && !state.firstSwapPending &&
+        state.firstSwapModifierTenths == 10 && PHOrbAvailableMoveFrames(&state) == 389 && !writes,
+        "after the first swap the live counter already includes the debit");
+    Put<uint8_t>(Impl + PHOrbFirstSwapPendingOffset, 2);
+    Check([engine read:&state frame:Frame() reason:&reason] && state.dragged == OrbCell(19) && !state.ordinary && !writes,
+        "an invalid held-clock flag leaves the token visible for cleanup and blocks further swaps");
+}
 static void OrbEffectNativeTests() {
     OrbMotionNativeTests();
+    FirstSwapClockNativeTests();
     PHOrbSnapshot state{}, previous{}; NSString *reason = nil;
     id<PHOrbEngine> engine;
     for (auto dimensions : {std::pair<unsigned, unsigned>{6,5}, {7,6}, {5,4}}) {

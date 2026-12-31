@@ -36,6 +36,13 @@ struct PHOrbRustPhaseResultV4 {
     PHOrbPhaseShapes shapes;
 };
 
+struct PHOrbRustPhaseResultV5 {
+    PHOrbRustPhase phase;
+    PHOrbPhaseStats summary;
+    PHOrbPhaseShapes shapes;
+    PHOrbPhaseRecovery recovery;
+};
+
 static_assert(PHOrbTypes == 10 && PHOrbBasicTypes == 6 && PHOrbMaxCells == 42);
 static_assert(sizeof(PHOrbRustBoard) == 72 && offsetof(PHOrbRustBoard, types) == 24);
 static_assert(sizeof(PHOrbRustPhase) == 760 && offsetof(PHOrbRustPhase, groupEnds) == 742);
@@ -48,6 +55,10 @@ static_assert(sizeof(PHOrbPhaseShapes) == 24 && offsetof(PHOrbPhaseShapes, cross
               offsetof(PHOrbPhaseShapes, rowGroups) == 12 && offsetof(PHOrbPhaseShapes, squareGroups) == 18);
 static_assert(sizeof(PHOrbRustPhaseResultV4) == 808 && offsetof(PHOrbRustPhaseResultV4, summary) == 760 &&
               offsetof(PHOrbRustPhaseResultV4, shapes) == 784);
+static_assert(sizeof(PHOrbPhaseRecovery) == 3 && offsetof(PHOrbPhaseRecovery, recoveredColors) == 1 &&
+              offsetof(PHOrbPhaseRecovery, recoveryHeartFours) == 2);
+static_assert(sizeof(PHOrbRustPhaseResultV5) == 816 && offsetof(PHOrbRustPhaseResultV5, summary) == 760 &&
+              offsetof(PHOrbRustPhaseResultV5, shapes) == 784 && offsetof(PHOrbRustPhaseResultV5, recovery) == 808);
 
 // -1 keeps all spinners correlated. Zero phase counts indicate rejected input.
 extern "C" PHOrbRustPhase ph_orb_simulate_phase_v1(PHOrbRustBoard board, int32_t independentCell,
@@ -58,6 +69,10 @@ extern "C" PHOrbRustPhaseResultV3 ph_orb_simulate_phase_v3(PHOrbRustBoard board,
                                                           uint32_t shared, uint32_t independent);
 extern "C" PHOrbRustPhaseResultV4 ph_orb_simulate_phase_v4(PHOrbRustBoard board, int32_t independentCell,
                                                           uint32_t shared, uint32_t independent);
+// Zero preserves the static blocked mask. Otherwise C++ supplies only the
+// provider colors already eligible to clear the full effect this turn.
+extern "C" PHOrbRustPhaseResultV5 ph_orb_simulate_phase_v5(PHOrbRustBoard board, int32_t independentCell,
+                                                          uint32_t shared, uint32_t independent, uint8_t recoveryColors);
 
 struct PHOrbRustComparison {
     const char *status;

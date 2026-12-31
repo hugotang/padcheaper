@@ -65,6 +65,17 @@ NSDictionary *MultiplayerTrace(const PHOrbSnapshot &state) {
         @"clockKnown":@(m.clockKnown), @"clockStart":@(m.clockStart),
         @"remainingSeconds":@(std::isfinite(m.remainingSeconds) ? m.remainingSeconds : 0)};
 }
+NSDictionary *MoveTimingTrace(const PHOrbSnapshot &state, double elapsed = -1) {
+    NSMutableDictionary *timing = [@{@"fps":@(state.fps), @"remainingFrames":@(state.remainingFrames),
+        @"moveBudgetFrames":@(PHOrbAvailableMoveFrames(&state)), @"spinnerPeriodFrames":@(state.spinnerPeriodFrames),
+        @"spinnerCountdownKnown":@(state.spinnerCountdownKnown), @"spinnerCountdown":@(state.spinnerCountdown)} mutableCopy];
+    if (state.multiplayer.kind == PHOrbMultiplayerNone) {
+        timing[@"firstSwapModifierTenths"] = @(state.firstSwapModifierTenths);
+        timing[@"firstSwapPending"] = @(state.firstSwapPending);
+    }
+    if (elapsed >= 0) timing[@"elapsedMS"] = @(unsigned(elapsed * 1000));
+    return [timing copy];
+}
 NSDictionary *ReadIssueTrace(const PHOrbSnapshot &state, NSString *reason, NSUInteger openingStep,
     bool automatic, PHOrbSessionPhase phase, NSNumber *generation, bool multiplayer) {
     NSMutableDictionary *trace = [@{@"reason":reason, @"phase":@(state.phase),
@@ -253,7 +264,16 @@ NSDictionary *SpinnerPhaseResult(const PHOrbBoard &board, const PHOrbSolveOption
     id leaderMet = leaderProof[@"originalLeaderMet"] ?: NSNull.null;
     if (leaderProof && !leaderProof[@"reason"]) {
         PHOrbEvaluation original{};
-        if (PHOrbEvaluate(board,leaderGoals,original)) leaderMet = @(original.goalsMet);
+        if (value.unmatchableRecovered && !leaderGoals.bonusFirstWave) {
+            // Replay the same removal sequence for the original leader. The
+            // fixed stage's extra heart and color requirements belong to the tier.
+            PHOrbSolveOptions leader;
+            leader.goals = leaderGoals;
+            leader.fixedBoard = options.fixedBoard;
+            if (PHOrbEvaluateWithOptions(board, leader, original))
+                leaderMet = @(original.matchedGoals == leaderGoals.count &&
+                              original.firstWaveCombos >= leaderGoals.minimumFirstWaveCombos);
+        } else if (PHOrbEvaluate(board,leaderGoals,original)) leaderMet = @(original.goalsMet);
     }
     uint8_t columns[PHOrbBasicTypes]{};
     PHOrbPhaseShapes fallback{};
@@ -313,7 +333,9 @@ NSDictionary *ColorPhaseTrace(const PHOrbBoard &released, const PHOrbSolveOption
         if (goal.kind == PHOrbGoalColors || (goal.kind == PHOrbGoalMatch && goal.count == 1 &&
             goal.colors && !(goal.colors & (goal.colors - 1)) && goal.length <= minimum)) clauses.push_back(g);
     }
-    if (clauses.empty() && !released.spinnerMask) return @{ @"valid":@YES,@"applicable":@NO,@"phases":@[] };
+    const bool hasRecovery = options.fixedBoard.unmatchableRecoveryColors != 0;
+    if (clauses.empty() && !released.spinnerMask && !hasRecovery)
+        return @{ @"valid":@YES,@"applicable":@NO,@"phases":@[] };
     PHOrbSolveOptions probe; probe.fixedBoard = options.fixedBoard;
     probe.goals.count = 6;
     probe.goals.bonusFirstWave = options.goals.bonusFirstWave || options.activity.firstWaveOnly;
@@ -346,15 +368,18 @@ NSDictionary *ColorPhaseTrace(const PHOrbBoard &released, const PHOrbSolveOption
                 board.types[i] = PHOrbSpinnerType(&released,i,independent && i == unsigned(independentSpinner) ? target : shared);
             board.spinnerMask = 0; board.spinnerColors = 0;
             unsigned matched = 0, firstWaveColors = 0;
+            PHOrbPhaseRecovery recovery{};
             const auto *entry = verified ? &verified[shared * targetVariants + target] : nullptr;
             if (entry) {
                 firstWaveColors = entry->stats.colors.firstWaveColors;
                 matched = probe.goals.bonusFirstWave ? firstWaveColors : entry->stats.colors.allWaveColors;
+                recovery = entry->recovery;
             } else {
                 PHOrbEvaluation evaluation{};
                 if (!PHOrbEvaluateWithOptions(board,probe,evaluation)) return @{ @"valid":@NO };
                 firstWaveColors = evaluation.firstWaveColors;
                 for (unsigned c = 0; c < PHOrbBasicTypes; ++c) if (evaluation.goalHits[c]) matched |= 1u << c;
+                recovery = {uint8_t(evaluation.unmatchableRecovered), evaluation.recoveredColors, evaluation.recoveryHeartFours};
             }
             NSMutableArray *deficits = [NSMutableArray array];
             for (unsigned g : clauses) {
@@ -372,6 +397,11 @@ NSDictionary *ColorPhaseTrace(const PHOrbBoard &released, const PHOrbSolveOption
             }
             NSMutableDictionary *phase = [@{@"sharedPhase":@(shared),@"independentPhase":independent ? @(target) : @(-1),
                 @"matchedColors":@(matched),@"firstWaveColors":@(firstWaveColors),@"deficits":deficits} mutableCopy];
+            if (hasRecovery) {
+                phase[@"unmatchableRecoveryPredicted"] = @(recovery.unmatchableRecovered != 0);
+                phase[@"recoveredColors"] = @(recovery.recoveredColors);
+                phase[@"recoveryHeartFours"] = @(recovery.recoveryHeartFours);
+            }
             if (released.spinnerMask) {
                 NSDictionary *detail = SpinnerPhaseResult(board,frozenOptions,leaderProof,leaderGoals,entry);
                 if (!detail) return @{@"valid":@NO};

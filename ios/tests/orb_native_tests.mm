@@ -235,6 +235,7 @@ BOOL PHReadMemory(uintptr_t address, void *output, size_t length) {
         if (mutation == 6) Protected(Impl + PHBattlePhaseOffset, 22, 0x766cfc6d);
         if (mutation == 7) Store<uintptr_t>(reinterpret_cast<uint8_t *>(Header + PHBattleInputRVA),
             reinterpret_cast<uintptr_t>(newInput.data()));
+        if (mutation == 8) Store<int16_t>(reinterpret_cast<uint8_t *>(Impl + PHOrbFirstSwapModifierOffset), 11);
     }
     if (changePeerDuringMultiRead == 1 && address == Impl + PHOrbMultiDisconnectSeatOffset) {
         changePeerDuringMultiRead = 0;

@@ -103,23 +103,23 @@ double RouteFishingWaitSeconds(const PHOrbSnapshot &state, const PHOrbRoute &rou
         (route.fishingExchangeCount ? MultiFishWaitSeconds(state) : FishWaitSeconds(state)) : 0;
 }
 double TimeAvailable(const PHOrbSnapshot &state) {
-    const double move = state.fps >= 15 && state.fps <= 120 && state.remainingFrames <= 30000 ?
-        double(state.remainingFrames) / state.fps : 0;
+    const double move = state.fps ? double(PHOrbAvailableMoveFrames(&state)) / state.fps : 0;
     if (PHBattleIsSinglePlayer(state.identity.entryMode, state.identity.multiplayer)) return move;
     if (state.multiplayer.kind == PHOrbMultiplayerThreeSolo)
         return PHOrbMultiplayerWindow(&state) ? move : 0;
     return PHOrbMultiplayerWindow(&state) ? std::min(move, state.multiplayer.remainingSeconds) : 0;
 }
-double RouteExecutionLimit(const PHOrbSnapshot &state, const PHOrbRoute &route) {
+double RouteExecutionLimit(const PHOrbSnapshot &state, const PHOrbRoute &route, unsigned fixedMS = 0) {
     const double settle = route.fishingExchangeCount && state.fps ?
         (route.fishingExchangeCount + 1) * std::max(2.0,std::ceil(0.20 * state.fps)) / state.fps : 0;
-    return ExecutionLimit + RouteFishingWaitSeconds(state,route) + settle;
+    const double limit = ExecutionLimit + RouteFishingWaitSeconds(state,route) + settle;
+    return fixedMS ? std::min(limit,double(fixedMS) / 1000) : limit;
 }
 PHOrbTimedFishingTiming MultiFishingTiming(const PHOrbSnapshot &state) {
     PHOrbTimedFishingTiming timing;
     // Online co-op uses both move and local-turn clocks, including holds.
     // Native continuation retains only the move timer after peer-clock retirement.
-    timing.remainingFrames = state.fps >= 15 && state.fps <= 120 && state.remainingFrames <= 30000 ? state.remainingFrames : 0;
+    timing.remainingFrames = PHOrbAvailableMoveFrames(&state);
     if (!PHBattleIsSinglePlayer(state.identity.entryMode,state.identity.multiplayer)) {
         if (!PHOrbMultiplayerWindow(&state)) timing.remainingFrames = 0;
         else if (state.multiplayer.kind != PHOrbMultiplayerThreeSolo) timing.remainingFrames = std::min(timing.remainingFrames,
@@ -170,7 +170,7 @@ NSString *FishingEligibilityReason(const PHOrbSnapshot &state, bool boundManualO
     if (TimeAvailable(state) <= FishWaitSeconds(state) + TimeMargin + 2 * StepDuration(state)) return @"insufficient-time";
     return @"eligible";
 }
-NSString *MultiFishingEligibilityReason(const PHOrbSnapshot &state, bool boundManualOnce, bool automatic, bool allowThornFishing = false) {
+NSString *MultiFishingEligibilityReason(const PHOrbSnapshot &state, bool boundManualOnce, bool automatic, bool allowThornFishing) {
     NSString *reason = FishingEligibilityReason(state,boundManualOnce,automatic);
     if (![reason isEqual:@"eligible"]) return reason;
     for (unsigned i = 0; i < state.board.width * state.board.height; ++i)
@@ -240,54 +240,64 @@ bool MultiFishingReadyToRelease(const PHOrbSnapshot &state) {
         if (state.board.tokens[i] != state.dragged && state.orbMotion[i] != 0) return false;
     return true;
 }
-bool HasRemainingFishingTime(const PHOrbSnapshot &state, const PHOrbRoute &route, unsigned confirmed,
-    double elapsed, double executionLimit, bool readyForNextStep) {
+struct FishingTimeCheck {
+    unsigned requiredFrames, pendingTakes;
+    bool observedWait, fits;
+};
+FishingTimeCheck RemainingFishingTime(const PHOrbSnapshot &state, const PHOrbRoute &route, unsigned confirmed,
+    double executionRemaining, bool readyForNextStep) {
     if (!route.fishing || confirmed >= route.count || !state.orbMotionKnown || !state.spinnerCountdownKnown ||
         state.fps < 15 || state.fps > 120 || state.spinnerPeriodFrames < FishMinPeriod ||
-        state.spinnerCountdown > state.spinnerPeriodFrames) return false;
+        state.spinnerCountdown > state.spinnerPeriodFrames) return {};
     const auto timing = MultiFishingTiming(state);
+    const auto reserve = [&](unsigned waitFrames, unsigned pending, bool observedWait) -> FishingTimeCheck {
+        const unsigned frames = (route.count - 1 - confirmed) * timing.framesPerMove + waitFrames;
+        // Keep the wall and peer clocks in seconds, including the fractional
+        // release margin. The native counter must cover whole frames.
+        const double required = (frames + TimeMargin * state.fps) / state.fps;
+        return {frames + timing.inputAndCaptureFrames, pending, observedWait,
+            required <= std::min(TimeAvailable(state),executionRemaining)};
+    };
     if (!route.fishingExchangeCount) {
         bool takePending = false;
         for (unsigned step = confirmed + 1; step < route.count; ++step) takePending |= route.cells[step] == route.fishCell;
-        double wait = takePending ? FishWaitSeconds(state) : 0;
-        if (takePending && route.cells[confirmed + 1] == route.fishCell) {
-            if (state.orbMotion[route.fishCell]) wait += double(timing.settleFramesPerWait) / state.fps;
+        const bool nextIsTake = takePending && route.cells[confirmed + 1] == route.fishCell;
+        unsigned wait = takePending ? PHOrbSpinnerVariants(&state.board) * state.spinnerPeriodFrames : 0;
+        if (nextIsTake) {
+            if (state.orbMotion[route.fishCell]) wait += timing.settleFramesPerWait;
             else if (state.board.types[route.fishCell] == route.fishColor && state.spinnerCountdown >= FishMinCountdown) wait = 0;
             else {
                 unsigned ticks = 1, variants = PHOrbSpinnerVariants(&state.board);
                 for (; ticks <= variants; ++ticks)
                     if (PHOrbSpinnerType(&state.board,route.fishCell,ticks) == route.fishColor) break;
-                if (ticks > variants) return false;
-                wait = double(state.spinnerCountdown + 1 + (ticks - 1) * state.spinnerPeriodFrames) / state.fps;
+                if (ticks > variants) return {};
+                wait = state.spinnerCountdown + 1 + (ticks - 1) * state.spinnerPeriodFrames;
             }
         }
-        const double required = (route.count - 1 - confirmed) * StepDuration(state) +
-            wait + TimeMargin;
-        return required <= std::min(TimeAvailable(state),std::max(0.0,executionLimit - elapsed));
+        return reserve(wait,unsigned(takePending),nextIsTake && !state.orbMotion[route.fishCell]);
     }
-    if (!state.orbMotionKnown) return false;
+    const unsigned upper = PHOrbFishingWaitUpperFrames(state.board.spinnerColors,timing);
+    if (!upper) return {};
     unsigned first = 0;
     while (first < route.fishingExchangeCount && route.fishingExchanges[first].entry <= confirmed) ++first;
     const bool nextIsTake = first < route.fishingExchangeCount && route.fishingExchanges[first].entry == confirmed + 1;
     const unsigned pending = route.fishingExchangeCount - first;
     const unsigned future = pending - unsigned(nextIsTake);
-    double wait = 0;
+    unsigned wait = 0;
     const bool observedWait = nextIsTake && readyForNextStep && state.orbMotion[route.fishCell] == 0;
     if (nextIsTake && (!observedWait || !MultiFishingReadyToEnter(state,route,confirmed + 1))) {
         if (!observedWait) {
-            wait = MultiFishWaitSeconds(state);
+            wait = upper;
         } else {
             const auto frames = PHOrbFishingObservedWaitFrames(state.board.spinnerColors,
                 state.board.types[route.fishCell],route.fishingExchanges[first].take,state.spinnerCountdown,timing);
-            if (frames == UINT32_MAX) return false;
-            wait = double(frames) / state.fps;
+            if (frames == UINT32_MAX) return {};
+            wait = frames;
         }
     }
     const unsigned settleWaits = confirmed + 1 == route.count && MultiFishingReadyToRelease(state) ? 0 :
         pending + 1 - unsigned(observedWait);
-    const double required = (route.count - 1 - confirmed) * StepDuration(state) + wait +
-        future * MultiFishWaitSeconds(state) + double(settleWaits * timing.settleFramesPerWait) / state.fps + TimeMargin;
-    return required <= std::min(TimeAvailable(state),std::max(0.0,executionLimit - elapsed));
+    return reserve(wait + future * upper + settleWaits * timing.settleFramesPerWait,pending,observedWait);
 }
 PHOrbSolveOptions OptionsForQuality(NSString *quality) {
     return PHOrbOptionsForQuality([quality isEqual:@"fast"] ? PHOrbSearchQuality::Fast :
@@ -1192,9 +1202,7 @@ struct EightPreparationState {
         @"turn":@(_auto.active() ? _auto.turn : 0), @"observedTurn":@(_observedTurn), @"wave":@(_preview.wave),
         @"dungeon":@(_preview.identity.dungeon), @"floor":@(_preview.identity.floor),
         @"board":BoardTrace(_preview.board), @"quality":quality,
-        @"timing":@{@"remainingFrames":@(_preview.remainingFrames), @"fps":@(_preview.fps),
-            @"spinnerPeriodFrames":@(_preview.spinnerPeriodFrames), @"spinnerCountdownKnown":@(_preview.spinnerCountdownKnown),
-            @"spinnerCountdown":@(_preview.spinnerCountdown)},
+        @"timing":MoveTimingTrace(_preview),
         @"playerState":@{@"hpKnown":@(_preview.automation.valid && _preview.automation.hpKnown),
             @"hp":_preview.automation.valid && _preview.automation.hpKnown ? @(_preview.automation.hp) : NSNull.null,
             @"maximumHP":_preview.automation.valid && _preview.automation.hpKnown ? @(_preview.automation.maximumHP) : NSNull.null,
@@ -1554,6 +1562,12 @@ struct EightPreparationState {
         }
         // Until multiplayer HP derivation is validated, no damaging thorn contact.
         options.thorns = {};
+    } else if ((_auto.active() || _oneShot) && _live.firstSwapPending && _live.firstSwapModifierTenths > 0 &&
+               available < TimeMargin + StepDuration(_live)) {
+        // An exhausted first-swap budget must not inherit the fallback for
+        // an untimed manual preview.
+        NSString *reason = @"首步扣時後不足以完成一步及安全放手，未開始求路";
+        [self recordPlanningStatus:@"window-closed" reason:reason]; [self queueStop:reason]; return;
     }
     // Quantize to native frames as well as the hard execution deadline. A
     // longer thorough route must remain feasible even at a lower frame rate.
@@ -2182,7 +2196,7 @@ struct EightPreparationState {
         // Keep the bounded phase table on this worker. Time includes the C++
         // reference and Rust comparison, outside the selected search budget.
         NSString *source = phases[@"summarySource"];
-        NSDictionary *rustSimulation = @{@"generation":@(generation), @"abiVersion":@4, @"status":@(rust.status), @"reason":@(rust.reason),
+        NSDictionary *rustSimulation = @{@"generation":@(generation), @"abiVersion":@5, @"status":@(rust.status), @"reason":@(rust.reason),
             @"matchedPhases":@(rust.matchedPhases), @"waves":@(rust.waves), @"groups":@(rust.groups),
             @"sharedPhase":@(rust.sharedPhase), @"independentPhase":@(rust.independentPhase), @"wave":@(rust.wave),
             @"comparisonMicros":std::strcmp(rust.status,"skipped") ? @(comparisonMicros) : (id)NSNull.null,
@@ -2589,19 +2603,23 @@ struct EightPreparationState {
     }
     if (_phase == PHOrbSessionPhase::Running) {
         _executionElapsed = std::max(0.0, time - _startedAt);
-        const unsigned fixedMS = _fixedGestureMS;
-        const double executionLimit = fixedMS ? std::min(RouteExecutionLimit(_preview,_route),double(fixedMS)/1000) : RouteExecutionLimit(_preview,_route);
+        const double executionLimit = RouteExecutionLimit(_preview,_route,_fixedGestureMS);
+        const bool readyForStep = _target == _confirmed && time - _stepAt >= StepSeconds;
         NSString *stopReason = !frame.enabled ? @"總開關或前景狀態已改變，已停止" :
             !PHInputIsQuiet(&current.input) ? @"偵測到手動操作，已停止並放開" :
             !current.ordinary ? @"盤面操作限制已改變，已停止" :
             _route.fishing && multiplayer && ((current.multiplayer.kind != PHOrbMultiplayerThree &&
                 current.multiplayer.kind != PHOrbMultiplayerThreeSolo) || _auto.active() ||
                 !_oneShot || !_oneShotBound || !PHOrbSameTurn(&_oneShotOrigin,&current)) ? @"本次 3 人／單人續玩手動撈珠授權已改變，已停止" :
-            _route.fishing && !FishingTimingUnchanged(current,_preview) ? @"轉轉色表、速度或讀取狀態已改變，已停止撈珠" :
-            _route.fishing && (!_awaitingStart && !HasRemainingFishingTime(current,_route,unsigned(_confirmed),
-                _executionElapsed,executionLimit,_target == _confirmed && time - _stepAt >= StepSeconds)) ?
-                @"剩餘時間不足以完成後續取色與路徑，已停止並放開" :
-            multiplayer && TimeAvailable(current) <= TimeMargin ? @"多人剩餘時間不足，已停止並放開" :
+            _route.fishing && !FishingTimingUnchanged(current,_preview) ? @"轉轉色表、速度或讀取狀態已改變，已停止撈珠" : nil;
+        if (!stopReason && _route.fishing && !_awaitingStart) {
+            const auto check = RemainingFishingTime(current,_route,unsigned(_confirmed),executionLimit - _executionElapsed,readyForStep);
+            if (!check.fits) {
+                [self recordFishingTimeFailure:check state:&current limit:executionLimit];
+                stopReason = @"剩餘時間不足以完成後續取色與路徑，已停止並放開";
+            }
+        }
+        if (!stopReason) stopReason = multiplayer && TimeAvailable(current) <= TimeMargin ? @"多人剩餘時間不足，已停止並放開" :
             time < _startedAt ? @"執行時鐘異常，已停止" :
             time - _startedAt > executionLimit ? [NSString stringWithFormat:@"轉珠執行超過 %.1f 秒上限（已確認 %lu／%u 步），已停止",
                 executionLimit, (unsigned long)_confirmed, _route.count ? _route.count - 1 : 0] :
@@ -2614,7 +2632,7 @@ struct EightPreparationState {
             [self queueStop:@"盤面與已確認步驟不同，已停止"];
         } else if (!_awaitingStart && !RemainingFishingThornBudget(current,_route,unsigned(_confirmed))) {
             [self queueStop:@"撈珠期間 HP 或待結算傷害已不夠完成剩餘路徑，已停止並放開"];
-        } else if (!_awaitingStart && _target == _confirmed && time - _stepAt >= StepSeconds) {
+        } else if (!_awaitingStart && readyForStep) {
             if (_route.fishingExchangeCount && _confirmed + 1 == _route.count && !MultiFishingReadyToRelease(current)) {
                 _message = @"路徑完成，等待珠子穩定後核對放手…";
             } else if (_confirmed + 1 == _route.count) {
@@ -2647,9 +2665,6 @@ struct EightPreparationState {
                     }
                     _phase = PHOrbSessionPhase::Releasing; _releaseComplete = true; _message = @"路徑完成，正在放開…";
                 }
-            } else if (_route.fishingExchangeCount && _route.cells[_confirmed + 1] == _route.fishCell &&
-                !HasRemainingFishingTime(current,_route,unsigned(_confirmed),_executionElapsed,executionLimit,true)) {
-                [self queueStop:@"剩餘時間不足以完成後續取色與路徑，已停止並放開"];
             } else if (_route.fishingExchangeCount && _route.cells[_confirmed + 1] == _route.fishCell &&
                 !MultiFishingReadyToEnter(current,_route,unsigned(_confirmed + 1))) {
                 _message = @"等待轉轉穩定並轉出下一次需要的顏色…";
@@ -2930,9 +2945,13 @@ struct EightPreparationState {
             _expected = current;
             return;
         }
+        // A native swap and the clock debit can arrive in the same frame.
+        // For an owned token still in its window, verify that swap before
+        // stopping below. No further hold or swap is submitted in this frame.
+        const bool clockExpired = _route.fishing && TimeAvailable(current) <= TimeMargin;
         if (_route.fishing && (current.phase != 2 ||
             (current.multiplayer.kind != PHOrbMultiplayerNone && !PHOrbMultiplayerWindow(&current)) ||
-            TimeAvailable(current) <= TimeMargin)) {
+            (clockExpired && (_awaitingStart || !_ownedOrb || current.dragged != _ownedOrb)))) {
             if (!_ownedOrb && _awaitingStart && current.dragged == _preview.board.tokens[_route.cells[0]] &&
                 PHInputIsQuiet(&current.input) && SamePosition(current,_preview)) _ownedOrb = current.dragged;
             [self queueStop:@"原生交換後撈珠操作窗口或剩餘時間已不足，已停止"];
@@ -2961,6 +2980,7 @@ struct EightPreparationState {
             }
             return;
         }
+        if (clockExpired) _executionElapsed = std::max(0.0,time - _startedAt);
         PHOrbBoard expectedBoard{};
         const bool advancedTarget = _target != _confirmed;
         const bool replayed = _route.fishingExchangeCount ?
@@ -3005,6 +3025,13 @@ struct EightPreparationState {
         } else {
             [self queueStop:SameFishingPosition(current, _expected, _route) && current.dragged == _ownedOrb ?
                 @"等待遊戲確認換珠超過 0.20 秒，已停止並放開" : @"原生交換結果與路徑不符，已停止"];
+            return;
+        }
+        if (clockExpired) {
+            const double limit = RouteExecutionLimit(_preview,_route,_fixedGestureMS);
+            const auto check = RemainingFishingTime(current,_route,unsigned(_confirmed),limit - _executionElapsed,false);
+            [self recordFishingTimeFailure:check state:&current limit:limit];
+            [self queueStop:@"原生交換後撈珠操作窗口或剩餘時間已不足，已停止"];
         }
         return;
     }

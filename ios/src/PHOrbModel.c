@@ -1005,6 +1005,17 @@ bool PHOrbReplay(const PHOrbBoard *board, const PHOrbRoute *route, unsigned thro
     return true;
 }
 
+unsigned PHOrbAvailableMoveFrames(const PHOrbSnapshot *state) {
+    if (!state || state->fps < 15 || state->fps > 120 || state->remainingFrames > 30000) return 0;
+    // JP 23.7.0 applies the signed tenths at the first swap. Reserve a debit
+    // in advance, and credit an extension only once the live counter shows it.
+    if (!state->firstSwapPending || state->firstSwapModifierTenths <= 0 ||
+        !PHBattleIsSinglePlayer(state->identity.entryMode, state->identity.multiplayer)) return state->remainingFrames;
+    const float seconds = (float)state->firstSwapModifierTenths / 10.0f;
+    const unsigned debit = (unsigned)fmaf(seconds, (float)state->fps, 0.5f);
+    return debit < state->remainingFrames ? state->remainingFrames - debit : 0;
+}
+
 bool PHOrbCanPreview(const PHOrbSnapshot *state) {
     return state && state->present && state->valid && state->settled && state->ordinary &&
         !state->boardTransition &&

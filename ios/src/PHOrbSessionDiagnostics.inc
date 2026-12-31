@@ -36,6 +36,12 @@
     NSDictionary *evaluation = record[@"startBoard"] ? record[@"releaseEvaluation"] : record[@"evaluation"];
     NSDictionary *phases = record[@"colorPhases"];
     NSArray *path = record[@"path"];
+    // colorPhases covers the entire predicted path. An acknowledged cleanup
+    // can release a prefix that never reached those leader conditions.
+    id predictedLeader = phases[@"originalLeaderMet"] ?: NSNull.null;
+    const bool usePrediction = record[@"startBoard"] ? [record[@"status"] isEqual:@"released"] &&
+        [record[@"releaseConfirmed"] boolValue] && [record[@"confirmedSteps"] unsignedIntegerValue] + 1 == path.count &&
+        evaluation.count : ![record[@"status"] isEqual:@"cancelled"];
     // A single take is encoded by fishCell/fishColor, without an exchange list.
     const NSUInteger takes = [record[@"fishing"] boolValue] ? std::max<NSUInteger>(1,[record[@"fishingExchanges"] count]) : 0;
     id deadline = [search[@"deadlineKnown"] boolValue] ? search[@"deadline"] : nil;
@@ -54,7 +60,9 @@
         @"rustSimulation":RustSimulationForGeneration(search,record[@"generation"]),
 #endif
         @"budgetMS":search[@"budgetMS"] ?: NSNull.null, @"selectedBudgetMS":search[@"selectedBudgetMS"] ?: NSNull.null,
-        @"deadline":deadline ?: NSNull.null, @"originalLeaderMet":phases[@"originalLeaderMet"] ?: NSNull.null,
+        @"deadline":deadline ?: NSNull.null, @"predictedOriginalLeaderMet":predictedLeader,
+        @"originalLeaderMet":usePrediction ? predictedLeader : NSNull.null,
+        @"originalLeaderSource":usePrediction && predictedLeader != NSNull.null ? (phases[@"source"] ?: NSNull.null) : NSNull.null,
         @"goalsMet":evaluation[@"goalsMet"] ?: NSNull.null, @"combos":evaluation[@"combos"] ?: NSNull.null,
         @"firstWaveCombos":evaluation[@"firstWaveCombos"] ?: NSNull.null, @"firstWaveColors":evaluation[@"firstWaveColors"] ?: NSNull.null,
         @"firstWaveFourColors":evaluation[@"firstWaveFourColors"] ?: NSNull.null,
@@ -187,7 +195,7 @@
     trace[@"fishingEligibilityReason"] = _solveOptions.fixedBoard.unmatchableRecoveryColors ? @"unmatchable-recovery-ordinary-only" :
         FishingEligibilityReason(_preview,fishingOnce,_auto.active());
     trace[@"multiFishingEligibilityReason"] = _solveOptions.fixedBoard.unmatchableRecoveryColors ? @"unmatchable-recovery-ordinary-only" :
-        MultiFishingEligibilityReason(_preview,fishingOnce,_auto.active());
+        MultiFishingEligibilityReason(_preview,fishingOnce,_auto.active(),_solveOptions.allowThornFishing);
     trace[@"fishingNotAttemptedReason"] = [status isEqual:@"searching"] ? @"search-pending" : @"planning-blocked";
     trace[@"soloRetrySkipped"] = PHBattleIsSinglePlayer(_preview.identity.entryMode,_preview.identity.multiplayer) ?
         @"search-not-completed" : @"not-single-player";
@@ -234,6 +242,23 @@
     _searchTrace = [trace copy];
     [self rememberFailedSearch];
 }
+- (void)recordFishingTimeFailure:(FishingTimeCheck)check state:(const PHOrbSnapshot *)state limit:(double)limit {
+    // Store the rejecting sample before queueStop advances the generation.
+    // A later release acknowledgement may already have a reset move clock.
+    NSDictionary *execution = _executionHistory.lastObject;
+    if (!_recordingExecution || ![execution[@"generation"] isEqual:@(_generation)] || execution[@"fishingTimeFailure"]) return;
+    NSMutableDictionary *failure = [MoveTimingTrace(*state,_executionElapsed) mutableCopy];
+    failure[@"confirmedSteps"] = @(_confirmed);
+    failure[@"remainingSteps"] = @(_route.count - 1 - _confirmed);
+    failure[@"pendingTakes"] = check.requiredFrames ? @(check.pendingTakes) : NSNull.null;
+    failure[@"observedWait"] = check.requiredFrames ? @(check.observedWait) : NSNull.null;
+    failure[@"requiredFrames"] = check.requiredFrames ? @(check.requiredFrames) : NSNull.null;
+    failure[@"availableFrames"] = @(MultiFishingTiming(*state).remainingFrames);
+    failure[@"executionRemainingMS"] = @(unsigned(std::max(0.0,limit - _executionElapsed) * 1000));
+    NSMutableDictionary *record = [execution mutableCopy];
+    record[@"fishingTimeFailure"] = [failure copy];
+    _executionHistory[_executionHistory.count - 1] = [record copy];
+}
 - (void)recordExecution:(NSString *)status state:(const PHOrbSnapshot *)state evaluation:(NSDictionary *)evaluation {
     if (!_recordingExecution || !_executionHistory.count) return;
     NSMutableDictionary *record = [_executionHistory.lastObject mutableCopy];
@@ -242,6 +267,8 @@
         record[@"observedPhase"] = @(state->phase);
         record[@"observedMultiplayer"] = MultiplayerTrace(*state);
         const bool sameTurn = PHOrbSameTurn(&_preview, state);
+        if (sameTurn && _route.fishing && _confirmed == 1 && [status isEqual:@"dragging"])
+            record[@"firstSwapClock"] = MoveTimingTrace(*state,_now - _startedAt);
         if (sameTurn) record[@"masterClock"]=@{@"known":@(state->masterClock.known),
             @"elapsedFrames":@(state->masterClock.elapsedFrames),@"limitFrames":@(state->masterClock.limitFrames),
             @"finalized":@(state->masterClock.finalized),@"nativeActivationVerified":@NO};
@@ -273,6 +300,9 @@
 - (void)beginExecutionRecord:(const PHOrbSnapshot *)state {
     PHOrbBoard predicted{};
     if (!PHOrbReplay(&_preview.board, &_route, _route.count - 1, &predicted)) return;
+    NSMutableDictionary *timing = [MoveTimingTrace(_preview) mutableCopy];
+    const unsigned limitMS = unsigned(RouteExecutionLimit(_preview,_route) * 1000);
+    timing[@"executionLimitMS"] = @(_fixedGestureMS ? std::min(_fixedGestureMS,limitMS) : limitMS);
     NSDictionary *record = @{@"schema":@1, @"generation":@(_generation),
         @"turn":@(_auto.active() ? _auto.turn : 0), @"wave":@(_preview.wave),
         @"dungeon":@(_preview.identity.dungeon), @"floor":@(_preview.identity.floor),
@@ -287,10 +317,7 @@
         @"fishCell":@(_route.fishCell), @"fishColor":@(_route.fishColor),
         @"geometryExtraExchanges":_searchTrace[@"geometryExtraExchanges"] ?: @0,
         @"evaluationScope":_route.fishingExchangeCount ? @"target-independent-other-shared-phases" : @"all-shared-spinner-phases",
-        @"timing":@{@"fps":@(_preview.fps), @"remainingFrames":@(_preview.remainingFrames),
-            @"spinnerPeriodFrames":@(_preview.spinnerPeriodFrames), @"spinnerCountdownKnown":@(_preview.spinnerCountdownKnown),
-            @"spinnerCountdown":@(_preview.spinnerCountdown),
-            @"executionLimitMS":@(_fixedGestureMS ? std::min(_fixedGestureMS,unsigned(RouteExecutionLimit(_preview,_route) * 1000)) : unsigned(RouteExecutionLimit(_preview,_route) * 1000))},
+        @"timing":[timing copy],
         @"search":@{@"quality":_searchTrace[@"quality"] ?: _quality, @"elapsedMS":@(_route.elapsedMS), @"budgetMS":@(_solveOptions.milliseconds),
             @"onceFollowsTemplate":@(_fixedOnceActive), @"onceSmartPlanning":@(_smartOnceActive), @"fixedStage":_fixedOnceActive ? _fixedStage[@"id"] : @"",
             @"totalCombo":_searchTrace[@"totalCombo"] ?: @{},
@@ -345,12 +372,14 @@
         @"observedPhase":@(state->phase), @"observedMultiplayer":MultiplayerTrace(*state),
         @"confirmedSteps":@0, @"releaseEvaluation":@{}, @"releaseConfirmed":@NO};
     NSMutableDictionary *withMechanic = [record mutableCopy];
-    if (_preview.board.spinnerMask && [_searchTrace[@"generation"] isEqual:@(_generation)]) {
+    if ((_preview.board.spinnerMask || _solveOptions.fixedBoard.unmatchableRecoveryColors) &&
+        [_searchTrace[@"generation"] isEqual:@(_generation)]) {
         withMechanic[@"colorPhases"] = _searchTrace[@"colorPhases"];
         withMechanic[@"observedTurn"] = _searchTrace[@"observedTurn"];
     }
     withMechanic[@"assistRecovery"] = _assistTrace;
     withMechanic[@"unmatchableRecovery"] = _unmatchableTrace;
+    if (_route.fishing) withMechanic[@"dragClock"] = MoveTimingTrace(*state,_now - _startedAt);
     if (_route.fishingExchangeCount) {
         const auto timing = MultiFishingTiming(*state);
         const auto reserved = PHOrbFishingReservation(state->board.spinnerColors,_route.count - 1,

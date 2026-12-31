@@ -17,6 +17,8 @@ static void Require(bool condition, const char *message) {
 static void CheckPhaseStats(const PHOrbPhaseSummaries::Entry &entry, const PHOrbBoard &board,
                             const ColorOracleResult &oracle, const std::vector<ColorOracleGroup> &details) {
     const auto &stats = entry.stats;
+    Require(!entry.recovery.unmatchableRecovered && !entry.recovery.recoveredColors && !entry.recovery.recoveryHeartFours,
+        "a static simulation reported latent recovery");
     Require(stats.colors.firstWaveColors == (oracle.firstColors & 63u) &&
         stats.colors.allWaveColors == (oracle.colors & 63u), "wrong first or combined basic-color mask");
     const auto cascades = oracle.waveColors.empty() ? 0 : oracle.waveColors.size() - 1;
@@ -172,17 +174,6 @@ static void RemovalCases() {
     board.unmatchableColors = 1u << PHOrbMortalPoison;
     Compare({board, {}});
 
-    board = SmallBoard("12345" "23451" "34512" "00004");
-    board.unmatchableColors = 1u << 5;
-    PHOrbSolveOptions recovery;
-    recovery.fixedBoard.generalUnmatchableRecovery = true;
-    recovery.fixedBoard.unmatchableRecoveryColors = 1;
-    PHOrbEvaluation evaluated{};
-    const auto skipped = PHOrbCompareRustSimulation(board, recovery);
-    Require(PHOrbEvaluateWithOptions(board, recovery, evaluated) && evaluated.unmatchableRecovered &&
-        !std::strcmp(skipped.status, "skipped") && !skipped.summaries.forGrid(1, 1),
-        "a policy that clears blocked colors must skip the static simulation");
-
     board = SmallBoard("10034" "10004" "23051" "34512");
     for (unsigned minimum : {5u, 6u}) {
         board.minMatch = uint8_t(minimum);
@@ -213,6 +204,139 @@ static void RemovalCases() {
     board.spinnerColors = (1u << PHOrbTypes) - 1;
     board.types[41] = PHOrbBomb;
     Compare({board, {}});
+}
+
+// The ordinary oracle keeps blocked colors fixed. These fixtures specify the
+// expected first removal and post-recovery cascades directly.
+static PHOrbPhaseSummaries CompareRecovery(const PHOrbBoard &board, const PHOrbSolveOptions &options,
+                                            unsigned variants = 1) {
+    const auto report = PHOrbCompareRustSimulation(board, options);
+    Require(!std::strcmp(report.status, "match"), report.reason);
+    Require(report.matchedPhases == variants && report.summaries.forGrid(variants, 1),
+        "incomplete recovery phase grid");
+    phases += report.matchedPhases;
+    ++boards;
+    return report.summaries;
+}
+
+template <auto field>
+static PHOrbRustPhaseResultV5 OmitLastRecoveryField(PHOrbRustBoard input, int32_t cell,
+    uint32_t shared, uint32_t independent, uint8_t providers) {
+    auto result = ph_orb_simulate_phase_v5(input, cell, shared, independent, providers);
+    if (shared == 5) result.recovery.*field = 0;
+    return result;
+}
+
+static void RecoveryRejections(const PHOrbBoard &board, const PHOrbSolveOptions &options) {
+    const auto rejected = [](const PHOrbBoard &input, const PHOrbSolveOptions &policy, int target = -1) {
+        const auto report = PHOrbCompareRustSimulation(input, policy, target);
+        return std::strcmp(report.status, "match") && !report.matchedPhases &&
+            !report.summaries.sharedCount && !report.summaries.independentCount;
+    };
+    auto changed = options;
+    changed.fishCell = 15;
+    Require(rejected(board, changed) && rejected(board, options, 15),
+        "single or independent fishing published recovery phases");
+    changed = options;
+    changed.fixedBoard.unmatchableRecoveryColors = 2;
+    Require(rejected(board, changed), "a blocked provider cleared itself");
+    changed.fixedBoard = {PHOrbFixedBoardMode::FourAttack, 63, true, 5};
+    Require(rejected(board, changed), "fixed recovery accepted multiple blocked colors");
+    changed = options;
+    changed.activity.firstWaveOnly = true;
+    Require(rejected(board, changed), "first-wave activity accepted recovery");
+    changed = options;
+    changed.goals.bonusFirstWave = true;
+    Require(rejected(board, changed), "first-wave bonus accepted recovery");
+    auto unsupported = board;
+    unsupported.flags[0] = PHOrbFlagNail;
+    Require(rejected(unsupported, options), "a native effect missing from the Rust board bypassed validation");
+    unsupported = board;
+    unsupported.minMatch = 4;
+    Require(rejected(unsupported, options), "unsupported match rule accepted recovery");
+
+    const auto input = RustBoard(board);
+    Require(!ph_orb_simulate_phase_v5(input, 15, 0, 0, 1).phase.sharedPhases &&
+        !ph_orb_simulate_phase_v5(input, -1, 0, 0, 2).phase.sharedPhases &&
+        !ph_orb_simulate_phase_v5(RustBoard(unsupported), -1, 0, 0, 1).phase.sharedPhases,
+        "v5 accepted independent fishing, a blocked provider or an unsupported match rule");
+}
+
+static void RecoveryCases() {
+    PHOrbSolveOptions general;
+    general.fixedBoard.generalUnmatchableRecovery = true;
+    general.fixedBoard.unmatchableRecoveryColors = 1;
+    auto column = SmallBoard("23451" "34521" "45231" "00001");
+    column.unmatchableColors = 2;
+    const auto water = CompareRecovery(column, general).values[0];
+    Require(water.recovery.unmatchableRecovered && water.recovery.recoveredColors == 2 &&
+        water.stats.colors.firstWaveColors == 1 && water.stats.colors.allWaveColors == 3 &&
+        water.stats.firstWaveCombos == 1 && water.stats.allWaveCombos == 2 && !water.stats.colors.pureColumnGroups[1],
+        "the recovered water column belongs only to the second removal");
+    const auto legacy = ph_orb_simulate_phase_v4(RustBoard(column), -1, 0, 0);
+    const auto neutral = Compare({column, {}});
+    Require(legacy.phase.waves == 1 && legacy.summary.colors.allWaveColors == 1 &&
+        neutral.waves == 1 && neutral.summaries.values[0].stats.colors.allWaveColors == 1,
+        "v4 and v5 without a provider must keep water blocked");
+    column.types[10] = 0; // An unmarked fifth fire orb touches the marked four.
+    const auto attached = CompareRecovery(column, general).values[0];
+    Require(attached.stats.firstWaveFours == 1 && !attached.recovery.unmatchableRecovered &&
+        attached.stats.colors.allWaveColors == 1, "a non-isolated four unlocked water");
+
+    // The unmarked lower-left water orb places its triple ahead of the fire
+    // four in native scan order. Removing that neighbor puts fire first.
+    auto order = SmallBoard("23452" "34523" "11132" "10000");
+    order.unmatchableColors = 32;
+    Require(!CompareRecovery(order, general).values[0].recovery.unmatchableRecovered,
+        "native order ignored the unmarked part of a component");
+    order.types[15] = 2;
+    const auto cleared = CompareRecovery(order, general).values[0].recovery;
+    Require(cleared.unmatchableRecovered && !cleared.recoveredColors && !cleared.recoveryHeartFours,
+        "clearing the block alone cannot supply a later heart match");
+
+    auto board = SmallBoard("11112" "55553" "23424" "00005");
+    board.unmatchableColors = 32;
+    PHOrbSolveOptions fixed;
+    fixed.fixedBoard = {PHOrbFixedBoardMode::FourAttack, 63, true, 5};
+    const auto hearts = CompareRecovery(board, fixed).values[0];
+    Require(hearts.recovery.unmatchableRecovered && hearts.recovery.recoveredColors == 32 &&
+        hearts.recovery.recoveryHeartFours == 1 && hearts.stats.colors.firstWaveColors == 3 &&
+        !hearts.stats.heartMatches && !hearts.stats.heartFours && !hearts.stats.heartRecoveryUnits,
+        "a recovered heart four must not contribute to first-wave healing");
+    fixed.fixedBoard.unmatchableRecoveryColors = 4;
+    Require(!CompareRecovery(board, fixed).values[0].recovery.unmatchableRecovered,
+        "fire triggered a wood-only provider");
+    board.unmatchableColors = 2;
+    const auto early = CompareRecovery(board, general).values[0];
+    Require(early.stats.heartFours == 1 && early.stats.heartRecoveryUnits == 25 &&
+        early.recovery.recoveredColors == 2 && !early.recovery.recoveryHeartFours,
+        "ordinary healing was lost when water recovered");
+
+    // Only the last offset turns the bottom triple into an isolated fire four.
+    board.unmatchableColors = 34;
+    board.types[15] = 1;
+    board.spinnerMask = 1u << 15;
+    board.spinnerColors = 63;
+    const auto spinner = CompareRecovery(board, general, 6);
+    for (unsigned offset = 0; offset < 6; ++offset) {
+        const auto &entry = spinner.values[offset];
+        const bool fire = offset == 5;
+        Require(entry.recovery.unmatchableRecovered == fire && entry.recovery.recoveredColors == (fire ? 34 : 0) &&
+            entry.recovery.recoveryHeartFours == fire && entry.stats.colors.firstWaveColors == 1 &&
+            entry.stats.colors.allWaveColors == (fire ? 35 : 1) && entry.stats.allWaveCombos == (fire ? 3 : 1),
+            "water and hearts must recover only on the fire offset");
+    }
+    const auto checkMismatch = [&](auto simulate, const char *reason, int wave) {
+        const auto report = CompareRustPhases(board, general, -1, simulate);
+        Require(!std::strcmp(report.status, "mismatch") && !std::strcmp(report.reason, reason) &&
+            report.sharedPhase == 5 && report.independentPhase == -1 && report.wave == wave &&
+            report.matchedPhases == 5 && !report.summaries.forGrid(6, 1), reason);
+    };
+    using Recovery = decltype(PHOrbRustPhaseResultV5::recovery);
+    checkMismatch(OmitLastRecoveryField<&Recovery::unmatchableRecovered>, "unmatchable-recovered", 0);
+    checkMismatch(OmitLastRecoveryField<&Recovery::recoveredColors>, "recovered-colors", -1);
+    checkMismatch(OmitLastRecoveryField<&Recovery::recoveryHeartFours>, "recovery-heart-fours", -1);
+    RecoveryRejections(board, general);
 }
 
 static void ShapeCases() {
@@ -312,8 +436,8 @@ static void SummaryCases() {
     board.spinnerMask |= UINT64_C(1) << 19;
     board.spinnerColors = (1u << PHOrbTypes) - 1;
     Compare({board, {}}, 12); // Full capacity, ten shared offsets by ten independent offsets.
-    const auto changeLast = [](PHOrbRustBoard input, int32_t cell, uint32_t shared, uint32_t independent) {
-        auto result = ph_orb_simulate_phase_v4(input, cell, shared, independent);
+    const auto changeLast = [](PHOrbRustBoard input, int32_t cell, uint32_t shared, uint32_t independent, uint8_t providers) {
+        auto result = ph_orb_simulate_phase_v5(input, cell, shared, independent, providers);
         if (shared == 9 && independent == 9) ++result.summary.cascadeWaves;
         return result;
     };
@@ -322,8 +446,8 @@ static void SummaryCases() {
         mismatch.sharedPhase == 9 && mismatch.independentPhase == 9 && mismatch.wave == -1 &&
         mismatch.matchedPhases == 99 && !mismatch.summaries.forGrid(10, 10),
         "a mismatch in the final phase must withhold the entire diagnostic grid");
-    const auto changeLastShape = [](PHOrbRustBoard input, int32_t cell, uint32_t shared, uint32_t independent) {
-        auto result = ph_orb_simulate_phase_v4(input, cell, shared, independent);
+    const auto changeLastShape = [](PHOrbRustBoard input, int32_t cell, uint32_t shared, uint32_t independent, uint8_t providers) {
+        auto result = ph_orb_simulate_phase_v5(input, cell, shared, independent, providers);
         if (shared == 9 && independent == 9) ++result.shapes.lGroups[5];
         return result;
     };
@@ -505,6 +629,7 @@ static void RecordedSpinnerReleases() {
 
 int main() {
     RemovalCases();
+    RecoveryCases();
     ShapeCases();
     SummaryCases();
     SpinnerCases();

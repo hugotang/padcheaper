@@ -222,17 +222,23 @@ static void RequiredCooldownSessionTests() {
             if (scenario==UnmatchableLatent || scenario==ReappliedUnmatchable)
                 Check([[session.snapshot[@"executionHistory"] lastObject][@"releaseEvaluation"][@"unmatchableRecoveryPredicted"] boolValue],
                     "a required cooldown wait uses a current effective latent to unlock the shield color");
-#ifdef PH_ORB_RUST_SHADOW
             if (scenario==UnmatchableLatent) {
-                NSDictionary *search=session.snapshot[@"searchTrace"], *rust=search[@"rustSimulation"];
+                NSDictionary *search=session.snapshot[@"searchTrace"];
+                NSDictionary *execution=[session.snapshot[@"executionHistory"] lastObject];
                 NSDictionary *phase=[search[@"colorPhases"][@"phases"] firstObject];
-                Check([rust[@"status"] isEqual:@"skipped"] && [rust[@"reason"] isEqual:@"unmatchable-recovery"] &&
-                    [rust[@"summarySource"] isEqual:@"cpp"] && [rust[@"usedPhases"] isEqual:@0] && rust[@"comparisonMicros"] == NSNull.null &&
-                    !([phase[@"firstWaveColors"] unsignedIntValue] & 2) && ([phase[@"matchedColors"] unsignedIntValue] & 2) &&
-                    [[session.snapshot[@"executionHistory"] lastObject][@"search"][@"rustSimulation"] isEqual:rust],
-                    "the C++ fallback retains recovered water and records a skipped comparison on this execution");
-            }
+                Check([phase[@"unmatchableRecoveryPredicted"] boolValue] && [phase[@"recoveredColors"] isEqual:@2] &&
+                    [phase[@"recoveryHeartFours"] isEqual:@0] && !([phase[@"firstWaveColors"] unsignedIntValue] & 2) &&
+                    ([phase[@"matchedColors"] unsignedIntValue] & 2) && [execution[@"colorPhases"] isEqual:search[@"colorPhases"]],
+                    "the cooldown turn retains the prediction and credits water only after the first removal");
+#ifdef PH_ORB_RUST_SHADOW
+                NSDictionary *rust=search[@"rustSimulation"];
+                Check([rust[@"abiVersion"] isEqual:@5] && [rust[@"status"] isEqual:@"match"] &&
+                    [rust[@"matchedPhases"] isEqual:@1] && [rust[@"usedPhases"] isEqual:@1] &&
+                    [rust[@"summarySource"] isEqual:@"rust"] && [rust[@"comparisonMicros"] isKindOfClass:NSNumber.class] &&
+                    [execution[@"search"][@"rustSimulation"] isEqual:rust],
+                    "the verified recovery phase and comparison time belong to this execution");
 #endif
+            }
             if (scenario==ReappliedUnmatchable) {
                 Check(NextOrbTurn(session,e) && e->releases==2 && e->skillOrder.empty(),
                     "known residual or reapplied unmatchable starts a fresh plan rather than interrupting opted-in Auto");

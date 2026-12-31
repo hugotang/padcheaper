@@ -1,5 +1,28 @@
 # 分批開發與待驗證清單
 
+## 2026-12-31　0.5.113-rust 首步扣時與 Rust 不可消回復（exp/rust-ios，編譯測試中）
+
+### 0.5.112-rust 實機紀錄
+
+- 第二份 `Pasted text.txt`（SHA-256 開頭 `e5f9e796630a`，第 96–99、352–353、766、772、774–775 行）記錄 7854／1，B10 第 15 回合 G117。隊長 #14510、助人 #14501，HP 213,848／660,810。111 ms 內評估 48,127 個候選，所選路徑共 25 步，預定在第 15、17 步從右下角轉轉（索引 29）各取一顆光。按原始盤面重播，六種放手顏色均可首消 5 Combo，含兩條獨立光直行、木直行和心四連。原隊長條件含光直行、光與心各一組和總計 6 Combo。計入加減 Combo 後要求首消至少 1 Combo。
+- 原生接受起點及 `12 → 19`。166 ms 時因後續取色及路徑時間不足而停止，已確認 1／25 步，兩次取色都未執行。`cancelled-released` 的 `releaseConfirmed=true` 確認清理放手，`releaseEvaluation` 為空。紀錄的觀察盤與第一步重播相符，只有木四和心三。將右下角轉轉窮舉六色，連同盤內落珠都沒有光消除，達不到原隊長與光心減傷條件。紀錄未包含天降或原生倍率結算。
+- 兩份紀錄按 `generation` 去重後有 11 次完整放手共 301 步，G81、G84 採用減傷方案。其中 10 次完整放手的 60 個預測相位均通過 Rust v4 對照，另有 G117 完整路徑的 6 個預測相位相符。G81 的不可消回復由 C++ 處理。第一份紀錄（`7c7889b5a635`，第 591 行）的 B6 G95 因低血固定心珠只有 2 顆、合併目標需 4 顆，在規劃時已停止。
+
+### 計時與診斷修正
+
+- G117 在 30 fps 抓珠時讀到 420 幀，預留 50 幀移動、314 幀等色、18 幀穩定及 12 幀放手，共 394 幀。首步後仍需 392 幀，執行上限為 15,066 ms。JP 23.7.0／108626 同版程式在抓珠時設定首步旗標，首次交換才按有號十分之一秒修正剩餘幀並清除旗標。舊紀錄缺少修正值及拒絕當幀讀數。以合成的 1 秒扣時為例，可用 390 幀，兩次取色最多可排 22 步。[目標與指紋](../targets/orbs-23.7.0.json) · [原生讀取](../src/PHOrbNative.mm)
+- 一般單人求路、起手及持珠等待共用扣時後的可用幀數。延長時間等原生計數器反映後才採用。若預扣後連移動一步及安全放手的時間都不足，Auto 和「轉一次」會在求路前停止。連撈規劃按取色次數限制步數，讓現有攻守方案在抓珠前重試。首步扣時生效後只用原生剩餘幀。連撈資格診斷亦會讀取本盤的荊棘設定。[幀數](../src/PHOrbModel.c) · [求路與執行](../src/PHOrbSession.mm) · [連撈預算](../src/PHOrbAssistFishing.inc)
+- `timing` 保留原始幀、首步旗標、修正值和可用幀。撈珠執行另記 `dragClock`、`firstSwapClock` 及拒絕時的 `fishingTimeFailure`。同一操作窗內已確認的交換即使觸及 0.4 秒急停線，也會在當幀記下步數及時鐘再停止。`spinnerHistory` 用 `predictedOriginalLeaderMet` 保留全程預測，中止時 `originalLeaderMet` 及來源為空，正常放手則標明 `predicted-board` 來源。[時鐘欄位](../src/PHOrbDiagnosticPresentation.inc) · [執行歷史](../src/PHOrbSessionDiagnostics.inc)
+- 已寫 G117 完整與首步六色重播、原生扣時與座標轉換後複核、Auto 預算歸零、改走可行隊長方案、起手前縮時、首步突降、急停及正常完成案例。五份目標檔及生成標頭的 1,682 個指紋已與同版執行檔逐一核對，差異為零。實機待核對同類兩次取色盤的首步前後讀數、可行步數、放手評估及隊長條件。[盤面重播](../tests/orb_fishing_time_bound_tests.inc) · [原生時鐘](../tests/orb_effect_native_tests.inc) · [Auto](../tests/orb_multi_fishing_session_tests.inc)
+
+### Rust C ABI v5 不可消回復與後續連消
+
+- v5 將 Rust 模擬擴至一般單人的多色不可消回復，以及固定隊 B2 的單色回復。C++ 先核實本回合哪些珠色的潛覺足以解除全部剩餘回合，再把色彩遮罩傳給 Rust。求路、重播和相位比對共用固定盤限制，排除首消限定活動、首消加算及撈珠。v1～v4 介面仍按原有的不可消遮罩模擬。[Rust 模擬](../src/orb-rust/src/lib.rs) · [介面](../src/PHOrbRustSimulation.h) · [求路與重播](../src/PHOrbSolver.cpp)
+- Rust 從最下排起逐排向上，每排由左至右，依整個同色相連區找第一個實際消除組。相鄰的未消同色珠也會影響順序和四連是否獨立。只有首組為合資格顏色的獨立四連且四顆全消才預測解除。第二波起才可消原先受阻的顏色，首消直行和回血統計只計第一波。[相位核對](../src/PHOrbRustSimulation.inc) · [統計欄位](../src/PHOrbPhaseDiagnostics.h)
+- C++ 求路並重播後，逐相位核對珠色、消除組、落珠、統計和解除預測。全部相符才採用 Rust 摘要，任一差異就整盤採用 C++。有回復策略的盤面會在 `colorPhases.phases` 記錄 `unmatchableRecoveryPredicted`、`recoveredColors` 和 `recoveryHeartFours`。後兩項只計模擬解除後消到的原受阻珠色和心四連。沒有轉轉時也會將同一 `generation` 的相位寫入 `executionHistory[].colorPhases`。轉轉盤按相同解除次序重算原隊長條件。C++ 負責選路、目標和放手安全，實際解除由下一次穩定盤的 `unmatchableRecovery.actualConfirmed` 確認。[相位診斷](../src/PHOrbDiagnosticPresentation.inc) · [執行歷史](../src/PHOrbSessionDiagnostics.inc)
+- 已寫回歸案例，涵蓋掃描先後、未消鄰珠、解除後沒有相應消除組、第二波才出現的直行與心四連、舊介面、非法策略及第六個相位出錯時的整盤回退。Session 案例涵蓋必要技能冷卻、固定 B2 和雙相位原隊長條件。[Rust 對照](../tests/orb_rust_simulation_tests.cpp) · [耐久](../tests/orb_required_cooldown_session_tests.inc) · [固定 B2](../tests/orb_unmatchable_session_tests.inc) · [雙相位](../tests/orb_team_turn_session_tests.inc)
+- 2026-12-31 使用者要求「編譯測試」。Windows 首輪 Rust 格式、Clippy、主機與 iOS arm64 靜態庫編譯通過，Rust／C++ 對照 62 盤、306 相位相符。待完整 Windows 套件及歷史盤面對照、手動 CI、Apple SDK 建置、瀏覽器與模擬器驗收。實機待核對 `abiVersion=5`、`matchedPhases`、`usedPhases`、`summarySource`、耗時、放手及下一回合的原生回報。[版本說明](release-0.5.113.md)
+
 ## 2026-12-30　0.5.112-rust 必要技能耐久、Rust 首消形狀與攻擊補搜（exp/rust-ios，已交付）
 
 ### 0.5.111-rust 實機紀錄

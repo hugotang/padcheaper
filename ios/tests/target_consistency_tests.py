@@ -76,7 +76,7 @@ class TargetConsistencyTests(unittest.TestCase):
     def test_current_repo_is_consistent(self):
         errors, stats = consistency.check_consistency(ROOT, require_generated=False)
         self.assertEqual(errors, [], f"Unexpected consistency errors: {errors}")
-        self.assertEqual(stats["json_guards"], 1679)
+        self.assertEqual(stats["json_guards"], 1682)
         self.assertGreater(stats["manifest_symbols"], 700)
 
     def test_current_json_schema_and_target_config(self):

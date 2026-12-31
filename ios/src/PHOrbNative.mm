@@ -147,6 +147,22 @@ bool ReadBoardEffects(PHOrbSnapshot &state, uintptr_t impl, uint32_t key1, uint3
 
 void ReadNoSkyfall(PHOrbSnapshot &state);
 
+// JP 23.7.0 sets the flag on pickup (0x10061A378). The first accepted
+// swap (0x100613ABC) applies the signed modifier and clears it. This clock
+// also runs on teams without awakening 141.
+bool ReadFirstSwapClock(PHOrbSnapshot &state) {
+    static_assert(PHOrbFirstSwapModifierOffset + sizeof(int16_t) == PHOrbRemainingOffset);
+    int16_t clock[2]{};
+    uint8_t pending = 0;
+    const uintptr_t impl = state.identity.impl;
+    if (!PHReadMemory(impl + PHOrbFirstSwapModifierOffset, clock, sizeof(clock)) ||
+        uint16_t(clock[1]) != state.remainingFrames ||
+        (state.dragged && (!PHReadU8(impl + PHOrbFirstSwapPendingOffset, &pending) || pending > 1))) return false;
+    state.firstSwapModifierTenths = clock[0];
+    state.firstSwapPending = !state.dragged || pending == 1;
+    return true;
+}
+
 bool Read(PHOrbSnapshot &state, PHBattleFrame frame, NSString **reason,
     PHOrbMultiplayerKind observedKind, bool multiplayerDisabled,
     const PHBattleIdentity *observedEntry, bool &entryConfirmed) {
@@ -311,6 +327,8 @@ bool Read(PHOrbSnapshot &state, PHBattleFrame frame, NSString **reason,
     }
     state.ordinary = source == 0 && state.minErase >= 3 && state.minErase <= 7 && state.freeMovement == 1 &&
         !audit && !dialog && !specialDrag && !moveBlocked && !intro;
+    if (state.ordinary && state.multiplayer.kind == PHOrbMultiplayerNone)
+        state.ordinary = ReadFirstSwapClock(state);
     const unsigned width = state.board.width, height = state.board.height;
     if (!PHOrbDimensionsSupported(width, height)) {
         if (reason) *reason = @"本版支援 6×5、7×6 及 5×4 盤面";
@@ -1102,12 +1120,14 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     // Releases keep their existing owned-token rules after the cell is revoked.
     const auto fishingInputReady = [&](const PHOrbSnapshot &state) {
         if (!down || !_allowedSpinnerCell) return true;
-        if (!fishingLease || state.fps < 15 || state.fps > 120 || state.remainingFrames > 30000 ||
-            double(state.remainingFrames) / state.fps <= 0.40 || !state.spinnerCountdownKnown ||
+        const unsigned frames = PHOrbAvailableMoveFrames(&state);
+        if (!fishingLease || !frames || double(frames) / state.fps <= 0.40 || !state.spinnerCountdownKnown ||
             state.spinnerPeriodFrames < 10 || state.spinnerCountdown > state.spinnerPeriodFrames ||
             state.spinnerPeriodFrames != expected->spinnerPeriodFrames || state.fps != expected->fps ||
             state.board.spinnerMask != expected->board.spinnerMask || state.board.spinnerColors != expected->board.spinnerColors ||
             !(state.board.spinnerMask & _allowedSpinnerCell) || (state.board.spinnerColors & ~63u)) return false;
+        if (!multiplayer && (state.firstSwapPending != expected->firstSwapPending ||
+            (state.firstSwapPending && frames < PHOrbAvailableMoveFrames(expected)))) return false;
         if (multiplayer && (!PHOrbMultiplayerWindow(&state) ||
             (state.multiplayer.kind != PHOrbMultiplayerThreeSolo &&
                 (!state.multiplayer.clockKnown || state.multiplayer.remainingSeconds <= 0.40)))) return false;

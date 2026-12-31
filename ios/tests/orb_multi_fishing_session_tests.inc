@@ -63,7 +63,102 @@ static bool MultiFishingSessionWait(PHOrbSession *session, FakeOrbEngine *engine
     [session queueStop:@"multi-take wait fixture ended"]; Tick(session,engine,Frame());
     return false;
 }
+static void FirstSwapClockSessionTests() {
+    {
+        auto engine = [FakeOrbEngine new];
+        engine->live.fps = 30; engine->live.remainingFrames = 420;
+        engine->live.firstSwapPending = true; engine->live.firstSwapModifierTenths = 140;
+        auto session = AutomaticSession(engine,@[]);
+        const bool stopped = UntilPhase(session,engine,@"stopped");
+        NSDictionary *trace = session.snapshot[@"searchTrace"];
+        Check(stopped && !engine->stages && [trace[@"status"] isEqual:@"window-closed"] &&
+            [trace[@"solverStarted"] isEqual:@NO] && [trace[@"timing"][@"moveBudgetFrames"] isEqual:@0],
+            "an exhausted first-swap clock never borrows the untimed preview budget for Auto");
+    }
+    // Synthetic G117 clock transitions. Extend the small graph so the first
+    // move (4 -> 3) precedes both takes, e.g. 4,3,8,14,7,14,15.
+    enum Scenario { ShortAtSearch, ShortWhileArming, UnexpectedDrop, EmergencyStop, EnoughTime };
+    for (auto scenario : {ShortAtSearch,ShortWhileArming,UnexpectedDrop,EmergencyStop,EnoughTime}) {
+        auto engine = MultiFishingSessionEngine(false,63);
+        auto &state = engine->live;
+        state.board.fixedStart = 5;
+        state.board.tapeMask &= ~(UINT64_C(3) << 3);
+        state.board.flags[3] = state.board.flags[4] = 0;
+        state.fps = 30; state.spinnerPeriodFrames = state.spinnerCountdown = 30;
+        engine->nativeSettleFrames = 6;
+        state.remainingFrames = 420; state.firstSwapPending = true;
+        state.firstSwapModifierTenths = scenario == ShortAtSearch ? 23 : 15;
+        engine->nativeFirstSwapFrames = scenario == UnexpectedDrop ? 340 : 375;
+        if (scenario == EmergencyStop) engine->nativeFirstSwapFrames = 13;
+        auto &leader = state.assistRecovery;
+        leader.leaderSignature = 77; leader.leaderGoalsKnown = leader.leaderAttackFloorKnown = true;
+        leader.leaderGoals.count = 1;
+        leader.leaderGoals.items[0] = scenario == ShortAtSearch ? PHOrbGoal{PHOrbGoalMatch,4,1,3} : PHOrbGoal{PHOrbGoalFour,32,1,0};
+        auto session = MultiFishingSession(engine);
+        Tick(session,engine,Frame()); [session queueAutomatic];
+        const bool armed = UntilPhase(session,engine,@"arming");
+        Check(armed && !engine->stages,"the solo planner selects a feasible tier before touching the board");
+        if (!armed) continue;
+        NSDictionary *trace = session.snapshot[@"searchTrace"];
+        if (scenario == ShortAtSearch) {
+            NSDictionary *failed = session.snapshot[@"lastFailedSearch"];
+            NSDictionary *attempt = [failed[@"multiFishingAttempts"] firstObject];
+            Check([attempt[@"availableFrames"] isEqual:@351] && [attempt[@"minimumRequiredFrames"] isEqual:@352] &&
+                [attempt[@"minimumTimeFits"] isEqual:@NO] && [attempt[@"plansTimeRejected"] unsignedIntValue] &&
+                [trace[@"turnObjectives"][@"teamTurnTier"] isEqual:@"leader-attack"] && ![trace[@"fishing"] boolValue],
+                "a pending debit excludes two takes and lets Auto plan its achievable leader before pickup");
+            [session queueStop:@"end first swap fallback fixture"]; continue;
+        }
+        Check([trace[@"timing"][@"remainingFrames"] isEqual:@420] && [trace[@"timing"][@"moveBudgetFrames"] isEqual:@375] &&
+            [trace[@"fishingExchanges"] count] == 2 && [trace[@"colorPhases"][@"originalLeaderMet"] isEqual:@YES],
+            "the affordable full prediction satisfies the leader with two takes");
+        if (scenario == ShortWhileArming) state.firstSwapModifierTenths = 23;
+        if (scenario == EmergencyStop) {
+            for (unsigned i = 0; i < 60 && !state.moves; ++i) Tick(session,engine,Frame(),1.0 / 30,0.008);
+            NSDictionary *stopped = [session.snapshot[@"executionHistory"] lastObject];
+            Check(state.moves == 1 && state.dragged && !engine->allowedSpinnerCell && !engine->releases &&
+                [session.snapshot[@"phase"] isEqual:@"releasing"] && [stopped[@"confirmedSteps"] isEqual:@1] &&
+                [stopped[@"firstSwapClock"][@"remainingFrames"] isEqual:@12] &&
+                [stopped[@"firstSwapClock"][@"elapsedMS"] isEqual:stopped[@"fishingTimeFailure"][@"elapsedMS"]],
+                "the native frame at the emergency margin records the accepted swap and revokes further input immediately");
+        }
+        for (unsigned i = 0; i < 600 && [session.snapshot[@"busy"] boolValue] && !engine->releases; ++i)
+            Tick(session,engine,Frame(),1.0 / 30);
+        NSDictionary *summary = [session.snapshot[@"spinnerHistory"] lastObject];
+        if (scenario == ShortWhileArming) {
+            Check(!engine->stages && !engine->releases && ![session.snapshot[@"executionHistory"] count] &&
+                [summary[@"status"] isEqual:@"cancelled"] && summary[@"originalLeaderMet"] == NSNull.null,
+                "a late pre-touch debit cancels the prediction without starting a gesture");
+            continue;
+        }
+        NSDictionary *record = [session.snapshot[@"executionHistory"] lastObject];
+        Check(engine->releases == 1 && !state.dragged && !engine->allowedSpinnerCell &&
+            [record[@"dragClock"][@"firstSwapPending"] isEqual:@YES] && [record[@"fishingTiming"][@"availableFrames"] isEqual:@375] &&
+            [record[@"firstSwapClock"][@"firstSwapPending"] isEqual:@NO] && [summary[@"predictedOriginalLeaderMet"] isEqual:@YES],
+            "a single native release retains pickup and first swap clocks alongside the full prediction");
+        if (scenario == UnexpectedDrop || scenario == EmergencyStop) {
+            NSDictionary *failure = record[@"fishingTimeFailure"];
+            Check(state.moves == 1 && [record[@"confirmedSteps"] isEqual:@1] &&
+                [record[@"status"] isEqual:@"cancelled-released"] && [record[@"releaseConfirmed"] boolValue] &&
+                ![record[@"releaseEvaluation"] count] && ![record[@"fishEntries"] count] && ![session.snapshot[@"completed"] unsignedIntValue] &&
+                summary[@"originalLeaderMet"] == NSNull.null && summary[@"originalLeaderSource"] == NSNull.null &&
+                [failure[@"pendingTakes"] isEqual:@2] && [failure[@"observedWait"] isEqual:@NO] &&
+                [failure[@"availableFrames"] isEqual:@(scenario == EmergencyStop ? 12 : 339)] &&
+                [failure[@"requiredFrames"] isEqual:@(344 + 2 * ([trace[@"path"] count] - 2))] &&
+                [failure isEqual:session.snapshot[@"lastSpinnerFailure"][@"fishingTimeFailure"]],
+                "an unexpected first swap loss stops before either take and keeps the failed budget through cleanup");
+        } else {
+            Check([record[@"firstSwapClock"][@"moveBudgetFrames"] isEqual:@374] && !record[@"fishingTimeFailure"] &&
+                [record[@"status"] isEqual:@"released"] && [record[@"releaseEvaluation"][@"goalsMet"] boolValue] &&
+                [summary[@"originalLeaderMet"] isEqual:@YES] && [summary[@"originalLeaderSource"] isEqual:@"predicted-board"] &&
+                [record[@"fishEntries"] count] == 2,
+                "a reflected debit is never deducted twice and the full route can release normally");
+            [session queueStop:@"end successful first swap fixture"];
+        }
+    }
+}
 static void MultiFishingSessionTests() {
+    FirstSwapClockSessionTests();
     // The same two takes work with one source or three spinner cells. The
     // unrelated cells remain blocked and retain their shared phase; the used
     // source skips a tick while displaced, so its phase becomes independent.

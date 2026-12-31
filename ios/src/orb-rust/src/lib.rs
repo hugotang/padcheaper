@@ -66,6 +66,13 @@ struct PhaseShapes {
     square_groups: [u8; BASIC_COLORS],
 }
 
+#[repr(C)]
+struct PhaseRecovery {
+    unmatchable_recovered: u8,
+    recovered_colors: u8,
+    recovery_heart_fours: u8,
+}
+
 // Each entry point returns its original C layout from one simulation.
 #[repr(C)]
 pub struct PhaseResult {
@@ -86,6 +93,14 @@ pub struct PhaseResultV4 {
     shapes: PhaseShapes,
 }
 
+#[repr(C)]
+pub struct PhaseResultV5 {
+    phase: Phase,
+    summary: PhaseStats,
+    shapes: PhaseShapes,
+    recovery: PhaseRecovery,
+}
+
 const _: () = {
     assert!(size_of::<Board>() == 72 && offset_of!(Board, types) == 24);
     assert!(size_of::<Phase>() == 760 && offset_of!(Phase, group_ends) == 742);
@@ -101,9 +116,13 @@ const _: () = {
     );
     assert!(size_of::<PhaseResultV4>() == 808 && offset_of!(PhaseResultV4, summary) == 760);
     assert!(offset_of!(PhaseResultV4, shapes) == 784);
+    assert!(size_of::<PhaseRecovery>() == 3 && offset_of!(PhaseRecovery, recovered_colors) == 1);
+    assert!(offset_of!(PhaseRecovery, recovery_heart_fours) == 2);
+    assert!(size_of::<PhaseResultV5>() == 816 && offset_of!(PhaseResultV5, summary) == 760);
+    assert!(offset_of!(PhaseResultV5, shapes) == 784 && offset_of!(PhaseResultV5, recovery) == 808);
 };
 
-impl PhaseResultV4 {
+impl PhaseResultV5 {
     // Every valid release, even a motionless one, has at least one phase.
     const INVALID: Self = Self {
         phase: Phase {
@@ -136,6 +155,11 @@ impl PhaseResultV4 {
             cross_groups: [0; BASIC_COLORS],
             row_groups: [0; BASIC_COLORS],
             square_groups: [0; BASIC_COLORS],
+        },
+        recovery: PhaseRecovery {
+            unmatchable_recovered: 0,
+            recovered_colors: 0,
+            recovery_heart_fours: 0,
         },
     };
 }
@@ -243,9 +267,32 @@ impl Board {
             && self.types[..size].iter().all(|&color| color < COLORS)
     }
 
-    fn simulate(&self, independent_cell: i32, shared: u32, independent: u32) -> PhaseResultV4 {
-        if !self.valid() {
-            return PhaseResultV4::INVALID;
+    // C++ verifies native providers, flags and turn policy. Check every
+    // recovery constraint visible on this side of the ABI as well.
+    fn supports_recovery(&self, providers: u8, independent_cell: i32) -> bool {
+        independent_cell == -1
+            && providers < 1 << HEART
+            && self.unmatchable_colors != 0
+            && self.unmatchable_colors & u16::from(providers) == 0
+            && (self.unmatchable_colors | self.spinner_colors) < 1 << BASIC_COLORS
+            && self.min_erase <= 3
+            && self.min_match <= 3
+            && self.types[..usize::from(self.width * self.height)]
+                .iter()
+                .all(|&color| usize::from(color) < BASIC_COLORS)
+    }
+
+    fn simulate(
+        &self,
+        independent_cell: i32,
+        shared: u32,
+        independent: u32,
+        recovery_colors: u8,
+    ) -> PhaseResultV5 {
+        if !self.valid()
+            || (recovery_colors != 0 && !self.supports_recovery(recovery_colors, independent_cell))
+        {
+            return PhaseResultV5::INVALID;
         }
         let width = usize::from(self.width);
         let height = usize::from(self.height);
@@ -254,13 +301,13 @@ impl Board {
         let target: u64 = match independent_cell {
             -1 => 0,
             cell if (0..size as i32).contains(&cell) && dynamic & (1 << cell) != 0 => 1 << cell,
-            _ => return PhaseResultV4::INVALID,
+            _ => return PhaseResultV5::INVALID,
         };
         let variants = self.spinner_colors.count_ones();
         let shared_phases = if dynamic == target { 1 } else { variants };
         let independent_phases = if target == 0 { 1 } else { variants };
         if shared >= shared_phases || independent >= independent_phases {
-            return PhaseResultV4::INVALID;
+            return PhaseResultV5::INVALID;
         }
 
         // Unlocked spinners advance together from their observed colors. Only
@@ -272,7 +319,7 @@ impl Board {
                 continue;
             }
             if self.spinner_colors & (1 << *color) == 0 {
-                return PhaseResultV4::INVALID;
+                return PhaseResultV5::INVALID;
             }
             let steps = if bit == target { independent } else { shared };
             for _ in 0..steps {
@@ -285,31 +332,51 @@ impl Board {
             }
         }
 
-        let mut result = PhaseResultV4::INVALID;
+        let mut result = PhaseResultV5::INVALID;
         let phase = &mut result.phase;
         phase.shared_phases = shared_phases as u8;
         phase.independent_phases = independent_phases as u8;
         phase.layouts[0] = cells;
         let mut count = 0;
+        let mut blocked = self.unmatchable_colors;
         // No new orbs enter the board. Every recorded group consumes at least
         // three cells, so both the group array and the wave array are bounded.
         for wave in 0..size / 3 {
-            let mut pending = self.marked_runs(&cells);
+            let mut pending = self.marked_runs(&cells, blocked);
             let mut erased = 0;
             while pending != 0 {
-                let group = first_group(&cells, width, pending);
+                let start = pending.trailing_zeros() as usize;
+                let group = connected_group(&cells, width, start, pending);
                 pending &= !group;
                 if group.count_ones() >= u32::from(self.min_match) {
                     phase.groups[count] = group;
                     result
                         .summary
                         .record(&cells, group, wave, width, height, &mut result.shapes);
+                    let color = cells[start];
+                    if result.recovery.unmatchable_recovered != 0
+                        && self.unmatchable_colors & (1 << color) != 0
+                    {
+                        result.recovery.recovered_colors |= 1 << color;
+                        if usize::from(color) == HEART && group.count_ones() == 4 {
+                            result.recovery.recovery_heart_fours += 1;
+                        }
+                    }
                     count += 1;
                     erased |= group;
                 }
             }
             if erased == 0 {
                 break;
+            }
+            // The first removal is already fixed. Only later waves can use
+            // the newly available colors, including previously blocked hearts.
+            if wave == 0
+                && recovery_colors != 0
+                && first_group_recovers(&cells, width, height, erased, recovery_colors)
+            {
+                result.recovery.unmatchable_recovered = 1;
+                blocked = 0;
             }
             fall(&mut cells, width, height, erased);
             phase.layouts[wave + 1] = cells;
@@ -328,7 +395,7 @@ impl Board {
         result
     }
 
-    fn marked_runs(&self, cells: &Layout) -> u64 {
+    fn marked_runs(&self, cells: &Layout, blocked: u16) -> u64 {
         let width = usize::from(self.width);
         let height = usize::from(self.height);
         let minimum = usize::from(self.min_erase.max(3));
@@ -341,10 +408,7 @@ impl Board {
                 while end < length && cells[start + end * stride] == color {
                     end += 1;
                 }
-                if color != EMPTY
-                    && end - begin >= minimum
-                    && self.unmatchable_colors & (1 << color) == 0
-                {
+                if color != EMPTY && end - begin >= minimum && blocked & (1 << color) == 0 {
                     for position in begin..end {
                         marked |= 1u64 << (start + position * stride);
                     }
@@ -362,10 +426,36 @@ impl Board {
     }
 }
 
-// Only marked cells of the same color join a group. Emit groups in order of
-// their first row-major cell, including when two lines intersect.
-fn first_group(cells: &Layout, width: usize, pending: u64) -> u64 {
-    let start = pending.trailing_zeros() as usize;
+// Recovery uses the native bottom-up, left-to-right component order. An
+// unmarked neighbor can change which component comes first or spoil a four.
+fn first_group_recovers(
+    cells: &Layout,
+    width: usize,
+    height: usize,
+    erased: u64,
+    providers: u8,
+) -> bool {
+    let mut unseen = (1u64 << (width * height)) - 1;
+    for row in (0..height).rev() {
+        for start in row * width..(row + 1) * width {
+            if unseen & (1 << start) == 0 {
+                continue;
+            }
+            let component = connected_group(cells, width, start, unseen);
+            if component & erased != 0 {
+                return component.count_ones() == 4
+                    && component & erased == component
+                    && providers & (1 << cells[start]) != 0;
+            }
+            unseen &= !component;
+        }
+    }
+    false
+}
+
+// Normal removals flood only marked cells. The recovery scan also includes
+// adjacent unmarked cells of the same color.
+fn connected_group(cells: &Layout, width: usize, start: usize, allowed: u64) -> u64 {
     let mut frontier = 1u64 << start;
     let mut group = 0;
     while frontier != 0 {
@@ -383,7 +473,7 @@ fn first_group(cells: &Layout, width: usize, pending: u64) -> u64 {
         if index % width + 1 < width {
             neighbors |= bit << 1;
         }
-        frontier |= neighbors & pending & !group;
+        frontier |= neighbors & allowed & !group;
     }
     group
 }
@@ -450,6 +540,24 @@ pub extern "C" fn ph_orb_simulate_phase_v4(
     shared: u32,
     independent: u32,
 ) -> PhaseResultV4 {
-    std::panic::catch_unwind(|| board.simulate(independent_cell, shared, independent))
-        .unwrap_or(PhaseResultV4::INVALID)
+    let result = ph_orb_simulate_phase_v5(board, independent_cell, shared, independent, 0);
+    PhaseResultV4 {
+        phase: result.phase,
+        summary: result.summary,
+        shapes: result.shapes,
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn ph_orb_simulate_phase_v5(
+    board: Board,
+    independent_cell: i32,
+    shared: u32,
+    independent: u32,
+    recovery_colors: u8,
+) -> PhaseResultV5 {
+    std::panic::catch_unwind(|| {
+        board.simulate(independent_cell, shared, independent, recovery_colors)
+    })
+    .unwrap_or(PhaseResultV5::INVALID)
 }

@@ -51,6 +51,7 @@ static void Check(bool ok, const char *message) { if (!ok) { std::fprintf(stderr
     // Existing tickSpinners tests retain their historical every-frame fake.
     BOOL nativeSpinnerTiming, corruptNativeSpinnerExit;
     unsigned nativeSettleFrames, nativeMotionFrames[PHOrbMaxCells];
+    uint16_t nativeFirstSwapFrames; // Explicit counter after applying a pending modifier, before the tick.
     NSUInteger nativeSpinnerHeldTicks, nativeSpinnerMovingTicks;
     uint64_t allowedSpinnerCell; // Mirrors the native fishing gate.
     BOOL requireNineLight, omitResolvingBoard, multiplayerReleaseMetadata;
@@ -322,7 +323,7 @@ static void Check(bool ok, const char *message) { if (!ok) { std::fprintf(stderr
     // Phase-2 input runs before the shared spinner tick. A held token (4) or
     // displaced token (3) skips that tick. Motion settles only after ticking.
     if (live.phase == 2 && live.spinnerCountdownKnown && live.spinnerPeriodFrames) {
-        if (live.dragged && live.remainingFrames) --live.remainingFrames;
+        if (live.dragged && !live.firstSwapPending && live.remainingFrames) --live.remainingFrames;
         if (live.spinnerCountdown) --live.spinnerCountdown;
         if (!live.spinnerCountdown) {
             live.spinnerCountdown = live.spinnerPeriodFrames;
@@ -503,6 +504,10 @@ static void Check(bool ok, const char *message) { if (!ok) { std::fprintf(stderr
     std::swap(live.board.flags[from], live.board.flags[cell]); std::swap(live.board.enhancement[from], live.board.enhancement[cell]);
     std::swap(live.board.blindTurns[from], live.board.blindTurns[cell]); std::swap(live.board.thornDamage[from], live.board.thornDamage[cell]);
     if (nativeSpinnerTiming) {
+        if (live.firstSwapPending) {
+            live.firstSwapPending = false;
+            live.remainingFrames = nativeFirstSwapFrames;
+        }
         live.orbMotion[from] = 3; nativeMotionFrames[from] = nativeSettleFrames ? nativeSettleFrames : 2;
         live.orbMotion[cell] = 4; nativeMotionFrames[cell] = 0;
         if (corruptNativeSpinnerExit && (live.board.spinnerMask & (UINT64_C(1) << from))) {

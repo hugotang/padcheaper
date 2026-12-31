@@ -31,9 +31,9 @@ static void SpinnerCascadeStatsSessionTests() {
         Check(phases.count == 6, "G11 keeps all six spinner offsets");
 #ifdef PH_ORB_RUST_SHADOW
         NSDictionary *rust = trace[@"rustSimulation"];
-        Check([rust[@"abiVersion"] isEqual:@4] && [rust[@"summarySource"] isEqual:@"rust"] &&
+        Check([rust[@"abiVersion"] isEqual:@5] && [rust[@"summarySource"] isEqual:@"rust"] &&
             [rust[@"usedPhases"] isEqual:@6] && [rust[@"groups"] isEqual:@48] && [rust[@"waves"] isEqual:@11],
-            "G11 uses the complete v4 grid under both Combo policies");
+            "G11 uses the complete v5 grid under both Combo policies");
 #endif
         for (NSDictionary *phase in phases) {
             const bool direct = [phase[@"sharedPhase"] isEqual:@4];
@@ -77,10 +77,10 @@ static void SpinnerShapeSessionTests() {
         NSArray *phases=trace[@"colorPhases"][@"phases"];
         Check(phases.count==(recorded ? 6u : 2u),"shape previews retain every spinner offset");
 #ifdef PH_ORB_RUST_SHADOW
-        Check([trace[@"rustSimulation"][@"abiVersion"] isEqual:@4] &&
+        Check([trace[@"rustSimulation"][@"abiVersion"] isEqual:@5] &&
             [trace[@"rustSimulation"][@"summarySource"] isEqual:@"rust"] &&
             [trace[@"rustSimulation"][@"usedPhases"] isEqual:@(phases.count)],
-            "the full v4 shape grid is adopted for this preview");
+            "the full v5 shape grid is adopted for this preview");
 #endif
         for (NSDictionary *phase in phases) {
             if (recorded) {

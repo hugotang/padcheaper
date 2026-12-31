@@ -371,6 +371,8 @@
     "PHOrbPoolOffset": "0x988c0",
     "PHOrbTableOffset": "0xa34c0",
     "PHOrbMoveSerialOffset": "0x92e44",
+    "PHOrbFirstSwapPendingOffset": "0x9299b",
+    "PHOrbFirstSwapModifierOffset": "0x9338e",
     "PHOrbRemainingOffset": "0x93390",
     "PHOrbFixedStartOffset": "0xb4704",
     "PHOrbSpecialDragOffset": "0xb7f36",
@@ -651,6 +653,30 @@
       "length": 64,
       "bytes": "ffc302d1e923046dfc6f05a9fa6706a9f85f07a9f65708a9f44f09a9fd7b0aa9fd830291f30300aad97080521901a0720d49e997f40300aae00313aa91f6fe97",
       "sha256": "811a136774572e50ef83e4adcd170cdea841440625dc018d0bf166ddf1da4359"
+    },
+    {
+      "name": "PHOrbFirstSwapArmRVA",
+      "va": "0x10061a348",
+      "rva": "0x61a348",
+      "length": 64,
+      "bytes": "08aa00d0080111910861c0390001221e488fa8520101271e02102c1e0008011f0800381ec97286522901a072c86a2978683385522801a072d76a283888438a52",
+      "sha256": "5b4ce818dd02162b267f7aeb3a6191db1e7fac6971eb81b984b7539e0f9b7de3"
+    },
+    {
+      "name": "PHOrbFirstSwapClockRVA",
+      "va": "0x100613abc",
+      "rva": "0x613abc",
+      "length": 64,
+      "bytes": "0a4942914a6d26914b0140397f050071010300544bcd27916b01c0796001221e0190241e0018211e4baa00b06b0111916b61c0396101221e02103c1e0208011f",
+      "sha256": "46e13431c42196b224f663545efe3dd9556080ba858d4f5aafd65e5c96a98b28"
+    },
+    {
+      "name": "PHOrbFirstSwapApplyRVA",
+      "va": "0x100613afc",
+      "rva": "0x613afc",
+      "length": 64,
+      "bytes": "03102c1e010c011f0820201e404c211e0b00381e4cd527918d014079ab010b4b6d3d10536b7dad0a8b0100795f0100392b0080524b050039096969f8e90000b4",
+      "sha256": "3d625579b50b19244229d775d201d1018ea593b5e91aa7b9bf65af7397b5e2b5"
     },
     {
       "name": "PHOrbSwapRVA",

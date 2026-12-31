@@ -559,6 +559,28 @@ static void CommonTeamTurnSessionTests() {
             saved.count==0,"only the confirmed latent clear retains the board and its offensive and defensive objectives");
         [s queueStop:@"common receipt fixture complete"];
     }
+    {
+        // The spinner only alternates wood/light. Fire clears first and the
+        // recovered water is needed by the original leader in both phases.
+        auto engine=[FixedTestEngine new]; CommonTeamBoard(engine,true);
+        engine->live.board.spinnerMask=UINT64_C(1)<<5;
+        engine->live.board.spinnerColors=12;
+        auto session=AssistSession(engine,CommonTurnSettings());
+        Check(UntilPhase(session,engine,@"arming"),"the two-phase recovery route reaches the pre-touch boundary");
+        NSDictionary *search=session.snapshot[@"searchTrace"], *grid=search[@"colorPhases"];
+        Check([grid[@"phaseCount"] isEqual:@2] && [grid[@"originalLeaderMet"] isEqual:@YES],
+            "the original leader proof includes recovered water across both phases");
+        for (NSDictionary *phase in grid[@"phases"])
+            Check([phase[@"unmatchableRecoveryPredicted"] boolValue] && [phase[@"recoveredColors"] isEqual:@50] &&
+                [phase[@"recoveryHeartFours"] isEqual:@1] && [phase[@"heartFours"] isEqual:@0] &&
+                [phase[@"heartRecoveryUnits"] isEqual:@0] && [phase[@"originalLeaderMet"] isEqual:@YES],
+                "recovered hearts stay separate from first-wave healing in each spinner phase");
+#ifdef PH_ORB_RUST_SHADOW
+        Check([grid[@"summarySource"] isEqual:@"rust"] && [search[@"rustSimulation"][@"usedPhases"] isEqual:@2],
+            "both spinner phases consume verified Rust recovery results");
+#endif
+        [session stopByUser];
+    }
     // No recovery provider is optional when no rescue rule requires a clear:
     // an unrelated blocked colour must not stop an otherwise legal route.
     auto e=[FixedTestEngine new]; CommonTeamBoard(e,false);

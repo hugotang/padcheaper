@@ -64,6 +64,16 @@ static void UnmatchableSessionTests() {
         Check([evaluation[@"unmatchableRecoveryPredicted"] boolValue] && [evaluation[@"recoveredColors"] isEqual:@16] &&
             [evaluation[@"firstWaveColors"] isEqual:@47] && ![evaluation[@"nativeUnmatchableRecoveryConfirmed"] boolValue],
             "release replay distinguishes a predicted recovery and five first-wave colors from a native receipt");
+        NSDictionary *phases=[history lastObject][@"colorPhases"], *phase=[phases[@"phases"] firstObject];
+        Check([phases[@"phaseCount"] isEqual:@1] && [phase[@"firstWaveColors"] isEqual:@47] &&
+            [phase[@"matchedColors"] isEqual:@63] && [phase[@"unmatchableRecoveryPredicted"] boolValue] &&
+            [phase[@"recoveredColors"] isEqual:@16] && [phase[@"recoveryHeartFours"] isEqual:@0],
+            "fixed B2 records dark only in the recovered cascade before the next native read");
+#ifdef PH_ORB_RUST_SHADOW
+        Check([phases[@"summarySource"] isEqual:@"rust"] &&
+            [[history lastObject][@"search"][@"rustSimulation"][@"usedPhases"] isEqual:@1],
+            "fixed B2 consumes a complete Rust recovery grid");
+#endif
         FixedSettledTurn(s,e);
         if (!after) { e->live.board.unmatchableColors=0; e->live.unmatchableTurns=0; }
         if (after==2) e->live.unmatchableKnown=false;

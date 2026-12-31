@@ -25,6 +25,12 @@ struct PHOrbPhaseShapes {
     uint8_t rowGroups[PHOrbBasicTypes], squareGroups[PHOrbBasicTypes];
 };
 
+// The first group may unblock colors even when none match after gravity.
+// Later heart fours are separate from the first-wave healing counters.
+struct PHOrbPhaseRecovery {
+    uint8_t unmatchableRecovered, recoveredColors, recoveryHeartFours;
+};
+
 // C++ fallback for a frozen spinner offset. Keep extra counters out of
 // PHOrbEvaluation, which the beam copies for every candidate.
 bool PHOrbEvaluateFirstWaveShapes(const PHOrbBoard &board, uint8_t (&columns)[PHOrbBasicTypes],
@@ -36,6 +42,7 @@ struct PHOrbPhaseSummaries {
     struct Entry {
         PHOrbPhaseStats stats;
         PHOrbPhaseShapes shapes;
+        PHOrbPhaseRecovery recovery;
     };
     unsigned sharedCount = 0, independentCount = 0;
     Entry values[PHOrbTypes * PHOrbTypes]{};

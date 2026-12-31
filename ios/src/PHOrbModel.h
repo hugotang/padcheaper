@@ -461,7 +461,9 @@ typedef struct {
     PHInputState input;
     uintptr_t inputManager, dragged;
     uint32_t phase, wave, moves;
-    uint16_t remainingFrames;
+    uint16_t remainingFrames; // Raw native counter, before any pending first-swap debit.
+    int16_t firstSwapModifierTenths;
+    bool firstSwapPending; // Prospective grab or a held token before the first native swap.
     PHOrbMasterClock masterClock; // Optional read-only awakening 141 operation clock.
     uint16_t leaderNumbers[2]; // Current visible leader/helper, encyclopedia IDs.
     PHOrbLeaderContext leaderContext;
@@ -694,6 +696,7 @@ bool PHOrbReplay(const PHOrbBoard *board, const PHOrbRoute *route, unsigned thro
 // step is the one-based target path index. Entry requires the observed take
 // color; exit requires the declared donor. Failure leaves result unchanged.
 bool PHOrbReplayFishingStep(const PHOrbBoard *board, const PHOrbRoute *route, unsigned step, PHOrbBoard *result);
+unsigned PHOrbAvailableMoveFrames(const PHOrbSnapshot *state);
 bool PHOrbCanPreview(const PHOrbSnapshot *state);
 bool PHOrbSameSkillState(const PHOrbAutomationState *before, const PHOrbAutomationState *after);
 bool PHOrbSameAutomation(const PHOrbSnapshot *a, const PHOrbSnapshot *b);
