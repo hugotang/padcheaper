@@ -1,5 +1,11 @@
 # PADCheaper iOS 版本紀錄
 
+## 0.5.113-rust（2026-12-31 實驗版交付）
+
+- 單人求路、抓珠及持珠等待會預留首次交換的減時。若連撈時間不足，Auto 可在起手前重算隊長方案。新增抓珠、首步和拒絕時的時鐘紀錄。中途放手時保留完整路徑預測，隊長達標欄位留空。[版本說明](docs/release-0.5.113.md)
+- Rust v5 比對不可消回復及解除後的盤內連消，所有相位與 C++ 相符才採用。Windows、macOS 各通過 62 組輸入、306 個相位。Windows 另抽測 18,000 盤、205,295 個相位，重播 19 盤完整放手共 528 步，另核對 G117 的第一步中止與完整預測。[開發紀錄](docs/development.md)
+- CI #355 通過原生、Session、C++ ASan／UBSan、iPhoneOS arm64 編譯、嚴格簽章、瀏覽器和四輪模擬器測試。實機待驗首步扣時、隊長方案切換、放手及不可消回復。[CI #355](https://github.com/hugotang/padcheaper/actions/runs/52895642770) · [驗證收據](research/verification-0.5.113.json)
+
 ## 0.5.112-rust（2026-12-30 實驗版交付）
 
 - Rust v4 新增逐色首消 L、十字、橫排及九宮格，所有相位核對成功才採用。單人 Auto 會在等候必要技能前檢查不可消與耐久條件是否衝突。轉轉盤攻擊補搜可略過明確落敗的原目標重評，`stageTiming.attackDirections` 保留每輪候選數、略過數、耗時與改善結果。[版本說明](docs/release-0.5.112.md)

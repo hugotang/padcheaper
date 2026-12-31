@@ -1,6 +1,8 @@
 # 編譯及載入 PADCheaper
 
-目前交付 **0.5.112-rust**，`exp/rust-ios` 實驗版，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。Rust v4 逐色統計首消 L、十字、橫排及九宮格，全部相位與 C++ 相符後用於診斷。單人 Auto 新增必要技能冷卻時的不可消預檢及逐輪攻擊補搜紀錄。按「轉珠 → 讀盤並求路」，預覽完成後複製診斷，查看 `searchTrace.rustSimulation` 的 `abiVersion=4`、`summarySource` 和 `usedPhases`。實機耗時、放手及多人同步待驗。[版本說明](docs/release-0.5.112.md) · [CI #354](https://github.com/hugotang/padcheaper/actions/runs/52753518016) · [驗證收據](research/verification-0.5.112.json)
+目前交付 **0.5.113-rust**，`exp/rust-ios` 實驗版，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。單人求路與抓珠前會預留首次交換的扣時。連撈中止時，複製診斷可核對 `dragClock`、`firstSwapClock` 和 `fishingTimeFailure`。Rust v5 新增不可消回復和解除後連消的逐相位比對。預覽後查看 `searchTrace.rustSimulation` 的 `abiVersion=5`、`summarySource` 和 `usedPhases`。實機首步時間、放手及回復效果待驗。[版本說明](docs/release-0.5.113.md) · [CI #355](https://github.com/hugotang/padcheaper/actions/runs/52895642770) · [驗證收據](research/verification-0.5.113.json)
+
+前次交付 **0.5.112-rust**，`exp/rust-ios` 實驗版，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。Rust v4 逐色統計首消 L、十字、橫排及九宮格。單人 Auto 新增必要技能冷卻時的不可消預檢及逐輪攻擊補搜紀錄。[版本說明](docs/release-0.5.112.md) · [CI #354](https://github.com/hugotang/padcheaper/actions/runs/52753518016) · [驗證收據](research/verification-0.5.112.json)
 
 前次交付 **0.5.111-rust**，`exp/rust-ios` 實驗版，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。Rust v3 逐相位統計 Combo、連消、四消及心珠，與 C++ 整盤核對後用於轉轉盤診斷。單人 7854／1 實機紀錄的 G45～G48 確認四盤放手，24 個相位均相符並採用 Rust 結果。[版本說明](docs/release-0.5.111.md) · [CI #353](https://github.com/hugotang/padcheaper/actions/runs/52722114142) · [驗證收據](research/verification-0.5.111.json)
 
