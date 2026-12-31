@@ -1,6 +1,6 @@
 # 分批開發與待驗證清單
 
-## 2026-12-31　0.5.114-rust 六色撈珠、隊長降級與 Rust 庫存比對（exp/rust-ios，待完整編譯驗證）
+## 2026-12-31　0.5.114-rust 六色撈珠、隊長降級與 Rust 庫存比對（exp/rust-ios，已交付）
 
 ### 0.5.113-rust 實機與原盤
 
@@ -11,19 +11,29 @@
 ### 六色選擇、低血心珠與隊長降級
 
 - 一般單人 Auto 和綁定當前回合的單人智慧轉一次先合併低血要求，確認 Combo 加減算與首消範圍，再計算完整形狀下限。低血條款本身缺心時，依轉轉色表、可用入口、可交還的珠數、鎖珠、荊棘設定和首步扣時後的時鐘決定能否進入連撈搜尋。估算可交還的珠數時先扣起手持珠。低血條款已有足夠的心珠時沿用既有普通、單撈及連撈流程，例如心三已有三顆，配方另需精確心四。每次降級重新加入低血條款，保留可編輯的原配方。[條件合併](../src/PHOrbRecovery.inc) · [規劃與放手](../src/PHOrbSession.mm)
-- 單次和連續取色共用當回合完整目標，按實際色表選取六色，允許一次路徑補多色。單撈按整輪時間預留，可在入口放手並交出手持珠。明確進出時逐次核對供珠、等色和穩定時間，重播所有放手色及其他轉轉的共相，核對心四、武裝 L、隊長目標、Combo、HP 與荊棘。一般單人可在整輪時間不足時嘗試較短的安全窗口。預檢、搜尋深度和診斷共用嚴格幀數邊界。低血補心入口限上述單人操作，排除固定步驟、活動、多人與不可消回復。[幀數上限](../src/PHOrbFishingTiming.h) · [連撈](../src/PHOrbAssistFishing.inc)
+- 單次和連續取色共用當回合完整目標，按實際色表選取六色，允許一次路徑補多色。單撈按需求排序後最多選兩個顏色求路，按整輪時間預留，可在入口放手並交出手持珠。明確進出時逐次核對供珠、等色和穩定時間，重播所有放手色及其他轉轉的共相，核對心四、武裝 L、隊長目標、Combo、HP 與荊棘。一般單人可在整輪時間不足時嘗試較短的安全窗口。預檢、搜尋深度和診斷共用嚴格幀數邊界。低血補心入口限上述單人操作，排除固定步驟、活動、多人與不可消回復。[幀數上限](../src/PHOrbFishingTiming.h) · [連撈](../src/PHOrbAssistFishing.inc)
 - 任選色的單組形狀會逐色計入同色固定目標的需求。武裝 L 各色均可回復足夠回合時沿用原有 L。連撈每條路徑限一個入口、六次取色，基本庫存最多 8,192 個狀態及 12 個方案。截斷前優先保留時限內的不同 L 分配和取色數量組合，再補供珠變體。固定起手的持珠排除於供珠距離排序。六色對照涵蓋火＋心、水＋闇、光＋木、低血火＋心、短時鐘取光及固定起手取火。[庫存](../src/PHOrbSolver.cpp) · [取色案例](../tests/orb_multi_fishing_tests.inc)
 - 單轉轉盤若取色後恰好有四顆珠，且另一色需獨立直行，額外列舉四連與直行位置。扣除兩種形狀後僅餘一色時，先按全部放手色相檢查完整終局。沿用原方案至多三分之二的搜尋時間，考慮手持珠、待補珠、移動距離、封條及併消。診斷分開記錄終局預檢、排序、實際交換後核對及引導逾時。失敗時可在既有時限內回到普通搜尋。[直行引導](../src/PHOrbFishingColumnGuide.inc)
 - `turnObjectives.recoveryInventory` 記錄保底、可能值、低血條款和完整目標的心珠下限、缺額、強制取色數及上限。`teamTurnFallback` 保留前一代的目標層級、失敗狀態、各色缺額、最低交換選項、可用幀及步數上限。搜尋受限時標記枚舉完整度及方案截斷。沒有取得交換方案時，次數及步數留空並列出已知阻因。面板和轉轉歷史可追溯前一代的降級原因。[診斷](../src/PHOrbFailurePresentation.inc) · [隊長規劃](../src/PHOrbTurnPlanning.inc) · [面板](../src/PHOrbController.m)
 
-### Rust 庫存與待驗證項目
+### Rust 庫存與原盤求路
 
 - 啟用 `PH_ORB_RUST_SHADOW` 時，獨立庫存介面 `ph_orb_inventory_v1` 比對起盤六色的保底和最大珠數、指定形狀珠數、組數及總需求下限。考慮鎖定轉轉、共相、妨礙珠、最少消珠、形狀共用及首消限定直行。全部相符才採用 Rust 摘要，失配時整盤採用 C++ 並記下原因及色別。放手模擬使用原有 v5，求路與執行安全由 C++ 核對。[Rust](../src/orb-rust/src/inventory.rs) · [介面與比對](../src/PHOrbRustSimulation.inc) · [比對案例](../tests/orb_rust_simulation_tests.cpp)
 - `rustInventory` 隨 `searchTrace`、`executionHistory[].search` 及 `spinnerHistory` 記錄同一代的起盤與目標，涵蓋進入求路前已停止的盤面。搜尋選定另一個武裝 L 或補入 L 時，使用原盤和最終目標重算。[歷史紀錄](../src/PHOrbSessionDiagnostics.inc) · [武裝 L 改選](../tests/orb_assist_session_tests.inc)
-- 已核對 G52、G95、G46 三盤各 15 個 JSON 盤面欄位。寫入獨立排出的六色重播路徑，G52 單取心 32 步預留 245 幀，G95 雙取心完整配方 28 步預留 400 幀，隊長攻擊加心四 21 步預留 386 幀。G95 只記錄 420 幀原始時鐘，390 幀為假設扣 1 秒。兩盤 Session 的 +2 Combo 為合成資料，另寫缺少加算證據時停止的案例。[盤面重播](../tests/orb_low_heart_fishing_tests.inc) · [Session](../tests/orb_low_heart_fishing_session_tests.inc)
-- Windows 開發中以 800 ms、寬度 512、最多 48 步自由起手，假設技能 +2 及首消至少 4 Combo。加入直行引導前兩盤原配方各 0／5，加入後各 5／5。G52 搜得 27 步預留 235 幀，G95 原始時鐘搜得 28 步預留 400 幀。假設只餘 390 幀，G95 的雙取完整配方共有 22 個符合六相位的固定終局。即使手持珠可免費移動，其餘珠子放寬為最小距離配對也至少需 23 步，預留 344＋46＝390 幀，嚴格時鐘只容許 22 步。獨立測試的隊長攻擊加心四方案搜得 18 步預留 380 幀。以上為離線測量。[原盤搜尋](../tests/orb_low_heart_fishing_tests.inc)
-- 已做 Windows 可攜測試、簡化 Foundation 宣告下的 Planning／Session 語法、rustfmt 和差異檢查。尚待綁定本批提交的 Apple SDK 編譯、Rust 型別與連結檢查、Rust 開關兩種 Session 測試及完整 CI。實機待核對各色取珠與交還、實際首步扣時、放手心四、總 Combo、隊長攻守、武裝與 HP 讀回。[版本說明](release-0.5.114.md)
-- [CI #356](https://github.com/hugotang/padcheaper/actions/runs/52961547693) 在 `c578198` 編譯 PHOrbPlanning 時，Apple SDK 的 MAX 巨集將兩個最少消珠欄位提升為 int，與 unsigned 常數觸發兩處 -Wsign-compare。已用具備相同整數提升的本機宣告重現並統一比較型別，須重新執行完整驗證。
+- 已核對 G52、G95、G46 三盤各 15 個 JSON 盤面欄位。獨立排出的路徑通過六色重播，G52 單取心 32 步預留 245 幀，G95 雙取心完整配方 28 步預留 400 幀，隊長攻擊加心四 21 步預留 386 幀。G95 只記錄 420 幀原始時鐘，390 幀為假設扣 1 秒。兩盤 Session 的 +2 Combo 為合成資料，另驗證缺少加算證據時會停止。[盤面重播](../tests/orb_low_heart_fishing_tests.inc) · [Session](../tests/orb_low_heart_fishing_session_tests.inc)
+- Windows 開發期間以 800 ms、寬度 512、最多 48 步自由起手，假設技能 +2 及首消至少 4 Combo。加入直行引導前兩盤原配方各 0／5，加入後各 5／5。G52 搜得 27 步預留 235 幀，G95 原始時鐘搜得 28 步預留 400 幀。假設只餘 390 幀，G95 的雙取完整配方共有 22 個符合六相位的固定終局。即使手持珠可免費移動，其餘珠子放寬為最小距離配對也至少需 23 步，預留 344＋46＝390 幀，嚴格時鐘只容許 22 步。獨立測試的隊長攻擊加心四方案搜得 18 步預留 380 幀。以上為離線測量。[原盤搜尋](../tests/orb_low_heart_fishing_tests.inc)
+
+### b6d2653 編譯測試與交付
+
+- CI #356 在 `c578198` 編譯 PHOrbPlanning 時失敗。Apple SDK 的 `MAX` 巨集將兩個最少消珠欄位提升為 `int`，與 `unsigned` 常數比較時觸發兩處 `-Wsign-compare`。已用相同整數提升規則在本機重現，於 `b6d2653` 統一比較型別。[CI #356](https://github.com/hugotang/padcheaper/actions/runs/52961547693)
+- 依六色撈珠完成後的「編譯測試」要求，以 `b6d26534d50dc969169c5f579b52f852a6c697a4` 在 `macos-26` 手動執行 CI #357 第 1 次，選用 `solver_only=false`、`rust_shadow=true`、`ui_tests=full`。原生、Profiles、兩輪 Session、求路、C++ ASan／UBSan、iPhoneOS arm64 編譯、嚴格簽章及瀏覽器測試通過。交付的 dylib 同時連結 Rust 庫存 v1 及相位模擬 v5。[CI #357](https://github.com/hugotang/padcheaper/actions/runs/52963975347/attempts/1) · [版本說明](release-0.5.114.md)
+- Windows 通過 rustfmt、Clippy、主機及 iOS arm64 Rust 靜態庫編譯、1,682 個目標指紋、836 個符號、五份生成標頭、12 套 Python／JavaScript 及可攜 C／C++ 測試。Windows 與 macOS 各通過 76 組起盤庫存和 62 盤、306 個相位的 Rust／C++ 比對。Windows 另抽測 15,000 盤的 52,488 條目標、90,000 筆珠色資料及 187,295 個相位。不可消回復另測 3,000 盤、18,000 個相位。舊版實機紀錄中 19 盤完整放手共 528 步、114 個相位的離線重播均相符。[比對測試](../tests/orb_rust_simulation_tests.cpp)
+- Windows 原盤五輪重搜均採用 800 ms、寬度 512、最多 48 步和合成的 +2 Combo，起手與路徑由求路器選取。G52、G95 原始時鐘與 G95 隊長攻擊方案各 5／5，三組分別走 27、28、18 步，每條重播六個放手相位。macOS 的三組求路步數及預留幀數相同，耗時分別 23、36、33 ms。G95 預扣後的原配方在 Windows 為 0／5。合成的火＋心、水＋闇、光＋木和低血火＋心共 20／20。30 fps、每 30 幀換色的案例中，兩步取光預留 185 幀，剩 190 幀時 5／5 達標，剩 185 幀時五次均未取得可用路徑。[原盤求路](../tests/orb_low_heart_fishing_tests.inc)
+- macOS 的純 C++ 和啟用 Rust 兩輪 Session 均確認 G52、G95 以完整目標進入求路，缺少總 Combo 證據時會停止。假設 G95 可用 390 幀，原配方求路失敗後，自動改求 `leader-attack`，驗至 `arming`。兩次取心、心四、原隊長條件、首消至少四組及荊棘安全均通過起手前檢查。合成雙色與低血雙取心案例另用模擬引擎核對取色、交還和放手。完成最後一步後，若 HP 或 Combo 證據在放手前失效，會取消並確認放手。[Session](../tests/orb_low_heart_fishing_session_tests.inc)
+- Windows 同機比較上版 `da37029` 與本版。19 個不同盤面分成 27 組預算案例，各暖機一次再交替測五輪，兩版各達標 115／135，135 對路徑相同，`qualityLossRounds` 為空。舊 4P 8 Combo 盤只達 7 Combo，四轉轉荊棘原盤、換色和旋轉盤均只消到四種攻擊色。[歷史盤面](../research/orb_history_benchmark.py)
+- 兩平台的 Coral B4、B5 普通搜尋每層各四盤，24 次求路和 144 個相位都達標。B15 補搜均為 44 步、6／6。macOS 額外測 B4 條件式六色各四連，單取模式達標 0／48，其中 26 個候選曾進入轉轉格。連撈模式達標 0／24，重播的 24 個候選都只有普通移動。獨立的 6×5 光 T、心四與首消 9 Combo 測例，在 800 和 2,000 ms 下的雙取候選分別首消 5 和 6 Combo，均未達標。[Coral B4](../research/coral_b4_six_fours_probe.cpp) · [條件式搜尋](../research/orb_timed_fishing_probe.cpp)
+- iOS 26.5 的 iPhone 15 模擬器以標準 C++ 求路器執行介面測試。Scene 和舊版視窗首次啟動與重啟共四份報告均為 `done`、零失敗。核對兩種視窗的第 3／6 步預覽、4P 入口、執行中開關、等待 HOLD、停止及重啟後的隊伍 B。橫向收合時只留氣泡，紅色「錯誤」對應測試程式的 UUID 與遊戲不符。320 px 瀏覽器重播頁顯示三筆紀錄、第 2／2 步及放手確認。[模擬器](../tests/overlay_probe.m) · [瀏覽器](../tests/solver_replay_ui_tests.js)
+- 交付至 `E:/ipa/PADCheaper-0.5.114-rust`，核對 714 個檔案雜湊、715 個 ZIP 項目與 1,661 個相對連結。ZIP SHA-256 為 `5af1ee5ae8f3d3daadce85ee8dd31d269babf58ff9a68478f87ac9e8dac8e6d8`。實機待核對首步扣時、各色取珠與交還、心四、總 Combo、隊長攻守、放手、武裝及 HP 讀回。按 `generation` 核對 `rustInventory` 和 `rustSimulation` 的 `status`、`summarySource` 及 `comparisonMicros`。相位模擬另查 `matchedPhases` 和 `usedPhases`。[驗證收據](../research/verification-0.5.114.json)
 
 ## 2026-12-31　0.5.113-rust 首步扣時與 Rust 不可消回復（exp/rust-ios，已交付）
 

@@ -1,6 +1,8 @@
 # 編譯及載入 PADCheaper
 
-目前交付 **0.5.113-rust**，`exp/rust-ios` 實驗版，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。單人求路與抓珠前會預留首次交換的扣時。連撈中止時，複製診斷可核對 `dragClock`、`firstSwapClock` 和 `fishingTimeFailure`。Rust v5 新增不可消回復和解除後連消的逐相位比對。預覽後查看 `searchTrace.rustSimulation` 的 `abiVersion=5`、`summarySource` 和 `usedPhases`。實機首步時間、放手及回復效果待驗。[版本說明](docs/release-0.5.113.md) · [CI #355](https://github.com/hugotang/padcheaper/actions/runs/52895642770) · [驗證收據](research/verification-0.5.113.json)
+目前交付 **0.5.114-rust**，`exp/rust-ios` 實驗版，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。一般單人 Auto 和智慧轉一次會合併配方、隊長條件與低血心珠需求，按轉轉色表自動補色，可在同一路徑取不同顏色。複製診斷後，查看 `searchTrace.turnObjectives.recoveryInventory` 的缺心量、`teamTurnFallback` 的降級原因和 `searchTrace.rustInventory` 的六色庫存比對。手機取色、交還與放手後 HP 待驗。[版本說明](docs/release-0.5.114.md) · [CI #357](https://github.com/hugotang/padcheaper/actions/runs/52963975347) · [驗證收據](research/verification-0.5.114.json)
+
+前次交付 **0.5.113-rust**，`exp/rust-ios` 實驗版，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。單人求路與抓珠前會預留首次交換的扣時。連撈中止時，複製診斷可核對 `dragClock`、`firstSwapClock` 和 `fishingTimeFailure`。Rust v5 新增不可消回復和解除後連消的逐相位比對。預覽後查看 `searchTrace.rustSimulation` 的 `abiVersion=5`、`summarySource` 和 `usedPhases`。其後的 B8 G21 實機紀錄完成單次取光與 42 步放手。[版本說明](docs/release-0.5.113.md) · [CI #355](https://github.com/hugotang/padcheaper/actions/runs/52895642770) · [驗證收據](research/verification-0.5.113.json)
 
 前次交付 **0.5.112-rust**，`exp/rust-ios` 實驗版，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。Rust v4 逐色統計首消 L、十字、橫排及九宮格。單人 Auto 新增必要技能冷卻時的不可消預檢及逐輪攻擊補搜紀錄。[版本說明](docs/release-0.5.112.md) · [CI #354](https://github.com/hugotang/padcheaper/actions/runs/52753518016) · [驗證收據](research/verification-0.5.112.json)
 
