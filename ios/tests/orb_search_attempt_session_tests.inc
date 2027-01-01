@@ -278,27 +278,42 @@ static void CheckSearchAttemptTrace(NSDictionary *trace) {
         if (fishingRequested) Check(![attempt[@"stopStalledAttackAlternatives"] boolValue],
             "a real take never opts in to ordinary post-solution attack pruning");
         fishingRetries += fishingRequested && [attempt[@"soloRetry"] boolValue];
-        const bool multiFishing = [attempt[@"multiFishing"] boolValue];
+        const bool hazardFishing = [attempt[@"hazardFishing"] boolValue];
+        const bool exchangeSearch = [attempt[@"multiFishing"] boolValue] || hazardFishing;
         if ([attempt[@"evaluationBreakdownKnown"] boolValue]) {
             const auto counted = [attempt[@"evaluationCalls"] unsignedLongLongValue] +
                 [attempt[@"evaluationCacheHits"] unsignedLongLongValue];
             const auto evaluatedCount = [attempt[@"evaluated"] unsignedLongLongValue];
             // Ordinary alternate guidance may evaluate a candidate again in
-            // the canonical scale; multi-take does one lookup per candidate.
-            Check(multiFishing ? counted == evaluatedCount : counted >= evaluatedCount,
+            // the canonical scale. Exchange searches count each lookup once.
+            Check(exchangeSearch ? counted == evaluatedCount : counted >= evaluatedCount,
                 "known counts include cache hits and any extra canonical score evaluations");
         }
-        if (multiFishing && ![attempt[@"status"] isEqual:@"invalid"] && ![attempt[@"status"] isEqual:@"failed"])
+        if (exchangeSearch && ![attempt[@"status"] isEqual:@"invalid"] && ![attempt[@"status"] isEqual:@"failed"])
             Check([attempt[@"evaluationBreakdownKnown"] boolValue],
-                "multi-take attempts report the layout cache breakdown even without a retained route");
+                "exchange searches report the layout cache breakdown even without a retained route");
         NSArray<NSDictionary *> *exchanges = attempt[@"exchanges"];
-        const bool hasSingleColor = !multiFishing || exchanges.count;
+        const bool hasSingleColor = !exchangeSearch || exchanges.count;
         Check(fishingRequested ? [attempt[@"fishCell"] isKindOfClass:NSNumber.class] &&
             (hasSingleColor ? [attempt[@"fishColor"] isKindOfClass:NSNumber.class] : !attempt[@"fishColor"]) :
             !attempt[@"fishCell"] && !attempt[@"fishColor"],
-            "single-take requests retain their chosen colour; multi-take inventories name no colour without a retained exchange");
-        if (multiFishing && exchanges.count) Check([attempt[@"fishColor"] isEqual:exchanges.firstObject[@"take"]],
-            "a retained multi-take colour is the first actual exchange, not an unrequested default");
+            "only single-color requests and retained exchanges name a take color");
+        if (exchangeSearch && exchanges.count) Check([attempt[@"fishColor"] isEqual:exchanges.firstObject[@"take"]],
+            "a retained exchange list names its first take as the representative color");
+        if (hazardFishing) {
+            Check(fishingRequested && ![attempt[@"multiFishing"] boolValue] &&
+                [exchanges isKindOfClass:NSArray.class] && exchanges.count <= PHOrbRouteMaxHazardReturns &&
+                (exchanges.count != 0) == [attempt[@"statisticsAvailable"] boolValue],
+                "a hazard search records only the exchanges of its retained candidate");
+            for (NSDictionary *change in exchanges) {
+                const unsigned take = [change[@"take"] unsignedIntValue];
+                const unsigned colors = [change[@"takeColors"] unsignedIntValue];
+                const unsigned leave = [change[@"leave"] unsignedIntValue];
+                Check([change[@"take"] isKindOfClass:NSNumber.class] && take < PHOrbBasicTypes &&
+                    !(colors & ~63u) && (colors & (1u << take)) && leave >= PHOrbJammer && leave <= PHOrbBomb,
+                    "each hazard exit has a certified basic-color take and a hazard donor");
+            }
+        }
         if ([attempt[@"statisticsAvailable"] boolValue]) {
             Check([attempt[@"path"] isKindOfClass:NSArray.class] && [attempt[@"path"] count] >= 2 &&
                 [attempt[@"goalHits"] isKindOfClass:NSArray.class] &&
@@ -329,6 +344,10 @@ static void CheckSearchAttemptTrace(NSDictionary *trace) {
     if ([chosen[@"fishing"] boolValue]) Check([trace[@"fishCell"] isEqual:chosen[@"fishCell"]] &&
         [trace[@"fishColor"] isEqual:chosen[@"fishColor"]] && [trace[@"fishing"] boolValue],
         "selected fishing coordinates survive even when the candidate cannot be released");
+    if ([trace[@"hazardFishingSelected"] boolValue]) Check([chosen[@"hazardFishing"] boolValue] &&
+        ![trace[@"multiFishingSelected"] boolValue] && [chosen[@"exchanges"] isEqual:trace[@"fishingExchanges"]] &&
+        [trace[@"evaluation"][@"scope"] isEqual:@"all-allowed-takes-target-independent-other-shared-phases"],
+        "the selected hazard attempt retains the complete exchange list and covers all certified takes");
     for (NSString *key in @[@"elapsedMS", @"deadline", @"deadlineKnown", @"statisticsAvailable", @"evaluated",
             @"evaluationCalls", @"evaluationCacheHits", @"searchPasses", @"backtracks", @"exploredDepth", @"stepLimit", @"beam", @"beamSelection", @"beamExpansion", @"fiveGroupGuide"])
         Check([trace[key] isEqual:chosen[key]], "selected-route statistics come from the chosen attempt, not the last attempt");
@@ -338,7 +357,7 @@ static void CheckSearchAttemptTrace(NSDictionary *trace) {
         "initial job budget is distinct from the chosen attempt's budget and elapsed time");
     Check([trace[@"fishingRetries"] isKindOfClass:NSNumber.class] &&
         [trace[@"fishingRetries"] unsignedIntValue] == fishingRetries,
-        "fishingRetries counts each single-take and multi-take retry attempt, excluding ordinary retries");
+        "fishingRetries counts every fishing retry attempt");
     Check([trace[@"totalElapsedMS"] unsignedLongLongValue] >= wallMS,
         "the complete job covers the summed wall time of its search attempts");
     NSDictionary *timing = trace[@"stageTiming"];
@@ -373,8 +392,10 @@ static void CheckSearchAttemptTrace(NSDictionary *trace) {
         [timing[@"attackAlternativeCandidates"] isEqual:(complete ? @(attackCandidates) : (id)NSNull.null)] &&
         [timing[@"attackAlternativeImprovements"] isEqual:(complete ? @(attackImprovements) : (id)NSNull.null)],
         "attack counters cover all attempts in the timed generation and stay unknown for partial totals");
-    Check([timing[@"ordinaryMS"] unsignedLongLongValue] + [timing[@"singleFishingMS"] unsignedLongLongValue] +
-        [timing[@"multiFishingMS"] unsignedLongLongValue] + [timing[@"attackRefinementMS"] unsignedLongLongValue] ==
+    Check([timing[@"hazardFishingMS"] isKindOfClass:NSNumber.class] &&
+        [timing[@"ordinaryMS"] unsignedLongLongValue] + [timing[@"singleFishingMS"] unsignedLongLongValue] +
+        [timing[@"multiFishingMS"] unsignedLongLongValue] + [timing[@"hazardFishingMS"] unsignedLongLongValue] +
+        [timing[@"attackRefinementMS"] unsignedLongLongValue] ==
             [trace[@"totalElapsedMS"] unsignedLongLongValue] && [timing[@"retryMS"] isEqual:@(retryMS)] &&
         [timing[@"firstSolutionMS"] isEqual:firstSolutionMS ?: (id)NSNull.null],
         "stage intervals cover the generation exactly and include the wait for earlier failed attempts before the first solution");

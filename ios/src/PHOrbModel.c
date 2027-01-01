@@ -49,6 +49,31 @@ uint8_t PHOrbSpinnerType(const PHOrbBoard *board, unsigned cell, unsigned phase)
     return (uint8_t)type;
 }
 
+static bool HazardTokenValid(const PHOrbBoard *board, unsigned cell) {
+    if (!board || !PHOrbDimensionsSupported(board->width,board->height) || cell >= board->width * board->height) return false;
+    const uint32_t blocked = PHOrbFlagLocked | PHOrbFlagCombo | PHOrbFlagNail | PHOrbFlagThorn | PHOrbFlagTape;
+    return board->types[cell] >= PHOrbJammer && board->types[cell] <= PHOrbBomb &&
+        !(board->flags[cell] & (blocked | ~PHOrbKnownFlags)) && !board->enhancement[cell] &&
+        !(board->tapeMask & (UINT64_C(1) << cell)) && board->blindTurns[cell] <= 99 && board->thornDamage[cell] <= 127 &&
+        (!(board->flags[cell] & PHOrbFlagStartDim) || board->fixedStart);
+}
+
+bool PHOrbCanReturnHazard(const PHOrbBoard *board, unsigned cell) {
+    return HazardTokenValid(board,cell) && !(board->spinnerMask & (UINT64_C(1) << cell));
+}
+
+bool PHOrbProjectHazardReturn(const PHOrbBoard *board, unsigned cell, PHOrbBoard *result) {
+    if (!result || !HazardTokenValid(board,cell) || !(board->spinnerMask & (UINT64_C(1) << cell)) ||
+        (board->spinnerColors & ~63u) || !(board->spinnerColors & (board->spinnerColors - 1u))) return false;
+    // JP 23.7.0 0x1005b5f8c advances the settled donor to the next enabled
+    // color. Only this one token may be outside the table before the tick.
+    PHOrbBoard projected = *board;
+    projected.types[cell] = PHOrbSpinnerType(board,cell,1);
+    if (!PHOrbBoardValid(&projected)) return false;
+    *result = projected;
+    return true;
+}
+
 uint64_t PHOrbBlockedCells(const PHOrbBoard *board) {
     if (!board || !PHOrbDimensionsSupported(board->width, board->height)) return UINT64_MAX;
     uint64_t blocked = board->spinnerMask | board->tapeMask;
@@ -898,6 +923,10 @@ static bool FishingListValid(const PHOrbBoard *board, const PHOrbRoute *route) {
         route->fishCell >= board->width * board->height || (board->spinnerColors & ~63u) ||
         PHOrbSpinnerVariants(board) < 2 || !(board->spinnerMask & (UINT64_C(1) << route->fishCell)) ||
         (board->tapeMask & (UINT64_C(1) << route->fishCell))) return false;
+    const bool returningHazards = route->hazardTakeColors[0] != 0;
+    if (returningHazards && (route->allowThornFishing || route->fishingExchangeCount > PHOrbRouteMaxHazardReturns ||
+        route->fishColor != route->fishingExchanges[0].take)) return false;
+    if (route->hazardTakeColors[1] && (!returningHazards || route->fishingExchangeCount != 2)) return false;
     const unsigned size = board->width * board->height;
     for (unsigned i = 0; i < size; ++i)
         if ((board->flags[i] & PHOrbFlagLocked) ||
@@ -909,9 +938,14 @@ static bool FishingListValid(const PHOrbBoard *board, const PHOrbRoute *route) {
         const PHOrbFishingExchange *exchange = &route->fishingExchanges[i];
         if (!exchange->entry || exchange->exit != exchange->entry + 1 || exchange->exit >= route->count ||
             (i && exchange->entry <= route->fishingExchanges[i - 1].exit) ||
-            exchange->take >= PHOrbBasicTypes || exchange->leave >= PHOrbBasicTypes || exchange->take == exchange->leave ||
-            !(board->spinnerColors & (1u << exchange->take)) || !(board->spinnerColors & (1u << exchange->leave)) ||
+            exchange->take >= PHOrbBasicTypes || !(board->spinnerColors & (1u << exchange->take)) ||
             route->cells[exchange->entry] != route->fishCell || route->cells[exchange->exit] == route->fishCell) return false;
+        if (returningHazards) {
+            const unsigned colors = route->hazardTakeColors[i];
+            if ((colors & ~board->spinnerColors) || !(colors & (1u << exchange->take)) ||
+                exchange->leave < PHOrbJammer || exchange->leave > PHOrbBomb) return false;
+        } else if (exchange->leave >= PHOrbBasicTypes || exchange->take == exchange->leave ||
+                   !(board->spinnerColors & (1u << exchange->leave))) return false;
     }
     unsigned visits = 0;
     for (unsigned step = 1; step < route->count; ++step) {
@@ -943,9 +977,12 @@ static bool ApplyFishingStep(PHOrbBoard *board, const PHOrbRoute *route, unsigne
                 (observed && board->types[to] != exchange->take)) return false;
             board->types[to] = exchange->take;
         }
-        if (step == exchange->exit && board->types[to] != exchange->leave) return false;
+        if (step == exchange->exit && (board->types[to] != exchange->leave ||
+            (route->hazardTakeColors[0] && !PHOrbCanReturnHazard(board,to)))) return false;
     }
     SwapFishingFields(board,from,to);
+    if (!observed && route->hazardTakeColors[0] && from == route->fishCell)
+        return PHOrbProjectHazardReturn(board,from,board);
     return true;
 }
 
@@ -968,7 +1005,7 @@ bool PHOrbReplayFishingStep(const PHOrbBoard *board, const PHOrbRoute *route, un
 
 bool PHOrbReplay(const PHOrbBoard *board, const PHOrbRoute *route, unsigned through, PHOrbBoard *result) {
     if (route && route->fishingExchangeCount) return ReplayFishingList(board,route,through,result);
-    if (!PHOrbBoardValid(board) || !route || !result || route->count < 1 ||
+    if (!PHOrbBoardValid(board) || !route || !result || route->hazardTakeColors[0] || route->hazardTakeColors[1] || route->count < 1 ||
         route->count > PHOrbMaxSteps + 1 || through >= route->count || route->cells[0] >= board->width * board->height) return false;
     if (!PHOrbCanStartAt(board, route->cells[0])) return false;
     const uint64_t blocked = PHOrbBlockedCells(board);

@@ -47,7 +47,7 @@ NSString *MultiplayerWaitMessage(const PHOrbSnapshot &state) {
 NSDictionary *MultiplayerTrace(const PHOrbSnapshot &state) {
     const auto &m = state.multiplayer;
     return @{@"mode":MultiplayerModeName(m.kind), @"kind":@(m.kind),
-        @"entryMode":@(state.identity.entryMode), @"selector":@(state.identity.multiplayer),
+        @"entryMode":@(state.identity.entryMode), @"selector":@(state.identity.multiplayer), @"sourceMode":@(state.identity.sourceMode),
         @"known":@(m.known), @"disabled":@(state.multiplayerDisabled), @"window":@(PHOrbMultiplayerWindow(&state)),
         @"turnSerial":@(m.turnSerial), @"teamCount":@(m.teamCount), @"localSeat":@(m.localSeat), @"viewTeam":@(m.viewTeam),
         @"localStatus":@(m.localStatus), @"networkFlags":@(m.networkFlags), @"syncState":@(m.syncState),
@@ -269,7 +269,8 @@ NSDictionary *RustFishingTimingTrace(uint16_t table, const PHOrbRoute &route,
     const auto micros = std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now() - start).count();
     const auto &value = report.reservation;
     const bool valid = value.requiredFrames != 0;
-    return @{@"generation":generation, @"abiVersion":@1, @"scope":@"selected-exchange-route",
+    return @{@"generation":generation, @"abiVersion":@1,
+        @"scope":route.hazardTakeColors[0] ? @"selected-hazard-return-route" : @"selected-exchange-route",
         @"status":@(report.status), @"reason":@(report.reason), @"mismatchExchange":@(report.exchange),
         @"comparisonMicros":@(micros), @"summarySource":valid ? (report.usedRust ? @"rust" : @"cpp") : (id)NSNull.null,
         @"waitFramesByTake":FishingWaitsTrace(value.waits,valid ? route.fishingExchangeCount : 0),
@@ -522,7 +523,8 @@ NSDictionary *EvaluationTrace(const PHOrbEvaluation &value, const PHOrbGoalSet &
             @"untimedAttackBaseline":@(value.attackUntimedBaseline),@"nativeActivationVerified":@NO,
             @"colorScope":@"existing-orbs-per-phase-no-random-refill",@"damageVerified":@NO},
         @"minimalRecoveryRoute":@(value.minimalRoute),
-        @"unmatchedBombs":@(value.unmatchedBombs), @"heartFours":@(value.heartFours), @"heartMatches":@(value.heartMatches)};
+        @"unmatchedBombs":@(value.unmatchedBombs), @"remainingHazards":@(value.remainingHazards),
+        @"heartFours":@(value.heartFours), @"heartMatches":@(value.heartMatches)};
 }
 NSDictionary *FixedConstraintTrace(const PHOrbEvaluation &value, const PHOrbFixedBoardPolicy &policy,
     const PHOrbBoard &board, NSString *scope) {

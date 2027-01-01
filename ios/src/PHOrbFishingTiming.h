@@ -23,6 +23,22 @@ inline uint32_t PHOrbFishingWaitUpperFrames(unsigned table, const PHOrbTimedFish
     return (colors - 1) * timing.spinnerPeriodFrames + timing.minimumTakeCountdown + 1;
 }
 
+// A hazard exit can accept several proved entry colors. Count enabled but
+// unusable colors across the wrap, including a just-closed input window.
+inline uint32_t PHOrbHazardEntryWaitFrames(unsigned table, unsigned takeColors,
+    const PHOrbTimedFishingTiming &timing) {
+    if (!timing.allowDonorWindow || !timing.minimumTakeCountdown || !takeColors ||
+        (takeColors & ~table) || !PHOrbFishingWaitUpperFrames(table,timing)) return 0;
+    unsigned gap = 0, longest = 0;
+    for (unsigned i = 0; i < 2 * PHOrbBasicTypes; ++i) {
+        const auto bit = 1u << (i % PHOrbBasicTypes);
+        if (!(table & bit)) continue;
+        gap = (takeColors & bit) ? 0 : gap + 1;
+        longest = std::max(longest,gap);
+    }
+    return longest * timing.spinnerPeriodFrames + timing.minimumTakeCountdown + 1;
+}
+
 // The native color table advances to the next set bit, wrapping at heart.
 // Equal colors mean a complete cycle when the current window has closed.
 inline unsigned PHOrbFishingTicks(unsigned table, unsigned color, unsigned target) {
@@ -114,6 +130,33 @@ inline PHOrbTimedFishingReservation PHOrbFishingRouteReservation(unsigned table,
     if (!PHOrbFishingRouteWaits(table,moves,exchanges,takes,timing,waits)) return {};
     const uint32_t total = std::accumulate(waits,waits + takes,0u);
     auto result = PHOrbFishingBudget(moves,takes,total,timing);
+    if (result.valid) std::copy_n(waits,takes,result.waitFramesByTake);
+    return result;
+}
+
+// Each returned hazard must settle and enter the color table on a native
+// tick, even at the last exit. Reserve that tick separately from the entry
+// window. The common budget covers one settle per donor plus final capture.
+inline PHOrbTimedFishingReservation PHOrbHazardFishingReservation(unsigned table, const PHOrbRoute &route,
+    const PHOrbTimedFishingTiming &timing) {
+    const unsigned takes = route.fishingExchangeCount;
+    if (!takes || takes > PHOrbRouteMaxHazardReturns || route.count < 3 || route.count > PHOrbMaxSteps + 1 ||
+        (takes == 1 && route.hazardTakeColors[1])) return {};
+    uint32_t waits[PHOrbRouteMaxHazardReturns]{};
+    unsigned previousExit = 0;
+    for (unsigned i = 0; i < takes; ++i) {
+        const auto &change = route.fishingExchanges[i];
+        const unsigned colors = route.hazardTakeColors[i];
+        if (change.entry <= previousExit || change.exit != change.entry + 1 || change.exit >= route.count ||
+            change.take >= PHOrbBasicTypes || !(colors & (1u << change.take)) ||
+            change.leave < PHOrbJammer || change.leave > PHOrbBomb) return {};
+        const auto entry = PHOrbHazardEntryWaitFrames(table,colors,timing);
+        if (!entry) return {};
+        waits[i] = entry + timing.spinnerPeriodFrames + 1;
+        previousExit = change.exit;
+    }
+    const auto total = std::accumulate(waits,waits + takes,0u);
+    auto result = PHOrbFishingBudget(route.count - 1,takes,total,timing);
     if (result.valid) std::copy_n(waits,takes,result.waitFramesByTake);
     return result;
 }

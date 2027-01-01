@@ -31,11 +31,22 @@
       text('import-status', '已載入 ' + records.length + ' 筆。' + imported.warnings.join('；')); renderRecord();
     } catch (error) { showError(error); }
   }
+  function phaseSource(record) {
+    const phases = record.phases;
+    if (phases.source === 'predicted-board') return '求路預測盤 · ';
+    if (phases.source !== 'predicted-board-representative-takes') return '';
+    const takes = list(phases.representativeTakes).map(color => M.COLORS[color] || '未知').join(' → ');
+    return '求路預測盤 · 下表代表取色 ' + (takes || '未記錄') + ' · 共 ' + number(phases.takeCombinationCount) +
+      ' 組取色，C++ 已核對 ' + number(record.search.cppVerifiedPhaseCount) + ' 組相位 · ';
+  }
   function renderRecord() {
     current = records[Number($('record').value)]; if (!current) return;
     const r = current, e = r.evaluation, t = r.objectives;
     text('record-label', r.label); text('status', r.status); text('tier', tiers[t.teamTurnTier] || value(t.teamTurnTier));
-    text('goals-met', bool(e.goalsMet)); text('release', r.isExecution ? bool(r.raw.releaseConfirmed) : '搜尋記錄');
+    const incomplete = r.hazard && r.isExecution && !r.replay.items.length;
+    const cleanup = incomplete && r.cancelled && r.raw.releaseConfirmed === true;
+    text('goals-met', incomplete ? (r.cancelled ? '已中止' : '未確認') : bool(e.goalsMet));
+    text('release', r.isExecution ? (cleanup ? '清理放手' : bool(r.raw.releaseConfirmed)) : '搜尋記錄');
     text('reason', [r.raw.reason, t.teamTurnReason].filter(v => typeof v === 'string').join('。'));
     $('warnings').replaceChildren(...r.warnings.map(w => element('li', w)));
     text('evaluation-scope', (r.isExecution ? '放手階段記錄的評估：' : r.isAttempt ? '這次候選的搜尋評估：' : '已選路線的搜尋評估：') +
@@ -52,15 +63,20 @@
       ['有效回血進度', e.healingPreferenceProgress], ['回血偏好目標', e.healingPreferenceTarget], ['攻擊消法分數', e.attackShapeHeuristic],
       ['敵傷／生存資料', t.teamTurnThreat]]);
     const phases = M.phaseRows(r);
-    const phaseSource = r.phases.source === 'predicted-board' ? '求路預測盤 · ' : '';
-    text('phase-scope', phases.length ? phaseSource + value(r.phases.scope) + (r.phases.firstWaveOnly === true ? ' · 首消' : ' · 記錄的消除範圍') :
+    text('phase-scope', phases.length ? phaseSource(r) + value(r.phases.scope) + (r.phases.firstWaveOnly === true ? ' · 首消' : ' · 記錄的消除範圍') :
       r.phases.valid === true && r.phases.applicable === false ? '這筆記錄沒有適用的顏色條款' : '這筆記錄未附有效相位評估');
     $('phases').replaceChildren(...phases.map(p => { const row = element('div', undefined, 'phase');
       row.append(element('strong', p.label), element('p', p.message), element('span', '已消顏色：' + p.matched)); return row; }));
     renderBeam(r.beam);
     $('view').replaceChildren();
-    option($('view'), 'route', r.replay.items.length ? '路徑交換重播' : '原盤與路徑位置');
-    if (r.predicted) option($('view'), 'predicted', '記錄的預測盤面');
+    let routeLabel = r.replay.items.length ? '路徑交換重播' : '原盤與路徑位置';
+    if (r.hazard && r.replay.items.length) routeLabel = r.isExecution ? '實機換色重播' : '預測路徑重播';
+    option($('view'), 'route', routeLabel);
+    if (r.predicted) {
+      const sources = {'representative-takes': '預測盤面（代表取色）', 'observed-takes': '預測盤面（已確認取色）',
+        'observed-and-representative-takes': '預測盤面（部分取色已確認）'};
+      option($('view'), 'predicted', sources[r.raw.predictedBoardSource] || '記錄的預測盤面');
+    }
     if (r.observed) option($('view'), 'observed', '記錄的觀測盤面');
     $('step').max = String(Math.max(0, r.path.length - 1)); $('step').value = '0';
     text('route', r.path.join(' → ') + (r.exchanges.length ? '\n取色交換：\n' + JSON.stringify(r.exchanges, null, 2) : ''));

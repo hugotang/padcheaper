@@ -58,6 +58,132 @@ const one = value => parse(value).records[0];
   assert.equal(one(unknown).replay.items.length, 0, 'dynamic colours require a recorded exchange');
 }
 {
+  // 0.5.115-rust G30, df4553e21324 line 820. The path and readbacks below
+  // are synthetic: the original phone search stopped before the first swap.
+  const board = F.board();
+  board.types = [9, 2, 5, 6, 2, 2, 2, 5, 4, 2, 2, 2, 5, 3, 2, 2, 4, 5, 4, 3, 5, 5, 3, 5, 2, 3, 3, 2, 2, 3];
+  for (const i of [4, 6, 7, 9, 10, 16, 18, 22, 25, 27]) board.enhancementBits[i] = 1031127695;
+  board.spinnerMask = 2 ** 17;
+  const path = [7, 0, 1, 8, 7, 2, 9, 8, 15, 10, 9, 16, 10, 11, 17, 16,
+    10, 3, 9, 2, 1, 8, 2, 9, 16, 17, 10, 5, 11, 10, 9, 16, 15, 22];
+  const exchanges = [{entry: 14, exit: 15, take: 4, leave: 9, takeColors: 63},
+    {entry: 25, exit: 26, take: 3, leave: 6, takeColors: 63}];
+  const multiplayer = {kind: 0, selector: 0, entryMode: 1, sourceMode: 0};
+  const route = {path, diagonal: true, fishing: true, fishCell: 17, fishColor: 4};
+  const trace = {...route, board, multiplayer, hazardFishingSelected: true, fishingExchanges: exchanges};
+  const [predicted, candidate] = parse({...trace, candidateAttempts: [{...route, hazardFishing: true, exchanges}]}).records;
+  assert.equal(predicted.replay.items.length, 34);
+  assert.match(predicted.replay.reason, /預測.*首色.*火/);
+  assert.equal(predicted.replay.items[14].types[16], 9);
+  assert.equal(predicted.replay.items[15].types[17], 0);
+  assert.equal(predicted.replay.items[25].types[10], 6);
+  assert.equal(predicted.replay.items[26].types[17], 0);
+  assert.deepEqual(candidate.replay, predicted.replay, 'a candidate uses its own exchanges with the search board and mode');
+
+  const actual = {path, fishing: true, fishCell: 17, startBoard: board, multiplayer, fishColor: 5,
+    status: 'released', releaseConfirmed: true, confirmedSteps: 33, search: {hazardFishingSelected: true, diagonal: true},
+    fishingExchanges: [{...exchanges[0], take: 5}, {...exchanges[1], take: 2}],
+    fishEntries: [{exchange: 0, step: 14, cell: 17, color: 5, confirmed: true, exitConfirmed: true, convertedColor: 0},
+      {exchange: 1, step: 25, cell: 17, color: 2, confirmed: true, exitConfirmed: true, convertedColor: 0}]};
+  const replay = one(actual).replay;
+  assert.match(replay.reason, /實機.*讀回/);
+  assert.equal(replay.items[15].types[17], 0);
+  assert.equal(replay.items[25].types[16], 2, 'a later entry uses its recorded take after the conversion');
+  assert.equal(replay.items[33].types[5], 5);
+  assert.equal(replay.items[33].types[9], 2);
+  assert.equal(replay.items[33].types[17], 0);
+  assert.equal(replay.items[33].enhancementBits[22], 1031127695, 'held token metadata follows the hand');
+
+  // All conversions have receipts by step 26. A stop there still retains the
+  // entire planned suffix, and a stop at release can retain a valid evaluation.
+  for (const confirmedSteps of [26, 33]) {
+    const interrupted = {...actual, status: 'cancelled-released', confirmedSteps,
+      releaseEvaluation: confirmedSteps === 33 ? {valid: true, goalsMet: true} : {},
+      predictedBoard: replay.items[33], predictedBoardSource: 'observed-takes', generation: 30,
+      capturedSearch: {...trace, generation: 30}};
+    const [cleanup, search] = parse({lastSpinnerFailure: interrupted}).records;
+    assert.equal(cleanup.cancelled, true);
+    assert.equal(cleanup.replay.items.length, 0, 'a cleanup release never certifies the entire path');
+    assert.match(cleanup.replay.reason, /執行中止/);
+    assert.ok(cleanup.replay.reason.includes(confirmedSteps + '／33'));
+    assert.equal(cleanup.raw.predictedBoardSource, 'observed-takes');
+    assert.deepEqual(cleanup.predicted, replay.items[33], 'the prediction remains available separately');
+    assert.deepEqual(search.replay, predicted.replay, 'the captured search retains its own representative takes');
+  }
+  const waiting = one({...actual, status: 'dragging', confirmedSteps: 26, releaseConfirmed: false});
+  assert.equal(waiting.replay.items.length, 0);
+  assert.match(waiting.replay.reason, /尚未確認/);
+
+  for (const leave of [6, 7, 8, 9]) {
+    const donor = JSON.parse(JSON.stringify(board));
+    donor.spinnerColors = 60;
+    donor.types[0] = leave; donor.flags[0] = 0x1004; donor.blindTurns[0] = 3;
+    const single = one({...trace, board: donor, path: path.slice(0, 16), fishingExchanges: [{...exchanges[0], leave, takeColors: 60}]});
+    const converted = single.replay.items[15];
+    assert.equal(converted.types[17], 2, 'projection uses the first enabled colour');
+    assert.equal(converted.flags[17], 0x1000);
+    assert.equal(converted.blindTurns[17], 3);
+  }
+
+  function reject(record, change) {
+    const copy = JSON.parse(JSON.stringify(record));
+    change(copy);
+    assert.equal(one(copy).replay.items.length, 0, 'inconsistent hazard data must suppress the entire replay');
+  }
+  reject(trace, r => { delete r.multiplayer; });
+  reject(trace, r => { delete r.multiplayer.sourceMode; });
+  reject(trace, r => { r.multiplayer.sourceMode = 1; });
+  reject(trace, r => { r.multiplayer.entryMode = 7; });
+  reject(trace, r => { r.multiplayer.selector = 2; });
+  reject(trace, r => { r.board.spinnerColors = 127; });
+  reject(trace, r => { r.board.spinnerColors = 59; });
+  reject(trace, r => { r.board.spinnerMask += 2 ** 3; });
+  reject(trace, r => { r.board.flags[24] = 0x800; });
+  reject(trace, r => { r.board.flags[24] = 0x80000; });
+  reject(trace, r => { r.board.tapeMask = 2 ** 24; });
+  reject(trace, r => { delete r.fishColor; });
+  reject(trace, r => { r.fishColor = 3; });
+  reject(trace, r => { delete r.board.flags; });
+  reject(trace, r => { r.board.fixedStart = 2; });
+  reject(trace, r => { r.fishingExchanges.forEach(e => { delete e.takeColors; }); });
+  reject(trace, r => { delete r.fishingExchanges[0].takeColors; });
+  reject(trace, r => { r.fishingExchanges[0].takeColors = 32; });
+  reject(trace, r => { r.fishingExchanges[1].leave = 5; });
+  reject(trace, r => { r.board.types[0] = 8; });
+  for (const flag of [0x800, 0x4000, 0x8000, 0x20000, 0x80000, 0x800000]) reject(trace, r => { r.board.flags[0] = flag; });
+  reject(trace, r => { r.board.enhancementBits[3] = 1031127695; });
+  reject(trace, r => { r.board.enhancementBits[24] = 0x7fc00000; });
+  reject(trace, r => { r.board.types[24] = 7; r.board.enhancementBits[24] = 1031127695; });
+  const weakened = JSON.parse(JSON.stringify(trace));
+  weakened.board.enhancementBits[24] = 0xbf800000;
+  assert.equal(one(weakened).replay.items[33].enhancementBits[24], 0xbf800000,
+    'ordinary weakened orbs retain their signed enhancement bits');
+  for (const field of ['status', 'confirmedSteps', 'releaseConfirmed']) reject(actual, r => { delete r[field]; });
+  reject(actual, r => { r.confirmedSteps = 26; });
+  reject(actual, r => { r.releaseConfirmed = false; });
+  reject(actual, r => { r.status = 'cancelled'; });
+  reject(actual, r => {
+    delete r.fishingExchanges;
+    r.path = path.slice(0, 15);
+    r.confirmedSteps = 14;
+  });
+  reject(actual, r => { delete r.fishEntries; });
+  reject(actual, r => { r.fishEntries.pop(); });
+  for (const field of ['exchange', 'step', 'cell', 'color', 'confirmed', 'exitConfirmed', 'convertedColor'])
+    reject(actual, r => { delete r.fishEntries[1][field]; });
+  reject(actual, r => { r.fishEntries[1].confirmed = false; });
+  reject(actual, r => { r.fishEntries[0].exitConfirmed = false; });
+  reject(actual, r => { r.fishEntries[0].color = 4; });
+  reject(actual, r => { r.fishEntries[0].step = 25; });
+  reject(actual, r => { r.fishEntries[1].convertedColor = 6; });
+  reject(actual, r => { r.fishEntries[1].convertedColor = 4; });
+  reject(trace, r => {
+    r.board.types[23] = 8;
+    r.path.push(17, 23);
+    r.fishingExchanges.push({entry: 34, exit: 35, take: 3, leave: 8, takeColors: 63});
+  });
+}
+{
   const prediction = {valid: true, applicable: true, source: 'predicted-board', colorClauseCount: 0,
     phases: [{sharedPhase: 1, independentPhase: 0, firstWaveCombos: 4, combos: 5, goalsMet: true,
       originalLeaderMet: false, pureColumnGroups: [0, 0, 1, 0, 0, 0], rowGroups: [0, 1, 0, 0, 0, 0],

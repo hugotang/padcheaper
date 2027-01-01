@@ -343,6 +343,82 @@ static void FishingTimingCases() {
     reject([](auto &input) { input.spinnerColors = 33; }, "out-of-table donor accepted");
     reject([](auto &input) { input.framesPerMove = UINT32_MAX; }, "move overflow accepted");
     reject([](auto &input) { input.inputAndCaptureFrames = UINT32_MAX; }, "total overflow accepted");
+
+    // G30 stopped before input. Both schedules are hand-constructed for
+    // the 180-frame window after its first-swap debit.
+    timing.remainingFrames = 180;
+    route.count = 22;
+    route.fishingExchangeCount = 1;
+    route.fishingExchanges[0] = {14, 15, 0, PHOrbBomb};
+    route.hazardTakeColors[0] = 63;
+    check(63, {{38}, 42, 38, 12, 104, 1}, "G30 bomb includes the first enabled native tick after its exit");
+    route.count = 34;
+    route.fishingExchangeCount = 2;
+    route.fishingExchanges[1] = {25, 26, 5, PHOrbJammer};
+    route.hazardTakeColors[1] = 63;
+    check(63, {{38, 38}, 66, 76, 18, 172, 1}, "G30 bomb then jammer charges both conversions");
+    timing.remainingFrames = 172;
+    check(63, {{38, 38}, 66, 76, 18, 172, 0}, "equal hazard reservation must refuse input");
+    timing.remainingFrames = 180;
+    route.hazardTakeColors[1] = 42;
+    const PHOrbRustFishingReservation restricted{{38, 68}, 66, 106, 18, 202, 0};
+    check(63, restricted, "one missed color between allowed entries adds one period to the second wait");
+    const auto hazardFallback = [&](decltype(&ph_orb_hazard_fishing_timing_v1) reserve, const char *reason, int exchange) {
+        const auto report = CompareRustFishingTiming(63, route, timing, ph_orb_fishing_timing_v1, reserve);
+        Require(!report.usedRust && !std::strcmp(report.status, "mismatch") && !std::strcmp(report.reason, reason) &&
+            report.exchange == exchange && same(report.reservation, restricted), "hazard mismatch lost the C++ reservation");
+    };
+    hazardFallback([](PHOrbRustFishingTiming, uint8_t, uint8_t) { return PHOrbRustFishingReservation{}; }, "rust-rejected", -1);
+    hazardFallback([](PHOrbRustFishingTiming input, uint8_t first, uint8_t second) {
+        auto changed = ph_orb_hazard_fishing_timing_v1(input, first, second);
+        ++changed.waits[1];
+        return changed;
+    }, "take-wait", 1);
+    hazardFallback([](PHOrbRustFishingTiming input, uint8_t first, uint8_t second) {
+        auto changed = ph_orb_hazard_fishing_timing_v1(input, first, second);
+        changed.fits = 1;
+        return changed;
+    }, "fits", -1);
+
+    route.count = 5;
+    route.fishingExchanges[0] = {1, 2, 1, PHOrbMortalPoison};
+    route.fishingExchanges[1] = {3, 4, 5, PHOrbPoison};
+    route.hazardTakeColors[0] = 6;
+    route.hazardTakeColors[1] = 32;
+    check(38, {{68, 98}, 8, 166, 18, 204, 0}, "sparse table counts only enabled colors including the last exit");
+    // Cover every basic table and every nonempty subset of accepted colors,
+    // including the gap from the last accepted rank back to the first.
+    route.fishingExchangeCount = 1;
+    route.hazardTakeColors[1] = 0;
+    unsigned hazardMasks = 0;
+    for (unsigned table = 1; table < 64; ++table) {
+        if (ColorCount(table) < 2) continue;
+        for (unsigned mask = table; mask; mask = (mask - 1) & table) {
+            route.hazardTakeColors[0] = uint8_t(mask);
+            route.fishingExchanges[0].take = uint8_t(__builtin_ctz(mask));
+            Require(PHOrbCompareRustFishingTiming(uint16_t(table), route, timing).usedRust,
+                "Rust enabled-rank gaps differ from the C++ circular scan");
+            ++hazardMasks;
+        }
+    }
+
+    const PHOrbRustFishingTiming hazards{180, 2, 6, 12, 30, 6, 63, 33, 2,
+        {{14, 15, 0, PHOrbBomb}, {25, 26, 5, PHOrbJammer}}};
+    Require(same(ph_orb_fishing_timing_v1(hazards), {}) && same(ph_orb_hazard_fishing_timing_v1(valid, 63, 63), {}),
+        "ordinary and hazard ABI inputs must stay distinct");
+    Require(same(ph_orb_hazard_fishing_timing_v1(hazards, 0, 63), {}) &&
+        same(ph_orb_hazard_fishing_timing_v1(hazards, 63, 31), {}) &&
+        same(ph_orb_hazard_fishing_timing_v1(hazards, 127, 63), {}), "invalid take masks accepted");
+    auto invalid = hazards;
+    invalid.exchangeCount = 1;
+    Require(same(ph_orb_hazard_fishing_timing_v1(invalid, 63, 63), {}), "unused second mask accepted");
+    invalid.exchangeCount = 3;
+    invalid.exchanges[2] = {27, 28, 2, PHOrbPoison};
+    Require(same(ph_orb_hazard_fishing_timing_v1(invalid, 63, 63), {}), "third hazard accepted");
+    invalid = hazards;
+    invalid.exchanges[1].leave = 10;
+    Require(same(ph_orb_hazard_fishing_timing_v1(invalid, 63, 63), {}), "unknown hazard accepted");
+    std::printf("Rust/C++ hazard timing: %u table and mask pairs\n", hazardMasks);
 }
 
 static void RemovalCases() {

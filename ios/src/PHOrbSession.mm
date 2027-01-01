@@ -93,6 +93,8 @@ double FishWaitSeconds(const PHOrbSnapshot &state) {
 }
 PHOrbTimedFishingTiming MultiFishingTiming(const PHOrbSnapshot &state);
 PHOrbTimedFishingReservation RouteFishingReservation(const PHOrbSnapshot &state, const PHOrbRoute &route) {
+    if (route.hazardTakeColors[0])
+        return PHOrbHazardFishingReservation(state.board.spinnerColors,route,MultiFishingTiming(state));
     return PHOrbFishingRouteReservation(state.board.spinnerColors,route.count - 1,
         route.fishingExchanges,route.fishingExchangeCount,MultiFishingTiming(state));
 }
@@ -152,7 +154,7 @@ PHOrbMasterTiming MasterTimingForState(const PHOrbSnapshot &state) {
     }
     return result;
 }
-NSString *FishingEligibilityReason(const PHOrbSnapshot &state, bool boundManualOnce, bool automatic, unsigned requiredTakes = 0) {
+NSString *FishingSourceEligibilityReason(const PHOrbSnapshot &state, bool boundManualOnce, bool automatic) {
     if (state.multiplayerDisabled || !state.present || !state.valid) return @"state-unavailable";
     if (!PHBattleIsSinglePlayer(state.identity.entryMode,state.identity.multiplayer)) {
         const bool continuation = state.multiplayer.kind == PHOrbMultiplayerThreeSolo;
@@ -169,6 +171,11 @@ NSString *FishingEligibilityReason(const PHOrbSnapshot &state, bool boundManualO
     if (!state.spinnerCountdownKnown || state.spinnerCountdown > state.spinnerPeriodFrames ||
         state.spinnerPeriodFrames < FishMinPeriod || state.fps < 15 || state.fps > 120) return @"timing-unavailable";
     if (!state.orbMotionKnown) return @"motion-unavailable";
+    return @"eligible";
+}
+NSString *FishingEligibilityReason(const PHOrbSnapshot &state, bool boundManualOnce, bool automatic, unsigned requiredTakes = 0) {
+    NSString *reason = FishingSourceEligibilityReason(state,boundManualOnce,automatic);
+    if (![reason isEqual:@"eligible"]) return reason;
     // The explicit exchange list uses a bounded wait plus settling even for
     // one take. The original single-entry route reserves a whole cycle.
     if (requiredTakes) {
@@ -176,6 +183,42 @@ NSString *FishingEligibilityReason(const PHOrbSnapshot &state, bool boundManualO
         if (requiredTakes > PHOrbFishingExchangeLimit(state.board.spinnerColors,MultiFishingTiming(state),PHOrbMaxSteps))
             return @"insufficient-time";
     } else if (TimeAvailable(state) <= FishWaitSeconds(state) + TimeMargin + 2 * StepDuration(state)) return @"insufficient-time";
+    return @"eligible";
+}
+// Fewer than a group cannot be matched on the first removal. Ordinary
+// swaps and basic-color exchanges preserve this count on a basic spinner.
+unsigned RequiredBombReturns(const PHOrbBoard &board) {
+    const unsigned bombs = unsigned(std::count(board.types,board.types + board.width * board.height,PHOrbBomb));
+    return bombs < std::max(3u,unsigned(board.minMatch)) || (board.unmatchableColors & (1u << PHOrbBomb)) ? bombs : 0;
+}
+NSString *HazardFishingEligibilityReason(const PHOrbSnapshot &state, unsigned requiredHearts, unsigned steps) {
+    NSString *source = FishingSourceEligibilityReason(state,false,false);
+    if (![source isEqual:@"eligible"]) return source;
+    if (!state.ordinary || state.spinnerReadStatus != PHOrbSpinnerReady) return @"spinner-not-ready";
+    const auto &board = state.board;
+    if (!(board.spinnerMask & ~board.tapeMask)) return @"taped-spinner";
+    if ((board.minErase && board.minErase != 3) || board.minMatch > 5) return @"unsupported-match-rule";
+    unsigned donors = 0, bombs = 0;
+    bool canStart = false;
+    for (unsigned i = 0; i < board.width * board.height; ++i) {
+        if (board.flags[i] & (PHOrbFlagLocked | PHOrbFlagThorn)) return @"locked-or-thorn-token";
+        if (PHOrbCanReturnHazard(&board,i)) {
+            ++donors;
+            bombs += board.types[i] == PHOrbBomb;
+        }
+        canStart |= (board.spinnerColors & (1u << board.types[i])) && PHOrbCanStartAt(&board,i);
+    }
+    if (!donors) return @"no-returnable-hazard";
+    if (!canStart) return @"no-eligible-start";
+    const unsigned requiredBombs = RequiredBombReturns(board);
+    const unsigned takes = std::max({1u,requiredBombs,requiredHearts});
+    if (takes > PHOrbRouteMaxHazardReturns || takes > donors || bombs < requiredBombs) return @"insufficient-donors";
+    if (requiredHearts && !(board.spinnerColors & (1u << 5))) return @"missing-spinner-color";
+    const auto timing = MultiFishingTiming(state);
+    const auto table = board.spinnerColors;
+    const unsigned wait = (takes - requiredHearts) * PHOrbHazardEntryWaitFrames(table,table,timing) +
+        requiredHearts * PHOrbHazardEntryWaitFrames(table,1u << 5,timing) + takes * (timing.spinnerPeriodFrames + 1);
+    if (steps < 2 * takes || !PHOrbFishingBudget(2 * takes,takes,wait,timing).fits) return @"insufficient-time";
     return @"eligible";
 }
 NSString *MultiFishingEligibilityReason(const PHOrbSnapshot &state, bool boundManualOnce, bool automatic,
@@ -274,11 +317,6 @@ bool HasRouteTime(const PHOrbSnapshot &state, const PHOrbRoute &route, double de
         state.multiplayer.kind == PHOrbMultiplayerThreeSolo ||
         required + delay <= state.multiplayer.remainingSeconds;
 }
-bool SameFishingPosition(const PHOrbSnapshot &current, const PHOrbSnapshot &expected, const PHOrbRoute &route) {
-    if (!route.fishingExchangeCount) return SamePosition(current,expected);
-    return PHOrbSameTurn(&current,&expected) && PHOrbSameLeaders(&current,&expected) && current.moves == expected.moves &&
-        PHOrbSameFishingPlanBoard(&current.board,&expected.board,route.fishCell,current.dragged);
-}
 int FishingExchangeAt(const PHOrbRoute &route, unsigned step, bool exit) {
     for (unsigned i = 0; i < route.fishingExchangeCount; ++i)
         if ((exit ? route.fishingExchanges[i].exit : route.fishingExchanges[i].entry) == step) return int(i);
@@ -291,13 +329,60 @@ bool FishingTimingUnchanged(const PHOrbSnapshot &current, const PHOrbSnapshot &o
         current.spinnerPeriodFrames == origin.spinnerPeriodFrames && current.fps == origin.fps &&
         current.board.spinnerMask == origin.board.spinnerMask && current.board.spinnerColors == origin.board.spinnerColors;
 }
+// The only out-of-table board accepted during a drag is the exact raw
+// donor just deposited on this exit. Project copies for metadata and phase
+// comparison only. No projected color is ever submitted as a native read.
+bool SameFishingBoard(const PHOrbSnapshot &current, const PHOrbBoard &expected,
+    const PHOrbRoute &route, unsigned step, uintptr_t held) {
+    const unsigned fish = route.fishCell;
+    if (fish >= PHOrbMaxCells || step >= route.count) return false;
+    if (route.hazardTakeColors[0] && step && current.firstSwapPending) return false;
+    if (!route.hazardTakeColors[0] || expected.types[fish] < PHOrbJammer)
+        return PHOrbSameFishingPlanBoard(&current.board,&expected,fish,held);
+    const int index = FishingExchangeAt(route,step,true);
+    if (index < 0 || expected.types[fish] != route.fishingExchanges[index].leave ||
+        !current.ordinary || current.firstSwapPending || !current.orbMotionKnown || !current.spinnerCountdownKnown ||
+        current.multiplayer.kind != PHOrbMultiplayerNone || !PHBattleIsSinglePlayer(current.identity.entryMode,current.identity.multiplayer) ||
+        !held || current.dragged != held || current.board.tokens[route.cells[step]] != held ||
+        !expected.tokens[fish] || expected.tokens[fish] == held || current.board.tokens[fish] != expected.tokens[fish]) return false;
+    PHOrbBoard projected{};
+    if (!PHOrbProjectHazardReturn(&expected,fish,&projected)) return false;
+    if (current.board.types[fish] == expected.types[fish]) {
+        PHOrbBoard observed{};
+        return current.spinnerReadStatus == PHOrbSpinnerBadPhase &&
+            (current.orbMotion[fish] == 3 || current.orbMotion[fish] == 0) &&
+            PHOrbProjectHazardReturn(&current.board,fish,&observed) &&
+            PHOrbSameFishingPlanBoard(&observed,&projected,fish,held);
+    }
+    return current.spinnerReadStatus == PHOrbSpinnerReady && !current.orbMotion[fish] &&
+        current.board.types[fish] == projected.types[fish] &&
+        PHOrbSameFishingPlanBoard(&current.board,&projected,fish,held);
+}
+bool SameFishingPosition(const PHOrbSnapshot &current, const PHOrbSnapshot &expected,
+    const PHOrbRoute &route, unsigned step) {
+    if (!route.fishingExchangeCount) return SamePosition(current,expected);
+    if (!PHOrbSameTurn(&current,&expected) || !PHOrbSameLeaders(&current,&expected) ||
+        current.moves != expected.moves) return false;
+    const unsigned fish = route.fishCell;
+    // A raw donor may skip a tick while moving. Once settled it must
+    // convert on the first tick, without restarting its wait on a wrap.
+    if (route.hazardTakeColors[0] && expected.board.types[fish] >= PHOrbJammer) {
+        const bool tick = current.spinnerCountdown > expected.spinnerCountdown;
+        const bool converted = current.board.types[fish] < PHOrbBasicTypes;
+        if (converted && !tick) return false;
+        if (!expected.orbMotion[fish] && (current.orbMotion[fish] || (tick && !converted))) return false;
+    }
+    return SameFishingBoard(current,expected.board,route,step,current.dragged);
+}
 bool MultiFishingReadyToEnter(const PHOrbSnapshot &state, const PHOrbRoute &route, unsigned step) {
     const int index = FishingExchangeAt(route,step,false);
     if (index < 0) return false;
-    const auto &exchange = route.fishingExchanges[index];
+    const unsigned color = state.board.types[route.fishCell];
+    const unsigned colors = route.hazardTakeColors[0] ? route.hazardTakeColors[index] :
+        1u << route.fishingExchanges[index].take;
     return state.orbMotionKnown && state.orbMotion[route.fishCell] == 0 && state.spinnerCountdownKnown &&
-        state.spinnerCountdown >= FishMinCountdown && state.board.types[route.fishCell] == exchange.take &&
-        (state.board.spinnerColors & (1u << exchange.take));
+        state.spinnerCountdown >= FishMinCountdown && color < PHOrbBasicTypes &&
+        (state.board.spinnerColors & colors & (1u << color));
 }
 
 bool RemainingFishingThornBudget(const PHOrbSnapshot &state, const PHOrbRoute &route, unsigned confirmed) {
@@ -355,6 +440,47 @@ FishingTimeCheck RemainingFishingTime(const PHOrbSnapshot &state, const PHOrbRou
             }
         }
         return reserve(wait,unsigned(takePending),nextIsTake && !state.orbMotion[route.fishCell]);
+    }
+    if (route.hazardTakeColors[0]) {
+        const auto reserved = PHOrbHazardFishingReservation(state.board.spinnerColors,route,timing);
+        if (!reserved.valid) return {};
+        const unsigned fish = route.fishCell, tick = timing.spinnerPeriodFrames + 1;
+        const unsigned settle = timing.settleFramesPerWait;
+        const bool raw = state.board.types[fish] >= PHOrbJammer;
+        unsigned total = 0, pending = 0, nextWait = 0;
+        bool observed = false;
+        for (unsigned i = 0; i < route.fishingExchangeCount; ++i) {
+            const auto &change = route.fishingExchanges[i];
+            if (confirmed > change.exit || (confirmed == change.exit && !raw)) continue;
+            unsigned wait = tick + settle;
+            if (confirmed < change.entry) {
+                unsigned entry = reserved.waitFramesByTake[i] - tick;
+                if (!raw && readyForNextStep && confirmed + 1 == change.entry && !state.orbMotion[fish]) {
+                    entry = UINT32_MAX;
+                    for (unsigned colors = route.hazardTakeColors[i]; colors; colors &= colors - 1)
+                        entry = std::min(entry,PHOrbFishingObservedWaitFrames(state.board.spinnerColors,
+                            state.board.types[fish],unsigned(__builtin_ctz(colors)),state.spinnerCountdown,timing));
+                    if (entry == UINT32_MAX) return {};
+                    observed = true;
+                }
+                wait += entry;
+            } else if (confirmed == change.exit) {
+                if (state.board.types[fish] != change.leave || donorExitFrames < timing.remainingFrames) return {};
+                const unsigned spent = donorExitFrames - timing.remainingFrames;
+                if (state.orbMotion[fish] == 3 && spent < settle) wait -= spent;
+                else if (!state.orbMotion[fish] && spent + state.spinnerCountdown < settle + tick) {
+                    wait = state.spinnerCountdown + 1;
+                    observed = true;
+                } else return {};
+            }
+            if (!pending) nextWait = wait;
+            total += wait;
+            ++pending;
+        }
+        if (raw || confirmed + 1 != route.count || !MultiFishingReadyToRelease(state)) total += settle;
+        auto check = reserve(total,pending,observed);
+        check.nextWaitFrames = nextWait;
+        return check;
     }
     uint32_t plannedWaits[PHOrbRouteMaxFishingExchanges]{};
     if (!PHOrbFishingRouteWaits(state.board.spinnerColors,route.count - 1,route.fishingExchanges,
@@ -440,9 +566,13 @@ NSDictionary *FixedEffectTrace(const PHOrbSnapshot &state, NSString *stage, NSSt
         @"uncoveredEffects":known ? @(effects.enemyEffects & ~effects.playerBypass & 15u) : (id)NSNull.null};
 }
 
-NSDictionary *FishingEvaluationTrace(const PHOrbEvaluation &value, const PHOrbGoalSet &goals, bool independent) {
+NSString *const HazardEvaluationScope = @"all-allowed-takes-target-independent-other-shared-phases";
+NSString *const HazardReleaseScope = @"observed-takes-target-independent-other-shared-phases";
+
+NSDictionary *FishingEvaluationTrace(const PHOrbEvaluation &value, const PHOrbGoalSet &goals, bool independent,
+                                     NSString *takeScope = nil) {
     NSMutableDictionary *trace = [EvaluationTrace(value,goals) mutableCopy];
-    if (independent) trace[@"scope"] = @"target-independent-other-shared-phases";
+    if (independent) trace[@"scope"] = takeScope ?: @"target-independent-other-shared-phases";
     return trace;
 }
 
@@ -582,11 +712,40 @@ NSArray *FishingExchangesTrace(const PHOrbRoute &route) {
     NSMutableArray *exchanges = [NSMutableArray array];
     for (unsigned i = 0; i < route.fishingExchangeCount; ++i) {
         const auto &change = route.fishingExchanges[i];
-        [exchanges addObject:@{@"entry":@(change.entry), @"exit":@(change.exit),
-            @"take":@(change.take), @"leave":@(change.leave)}];
+        NSMutableDictionary *entry = [@{@"entry":@(change.entry), @"exit":@(change.exit),
+            @"take":@(change.take), @"leave":@(change.leave)} mutableCopy];
+        if (route.hazardTakeColors[0] && i < PHOrbRouteMaxHazardReturns) entry[@"takeColors"] = @(route.hazardTakeColors[i]);
+        [exchanges addObject:entry];
     }
     return exchanges;
 }
+
+NSDictionary *HazardFishingTimingTrace(uint16_t table, const PHOrbRoute &route, const PHOrbTimedFishingTiming &timing) {
+    const auto budget = PHOrbHazardFishingReservation(table,route,timing);
+    const unsigned takes = budget.valid ? route.fishingExchangeCount : 0;
+    const unsigned conversion = timing.spinnerPeriodFrames + 1;
+    uint32_t entryWaits[PHOrbRouteMaxHazardReturns]{};
+    for (unsigned i = 0; i < takes; ++i) entryWaits[i] = budget.waitFramesByTake[i] - conversion;
+    return @{@"model":@"hazard-entry-and-native-conversion", @"minimumTakeCountdown":@(timing.minimumTakeCountdown),
+        @"availableFrames":@(timing.remainingFrames), @"reservationKnown":@(budget.valid), @"fits":@(budget.fits),
+        @"entryWaitFramesByTake":FishingWaitsTrace(entryWaits,takes), @"conversionWaitFrames":@(conversion),
+        @"waitFramesByTake":FishingWaitsTrace(budget.waitFramesByTake,takes), @"takeWaitFrames":@(budget.takeWaitFrames),
+        @"moveFrames":@(budget.moveFrames), @"settleFrames":@(budget.settleFrames),
+        @"inputAndCaptureFrames":@(timing.inputAndCaptureFrames), @"requiredFrames":@(budget.requiredFrames)};
+}
+
+// Rust v5 and the per-color detail table describe the representative takes.
+// The route evaluator separately verifies every product of the allowed masks.
+NSDictionary *HazardTakeTrace(const PHOrbRoute &route) {
+    unsigned count = 1;
+    NSMutableArray *representative = [NSMutableArray array];
+    for (unsigned i = 0; i < route.fishingExchangeCount; ++i) {
+        count *= unsigned(__builtin_popcount(route.hazardTakeColors[i]));
+        [representative addObject:@(route.fishingExchanges[i].take)];
+    }
+    return @{@"takeScope":@"representative-takes", @"representativeTakes":[representative copy], @"takeCombinationCount":@(count)};
+}
+
 PHOrbRoute ExecutableMultiFishing(const PHOrbMultiFishingResult &result) {
     PHOrbRoute route{}; const auto &path = result.route; const auto &value = result.evaluation;
     route.count = path.count; std::copy(path.cells,path.cells + path.count,route.cells);
@@ -979,6 +1138,31 @@ struct EightPreparationState {
     _executionElapsed = 0;
     _recordingExecution = false;
 }
+// The previous profile stays visible after Stop. Only a current Auto run
+// or a once explicitly following its fixed step can bind the next board.
+- (BOOL)usesFixedOrActivityPlan {
+    return _fixedOnceActive || (_auto.active() && (_activeProfile[@"fixedPlan"] || _activeProfile[@"activity"]));
+}
+// Shield turns waiting on a required skill keep their assembled goals. A
+// fixed contract, recovery allocation or enemy damage bound needs its own
+// evaluator and cannot be exchanged through this ordinary solo planner.
+- (NSString *)hazardFishingEligibility:(const PHOrbSnapshot *)state requiredHearts:(unsigned)hearts steps:(unsigned)steps {
+    if (_auto.eight() || _fourPuzzle || state->multiplayer.kind != PHOrbMultiplayerNone || state->identity.sourceMode ||
+        !PHBattleIsSinglePlayer(state->identity.entryMode,state->identity.multiplayer)) return @"ordinary-solo-only";
+    if ([self usesFixedOrActivityPlan] || _stageLightQuick || _stageAvoidColors || _stageSkillsOnly)
+        return @"fixed-or-activity-contract";
+    if (_preview.unmatchableRecovery.valid || [_goalPlan[@"unmatchableRecoveryActive"] boolValue])
+        return @"unmatchable-recovery-ordinary-only";
+    if ((_auto.active() && _assistRecoveryL && _preview.assistRecovery.turns) ||
+        [_goalPlan[@"assistRecoveryActive"] boolValue] || [_goalPlan[@"assistRecoveryCandidates"] count] ||
+        [_goalPlan[@"teamTurnRecovery"] boolValue]) return @"assist-multi-plan-required";
+    if (_preview.enemyTurn.known || (_requiredWaitRules && ![_goalPlan[@"teamTurnTier"] isEqual:@"shield"]))
+        return @"enemy-turn-bound";
+    if (![_engine respondsToSelector:@selector(allowSpinnerEntry:)] || ![_engine respondsToSelector:@selector(allowHazardReturn:)])
+        return @"hazard-return-unavailable";
+    return HazardFishingEligibilityReason(*state,hearts,steps);
+}
+
 #include "PHOrbSkillEvidence.inc"
 #include "PHOrbRequiredCooldownSession.inc"
 #include "PHOrbSessionDiagnostics.inc"
@@ -1194,10 +1378,15 @@ struct EightPreparationState {
     if (_route.fishing && !FishingTimingUnchanged(_live,_preview)) {
         [self queueStop:@"連續撈珠的轉轉色表或時間資料已改變，請重新讀盤"]; return;
     }
-    if (_route.fishing && ![FishingEligibilityReason(_live,
-        _oneShot && _oneShotBound && PHOrbSameTurn(&_oneShotOrigin,&_live),_auto.active(),
-        _route.fishingExchangeCount) isEqual:@"eligible"]) {
-        [self queueStop:@"撈珠的模式、操作窗口或剩餘時間已改變，請重新讀盤"]; return;
+    if (_route.fishing) {
+        NSString *eligibility = _route.hazardTakeColors[0] ?
+            [self hazardFishingEligibility:&_live requiredHearts:[_goalPlan[@"recoveryInventory"][@"requiredTakes"] unsignedIntValue]
+                steps:_solveOptions.steps] :
+            FishingEligibilityReason(_live,_oneShot && _oneShotBound && PHOrbSameTurn(&_oneShotOrigin,&_live),
+                _auto.active(),_route.fishingExchangeCount);
+        if (![eligibility isEqual:@"eligible"]) {
+            [self queueStop:@"撈珠的模式、操作窗口或剩餘時間已改變，請重新讀盤"]; return;
+        }
     }
     if (_smartOnceActive && ![self validateSmartOnce:&_live beforeTouch:YES]) return;
     if ((_smartOnceActive || [_goalPlan[@"leaderSource"] isEqual:@"current-team"]) && ![self validateAssistRecovery:&_live]) return;
@@ -1511,7 +1700,7 @@ struct EightPreparationState {
         }
     }
     if (totalCombo && !_fixedOnceActive && [_goalPlan[@"available"] boolValue]) {
-        const bool supported = !_auto.eight() && (_smartOnceActive || (!_activeProfile[@"activity"] && !_activeProfile[@"fixedPlan"])) &&
+        const bool supported = !_auto.eight() && ![self usesFixedOrActivityPlan] &&
             PHOrbSmartPlanningMode(&_preview) && (_preview.multiplayer.kind==PHOrbMultiplayerNone || _smartOnceActive);
         if (supported && !_preview.enemyCombo.valid && ![self captureEnemyCombo:&_preview]) {
             NSMutableDictionary *plan = [_goalPlan mutableCopy]; plan[@"available"] = @NO;
@@ -1524,8 +1713,18 @@ struct EightPreparationState {
     }
     const bool boundFishingOnce = _oneShot && _oneShotBound && PHOrbSameTurn(&_oneShotOrigin,&_preview);
     if ([_goalPlan[@"recoveryActive"] boolValue] && [_goalPlan[@"available"] boolValue]) {
-        const unsigned takeLimit = healingForBoard ? FishingTakeLimit(_preview,options,_auto.active(),
+        unsigned takeLimit = healingForBoard ? FishingTakeLimit(_preview,options,_auto.active(),
             _smartOnceActive && boundFishingOnce,assistForBoard && _preview.assistRecovery.turns,5) : 0;
+        // A hazard can be the only donor. Missing hearts require the full
+        // heart-only entry wait as well as the native conversion at each exit.
+        if (healingForBoard && (_auto.active() || (_smartOnceActive && boundFishingOnce))) {
+            for (unsigned n = PHOrbRouteMaxHazardReturns; n > takeLimit; --n) {
+                if ([[self hazardFishingEligibility:&_preview requiredHearts:n steps:options.steps] isEqual:@"eligible"]) {
+                    takeLimit = n;
+                    break;
+                }
+            }
+        }
         _goalPlan = PHOrbPlanWithRecoveryInventory(_goalPlan,&_preview,takeLimit);
     }
     if ((_auto.active() || _fixedOnceActive) && !_auto.eight() && assistForBoard) {
@@ -1800,7 +1999,11 @@ struct EightPreparationState {
     NSString *const multiEligibility = options.fixedBoard.unmatchableRecoveryColors ? singleClock : multiGoalsValid ?
         MultiFishingEligibilityReason(_preview,boundFishingOnce,_auto.active(),options.allowThornFishing,requiredHeartTakes) : @"invalid-goals";
     const bool multiEligible = [multiEligibility isEqual:@"eligible"];
-    NSString *const fishingEligibility = multiEligible || requiredHeartTakes > 1 ? multiEligibility : singleClock;
+    NSString *const hazardEligibility = [self hazardFishingEligibility:&_preview requiredHearts:requiredHeartTakes steps:options.steps];
+    const bool hazardEligible = [hazardEligibility isEqual:@"eligible"];
+    const unsigned requiredBombs = hazardEligible ? RequiredBombReturns(board) : 0;
+    NSString *const fishingEligibility = hazardEligible ? hazardEligibility :
+        multiEligible || requiredHeartTakes > 1 ? multiEligibility : singleClock;
     PHOrbTimedFishingTiming multiTiming = MultiFishingTiming(_preview);
     if (fixedMS) multiTiming.remainingFrames = std::min(multiTiming.remainingFrames,unsigned(double(fixedMS)*_preview.fps/1000));
     if (!solo) multiTiming.remainingFrames = std::min(multiTiming.remainingFrames,
@@ -1823,9 +2026,9 @@ struct EightPreparationState {
     }
     NSString *const singleFishingEligibility = singleEligibility;
     const bool hasMultiCell = multiEligible && (board.spinnerMask & ~board.tapeMask);
-    const bool reserveFallback = sharedSolo && (hasMultiCell || fishCell >= 0) && [self nextTeamTurnTier] != nil;
+    const bool reserveFallback = sharedSolo && (hasMultiCell || fishCell >= 0 || hazardEligible) && [self nextTeamTurnTier] != nil;
     const PHOrbSoloSearchBudget soloBudget{options.milliseconds, _soloSupplementMS, reserveFallback};
-    const unsigned ordinaryStageMS = !solo && (multiEligible || fishCell >= 0) ?
+    const unsigned ordinaryStageMS = requiredBombs ? 0u : !solo && (multiEligible || fishCell >= 0) ?
         std::max(1u,options.milliseconds / 2) : options.milliseconds;
     const NSUInteger generation = _generation;
     __weak PHOrbSession *weakSelf = self;
@@ -1867,7 +2070,7 @@ struct EightPreparationState {
             [attempt addEntriesFromDictionary:details]; [attempts addObject:attempt];
             return status;
         };
-        const NSUInteger choices = (assistFishingOnly || requiredHeartTakes) ? 0 : std::max(NSUInteger(1), assistCandidates.count);
+        const NSUInteger choices = (assistFishingOnly || requiredHeartTakes || requiredBombs) ? 0 : std::max(NSUInteger(1), assistCandidates.count);
         // Each allocation already covers the full required assist recovery.
         // Compare its replay against other allocations within the shared deadline.
         const bool compareAllocations = choices > 1 && options.attack.minimal;
@@ -1913,7 +2116,8 @@ struct EightPreparationState {
         // candidates. NoRoute/Failed have no retained deadline statistics.
         const auto retryDecision = PHOrbDecideSoloRetry(solo, assistCandidates.count != 0,
             cancel->load(std::memory_order_relaxed), options.milliseconds, result, route);
-        if (retryDecision == PHOrbSoloRetryDecision::SearchCompleted)
+        if (requiredBombs) soloRetrySkipped = @"bomb-return-required";
+        else if (retryDecision == PHOrbSoloRetryDecision::SearchCompleted)
             soloRetrySkipped = @"search-completed-without-deadline";
         else if (retryDecision == PHOrbSoloRetryDecision::Ineligible && solo)
             soloRetrySkipped = assistCandidates.count ? @"assist-shared-budget" :
@@ -1934,7 +2138,7 @@ struct EightPreparationState {
             earlyRankingMS = elapsedMS() - beforeRanking;
         }
         const unsigned ordinaryRetryMS = retryDecision == PHOrbSoloRetryDecision::Retry ?
-            retryBudget(options.milliseconds, fishingPlan.selectedCount + unsigned(hasMultiCell)) : 0;
+            retryBudget(options.milliseconds, fishingPlan.selectedCount + unsigned(hasMultiCell) + unsigned(hazardEligible)) : 0;
         if (retryDecision == PHOrbSoloRetryDecision::Retry && !ordinaryRetryMS)
             soloRetrySkipped = @"shared-budget-insufficient-for-longer-retry";
         if (ordinaryRetryMS && !cancel->load(std::memory_order_relaxed)) {
@@ -1950,12 +2154,84 @@ struct EightPreparationState {
                 selectedAttemptIndex = NSInteger(attempts.count) - 1;
             }
         }
-        const auto ordinaryMS = elapsedMS() - earlyRankingMS;
+        const auto beforeHazardMS = elapsedMS();
+        const auto ordinaryMS = beforeHazardMS - earlyRankingMS;
+        const bool incompatibleBase = result == PHOrbSolveStatus::IncompatibleGoals && !multiNeedsRecovery && !assistCandidates.count;
+        // Basic-color donors cannot change a first-removal bomb shortage.
+        // Otherwise retain a safe ordinary route unless a return actually
+        // improves its worst-case hazard outcome at equal or better quality.
+        const bool ordinarySolved = result == PHOrbSolveStatus::Solved && route.goalsMet && route.hazardsSafe;
+        NSString *hazardReason = hazardEligible ? @"incompatible-match-rule" : hazardEligibility;
+        unsigned hazardBudgetMS = 0;
+        if (hazardEligible && !incompatibleBase && !cancel->load(std::memory_order_relaxed)) {
+            PHOrbEvaluation baseline{};
+            uint32_t damage = 0; uint8_t contacts = 0;
+            const bool baselineValid = !ordinarySolved || (PHOrbEvaluateRoute(board,route,selectedOptions,baseline,damage,contacts) &&
+                baseline.goalsMet && baseline.hazardsSafe && damage == route.thornDamage && contacts == route.thornContacts);
+            if (ordinarySolved && baselineValid) {
+                attempts[NSUInteger(selectedAttemptIndex)][@"remainingHazards"] = @(baseline.remainingHazards);
+                attempts[NSUInteger(selectedAttemptIndex)][@"poisonErased"] = @(baseline.poisonErased);
+            }
+            if (!baselineValid) hazardReason = @"baseline-replay-failed";
+            else if (ordinarySolved && !baseline.remainingHazards && !baseline.poisonErased) hazardReason = @"ordinary-route-satisfied";
+            else {
+                const unsigned pending = (requiredBombs || ordinarySolved) ? 0 : unsigned(hasMultiCell) +
+                    (rankedForRetry ? fishingPlan.selectedCount : unsigned(fishCell >= 0));
+                const auto hazardStartMS = elapsedMS();
+                hazardBudgetMS = ordinarySolved ? std::min(40u,options.milliseconds) : options.milliseconds;
+                if (sharedSolo) hazardBudgetMS = std::min(hazardBudgetMS,soloBudget.initialMS(hazardStartMS,pending));
+                const uint64_t deadlineMS = hazardStartMS + hazardBudgetMS;
+                hazardReason = @"shared-search-budget-exhausted";
+                bool timedOut = false;
+                // All entrances, donor choices and certified take colors share one deadline.
+                for (uint64_t cells = board.spinnerMask & ~board.tapeMask; cells; cells &= cells - 1) {
+                    const auto spent = elapsedMS();
+                    if (cancel->load(std::memory_order_relaxed)) return;
+                    if (spent >= deadlineMS) {
+                        hazardReason = @"shared-search-budget-exhausted";
+                        break;
+                    }
+                    auto trial = options;
+                    trial.fishCell = __builtin_ctzll(cells);
+                    trial.milliseconds = std::max(1u,unsigned(deadlineMS - spent) / unsigned(__builtin_popcountll(cells)));
+                    trial.stopStalledAttackAlternatives = false;
+                    trial.attack.masterTiming.known = false;
+                    trial.allowThornFishing = false;
+                    PHOrbRoute candidate{};
+                    const auto now = std::chrono::steady_clock::now();
+                    const auto status = PHOrbSolveHazardFishing(board,trial,multiTiming,*cancel,candidate,ordinarySolved ? &baseline : nullptr);
+                    trial.fishColor = candidate.fishColor;
+                    NSMutableDictionary *attempt = SearchAttemptTrace(trial,status,candidate,start,now);
+                    attempt[@"hazardFishing"] = @YES;
+                    attempt[@"scope"] = HazardEvaluationScope;
+                    attempt[@"passBudgetMS"] = @(hazardBudgetMS);
+                    attempt[@"improveOrdinary"] = @(ordinarySolved);
+                    attempt[@"exchanges"] = FishingExchangesTrace(candidate);
+                    const bool deadlineKnown = status == PHOrbSolveStatus::Solved || status == PHOrbSolveStatus::NoRoute;
+                    attempt[@"deadlineKnown"] = @(deadlineKnown);
+                    attempt[@"evaluationBreakdownKnown"] = @(deadlineKnown || status == PHOrbSolveStatus::IncompatibleGoals);
+                    if (!candidate.fishingExchangeCount) [attempt removeObjectForKey:@"fishColor"];
+                    [attempt addEntriesFromDictionary:HazardFishingTimingTrace(board.spinnerColors,candidate,multiTiming)];
+                    [attempts addObject:attempt];
+                    const bool solved = status == PHOrbSolveStatus::Solved && candidate.goalsMet && candidate.hazardsSafe;
+                    if (solved || selectedAttemptIndex < 0) {
+                        route = candidate; result = status; selectedOptions = trial;
+                        selectedAttemptIndex = NSInteger(attempts.count) - 1;
+                    }
+                    timedOut |= candidate.deadlineReached;
+                    hazardReason = solved ? @"solved" : timedOut ? @"deadline" :
+                        ordinarySolved ? @"no-improvement" : SolveStatusName(status);
+                    if (solved) break;
+                }
+            }
+        }
+        const auto hazardMS = hazardEligible ? elapsedMS() - beforeHazardMS : 0;
         // Combo can need an off-shape colour. Reuse the inventory if a
         // timed-out ordinary search already required it for budgeting.
-        const bool incompatibleBase = result == PHOrbSolveStatus::IncompatibleGoals && !multiNeedsRecovery && !assistCandidates.count;
-        if (incompatibleBase && fishCell >= 0) singleNotAttempted = @"incompatible-match-rule";
-        if (fishCell >= 0 && !incompatibleBase && !cancel->load(std::memory_order_relaxed) &&
+        if (requiredBombs) singleNotAttempted = @"bomb-return-required";
+        else if (route.hazardTakeColors[0]) singleNotAttempted = @"hazard-route-satisfied";
+        else if (incompatibleBase && fishCell >= 0) singleNotAttempted = @"incompatible-match-rule";
+        if (!requiredBombs && fishCell >= 0 && !incompatibleBase && !cancel->load(std::memory_order_relaxed) &&
             !(result == PHOrbSolveStatus::Solved && route.goalsMet && route.hazardsSafe)) {
             if (!rankedForRetry) fishingPlan = rankColors();
             singleNotAttempted = fishingPlan.selectedCount ? @"shared-search-budget-exhausted" : @"no-feasible-color";
@@ -1991,13 +2267,15 @@ struct EightPreparationState {
                 });
         }
         const auto beforeMultiMS = elapsedMS();
-        if (multiEligible) multiCoverage = @{@"started":@NO,@"reason":
+        if (requiredBombs) multiCoverage = @{@"started":@NO,@"reason":@"bomb-return-required"};
+        else if (route.hazardTakeColors[0]) multiCoverage = @{@"started":@NO,@"reason":@"hazard-route-satisfied"};
+        else if (multiEligible) multiCoverage = @{@"started":@NO,@"reason":
             cancel->load(std::memory_order_relaxed) ? @"cancelled" :
             incompatibleBase ? @"incompatible-match-rule" :
             route.fishing ? @"single-take-route-satisfied" : @"ordinary-route-satisfied"};
         // All multi-take target cells, inventory plans and final checks share
         // one fallback budget. Never grant one whole budget per color/cell.
-        if (multiEligible && !incompatibleBase && !cancel->load(std::memory_order_relaxed) &&
+        if (!requiredBombs && multiEligible && !incompatibleBase && !cancel->load(std::memory_order_relaxed) &&
             !(result == PHOrbSolveStatus::Solved && route.goalsMet && route.hazardsSafe)) {
             std::vector<unsigned> cells;
             for (unsigned i = 0; i < board.width * board.height; ++i)
@@ -2286,10 +2564,11 @@ struct EightPreparationState {
             }
             totalStatisticsComplete &= [attempt[@"statisticsAvailable"] boolValue] && [attempt[@"evaluationBreakdownKnown"] boolValue];
         }
-        // Retries and optional attack directions are subsets of the four
+        // Retries and optional attack directions are subsets of the five
         // stages. Pair attack time with counts from the same attempts.
         const unsigned supplementAfterMS = soloBudget.carryMS(searchElapsed);
-        NSDictionary *stageTiming = @{@"ordinaryMS":@(ordinaryMS), @"singleFishingMS":@(beforeMultiMS - ordinaryMS),
+        NSDictionary *stageTiming = @{@"ordinaryMS":@(ordinaryMS), @"hazardFishingMS":@(hazardMS),
+            @"singleFishingMS":@(beforeMultiMS - ordinaryMS - hazardMS),
             @"multiFishingMS":@(beforeQualityMS - beforeMultiMS), @"attackRefinementMS":@(searchElapsed - beforeQualityMS),
             @"retryMS":@(retryMS), @"attackAlternativeMS":@(attackAlternativeMS), @"attackAlternativesStoppedEarly":@(stoppedEarly),
             @"attackDirections":[attackDirections copy],
@@ -2318,8 +2597,12 @@ struct EightPreparationState {
             evaluation.hazardsSafe &= PHOrbRemainingThornBudget(&board,&route,0,&checkedOptions.thorns,&thornDamage,&thornContacts);
         // Replay verifies the actual entry colors, donors and the full goals
         // in every phase. A diagnostic partial route can still fall short.
+        const bool selectedHazard = route.hazardTakeColors[0] != 0;
         const unsigned takes = route.fishingExchangeCount ? route.fishingExchangeCount : unsigned(route.fishing);
-        const bool verifiedReplay = evaluationValid && (result != PHOrbSolveStatus::Solved || takes >= requiredHeartTakes) &&
+        // Only a heart-only mask guarantees an extra heart on every take.
+        const unsigned guaranteedTakes = selectedHazard ? unsigned(std::count(std::begin(route.hazardTakeColors),
+            std::end(route.hazardTakeColors),1u << 5)) : takes;
+        const bool verifiedReplay = evaluationValid && (result != PHOrbSolveStatus::Solved || guaranteedTakes >= requiredHeartTakes) &&
             route.thornDamage == thornDamage && route.thornContacts == thornContacts &&
             route.heartFours == evaluation.heartFours && route.heartMatches == evaluation.heartMatches &&
             evaluation.goalsMet == route.goalsMet && evaluation.combos == route.combos &&
@@ -2328,7 +2611,8 @@ struct EightPreparationState {
             evaluation.unmatchedBombs == route.unmatchedBombs && evaluation.erased == route.erased &&
             evaluation.matchedGoals == route.matchedGoals && route.goalCount == checkedOptions.goals.count &&
             std::equal(std::begin(evaluation.goalHits),std::end(evaluation.goalHits),route.goalHits);
-        const int independentSpinner = selectedMulti ? int(route.fishCell) : -1;
+        const bool independent = selectedMulti || selectedHazard;
+        const int independentSpinner = independent ? int(route.fishCell) : -1;
         const PHOrbPhaseSummaries *summaries = nullptr;
 #ifdef PH_ORB_RUST_SHADOW
         const auto comparisonStart = std::chrono::steady_clock::now();
@@ -2337,11 +2621,19 @@ struct EightPreparationState {
         const auto comparisonMicros = std::chrono::duration<double,std::micro>(
             std::chrono::steady_clock::now() - comparisonStart).count();
         summaries = &rust.summaries;
-        NSDictionary *rustFishingTiming = verifiedReplay && selectedMulti && route.fishingExchangeCount && multiTiming.allowDonorWindow ?
+        NSDictionary *rustFishingTiming = verifiedReplay && independent && route.fishingExchangeCount && multiTiming.allowDonorWindow ?
             RustFishingTimingTrace(board.spinnerColors,route,multiTiming,@(generation)) : nil;
 #endif
         NSDictionary *phases = verifiedReplay ? ColorPhaseTrace(predicted,checkedOptions,
             independentSpinner,leaderProof,originalLeaderGoals,summaries) : nil;
+        NSDictionary *takeTrace = verifiedReplay && selectedHazard ? HazardTakeTrace(route) : nil;
+        if (takeTrace) {
+            NSMutableDictionary *detail = [phases mutableCopy];
+            [detail addEntriesFromDictionary:takeTrace];
+            detail[@"source"] = @"predicted-board-representative-takes";
+            detail[@"scope"] = @"representative-takes-target-independent-other-shared-phases";
+            phases = [detail copy];
+        }
 #ifdef PH_ORB_RUST_SHADOW
         // Keep the bounded phase table on this worker. Time includes the C++
         // reference and Rust comparison, outside the selected search budget.
@@ -2351,6 +2643,12 @@ struct EightPreparationState {
             @"sharedPhase":@(rust.sharedPhase), @"independentPhase":@(rust.independentPhase), @"wave":@(rust.wave),
             @"comparisonMicros":std::strcmp(rust.status,"skipped") ? @(comparisonMicros) : (id)NSNull.null,
             @"summarySource":source ?: (id)NSNull.null, @"usedPhases":[source isEqual:@"rust"] ? phases[@"phaseCount"] : @0};
+        if (takeTrace) {
+            NSMutableDictionary *report = [rustSimulation mutableCopy];
+            [report addEntriesFromDictionary:takeTrace];
+            report[@"scope"] = phases[@"scope"];
+            rustSimulation = [report copy];
+        }
 #endif
         NSDictionary *fourLeaderOutcome = verifiedReplay && recordFourLeader ?
             FourLeaderOutcome(leaderProof,originalLeaderGoals,predicted,goalPlan[@"teamTurnTier"],evaluation) : nil;
@@ -2379,11 +2677,20 @@ struct EightPreparationState {
             trace[@"fishingEligibilityReason"] = fishingEligibility;
             trace[@"singleFishingEligibilityReason"] = singleFishingEligibility;
             trace[@"multiFishingEligibilityReason"] = multiEligibility;
+            trace[@"hazardFishingEligibilityReason"] = hazardEligibility;
+            trace[@"hazardFishingSelected"] = @(selectedHazard);
+            trace[@"hazardFishingReason"] = hazardReason;
+            trace[@"hazardFishingBudgetMS"] = @(hazardBudgetMS);
+            if (requiredBombs) {
+                trace[@"ordinarySearchSkipped"] = @"bomb-return-required";
+                trace[@"requiredBombReturns"] = @(requiredBombs);
+            }
             trace[@"singleFishingNotAttemptedReason"] = singleNotAttempted;
             trace[@"multiplayerSearchBudgetShared"] = @(!solo);
             trace[@"ordinaryStageBudgetMS"] = @(ordinaryStageMS);
-            trace[@"fishingReservedBudgetMS"] = @(!solo ? options.milliseconds - ordinaryStageMS : 0);
-            trace[@"fishingNotAttemptedReason"] = anyFishingAttempt ? @"" : incompatibleBase ? @"incompatible-match-rule" :
+            trace[@"fishingReservedBudgetMS"] = @(requiredBombs ? hazardBudgetMS : !solo ? options.milliseconds - ordinaryStageMS : 0);
+            trace[@"fishingNotAttemptedReason"] = anyFishingAttempt ? @"" : requiredBombs ? hazardReason :
+                incompatibleBase ? @"incompatible-match-rule" :
                 ![fishingEligibility isEqual:@"eligible"] ? fishingEligibility :
                 [attackQuality[@"started"] boolValue] ? attackQuality[@"reason"] :
                 result == PHOrbSolveStatus::Solved ? @"ordinary-route-satisfied" :
@@ -2393,8 +2700,11 @@ struct EightPreparationState {
                 !solo ? @"shared-search-budget-or-no-feasible-plan" : @"no-feasible-plan";
             const bool explainSearchFailure = result == PHOrbSolveStatus::NoRoute || result == PHOrbSolveStatus::GoalsUnmet ||
                 result == PHOrbSolveStatus::Unsafe || result == PHOrbSolveStatus::InsufficientOrbs;
-            NSString *fishingNotAttemptedMessage = !anyFishingAttempt && explainSearchFailure ? FishingNotAttemptedMessage(board,fishingEligibility,
-                    singleFishingEligibility,multiEligibility,multiCoverage) : @"";
+            NSString *fishingNotAttemptedMessage = @"";
+            if (!anyFishingAttempt && explainSearchFailure) {
+                fishingNotAttemptedMessage = requiredBombs ? @"共用搜尋時間已用完，未能開始交還爆彈的搜尋。" :
+                    FishingNotAttemptedMessage(board,fishingEligibility,singleFishingEligibility,multiEligibility,multiCoverage);
+            }
             trace[@"fishingNotAttemptedMessage"] = fishingNotAttemptedMessage;
             NSString *thornSearchRestrictionMessage = explainSearchFailure ? ThornSearchRestrictionMessage(board,options) : @"";
             trace[@"thornSearchRestrictionMessage"] = thornSearchRestrictionMessage;
@@ -2455,6 +2765,10 @@ struct EightPreparationState {
             // Retained failed candidates need their own fishing coordinates too,
             // before a team-tier retry can replace this searchTrace.
             trace[@"fishing"] = @(route.fishing); trace[@"fishCell"] = @(route.fishCell); trace[@"fishColor"] = @(route.fishColor);
+            if (selectedAttempt[@"hazardFishing"] && !route.fishingExchangeCount) {
+                trace[@"fishCell"] = selectedAttempt[@"fishCell"];
+                [trace removeObjectForKey:@"fishColor"];
+            }
             trace[@"fishingExchanges"] = FishingExchangesTrace(route);
             trace[@"evaluated"] = @(route.evaluated); trace[@"deadline"] = @(route.deadlineReached);
             trace[@"evaluationCalls"] = @(route.evaluationCalls); trace[@"evaluationCacheHits"] = @(route.evaluationCacheHits);
@@ -2479,6 +2793,14 @@ struct EightPreparationState {
             trace[@"status"] = SolveStatusName(result);
             NSString *failureMessage = MultiFishingFailureMessage(SolveFailureMessage(result, board,
                 checkedOptions, session->_goalPlan, assistCandidates.count != 0, fishingPlan),board,multiBaseOptions.goals,multiAttempts);
+            if (requiredBombs && result == PHOrbSolveStatus::NoRoute) {
+                failureMessage = [NSString stringWithFormat:@"本盤須把 %u 顆爆彈交還轉轉，可用 %u 幀。",requiredBombs,multiTiming.remainingFrames];
+                if (anyFishingAttempt) {
+                    const bool limited = [hazardReason isEqual:@"deadline"] || [hazardReason isEqual:@"shared-search-budget-exhausted"];
+                    failureMessage = [failureMessage stringByAppendingString:limited ? @"搜尋達到時限，尚未找到安全路徑。" :
+                        @"搜尋未找到能等到換色並滿足全部目標的路徑。"];
+                }
+            }
             NSDictionary *closest = nil;
             if (explainSearchFailure && (attempts.count > 1 || (requiredHeartTakes && attempts.count))) {
                 closest = PHOrbClosestFailedAttempt(attempts, PHOrbGoalsJSON(&multiBaseOptions.goals));
@@ -2490,8 +2812,17 @@ struct EightPreparationState {
             if (verifiedReplay) {
                 trace[@"predictedBoard"] = BoardTrace(predicted);
                 trace[@"colorPhases"] = phases;
-                trace[@"evaluation"] = FishingEvaluationTrace(evaluation,checkedOptions.goals,selectedMulti);
-                if (selectedMulti) trace[@"evaluationScope"] = @"target-independent-other-shared-phases";
+                trace[@"evaluation"] = FishingEvaluationTrace(evaluation,checkedOptions.goals,independent,
+                    selectedHazard ? HazardEvaluationScope : nil);
+                if (independent) trace[@"evaluationScope"] = trace[@"evaluation"][@"scope"];
+                if (takeTrace) {
+                    const unsigned variants = PHOrbSpinnerVariants(&board);
+                    const unsigned shared = (board.spinnerMask & ~(UINT64_C(1) << route.fishCell)) ? variants : 1;
+                    trace[@"predictedBoardSource"] = @"representative-takes";
+                    trace[@"takeCombinationCount"] = takeTrace[@"takeCombinationCount"];
+                    trace[@"cppVerifiedPhaseCount"] = @(variants * shared * [takeTrace[@"takeCombinationCount"] unsignedIntValue]);
+                    trace[@"fishingTiming"] = HazardFishingTimingTrace(board.spinnerColors,route,multiTiming);
+                }
                 if (board.spinnerMask) trace[@"spinnerLeaderProof"] = leaderProof;
                 if (fourLeaderOutcome) trace[@"fourLeaderOutcome"] = fourLeaderOutcome;
             }
@@ -2556,7 +2887,16 @@ struct EightPreparationState {
             if (checkedOptions.fishCell >= 0 && (!route.goalsMet || !route.hazardsSafe)) summary = [summary stringByAppendingFormat:
                 @"\n本次撈%@珠搜尋未取得完整且安全的路徑，未開始轉珠。",
                 @[@"火",@"水",@"木",@"光",@"闇",@"心"][checkedOptions.fishColor]];
-            else if (route.fishingExchangeCount) {
+            else if (selectedHazard) {
+                NSArray *names = @[@"邪魔",@"毒",@"猛毒",@"爆彈"];
+                NSMutableArray *moves = [NSMutableArray array];
+                for (unsigned i = 0; i < route.fishingExchangeCount; ++i) {
+                    NSString *hazard = names[route.fishingExchanges[i].leave - PHOrbJammer];
+                    [moves addObject:[NSString stringWithFormat:@"撈%@，交還%@",PHOrbColorTitle(route.hazardTakeColors[i]),hazard]];
+                }
+                summary = [summary stringByAppendingFormat:@"\n%@。每次等轉轉換色後再繼續，取色與換色共預留 %.1f 秒。",
+                    [moves componentsJoinedByString:@" → "],RouteFishingWaitSeconds(session->_preview,route)];
+            } else if (route.fishingExchangeCount) {
                 NSMutableArray *takes = [NSMutableArray array];
                 for (unsigned i = 0; i < route.fishingExchangeCount; ++i)
                     [takes addObject:@[@"火",@"水",@"木",@"光",@"闇",@"心"][route.fishingExchanges[i].take]];
@@ -2653,6 +2993,57 @@ struct EightPreparationState {
         _phase = PHOrbSessionPhase::Fault; _ownedOrb = 0; _staged = false;
     }
 }
+// Before-frame and after-frame reads can both be the first observation of
+// the native tick. Only call after validating the pending exit and tokens.
+- (BOOL)observeHazardReturn:(const PHOrbSnapshot *)state {
+    const unsigned fish = _route.fishCell;
+    const auto timing = MultiFishingTiming(*state);
+    // A rollover alone cannot prove the first tick if a frame was missed or
+    // the move clock reset. Check the exit sample before retiring the wait.
+    const unsigned window = timing.settleFramesPerWait + timing.spinnerPeriodFrames + 1;
+    if (!timing.remainingFrames || timing.remainingFrames > _donorExitFrames ||
+        _donorExitFrames - timing.remainingFrames > window) {
+        _executionElapsed = std::max(0.0,_now - _startedAt);
+        [self recordFishingTimeFailure:FishingTimeCheck{} state:state limit:RouteExecutionLimit(_preview,_route,_fixedGestureMS)];
+        [self queueStop:@"妨礙珠交回後的操作時計異常或已超過換色時限，已停止"];
+        return NO;
+    }
+    if (state->board.types[fish] >= PHOrbBasicTypes) return YES;
+    [_engine allowHazardReturn:0];
+    _donorExitFrames = 0;
+    _expected = *state;
+    if (!_recordingExecution || !_executionHistory.count) return YES;
+    NSMutableDictionary *record = [_executionHistory.lastObject mutableCopy];
+    NSMutableArray *entries = [record[@"fishEntries"] mutableCopy];
+    NSMutableDictionary *entry = [entries.lastObject mutableCopy];
+    if (![entry[@"exitConfirmed"] boolValue]) return YES;
+    entry[@"convertedColor"] = @(state->board.types[fish]);
+    entry[@"convertedCountdown"] = @(state->spinnerCountdown);
+    entry[@"convertedAvailableFrames"] = @(timing.remainingFrames);
+    entry[@"convertedElapsedMS"] = @(unsigned(std::max(0.0,_now - _startedAt) * 1000));
+    entries[entries.count - 1] = entry;
+    record[@"fishEntries"] = entries;
+    _executionHistory[_executionHistory.count - 1] = [record copy];
+    return YES;
+}
+- (BOOL)readFrameAutomation:(PHOrbSnapshot *)state reason:(NSString **)reason {
+    if ([_engine readAutomation:state frame:_frame reason:reason]) return YES;
+    if (!_route.hazardTakeColors[0] || !_ownedOrb ||
+        (_phase != PHOrbSessionPhase::Running && _phase != PHOrbSessionPhase::Releasing)) return NO;
+    // A retiring team can leave the same drag awaiting cleanup. Revoke
+    // the spinner and the intent before a raw read can supply any evidence.
+    if (_phase != PHOrbSessionPhase::Releasing || _releaseComplete) {
+        NSString *failure = reason ? *reason : nil;
+        [self queueStop:failure ?: @"交還妨礙珠時無法確認隊伍，已停止並放開"];
+    }
+    PHOrbSnapshot raw{};
+    if (![_engine read:&raw frame:_frame reason:nil] || !raw.present || !raw.valid || raw.multiplayerDisabled ||
+        raw.multiplayer.kind != PHOrbMultiplayerNone || !PHOrbSameTurn(&_expected,&raw)) return NO;
+    const bool released = _releaseStaged && !raw.dragged;
+    if (!released && (raw.phase != 2 || raw.boardTransition || raw.dragged != _ownedOrb)) return NO;
+    *state = raw;
+    return YES;
+}
 - (void)beforeFrame:(PHBattleFrame)frame time:(NSTimeInterval)time {
     [self finishNativeFrame]; // Also retries an earlier restoration failure.
     _frame = frame; _now = _frameAt = time;
@@ -2675,11 +3066,12 @@ struct EightPreparationState {
     BOOL read = _smartOnceActive ? [self readSmartOnceState:&current frame:frame reason:&reason] :
         (_auto.active() || _fixedOnceActive || _minimumTotalCombo || currentLeaders || _openingInFlight || _openingPuzzlePending ||
         (_historyBound && AcceptedSkillTiming(_historyRules))) ?
-        [_engine readAutomation:&current frame:frame reason:&reason] : [_engine read:&current frame:frame reason:&reason];
+        [self readFrameAutomation:&current reason:&reason] : [_engine read:&current frame:frame reason:&reason];
     if ([self handleFourWait:&current read:read]) return;
     if (read && PHOrbBattleEnded(&current)) {
         _hasLive = true; _live = current;
-        [self queueStop:BattleEndMessage(current)];
+        if (!_route.hazardTakeColors[0] || _phase != PHOrbSessionPhase::Releasing || _releaseComplete)
+            [self queueStop:BattleEndMessage(current)];
         // The private manager is already removed; native result handling owns
         // any former drag. Do not send a release into this terminal scene.
         _ownedOrb = 0; _phase = PHOrbSessionPhase::Stopped; _recordingExecution = false;
@@ -2787,11 +3179,15 @@ struct EightPreparationState {
             [self queueStop:stopReason];
         } else if (!_awaitingStart && current.dragged != _ownedOrb) {
             [self queueStop:@"拖珠已由遊戲接管，已停止"]; _ownedOrb = 0; _phase = PHOrbSessionPhase::Stopped; _recordingExecution = false; return;
-        } else if (!SameFishingPosition(current, _expected, _route)) {
+        } else if (!SameFishingPosition(current,_expected,_route,unsigned(_confirmed))) {
             [self queueStop:@"盤面與已確認步驟不同，已停止"];
         } else if (!_awaitingStart && !RemainingFishingThornBudget(current,_route,unsigned(_confirmed))) {
             [self queueStop:@"撈珠期間 HP 或待結算傷害已不夠完成剩餘路徑，已停止並放開"];
-        } else if (!_awaitingStart && readyForStep) {
+        } else if (_route.hazardTakeColors[0] && _donorExitFrames) {
+            if ([self observeHazardReturn:&current] && _donorExitFrames) _message = @"妨礙珠已交回轉轉，等待原生換色…";
+        }
+        if (_phase == PHOrbSessionPhase::Running && !_awaitingStart && readyForStep &&
+            !(_route.hazardTakeColors[0] && _donorExitFrames)) {
             if (_route.fishingExchangeCount && _confirmed + 1 == _route.count && !MultiFishingReadyToRelease(current)) {
                 _message = @"路徑完成，等待珠子穩定後核對放手…";
             } else if (_confirmed + 1 == _route.count) {
@@ -2804,7 +3200,8 @@ struct EightPreparationState {
                 if (valid) PHOrbApplyMasterRelease(evaluation,current.masterClock,current.fps,
                     _executionElapsed,unsigned(std::ceil(TimeMargin*current.fps)));
                 [self recordExecution:@"release-check" state:&current evaluation:valid ?
-                    FishingEvaluationTrace(evaluation,_solveOptions.goals,_route.fishingExchangeCount != 0) : @{@"valid":@NO}];
+                    FishingEvaluationTrace(evaluation,_solveOptions.goals,_route.fishingExchangeCount != 0,
+                        _route.hazardTakeColors[0] ? HazardReleaseScope : nil) : @{@"valid":@NO}];
                 const bool survives=!_preview.enemyTurn.known || PHOrbCanTakeEnemyTurn(&current,evaluation.heartMatches>0);
                 if (!valid || !evaluation.goalsMet || !evaluation.hazardsSafe || !survives ||
                     (_route.thornContacts && !PHOrbThornRecoverySatisfied(evaluation,_solveOptions))) {
@@ -2834,9 +3231,19 @@ struct EightPreparationState {
                 _message = @"等待轉轉轉出路徑需要的顏色…"; // Keep holding the orb next to the cell.
             } else {
                 const bool entering = _route.fishing && _route.cells[_confirmed + 1] == _route.fishCell;
+                if (entering && _route.hazardTakeColors[0]) {
+                    const int index = FishingExchangeAt(_route,unsigned(_confirmed + 1),false);
+                    const uint8_t color = current.board.types[_route.fishCell];
+                    _route.fishingExchanges[index].take = color;
+                    if (!index) _route.fishColor = color;
+                }
                 if (entering && _recordingExecution && _executionHistory.count) {
                     // Device evidence: how long the hold took and how many frames were left.
                     NSMutableDictionary *record = [_executionHistory.lastObject mutableCopy];
+                    if (_route.hazardTakeColors[0]) {
+                        record[@"fishColor"] = @(_route.fishColor);
+                        record[@"fishingExchanges"] = FishingExchangesTrace(_route);
+                    }
                     record[@"fishEntry"] = @{@"step":@(_confirmed + 1), @"cell":@(_route.fishCell),
                         @"color":@(current.board.types[_route.fishCell]), @"countdown":@(current.spinnerCountdown),
                         @"elapsedMS":@(unsigned(_executionElapsed * 1000)),
@@ -2875,14 +3282,35 @@ struct EightPreparationState {
         }
         if (_releaseComplete && _stageAvoidColors && [self validateEnemyCombo:&current] && !SamePosition(current,_expected))
             [self queueStop:[self stageAbsorbFailure:@"放手前避色盤面已改變，取消本次光 L"]];
+        const bool soloFishing = _route.fishing && !multiplayer;
         if (_releaseComplete && !_stageAvoidColors && (_requiredWaitRules || _solveOptions.attack.roster.known || currentLeaders ||
-            [_goalPlan[@"recoveryInventory"][@"requiredTakes"] unsignedIntValue]))
+            (soloFishing && _preview.enemyCombo.valid) || [_goalPlan[@"recoveryInventory"][@"requiredTakes"] unsignedIntValue]))
             [self validateEnemyCombo:&current];
-        if (_releaseComplete && _fixedOnceActive && !SameFishingPosition(current,_expected,_route))
+        if (_releaseComplete && soloFishing) {
+            // An ignored release retries here without re-entering Running.
+            // Recheck the held token and both clocks against the last accepted board.
+            _executionElapsed = std::max(0.0,time - _startedAt);
+            const double limit = RouteExecutionLimit(_preview,_route,_fixedGestureMS);
+            const auto check = RemainingFishingTime(current,_route,unsigned(_confirmed),limit - _executionElapsed,false,_donorExitFrames);
+            const auto fish = _route.fishCell;
+            const bool changedHeld = current.board.tokens[fish] == _ownedOrb && current.board.types[fish] != _expected.board.types[fish];
+            if (!frame.enabled || !PHInputIsQuiet(&current.input)) {
+                [self queueStop:@"放手前功能狀態或手動輸入已改變，已停止"];
+            } else if ((_route.hazardTakeColors[0] && _donorExitFrames) || !current.ordinary || changedHeld ||
+                !FishingTimingUnchanged(current,_preview) || (_route.fishingExchangeCount && !MultiFishingReadyToRelease(current)) ||
+                !SameFishingPosition(current,_expected,_route,unsigned(_confirmed)) ||
+                !RemainingFishingThornBudget(current,_route,unsigned(_confirmed))) {
+                [self queueStop:@"放手前轉轉換色或盤面狀態已改變，已停止"];
+            } else if (time < _startedAt || !check.fits) {
+                [self recordFishingTimeFailure:check state:&current limit:limit];
+                [self queueStop:@"撈珠後的放手時間已不足，已停止"];
+            }
+        }
+        if (_releaseComplete && _fixedOnceActive && !SameFishingPosition(current,_expected,_route,unsigned(_confirmed)))
             [self queueStop:@"跟隨模板：放手前盤面已改變，取消本次轉珠"];
         if (_releaseComplete && (_preview.assistRecovery.valid || _preview.unmatchableRecovery.valid)) {
             if ([self validateAssistRecovery:&current] && [self validateUnmatchableRecovery:&current] &&
-                !SameFishingPosition(current,_expected,_route))
+                !SameFishingPosition(current,_expected,_route,unsigned(_confirmed)))
                 [self queueStop:@"放手前隊伍規劃的盤面已改變，取消本次路徑"];
         }
         if (_releaseComplete && _solveOptions.attack.roster.known &&
@@ -2897,23 +3325,30 @@ struct EightPreparationState {
                 PHOrbApplyMasterRelease(value,current.masterClock,current.fps,_executionElapsed,
                     unsigned(std::ceil(TimeMargin*current.fps)));
                 [self recordExecution:@"release-check" state:&current evaluation:
-                    FishingEvaluationTrace(value,_solveOptions.goals,_route.fishingExchangeCount!=0)];
+                    FishingEvaluationTrace(value,_solveOptions.goals,_route.fishingExchangeCount!=0,
+                        _route.hazardTakeColors[0] ? HazardReleaseScope : nil)];
             }
         }
         current.verifyFixedRelease = _releaseComplete && _fixedOnceActive;
         current.verifyTeamRelease = _releaseComplete && (_preview.assistRecovery.valid || _preview.unmatchableRecovery.valid);
         current.verifyCascadeShapes = _releaseComplete && _solveOptions.allowCascadeShapes && !_solveOptions.cascadeRefillPossible;
-        const bool guardedRelease = _releaseComplete && (_stageAvoidColors || current.verifyFixedRelease || current.verifyTeamRelease || current.verifyCascadeShapes);
+        const bool guardedRelease = _releaseComplete && (_stageAvoidColors || current.verifyFixedRelease || current.verifyTeamRelease ||
+            current.verifyCascadeShapes || soloFishing);
         if (!guardedRelease) current.enemyCombo.avoidAttributeColors = 0;
         _expected = current;
         // Use the dragged orb's actual cell when a partial move was rejected.
         NSUInteger cell = 0;
         const NSUInteger cells = current.board.width * current.board.height;
         for (; cell < cells; ++cell) if (current.board.tokens[cell] == _ownedOrb) break;
-        _staged = [_engine stageCell:cell down:NO beginning:NO expected:&current frame:frame reason:&reason];
+        _staged = cell < cells && current.present && !current.boardTransition &&
+            [_engine stageCell:cell down:NO beginning:NO expected:&current frame:frame reason:&reason];
         _releaseStaged = _staged;
         if (!_staged && guardedRelease) { [self queueStop:[self stageAbsorbFailure:reason ?: @"放手前狀態已改變，取消本次路徑"]]; return; }
-        if (!_staged) { _ownedOrb = 0; [self queueStop:reason ?: @"已停止輸入，等待遊戲結束拖珠"]; _phase = PHOrbSessionPhase::Stopped; }
+        if (!_staged) {
+            _ownedOrb = 0;
+            if (_releaseComplete || !_route.hazardTakeColors[0]) [self queueStop:reason ?: @"已停止輸入，等待遊戲結束拖珠"];
+            _phase = PHOrbSessionPhase::Stopped; _recordingExecution = false;
+        }
         return;
     }
     if (_phase != PHOrbSessionPhase::Running) return;
@@ -2925,6 +3360,14 @@ struct EightPreparationState {
         if (!_awaitingStart && _target != _confirmed &&
             !PHOrbReplayFishingStep(&current.board,&_route,unsigned(_target),&predicted)) {
             [self queueStop:@"輸入前取色或供珠與計畫不符，已停止並放開"]; return;
+        }
+        if (_route.hazardTakeColors[0] && _target != _confirmed && FishingExchangeAt(_route,unsigned(_target),true) >= 0) {
+            const auto donor = current.board.tokens[_route.cells[_target]];
+            if (!donor || donor == _ownedOrb || current.board.tokens[_route.fishCell] != _ownedOrb) {
+                [self queueStop:@"轉轉出口的持珠或妨礙珠已改變，已停止"]; return;
+            }
+            // The native preflight consumes one grant, including on a retry.
+            [_engine allowHazardReturn:donor];
         }
         _fishStepOrigin = current;
     }
@@ -2979,7 +3422,7 @@ struct EightPreparationState {
             _phase == PHOrbSessionPhase::Solving || _phase == PHOrbSessionPhase::Preview)) ||
         _openingInFlight || _openingPuzzlePending || _stageResumeProfile ||
         (_historyBound && AcceptedSkillTiming(_historyRules))) ?
-        [_engine readAutomation:&current frame:frame reason:&reason] : [_engine read:&current frame:frame reason:&reason];
+        [self readFrameAutomation:&current reason:&reason] : [_engine read:&current frame:frame reason:&reason];
     if (!_auto.active() && read && PHOrbSameEightMatch(&_eightHistory,&current)) {
         [self rememberEightSkill:&current];
         if (ResolvingOrbs(current.phase) || current.multiplayer.resolvePending) {
@@ -3038,6 +3481,7 @@ struct EightPreparationState {
     if (_auto.active() && ![self observeAutomation:&current read:read reason:reason]) return;
     if (active && _staged) {
         if (!read || !current.valid || current.multiplayerDisabled ||
+            (_route.hazardTakeColors[0] && (!current.present || PHOrbBattleEnded(&current))) ||
             (!PHOrbSameTurn(&_expected, &current) && !(_auto.eight() && _releaseStaged && !current.dragged &&
                 PHOrbSameEightMatch(&_auto.origin,&current)) &&
                 !(_fourPuzzle && _releaseStaged && PHFourReleased(_expected,current)))) {
@@ -3147,9 +3591,13 @@ struct EightPreparationState {
             (advancedTarget ? PHOrbReplayFishingStep(&_fishStepOrigin.board,&_route,unsigned(_target),&expectedBoard) :
                 (expectedBoard = _fishStepOrigin.board,true)) :
             PHOrbReplay(&_preview.board, &_route, unsigned(_target), &expectedBoard);
-        const bool boardMatches = _route.fishingExchangeCount ?
-            PHOrbSameFishingPlanBoard(&current.board,&expectedBoard,_route.fishCell,_ownedOrb) :
-            PHOrbSamePlanBoard(&current.board,&expectedBoard);
+        const bool hazard = _route.hazardTakeColors[0] != 0;
+        if (hazard && (!current.ordinary || !FishingTimingUnchanged(current,_preview))) {
+            [self queueStop:@"交換後轉轉狀態或操作條件已改變，已停止"]; return;
+        }
+        const bool boardMatches = !_route.fishingExchangeCount ? PHOrbSamePlanBoard(&current.board,&expectedBoard) :
+            advancedTarget ? SameFishingBoard(current,expectedBoard,_route,unsigned(_target),_ownedOrb) :
+            SameFishingPosition(current,_fishStepOrigin,_route,unsigned(_confirmed));
         const int exitIndex = advancedTarget ? FishingExchangeAt(_route,unsigned(_target),true) : -1;
         // The native displaced token is still moving after this input and
         // cannot tick yet. Confirm the donor before allowing independent phase.
@@ -3163,6 +3611,7 @@ struct EightPreparationState {
             // acknowledgement still requires a later frame before advancing;
             // _target == _confirmed above prevents skipping unconfirmed swaps.
             const bool advanced = _confirmed != _target;
+            if (!advanced && hazard && _donorExitFrames && ![self observeHazardReturn:&current]) return;
             _confirmed = _target; _expected = current;
             if (exitIndex >= 0) _donorExitFrames = MultiFishingTiming(current).remainingFrames;
             if (advanced && _route.fishingExchangeCount && _recordingExecution && _executionHistory.count) {
@@ -3172,6 +3621,16 @@ struct EightPreparationState {
                 if (entries.count && (entryIndex >= 0 || exitIndex >= 0)) {
                     NSMutableDictionary *entry = [entries.lastObject mutableCopy];
                     entry[exitIndex >= 0 ? @"exitConfirmed" : @"confirmed"] = @YES;
+                    // Keep the preview phase table as representative evidence.
+                    // Rebuild the execution prediction from acknowledged takes.
+                    if (hazard && entryIndex >= 0) {
+                        PHOrbBoard prediction{};
+                        if (PHOrbReplay(&_preview.board,&_route,_route.count - 1,&prediction)) {
+                            record[@"predictedBoard"] = BoardTrace(prediction);
+                            record[@"predictedBoardSource"] = entryIndex + 1 == _route.fishingExchangeCount ?
+                                @"observed-takes" : @"observed-and-representative-takes";
+                        }
+                    }
                     entry[exitIndex >= 0 ? @"exitBoard" : @"entryBoard"] = BoardTrace(current.board);
                     entry[exitIndex >= 0 ? @"exitMotion" : @"entryMotion"] = @(current.orbMotion[_route.fishCell]);
                     if (exitIndex >= 0) {
@@ -3184,12 +3643,13 @@ struct EightPreparationState {
                 }
             }
             if (advanced) [self recordExecution:@"dragging" state:&current evaluation:nil];
-        } else if (SameFishingPosition(current, _expected, _route) && time - _sentAt <= 0.20 && current.dragged == _ownedOrb) {
-            // Keep the same target; never skip an unacknowledged swap.
         } else {
-            [self queueStop:SameFishingPosition(current, _expected, _route) && current.dragged == _ownedOrb ?
-                @"等待遊戲確認換珠超過 0.20 秒，已停止並放開" : @"原生交換結果與路徑不符，已停止"];
-            return;
+            const bool unchanged = current.dragged == _ownedOrb && SameFishingPosition(current,_expected,_route,unsigned(_confirmed));
+            // Only a still-unacknowledged swap can retry the same target.
+            if (!unchanged || (hazard && !advancedTarget) || time - _sentAt > 0.20) {
+                [self queueStop:unchanged ? @"等待遊戲確認換珠超過 0.20 秒，已停止並放開" : @"原生交換結果與路徑不符，已停止"];
+                return;
+            }
         }
         if (clockExpired) {
             const double limit = RouteExecutionLimit(_preview,_route,_fixedGestureMS);

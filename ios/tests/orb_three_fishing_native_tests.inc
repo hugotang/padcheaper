@@ -111,6 +111,32 @@ static void ThreeSoloFishingNativeTests() {
 }
 static void ThreeFishingNativeTests() {
     ThreeSoloFishingNativeTests();
+    for (bool continuation : {false,true}) for (bool cancel : {false,true}) {
+        Reset();
+        if (continuation) SetNativeContinuation(1); else SetNativeMultiplayer(3);
+        SpinnerFixture(6,5,{0}); Put<uint8_t>(OrbCell(6),PHOrbBomb);
+        id<PHOrbEngine> engine = PHCreateOrbEngine(); PHOrbSnapshot state{};
+        const bool entered = BeginThreeFishingNative(engine,state) &&
+            [engine stageCell:0 down:YES beginning:NO expected:&state frame:Frame() reason:nil];
+        Check(entered,"an authorized 3P or continuation gesture can still enter its stable spinner");
+        if (!entered) continue;
+        NativeInputFrame(); AcceptFishingSwap(state,1,0);
+        Check([engine finishInput:nil] && [engine read:&state frame:Frame() reason:nil] &&
+            state.dragged == state.board.tokens[0],"the native held token entered the selected 3P spinner");
+        if (!cancel) {
+            Check([engine stageCell:0 down:NO beginning:NO expected:&state frame:Frame() reason:nil] &&
+                [engine finishInput:nil] && GlobalInput() == Input,
+                "a normal 3P or continuation take can still finish on its opened spinner");
+            continue;
+        }
+        [engine allowHazardReturn:state.board.tokens[6]];
+        const unsigned before = writes;
+        Check(![engine stageCell:6 down:YES beginning:NO expected:&state frame:Frame() reason:nil] && writes == before,
+            "a solo hazard grant cannot authorize a 3P or continuation hazard exit");
+        [engine armMultiplayerOnce:NO]; [engine allowSpinnerEntry:-1];
+        Check([engine stageCell:0 down:NO beginning:NO expected:&state frame:Frame() reason:nil] &&
+            [engine finishInput:nil],"the multiplayer gesture retains cleanup at the captured token after refusal");
+    }
     for (unsigned players : {3u,4u,8u}) {
         Reset(); SetNativeMultiplayer(players); SpinnerFixture(6,5,{0});
         id<PHOrbEngine> engine = PHCreateOrbEngine(); PHOrbSnapshot state{}; NSString *reason = nil;

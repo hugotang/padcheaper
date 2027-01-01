@@ -64,17 +64,20 @@ PHOrbRustInventoryComparison CompareRustInventory(const PHOrbBoard &board, const
 }
 
 PHOrbRustFishingComparison CompareRustFishingTiming(uint16_t table, const PHOrbRoute &route,
-    const PHOrbTimedFishingTiming &timing, decltype(&ph_orb_fishing_timing_v1) reserve) noexcept {
+    const PHOrbTimedFishingTiming &timing, decltype(&ph_orb_fishing_timing_v1) reserve,
+    decltype(&ph_orb_hazard_fishing_timing_v1) reserveHazards = ph_orb_hazard_fishing_timing_v1) noexcept {
     if (!route.fishing || !route.fishingExchangeCount || route.count < 3 ||
         !timing.allowDonorWindow || !timing.minimumTakeCountdown) return {"error", "unsupported-timing"};
-    const auto cpp = PHOrbFishingRouteReservation(table,route.count - 1,route.fishingExchanges,
-        route.fishingExchangeCount,timing);
+    const bool hazards = route.hazardTakeColors[0] != 0;
+    if (!hazards && route.hazardTakeColors[1]) return {"error", "invalid-reservation"};
+    const auto cpp = hazards ? PHOrbHazardFishingReservation(table,route,timing) :
+        PHOrbFishingRouteReservation(table,route.count - 1,route.fishingExchanges,route.fishingExchangeCount,timing);
     if (!cpp.valid) return {"error", "invalid-reservation"};
     PHOrbRustFishingTiming input{timing.remainingFrames,timing.framesPerMove,timing.settleFramesPerWait,
         timing.inputAndCaptureFrames,timing.spinnerPeriodFrames,timing.minimumTakeCountdown,table,
         uint8_t(route.count - 1),route.fishingExchangeCount,{}};
     std::copy_n(route.fishingExchanges,input.exchangeCount,input.exchanges);
-    const auto rust = reserve(input);
+    const auto rust = hazards ? reserveHazards(input,route.hazardTakeColors[0],route.hazardTakeColors[1]) : reserve(input);
     PHOrbRustFishingComparison report{"mismatch"};
     auto &value = report.reservation;
     value = {{},cpp.moveFrames,cpp.takeWaitFrames,cpp.settleFrames,cpp.requiredFrames,uint32_t(cpp.fits)};

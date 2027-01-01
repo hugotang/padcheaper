@@ -138,6 +138,7 @@ struct PHOrbRustFishingReservation {
     uint32_t moveFrames, takeWaitFrames, settleFrames, requiredFrames, fits;
 };
 static_assert(PHOrbRouteMaxFishingExchanges == 6 && PHOrbMaxSteps == 48);
+static_assert(PHOrbRouteMaxHazardReturns == 2 && PHOrbJammer == 6 && PHOrbBomb == 9);
 static_assert(sizeof(PHOrbFishingExchange) == 4 && offsetof(PHOrbFishingExchange, exit) == 1 &&
               offsetof(PHOrbFishingExchange, take) == 2 && offsetof(PHOrbFishingExchange, leave) == 3);
 static_assert(sizeof(PHOrbRustFishingTiming) == 48 && offsetof(PHOrbRustFishingTiming, spinnerPeriodFrames) == 16 &&
@@ -147,6 +148,10 @@ static_assert(sizeof(PHOrbRustFishingReservation) == 44 && offsetof(PHOrbRustFis
               offsetof(PHOrbRustFishingReservation, requiredFrames) == 36 && offsetof(PHOrbRustFishingReservation, fits) == 40);
 
 extern "C" PHOrbRustFishingReservation ph_orb_fishing_timing_v1(PHOrbRustFishingTiming timing);
+// Wait slots include the entry window and a native conversion after each
+// exit. A single exchange must have a zero second mask.
+extern "C" PHOrbRustFishingReservation ph_orb_hazard_fishing_timing_v1(PHOrbRustFishingTiming timing,
+    uint8_t firstTakeColors, uint8_t secondTakeColors);
 
 struct PHOrbRustFishingComparison {
     const char *status;

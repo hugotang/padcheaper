@@ -173,6 +173,55 @@ static void FishingReturnWindowTests() {
         "an observed phase must survive travel plus the safe countdown, or pay for the next window");
 }
 
+static void HazardFishingTimeTests() {
+    // 0.5.115-rust G30 stopped before input. These exchange schedules are
+    // hand-constructed for its 210 - 30 frame clock, not device receipts.
+    PHOrbTimedFishingTiming timing{180,2,6,12,30,PHOrbFishingMinimumCountdown};
+    PHOrbRoute route{};
+    route.count = 22; route.fishingExchangeCount = 1;
+    route.fishingExchanges[0] = {14,15,0,PHOrbBomb}; route.hazardTakeColors[0] = 63;
+    const auto bomb = PHOrbHazardFishingReservation(63,route,timing);
+    Check(bomb.valid && bomb.fits && bomb.moveFrames == 42 && bomb.settleFrames == 12 &&
+        bomb.waitFramesByTake[0] == 7 + 31 && bomb.takeWaitFrames == 38 && bomb.requiredFrames == 104 &&
+        PHOrbFishingReservation(63,2,1,timing).requiredFrames == 185 &&
+        !PHOrbFishingRouteReservation(63,21,route.fishingExchanges,1,timing).valid,
+        "G30 budgets an arbitrary proved take followed by one settled native bomb conversion");
+
+    route.count = 34; route.fishingExchangeCount = 2;
+    route.fishingExchanges[1] = {25,26,5,PHOrbJammer}; route.hazardTakeColors[1] = 63;
+    const auto both = PHOrbHazardFishingReservation(63,route,timing);
+    Check(both.valid && both.fits && both.waitFramesByTake[0] == 38 && both.waitFramesByTake[1] == 38 &&
+        both.moveFrames == 66 && both.settleFrames == 18 && both.requiredFrames == 172,
+        "both G30 exits pay for their own settled native conversion");
+    timing.remainingFrames = both.requiredFrames;
+    const auto equal = PHOrbHazardFishingReservation(63,route,timing);
+    ++timing.remainingFrames;
+    Check(equal.valid && !equal.fits && PHOrbHazardFishingReservation(63,route,timing).fits,
+        "hazard returns require a spare native frame after capture");
+    route.hazardTakeColors[1] = 42; // Water, light and heart, one skipped color between each.
+    const auto partial = PHOrbHazardFishingReservation(63,route,timing);
+    Check(partial.valid && !partial.fits && partial.waitFramesByTake[1] == 37 + 31 && partial.requiredFrames == 202 &&
+        PHOrbHazardEntryWaitFrames(63,12,timing) == 127 && PHOrbHazardEntryWaitFrames(38,6,timing) == 37 &&
+        PHOrbHazardEntryWaitFrames(38,32,timing) == 67 && PHOrbHazardEntryWaitFrames(38,38,timing) == 7,
+        "the entry bound counts only enabled colors and joins gaps across heart to fire");
+
+    auto bad = route;
+    bad.fishingExchangeCount = 3;
+    Check(!PHOrbHazardFishingReservation(63,bad,timing).valid,"only two hazard exits are bounded");
+    bad = route; bad.fishingExchanges[1].entry = 15; bad.fishingExchanges[1].exit = 16;
+    Check(!PHOrbHazardFishingReservation(63,bad,timing).valid,"the next entry must follow the prior exit");
+    bad = route; bad.fishingExchanges[1].leave = 4;
+    Check(!PHOrbHazardFishingReservation(63,bad,timing).valid,"a basic donor cannot use the hazard schedule");
+    bad = route; bad.fishingExchanges[1].take = 0;
+    Check(!PHOrbHazardFishingReservation(63,bad,timing).valid && !PHOrbHazardEntryWaitFrames(38,7,timing) &&
+        !PHOrbHazardEntryWaitFrames(63,0,timing) && !PHOrbHazardEntryWaitFrames(64,64,timing),
+        "every observed take must be enabled and belong to its verified mask");
+    timing.allowDonorWindow = false;
+    Check(!PHOrbHazardFishingReservation(63,route,timing).valid,"a peer clock cannot authorize a hazard exit");
+    timing.allowDonorWindow = true; timing.minimumTakeCountdown = 0;
+    Check(!PHOrbHazardFishingReservation(63,route,timing).valid,"a hazard exit requires a safe input window");
+}
+
 // Source cases for b7fc6eac / generation 120. Await the next authorized run.
 // The clock oracle advances one native frame at a time; it does not use the
 // production phase/distance calculation to obtain its expected wait.
@@ -181,6 +230,7 @@ static void FishingTimeBoundTests() {
     RecordedB17AssistInventoryTest();
     FishingStepLimitTests();
     FishingReturnWindowTests();
+    HazardFishingTimeTests();
     for (unsigned table = 1; table < 64; ++table) {
         std::vector<unsigned> colors;
         for (unsigned c = 0; c < 6; ++c) if (table & (1u << c)) colors.push_back(c);

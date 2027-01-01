@@ -49,11 +49,20 @@ static void Check(bool ok, const char *message) { if (!ok) { std::fprintf(stderr
     BOOL tickSpinners, createSpinnerWithSkill, removeSpinnerWithSkill;
     // Opt-in native-order fixture for the new multi-take executor cases.
     // Existing tickSpinners tests retain their historical every-frame fake.
-    BOOL nativeSpinnerTiming, corruptNativeSpinnerExit;
+    BOOL nativeSpinnerTiming, corruptNativeSpinnerExit, suppressHazardTick;
     unsigned nativeSettleFrames, nativeMotionFrames[PHOrbMaxCells];
     uint16_t nativeFirstSwapFrames; // Explicit counter after applying a pending modifier, before the tick.
     NSUInteger nativeSpinnerHeldTicks, nativeSpinnerMovingTicks;
     uint64_t allowedSpinnerCell; // Mirrors the native fishing gate.
+    uintptr_t allowedHazardToken; // Consumed by one exit attempt, even if the swap is ignored.
+    struct {
+        PHBattleIdentity identity;
+        uintptr_t inputManager, donor, held;
+        uint64_t spinnerMask;
+        unsigned wave, moves, spinner, exit, type, heldType;
+        unsigned colors, period, fps, width, height;
+        bool acknowledged;
+    } nativeHazard;
     BOOL requireNineLight, omitResolvingBoard, multiplayerReleaseMetadata;
     BOOL resizeWithSkill, hangResize;
     unsigned stageSkillWaveAdvance;
@@ -106,18 +115,68 @@ static void Check(bool ok, const char *message) { if (!ok) { std::fprintf(stderr
     }
     return self;
 }
+- (BOOL)hazardReturnWindow {
+    const auto &board = live.board;
+    return nativeSpinnerTiming && live.ordinary && !live.identity.sourceMode && live.phase == 2 && live.multiplayer.kind == PHOrbMultiplayerNone &&
+        PHBattleIsSinglePlayer(live.identity.entryMode,live.identity.multiplayer) && live.dragged && !live.firstSwapPending &&
+        PHInputIsQuiet(&live.input) && live.orbMotionKnown && live.spinnerCountdownKnown && live.spinnerPeriodFrames >= 10 &&
+        live.spinnerCountdown <= live.spinnerPeriodFrames && PHOrbAvailableMoveFrames(&live) &&
+        PHOrbDimensionsSupported(board.width,board.height) &&
+        std::none_of(board.flags,board.flags + board.width * board.height,
+            [](uint32_t flags) { return flags & (PHOrbFlagLocked | PHOrbFlagThorn); });
+}
+- (BOOL)pendingHazardReturn:(PHOrbSpinnerReadStatus)status {
+    const auto &pending = nativeHazard;
+    const auto &board = live.board;
+    if (!pending.donor || ![self hazardReturnWindow] || !PHBattleSameIdentity(&live.identity,&pending.identity) ||
+        live.inputManager != pending.inputManager || live.wave != pending.wave || live.dragged != pending.held ||
+        live.spinnerPeriodFrames != pending.period || live.fps != pending.fps ||
+        board.width != pending.width || board.height != pending.height ||
+        board.spinnerMask != pending.spinnerMask || board.spinnerColors != pending.colors) return NO;
+    const unsigned spinner = pending.spinner, exit = pending.exit;
+    // An ignored exit still has the original two tokens and move serial.
+    // A ready read retires that attempt before Session may submit a retry.
+    if (!pending.acknowledged && live.moves == pending.moves - 1)
+        return status == PHOrbSpinnerReady && PHOrbBoardValid(&board) && PHOrbCanReturnHazard(&board,exit) &&
+            board.tokens[spinner] == pending.held && board.types[spinner] == pending.heldType &&
+            board.tokens[exit] == pending.donor && board.types[exit] == pending.type;
+    if (live.moves != pending.moves || board.tokens[exit] != pending.held || board.types[exit] != pending.heldType ||
+        board.tokens[spinner] != pending.donor) return NO;
+    const auto motion = live.orbMotion[spinner];
+    if (status == PHOrbSpinnerReady) {
+        if (!pending.acknowledged || motion) return NO;
+        PHOrbBoard projected = board;
+        projected.types[spinner] = pending.type;
+        return PHOrbProjectHazardReturn(&projected,spinner,&projected) &&
+            board.types[spinner] == projected.types[spinner];
+    }
+    PHOrbBoard projected{};
+    return status == PHOrbSpinnerBadPhase && board.types[spinner] == pending.type &&
+        (motion == 3 || !motion) && PHOrbProjectHazardReturn(&board,spinner,&projected);
+}
 - (BOOL)read:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
     ++reads;
     if (!frame.ready || staged || failRead) {
+        if (!staged) [self allowHazardReturn:0];
         *state = {};
         if (reason && failRead) *reason = readFailureReason;
         state->multiplayer.kind = live.multiplayer.kind;
         state->multiplayerDisabled = live.multiplayerDisabled || multiplayerLatched;
         return NO;
     }
+    allowedHazardToken = 0;
     if (!live.present) multiplayerLatched = NO;
     if (live.multiplayerDisabled) multiplayerLatched = YES;
     *state = live; state->multiplayerDisabled |= multiplayerLatched;
+    if (nativeSpinnerTiming && (live.board.spinnerMask || nativeHazard.donor)) {
+        state->spinnerReadStatus = PHOrbSpinnerSupported(&live.board) ? PHOrbSpinnerReady : PHOrbSpinnerBadPhase;
+        const bool valid = nativeHazard.donor ? [self pendingHazardReturn:state->spinnerReadStatus] :
+            state->spinnerReadStatus == PHOrbSpinnerReady;
+        if (!valid) {
+            state->ordinary = false;
+            state->obstacles |= PHOrbObstacleBoardEffect;
+        }
+    }
     state->enemyTurn = {};
     const bool multiplayerMetadata = live.multiplayer.kind != PHOrbMultiplayerNone && !PHOrbMultiplayerWindow(&live);
     if ((omitResolvingBoard && live.phase != 2) || live.boardTransition || multiplayerMetadata) {
@@ -129,6 +188,12 @@ static void Check(bool ok, const char *message) { if (!ok) { std::fprintf(stderr
             state->automation.busy = true;
             if (reason) *reason = @"等待原生改盤動畫完成";
         }
+    }
+    if (nativeHazard.donor) {
+        if (!state->present || !state->valid || !state->ordinary || state->multiplayerDisabled ||
+            state->multiplayer.kind != PHOrbMultiplayerNone) [self allowHazardReturn:0];
+        else if (state->spinnerReadStatus == PHOrbSpinnerBadPhase) nativeHazard.acknowledged = true;
+        else nativeHazard = {};
     }
     return YES;
 }
@@ -204,7 +269,13 @@ static void Check(bool ok, const char *message) { if (!ok) { std::fprintf(stderr
     return YES;
 }
 - (void)allowSpinnerEntry:(NSInteger)target {
+    [self allowHazardReturn:0];
     allowedSpinnerCell = target >= 0 && target < NSInteger(PHOrbMaxCells) ? UINT64_C(1) << target : 0;
+}
+- (void)allowHazardReturn:(uintptr_t)token {
+    if (token && (staged || nativeHazard.donor)) return;
+    allowedHazardToken = allowedSpinnerCell ? token : 0;
+    nativeHazard = {};
 }
 - (void)armMultiplayerOnce:(BOOL)armed {
     if (armed && !multiplayerArmed) ++multiplayerArms;
@@ -284,6 +355,9 @@ static void Check(bool ok, const char *message) { if (!ok) { std::fprintf(stderr
 }
 - (BOOL)stageCell:(NSUInteger)target down:(BOOL)hold beginning:(BOOL)begin
     expected:(const PHOrbSnapshot *)expected frame:(PHBattleFrame)frame reason:(NSString **)reason {
+    const bool soloFishing = allowedSpinnerCell && live.multiplayer.kind == PHOrbMultiplayerNone;
+    if (staged || !frame.ready || ((hold || soloFishing) && !frame.enabled) || live.multiplayerDisabled || multiplayerLatched) return NO;
+    const uintptr_t grant = std::exchange(allowedHazardToken,uintptr_t(0));
     if (!hold && expected->verifyCascadeShapes && revokeCascadeAtRelease) {
         revokeCascadeAtRelease = NO; live.noSkyfall = {};
     }
@@ -296,8 +370,7 @@ static void Check(bool ok, const char *message) { if (!ok) { std::fprintf(stderr
         if (reason) *reason=@"放手前無天降已失效";
         return NO;
     }
-    if (staged || !frame.ready || (hold && !frame.enabled) || live.multiplayerDisabled || multiplayerLatched ||
-        (!PHBattleIsSinglePlayer(live.identity.entryMode, live.identity.multiplayer) &&
+    if ((!PHBattleIsSinglePlayer(live.identity.entryMode, live.identity.multiplayer) &&
             (!PHOrbMultiplayerWindow(&live) || (hold && !multiplayerArmed))) ||
         !PHOrbSameTurn(&live, expected) || !PHOrbSamePlanBoard(&live.board, &expected->board) ||
         (hold && !PHOrbSameLeaders(&live, expected)) ||
@@ -308,6 +381,39 @@ static void Check(bool ok, const char *message) { if (!ok) { std::fprintf(stderr
             allowedSpinnerCell & live.board.spinnerMask : 0) & (UINT64_C(1) << target))) ||
         (hold && !PHOrbCanEnterThorn(&live,unsigned(target))) ||
         (hold && !live.dragged && !PHOrbCanStartAt(&live.board, unsigned(target)))) return NO;
+    if (nativeSpinnerTiming && !PHOrbSpinnerSupported(&live.board)) {
+        // A raw donor only allows a stationary hold at the owned exit.
+        // Cleanup first revokes the pending return, including after Stop.
+        if (begin || !live.dragged || live.board.tokens[target] != live.dragged || expected->dragged != live.dragged ||
+            (!hold && (soloFishing || nativeHazard.donor || expected->verifyTeamRelease)) ||
+            (hold && (!expected->ordinary || expected->spinnerReadStatus != PHOrbSpinnerBadPhase ||
+                ![self pendingHazardReturn:PHOrbSpinnerBadPhase] || target != nativeHazard.exit ||
+                allowedSpinnerCell != (UINT64_C(1) << nativeHazard.spinner)))) return NO;
+    } else if (hold && grant) {
+        if (begin || ![self hazardReturnWindow] || !expected->ordinary || expected->spinnerReadStatus != PHOrbSpinnerReady ||
+            live.moves == UINT32_MAX || expected->moves != live.moves || expected->dragged != live.dragged ||
+            !(allowedSpinnerCell & live.board.spinnerMask) || live.board.tokens[target] != grant ||
+            (live.orbMotion[target] != 0 && live.orbMotion[target] != 3) || !PHOrbCanReturnHazard(&live.board,unsigned(target))) return NO;
+        const unsigned spinner = unsigned(__builtin_ctzll(allowedSpinnerCell));
+        if (live.board.tokens[spinner] != live.dragged || live.board.types[spinner] != expected->board.types[spinner] ||
+            PHOrbSpinnerVariants(&live.board) < 2) return NO;
+        auto &pending = nativeHazard;
+        pending.identity = live.identity; pending.inputManager = live.inputManager;
+        pending.wave = live.wave; pending.moves = live.moves + 1;
+        pending.donor = grant; pending.held = live.dragged;
+        pending.spinner = spinner; pending.exit = unsigned(target);
+        pending.type = live.board.types[target]; pending.heldType = live.board.types[spinner];
+        pending.width = live.board.width; pending.height = live.board.height;
+        pending.spinnerMask = live.board.spinnerMask; pending.colors = live.board.spinnerColors;
+        pending.period = live.spinnerPeriodFrames; pending.fps = live.fps;
+        pending.acknowledged = false;
+    } else if (hold && live.dragged && live.board.tokens[target] != live.dragged && live.board.types[target] >= PHOrbJammer) {
+        // Transport between ordinary cells is legal. Leaving a dynamic
+        // spinner for any hazard requires a fresh grant on every attempt.
+        const uint64_t spinners = live.board.spinnerMask & PHOrbBlockedCells(&live.board);
+        for (unsigned i = 0; i < live.board.width * live.board.height; ++i)
+            if ((spinners & (UINT64_C(1) << i)) && live.board.tokens[i] == live.dragged) return NO;
+    }
     ++stages; cell = target; down = hold; beginning = begin; staged = YES;
     if (!down) ++releases;
     return YES;
@@ -335,10 +441,8 @@ static void Check(bool ok, const char *message) { if (!ok) { std::fprintf(stderr
                     nativeSpinnerMovingTicks += live.orbMotion[i] == 3;
                     continue;
                 }
-                for (unsigned next = 1; next <= PHOrbBasicTypes; ++next) {
-                    const unsigned color = (live.board.types[i] + next) % PHOrbBasicTypes;
-                    if (live.board.spinnerColors & (1u << color)) { live.board.types[i] = uint8_t(color); break; }
-                }
+                if (suppressHazardTick && live.board.tokens[i] == nativeHazard.donor) continue;
+                live.board.types[i] = PHOrbSpinnerType(&live.board,i,1);
             }
         }
     }
@@ -514,10 +618,7 @@ static void Check(bool ok, const char *message) { if (!ok) { std::fprintf(stderr
         if (corruptNativeSpinnerExit && (live.board.spinnerMask & (UINT64_C(1) << from))) {
             // Corrupt the just-deposited donor before afterFrame can accept it;
             // the moving token is ineligible for a legitimate spinner tick.
-            for (unsigned next = 1; next < PHOrbBasicTypes; ++next) {
-                const unsigned color = (live.board.types[from] + next) % PHOrbBasicTypes;
-                if (live.board.spinnerColors & (1u << color)) { live.board.types[from] = uint8_t(color); break; }
-            }
+            live.board.types[from] = PHOrbSpinnerType(&live.board,from,1);
             corruptNativeSpinnerExit = NO;
         }
     }
@@ -620,6 +721,7 @@ static void UntilDragging(PHOrbSession *session, FakeOrbEngine *engine) {
 #include "orb_low_heart_fishing_session_tests.inc"
 #include "orb_master_session_tests.inc"
 #include "orb_required_cooldown_session_tests.inc"
+#include "orb_hazard_fishing_session_tests.inc"
 #include "orb_smart_once_session_tests.inc"
 #include "orb_attack_quality_session_tests.inc"
 #include "orb_stage_start_tests.inc"
@@ -647,11 +749,21 @@ int main() {
         SmartManualGoalFallbackTests();
         MasterRainbowSessionTests();
         RequiredCooldownSessionTests();
+        RecordedG30HazardSessionTests();
+        LastExitHazardSessionTests();
+        HazardReleaseRetryTests();
+        SingleFishingReleaseRetryTests();
+        HazardCleanupSessionTests();
+        HazardFishingIntentTests();
+        HazardHeartRecoverySessionTests();
+        HazardFishingTeamFallbackTest();
+        HazardFishingPreferenceTests();
         SmartOnceSessionTests();
         OtherTemplateShieldSessionTests();
         RecoverySessionTests();
         TestLowHeartFishingSession();
         if (failures) return 1;
+        std::printf("Solo hazard return and fishing release retry Session tests: passed\n");
         std::printf("Verified enemy-turn attack/shield Session tests: passed\n");
         std::printf("Team attack and shield fallback Session tests: passed\n");
         std::printf("Common team-turn and low-HP Session integration: passed\n");

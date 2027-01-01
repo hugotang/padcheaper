@@ -79,6 +79,7 @@ typedef struct {
     uint16_t heartRecoveryUnits; // 16x ordinary heart/Combo factor; no RCV, enhancement or survival claim.
     bool goalsMet, hazardsSafe;
     uint8_t mortalPoisonErased; // Subset of poisonErased; maxima are independent across spinner phases.
+    uint8_t remainingHazards; // Maximum jammers and poisons left after existing-orb cascades. Bombs use the first removal.
     uint32_t healingEstimate, healingProgress, healingTarget; // First wave preference; never safety/goal evidence.
     uint32_t attackShapeValue; // Effective-awakening heuristic, never native damage.
     double attackBaseline; // Per-member first-wave baseline; excludes final-damage modifiers.
@@ -513,7 +514,7 @@ typedef struct {
     bool verifyCascadeShapes; // Bound input policy; cleanup must clear this gate.
 } PHOrbSnapshot;
 
-enum { PHOrbRouteMaxFishingExchanges = 6 };
+enum { PHOrbRouteMaxFishingExchanges = 6, PHOrbRouteMaxHazardReturns = 2 };
 typedef struct { uint8_t entry, exit, take, leave; } PHOrbFishingExchange;
 
 // Bounded diagnostics for generic beam pruning, not a solvability proof.
@@ -600,6 +601,9 @@ typedef struct {
     PHOrbBeamDiagnostics beamSelection;
     uint8_t firstWaveCombos;
     uint8_t comboDiversityPasses;
+    // A nonzero first mask marks a solo hazard-return route. Each exchange
+    // takes a color in its mask. These bytes occupy the old alignment gap.
+    uint8_t hazardTakeColors[PHOrbRouteMaxHazardReturns];
     uint32_t comboDiversityCandidates, comboDiversityRounds;
     PHOrbExpansionDiagnostics beamExpansion;
     PHOrbFiveGroupDiagnostics fiveGroupGuide;
@@ -617,6 +621,10 @@ bool PHOrbStageAttributeAvoidanceAllowed(const PHOrbSnapshot *state, uint8_t col
 bool PHOrbSpinnerSupported(const PHOrbBoard *board);
 unsigned PHOrbSpinnerVariants(const PHOrbBoard *board);
 uint8_t PHOrbSpinnerType(const PHOrbBoard *board, unsigned cell, unsigned phase);
+// Check a donor outside the spinner before an explicit exit. Projection is
+// for the selected cell after that exit and preserves the donor's identity.
+bool PHOrbCanReturnHazard(const PHOrbBoard *board, unsigned cell);
+bool PHOrbProjectHazardReturn(const PHOrbBoard *board, unsigned cell, PHOrbBoard *result);
 uint64_t PHOrbBlockedCells(const PHOrbBoard *board);
 bool PHOrbCanStartAt(const PHOrbBoard *board, unsigned cell);
 uint32_t PHOrbThornDamage(unsigned percent, uint32_t maximumHP);
@@ -694,7 +702,8 @@ bool PHOrbReplay(const PHOrbBoard *board, const PHOrbRoute *route, unsigned thro
 // One acknowledged-step prediction from the actual pre-step board, not the
 // original route board. The caller must already have accepted a full replay.
 // step is the one-based target path index. Entry requires the observed take
-// color; exit requires the declared donor. Failure leaves result unchanged.
+// color. An exit keeps the declared donor's raw color until native readback,
+// while PHOrbReplay projects its first enabled tick. Failure leaves result unchanged.
 bool PHOrbReplayFishingStep(const PHOrbBoard *board, const PHOrbRoute *route, unsigned step, PHOrbBoard *result);
 unsigned PHOrbAvailableMoveFrames(const PHOrbSnapshot *state);
 bool PHOrbCanPreview(const PHOrbSnapshot *state);

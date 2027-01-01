@@ -38,7 +38,11 @@
     NSArray *path = record[@"path"];
     // colorPhases covers the entire predicted path. An acknowledged cleanup
     // can release a prefix that never reached those leader conditions.
-    id predictedLeader = phases[@"originalLeaderMet"] ?: NSNull.null;
+    // The phase detail table uses the representative take colors. A route
+    // with several allowed takes proves the selected goals for every take,
+    // but a relaxed tier may satisfy the original leader only by chance.
+    const bool representativeOnly = [phases[@"takeCombinationCount"] unsignedIntValue] > 1;
+    id predictedLeader = representativeOnly ? NSNull.null : phases[@"originalLeaderMet"] ?: NSNull.null;
     const bool usePrediction = record[@"startBoard"] ? [record[@"status"] isEqual:@"released"] &&
         [record[@"releaseConfirmed"] boolValue] && [record[@"confirmedSteps"] unsignedIntegerValue] + 1 == path.count &&
         evaluation.count : ![record[@"status"] isEqual:@"cancelled"];
@@ -52,6 +56,10 @@
         @"recoveryInventory":search[@"turnObjectives"][@"recoveryInventory"] ?: NSNull.null,
         @"width":board[@"width"], @"height":board[@"height"], @"spinnerMask":@(mask), @"spinnerColors":board[@"spinnerColors"],
         @"spinnerCount":@(__builtin_popcountll(mask)), @"phaseCount":phases[@"phaseCount"] ?: NSNull.null,
+        @"phaseScope":phases[@"scope"] ?: NSNull.null, @"evaluationScope":evaluation[@"scope"] ?: NSNull.null,
+        @"takeCombinationCount":phases[@"takeCombinationCount"] ?: NSNull.null,
+        @"cppVerifiedPhaseCount":search[@"cppVerifiedPhaseCount"] ?: NSNull.null,
+        @"hazardFishingSelected":search[@"hazardFishingSelected"] ?: @NO,
         @"status":record[@"status"], @"reason":record[@"reason"] ?: @"", @"releaseConfirmed":record[@"releaseConfirmed"] ?: @NO,
         @"fishing":record[@"fishing"] ?: NSNull.null, @"plannedTakes":path.count ? @(takes) : (id)NSNull.null,
         @"steps":path.count ? @(path.count-1) : (id)NSNull.null, @"confirmedSteps":record[@"confirmedSteps"] ?: NSNull.null,
@@ -207,8 +215,13 @@
     NSString *multi = _solveOptions.fixedBoard.unmatchableRecoveryColors ? @"unmatchable-recovery-ordinary-only" :
         MultiFishingEligibilityReason(_preview,fishingOnce,_auto.active(),_solveOptions.allowThornFishing,requiredHeartTakes);
     trace[@"multiFishingEligibilityReason"] = multi;
-    trace[@"fishingEligibilityReason"] = _solveOptions.fixedBoard.unmatchableRecoveryColors || requiredHeartTakes > 1 || [multi isEqual:@"eligible"] ? multi :
-        FishingEligibilityReason(_preview,fishingOnce,_auto.active());
+    NSString *hazard = [self hazardFishingEligibility:&_preview requiredHearts:requiredHeartTakes steps:_solveOptions.steps];
+    trace[@"hazardFishingEligibilityReason"] = hazard;
+    trace[@"fishingEligibilityReason"] = [hazard isEqual:@"eligible"] ? hazard :
+        _solveOptions.fixedBoard.unmatchableRecoveryColors || requiredHeartTakes > 1 || [multi isEqual:@"eligible"] ? multi :
+            FishingEligibilityReason(_preview,fishingOnce,_auto.active());
+    if ([status isEqual:@"searching"] && [hazard isEqual:@"eligible"] && RequiredBombReturns(_preview.board))
+        trace[@"ordinarySearchSkipped"] = @"bomb-return-required";
     trace[@"fishingNotAttemptedReason"] = [status isEqual:@"searching"] ? @"search-pending" : @"planning-blocked";
     trace[@"soloRetrySkipped"] = PHBattleIsSinglePlayer(_preview.identity.entryMode,_preview.identity.multiplayer) ?
         @"search-not-completed" : @"not-single-player";
@@ -268,6 +281,15 @@
     if (_route.fishingExchangeCount && check.pendingTakes) failure[@"nextWaitFrames"] = @(check.nextWaitFrames);
     failure[@"requiredFrames"] = check.requiredFrames ? @(check.requiredFrames) : NSNull.null;
     failure[@"availableFrames"] = @(MultiFishingTiming(*state).remainingFrames);
+    if (_route.hazardTakeColors[0] && _donorExitFrames) {
+        const auto timing = MultiFishingTiming(*state);
+        failure[@"conversionPending"] = @YES;
+        failure[@"exitAvailableFrames"] = @(_donorExitFrames);
+        failure[@"conversionWindowFrames"] = @(timing.settleFramesPerWait + timing.spinnerPeriodFrames + 1);
+        failure[@"donorColor"] = @(state->board.types[_route.fishCell]);
+        failure[@"donorMotion"] = @(state->orbMotion[_route.fishCell]);
+        failure[@"spinnerCountdown"] = @(state->spinnerCountdown);
+    }
     failure[@"executionRemainingMS"] = @(unsigned(std::max(0.0,limit - _executionElapsed) * 1000));
     NSMutableDictionary *record = [execution mutableCopy];
     record[@"fishingTimeFailure"] = [failure copy];
@@ -330,7 +352,8 @@
         @"fishing":@(_route.fishing), @"fishingExchanges":FishingExchangesTrace(_route),
         @"fishCell":@(_route.fishCell), @"fishColor":@(_route.fishColor),
         @"geometryExtraExchanges":_searchTrace[@"geometryExtraExchanges"] ?: @0,
-        @"evaluationScope":_route.fishingExchangeCount ? @"target-independent-other-shared-phases" : @"all-shared-spinner-phases",
+        @"evaluationScope":_route.hazardTakeColors[0] ? HazardReleaseScope :
+            _route.fishingExchangeCount ? @"target-independent-other-shared-phases" : @"all-shared-spinner-phases",
         @"timing":[timing copy],
         @"search":@{@"quality":_searchTrace[@"quality"] ?: _quality, @"elapsedMS":@(_route.elapsedMS), @"budgetMS":@(_solveOptions.milliseconds),
             @"onceFollowsTemplate":@(_fixedOnceActive), @"onceSmartPlanning":@(_smartOnceActive), @"fixedStage":_fixedOnceActive ? _fixedStage[@"id"] : @"",
@@ -351,6 +374,9 @@
             @"solveWindow":_searchTrace[@"solveWindow"] ?: @{},
             @"totalElapsedMS":_searchTrace[@"totalElapsedMS"] ?: (id)NSNull.null,
             @"stageTiming":_searchTrace[@"stageTiming"] ?: @{},
+            @"hazardFishingSelected":@(_route.hazardTakeColors[0] != 0),
+            @"cppVerifiedPhaseCount":_searchTrace[@"cppVerifiedPhaseCount"] ?: NSNull.null,
+            @"evaluationScope":_searchTrace[@"evaluation"][@"scope"] ?: NSNull.null,
 #ifdef PH_ORB_RUST_SHADOW
             @"rustSimulation":RustReportForGeneration(_searchTrace[@"rustSimulation"],@(_generation)),
             @"rustInventory":RustReportForGeneration(_searchTrace[@"rustInventory"],@(_generation)),
@@ -396,7 +422,10 @@
     withMechanic[@"assistRecovery"] = _assistTrace;
     withMechanic[@"unmatchableRecovery"] = _unmatchableTrace;
     if (_route.fishing) withMechanic[@"dragClock"] = MoveTimingTrace(*state,_now - _startedAt);
-    if (_route.fishingExchangeCount) {
+    if (_route.hazardTakeColors[0]) {
+        withMechanic[@"predictedBoardSource"] = @"representative-takes";
+        withMechanic[@"fishingTiming"] = HazardFishingTimingTrace(state->board.spinnerColors,_route,MultiFishingTiming(*state));
+    } else if (_route.fishingExchangeCount) {
         const auto timing = MultiFishingTiming(*state);
         const auto reserved = RouteFishingReservation(*state,_route);
         withMechanic[@"fishingTiming"] = @{@"model":FishingWaitModel(timing),

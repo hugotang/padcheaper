@@ -26,7 +26,93 @@ static PHOrbRoute FishingModelRoute(void) {
     return route;
 }
 
+static void HazardFishingModelTests(void) {
+    PHOrbBoard board = FishingModelBoard();
+    board.spinnerColors = 42; // Water, light and heart. Held orb is light.
+    board.types[8] = PHOrbBomb; board.enhancement[8] = 0; board.types[13] = PHOrbJammer;
+    board.flags[8] = PHOrbFlagBlindTouch | PHOrbFlagBlind; board.blindTurns[8] = 4;
+    PHOrbRoute route = FishingModelRoute();
+    route.fishingExchanges[0].leave = PHOrbBomb; route.hazardTakeColors[0] = 34;
+    route.fishingExchanges[1].leave = PHOrbJammer; route.hazardTakeColors[1] = 8;
+    PHOrbBoard first = board, final = board, live = board, projected = board;
+    Check(PHOrbCanReturnHazard(&board,8) && PHOrbReplay(&board,&route,2,&first) &&
+        first.types[7] == 1 && first.tokens[7] == board.tokens[8] && first.tokens[8] == board.tokens[6] &&
+        first.flags[7] == PHOrbFlagBlind && first.blindTurns[7] == 4 && first.enhancement[6] == board.enhancement[7],
+        "offline exit advances only the bomb to the first enabled color and preserves swapped metadata");
+    Check(PHOrbReplay(&board,&route,4,&final) && final.types[6] == 5 && final.types[8] == 3 &&
+        final.tokens[8] == board.tokens[8] && final.tokens[7] == board.tokens[13] && final.types[7] == 1 &&
+        final.tokens[13] == board.tokens[6] && final.types[13] == 3,
+        "a converted donor can leave on the second take while the same held orb reaches the final exit");
+    Check(!PHOrbReplayFishingStep(&board,&route,1,&live) && PHOrbSameBoard(&board,&live),
+        "a different proved entry color still requires an explicit updated take before live input");
+    PHOrbRoute selected = route; selected.fishingExchanges[0].take = 1;
+    Check(!PHOrbReplayFishingStep(&board,&selected,1,&projected),
+        "a stale first take cannot disagree with the representative fishing color");
+    selected.fishColor = 1;
+    Check(PHOrbReplayFishingStep(&board,&selected,1,&projected) && projected.types[6] == 1,
+        "the session may select the exact current take from the proved mask");
+    live.types[7] = 5;
+    Check(PHOrbReplayFishingStep(&live,&route,1,&live) && PHOrbReplayFishingStep(&live,&route,2,&live) &&
+        live.types[7] == PHOrbBomb && live.tokens[7] == board.tokens[8] && !PHOrbBoardValid(&live) &&
+        !PHOrbCanReturnHazard(&live,7) && !PHOrbSameFishingPlanBoard(&live,&live,7,board.tokens[6]) &&
+        !PHOrbReplayFishingStep(&live,&route,3,&projected),
+        "live exit retains the raw bomb and cannot authorize movement before the native color tick");
+    Check(PHOrbProjectHazardReturn(&live,7,&projected) && PHOrbSameBoard(&projected,&first),
+        "the first tick projection agrees with the offline prefix on a sparse table");
+    PHOrbBoard changed = live; changed.spinnerMask |= UINT64_C(1) << 20;
+    Check(!PHOrbProjectHazardReturn(&changed,7,&projected) && PHOrbSameBoard(&projected,&first),
+        "the selected donor cannot mask another out-of-cycle spinner or overwrite a previous result");
+    changed = live; changed.spinnerColors = 2;
+    Check(!PHOrbProjectHazardReturn(&changed,7,&projected),"a noncycling table cannot authorize a conversion");
+    changed.spinnerColors = 42 | (1u << PHOrbPoison);
+    Check(!PHOrbProjectHazardReturn(&changed,7,&projected),"hazard-inclusive tables cannot project a basic donor tick");
+    projected.types[7] = 3;
+    Check(PHOrbReplayFishingStep(&projected,&route,3,&projected) && PHOrbReplayFishingStep(&projected,&route,4,&projected) &&
+        projected.types[7] == PHOrbJammer && PHOrbProjectHazardReturn(&projected,7,&projected) && PHOrbSameBoard(&projected,&final),
+        "the second exit retains its own donor until a separate tick, including aliased replay");
+
+    PHOrbRoute bad = route; bad.hazardTakeColors[0] = 0;
+    Check(!PHOrbReplay(&board,&bad,0,&live),"a second mask cannot opt the ordinary list into hazard returns");
+    bad.hazardTakeColors[1] = 0;
+    Check(!PHOrbReplay(&board,&bad,0,&live),"the ordinary list cannot declare hazards even when both donors match");
+    bad = route; bad.hazardTakeColors[1] = 0;
+    Check(!PHOrbReplay(&board,&bad,0,&live),"two hazard exits need two proved masks");
+    bad = route; bad.hazardTakeColors[0] |= 4;
+    Check(!PHOrbReplay(&board,&bad,0,&live),"every entry color in a mask must belong to the live table");
+    bad = route; bad.hazardTakeColors[0] = 2;
+    Check(!PHOrbReplay(&board,&bad,0,&live),"a declared take must belong to its own mask");
+    bad = route; bad.fishingExchanges[1].leave = 3; changed = board; changed.types[13] = 3;
+    Check(!PHOrbReplay(&changed,&bad,0,&live),"a later basic exit cannot share a hazard list");
+    bad = route; bad.fishingExchangeCount = 3;
+    Check(!PHOrbReplay(&board,&bad,0,&live),"a third hazard exit is rejected before indexing its mask");
+    bad = route; bad.allowThornFishing = true;
+    Check(!PHOrbReplay(&board,&bad,0,&live),"a hazard list cannot opt into thorn fishing");
+    changed = board; changed.types[6] = 4;
+    Check(!PHOrbReplay(&changed,&route,0,&live),"the held orb must remain inside the spinner table");
+    changed = board; changed.fixedStart = 1;
+    Check(!PHOrbReplay(&changed,&route,0,&live),"a hazard exit does not override the fixed starting cell");
+    const uint32_t blocked[] = {PHOrbFlagLocked,PHOrbFlagThorn,PHOrbFlagNail,PHOrbFlagCombo,PHOrbFlagTape};
+    for (unsigned i = 0; i < sizeof(blocked)/sizeof(blocked[0]); ++i) {
+        changed = board; changed.flags[8] |= blocked[i];
+        if (blocked[i] == PHOrbFlagTape) changed.tapeMask = UINT64_C(1) << 8;
+        Check(!PHOrbCanReturnHazard(&changed,8) && !PHOrbReplay(&changed,&route,0,&live),
+            "locked, thorn, nail, Combo and taped hazard donors are never eligible");
+    }
+
+    route.fishingExchangeCount = 1; route.count = 3;
+    Check(!PHOrbReplay(&board,&route,0,&live),"a one-exchange route rejects an unused second mask");
+    route.hazardTakeColors[1] = 0; board.spinnerColors = 63;
+    for (unsigned type = PHOrbJammer; type <= PHOrbBomb; ++type) {
+        board.types[8] = route.fishingExchanges[0].leave = (uint8_t)type;
+        Check(PHOrbReplay(&board,&route,2,&live) && live.types[7] == 0 && live.tokens[7] == board.tokens[8],
+            "the default spinner turns each of the four hazards into fire on its first tick");
+    }
+    route.fishingExchangeCount = 0;
+    Check(!PHOrbReplay(&board,&route,0,&live),"an implicit single take cannot carry hazard masks");
+}
+
 static void FishingModelTests(void) {
+    HazardFishingModelTests();
     PHOrbBoard board = FishingModelBoard(), replay = board;
     PHOrbRoute route = FishingModelRoute();
     Check(PHOrbReplay(&board,&route,4,&replay) && replay.types[6] == 5 && replay.types[8] == 3 &&

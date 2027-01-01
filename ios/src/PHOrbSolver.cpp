@@ -4,6 +4,7 @@
 #include "PHOrbMultiFishing.h"
 #include "PHOrbTimedFishing.h"
 #include "PHOrbAssistFishing.h"
+#include "PHOrbAttackQuality.h"
 #include "PHOrbAttackScore.h"
 #include "PHOrbInventory.h"
 #include "PHOrbPhaseDiagnostics.h"
@@ -1648,6 +1649,7 @@ Score EvaluateStatic(Cells cells, const Context &context, RemovalCapture capture
         }
 #endif
     }
+    result.remainingHazards = uint8_t(Count(waveColors[PHOrbJammer] | waveColors[PHOrbPoison] | waveColors[PHOrbMortalPoison]));
     if (context.comboDiversity) SettledComboGuidance(score,waveColors,context);
     // Sum (count+1)/4 for each first-wave heart group, then multiply by
     // (Combo+3)/4. Keep the integer numerator: this compares ordinary heart
@@ -1859,6 +1861,7 @@ void MergePhaseEvaluation(PHOrbEvaluation &a, const PHOrbEvaluation &b, const Co
     }
     a.poisonErased = std::max(a.poisonErased, b.poisonErased);
     a.mortalPoisonErased = std::max(a.mortalPoisonErased, b.mortalPoisonErased);
+    a.remainingHazards = std::max(a.remainingHazards,b.remainingHazards);
     a.unmatchedBombs = std::max(a.unmatchedBombs, b.unmatchedBombs);
     a.heartFours = std::min(a.heartFours, b.heartFours);
     a.heartMatches = std::min(a.heartMatches, b.heartMatches);
@@ -1970,7 +1973,7 @@ bool SameCycleEvaluation(const PHOrbEvaluation &a, const PHOrbEvaluation &b) {
         a.unmatchableRecovered == b.unmatchableRecovered &&
         same(a.rowGroups,b.rowGroups) && same(a.squareGroups,b.squareGroups) && same(a.linkGroups,b.linkGroups) && same(a.largestGroups,b.largestGroups) &&
         a.activityValue == b.activityValue && same(a.retainedAfterConversion,b.retainedAfterConversion) &&
-        a.preparationReady == b.preparationReady && a.poisonErased == b.poisonErased &&
+        a.preparationReady == b.preparationReady && a.poisonErased == b.poisonErased && a.remainingHazards == b.remainingHazards &&
         a.unmatchedBombs == b.unmatchedBombs && a.heartFours == b.heartFours && a.heartMatches == b.heartMatches &&
         a.firstWaveHeartOrbs==b.firstWaveHeartOrbs && a.heartRecoveryUnits==b.heartRecoveryUnits &&
         a.goalsMet == b.goalsMet && a.hazardsSafe == b.hazardsSafe && a.mortalPoisonErased == b.mortalPoisonErased &&
@@ -2588,18 +2591,29 @@ bool PHOrbEvaluateWithOptions(const PHOrbBoard &board, const PHOrbSolveOptions &
     } catch (...) { return false; }
 }
 
+namespace {
+bool EvaluateHazardTakes(const PHOrbBoard &board, const PHOrbRoute &route,
+    const PHOrbSolveOptions &options, PHOrbEvaluation &result) noexcept;
+}
+
 bool PHOrbEvaluateRoute(const PHOrbBoard &board, const PHOrbRoute &route, const PHOrbSolveOptions &options,
                         PHOrbEvaluation &result, uint32_t &thornDamage, uint8_t &thornContacts) noexcept {
     result = {}; thornDamage = 0; thornContacts = 0;
     if (options.fixedBoard.unmatchableRecoveryColors && (route.fishing || route.fishingExchangeCount)) return false;
     PHOrbBoard replay{};
-    if (!route.count || route.diagonal != options.diagonal || !PHOrbReplay(&board, &route, route.count - 1, &replay) ||
-        !(route.fishingExchangeCount ? PHOrbEvaluateMultiFishingBoard(replay,route.fishCell,options,result) :
-            PHOrbEvaluateWithOptions(replay,options,result))) return false;
+    if (!route.count || route.diagonal != options.diagonal || !PHOrbReplay(&board, &route, route.count - 1, &replay)) return false;
+    if (route.hazardTakeColors[0]) {
+        if (!EvaluateHazardTakes(board,route,options,result)) return false;
+    } else if (!(route.fishingExchangeCount ? PHOrbEvaluateMultiFishingBoard(replay,route.fishCell,options,result) :
+        PHOrbEvaluateWithOptions(replay,options,result))) return false;
     if (route.allowThornFishing && !options.allowThornFishing) return false;
     result.hazardsSafe &= PHOrbRemainingThornBudget(&board,&route,0,&options.thorns,&thornDamage,&thornContacts);
     if (thornContacts) result.hazardsSafe &= PHOrbThornRecoverySatisfied(result,options);
-    PHOrbApplyMasterRoute(result,options.attack.masterTiming,route.count-1,
+    // The ordinary per-take bound omits the final native conversion. Only a
+    // caller with the actual hazard reservation may credit a timed awakening.
+    auto masterTiming = options.attack.masterTiming;
+    if (route.hazardTakeColors[0]) masterTiming.known = false;
+    PHOrbApplyMasterRoute(result,masterTiming,route.count-1,
         route.fishingExchangeCount ? route.fishingExchangeCount : unsigned(route.fishing),route.fishingExchangeCount!=0);
     return true;
 }
@@ -3975,6 +3989,7 @@ bool PHOrbAddsOrdinaryAttackCombo(const PHOrbBoard &board, const PHOrbRoute &bas
 
 #include "PHOrbTimedFishing.inc"
 #include "PHOrbAssistFishing.inc"
+#include "PHOrbHazardFishing.inc"
 #include "PHOrbMonochromeTemplate.inc"
 #ifdef PH_ORB_RUST_SHADOW
 #include "PHOrbRustSimulation.inc"

@@ -20,6 +20,7 @@
 #include "PHEnemyDamage.h"
 #include "PHEnemyThreat.h"
 #include "PHOrbFishingTiming.h"
+#include "PHOrbSessionState.h"
 #include "PHOrbFourRecovery.h"
 
 namespace {
@@ -163,9 +164,68 @@ bool ReadFirstSwapClock(PHOrbSnapshot &state) {
     return true;
 }
 
+// The session names the donor. Only staging its actual exit binds a hold
+// while the displaced token (motion 3) settles and waits for a native tick.
+struct HazardReturn {
+    PHBattleIdentity identity;
+    uintptr_t inputManager, donor, held;
+    uint64_t spinnerMask;
+    uint32_t wave, moves;
+    uint16_t colors, period;
+    uint8_t spinner, exit, type, heldType, fps, width, height;
+    bool acknowledged;
+};
+
+bool HazardReturnWindow(const PHOrbSnapshot &state) {
+    const auto &board = state.board;
+    return state.ordinary && !state.identity.sourceMode && state.multiplayer.kind == PHOrbMultiplayerNone &&
+        PHBattleIsSinglePlayer(state.identity.entryMode,state.identity.multiplayer) &&
+        state.dragged && !state.firstSwapPending && PHInputIsQuiet(&state.input) &&
+        state.orbMotionKnown && state.spinnerCountdownKnown && state.spinnerPeriodFrames >= 10 &&
+        state.spinnerCountdown <= state.spinnerPeriodFrames && PHOrbAvailableMoveFrames(&state) &&
+        PHOrbDimensionsSupported(board.width,board.height) &&
+        std::none_of(board.flags,board.flags + board.width * board.height,
+            [](uint32_t flags) { return flags & (PHOrbFlagLocked | PHOrbFlagThorn); });
+}
+
+bool PendingHazardReturn(const PHOrbSnapshot &state, const HazardReturn &pending) {
+    const auto &board = state.board;
+    if (!HazardReturnWindow(state) ||
+        !PHBattleSameIdentity(&state.identity,&pending.identity) || state.inputManager != pending.inputManager ||
+        state.wave != pending.wave || state.dragged != pending.held ||
+        state.fps != pending.fps || state.spinnerPeriodFrames != pending.period ||
+        board.width != pending.width || board.height != pending.height ||
+        board.spinnerMask != pending.spinnerMask || board.spinnerColors != pending.colors) return false;
+    const unsigned size = board.width * board.height;
+    if (pending.spinner >= size || pending.exit >= size || pending.donor == pending.held) return false;
+    // An unchanged pre-exit read can be retried under a fresh grant. Once
+    // the move count advances, the same two tokens must have exchanged.
+    if (!pending.acknowledged && state.moves == pending.moves - 1)
+        return state.spinnerReadStatus == PHOrbSpinnerReady && PHOrbBoardValid(&board) &&
+            board.tokens[pending.spinner] == pending.held && board.types[pending.spinner] == pending.heldType &&
+            board.tokens[pending.exit] == pending.donor && board.types[pending.exit] == pending.type &&
+            PHOrbCanReturnHazard(&board,pending.exit);
+    if (state.moves != pending.moves || board.tokens[pending.exit] != pending.held ||
+        board.types[pending.exit] != pending.heldType || board.tokens[pending.spinner] != pending.donor) return false;
+    const auto motion = state.orbMotion[pending.spinner];
+    if (state.spinnerReadStatus == PHOrbSpinnerReady) {
+        // First observe the raw return, then require this same token to take
+        // its first enabled color. Session also checks the countdown wrap.
+        if (!pending.acknowledged || motion) return false;
+        PHOrbBoard projected = board;
+        projected.types[pending.spinner] = pending.type;
+        return PHOrbProjectHazardReturn(&projected,pending.spinner,&projected) &&
+            board.types[pending.spinner] == projected.types[pending.spinner];
+    }
+    if (state.spinnerReadStatus != PHOrbSpinnerBadPhase || board.types[pending.spinner] != pending.type ||
+        (motion != 3 && motion != 0)) return false;
+    PHOrbBoard projected{};
+    return PHOrbProjectHazardReturn(&board,pending.spinner,&projected);
+}
+
 bool Read(PHOrbSnapshot &state, PHBattleFrame frame, NSString **reason,
     PHOrbMultiplayerKind observedKind, bool multiplayerDisabled,
-    const PHBattleIdentity *observedEntry, bool &entryConfirmed) {
+    const PHBattleIdentity *observedEntry, bool &entryConfirmed, const HazardReturn *hazard = nullptr) {
     state = {};
     entryConfirmed = false;
     if (!NSThread.isMainThread || !frame.ready || !frame.header || !frame.player || frame.header > UINTPTR_MAX - 0x3000000u) {
@@ -370,7 +430,11 @@ bool Read(PHOrbSnapshot &state, PHBattleFrame frame, NSString **reason,
         if (state.board.x[i] != state.board.x[0] + int(col) * spacing ||
             state.board.y[i] != state.board.y[0] + int(row) * spacing) return false;
     }
-    if (!ReadBoardEffects(state, impl, key1, key2, fixedX)) {
+    bool effectsRead = ReadBoardEffects(state, impl, key1, key2, fixedX);
+    // Only the last ReadSpinner phase check can admit an out-of-table donor.
+    if (!newEntry && hazard && hazard->held && (effectsRead || state.spinnerReadStatus == PHOrbSpinnerBadPhase))
+        effectsRead = PendingHazardReturn(state,*hazard);
+    if (!effectsRead) {
         state.ordinary = false; state.obstacles |= PHOrbObstacleBoardEffect;
     }
     uint32_t lastKey1 = 0, lastKey2 = 0; uintptr_t lastImpl = 0;
@@ -388,6 +452,7 @@ bool Read(PHOrbSnapshot &state, PHBattleFrame frame, NSString **reason,
         return true;
     }
     if (!state.ordinary) { if (reason) *reason = @"盤面效果未通過校驗、特殊操作規則、彈窗或入場動畫尚未結束"; }
+    else if (state.spinnerReadStatus == PHOrbSpinnerBadPhase) { if (reason) *reason = @"等待已交還的妨礙珠轉入原生色表"; }
     else if (!PHOrbBoardValid(&state.board)) { if (reason) *reason = @"盤面含未支援的珠型、旗標或轉轉模式"; }
     else if (!state.settled && !state.dragged) { if (reason) *reason = @"等待盤面動畫停止"; }
     else if (!PHInputIsQuiet(&state.input)) { if (reason) *reason = @"請先放開手指"; }
@@ -481,6 +546,8 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     uintptr_t _header, _realManager, _verifiedHeader;
     bool _staged, _multiplayerDisabled, _sawMultiplayer, _multiplayerOnce;
     uint64_t _allowedSpinnerCell;
+    uintptr_t _allowedHazardToken;
+    HazardReturn _hazardReturn;
     bool _multiplayerBegan, _multiplayerReleaseSent;
     bool _multiplayerEntryKnown;
     PHBattleIdentity _multiplayerEntry;
@@ -503,7 +570,13 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
 // A cell flag alone never grants a multiplayer gesture; -1 closes the cell.
 // stageCell: still requires the cell to be a spinner on the live board.
 - (void)allowSpinnerEntry:(NSInteger)cell {
+    _allowedHazardToken = 0; _hazardReturn = {};
     _allowedSpinnerCell = cell >= 0 && cell < NSInteger(PHOrbMaxCells) ? UINT64_C(1) << cell : 0;
+}
+- (void)allowHazardReturn:(uintptr_t)token {
+    if (token && (_staged || _hazardReturn.held)) return;
+    _allowedHazardToken = _allowedSpinnerCell ? token : 0;
+    _hazardReturn = {};
 }
 - (void)armMultiplayerOnce:(BOOL)armed {
     if (!armed) { _multiplayerOnce = false; return; }
@@ -525,11 +598,14 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
 }
 - (BOOL)read:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason {
     if (!state || _staged) return NO;
+    // Only the immediate stage attempt can consume a grant. A new snapshot
+    // requires the session to confirm the donor again.
+    _allowedHazardToken = 0;
     _multiplayerArmCandidate = {};
     bool entryConfirmed = false;
     BOOL read = Read(*state, frame, reason,
         _sawMultiplayer ? _multiplayerKind : PHOrbMultiplayerNone, _multiplayerDisabled,
-        _multiplayerEntryKnown ? &_multiplayerEntry : nullptr, entryConfirmed);
+        _multiplayerEntryKnown ? &_multiplayerEntry : nullptr, entryConfirmed, &_hazardReturn);
     if (read && state->valid && !state->multiplayerDisabled && _verifiedHeader != frame.header) {
         if (!CheckCode(frame.header, reason)) { state->valid = false; read = NO; }
         else _verifiedHeader = frame.header;
@@ -577,6 +653,15 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         } else if (_sawMultiplayer) _multiplayerDisabled = true;
     }
     state->multiplayerDisabled |= _multiplayerDisabled;
+    // The exception ends with the first successful tick, any broken read,
+    // or a swap that was not accepted. A retry needs a fresh exit grant.
+    if (_hazardReturn.held) {
+        if (!read || !state->valid || newEntry || state->multiplayerDisabled ||
+            state->multiplayer.kind != PHOrbMultiplayerNone || !state->ordinary) {
+            _hazardReturn = {};
+        } else if (state->spinnerReadStatus == PHOrbSpinnerBadPhase) _hazardReturn.acknowledged = true;
+        else _hazardReturn = {};
+    }
     if (_eightAuto && (!read || !PHOrbSameEightMatch(&_eightMatch,state) || !PHOrbEightMatchReady(state)))
         _eightAuto = false;
     if (!read) {
@@ -1078,7 +1163,12 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
 }
 - (BOOL)stageCell:(NSUInteger)cell down:(BOOL)down beginning:(BOOL)beginning
     expected:(const PHOrbSnapshot *)expected frame:(PHBattleFrame)frame reason:(NSString **)reason {
-    if (!NSThread.isMainThread || _staged || _multiplayerDisabled || !expected || (beginning && !down) ||
+    if (!NSThread.isMainThread) return NO;
+    // Consume a single exit attempt even if its first guard or write fails.
+    const uintptr_t hazardToken = _allowedHazardToken;
+    _allowedHazardToken = 0;
+    if (_staged || _multiplayerDisabled || !expected || (beginning && !down) ||
+        (hazardToken && (!down || beginning || !PHBattleSameIdentity(&_multiplayerEntry,&expected->identity))) ||
         (expected->enemyCombo.avoidAttributeColors && !expected->enemyCombo.valid) ||
         cell >= PHOrbMaxCells || !frame.ready || (down && !frame.enabled) ||
         (beginning && !CheckCode(frame.header, reason))) return NO;
@@ -1088,6 +1178,16 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         return NO;
     }
     const bool multiplayer = live.multiplayer.kind != PHOrbMultiplayerNone;
+    const bool badPhase = live.spinnerReadStatus == PHOrbSpinnerBadPhase;
+    const bool hazardHold = down && badPhase && !beginning &&
+        expected->spinnerReadStatus == PHOrbSpinnerBadPhase && _hazardReturn.held && cell == _hazardReturn.exit;
+    const bool soloFishing = !multiplayer && _allowedSpinnerCell;
+    if (soloFishing && !frame.enabled) return NO;
+    // A bad phase cannot turn a completed release into cleanup. The session
+    // closes the spinner before it submits a cancelled drag for release.
+    if (!down && badPhase && (soloFishing || _hazardReturn.held || !live.dragged || live.board.tokens[cell] != live.dragged ||
+        expected->verifyTeamRelease || expected->verifyFixedRelease || expected->verifyCascadeShapes ||
+        expected->enemyCombo.avoidAttributeColors)) return NO;
     if (expected->verifyCascadeShapes && !PHOrbSameNoSkyfall(expected,&live)) {
         if (reason) *reason = @"盤內掉落形狀：無天降來源已改變，未繼續輸入";
         return NO;
@@ -1114,36 +1214,67 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         ((live.multiplayer.kind == PHOrbMultiplayerThree || live.multiplayer.kind == PHOrbMultiplayerThreeSolo) &&
             _multiplayerOnce && !_eightAuto &&
             PHOrbSameTurn(&_multiplayerGesture,&live));
-    const uint64_t spinnerEntry = fishingLease ? _allowedSpinnerCell & live.board.spinnerMask : 0;
+    const uint64_t spinnerEntry = fishingLease ? _allowedSpinnerCell & live.board.spinnerMask & ~live.board.tapeMask : 0;
+    const uint64_t blocked = PHOrbBlockedCells(&live.board);
     // These checks apply to holds as well as swaps: waiting must not retain a
     // private touch after either native clock, phase evidence or table changes.
-    // Releases keep their existing owned-token rules after the cell is revoked.
+    // An open solo spinner also gates a completed release. Cancellation
+    // closes the cell first and leaves the owned token available for cleanup.
     const auto fishingInputReady = [&](const PHOrbSnapshot &state) {
-        if (!down || !_allowedSpinnerCell) return true;
+        if (!down && !soloFishing) return true;
+        if (!_allowedSpinnerCell) return !spinnerEntry && !hazardToken && !hazardHold;
         const unsigned frames = PHOrbAvailableMoveFrames(&state);
-        if (!fishingLease || !frames || double(frames) / state.fps <= 0.40 || !state.spinnerCountdownKnown ||
+        if (!fishingLease || !expected->ordinary || !frames || (soloFishing && beginning && !state.settled)) return false;
+        const double seconds = double(frames) / state.fps;
+        if ((down ? seconds <= PHOrbTiming::TimeMargin : seconds < PHOrbTiming::TimeMargin) || !state.spinnerCountdownKnown ||
             state.spinnerPeriodFrames < 10 || state.spinnerCountdown > state.spinnerPeriodFrames ||
             state.spinnerPeriodFrames != expected->spinnerPeriodFrames || state.fps != expected->fps ||
             state.board.spinnerMask != expected->board.spinnerMask || state.board.spinnerColors != expected->board.spinnerColors ||
-            !(state.board.spinnerMask & _allowedSpinnerCell) || (state.board.spinnerColors & ~63u)) return false;
-        if (!multiplayer && (state.firstSwapPending != expected->firstSwapPending ||
-            (state.firstSwapPending && frames < PHOrbAvailableMoveFrames(expected)))) return false;
+            !spinnerEntry || spinnerEntry != _allowedSpinnerCell || (state.board.spinnerColors & ~63u)) return false;
+        const unsigned spinner = unsigned(__builtin_ctzll(spinnerEntry));
+        if (soloFishing && (state.firstSwapPending != expected->firstSwapPending ||
+            frames < PHOrbAvailableMoveFrames(expected) || (state.dragged && state.board.tokens[spinner] == state.dragged &&
+                state.board.types[spinner] != expected->board.types[spinner]))) return false;
         if (multiplayer && (!PHOrbMultiplayerWindow(&state) ||
             (state.multiplayer.kind != PHOrbMultiplayerThreeSolo &&
-                (!state.multiplayer.clockKnown || state.multiplayer.remainingSeconds <= 0.40)))) return false;
+                (!state.multiplayer.clockKnown || state.multiplayer.remainingSeconds <= PHOrbTiming::TimeMargin)))) return false;
+        if (!down) {
+            if (!state.ordinary || !PHInputIsQuiet(&state.input) || !state.dragged ||
+                state.board.tokens[cell] != state.dragged || state.spinnerReadStatus != PHOrbSpinnerReady ||
+                !PHOrbBoardValid(&state.board)) return false;
+            // A single take can finish with its displaced orb still moving.
+            // Preserve the settled non-held cells used by the release check.
+            for (unsigned i = 0; i < state.board.width * state.board.height; ++i)
+                if (i != cell && !expected->orbMotion[i] && state.orbMotion[i]) return false;
+            return true;
+        }
+        if (hazardHold || state.spinnerReadStatus == PHOrbSpinnerBadPhase) {
+            return hazardHold && state.spinnerReadStatus == PHOrbSpinnerBadPhase &&
+                _hazardReturn.held == state.dragged && _hazardReturn.exit == cell &&
+                _hazardReturn.spinner == spinner &&
+                (expected->orbMotion[spinner] == 3 || (!expected->orbMotion[spinner] &&
+                    !state.orbMotion[spinner] && state.spinnerCountdown <= expected->spinnerCountdown));
+        }
+        if (hazardToken) {
+            return expected->spinnerReadStatus == PHOrbSpinnerReady &&
+                HazardReturnWindow(state) && state.moves != UINT32_MAX &&
+                state.board.tokens[spinner] == state.dragged && state.board.tokens[cell] == hazardToken &&
+                (state.orbMotion[cell] == 0 || state.orbMotion[cell] == 3) &&
+                PHOrbSpinnerVariants(&state.board) >= 2 && PHOrbCanReturnHazard(&state.board,unsigned(cell));
+        }
         const bool taking = (_allowedSpinnerCell & (UINT64_C(1) << cell)) &&
             state.dragged && state.board.tokens[cell] != state.dragged;
-        return !taking || (state.orbMotionKnown && state.orbMotion[cell] == 0 &&
+        return !taking || (state.orbMotionKnown && state.orbMotion[cell] == 0 && !(state.board.flags[cell] & PHOrbFlagLocked) &&
             state.spinnerCountdown >= PHOrbFishingMinimumCountdown &&
             state.board.types[cell] == expected->board.types[cell] && state.board.types[cell] < 6 &&
             (state.board.spinnerColors & (1u << state.board.types[cell])));
     };
     if (!PHOrbSameTurn(expected, &live) || live.boardTransition || live.phase != 2 || live.moves != expected->moves ||
         cell >= live.board.width * live.board.height || !PHOrbSamePlanBoard(&live.board, &expected->board) ||
-        (down && (PHOrbBlockedCells(&live.board) & ~spinnerEntry & (UINT64_C(1) << cell))) ||
+        (down && (blocked & ~spinnerEntry & (UINT64_C(1) << cell))) ||
         (down && !live.dragged && !PHOrbCanStartAt(&live.board, unsigned(cell))) ||
-        (down && !PHOrbSameLeaders(expected, &live)) ||
-        (down && (!live.ordinary || !PHOrbBoardValid(&live.board) || !PHInputIsQuiet(&live.input))) ||
+        ((down || soloFishing) && !PHOrbSameLeaders(expected, &live)) ||
+        (down && (!live.ordinary || (!hazardHold && !PHOrbBoardValid(&live.board)) || !PHInputIsQuiet(&live.input))) ||
         (beginning && (live.dragged || !live.settled)) || (!beginning && live.dragged != expected->dragged) ||
         !fishingInputReady(live)) {
         if (reason) *reason = @"輸入前盤面或操作條件已改變";
@@ -1153,12 +1284,23 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         if (reason) *reason = @"目前 HP 或荊棘傷害無法確認，或這一步會超過可承受傷害";
         return NO;
     }
+    unsigned from = 0;
     if (down && live.dragged) {
-        unsigned from = 0, size = live.board.width * live.board.height;
+        const unsigned size = live.board.width * live.board.height;
         for (; from < size; ++from) if (live.board.tokens[from] == live.dragged) break;
         if (from == size || (from != cell && !PHOrbMoveAdjacent(from, unsigned(cell),
             live.board.width, live.board.height, live.freeMovement == 1))) {
             if (reason) *reason = @"輸入目標不是持珠的相鄰格，未交換"; return NO;
+        }
+        if (from != cell && (spinnerEntry & (UINT64_C(1) << cell)) &&
+            ((live.board.flags[from] & PHOrbFlagLocked) || !(live.board.spinnerColors & (1u << live.board.types[from])))) {
+            if (reason) *reason = @"持珠無法進入目前轉轉色表，未交換"; return NO;
+        }
+        // A closed spinner cannot be used as an unguarded exit. Fully locked
+        // ordinary boards have no dynamic spinner cells in the blocked mask.
+        if (from != cell && (live.board.spinnerMask & blocked & (UINT64_C(1) << from)) &&
+            live.board.types[cell] >= PHOrbJammer && !hazardToken) {
+            if (reason) *reason = @"轉轉出口缺少已確認的妨礙珠，未交換"; return NO;
         }
     }
     uintptr_t real = 0;
@@ -1168,13 +1310,15 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     if (!RawPoint(frame.header, live.board.x[cell], live.board.y[cell], raw)) {
         if (reason) *reason = @"觸控座標轉換未通過校驗"; return NO;
     }
-    // Coordinate conversion is a native call. Recheck multiplayer ownership
-    // after it and immediately before leasing the global input pointer.
-    if (multiplayer || (down && _allowedSpinnerCell)) {
+    // A cancelled spinner gesture still needs its original input manager
+    // and held cell after coordinate conversion, even after a color tick.
+    const bool closedSpinnerRelease = !down && !multiplayer && !soloFishing && live.board.spinnerMask;
+    if (multiplayer || closedSpinnerRelease) {
         PHOrbSnapshot final{};
         if (![self read:&final frame:frame reason:reason] || !final.valid || final.multiplayerDisabled ||
             !PHOrbSameTurn(&live, &final) || final.phase != 2 || final.dragged != live.dragged ||
             final.moves != live.moves || !PHOrbSamePlanBoard(&live.board, &final.board) ||
+            (closedSpinnerRelease && (!final.dragged || final.board.tokens[cell] != final.dragged)) ||
             (multiplayer && !PHOrbMultiplayerWindow(&final)) || !fishingInputReady(final) ||
             (down && !PHOrbSameLeaders(&live, &final)) ||
             (down && ((multiplayer && !_multiplayerOnce) || !final.ordinary || !PHInputIsQuiet(&final.input))) ||
@@ -1184,7 +1328,8 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     // Revalidate the policy evidence after coordinate conversion, at the
     // last boundary before input. Cleanup releases remain possible on failure.
     if ((down && (expected->assistRecovery.valid || expected->unmatchableRecovery.valid || expected->enemyCombo.valid || expected->fixedPlan.valid)) ||
-        (!down && (expected->enemyCombo.avoidAttributeColors || expected->verifyFixedRelease || expected->verifyTeamRelease))) {
+        (!down && (expected->enemyCombo.avoidAttributeColors || expected->verifyFixedRelease || expected->verifyTeamRelease ||
+            (soloFishing && expected->enemyCombo.valid)))) {
         PHOrbSnapshot final{};
         NSString *finalReason = nil;
         const bool eight = multiplayer && _eightAuto && expected->eight.valid && PHOrbSameEightMatch(&_eightMatch,expected);
@@ -1196,7 +1341,7 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
             !PHOrbSameTurn(&live, &final) || final.phase != 2 || final.dragged != live.dragged ||
             final.moves != live.moves || !PHOrbSamePlanBoard(&live.board, &final.board) ||
             !final.ordinary || final.boardTransition || !PHOrbSameLeaders(&live, &final) ||
-            !PHOrbSameAutomationExceptWindow(expected, &final) || !PHInputIsQuiet(&final.input) ||
+            !PHOrbSameAutomationExceptWindow(expected, &final) || !PHInputIsQuiet(&final.input) || !fishingInputReady(final) ||
             (smartMulti && !PHOrbMultiplayerWindow(&final)) ||
             ((down || expected->enemyCombo.avoidAttributeColors) && !PHOrbCanEnterThorn(&final, unsigned(cell)))) {
             if (reason) *reason = !readFinal && finalReason.length ? finalReason :
@@ -1237,28 +1382,27 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         }
         live = final;
     }
-    // Team captures can outlast a competitive turn boundary. Refresh the raw
-    // window once more after all evidence reads and before leasing input.
-    if (multiplayer && expected->assistRecovery.valid && (down || expected->verifyTeamRelease)) {
+    // A solo spinner can tick or lose its reserved move time during team
+    // capture. Read the final raw window after all coordinate and policy work.
+    const bool multiplayerTeam = multiplayer && expected->assistRecovery.valid && (down || expected->verifyTeamRelease);
+    if (soloFishing || multiplayerTeam || expected->verifyCascadeShapes) {
         PHOrbSnapshot last{};
-        if (![self read:&last frame:frame reason:reason] || !last.valid || !PHOrbMultiplayerWindow(&last) ||
+        const BOOL refreshed = [self read:&last frame:frame reason:reason];
+        if (!refreshed || !last.valid || last.multiplayerDisabled ||
+            (multiplayer && !PHOrbMultiplayerWindow(&last)) ||
+            (expected->verifyCascadeShapes && !PHOrbSameNoSkyfall(expected,&last)) ||
             !PHOrbSameTurn(&live,&last) || !PHOrbSameLeaders(&live,&last) || last.phase!=2 ||
             !last.ordinary || last.boardTransition || last.moves!=live.moves || last.dragged!=live.dragged ||
-            last.inputManager!=live.inputManager || !PHOrbSamePlanBoard(&live.board,&last.board) ||
-            !PHInputIsQuiet(&last.input) || !fishingInputReady(last)) return NO;
-    }
-    if (expected->verifyCascadeShapes) {
-        PHOrbSnapshot final{};
-        if (![self read:&final frame:frame reason:reason] || !final.valid || !final.ordinary || final.boardTransition || final.multiplayerDisabled ||
-            !PHOrbSameNoSkyfall(expected,&final) || !PHOrbSameTurn(&live,&final) ||
-            final.phase != 2 || final.dragged != live.dragged || final.moves != live.moves ||
-            !PHOrbSamePlanBoard(&live.board,&final.board) || !PHOrbSameLeaders(&live,&final) ||
-            !PHInputIsQuiet(&final.input)) {
-            if (reason) *reason = @"盤內掉落形狀：座標轉換後無天降或盤面已改變，未繼續輸入";
+            !PHOrbSamePlanBoard(&live.board,&last.board) || !PHInputIsQuiet(&last.input) ||
+            !fishingInputReady(last) || (soloFishing && down && !PHOrbCanEnterThorn(&last,unsigned(cell)))) {
+            if (reason && expected->verifyCascadeShapes)
+                *reason = @"盤內掉落形狀：座標轉換後無天降或盤面已改變，未繼續輸入";
+            else if (reason && refreshed && soloFishing)
+                *reason = @"輸入前轉轉、持珠或操作時間已改變，已停止";
             return NO;
         }
+        if (soloFishing) live = last;
     }
-    if (!fishingInputReady(live)) return NO;
     if (beginning) {
         _manager.fill(0);
         // Only immutable timing settings are copied. No real touch is copied.
@@ -1280,6 +1424,18 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     uintptr_t privateManager = reinterpret_cast<uintptr_t>(_manager.data());
     if (!PHWriteData(frame.header + PHBattleInputRVA, &privateManager, sizeof(privateManager))) return NO;
     _staged = true;
+    if (down && hazardToken) {
+        auto &pending = _hazardReturn;
+        pending.identity = live.identity; pending.inputManager = live.inputManager;
+        pending.wave = live.wave; pending.moves = live.moves + 1;
+        pending.donor = hazardToken; pending.held = live.dragged;
+        pending.spinner = uint8_t(from); pending.exit = uint8_t(cell);
+        pending.type = live.board.types[cell]; pending.heldType = live.board.types[from];
+        pending.width = live.board.width; pending.height = live.board.height;
+        pending.spinnerMask = live.board.spinnerMask; pending.colors = live.board.spinnerColors;
+        pending.period = live.spinnerPeriodFrames; pending.fps = live.fps;
+        pending.acknowledged = false;
+    }
     if (multiplayer && beginning) {
         _multiplayerGesture = live; _multiplayerStartCell = cell;
         _multiplayerStartOrb = live.board.tokens[cell]; _multiplayerBegan = true;
@@ -1295,15 +1451,18 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     if (!_staged) return YES;
     uintptr_t current = 0;
     if (!PHReadPointer(_header + PHBattleInputRVA, &current)) {
+        _hazardReturn = {};
         if (reason) *reason = @"輸入指標無法讀取；停止自動操作";
         return NO;
     }
     if (current != reinterpret_cast<uintptr_t>(_manager.data())) {
+        _hazardReturn = {};
         _staged = false;
         if (reason) *reason = @"遊戲已更換輸入管理器；停止自動操作";
         return NO; // Never overwrite a manager created by the game.
     }
     if (!PHWriteData(_header + PHBattleInputRVA, &_realManager, sizeof(_realManager))) {
+        _hazardReturn = {};
         // Retain the allocation and lease; subsequent frames retry restoration.
         // If the game runs before recovery it sees a release, never a stuck hold.
         _manager[213] = _manager[214] = 0; _manager[215] = 1; _manager[2640] = 0;

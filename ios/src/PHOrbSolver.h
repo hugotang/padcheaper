@@ -204,6 +204,8 @@ inline bool PHOrbThornRecoverySatisfied(const PHOrbEvaluation &result, const PHO
 }
 // Explicit multi-exchange routes enumerate the selected spinner independently
 // of the untouched cells' common phase; ordinary routes use the shared clock.
+// Hazard returns additionally replay the Cartesian product of the declared
+// take masks. A representative take alone cannot authorize the route.
 bool PHOrbEvaluateRoute(const PHOrbBoard &board, const PHOrbRoute &route, const PHOrbSolveOptions &options,
                         PHOrbEvaluation &result, uint32_t &thornDamage, uint8_t &thornContacts) noexcept;
 // Immutable input. The caller owns the search and merge, with optional shared

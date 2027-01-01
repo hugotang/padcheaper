@@ -8,7 +8,7 @@
     const bool hasTotalTarget = _minimumTotalCombo || [_goalPlan[@"teamTurnLeaderMinimumCombo"] unsignedIntegerValue] ||
         _solveOptions.attack.roster.known;
     const bool totalOnly = !colors && hasTotalTarget && (!_auto.active() || _ignoreComboAbsorb || _requiredWaitRules) &&
-        (_smartOnceActive || (!_activeProfile[@"fixedPlan"] && !_activeProfile[@"activity"])) &&
+        ![self usesFixedOrActivityPlan] &&
         PHOrbSmartPlanningMode(state) && (state->multiplayer.kind==PHOrbMultiplayerNone || _smartOnceActive);
     if (colors && (!PHOrbSameTurn(&_stageAbsorbRefusal,state) ||
         !PHOrbSameSkillState(&_stageAbsorbRefusal.automation,&state->automation) ||

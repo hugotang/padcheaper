@@ -291,7 +291,15 @@ NSDictionary *TeamTurnFallbackTrace(NSDictionary *search, NSString *tier, NSStri
         NSString *eligibility = search[@"multiFishingEligibilityReason"];
         NSString *endReason = coverage[@"endReason"];
         NSDictionary *recovery = search[@"turnObjectives"][@"recoveryInventory"];
-        if (!board.spinnerMask && missingColors) blocker = @"no-cycling-spinner";
+        if ([search[@"ordinarySearchSkipped"] isEqual:@"bomb-return-required"] && [search[@"status"] isEqual:@"no-route"]) {
+            // This tier spent its budget on the mandatory bomb return, whose
+            // entry and conversion windows differ from fixed-color fishing.
+            NSString *hazardReason = search[@"hazardFishingReason"] ?: @"no-route";
+            blocker = [@"hazard-return-" stringByAppendingString:hazardReason];
+            [message appendFormat:@"，須向轉轉交還 %@ 顆爆彈，可用 %@ 幀",search[@"requiredBombReturns"],search[@"timing"][@"moveBudgetFrames"]];
+            if ([hazardReason isEqual:@"deadline"] || [hazardReason isEqual:@"shared-search-budget-exhausted"])
+                [message appendString:@"，搜尋已達時限"];
+        } else if (!board.spinnerMask && missingColors) blocker = @"no-cycling-spinner";
         else if (unavailable) {
             blocker = @"missing-spinner-color";
             [message appendFormat:@"，轉轉色表沒有%@珠",PHOrbColorTitle(unavailable)];

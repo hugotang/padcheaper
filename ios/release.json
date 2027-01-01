@@ -1,12 +1,14 @@
 {
   "schema": 1,
-  "dylib_version": "0.5.115-rust",
+  "dylib_version": "0.5.116-rust",
   "minimum_ios": "15.0",
   "architecture": "arm64",
   "platform": "iPhoneOS",
   "signing": "ad-hoc; use the existing Dopamine rootless injection setup, or re-sign in LiveContainer",
   "mode": "diagnostic by default; experimental writes opt in",
   "summary_features": {
+    "單人轉轉優先交還爆彈、猛毒、毒及邪魔": "hazard_fishing",
+    "Rust 比對妨礙珠取色範圍及原生換色時間": "rust_hazard_fishing_timing",
     "單人連撈按交還珠色、回程及原生倒數預留時間": "fishing_return_timing",
     "Rust 逐次取色幀數與整條路徑時間比對": "rust_fishing_timing",
     "單人轉轉六色補珠、低血回復與隊長降級原因": "general_fishing",
@@ -124,6 +126,8 @@
     "斜轉六色四消搜尋時限": "six_four_diagonal_budget"
   },
   "features": {
+    "hazard_fishing": "Ordinary solo preview, one-shot and Auto can return up to two hazards to a single spinner, prioritizing bombs. Each allowed combination of takes and release phases must meet the active goals. The gesture waits for the original donor to settle and change to the first enabled color. A release retry rechecks the board, held orb, Combo sources and clocks. Device verification pending.",
+    "rust_hazard_fishing_timing": "With rust_shadow enabled, ph_orb_hazard_fishing_timing_v1 independently checks the allowed entry colors, native conversion waits and strict release budget. The timing report retains the full C++ reservation on a mismatch. The phase table identifies its representative takes and cppVerifiedPhaseCount covers all certified take combinations.",
     "fishing_return_timing": "Solo explicit spinner exchanges reserve a phase-independent first take. Further waits use the previous donor and enabled color order when the return fits the safe entry window. Search checks the ordered route against the native move budget. Each acknowledged exit and live countdown informs the remaining reservation. Three-player manual turns and solo continuations use the full phase bound. Device verification pending.",
     "rust_fishing_timing": "With rust_shadow enabled, ph_orb_fishing_timing_v1 independently computes the selected solo exchange schedule. rustFishingTiming uses the Rust diagnostic summary after every wait, movement, settling, total and fit field agrees. A mismatch retains the complete C++ reservation. C++ and Session check the route, live input and release.",
     "general_fishing": "Ordinary solo Auto and a bound smart single turn combine low-HP requirements with leader shapes and verified Combo adjustments before checking supply. The single-entry and multi-take planners select from all available basic colors. Explicit exchanges reserve actual donors, movement, waits, settling and release within the adjusted clock. A bounded guide pairs independent columns with a straight four. Each retry records the prior shortages, available take options and step limit. Phone timing and HP readback pending.",

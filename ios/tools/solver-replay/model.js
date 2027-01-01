@@ -55,7 +55,55 @@
     return value.slice();
   }
 
-  function frames(record) {
+  function hazardConversions(record, context) {
+    const {raw, board: initial, fishCell, exchanges, isExecution} = record;
+    const mode = context.multiplayer, table = initial.spinnerColors;
+    if (!object(mode) || mode.kind !== 0 || mode.selector !== 0 || mode.sourceMode !== 0 || mode.disabled || mode.continuation ||
+        !integer(mode.entryMode, -32768, 32767) || [7, 10, 11].includes(mode.entryMode))
+      return {reason: '妨礙珠交換缺少有效的單人模式記錄'};
+    // Older ordinary records may omit metadata. A donor needs positive evidence
+    // that it is eligible for a type-only conversion on the spinner.
+    const source = raw.startBoard || raw.board || context.board;
+    const allowedFlags = 0x4 | 0x8 | 0x1000 | 0x2000 | 0x4000 | 0x8000 | 0x10000 | 0x20000;
+    // Absolute IEEE-754 binary32 bit patterns preserve magnitude order. The
+    // native board accepts values through 1.0, and only zero on hazards.
+    const invalidEnhancement = (bits, cell) => (bits & 0x7fffffff) > (initial.types[cell] >= 6 ? 0 : 0x3f800000);
+    if (!['flags', 'enhancementBits', 'blindTurns', 'thornPercent', 'tapeMask'].every(key => has(source, key)) ||
+        !integer(table, 1, 63) || !(table & (table - 1)) || initial.enhancementBits.some(invalidEnhancement) ||
+        (source.fixedStart !== 0 && source.fixedStart !== record.path[0] + 1) ||
+        initial.flags.some((flags, cell) => (flags & ~allowedFlags) || initial.blindTurns[cell] > 99 ||
+          ((flags & 0x2000) && !source.fixedStart) || !!(flags & 0x4000) !== bit(initial.tapeMask, cell) ||
+          (bit(initial.spinnerMask, cell) && !bit(table, initial.types[cell]))))
+      return {reason: '妨礙珠交換需要完整的珠子狀態及可用的基本色轉轉'};
+    if (!exchanges.length || exchanges.length > 2 || raw.fishColor !== exchanges[0].take ||
+        exchanges.some(e => !integer(e.leave, 6, 9) ||
+        !integer(e.takeColors, 1, 63) || (e.takeColors & ~table) || !bit(e.takeColors, e.take)))
+      return {reason: '妨礙珠交換的次數、交還珠或可取色範圍無效'};
+    const first = COLORS.findIndex((_, i) => bit(table, i));
+    if (!isExecution) {
+      return {colors: exchanges.map(() => first), reason: '預測重播。交還的妨礙珠以色表首色「' + COLORS[first] + '」顯示'};
+    }
+    // Cleanup acknowledges a release too. Even after the last conversion,
+    // the retained path may have an unexecuted suffix.
+    const steps = record.path.length - 1;
+    if (raw.status !== 'released' || raw.releaseConfirmed !== true || raw.confirmedSteps !== steps) {
+      const state = record.cancelled ? '執行中止' : '全程與放手尚未確認';
+      const progress = integer(raw.confirmedSteps, 0, steps) ? '，已確認 ' + raw.confirmedSteps + '／' + steps + ' 步' : '';
+      return {reason: state + progress + '。僅顯示原盤與計畫路徑'};
+    }
+    const receipts = raw.fishEntries;
+    if (!Array.isArray(receipts) || receipts.length !== exchanges.length)
+      return {reason: '妨礙珠交換缺少逐次換色讀回'};
+    for (const [i, entry] of receipts.entries()) {
+      const exchange = exchanges[i];
+      if (!object(entry) || entry.confirmed !== true || entry.exitConfirmed !== true || entry.exchange !== i ||
+          entry.step !== exchange.entry || entry.cell !== fishCell || entry.color !== exchange.take || entry.convertedColor !== first)
+        return {reason: '第 ' + (i + 1) + ' 次妨礙珠交換的取色、出口確認或換色讀回無效'};
+    }
+    return {colors: receipts.map(entry => entry.convertedColor), reason: '實機重播。交還的妨礙珠依各次出口後讀回的換色顯示'};
+  }
+
+  function frames(record, parent) {
     if (!record.board || !record.path.length) return {items: [], reason: '此記錄沒有可重播路徑'};
     const {board: initial, path: route, fishing, fishCell, fishColor, exchanges} = record;
     const clone = b => ({...b, types: b.types.slice(), flags: b.flags.slice(),
@@ -67,15 +115,18 @@
       return {items: [], reason: '缺少有效取色格記錄，只顯示原盤與路徑'};
     if (exchanges.length > 6 || (!fishing && exchanges.length))
       return {items: [], reason: '取色交換記錄無效'};
+    const hazard = record.hazard;
     let priorExit = 0;
     for (const e of exchanges) {
       if (!object(e) || !integer(e.entry, 1, route.length - 2) || e.exit !== e.entry + 1 ||
           e.entry <= priorExit || route[e.entry] !== fishCell || route[e.exit] === fishCell ||
-          !integer(e.take, 0, 5) || !integer(e.leave, 0, 5) || e.take === e.leave ||
-          !bit(initial.spinnerColors, e.take) || !bit(initial.spinnerColors, e.leave))
+          !integer(e.take, 0, 5) || !bit(initial.spinnerColors, e.take) ||
+          (!hazard && (!integer(e.leave, 0, 5) || e.take === e.leave || !bit(initial.spinnerColors, e.leave))))
         return {items: [], reason: '取色交換的步數或顏色不完整，只顯示原盤與路徑'};
       priorExit = e.exit;
     }
+    const conversion = hazard && hazardConversions(record, parent ? parent.raw : record.raw);
+    if (hazard && !conversion.colors) return {items: [], reason: conversion.reason};
     if (dynamic(route[0]) || bit(initial.tapeMask, route[0]))
       return {items: [], reason: '起點位於動態轉轉或膠帶格，無法重播其珠色'};
     let entries = 0;
@@ -96,6 +147,13 @@
         if (exchanges.length ? !exchange || current.types[to] !== exchange.leave :
             !bit(initial.spinnerColors, current.types[to]))
           return {items: [], reason: '離開轉轉格的記錄珠色不符，只顯示原盤與路徑'};
+        if (hazard) {
+          // Check the moving donor at exit, not the token originally at this cell.
+          const comboOrNail = 0x8000 | 0x20000;
+          if ((current.flags[to] & comboOrNail) || current.enhancementBits[to])
+            return {items: [], reason: '交還的妨礙珠帶有無法換色的狀態'};
+          current.types[to] = conversion.colors[entries - 1];
+        }
       }
       for (const key of ['types', 'flags', 'enhancementBits', 'thornPercent', 'blindTurns'])
         [current[key][from], current[key][to]] = [current[key][to], current[key][from]];
@@ -104,15 +162,19 @@
     }
     if (exchanges.length && (entries !== exchanges.length || route[route.length - 1] === fishCell) ||
         fishing && !entries) return {items: [], reason: '路徑與取色次數不符，只顯示原盤與路徑'};
+    if (hazard) return {items, reason: conversion.reason + '。換色併入出口步顯示，後續相位未模擬'};
     return {items, reason: fishing ? '依記錄的取色值重播；未模擬轉轉等待或其他相位' :
       '依記錄逐步交換；未模擬轉轉相位、消除或天降'};
   }
 
   function normalize(raw, label, parent) {
     const search = object(raw.search) ? raw.search : raw;
+    const suppliedExchanges = raw.fishingExchanges === undefined ? raw.exchanges : raw.fishingExchanges;
+    const exchanges = array(suppliedExchanges);
     const warnings = [];
     const record = {raw, label, status: typeof raw.status === 'string' ? raw.status : '未記錄',
       isAttempt: !!parent, isExecution: has(raw, 'startBoard'),
+      cancelled: raw.status === 'cancelled' || raw.status === 'cancelled-released',
       goals: array(raw.goals === undefined && parent ? parent.goals : raw.goals).slice(0, 6),
       objectives: object(search.turnObjectives) ? search.turnObjectives : parent ? parent.objectives : {},
       evaluation: has(raw, 'startBoard') ? (object(raw.releaseEvaluation) ? raw.releaseEvaluation : {}) :
@@ -121,9 +183,9 @@
       beam: object(search.beamSelection) ? search.beamSelection : {},
       search, warnings, diagonal: raw.diagonal === undefined ? search.diagonal : raw.diagonal,
       fishing: raw.fishing === true, fishCell: raw.fishCell, fishColor: raw.fishColor,
-      exchanges: array(raw.fishingExchanges === undefined ? raw.exchanges : raw.fishingExchanges)};
+      exchanges, hazard: raw.hazardFishing === true || search.hazardFishingSelected === true ||
+        exchanges.some(e => object(e) && has(e, 'takeColors'))};
     if (record.evaluation.valid === false) record.evaluation = {};
-    const suppliedExchanges = raw.fishingExchanges === undefined ? raw.exchanges : raw.fishingExchanges;
     try { record.board = board(raw.startBoard || raw.board || (parent && parent.raw.board)); }
     catch (error) { record.board = null; warnings.push(error.message); }
     try { record.path = path(raw.path, record.board, record.diagonal); }
@@ -134,7 +196,7 @@
         try { record[field] = board(raw[key]); } catch (error) { warnings.push(key + '：' + error.message); }
       }
     }
-    record.replay = frames(record);
+    record.replay = frames(record, parent);
     if (suppliedExchanges !== undefined && !Array.isArray(suppliedExchanges))
       record.replay = {items: [], reason: '取色交換記錄格式無效，只顯示原盤與路徑'};
     if (record.path.length && !record.replay.items.length) warnings.push(record.replay.reason);

@@ -57,3 +57,31 @@ PHOrbTimedFishingReservation PHOrbReserveMultiFishing(const PHOrbBoard &board,
 PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolveOptions &options,
     const PHOrbAssistRecoveryState *recovery, const PHOrbTimedFishingTiming &timing, unsigned maxExchanges,
     const std::atomic_bool &cancel, PHOrbMultiFishingResult &result, unsigned geometryExtraExchanges = 0) noexcept;
+
+// A second return or an optional detour must preserve the already proved
+// safety, Combo, first-wave healing and effective member attack quality.
+inline bool PHOrbPreservesHazardQuality(const PHOrbEvaluation &candidate, const PHOrbEvaluation &retained) {
+    return candidate.goalsMet && candidate.hazardsSafe && retained.goalsMet && retained.hazardsSafe &&
+        candidate.poisonErased <= retained.poisonErased && candidate.mortalPoisonErased <= retained.mortalPoisonErased &&
+        candidate.combos >= retained.combos && candidate.firstWaveCombos >= retained.firstWaveCombos &&
+        candidate.heartFours >= retained.heartFours && candidate.heartMatches >= retained.heartMatches &&
+        candidate.heartRecoveryUnits >= retained.heartRecoveryUnits && candidate.healingProgress >= retained.healingProgress &&
+        (!retained.attackPreference || (candidate.attackBaseline >= retained.attackBaseline &&
+            candidate.masterFollowUpBasisPoints >= retained.masterFollowUpBasisPoints &&
+            candidate.attackShapeValue >= retained.attackShapeValue));
+}
+
+inline bool PHOrbImprovesHazards(const PHOrbEvaluation &candidate, const PHOrbEvaluation &retained) {
+    return PHOrbPreservesHazardQuality(candidate,retained) &&
+        (candidate.remainingHazards < retained.remainingHazards || candidate.poisonErased < retained.poisonErased ||
+            candidate.mortalPoisonErased < retained.mortalPoisonErased);
+}
+
+// Ordinary solo only. Carry up to two eligible hazards to options.fishCell,
+// reserving a settled native conversion after every exit. Each take mask is
+// valid in combination with every other take and every independent release
+// phase. An optional baseline requires a strict improvement over an already
+// safe route. Only a complete, safe, time-feasible result supplies a route.
+PHOrbSolveStatus PHOrbSolveHazardFishing(const PHOrbBoard &board, const PHOrbSolveOptions &options,
+    const PHOrbTimedFishingTiming &timing, const std::atomic_bool &cancel, PHOrbRoute &route,
+    const PHOrbEvaluation *baseline = nullptr) noexcept;

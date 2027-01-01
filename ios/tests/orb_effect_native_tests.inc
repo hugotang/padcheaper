@@ -102,9 +102,308 @@ static void FirstSwapClockNativeTests() {
     Check([engine read:&state frame:Frame() reason:&reason] && state.dragged == OrbCell(19) && !state.ordinary && !writes,
         "an invalid held-clock flag leaves the token visible for cleanup and blocks further swaps");
 }
+// Simulate only the native table and token updates after an accepted swap.
+// The displaced token has motion 3 until the fixture explicitly settles it.
+static void AcceptFishingSwap(const PHOrbSnapshot &before, unsigned from, unsigned to) {
+    const auto &board = before.board;
+    const auto place = [&](unsigned cell, uintptr_t token, uint16_t motion) {
+        const unsigned index = (board.height - 1 - cell / board.width) * 16 + cell % board.width;
+        Put<uintptr_t>(Impl + PHOrbTableOffset + index * sizeof(uintptr_t),token);
+        Put<uint16_t>(token + 18,motion);
+        for (unsigned offset : {24u,28u}) {
+            Put<int16_t>(token + offset,board.x[cell]); Put<int16_t>(token + offset + 2,board.y[cell]);
+        }
+    };
+    place(from,board.tokens[to],3); place(to,board.tokens[from],4);
+    Put<uint32_t>(Impl + PHOrbMoveSerialOffset,before.moves + 1);
+    Put<uint8_t>(Impl + PHOrbFirstSwapPendingOffset,0);
+}
+
+static void SoloFishingReleaseNativeTests() {
+    enum Change { Stable, ShortClock = 2, HeldColor = 3, NewInput = 7, Disabled, NewInputAtCleanup };
+    for (auto change : {Stable,ShortClock,HeldColor,NewInput,Disabled,NewInputAtCleanup}) {
+        Reset(); SpinnerFixture(6,5,{0});
+        id<PHOrbEngine> engine = PHCreateOrbEngine(); PHOrbSnapshot state{};
+        const uintptr_t held = OrbCell(1);
+        [engine allowSpinnerEntry:0];
+        const bool began = [engine read:&state frame:Frame() reason:nil] &&
+            [engine stageCell:1 down:YES beginning:YES expected:&state frame:Frame() reason:nil];
+        Check(began,"a single solo take starts next to the open spinner");
+        if (!began) continue;
+        NativeInputFrame(); Put<uintptr_t>(Impl + PHBattleDragPointerOffset,held);
+        Put<uint16_t>(held + 18,4); Put<uint8_t>(Impl + PHOrbFirstSwapPendingOffset,1);
+        const bool entered = [engine finishInput:nil] && [engine read:&state frame:Frame() reason:nil] &&
+            [engine stageCell:0 down:YES beginning:NO expected:&state frame:Frame() reason:nil];
+        Check(entered,"the held token may enter the stable spinner for a single take");
+        if (!entered) continue;
+        NativeInputFrame(); AcceptFishingSwap(state,1,0);
+        Put<uint16_t>(Impl + PHOrbRemainingOffset,change == HeldColor ? 300 : 24);
+        Check([engine finishInput:nil] && [engine read:&state frame:Frame() reason:nil] &&
+            state.board.tokens[0] == held && state.orbMotion[0] == 4 && state.orbMotion[1] == 3,
+            "the final single take can have a moving displaced token");
+        const auto release = [&] { return [engine stageCell:0 down:NO beginning:NO expected:&state frame:Frame() reason:nil]; };
+        const unsigned before = writes;
+        if (change == Disabled || change == NewInputAtCleanup) {
+            auto disabled = Frame(); disabled.enabled = false;
+            const auto cleanup = [&] { return [engine stageCell:0 down:NO beginning:NO expected:&state frame:disabled reason:nil]; };
+            Check(!cleanup() && writes == before,"a disabled frame cannot complete a still-open fishing gesture");
+            [engine allowSpinnerEntry:-1];
+            if (change == NewInputAtCleanup) {
+                changeFishingDuringCoordinateRead = NewInput;
+                Check(!cleanup() && !changeFishingDuringCoordinateRead && writes == before &&
+                    GlobalInput() == reinterpret_cast<uintptr_t>(newInput.data()),
+                    "a replacement manager during an in-table cleanup cannot receive the old release");
+            } else Check(cleanup() && [engine finishInput:nil] && GlobalInput() == Input,
+                "the closed spinner permits cleanup at the same held cell on a disabled frame");
+            continue;
+        }
+        if (change == Stable) {
+            Put<uint16_t>(OrbCell(2) + 18,3);
+            Check(!release() && writes == before,"a newly moving non-held token invalidates the checked release board");
+            Put<uint16_t>(OrbCell(2) + 18,0);
+            Check(release() && [engine finishInput:nil] && GlobalInput() == Input,
+                "single-take release on the spinner accepts existing motion and exactly 0.40 seconds");
+            continue;
+        }
+        if (change == HeldColor) {
+            changeFishingDuringCoordinateRead = HeldColor;
+            Check(![engine stageCell:0 down:YES beginning:NO expected:&state frame:Frame() reason:nil] &&
+                !changeFishingDuringCoordinateRead && writes == before,
+                "a spinner tick cannot change the held token's color while continuing a solo hold");
+            Put<uint8_t>(held,state.board.types[0]);
+        }
+        changeFishingDuringCoordinateRead = change;
+        Check(!release() && !changeFishingDuringCoordinateRead && writes == before,
+            "a clock, held color or input change during conversion invalidates the completed solo release");
+        [engine allowSpinnerEntry:-1];
+        if (change == NewInput) {
+            Check(!release() && writes == before && GlobalInput() == reinterpret_cast<uintptr_t>(newInput.data()),
+                "closing the spinner cannot release into a replacement input manager");
+        } else {
+            Check([engine read:&state frame:Frame() reason:nil] && release() && [engine finishInput:nil] && GlobalInput() == Input,
+                "a cancelled solo take retains cleanup on its held spinner token");
+        }
+    }
+}
+
+static void HazardReturnNativeTests() {
+    ObservationFixture(); SpinnerFixture(6,5,{0},34);
+    Put<uint8_t>(OrbCell(0),5); Put<uint8_t>(OrbCell(6),PHOrbBomb); Put<uint8_t>(OrbCell(7),PHOrbBomb);
+    auto *engine = [FixtureSkillEngine new]; PHOrbSnapshot state{};
+    const auto capture = [&] {
+        return [engine readAutomation:&state frame:Frame() reason:nil] && state.valid && state.ordinary &&
+            state.automation.valid && [engine readAssistRecovery:&state frame:Frame() reason:nil] &&
+            [engine readEnemyCombo:&state frame:Frame() reason:nil];
+    };
+    const auto stage = [&](unsigned cell, BOOL down = YES) {
+        return [engine stageCell:cell down:down beginning:NO expected:&state frame:Frame() reason:nil];
+    };
+    const auto input = realInput;
+    const uintptr_t held = OrbCell(1), donor = OrbCell(6);
+    [engine allowSpinnerEntry:0];
+    const bool began = capture() && [engine stageCell:1 down:YES beginning:YES expected:&state frame:Frame() reason:nil];
+    Check(began,"solo hazard fixture begins with ordinary team and enemy evidence");
+    if (!began) return;
+    NativeInputFrame(); Put<uintptr_t>(Impl + PHBattleDragPointerOffset,held);
+    Put<uint16_t>(held + 18,4); Put<uint8_t>(Impl + PHOrbFirstSwapPendingOffset,1);
+    const bool entered = [engine finishInput:nil] && capture() && stage(0);
+    Check(entered,"a basic held orb can take the observed spinner color before the hazard grant");
+    if (!entered) return;
+    NativeInputFrame(); AcceptFishingSwap(state,1,0);
+    Check([engine finishInput:nil] && capture() && !state.firstSwapPending && state.board.tokens[0] == held,
+        "the native first swap places the original held token on the opened spinner");
+    const unsigned before = writes;
+    Check(!stage(6) && writes == before,"opening the spinner cannot authorize a hazard exit by itself");
+    [engine allowHazardReturn:OrbCell(7)];
+    Check(!stage(6) && writes == before,"a second bomb with the same color cannot replace the named donor");
+    [engine allowHazardReturn:donor];
+    Check(!stage(1) && writes == before,"the hazard grant cannot be spent on a different basic exit");
+    [engine allowHazardReturn:donor];
+    Check(capture() && !stage(6) && writes == before,"a new snapshot retires an unused exit grant");
+    [engine allowHazardReturn:donor];
+    Check(!stage(PHOrbMaxCells) && !stage(6) && writes == before,"even a rejected target consumes the exit grant");
+    [engine allowHazardReturn:donor];
+    changeSmartClockDuringTeamRead = true;
+    Check(!stage(6) && !changeSmartClockDuringTeamRead && writes == before && GlobalInput() == Input,
+        "an exit loses its timing reservation if the clock shortens during the team read");
+    Put<uint16_t>(Impl + PHOrbRemainingOffset,300);
+    Check(!stage(6) && writes == before,"restoring time does not restore a failed grant");
+    [engine allowHazardReturn:donor];
+    Check(stage(6) && [engine finishInput:nil] && capture() && state.moves == 1 && !stage(6),
+        "an unacknowledged native exit remains at the prior position and needs another explicit grant");
+    [engine allowHazardReturn:donor];
+    const bool sent = stage(6);
+    Check(sent,"a fresh token grant can retry the unchanged exit");
+    if (!sent) return;
+    NativeInputFrame(); AcceptFishingSwap(state,0,6);
+    Check([engine finishInput:nil] && capture() && state.moves == 2 && state.dragged == held &&
+        state.board.tokens[6] == held && state.board.tokens[0] == donor && state.board.types[0] == PHOrbBomb &&
+        state.spinnerReadStatus == PHOrbSpinnerBadPhase && !PHOrbBoardValid(&state.board) && !PHOrbCanPreview(&state) &&
+        !(state.obstacles & PHOrbObstacleBoardEffect),
+        "an acknowledged moving bomb retains raw color and usable held-team evidence without preview authority");
+    const unsigned afterExit = writes;
+    [engine allowHazardReturn:OrbCell(7)];
+    Check(!stage(7) && !stage(0) && !stage(6,NO) && writes == afterExit,
+        "a pending return forbids replacement, movement, re-entry and normal release until conversion or cancellation");
+    changeFishingDuringCoordinateRead = 2;
+    Check(!stage(6) && !changeFishingDuringCoordinateRead && writes == afterExit,
+        "a shortened move clock during coordinate conversion also revokes the next hold");
+    Put<uint16_t>(Impl + PHOrbRemainingOffset,300);
+    changeSmartClockDuringTeamRead = true;
+    Check(!stage(6) && !changeSmartClockDuringTeamRead && writes == afterExit && GlobalInput() == Input,
+        "a moving donor cannot retain a hold after losing reserved time during the team read");
+    Put<uint16_t>(Impl + PHOrbRemainingOffset,300);
+    changeAssistDuringCoordinateRead = true;
+    Check(!stage(6) && !changeAssistDuringCoordinateRead && writes == afterExit,
+        "a moving donor still requires the current team evidence after coordinate conversion");
+    Put<uint16_t>(Impl + PHOrbObservationAssistVoidOffset,0x403);
+    for (uint16_t motion : {3,0}) {
+        Put<uint16_t>(donor + 18,motion);
+        Protected(Impl + PHOrbSpinnerPeriodOffset + 16,motion ? 2 : 1,0x6a875a8b);
+        Check(capture() && state.orbMotion[0] == motion && stage(6) && [engine finishInput:nil] &&
+            GlobalInput() == Input && realInput == input,
+            "the original held token may stay on its exit during motion 3 and while settled before the tick");
+    }
+    const unsigned settled = writes;
+    Put<uint16_t>(donor + 18,3);
+    Check(!stage(6) && writes == settled,"a settled donor cannot restart its moving wait before the hold");
+    Put<uint16_t>(donor + 18,0); Put<uint16_t>(OrbCell(1) + 18,0);
+    Protected(Impl + PHOrbSpinnerPeriodOffset + 16,30,0x6a875a8b);
+    Check(!stage(6) && writes == settled,"a settled raw donor cannot stay unchanged across a countdown wrap");
+    Put<uint8_t>(donor,1);
+    Check(capture() && state.spinnerReadStatus == PHOrbSpinnerReady && PHOrbBoardValid(&state.board) &&
+        state.board.tokens[0] == donor && state.board.types[0] == 1,
+        "the sparse table's first enabled water tick converts the observed donor");
+    state.verifyTeamRelease = true;
+    changeSmartClockDuringTeamRead = true;
+    Check(!stage(6,NO) && !changeSmartClockDuringTeamRead && writes == settled && GlobalInput() == Input,
+        "the completed release rechecks its reserved time after the team and enemy reads");
+    Put<uint16_t>(Impl + PHOrbRemainingOffset,300);
+    Put<uint16_t>(Impl + PHOrbEnemyComboBypassOffset,1);
+    // A delayed bypass keeps the team mask inactive before and after the
+    // mutation. Only the independent Combo read can catch this change.
+    Put<uint16_t>(Impl + PHOrbEnemyComboBypassOffset + 2,1);
+    Check(capture() && state.enemyCombo.bypassTurns == 1 && !(state.automation.playerBypass & PHOrbEnemyComboAbsorb),
+        "the manual release captures a pending Combo bypass");
+    state.verifyTeamRelease = false; state.assistRecovery = {};
+    changeComboDuringCoordinateRead = true;
+    Check(!stage(6,NO) && !changeComboDuringCoordinateRead && writes == settled && GlobalInput() == Input,
+        "a Combo-only solo release detects a change during coordinate conversion before writing input");
+    Put<uint16_t>(Impl + PHOrbEnemyComboBypassOffset,1);
+    Check(stage(6,NO) && [engine finishInput:nil] && GlobalInput() == Input,
+        "the same Combo-only release succeeds with stable evidence");
+    Put<uint16_t>(Impl + PHOrbEnemyComboBypassOffset,0);
+    Put<uint16_t>(Impl + PHOrbEnemyComboBypassOffset + 2,0);
+    Check(capture() && stage(0) && [engine finishInput:nil],"a confirmed water tick reopens normal fishing for the same drag");
+    Put<uint8_t>(donor,PHOrbBomb);
+    Check([engine read:&state frame:Frame() reason:nil] && !state.ordinary && !stage(6),
+        "the native tick retires the grant even when the old hazard appears again at the same cell");
+}
+
+static void HazardReturnFailureNativeTests() {
+    enum Fault { WrongSpinner, WrongClock, FirstSwap, Locked, Thorn, Taped, SourceBefore, FailedWrite, FailedRestore,
+        GrantOnly, Revoked, Closed, ChangedMoves, ChangedType, ChangedToken, ChangedHeld, WrongMotion, EarlyTick,
+        NoRawReceipt, WrongColor, OtherSpinner, ChangedTable, BadEffect, NoCountdown, ZeroClock, ChangedWave,
+        ChangedInput, SourceAfter, Rollback, FaultCount };
+    for (unsigned fault = 0; fault < FaultCount; ++fault) {
+        Reset(); SpinnerFixture(6,5,{0,2}); id<PHOrbEngine> engine = PHCreateOrbEngine(); PHOrbSnapshot state{};
+        const uintptr_t held = OrbCell(0), donor = OrbCell(6);
+        Put<uintptr_t>(Impl + PHBattleDragPointerOffset,held); Put<uint16_t>(held + 18,4);
+        Put<uint32_t>(Impl + PHOrbMoveSerialOffset,1); Put<uint8_t>(donor,PHOrbPoison);
+        if (fault == FirstSwap) Put<uint8_t>(Impl + PHOrbFirstSwapPendingOffset,1);
+        if (fault == Locked) Put<uint32_t>(donor + 4,PHOrbFlagLocked);
+        if (fault == Thorn) Put<uint32_t>(OrbCell(3) + 4,PHOrbFlagThorn);
+        if (fault == Taped) {
+            Put<uint16_t>(Impl + PHOrbTapeRowDurationOffset,3);
+            Protected(Impl + PHOrbTapeRowsOffset,2,0x6a875a8b);
+            for (unsigned i = 6; i < 12; ++i) Put<uint32_t>(OrbCell(i) + 4,PHOrbFlagTape);
+        }
+        [engine allowSpinnerEntry:fault == WrongSpinner ? 2 : 0];
+        Check([engine read:&state frame:Frame() reason:nil] && state.ordinary && PHOrbBoardValid(&state.board),
+            "the refusal fixture starts with a readable held board");
+        [engine allowHazardReturn:donor];
+        const auto stage = [&](unsigned cell, BOOL down = YES) {
+            return [engine stageCell:cell down:down beginning:NO expected:&state frame:Frame() reason:nil];
+        };
+        if (fault == WrongClock) changeFishingDuringCoordinateRead = 2;
+        if (fault == SourceBefore) Put<uint16_t>(Header + PHSaveRVA + PHBattleSourceModeOffset,1);
+        if (fault == FailedWrite) failWrite = 1;
+        if (fault <= SourceBefore) {
+            Check(!stage(6) && !writes && GlobalInput() == Input,
+                "a wrong spinner, short clock, first-swap flag, lock, thorn, tape or foreign source blocks the hazard exit");
+            continue;
+        }
+        if (fault == FailedWrite) Check(!stage(6) && writes == 1 && GlobalInput() == Input,
+            "a refused manager write cannot bind an exit");
+        else if (fault == FailedRestore) {
+            failWrite = 2;
+            Check(stage(6) && ![engine finishInput:nil] && [engine finishInput:nil] && GlobalInput() == Input,
+                "a failed restore can retry the original input pointer after revoking its exit");
+        } else if (fault != GrantOnly) {
+            const bool staged = stage(6) && [engine finishInput:nil];
+            Check(staged,"the chosen poison can be returned under its own one-step grant");
+            if (!staged) continue;
+        }
+        AcceptFishingSwap(state,0,6);
+        const unsigned before = writes;
+        if (fault == Revoked) [engine allowHazardReturn:0];
+        if (fault == Closed) [engine allowSpinnerEntry:-1];
+        if (fault == ChangedMoves) Put<uint32_t>(Impl + PHOrbMoveSerialOffset,3);
+        if (fault == ChangedType) Put<uint8_t>(donor,PHOrbMortalPoison);
+        if (fault == ChangedToken) {
+            const uintptr_t spare = Impl + PHOrbPoolOffset + 255 * 172;
+            std::memcpy(reinterpret_cast<void *>(spare),reinterpret_cast<void *>(donor),172);
+            Put<uintptr_t>(Impl + PHOrbTableOffset + 4 * 16 * sizeof(uintptr_t),spare);
+        }
+        if (fault == ChangedHeld) Put<uintptr_t>(Impl + PHBattleDragPointerOffset,OrbCell(7));
+        if (fault == WrongMotion) Put<uint16_t>(donor + 18,4);
+        if (fault == EarlyTick || fault == WrongColor)
+            Check([engine read:&state frame:Frame() reason:nil] && state.ordinary && state.spinnerReadStatus == PHOrbSpinnerBadPhase,
+                "the invalid tick fixture observes the original poison before its first color change");
+        if (fault == EarlyTick || fault == NoRawReceipt || fault == WrongColor) {
+            if (fault != EarlyTick) Put<uint16_t>(donor + 18,0);
+            Put<uint8_t>(donor,fault == WrongColor ? 1 : 0);
+        }
+        if (fault == OtherSpinner) Put<uint8_t>(OrbCell(2),PHOrbBomb);
+        if (fault == ChangedTable) Protected(Impl + PHOrbSpinnerColorsOffset,31,0x6a875a8b);
+        if (fault == BadEffect) Put<uint16_t>(Impl + PHOrbTapeRowDurationOffset,512);
+        if (fault == NoCountdown) Protected(Impl + PHOrbSpinnerPeriodOffset + 16,31,0x6a875a8b);
+        if (fault == ZeroClock) Put<uint16_t>(Impl + PHOrbRemainingOffset,0);
+        if (fault == ChangedWave) Protected(Impl + PHBattleWaveOffset,2,0x766cfc6d);
+        if (fault == ChangedInput) Put<uintptr_t>(Header + PHBattleInputRVA,reinterpret_cast<uintptr_t>(newInput.data()));
+        if (fault == SourceAfter) Put<uint16_t>(Header + PHSaveRVA + PHBattleSourceModeOffset,1);
+        if (fault == Rollback) {
+            Check([engine read:&state frame:Frame() reason:nil] && state.ordinary && state.moves == 2,
+                "the first raw exit receipt is valid before the rollback fixture");
+            AcceptFishingSwap(state,6,0);
+            Put<uint32_t>(Impl + PHOrbMoveSerialOffset,1);
+        }
+        Check([engine read:&state frame:Frame() reason:nil] && state.valid && !state.ordinary &&
+            (state.obstacles & PHOrbObstacleBoardEffect) && !stage(6) && writes == before && GlobalInput() == state.inputManager,
+            "a grant without submission, revoked permission, wrong receipt, invalid timer or context cannot sustain a hold");
+        if (fault == Revoked || fault == Closed) {
+            if (fault == Revoked) {
+                Check(!stage(6,NO) && writes == before,"a bad phase cannot bypass an open spinner's release checks");
+                [engine allowSpinnerEntry:-1];
+            } else {
+                changeFishingDuringCoordinateRead = 7;
+                Check(!stage(6,NO) && !changeFishingDuringCoordinateRead && writes == before &&
+                    GlobalInput() == reinterpret_cast<uintptr_t>(newInput.data()),
+                    "a replacement manager during cleanup cannot receive the old gesture's release");
+                Put<uintptr_t>(Header + PHBattleInputRVA,Input);
+            }
+            Check(!stage(7,NO) && writes == before && stage(6,NO) && [engine finishInput:nil] && GlobalInput() == Input,
+                "revocation retains only the exact held-cell cleanup release while a poison remains out of cycle");
+        }
+    }
+}
+
 static void OrbEffectNativeTests() {
     OrbMotionNativeTests();
     FirstSwapClockNativeTests();
+    SoloFishingReleaseNativeTests();
+    HazardReturnNativeTests();
+    HazardReturnFailureNativeTests();
     PHOrbSnapshot state{}, previous{}; NSString *reason = nil;
     id<PHOrbEngine> engine;
     for (auto dimensions : {std::pair<unsigned, unsigned>{6,5}, {7,6}, {5,4}}) {
