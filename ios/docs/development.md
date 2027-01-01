@@ -1,5 +1,26 @@
 # 分批開發與待驗證清單
 
+## 2027-01-02　0.5.117-rust 單人技能忽略 CD（exp/rust-ios，編譯測試中）
+
+### 開關與適用範圍
+
+- 「轉珠與技能」→「技能與回復」新增「單人技能忽略 CD（除錯）」。預設關閉，單人 Auto 開始前可調整。設定只在本次遊戲啟動期間有效，與策略和「必要技能冷卻時嘗試耐久」各自獨立。啟用時技能卡摘要標出「忽略 CD」，Stage 可開始或推進中也會提示。[轉珠面板](../src/PHOrbController.m) · [推進面板](../src/PHStageController.m) · [設定與日誌](../src/PHRuntime.m)
+- 適用於普通單人 Auto 的一般技能規則、全新開場、固定攻略和 Stage 綁定的單人戰鬥。手動變身後接續開場時，仍以原生 CD 略過未就緒步驟，開場完成後的一般規則再套用開關。手動「轉一次」、3P、3P 單人續玩、4P、8P 均排除。[單人判定](../src/PHOrbSessionState.h) · [技能派發](../src/PHOrbSession.mm)
+- 舊版真機紀錄中，0.5.115-rust 的 B9 G30 第 3 格小櫻 #14512 在覺醒無效時只有 1／4 充能。0.5.109-rust 第 4 格同一本體技 67884 解覺醒無效時為 3／4。另一次 0.5.111-rust G49 第 4 格 3／4 的觸發條件為光、暗不可消。鳴人範本將覺醒無效和不可消分為兩條規則，同組共用間隔。[鳴人範本](../templates/naruto-gamewith-596944/team-plan.json)
+
+### 原生判定與回執
+
+- 核對日服 23.7.0／108626。原生 `0x1005CEA88` 先經 `0x1005CE2D0`、`0x1004B5610` 檢查就緒，再刷新技能階段、選擇來源及判斷效果。充能不足時，`auto`、`body` 和 `body_or_assist` 暫補至本體 CD，指定 `assist` 才暫補至有效武裝的合計 CD。自然滿蓄時依原生二選一、同進化鏈及已指定的替代規則處理。進化後舊快取的 CD 較高時先刷新，再按目前階段和實際充能重新判斷。技能封印、隊員綁定、使用次數、珠數、操作窗口及技能 ID 仍須通過核對。[原生技能](../src/PHOrbNative.mm)
+- 暫充僅限同一原生幀的指定隊員。先保存充能與副本，按需要提高副本，再由既有 `PHBattleSet16RVA` 寫入充能。原生判定後反序還原並讀回，僅還原可確認屬於本次操作的值。還原重試或資料衝突均取消本次施放。此處還原的是充能和副本數值，原生寫入函式會推進其保護資料的亂數狀態。[充能處理](../src/PHOrbSoloCooldown.inc) · [共用讀取](../src/PHOrbSkills.inc)
+- 原生 `0x1005AA168` 優先使用正數技能 ID，負值時依充能與武裝資料重新取技。`0x1005D7820` 和 `0x1005D7464` 另用本體／武裝來源。提前開武裝或還原後預設技能會與核准來源不同時，保留已核對的原生 32 位元技能 ID。固定攻略的 `skill_ready` 及施放預檢只判定就緒。實際施放經 `0x1005D6D7C` 啟動，讀回 phase 22、隊員狀態 2，再等使用次數和盤面穩定。[固定攻略](../src/PHOrbFixedSession.inc)
+- 一般規則維持間隔、輪替組、本場一次、保留樓層和同格每轉珠回合一次。原生拒絕時不產生 `bodyChargeDeficit`。啟動或還原結果不明時，停止重開、切換策略或開關仍會攔截同回合重送。使用次數已確認的明確連續攻略步驟可按序執行。診斷保留 `ignoreSkillCooldown`，並在規則判定、`skillUseHistory`、`requiredSkillStop`、`opening` 及 `fixedPlanProgress` 記錄 `cooldownDebug` 或 `lastCooldownDebug`。[單人流程](../src/PHOrbAutomationSession.inc) · [診斷](../src/PHOrbSessionDiagnostics.inc)
+
+### 回歸測例與待驗項目
+
+- 已寫入合成測例，模擬第 4 格連續兩回合遇到覺醒無效，充能分別為 1／4、3／4。另涵蓋零充能、武裝消耗與禁用、進化後滿蓄、原生拒絕、還原重試、外來更新、回執缺失、跨策略防重播、多人隔離及設定獨立性。[原生測例](../tests/orb_solo_cooldown_native_tests.inc) · [Session 測例](../tests/orb_ignore_skill_cooldown_session_tests.inc) · [介面測例](../tests/overlay_probe.m)
+- 已完成原始碼審查和 Windows libclang 靜態語法檢查，使用簡化的 Apple 宣告，介面部分限新增片段。已收到本批「編譯測試」指示，待核對本機套件、手動 CI 的原生與兩種 Session 測試、iPhoneOS 編譯簽章、完整介面測試及版本交付。[使用說明](release-0.5.117.md)
+- 真機待以連續覺醒無效驗證實際選技、充能還原、解綁效果、原生消耗與下一回合讀回，再核對手動接續、多人隔離和重啟後回到關閉。
+
 ## 2027-01-01　0.5.116-rust 單人轉轉交還爆彈與妨礙珠（exp/rust-ios，已交付）
 
 ### 0.5.115-rust 實機停在 B9 G30

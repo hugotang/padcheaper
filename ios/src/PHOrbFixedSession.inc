@@ -24,6 +24,7 @@
     _fixedWave=state->wave; _fixedStageIndex=_fixedAction=_fixedPuzzles=_fixedLoopCursor=_fixedOnce=0;
     _fixedPuzzleSkills=0;
     _fixedStage=nil; _fixedVariant=nil; _fixedPending=nil; _fixedLastStop=nil; _fixedLoops=[NSMutableArray array];
+    _fixedCooldownDebug=nil;
     _unmatchableTrace=@{};
     _fixedPartsGone=_fixedAcknowledged=_fixedStall=false;
     _fixedPreflight=PHOrbFixedPlanPreflight(_fixedProfile);
@@ -345,6 +346,7 @@
         }
         _fixedTeam=expected;
         if (![self fixedTeamMatches:&_live]) { [self queueStop:@"固定計畫技能完成後的形態／換位／武裝與預期不符"]; return; }
+        _soloReceipts.confirm(_fixedSlot);
         _fixedTeam=_live;
         if (!_fixedPendingLoop) _fixedPuzzleSkills|=1u<<_fixedAction;
         if ([_fixedPending[@"loop"] boolValue]) {
@@ -405,8 +407,8 @@
         if (_live.automation.members[slot].number!=[until[@"monster"] unsignedIntValue]) {
             [self queueStop:@"存技目標的形態不符"]; return;
         }
-        PHOrbSkillResult r=[_engine fixedSkillReadiness:slot request:PHOrbSkillRequest{PHOrbSkillBody,[until[@"skill"] unsignedIntValue]}
-            expected:&_live frame:_frame reason:&reason];
+        PHOrbSkillResult r=[self performSoloSkill:slot request:PHOrbSkillRequest{PHOrbSkillBody,[until[@"skill"] unsignedIntValue]}
+            expected:&_live probe:YES bodyChargeDeficit:nullptr diagnostics:nil reason:&reason];
         if (r==PHOrbSkillWindowClosed) { [self deferSkillWindow:reason]; return; }
         if (r!=PHOrbSkillStarted && r!=PHOrbSkillUnavailable) { [self queueStop:reason ?: @"存技狀態未知"]; return; }
         e.readinessKnownSlots|=1u<<slot; if (r==PHOrbSkillStarted) e.readySlots|=1u<<slot;
@@ -494,14 +496,21 @@
         if (state->automation.members[slot].number!=[_fixedPending[@"monster"] unsignedIntValue]) {
             [self queueStop:@"固定計畫指定位置的本體形態不符"]; return;
         }
-        PHOrbSkillResult ready=[_engine fixedSkillReadiness:slot request:PHOrbFixedPlanActionRequest(_fixedPending)
-            expected:state frame:frame reason:&reason];
+        const PHOrbSkillRequest request=PHOrbFixedPlanActionRequest(_fixedPending);
+        PHOrbSkillResult ready=[self performSoloSkill:slot request:request expected:state
+            probe:YES bodyChargeDeficit:nullptr diagnostics:nil reason:&reason];
         if (ready==PHOrbSkillWindowClosed) { [self deferSkillWindow:reason]; return; }
         if (ready==PHOrbSkillUnavailable) continue;
         if (ready!=PHOrbSkillStarted) { [self queueStop:reason ?: @"固定計畫技能來源未知"]; return; }
-        _fixedBefore=*state; _fixedSlot=slot; _fixedAcknowledged=false; _fixedConsumed=true;
-        PHOrbSkillResult result=[_engine useSkill:slot request:PHOrbFixedPlanActionRequest(_fixedPending)
-            expected:state frame:frame reason:&reason];
+        _fixedBefore=*state; _fixedSlot=slot; _fixedAcknowledged=false;
+        NSDictionary *cooldownDebug=nil;
+        PHOrbSkillResult result=[self performSoloSkill:slot request:request expected:state
+            probe:NO bodyChargeDeficit:nullptr diagnostics:&cooldownDebug reason:&reason];
+        if (!CleanCooldownRefusal(result,cooldownDebug)) {
+            _fixedConsumed=true;
+            if (result!=PHOrbSkillUnavailable && result!=PHOrbSkillWindowClosed)
+                _soloReceipts.reserve(slot,_ignoreSkillCooldown);
+        }
         if (result!=PHOrbSkillStarted) { [self queueStop:reason ?: @"固定計畫技能啟動未確認，不重試"]; return; }
         _phase=PHOrbSessionPhase::FixedSkillWaiting; _auto.phaseAt=_now; _hasStable=false; return;
     }
@@ -555,6 +564,6 @@
         @"stage":_fixedStage[@"id"] ?: @"",@"action":@(_fixedAction),@"confirmedPuzzles":@(_fixedPuzzles),
         @"board":_fixedStage[@"board"] ?: @{},@"repeat":_fixedStage[@"repeat"] ?: @{},
         @"pending":_fixedPending ?: @{},@"activeLoops":_fixedLoops ?: @[],@"lastStop":_fixedLastStop ?: @{},
-        @"preflight":_fixedPreflight ?: @{},
+        @"preflight":_fixedPreflight ?: @{},@"lastCooldownDebug":_fixedCooldownDebug ?: @{},
         @"consumed":@(_fixedConsumed),@"receipt":@(_fixedAcknowledged),@"partsGone":@(_fixedPartsGone),@"absorbStall":@(_fixedStall)};
 }

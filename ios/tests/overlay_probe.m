@@ -435,6 +435,7 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
         if (acceptStart && [action isEqual:@"orbsStageStart"]) {
             orbs[@"stageProgression"]=@{@"active":@YES,@"scope":@"Stage總清單 · ALL",@"stageGroup":@2,
                 @"stageIndex":@3,@"stageOrdinal":@2,@"completed":@26,@"message":@"結算中"};
+            orbs[@"stagePreview"]=@{@"canStart":@NO};
             orbs[@"busy"]=@YES; orbs[@"canStop"]=@YES;
         }
         if ([action isEqual:@"orbsStop"]) { orbs[@"busy"]=@NO; orbs[@"stageProgression"]=@{@"active":@NO}; }
@@ -455,8 +456,17 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
             UIWindow *window=[overlay.rootViewController valueForKey:@"stageWindow"];
             PHStageController *controller=[overlay.rootViewController valueForKey:@"stageController"];
             PHProbeStageControls(self.window,overlay,window,controller,orbs,actions,&allowSave);
+            UILabel *readiness=(UILabel *)PHProbeFind(window,@"padcheaper.stageReadiness");
+            PHProbeCheck([readiness.text isEqual:orbs[@"stagePreview"][@"message"]],@"Stage shows the normal readiness message by default");
+            orbs[@"ignoreSkillCooldown"]=@YES; [controller refresh];
+            PHProbeCheck([orbs[@"stageAutoTeams"] boolValue] && [readiness.text hasPrefix:orbs[@"stagePreview"][@"message"]] &&
+                [readiness.text containsString:@"單人技能忽略 CD"],@"Auto team selection shows solo cooldown debugging before Start");
+            orbs[@"canStartStage"]=@NO; [controller refresh];
+            PHProbeCheck([readiness.text isEqual:orbs[@"stagePreview"][@"message"]],@"The preview alone cannot enable the cooldown notice");
+            orbs[@"canStartStage"]=@YES;
             orbs[@"stagePreview"]=@{@"canStart":@NO,@"scope":@"僅本地下城 #3112",@"message":@"請啟用戰鬥隊員替換",@"destination":@"settings"};
             [controller refresh];
+            PHProbeCheck([readiness.text isEqual:orbs[@"stagePreview"][@"message"]],@"Blocked Stage keeps the prerequisite message alone");
             [(UIButton *)PHProbeFind(window,@"padcheaper.stageSettings") sendActionsForControlEvents:UIControlEventTouchUpInside];
         }),
         PHProbeStep(@"stage-settings-open", ^BOOL {
@@ -475,7 +485,10 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
                 ![(UIButton *)PHProbeFind(window,@"padcheaper.orbsStageStart") isEnabled],@"Returning from settings refreshes scope and missing prerequisites");
             orbs[@"stagePreview"]=@{@"canStart":@YES,@"scope":@"Stage總清單 · ALL",@"message":@"可開始"};
             acceptStart=YES; [controller refresh];
+            UILabel *readiness=(UILabel *)PHProbeFind(window,@"padcheaper.stageReadiness");
             [(UIButton *)PHProbeFind(window,@"padcheaper.orbsStageStart") sendActionsForControlEvents:UIControlEventTouchUpInside];
+            PHProbeCheck([readiness.text containsString:@"推進中"] && [readiness.text containsString:@"單人技能忽略 CD"],
+                @"Active Stage retains the cooldown debug notice alongside the running status");
         }),
         PHProbeStep(@"stage-accepted-start-closed", ^BOOL { return ![overlay.rootViewController valueForKey:@"stageWindow"]; }, ^{
             [overlay.rootViewController updateWithSnapshot:fixture];
@@ -519,6 +532,9 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
         PHProbeCheck([PHProbeJSON(@"formations.json") isEqual:PHProbeRestartLibrary], @"Restart keeps the saved library file intact");
         PHProbeCheck([PHProbeJSON(@"config.json")[@"battle"][@"autoApplyTeam"] isEqual:@YES], @"Automatic entry option survives a process restart");
         PHProbeCheck([PHProbeJSON(@"config.json")[@"orbs"][@"quality"] isEqual:@"thorough"], @"Orb quality survives a process restart");
+        PHOverlaySnapshot snapshot = [overlay.rootViewController valueForKey:@"snapshot"];
+        PHProbeCheck([snapshot()[@"orbState"][@"ignoreSkillCooldown"] isEqual:@NO],
+            @"Solo cooldown debugging resets on process restart");
         PHProbeCheck([[overlay.rootViewController valueForKey:@"shortcutsCollapsed"] boolValue],
             @"A restarted overlay begins as a single folded button");
         PHProbeOpenPanel(overlay);
@@ -635,6 +651,9 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
     PHProbeCheck([UIPasteboard.generalPasteboard.string containsString:@"Loaded: YES"], @"Copy diagnostics must work");
     PHProbeCheck([UIPasteboard.generalPasteboard.string containsString:@"Orb fixedPlanProgress:"],
                  @"Copied diagnostics must include retained fixed-plan progress");
+    PHProbeCheck([UIPasteboard.generalPasteboard.string containsString:@"Orb ignoreSkillCooldown (solo Auto debug, current launch):"] &&
+                 [UIPasteboard.generalPasteboard.string containsString:@"Orb opening (row-major, zero-based path):"],
+                 @"Copied diagnostics include the solo cooldown debug setting and opening progress");
     PHProbeCheck([UIPasteboard.generalPasteboard.string containsString:@"Battle input:"] &&
                  [UIPasteboard.generalPasteboard.string containsString:@"Timer input:"] &&
                  [UIPasteboard.generalPasteboard.string containsString:@"Battle drag active:"],
@@ -868,6 +887,40 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
     }
     PHProbeCheck([[(UILabel *)PHProbeFind(orbWindow,@"padcheaper.orbsWaitRequiredSkillDescription") text] containsString:@"每回合重查"],
         @"Cooldown wait help explains per-turn native readiness");
+    CGPoint boardOffset = workerScroll.contentOffset;
+    PHProbeExpandOrbSection(orbWindow, @"skill");
+    UISwitch *ignoreCooldown = (UISwitch *)PHProbeFind(orbWindow, @"padcheaper.orbsIgnoreSkillCooldown");
+    UILabel *cooldownHelp = (UILabel *)PHProbeFind(orbWindow, @"padcheaper.orbsIgnoreSkillCooldownDescription");
+    UILabel *skillSummary = (UILabel *)PHProbeFind(orbWindow, @"padcheaper.orbsSectionSummary-skill");
+    PHProbeCheck(ignoreCooldown.enabled && !ignoreCooldown.on && [cooldownHelp.text containsString:@"本次啟動"] &&
+        [cooldownHelp.text containsString:@"單人 Auto"] && [cooldownHelp.text containsString:@"固定攻略"] &&
+        [cooldownHelp.text containsString:@"手動接續"] && [cooldownHelp.text containsString:@"指定武裝"],
+        @"Solo skill cooldown debugging starts off and explains its scope");
+    UIScrollView *skillScroll = PHProbeScrollParent(ignoreCooldown);
+    CGRect cooldownRow = CGRectUnion([ignoreCooldown.superview convertRect:ignoreCooldown.superview.bounds toView:skillScroll],
+        [cooldownHelp convertRect:cooldownHelp.bounds toView:skillScroll]);
+    [skillScroll scrollRectToVisible:CGRectInset(cooldownRow, 0, -8) animated:NO];
+    [orbWindow layoutIfNeeded];
+    CGRect cooldownBounds = [ignoreCooldown convertRect:ignoreCooldown.bounds toView:orbWindow];
+    UIView *cooldownHit = [orbWindow hitTest:CGPointMake(CGRectGetMidX(cooldownBounds), CGRectGetMidY(cooldownBounds)) withEvent:nil];
+    PHProbeCheck(skillScroll && [boardSection.accessibilityValue isEqualToString:@"已收合"] &&
+        (cooldownHit == ignoreCooldown || [cooldownHit isDescendantOfView:ignoreCooldown]),
+        @"The solo debugging switch is reachable in the expanded skill card");
+    NSDictionary *beforeCooldown = PHProbeJSON(@"config.json");
+    for (NSNumber *enabled in @[@YES, @NO]) {
+        ignoreCooldown.on = enabled.boolValue;
+        [ignoreCooldown sendActionsForControlEvents:UIControlEventValueChanged];
+        NSDictionary *current = goalStorageSnapshot(), *state = current[@"orbState"];
+        PHProbeCheck(ignoreCooldown.on == enabled.boolValue && [state[@"ignoreSkillCooldown"] isEqual:enabled] &&
+            [skillSummary.text containsString:@"忽略 CD"] == enabled.boolValue &&
+            [current[@"diagnostics"] containsString:[NSString stringWithFormat:@"Orb ignoreSkillCooldown (solo Auto debug, current launch): %@", enabled]] &&
+            ![state[@"automatic"] boolValue] && ![state[@"busy"] boolValue] && [PHProbeJSON(@"config.json") isEqual:beforeCooldown],
+            @"Solo CD debugging updates the summary and diagnostics independently of Auto and saved strategies");
+        if (enabled.boolValue) PHProbeRender(self.window, orbWindow, @"orbs-solo-cooldown");
+    }
+    PHProbeExpandOrbSection(orbWindow, @"board");
+    [workerScroll setContentOffset:boardOffset animated:NO];
+    PHProbeCheck([boardSection.accessibilityValue isEqualToString:@"已展開"], @"The board settings are restored after checking the skill card");
     NSArray *qualityIDs = @[@"fast", @"balanced", @"thorough"];
     for (NSUInteger index = 0; index < qualityIDs.count; ++index) {
         qualityControl.selectedSegmentIndex = (NSInteger)index;
@@ -951,6 +1004,7 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
                 @"generation":@19, @"canRead":@YES, @"canExecute":@YES, @"canStop":@NO, @"enabled":@YES,
                 @"quality":@"balanced", @"canSetQuality":@YES, @"goalMode":@"combo", @"canSetGoals":@YES, @"goals":savedGoals,
                 @"solverThreads":@0, @"canSetSolverThreads":@YES,
+                @"ignoreSkillCooldown":@NO, @"canSetIgnoreSkillCooldown":@YES,
                 @"thornComboPriority":@NO, @"canSetThornPolicy":@YES,
                 @"allowPoisonWithHeartFour":@NO, @"canSetPoisonPolicy":@YES,
                 @"diagonal":@NO, @"canSetDiagonal":@YES,
@@ -993,6 +1047,20 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
                 @"Bundled 8P activity imports through the actual portable profile validator");
             NSMutableDictionary *eightState = [baseOrbFixture[@"orbState"] mutableCopy];
             eightState[@"profiles"] = eightLibrary ?: eightBase;
+            UILabel *profileSummary = (UILabel *)PHProbeFind(orbWindow, @"padcheaper.orbsProfileDescription");
+            UIView *skillCard = [orbController valueForKey:@"skillCard"];
+            eightState[@"ignoreSkillCooldown"] = @YES;
+            orbFixture = @{@"orbState":eightState}; [orbController refresh];
+            PHProbeCheck(skillCard.hidden && ![profileSummary.text containsString:@"忽略技能 CD"],
+                @"An explicitly selected 8P strategy hides solo skill controls");
+            NSMutableDictionary *matchingProfiles = [eightState[@"profiles"] mutableCopy];
+            matchingProfiles[@"autoSelect"] = @YES; eightState[@"profiles"] = matchingProfiles;
+            [orbController refresh];
+            PHProbeCheck(skillCard.hidden && !ignoreCooldown.enabled && [profileSummary.text containsString:@"單人 Auto 會忽略技能 CD"],
+                @"Solo auto-selection shows the enabled debug setting even when the selected activity hides the skill card");
+            eightState[@"ignoreSkillCooldown"] = @NO; [orbController refresh];
+            PHProbeCheck(![profileSummary.text containsString:@"忽略技能 CD"], @"The solo debug notice clears when disabled");
+            eightState[@"ignoreSkillCooldown"] = @YES;
             eightState[@"multiplayerActive"] = @YES; eightState[@"canExecute"] = @NO;
             eightState[@"multiplayer"] = @{@"kind":@(PHOrbMultiplayerEight)}; eightState[@"eightAutoAvailable"] = @YES;
             eightState[@"phase"] = @"idle"; eightState[@"message"] = @"8 人大感謝祭 2026 杯";
@@ -1002,9 +1070,12 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
             PHProbeCheck(eightStart.enabled && ![(UIButton *)PHProbeFind(orbWindow,@"padcheaper.orbsExecute") isEnabled],
                 @"8P exposes match Auto while keeping preview execution separately gated");
             PHProbeCheck(PHProbeFind(orbWindow,@"padcheaper.orbsRuleEdit") &&
-                ![(UIButton *)PHProbeFind(orbWindow,@"padcheaper.orbsRuleEdit") isEnabled] &&
+                ![(UIButton *)PHProbeFind(orbWindow,@"padcheaper.orbsRuleEdit") isEnabled] && !ignoreCooldown.enabled &&
+                !ignoreCooldown.on && ![profileSummary.text containsString:@"忽略技能 CD"] &&
                 [((UILabel *)PHProbeFind(orbWindow,@"padcheaper.orbsRuleDescription")).text containsString:@"活動設定"],
                 @"8P activity describes its own skills and excludes the solo rule editor");
+            eightState[@"profiles"] = eightLibrary ?: eightBase;
+            eightState[@"ignoreSkillCooldown"] = @NO; [orbController refresh];
             [eightStart sendActionsForControlEvents:UIControlEventTouchUpInside];
             PHProbeCheck([orbAction isEqual:@"orbsStart"],@"8P Auto dispatches the explicit existing start action");
             eightState[@"automatic"] = @YES; eightState[@"eightAutomatic"] = @YES;
@@ -1090,6 +1161,7 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
                 PHProbeCheck([orbAction isEqual:@"orbsFourStart"] && closes==0,@"rejected 4P start keeps its diagnostic panel open");
                 fourState[@"fourPlayerAuto"]=@{@"active":@YES,@"message":@"4P：等待本機 HOLD 名單確認",
                     @"selectionReason":@"固定隊長的屬性／覺醒來源優先"};
+                fourState[@"ignoreSkillCooldown"] = @YES;
                 [fourStart sendActionsForControlEvents:UIControlEventTouchUpInside];
                 PHProbeCheck(closes==1,@"accepted 4P start closes the panel once");
                 fourState[@"canStartFour"]=@NO; fourState[@"canStop"]=@YES; fourState[@"busy"]=@YES;
@@ -1097,6 +1169,8 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
                 UILabel *fourSummary = (UILabel *)PHProbeFind(orbWindow, @"padcheaper.orbsSectionSummary-four");
                 PHProbeCheck(fourSummary && [fourSummary.text isEqualToString:@"執行中"],
                     @"4P accordion summary updates live while a 4P match is active");
+                PHProbeCheck(!ignoreCooldown.enabled && !ignoreCooldown.on && [cooldownHelp.text containsString:@"多人"],
+                    @"A 4P lobby already suppresses solo cooldown debugging");
                 PHProbeCheck(!fourStart.enabled && [fourStatus.text containsString:@"HOLD"] &&
                     [fourStatus.text containsString:@"覺醒"],@"4P running state prevents duplicate entry and shows selection evidence");
                 PHProbeCheck(![(UISwitch *)PHProbeFind(orbWindow,@"padcheaper.orbsFourSkillRecovery") isEnabled] &&
@@ -1107,8 +1181,38 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
                 PHProbeRender(self.window,orbWindow,@"orbs-four-running");
                 [(UIButton *)PHProbeFind(orbWindow,@"padcheaper.orbsStop") sendActionsForControlEvents:UIControlEventTouchUpInside];
                 PHProbeCheck([orbAction isEqual:@"orbsStop"],@"4P uses the existing immediate Stop action");
+                fourState[@"fourPlayerAuto"] = @{@"active":@NO, @"inputStaged":@YES};
+                fourState[@"inputFault"] = @YES; [orbController refresh];
+                [ignoreCooldown sendActionsForControlEvents:UIControlEventValueChanged];
+                PHProbeCheck(!ignoreCooldown.enabled && !ignoreCooldown.on && ![skillSummary.text containsString:@"忽略 CD"] &&
+                    [orbAction isEqual:@"orbsStop"], @"Stopped 4P input awaiting restoration still suppresses the solo override");
                 [orbController setValue:savedClose forKey:@"close"];
                 orbAction=nil; orbValue=nil; orbFixture=baseOrbFixture; [orbController refresh];
+            }
+            {
+                NSMutableDictionary *solo = [baseOrbFixture[@"orbState"] mutableCopy];
+                solo[@"profiles"] = @{@"selected":@"fixed", @"profiles":@[@{@"id":@"fixed", @"fixedPlan":@{}}]};
+                orbFixture = @{@"orbState":solo}; [orbController refresh];
+                ignoreCooldown.on = YES; [ignoreCooldown sendActionsForControlEvents:UIControlEventValueChanged];
+                PHProbeCheck([orbAction isEqual:@"orbsIgnoreSkillCooldown"] && [orbValue isEqual:@YES] && !ignoreCooldown.on && !waitSkill.enabled,
+                    @"Fixed plans expose the independent debug toggle and restore the acknowledged value on rejection");
+                orbAction = nil; orbValue = nil;
+                solo[@"canSetIgnoreSkillCooldown"] = @NO; [orbController refresh];
+                PHProbeCheck(!ignoreCooldown.enabled && [cooldownHelp.text containsString:@"鎖定"],
+                    @"The cooldown switch explains the session lock");
+                solo[@"ignoreSkillCooldown"] = @YES; solo[@"ruleMessage"] = @"規則未能儲存"; [orbController refresh];
+                PHProbeCheck(ignoreCooldown.on && [skillSummary.text containsString:@"忽略 CD"] && [skillSummary.text containsString:@"未能儲存"],
+                    @"A failed strategy save keeps the active cooldown debug setting visible");
+                for (NSNumber *kind in @[@(PHOrbMultiplayerThree), @(PHOrbMultiplayerThreeSolo), @(PHOrbMultiplayerFour)]) {
+                    NSMutableDictionary *multi = [baseOrbFixture[@"orbState"] mutableCopy];
+                    multi[@"multiplayerActive"] = @YES; multi[@"multiplayer"] = @{@"kind":kind};
+                    multi[@"ignoreSkillCooldown"] = @YES;
+                    orbFixture = @{@"orbState":multi}; [orbController refresh];
+                    [ignoreCooldown sendActionsForControlEvents:UIControlEventValueChanged];
+                    PHProbeCheck(!ignoreCooldown.enabled && !ignoreCooldown.on && ![skillSummary.text containsString:@"忽略 CD"] && !orbAction,
+                        @"Multiplayer and three-player continuation suppress the solo cooldown override");
+                }
+                orbFixture = baseOrbFixture; [orbController refresh];
             }
             for (NSArray<NSNumber *> *dimensions in @[@[@7,@6], @[@5,@4]]) {
                 const NSUInteger width = dimensions[0].unsignedIntegerValue, height = dimensions[1].unsignedIntegerValue;
@@ -1202,6 +1306,9 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
             PHProbeCheck(!qualityControl.enabled && orbAction == nil, @"Busy session cannot change quality through the control");
             workerControl.selectedSegmentIndex = 4; [workerControl sendActionsForControlEvents:UIControlEventValueChanged];
             PHProbeCheck(!workerControl.enabled && orbAction == nil, @"Busy session cannot switch the worker limit");
+            [ignoreCooldown sendActionsForControlEvents:UIControlEventValueChanged];
+            PHProbeCheck(!ignoreCooldown.enabled && !orbAction && [cooldownHelp.text containsString:@"鎖定"],
+                @"Busy sessions lock the solo cooldown switch");
             thornPriority.on = YES; [thornPriority sendActionsForControlEvents:UIControlEventValueChanged];
             PHProbeCheck(!thornPriority.enabled && orbAction == nil, @"Busy session cannot change thorn ranking for a running route");
             diagonal.on = YES; [diagonal sendActionsForControlEvents:UIControlEventValueChanged];
@@ -1212,6 +1319,8 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
             PHProbeCheck(!assistRecovery.enabled && orbAction == nil,@"Busy session cannot change its captured assist policy");
             qualityFailure[@"busy"] = @NO; qualityFailure[@"inputFault"] = @YES; qualityFailure[@"canRead"] = @NO;
             [orbController refresh];
+            PHProbeCheck(!ignoreCooldown.enabled && [cooldownHelp.text containsString:@"重啟"],
+                @"An input fault explains how to restore the solo cooldown switch");
             PHProbeCheck([((UILabel *)PHProbeFind(orbWindow, @"padcheaper.orbsAvailability")).text containsString:@"重啟"],
                 @"A terminal input fault explains how to recover");
             goalFailure = [baseOrbFixture[@"orbState"] mutableCopy];
@@ -2707,6 +2816,12 @@ static void PHProbeRunSteps(NSArray<NSDictionary *> *steps, NSUInteger index, NS
 - (void)finishFormationClose {
     self.formationWeb = nil;
     PHProbeCheck(self.window.isKeyWindow, @"Closing formation restores the scene or legacy guest key window");
+    UIWindow *overlay = PHProbeOverlay(self.window.windowScene);
+    PHOverlayAction action = [overlay.rootViewController valueForKey:@"action"];
+    PHOverlaySnapshot snapshot = [overlay.rootViewController valueForKey:@"snapshot"];
+    action(@"orbsIgnoreSkillCooldown", @YES);
+    PHProbeCheck([snapshot()[@"orbState"][@"ignoreSkillCooldown"] isEqual:@YES],
+        @"Leave solo cooldown debugging enabled before terminating the first launch");
     [self finishPortrait];
 }
 

@@ -721,6 +721,7 @@ static void UntilDragging(PHOrbSession *session, FakeOrbEngine *engine) {
 #include "orb_low_heart_fishing_session_tests.inc"
 #include "orb_master_session_tests.inc"
 #include "orb_required_cooldown_session_tests.inc"
+#include "orb_ignore_skill_cooldown_session_tests.inc"
 #include "orb_hazard_fishing_session_tests.inc"
 #include "orb_smart_once_session_tests.inc"
 #include "orb_attack_quality_session_tests.inc"
@@ -749,6 +750,8 @@ int main() {
         SmartManualGoalFallbackTests();
         MasterRainbowSessionTests();
         RequiredCooldownSessionTests();
+        IgnoreSkillCooldownSessionTests();
+        if (!failures) std::printf("Solo skill cooldown Session tests: passed (awoken bind at 1/4 and 3/4, receipts, opening, fixed guide)\n");
         RecordedG30HazardSessionTests();
         LastExitHazardSessionTests();
         HazardReleaseRetryTests();

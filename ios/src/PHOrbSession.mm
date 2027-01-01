@@ -1,4 +1,5 @@
 #import "PHOrbSession.h"
+#import <CoreFoundation/CoreFoundation.h>
 #include "PHFourPolicy.h"
 #include "PHOrbFourRecovery.h"
 #import "PHOrbPlanning.h"
@@ -68,6 +69,15 @@ NSString *BattleEndMessage(const PHOrbSnapshot &state) {
 bool AcceptedSkillTiming(NSArray *rules) {
     for (NSDictionary *rule in rules) if ([rule[@"enabled"] boolValue] && [rule[@"intervalMode"] isEqual:@"accepted"]) return true;
     return false;
+}
+bool SkillBoolean(id value) {
+    return [value isKindOfClass:NSNumber.class] && CFGetTypeID((__bridge CFTypeRef)value) == CFBooleanGetTypeID();
+}
+bool CleanCooldownRefusal(PHOrbSkillResult result, NSDictionary *debug) {
+    if (result == PHOrbSkillStarted || result == PHOrbSkillAssistFallbackStarted) return false;
+    NSNumber *started = debug[@"nativeStartCalled"], *charge = debug[@"restored"], *selection = debug[@"selectionRestored"];
+    return SkillBoolean(started) && !started.boolValue && SkillBoolean(charge) && charge.boolValue &&
+        SkillBoolean(selection) && selection.boolValue;
 }
 NSDictionary *SkillTimingProfile(NSDictionary *profile) {
     if (!profile.count) return @{};
@@ -855,6 +865,27 @@ NSDictionary *MultiFishingAttemptDetails(const PHOrbMultiFishingResult &result, 
 
 }
 
+// Ordinary rules and fixed plans have separate cursors. Keep uncertain starts
+// across changes of strategy or switch until a receipt or the next orb turn.
+// A normal-to-normal transition retains its existing scheduling rules.
+struct SoloSkillReceipts {
+    uint8_t pending = 0, debugPending = 0;
+    uint8_t blockedSlots(bool debug) const {
+        return debug ? pending : debugPending;
+    }
+    bool blocks(NSUInteger slot, bool debug) const {
+        return blockedSlots(debug) & (1u << slot);
+    }
+    void reserve(NSUInteger slot, bool debug) {
+        pending |= 1u << slot;
+        if (debug) debugPending |= 1u << slot;
+    }
+    void confirm(NSUInteger slot) {
+        pending &= ~(1u << slot);
+        debugPending &= ~(1u << slot);
+    }
+};
+
 // 8P Auto state, grouped by lifetime. Each group is reset only by assigning
 // {} (see -resetEightPlan, -resetEightTurn and the new-match branch of
 // -startEightAutomatic:), so new fields are reset without touching call sites.
@@ -894,6 +925,7 @@ struct EightPreparationState {
     NSString *_message, *_quality, *_goalMode;
     bool _thornComboPriority, _allowThornsWithHeartMatch, _allowThornFishing, _allowPoisonWithHeartFour, _diagonal, _assistRecoveryL, _ignoreComboAbsorb, _waitRequiredSkill;
     bool _allowCascadeShapes;
+    bool _ignoreSkillCooldown;
     NSString *_cascadeShapeReason;
     NSUInteger _minimumTotalCombo;
     bool _assistAwaitingResult;
@@ -928,8 +960,8 @@ struct EightPreparationState {
     NSDictionary *_stageResumeProfile;
     PHOrbSnapshot _stageResumeOrigin;
     bool _stageResumeSkillsOnly;
-    NSDictionary *_openingProfile;
-    NSDictionary *_fixedProfile, *_fixedStage, *_fixedPending, *_fixedLastStop, *_fixedPreflight;
+    NSDictionary *_openingProfile, *_openingCooldownDebug;
+    NSDictionary *_fixedProfile, *_fixedStage, *_fixedPending, *_fixedLastStop, *_fixedPreflight, *_fixedCooldownDebug;
     NSDictionary *_fixedOnceStep;
     PHOrbSnapshot _fixedOnceOrigin;
     PHOrbSolveOptions _fixedOnceOptions;
@@ -1015,6 +1047,7 @@ struct EightPreparationState {
     uint16_t _usedRules, _unavailableRules, _confirmedRules;
     uint16_t _assistFallbackRules, _confirmedAssistFallbackRules;
     uint8_t _usedSlots, _usedGroups, _confirmedGroups, _groupNext[PHOrbMaxSkillGroups];
+    SoloSkillReceipts _soloReceipts;
     NSMutableSet<NSDictionary *> *_onceRules;
     PHBattleIdentity _historyIdentity;
     bool _historyBound, _historyResolve, _historyPuzzleStarted;
@@ -1065,6 +1098,52 @@ struct EightPreparationState {
     }
     return self;
 }
+- (BOOL)canSetIgnoreSkillCooldown {
+    return ![self stageBusy] && PHOrbSoloSkillMode(_live) &&
+        [_engine respondsToSelector:@selector(soloSkillIgnoringCooldown:request:expected:frame:probe:diagnostics:reason:)];
+}
+- (BOOL)configureIgnoreSkillCooldown:(NSNumber *)enabled {
+    if (!SkillBoolean(enabled) || ![self canSetIgnoreSkillCooldown]) return NO;
+    _ignoreSkillCooldown = enabled.boolValue;
+    return YES;
+}
+// Only the solo Auto driver calls this. A manual handoff may already have
+// consumed an opening step, so its native cooldown remains evidence to skip it.
+- (PHOrbSkillResult)performSoloSkill:(NSUInteger)slot request:(PHOrbSkillRequest)request
+    expected:(const PHOrbSnapshot *)expected probe:(BOOL)probe bodyChargeDeficit:(NSUInteger *)deficit
+    diagnostics:(NSDictionary **)diagnostics reason:(NSString **)reason {
+    if (deficit) *deficit = 0;
+    if (diagnostics) *diagnostics = nil;
+    if (probe && _soloReceipts.blocks(slot, _ignoreSkillCooldown)) {
+        if (reason) *reason = @"本回合此位置的技能尚未確認，已停止固定計畫以免重播";
+        return PHOrbSkillRejected;
+    }
+    if (_ignoreSkillCooldown && !(_phase == PHOrbSessionPhase::OpeningArming && _openingManual)) {
+        if (!_auto.active() || _auto.eight() || !_auto.bound || !expected || !PHOrbSoloSkillMode(*expected) ||
+            !PHBattleSameIdentity(&_auto.origin.identity, &expected->identity)) {
+            if (reason) *reason = @"單人 Auto 戰鬥身分未確認，無法忽略技能 CD";
+            return PHOrbSkillRejected;
+        }
+        NSDictionary *debug = nil;
+        const auto result = [_engine soloSkillIgnoringCooldown:slot request:request expected:expected frame:_frame
+            probe:probe diagnostics:&debug reason:reason];
+        if (_activeProfile[@"fixedPlan"]) {
+            _fixedCooldownDebug = [debug copy];
+            // A failed readiness check can leave a temporary charge write
+            // unverified even though it never intended to start a skill.
+            if (probe && result == PHOrbSkillRejected && !CleanCooldownRefusal(result, debug)) {
+                _fixedConsumed = true;
+                _soloReceipts.reserve(slot, true);
+            }
+        }
+        if (diagnostics) *diagnostics = [debug copy];
+        return result;
+    }
+    if (probe) return [_engine fixedSkillReadiness:slot request:request expected:expected frame:_frame reason:reason];
+    if (deficit && [_engine respondsToSelector:@selector(useSkill:request:expected:frame:bodyChargeDeficit:reason:)])
+        return [_engine useSkill:slot request:request expected:expected frame:_frame bodyChargeDeficit:deficit reason:reason];
+    return [_engine useSkill:slot request:request expected:expected frame:_frame reason:reason];
+}
 #include "PHOrbDungeonSession.inc"
 #include "PHOrbUnmatchableSession.inc"
 #include "PHOrbFixedSession.inc"
@@ -1110,6 +1189,9 @@ struct EightPreparationState {
     return _auto.active() || _oneShot || [self executing] || _readQueued ||
         _phase == PHOrbSessionPhase::Solving || _phase == PHOrbSessionPhase::Preview;
 }
+- (BOOL)needsSkillTurnRead {
+    return _historyBound && (AcceptedSkillTiming(_historyRules) || _soloReceipts.blockedSlots(_ignoreSkillCooldown));
+}
 - (BOOL)observingBattleProgress {
     if (_live.multiplayerDisabled) return YES; // The native latch needs a confirmed scene exit.
     if (_hasLive && (!_live.present || PHOrbBattleEnded(&_live))) return NO;
@@ -1118,7 +1200,7 @@ struct EightPreparationState {
     }
     if (_hasLive && _live.multiplayer.kind != PHOrbMultiplayerNone) return NO;
     return _openingInFlight || _openingPuzzlePending || _stageResumeProfile || _fixedOnceStep ||
-        (_historyBound && (_historyRules.count || _historyResolve));
+        (_historyBound && (_historyRules.count || _historyResolve || _soloReceipts.blockedSlots(_ignoreSkillCooldown)));
 }
 - (void)cancelWorker {
     ++_generation;
@@ -3065,7 +3147,7 @@ struct EightPreparationState {
     const bool currentLeaders = [_goalPlan[@"leaderSource"] isEqual:@"current-team"];
     BOOL read = _smartOnceActive ? [self readSmartOnceState:&current frame:frame reason:&reason] :
         (_auto.active() || _fixedOnceActive || _minimumTotalCombo || currentLeaders || _openingInFlight || _openingPuzzlePending ||
-        (_historyBound && AcceptedSkillTiming(_historyRules))) ?
+        [self needsSkillTurnRead]) ?
         [self readFrameAutomation:&current reason:&reason] : [_engine read:&current frame:frame reason:&reason];
     if ([self handleFourWait:&current read:read]) return;
     if (read && PHOrbBattleEnded(&current)) {
@@ -3421,7 +3503,7 @@ struct EightPreparationState {
         (_auto.active() || _fixedOnceActive || _smartOnceActive || ((_minimumTotalCombo || currentLeaders) && (active || _readQueued || _oneShot ||
             _phase == PHOrbSessionPhase::Solving || _phase == PHOrbSessionPhase::Preview)) ||
         _openingInFlight || _openingPuzzlePending || _stageResumeProfile ||
-        (_historyBound && AcceptedSkillTiming(_historyRules))) ?
+        [self needsSkillTurnRead]) ?
         [self readFrameAutomation:&current reason:&reason] : [_engine read:&current frame:frame reason:&reason];
     if (!_auto.active() && read && PHOrbSameEightMatch(&_eightHistory,&current)) {
         [self rememberEightSkill:&current];

@@ -46,6 +46,11 @@ typedef NS_ENUM(NSInteger, PHOrbSkillResult) {
 - (BOOL)readSmartOnce:(PHOrbSnapshot *)state frame:(PHBattleFrame)frame reason:(NSString **)reason;
 - (PHOrbSkillResult)useSkill:(NSUInteger)slot request:(PHOrbSkillRequest)request expected:(const PHOrbSnapshot *)expected
     frame:(PHBattleFrame)frame bodyChargeDeficit:(NSUInteger *)deficit reason:(NSString **)reason;
+// Launch-only solo Auto debugging. Probe uses the same native source and
+// condition checks as a cast, with no start or retained charge adjustment.
+- (PHOrbSkillResult)soloSkillIgnoringCooldown:(NSUInteger)slot request:(PHOrbSkillRequest)request
+    expected:(const PHOrbSnapshot *)expected frame:(PHBattleFrame)frame probe:(BOOL)probe
+    diagnostics:(NSDictionary **)diagnostics reason:(NSString **)reason;
 // Fresh, read-only binding for an explicitly declared opening body step.
 // Returns a nonzero ordinary root skill only at native stage/cache zero, in
 // the same single-player actor/window. The caller must still useSkill with
@@ -95,6 +100,8 @@ typedef NS_ENUM(NSInteger, PHOrbSkillResult) {
 - (instancetype)initWithEngine:(id<PHOrbEngine>)engine;
 // Temporary device comparison. Zero returns to automatic worker selection.
 - (BOOL)configureSolverThreads:(NSNumber *)threads;
+// Local switch, independent of the selected strategy and stored settings.
+- (BOOL)configureIgnoreSkillCooldown:(NSNumber *)enabled;
 // Publish only a successfully saved setting. A change invalidates old previews;
 // an in-flight native gesture retains its captured options until it finishes.
 - (BOOL)configureQuality:(NSString *)quality;

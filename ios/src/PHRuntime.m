@@ -855,12 +855,14 @@ static NSDictionary *PHRuntimeSnapshot(void) {
     orbs[@"canStartFour"] = orbs[@"canStartStage"];
     if (PHStageTracker.active || PHStageTracker.inputStaged) {
         orbs[@"busy"] = @YES; orbs[@"canStop"] = @YES;
+        orbs[@"canSetIgnoreSkillCooldown"] = @NO;
         orbs[@"canRead"] = @NO; orbs[@"canStart"] = @NO; orbs[@"canOnce"] = @NO; orbs[@"canExecute"] = @NO;
         if (![orbs[@"automatic"] boolValue]) orbs[@"message"] = orbs[@"stageProgression"][@"message"];
     }
     if (PHStageTracker.inputStaged) orbs[@"inputFault"] = @YES;
     if (PHFourTracker.active || PHFourTracker.inputStaged) {
         orbs[@"busy"]=@YES; orbs[@"canStop"]=@YES; orbs[@"automatic"]=@YES;
+        orbs[@"canSetIgnoreSkillCooldown"] = @NO;
         orbs[@"canRead"]=@NO; orbs[@"canStart"]=@NO; orbs[@"canOnce"]=@NO; orbs[@"canExecute"]=@NO;
         orbs[@"message"]=orbs[@"fourPlayerAuto"][@"message"];
     }
@@ -1113,6 +1115,7 @@ static NSDictionary *PHRuntimeSnapshot(void) {
     diagnostics = [diagnostics stringByAppendingFormat:@"\nThorn first-wave heart match policy: %@ (no healing credited to HP budget)", orbs[@"allowThornsWithHeartMatch"]];
     diagnostics = [diagnostics stringByAppendingFormat:@"\nIgnore Combo absorption (ordinary solo Auto only): %@", orbs[@"ignoreComboAbsorb"]];
     diagnostics = [diagnostics stringByAppendingFormat:@"\nWait for required skill cooldown (ordinary solo Auto only): %@",orbs[@"waitRequiredSkill"]];
+    diagnostics = [diagnostics stringByAppendingFormat:@"\nOrb ignoreSkillCooldown (solo Auto debug, current launch): %@", orbs[@"ignoreSkillCooldown"]];
     diagnostics = [diagnostics stringByAppendingFormat:@"\nPoison and mortal poison with first-wave heart four: %@ (team recovery policy)", orbs[@"allowPoisonWithHeartFour"]];
     diagnostics = [diagnostics stringByAppendingFormat:@"\nDiagonal gesture moves: %@ · captured route: %@ (matches remain orthogonal)", orbs[@"diagonal"], orbs[@"routeDiagonal"]];
     diagnostics = [diagnostics stringByAppendingFormat:@"\nAssist recovery L: %@\nAssist recovery decision: %@",
@@ -1210,6 +1213,12 @@ static NSDictionary *PHRuntimeSnapshot(void) {
         diagnostics = [diagnostics stringByAppendingFormat:@"\n  Skill window: %@ / busy %@ / blocks %@ / known %@ / %@",
             decision[@"skillWindow"], decision[@"skillBusy"], decision[@"skillWindowBlocks"],
             decision[@"skillWindowBlocksKnown"], decision[@"skillWindowReason"]];
+        // A refusal or missing receipt may have no confirmed use in skillUseHistory.
+        if (decision[@"cooldownDebug"]) {
+            NSData *data = [NSJSONSerialization dataWithJSONObject:decision[@"cooldownDebug"] options:NSJSONWritingSortedKeys error:NULL];
+            diagnostics = [diagnostics stringByAppendingFormat:@"\n  cooldownDebug: %@",
+                data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : @"null"];
+        }
     }
     NSDictionary *snapshot = @{
         @"schema": @1, @"dylibVersion": PH_RUNTIME_VERSION, @"loaded": @YES, @"overlayVisible": @(PHOverlayVisible),
@@ -1291,6 +1300,11 @@ static void PHHandleOverlayAction(NSString *action, id value) {
     if ((PHStageTracker.inputStaged || PHFourTracker.inputStaged) && ![@[@"orbsStop",@"copied",@"overlayVisible"] containsObject:action]) return;
     if ([action isEqual:@"orbsWorkers"]) {
         if (!PHStageTracker.active && !PHFourTracker.active && [PHOrbTracker configureSolverThreads:value])
+            PHLastStatus = 0;
+        return;
+    }
+    if ([action isEqual:@"orbsIgnoreSkillCooldown"]) {
+        if (!PHStageTracker.active && !PHFourTracker.active && [PHOrbTracker configureIgnoreSkillCooldown:value])
             PHLastStatus = 0;
         return;
     }

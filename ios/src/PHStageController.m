@@ -223,7 +223,10 @@
     [self refreshFloorChoice:preview active:active busy:busy fault:fault];
     self.scope.text=active ? stage[@"scope"] : preview[@"scope"];
     if (!self.scope.text.length) self.scope.text=@"尚未確認目前遊戲清單";
+    self.startButton.enabled=[self.state[@"canStartStage"] boolValue] && [preview[@"canStart"] boolValue] && !active && !busy && !fault;
     self.readiness.text=active ? ([stage[@"repeatCount"] unsignedIntegerValue] ? @"周回中 · 可隨時停止" : @"推進中 · 可隨時停止") : preview[@"message"] ?: @"等待清單檢查";
+    if ((active || self.startButton.enabled) && [self.state[@"ignoreSkillCooldown"] boolValue])
+        self.readiness.text=[self.readiness.text stringByAppendingString:@"\n單人技能忽略 CD（除錯）已開啟"];
     self.readiness.textColor=active || [preview[@"canStart"] boolValue] ? UIColor.systemGreenColor : UIColor.systemOrangeColor;
     NSString *team=[stage[@"teamMode"] isEqual:@"applied"] ?
         [NSString stringWithFormat:@"套用隊伍：%@",stage[@"teamName"] ?: @""] : @"遊戲目前隊伍";
@@ -236,7 +239,6 @@
     if ([stage[@"sellDrops"] boolValue]) self.status.text=[self.status.text stringByAppendingFormat:@"\n已出售 %@ 個一般掉落",stage[@"soldDrops"] ?: @0];
     if ([stage[@"stageGroup"] unsignedIntegerValue]) self.status.text=[self.status.text stringByAppendingFormat:
         @"\nStage %@-%@ · 子關卡 %@",stage[@"stageGroup"],stage[@"stageIndex"] ?: @0,stage[@"stageOrdinal"] ?: @0];
-    self.startButton.enabled=[self.state[@"canStartStage"] boolValue] && [preview[@"canStart"] boolValue] && !active && !busy && !fault;
     NSString *startTitle=[preview[@"resume"] boolValue] ? @"接續本場推進" : self.repeatMode ? @"開始周回" : @"開始推進";
     if (![self.startButton.configuration.title isEqual:startTitle]) PHOrbStyleButton(self.startButton,startTitle,YES);
     self.stopButton.enabled=active || busy || [self.state[@"canStop"] boolValue];

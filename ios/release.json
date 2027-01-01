@@ -1,12 +1,13 @@
 {
   "schema": 1,
-  "dylib_version": "0.5.116-rust",
+  "dylib_version": "0.5.117-rust",
   "minimum_ios": "15.0",
   "architecture": "arm64",
   "platform": "iPhoneOS",
   "signing": "ad-hoc; use the existing Dopamine rootless injection setup, or re-sign in LiveContainer",
   "mode": "diagnostic by default; experimental writes opt in",
   "summary_features": {
+    "單人技能忽略 CD（除錯）": "solo_ignore_skill_cooldown",
     "單人轉轉優先交還爆彈、猛毒、毒及邪魔": "hazard_fishing",
     "Rust 比對妨礙珠取色範圍及原生換色時間": "rust_hazard_fishing_timing",
     "單人連撈按交還珠色、回程及原生倒數預留時間": "fishing_return_timing",
@@ -126,6 +127,7 @@
     "斜轉六色四消搜尋時限": "six_four_diagonal_budget"
   },
   "features": {
+    "solo_ignore_skill_cooldown": "Optional solo Auto debugging, off on every launch. Rules, fresh openings, fixed guides and bound Stage battles can temporarily supply the requested member's cooldown for native eligibility checks. The original charge and copy must be restored before starting. Native skill source, restrictions, use receipts and rule intervals still apply. Manual opening handoffs use normal cooldowns. Manual one-shot and all multiplayer modes including solo continuation are excluded. Device verification pending.",
     "hazard_fishing": "Ordinary solo preview, one-shot and Auto can return up to two hazards to a single spinner, prioritizing bombs. Each allowed combination of takes and release phases must meet the active goals. The gesture waits for the original donor to settle and change to the first enabled color. A release retry rechecks the board, held orb, Combo sources and clocks. Device verification pending.",
     "rust_hazard_fishing_timing": "With rust_shadow enabled, ph_orb_hazard_fishing_timing_v1 independently checks the allowed entry colors, native conversion waits and strict release budget. The timing report retains the full C++ reservation on a mismatch. The phase table identifies its representative takes and cppVerifiedPhaseCount covers all certified take combinations.",
     "fishing_return_timing": "Solo explicit spinner exchanges reserve a phase-independent first take. Further waits use the previous donor and enabled color order when the return fits the safe entry window. Search checks the ordered route against the native move budget. Each acknowledged exit and live countdown informs the remaining reservation. Three-player manual turns and solo continuations use the full phase bound. Device verification pending.",

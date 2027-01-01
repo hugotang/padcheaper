@@ -9,8 +9,10 @@
     std::fill(std::begin(_groupLastUseTurns), std::end(_groupLastUseTurns), 0);
 }
 - (BOOL)openingReceiptsMatch:(const PHOrbSnapshot *)state {
-    if (!PHOrbProfileNeedsOpeningReceipts(_openingProfile) || _openingInFlight ||
-        _openingStep == [_openingProfile[@"opening"] count]) return YES;
+    if (_openingInFlight || _openingStep == [_openingProfile[@"opening"] count]) return YES;
+    // An unchanged form alone cannot rule out a manual cast. When ignoring CD,
+    // require a continuous history even for ordinary non-transforming steps.
+    if (!PHOrbProfileNeedsOpeningReceipts(_openingProfile) && (!_ignoreSkillCooldown || _openingManual)) return YES;
     NSUInteger uses = 0, wave = 0;
     if (_openingStep) {
         NSDictionary *last = _openingLog.lastObject;
@@ -39,7 +41,8 @@
         NSDictionary *rule = _skillRules[i];
         NSUInteger slot = [rule[@"slot"] unsignedIntegerValue] - 1, group = [rule[@"group"] unsignedIntegerValue];
         if (![rule[@"enabled"] boolValue] || ((_usedRules | _confirmedRules | _unavailableRules) & (1u << i)) ||
-            (_usedSlots & (1u << slot)) || (group && ((_usedGroups | _confirmedGroups) & (1u << (group - 1)))) ||
+            (_usedSlots & (1u << slot)) || _soloReceipts.blocks(slot, _ignoreSkillCooldown) ||
+            (group && ((_usedGroups | _confirmedGroups) & (1u << (group - 1)))) ||
             ([rule[@"once"] boolValue] && [_onceRules containsObject:rule])) continue;
         if ([rule[@"monster"] unsignedIntValue] && [rule[@"monster"] unsignedIntValue] != state->automation.members[slot].number &&
             !state->automation.members[slot].temporaryTurns) continue;
@@ -88,10 +91,11 @@
         _skillEvidenceBound = false;
         _openingProfile = nil; _openingStep = 0; _openingBoundSkill = 0; _temporaryMask = 0; _openingManual = false;
         _openingInFlight = _openingAcknowledged = _openingStarted = _openingPuzzlePending = false;
-        [_openingLog removeAllObjects];
+        [_openingLog removeAllObjects]; _openingCooldownDebug = nil;
         _historyBound = _historyResolve = false; [_onceRules removeAllObjects];
         _historyRules = nil; _historyTimingProfile = nil;
         [self resetRuleTiming];
+        _soloReceipts = {};
         _usedRules = _unavailableRules = _confirmedRules = _usedSlots = _usedGroups = _confirmedGroups = 0;
         _assistFallbackRules = _confirmedAssistFallbackRules = 0;
         [_unavailableReasons removeAllObjects];
@@ -107,11 +111,12 @@
         [self bindSkillEvidence:state];
         _openingProfile = nil; _openingStep = 0; _openingBoundSkill = 0; _temporaryMask = 0; _openingManual = false;
         _openingInFlight = _openingAcknowledged = _openingStarted = _openingPuzzlePending = false;
-        [_openingLog removeAllObjects];
+        [_openingLog removeAllObjects]; _openingCooldownDebug = nil;
         _historyIdentity = state->identity; _historyBound = true; _historyResolve = false;
         _historyRules = nil; _historyTimingProfile = nil;
         [self resetRuleTiming]; _observedTurn = 1;
         [_onceRules removeAllObjects];
+        _soloReceipts = {};
         _usedRules = _unavailableRules = _confirmedRules = _usedSlots = _usedGroups = _confirmedGroups = 0;
         _assistFallbackRules = _confirmedAssistFallbackRules = 0;
         [_unavailableReasons removeAllObjects];
@@ -121,7 +126,7 @@
         if (state->wave < _stageResumeOrigin.wave) _stageResumeProfile=nil;
         else _stageResumeOrigin.wave=state->wave;
     }
-    const bool timed = AcceptedSkillTiming(_historyRules);
+    const bool timed = [self needsSkillTurnRead];
     if (state->phase == 22 && !_historyResolve) _historyPuzzleStarted = false;
     if (timed && state->phase == 2 && state->dragged) _historyPuzzleStarted = true;
     // A zero-swap turn needs an observed drag or an explicitly pending opening
@@ -133,6 +138,7 @@
         // Count this observed resolve/idle pair once. Phase 22, a floor clear,
         // elapsed time or a stop/start never advances the timing clock.
         if (_observedTurn && _observedTurn < NSUIntegerMax) ++_observedTurn;
+        _soloReceipts = {};
         _usedRules = _unavailableRules = _confirmedRules = _usedSlots = _usedGroups = _confirmedGroups = 0;
         _assistFallbackRules = _confirmedAssistFallbackRules = 0;
         _openingPuzzlePending = false;
@@ -213,7 +219,7 @@
                 }
                 _openingProfile = _activeProfile; _openingStep = 0; _openingBoundSkill = 0; _openingManual = false;
                 _openingInFlight = _openingAcknowledged = _openingStarted = _openingPuzzlePending = false;
-                [_openingLog removeAllObjects];
+                [_openingLog removeAllObjects]; _openingCooldownDebug = nil;
                 if (manualStep) [self adoptOpeningFrom:manualStep];
             }
             if (resume && !_openingInFlight) [self adoptManualOpeningProgress:state];
@@ -332,7 +338,7 @@
         !PHOrbProfileMatchesOpeningTeam(_openingProfile, state, _openingStep + 1)) return NO;
     NSMutableDictionary *record = [_openingLog.lastObject mutableCopy]; record[@"status"] = @"confirmed";
     record[@"usesAfter"] = @(state->automation.skillUses);
-    if (PHOrbProfileNeedsOpeningReceipts(_openingProfile)) record[@"waveAfter"] = @(state->wave);
+    record[@"waveAfter"] = @(state->wave);
     _openingLog[_openingLog.count - 1] = [record copy];
     ++_openingStep; _openingBoundSkill = 0; _openingInFlight = false;
     if (_openingStep == [_openingProfile[@"opening"] count] &&
@@ -398,12 +404,18 @@
         [self waitForAutomationBoard]; return;
     }
     if (_phase == PHOrbSessionPhase::SkillWaiting) {
+        const bool receiptChanged = _live.wave == _skillBefore.wave &&
+            _live.automation.skillUses != _skillBefore.automation.skillUses + 1;
         if (_stageSkillsOnly && (!_live.ordinary || _live.moves ||
-            _live.wave < _skillBefore.wave || _live.wave > _skillBefore.wave+1 ||
-            (_live.wave == _skillBefore.wave &&
-             _live.automation.skillUses != _skillBefore.automation.skillUses+1))) {
+            _live.wave < _skillBefore.wave || _live.wave > _skillBefore.wave+1 || receiptChanged)) {
             [self queueStop:@"固定傷害後的樓層、操作或技能使用記錄不符，已停止推進"]; return;
         }
+        if (_ignoreSkillCooldown && receiptChanged) {
+            [self queueStop:@"技能完成後同層使用次數不符，已停止以免重複施放"]; return;
+        }
+        // Even when the original rule accepts an earlier acknowledgement,
+        // keep an ambiguous slot blocked if debug is enabled later this turn.
+        if (!receiptChanged) _soloReceipts.confirm([_skillRules[_skillRule][@"slot"] unsignedIntegerValue] - 1);
         [self recordConfirmedRuleSkill];
         ++_auto.skills; _unavailableRules = 0; _requiredCooldownRules=0; // Haste may make a formerly unavailable member ready.
         [_unavailableReasons removeAllObjects];
@@ -447,6 +459,10 @@
         if (_openingStep < [_activeProfile[@"opening"] count]) {
             if (![self openingReceiptsMatch:&_live]) {
                 [self queueStop:@"已確認的開場進度之外出現技能或轉珠操作，未執行下一步"]; return;
+            }
+            const NSUInteger slot = [_activeProfile[@"opening"][_openingStep][@"slot"] unsignedIntegerValue] - 1;
+            if (_soloReceipts.blocks(slot, _ignoreSkillCooldown)) {
+                [self queueStop:@"本回合此位置的技能尚未確認，已停止開場以免重播"]; return;
             }
             _openingBefore = _live; _phase = PHOrbSessionPhase::OpeningArming;
             _message = [NSString stringWithFormat:@"開場 %lu／%lu：準備使用位置 %@ %@技能",
@@ -506,6 +522,7 @@
         if (_assistFallbackRules & (1u << i)) unavailable = (_confirmedAssistFallbackRules & (1u << i)) ?
             @"武裝已確認完成；此位置本回合已使用，本體尚未施放" : @"武裝已啟動但未確認完成，不能重複施放";
         else if (_usedRules & (1u << i)) unavailable = @"本回合已嘗試，但未確認完成";
+        else if (_soloReceipts.blocks(slot, _ignoreSkillCooldown)) unavailable = @"此位置本回合的技能尚未確認，不能重複施放";
         else if (_usedSlots & (1u << slot)) unavailable = @"此位置本回合已使用，不能重複施放";
         else if (group && (_usedGroups & (1u << (group - 1)))) unavailable = @"同組本回合已嘗試，但未確認完成";
         else if ([rule[@"once"] boolValue] && [_onceRules containsObject:rule]) unavailable = @"本場一次的使用紀錄已消耗";
@@ -632,8 +649,10 @@
             _openingBoundSkill = skill;
             request.skill = skill;
         }
-        PHOrbSkillResult result = [_engine useSkill:slot request:request
-            expected:&_openingBefore frame:frame reason:&reason];
+        NSDictionary *cooldownDebug = nil;
+        PHOrbSkillResult result = [self performSoloSkill:slot request:request expected:&_openingBefore
+            probe:NO bodyChargeDeficit:nullptr diagnostics:&cooldownDebug reason:&reason];
+        _openingCooldownDebug = cooldownDebug;
         if (result == PHOrbSkillWindowClosed) {
             [self deferSkillWindow:reason ?: @"技能窗口尚未開放；開場此步未施放"];
             return;
@@ -654,12 +673,16 @@
             [self queueStop:[NSString stringWithFormat:@"開場第 %lu 步未就緒：%@；未跳到下一步",
                 (unsigned long)_openingStep + 1, reason ?: @"遊戲判定技能不可用"]]; return;
         }
+        if (CleanCooldownRefusal(result, cooldownDebug)) {
+            [self queueStop:reason ?: @"開場技能未啟動，已還原充能與選擇，保留此步"]; return;
+        }
         _openingInFlight = true; _openingAcknowledged = false; _openingStarted = result == PHOrbSkillStarted;
         NSMutableDictionary *openingRecord = [@{@"step":@(_openingStep + 1), @"slot":step[@"slot"], @"source":step[@"source"],
             @"skill":@(request.skill), @"usesBefore":@(_openingBefore.automation.skillUses),
             @"consumeAssist":@([step[@"consumeAssist"] boolValue]), @"puzzleAfter":@([step[@"puzzleAfter"] boolValue]),
             @"status":result == PHOrbSkillStarted ? @"started" : @"uncertain"} mutableCopy];
         if (bindBody) openingRecord[@"skillBinding"] = @"native-body";
+        if (cooldownDebug) openingRecord[@"cooldownDebug"] = cooldownDebug;
         [_openingLog addObject:[openingRecord copy]];
         if (result != PHOrbSkillStarted) {
             [self queueStop:reason ?: @"開場啟動未確認；保留此步，不會重複施放"]; return;
@@ -691,17 +714,16 @@
             return;
         }
         // The engine rereads once more immediately before its native call.
-        _skillAttemptContexts[@(_skillRule)] = SkillDecisionContext(current, slot, true);
-        _decisionContexts[_skillRule] = _skillAttemptContexts[@(_skillRule)];
+        NSMutableDictionary *attempt = [SkillDecisionContext(current, slot, true) mutableCopy];
         NSDictionary *rule = _skillRules[_skillRule];
         const PHOrbSkillRequest request = PHOrbRequestForRule(rule);
         NSUInteger deficit = 0;
-        const bool readBodyDeficit = ((_waitRequiredSkill && RequiredCooldownRule(rule)) || (_stageLightQuick && [rule[@"enemy"] isEqual:@"attribute_absorb"]) ||
-            [rule[@"obstacle"] isEqual:@"unmatchable"]) &&
-            [_engine respondsToSelector:@selector(useSkill:request:expected:frame:bodyChargeDeficit:reason:)];
-        PHOrbSkillResult result = readBodyDeficit ?
-            [_engine useSkill:slot request:request expected:&_skillBefore frame:frame bodyChargeDeficit:&deficit reason:&reason] :
-            [_engine useSkill:slot request:request expected:&_skillBefore frame:frame reason:&reason];
+        const bool readBodyDeficit = (_waitRequiredSkill && RequiredCooldownRule(rule)) ||
+            (_stageLightQuick && [rule[@"enemy"] isEqual:@"attribute_absorb"]) || [rule[@"obstacle"] isEqual:@"unmatchable"];
+        NSDictionary *cooldownDebug = nil;
+        PHOrbSkillResult result = [self performSoloSkill:slot request:request expected:&_skillBefore
+            probe:NO bodyChargeDeficit:readBodyDeficit ? &deficit : nullptr diagnostics:&cooldownDebug reason:&reason];
+        if (cooldownDebug) attempt[@"cooldownDebug"] = cooldownDebug;
         if (result == PHOrbSkillUnavailable && deficit) {
             if (RequiredCooldownRule(rule)) {
                 if (!PHOrbSameAutomation(&_requiredCooldownRefusal,&current)) _requiredCooldownRules=0;
@@ -713,42 +735,39 @@
             if ([rule[@"required"] boolValue] && [rule[@"obstacle"] isEqual:@"unmatchable"]) {
                 _unmatchableSkillRefusal=current; _unmatchableRefusalRule=_skillRule;
             }
-            NSMutableDictionary *attempt = [_skillAttemptContexts[@(_skillRule)] mutableCopy];
             attempt[@"bodyChargeDeficit"] = @(deficit);
-            _skillAttemptContexts[@(_skillRule)] = [attempt copy]; _decisionContexts[_skillRule] = _skillAttemptContexts[@(_skillRule)];
         }
         if (result == PHOrbSkillWindowClosed) {
-            NSMutableDictionary *attempt = [_skillAttemptContexts[@(_skillRule)] mutableCopy];
             attempt[@"nativeAttempt"] = @NO;
             attempt[@"skillWindow"] = @NO;
             attempt[@"skillWindowBlocksKnown"] = @NO;
             attempt[@"skillWindowBlocks"] = @0;
             attempt[@"skillWindowReason"] = reason ?: @"技能窗口尚未開放";
-            _skillAttemptContexts[@(_skillRule)] = [attempt copy];
-            _decisionContexts[_skillRule] = [attempt copy];
+        }
+        const bool assistFallback = result == PHOrbSkillAssistFallbackStarted;
+        if (assistFallback) {
+            _assistFallbackRules |= 1u << _skillRule;
+            attempt[@"assistFallback"] = @YES;
+            attempt[@"skillStartReason"] = reason ?: @"滿蓄改用武裝";
+            [self logAutomation:[NSString stringWithFormat:@"第 %lu 回合：規則 %lu %@",
+                (unsigned long)_auto.turn, (unsigned long)_skillRule + 1, attempt[@"skillStartReason"]]];
+        }
+        _skillAttemptContexts[@(_skillRule)] = [attempt copy];
+        _decisionContexts[_skillRule] = _skillAttemptContexts[@(_skillRule)];
+        if (result == PHOrbSkillWindowClosed) {
             _ruleDecisions[_skillRule] = @"技能窗口尚未開放，此次未呼叫原生施放，等待重查";
             [self deferSkillWindow:reason ?: @"技能窗口尚未開放"];
             return;
         }
         _skillWindowWaitAt = 0;
-        const bool assistFallback = result == PHOrbSkillAssistFallbackStarted;
-        if (assistFallback) {
-            _assistFallbackRules |= 1u << _skillRule;
-            NSMutableDictionary *attempt = [_skillAttemptContexts[@(_skillRule)] mutableCopy];
-            attempt[@"assistFallback"] = @YES;
-            attempt[@"skillStartReason"] = reason ?: @"滿蓄改用武裝";
-            _skillAttemptContexts[@(_skillRule)] = [attempt copy];
-            _decisionContexts[_skillRule] = [attempt copy];
-            [self logAutomation:[NSString stringWithFormat:@"第 %lu 回合：規則 %lu %@",
-                (unsigned long)_auto.turn, (unsigned long)_skillRule + 1, attempt[@"skillStartReason"]]];
-        }
         // Rejection can include an uncertain native start. A once rule
         // must not be retried by stopping and immediately starting again.
-        if (result != PHOrbSkillUnavailable && !assistFallback && [rule[@"once"] boolValue]) [_onceRules addObject:rule];
         NSUInteger group = [rule[@"group"] unsignedIntegerValue];
-        if (result != PHOrbSkillUnavailable) {
+        if (result != PHOrbSkillUnavailable && !CleanCooldownRefusal(result, cooldownDebug)) {
+            _soloReceipts.reserve(slot, _ignoreSkillCooldown);
             _usedRules |= 1u << _skillRule; _usedSlots |= 1u << slot;
             if (!assistFallback) {
+                if ([rule[@"once"] boolValue]) [_onceRules addObject:rule];
                 _ruleLastUseTurns[_skillRule] = _observedTurn;
                 if (group) _groupLastUseTurns[group - 1] = _observedTurn;
                 if (group) _usedGroups |= 1u << (group - 1);

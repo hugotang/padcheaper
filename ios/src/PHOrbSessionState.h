@@ -71,6 +71,12 @@ static inline bool PHOrbSessionExecuting(PHOrbSessionPhase phase) {
         phase == PHOrbSessionPhase::Releasing;
 }
 
+// A native three-player continuation is still a multiplayer entry.
+static inline bool PHOrbSoloSkillMode(const PHOrbSnapshot &state) {
+    return !state.multiplayerDisabled && state.multiplayer.kind == PHOrbMultiplayerNone &&
+        !state.identity.sourceMode && PHBattleIsSinglePlayer(state.identity.entryMode, state.identity.multiplayer);
+}
+
 // A cancelled release is cleanup, not a fresh intent. Repeated lifecycle
 // notifications must preserve its original stop reason while it finishes.
 static inline bool PHOrbSessionPendingIntent(PHOrbSessionPhase phase, bool readQueued, bool releaseComplete) {

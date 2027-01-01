@@ -503,6 +503,8 @@
 @property(nonatomic, strong) UISwitch *ignoreComboAbsorb;
 @property(nonatomic, strong) UISwitch *waitRequiredSkill;
 @property(nonatomic, strong) UILabel *waitRequiredSkillDescription;
+@property(nonatomic, strong) UISwitch *ignoreSkillCooldown;
+@property(nonatomic, strong) UILabel *ignoreSkillCooldownDescription;
 @property(nonatomic, strong) UILabel *comboAbsorbDescription;
 @property(nonatomic, strong) UISegmentedControl *goalMode;
 @property(nonatomic, strong) UISegmentedControl *onceSource;
@@ -775,6 +777,16 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     UIStackView *waitRow = PHOrbSwitchRow(waitTitle,self.waitRequiredSkill);
     self.waitRequiredSkillDescription = [self label:13 weight:UIFontWeightRegular];
     self.waitRequiredSkillDescription.accessibilityIdentifier = @"padcheaper.orbsWaitRequiredSkillDescription";
+    UILabel *cooldownTitle = [self label:15 weight:UIFontWeightMedium];
+    cooldownTitle.text = @"單人技能忽略 CD（除錯）";
+    self.ignoreSkillCooldown = [UISwitch new];
+    self.ignoreSkillCooldown.accessibilityIdentifier = @"padcheaper.orbsIgnoreSkillCooldown";
+    self.ignoreSkillCooldown.accessibilityLabel = cooldownTitle.text;
+    [self.ignoreSkillCooldown addTarget:self action:@selector(changeIgnoreSkillCooldown) forControlEvents:UIControlEventValueChanged];
+    UIStackView *cooldownRow = PHOrbSwitchRow(cooldownTitle, self.ignoreSkillCooldown);
+    self.ignoreSkillCooldownDescription = [self label:13 weight:UIFontWeightRegular];
+    self.ignoreSkillCooldownDescription.accessibilityIdentifier = @"padcheaper.orbsIgnoreSkillCooldownDescription";
+    self.ignoreSkillCooldownDescription.textColor = UIColor.secondaryLabelColor;
     self.goalMode = [[UISegmentedControl alloc] initWithItems:@[@"高 Combo", @"指定形狀", @"隊長盤面"]];
     UILabel *onceTitle = [self label:15 weight:UIFontWeightMedium]; onceTitle.text = @"手動「轉一次」的目標";
     self.onceSource = [[UISegmentedControl alloc] initWithItems:@[@"嚴格設定", @"智慧攻守", @"跟隨模板"]];
@@ -849,7 +861,8 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
         thornRecoveryRow, self.thornRecoveryDescription, thornFishingRow, self.thornFishingDescription, poisonRow,
         self.poisonDescription, comboRow, self.comboAbsorbDescription, self.goalMode, self.editGoals, self.goalDescription,
         onceTitle, self.onceSource, self.onceSourceNote]];
-    self.skillCard = [self accordion:@"skill" title:@"技能與回復" views:@[self.editRules, self.ruleDescription, waitRow,
+    self.skillCard = [self accordion:@"skill" title:@"技能與回復" views:@[self.editRules, self.ruleDescription,
+        cooldownRow, self.ignoreSkillCooldownDescription, waitRow,
         self.waitRequiredSkillDescription, self.editRecovery, self.recoveryDescription, self.playerDescription, assistRow,
         self.assistRecoveryDescription]];
     self.dungeonCard = [self accordion:@"dungeon" title:@"關卡資料" views:@[self.dungeonCaptureButton, dungeonActions,
@@ -975,12 +988,17 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     NSDictionary *profile = [state[@"automatic"] boolValue] ? state[@"activeProfile"] : PHOrbProfileNamed(profiles, profiles[@"selected"]);
     BOOL activity = profile[@"activity"] != nil;
     BOOL eight = [state[@"eightAutomatic"] boolValue] || [state[@"multiplayer"][@"kind"] unsignedIntValue] == PHOrbMultiplayerEight;
+    const BOOL solo = !eight && ![state[@"multiplayerActive"] boolValue] &&
+        ![four[@"active"] boolValue] && ![four[@"inputStaged"] boolValue];
+    const BOOL ignoreCooldown = solo && [state[@"ignoreSkillCooldown"] boolValue];
     NSString *profileMessage = state[@"profileMessage"];
     self.profileDescription.text = profileMessage.length ? profileMessage : [NSString stringWithFormat:@"%@%@",
         profile[@"name"] ?: @"通用設定", [profiles[@"autoSelect"] boolValue] ? @" · 開始時自動配對" : @""];
     self.profileDescription.textColor = profileMessage.length ? UIColor.systemRedColor : UIColor.secondaryLabelColor;
     if (activity) self.profileDescription.text = [self.profileDescription.text stringByAppendingFormat:@"\n%@ · B1 高 Combo 優先",
         PHOrbEightGuideEnabled(profile[@"activity"]) ? @"按攻略先開技" : @"現盤優先，缺珠才開技"];
+    if (activity && [profiles[@"autoSelect"] boolValue] && ignoreCooldown)
+        self.profileDescription.text = [self.profileDescription.text stringByAppendingString:@"\n單人 Auto 會忽略技能 CD（除錯）"];
     if ([state[@"opening"][@"count"] unsignedIntegerValue]) self.profileDescription.text =
         [self.profileDescription.text stringByAppendingFormat:@"\n開場進度 %@／%@%@", state[@"opening"][@"completed"],
             state[@"opening"][@"count"], [state[@"opening"][@"inFlight"] boolValue] ? @" · 等待確認" : @""];
@@ -994,7 +1012,7 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
         [ruleLines addObject:[NSString stringWithFormat:@"%lu 條規則，已啟用 %lu 條 · 點入查看順序與條件",
             (unsigned long)[state[@"rules"] count], (unsigned long)enabled]];
     }
-    if (!ruleLines.count) [ruleLines addObject:@"尚無技能規則；開始後只會連續轉珠。"];
+    if (!ruleLines.count) [ruleLines addObject:@"尚無一般技能規則。開場與固定攻略依所選策略開技。"];
     if ([state[@"automatic"] boolValue]) [ruleLines addObject:[NSString stringWithFormat:@"連續第 %@ 回合 · 已轉珠 %@ 次 · 已確認技能 %@ 次",
         state[@"autoTurn"], state[@"autoMoves"], state[@"autoSkills"]]];
     for (NSDictionary *rule in state[@"rules"]) if ([rule[@"enabled"] boolValue] && [rule[@"intervalMode"] isEqual:@"accepted"]) {
@@ -1120,6 +1138,14 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     self.comboAbsorbDescription.text = comboMessage.length ? comboMessage :
         @"僅一般單人 Auto：略過 Combo 吸收的額外求路條件與停止判斷，保留指定形狀及自訂 Combo 目標。敵人仍可能吸收傷害；固定樓層計畫及多人不適用。設定隨目前策略儲存。";
     self.comboAbsorbDescription.textColor = comboMessage.length ? UIColor.systemRedColor : UIColor.secondaryLabelColor;
+    self.ignoreSkillCooldown.on = !activity && ignoreCooldown;
+    self.ignoreSkillCooldown.enabled = !activity && solo && [state[@"canSetIgnoreSkillCooldown"] boolValue] &&
+        ![state[@"busy"] boolValue] && ![state[@"inputFault"] boolValue];
+    if (!solo) self.ignoreSkillCooldownDescription.text = @"多人及 3 人續玩期間停用，回到單人後沿用本次設定。";
+    else if ([state[@"inputFault"] boolValue]) self.ignoreSkillCooldownDescription.text = @"輸入異常，請完整重啟遊戲後再設定。";
+    else if (!self.ignoreSkillCooldown.enabled) self.ignoreSkillCooldownDescription.text = @"目前鎖定，請在單人 Auto 開始前調整。";
+    else self.ignoreSkillCooldownDescription.text = @"僅本次啟動有效。單人 Auto 可依一般規則、開場或固定攻略提前開技。"
+        @"手動接續開場仍按原生 CD。提前使用武裝技須指定武裝。";
     self.waitRequiredSkill.on = [state[@"waitRequiredSkill"] boolValue];
     self.waitRequiredSkill.enabled = self.ignoreComboAbsorb.enabled;
     NSString *waitMessage = state[@"requiredSkillWaitMessage"];
@@ -1202,15 +1228,17 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
     }
     const BOOL skillError = ruleMessage.length || recoveryMessage.length || assistMessage.length || waitMessage.length;
     if (skillError) {
-        [self.skillCard setSummary:@"未能儲存" color:UIColor.systemRedColor];
+        [self.skillCard setSummary:self.ignoreSkillCooldown.on ? @"忽略 CD · 策略未能儲存" : @"未能儲存" color:UIColor.systemRedColor];
     } else {
         NSUInteger enabledRules = 0;
         for (NSDictionary *rule in state[@"rules"]) if ([rule[@"enabled"] boolValue]) ++enabledRules;
         NSMutableArray *skillTags = [NSMutableArray arrayWithObject:enabledRules ?
             [NSString stringWithFormat:@"%lu 條啟用", (unsigned long)enabledRules] : @"無規則"];
+        if (self.ignoreSkillCooldown.on) [skillTags insertObject:@"忽略 CD" atIndex:0];
         if (self.assistRecoveryL.on) [skillTags addObject:@"補 L"];
         if (self.waitRequiredSkill.on) [skillTags addObject:@"耐久"];
-        [self.skillCard setSummary:[skillTags componentsJoinedByString:@" · "] color:UIColor.secondaryLabelColor];
+        [self.skillCard setSummary:[skillTags componentsJoinedByString:@" · "]
+                            color:self.ignoreSkillCooldown.on ? UIColor.systemOrangeColor : UIColor.secondaryLabelColor];
     }
     if ([dungeon[@"available"] boolValue]) {
         [self.dungeonCard setSummary:[NSString stringWithFormat:@"%@／%@ 層", dungeon[@"capturedFloors"] ?: @0, dungeon[@"totalFloors"] ?: @0]
@@ -1378,6 +1406,10 @@ static NSString *PHOrbEightProgressDescription(NSDictionary *state) {
 }
 - (void)changeRequiredSkillWait {
     if (self.waitRequiredSkill.enabled) self.action(@"orbsWaitRequiredSkill",@(self.waitRequiredSkill.on));
+    [self refresh];
+}
+- (void)changeIgnoreSkillCooldown {
+    if (self.ignoreSkillCooldown.enabled) self.action(@"orbsIgnoreSkillCooldown", @(self.ignoreSkillCooldown.on));
     [self refresh];
 }
 - (void)changePoisonPolicy {

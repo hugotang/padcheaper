@@ -7,6 +7,7 @@
 #include "../src/PHOrbNative.mm"
 
 static unsigned failures, writes, failWrite, guardChecks;
+static uintptr_t chargeWriteMember;
 static bool codeValid = true;
 static bool ignoreSelectionWrite, switchMultiInSelectionWrite, changeSourceInSelectionWrite;
 static bool replaceHashDuringResizeRead;
@@ -19,7 +20,7 @@ static bool changePeerDuringCoordinateRead;
 static bool changeLeaderDuringPairRead, changeLeaderDuringCoordinateRead;
 static bool changeLeaderCatalogDuringPairRead;
 static bool clearImplAfterSceneRead;
-static bool rejectBattleProtection;
+static bool rejectBattleProtection, rejectSkillPRNGWrite;
 static size_t implMappedBytes = 0xc4000;
 static vm_prot_t dialogProtection = VM_PROT_READ | VM_PROT_WRITE;
 static unsigned changeContinuationDuringRead;
@@ -60,6 +61,7 @@ static bool Range(uintptr_t address, size_t length) {
 }
 BOOL PHMemoryHasProtection(uintptr_t address, size_t length, vm_prot_t required, vm_prot_t forbidden) {
     if (rejectBattleProtection && address == Impl + 0x92000 && length == 0x2c000) return NO;
+    if (rejectSkillPRNGWrite && address == Header + PHBattlePRNGRVA && (required & VM_PROT_WRITE)) return NO;
     if (address >= Impl + PHOrbDialogOffset && address < Impl + PHOrbMultiDialogOffset + sizeof(uintptr_t) &&
         ((dialogProtection & required) != required || (dialogProtection & forbidden))) return NO;
     return Range(address, length);
@@ -289,7 +291,9 @@ BOOL PHWriteData(uintptr_t address, const void *input, size_t length) {
     for (unsigned slot = 0; slot < 6; ++slot)
         selectionWrite |= address == Impl + PHBattleMemberOffset + slot * PHBattleMemberStride + PHOrbSkillOverrideOffset &&
             length == sizeof(uint32_t);
-    if (!selectionWrite && (address != Header + PHBattleInputRVA || length != sizeof(uintptr_t))) return NO;
+    const bool chargeCopyWrite = chargeWriteMember && address == chargeWriteMember + PHBattleChargeShadowOffset &&
+        length == sizeof(uint32_t);
+    if (!selectionWrite && !chargeCopyWrite && (address != Header + PHBattleInputRVA || length != sizeof(uintptr_t))) return NO;
     if (selectionWrite && ignoreSelectionWrite) return YES;
     std::memcpy(reinterpret_cast<void *>(address), input, length);
     if (selectionWrite && switchMultiInSelectionWrite)
@@ -310,6 +314,7 @@ static PHBattleFrame Frame() { PHBattleFrame frame{}; frame.header = Header; fra
 static void Reset(unsigned width = 6, unsigned height = 5) {
     std::fill(guest.begin(), guest.end(), 0); std::fill(implBytes.begin(), implBytes.end(), 0); std::fill(realInput.begin(), realInput.end(), 0);
     writes = failWrite = guardChecks = 0; codeValid = true;
+    chargeWriteMember = 0;
     changeComboBonusDuringRead = 0;
     changePartAfterReads = 0; changePartDuringCoordinateRead = false;
     ignoreSelectionWrite = switchMultiInSelectionWrite = changeSourceInSelectionWrite = false;
@@ -322,7 +327,7 @@ static void Reset(unsigned width = 6, unsigned height = 5) {
     changeLeaderDuringPairRead = changeLeaderDuringCoordinateRead = false;
     changeLeaderCatalogDuringPairRead = false;
     clearImplAfterSceneRead = false;
-    rejectBattleProtection = false;
+    rejectBattleProtection = rejectSkillPRNGWrite = false;
     implMappedBytes = implBytes.size(); dialogProtection = VM_PROT_READ | VM_PROT_WRITE;
     changeContinuationDuringRead = 0; changeContinuationDuringCoordinateRead = false;
     observationMutation = enemyActionMutation = 0; changeOpeningRootOnRead = 0;
@@ -350,6 +355,8 @@ static void Reset(unsigned width = 6, unsigned height = 5) {
     Put<uint8_t>(game + 92, 3); Put<uint8_t>(game + 93, 1);
     Put<uint16_t>(Impl + PHOrbRemainingOffset, 300); Put<uint8_t>(Header + PHBattleScaleRVA, 60);
     Put<float>(Input + 2664, 0.5); Put<float>(Input + 2668, 0.1);
+    for (const auto &guard : PHBattleTextGuards) if (guard.rva == PHBattleSet16RVA)
+        std::memcpy(reinterpret_cast<void *>(Header + guard.rva), guard.bytes, sizeof(guard.bytes));
     for (const auto &guard : PHOrbTextGuards) std::memcpy(reinterpret_cast<void *>(Header + guard.rva), guard.bytes, 64);
     for (const auto &guard : PHOrbObservationTextGuards) std::memcpy(reinterpret_cast<void *>(Header + guard.rva), guard.bytes, 64);
     for (const auto &guard : PHOrbAssistRecoveryTextGuards) std::memcpy(reinterpret_cast<void *>(Header + guard.rva), guard.bytes, 64);
@@ -372,12 +379,14 @@ static void Reset(unsigned width = 6, unsigned height = 5) {
     }
 }
 static uintptr_t GlobalInput() { return Load<uintptr_t>(guest.data() + PHBattleInputRVA); }
-static void SetLeader(unsigned slot, uint16_t number) {
+static void SetLeader(unsigned slot, uint16_t number, uint32_t count = 14600) {
     uint16_t id = 0;
-    if (!PHBattleCatalogIDForNumber(number, &id) || id >= 14600) { Check(false, "leader fixture number"); return; }
+    if (!PHBattleCatalogIDForNumber(number, &id) || id >= count || count > catalogBytes.size() / PHBattleCatalogStride) {
+        Check(false, "leader fixture number"); return;
+    }
     uintptr_t catalog = reinterpret_cast<uintptr_t>(catalogBytes.data());
-    Put<uint32_t>(Header + PHSaveRVA + PHBattleCatalogCountOffset, 14600);
-    Put<uint32_t>(Header + PHSaveRVA + PHOrbLeaderCatalogRecordsOffset, 14600);
+    Put<uint32_t>(Header + PHSaveRVA + PHBattleCatalogCountOffset, count);
+    Put<uint32_t>(Header + PHSaveRVA + PHOrbLeaderCatalogRecordsOffset, count);
     Put<uintptr_t>(Header + PHSaveRVA + PHBattleCatalogPointerOffset, catalog);
     Put<uint32_t>(catalog + id * PHBattleCatalogStride, id);
     uintptr_t member = Impl + PHBattleMemberOffset + slot * PHBattleMemberStride;
@@ -432,6 +441,7 @@ static void ReadIssueNativeTests() {
 #include "orb_eight_native_tests.inc"
 #include "orb_four_recovery_native_tests.inc"
 #include "orb_fixed_native_tests.inc"
+#include "orb_solo_cooldown_native_tests.inc"
 
 int main() {
     @autoreleasepool {
@@ -580,6 +590,8 @@ int main() {
         Reset(); codeValid = false; engine = PHCreateOrbEngine();
         Check(![engine read:&state frame:Frame() reason:&reason] && writes == 0, "wrong target rejects native access");
         SkillNativeTests();
+        SoloCooldownNativeTests();
+        if (!failures) std::printf("Solo skill cooldown native tests: passed (source, restoration, multiplayer exclusion)\n");
         SharedMemberStateNativeTests();
         AssistNativeTests();
         UnmatchableNativeTests();

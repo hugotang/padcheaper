@@ -12,12 +12,20 @@ bool PositiveDuration(uint16_t value) {
 #include "PHOrbSurvival.inc"
 #include "PHOrbEnemyParts.inc"
 
+constexpr uint32_t SkillChargeCopyMask = 0x68fb65ceu;
+
+bool ReadSkillCharge(uintptr_t member, uint32_t key1, uint32_t key2, uint32_t &charge, uint32_t &recorded) {
+    uint32_t shadow = 0;
+    if (!SmallProtected(member + PHBattleChargeOffset, key1, key2, UINT16_MAX, charge) ||
+        !PHReadU32(member + PHBattleChargeShadowOffset, &shadow)) return false;
+    recorded = shadow ^ SkillChargeCopyMask;
+    return true;
+}
+
 NSString *ReadMemberSkillFields(uintptr_t member, uint32_t key1, uint32_t key2, PHOrbSkillMember &m,
                                 bool strictCharge, bool bodyOnly) {
-    uint32_t bind = 0, charge = 0, shadow = 0, assistState = 0;
-    if (!SmallProtected(member + PHBattleChargeOffset, key1, key2, UINT16_MAX, charge) ||
-        !PHReadU32(member + PHBattleChargeShadowOffset, &shadow)) return @"蓄技受保護資料";
-    const uint32_t recordedCharge = shadow ^ 0x68fb65ceu;
+    uint32_t bind = 0, charge = 0, recordedCharge = 0, assistState = 0;
+    if (!ReadSkillCharge(member, key1, key2, charge, recordedCharge)) return @"蓄技受保護資料";
     // JP 23.6.1: 0x10056A118 caps +456 at body CD after assist loss,
     // without changing +1512. Rebuild (0x1005A1588) and later assist
     // restoration do not repair that bookkeeping copy. 0x100569F9C

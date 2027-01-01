@@ -537,10 +537,16 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
 - (BOOL)nativeCanUseGame:(uintptr_t)game member:(uintptr_t)member selector:(int)selector header:(uintptr_t)header;
 - (BOOL)nativeCanChooseSkill:(uintptr_t)member header:(uintptr_t)header;
 - (BOOL)nativeSkillReadiness:(NativeSkillReadiness *)out member:(uintptr_t)member header:(uintptr_t)header;
+- (void)nativeSetSkillCharge:(uint16_t)charge member:(uintptr_t)member header:(uintptr_t)header;
 - (void)nativeStartGame:(uintptr_t)game member:(uintptr_t)member header:(uintptr_t)header;
 - (PHOrbSkillResult)useFourRecovery:(NSUInteger)slot healing:(BOOL)healing expected:(const PHOrbSnapshot *)expected
     frame:(PHBattleFrame)frame diagnostics:(NSDictionary **)diagnostics reason:(NSString **)reason;
 @end
+
+namespace {
+#include "PHOrbSoloCooldown.inc"
+}
+
 @implementation PHNativeOrbEngine {
     Manager _manager;
     uintptr_t _header, _realManager, _verifiedHeader;
@@ -904,6 +910,9 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         out->baseCooldown >= 0 && out->baseCooldown <= UINT16_MAX &&
         out->totalCooldown >= out->baseCooldown && out->totalCooldown <= UINT16_MAX;
 }
+- (void)nativeSetSkillCharge:(uint16_t)charge member:(uintptr_t)member header:(uintptr_t)header {
+    reinterpret_cast<uint64_t (*)(uintptr_t, uint64_t)>(header + PHBattleSet16RVA)(member + PHBattleChargeOffset, charge);
+}
 - (void)nativeStartGame:(uintptr_t)game member:(uintptr_t)member header:(uintptr_t)header {
     reinterpret_cast<void (*)(uintptr_t, uintptr_t)>(header + PHOrbStartSkillRVA)(game, member);
 }
@@ -914,20 +923,61 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
 }
 - (PHOrbSkillResult)useSkill:(NSUInteger)slot request:(PHOrbSkillRequest)request expected:(const PHOrbSnapshot *)expected
     frame:(PHBattleFrame)frame reason:(NSString **)reason {
-    return [self fixedSkill:slot request:request expected:expected frame:frame probe:NO bodyChargeDeficit:nullptr reason:reason];
+    return [self fixedSkill:slot request:request expected:expected frame:frame probe:NO
+        bodyChargeDeficit:nullptr cooldown:nullptr reason:reason];
 }
 - (PHOrbSkillResult)useSkill:(NSUInteger)slot request:(PHOrbSkillRequest)request expected:(const PHOrbSnapshot *)expected
     frame:(PHBattleFrame)frame bodyChargeDeficit:(NSUInteger *)deficit reason:(NSString **)reason {
-    return [self fixedSkill:slot request:request expected:expected frame:frame probe:NO bodyChargeDeficit:deficit reason:reason];
+    return [self fixedSkill:slot request:request expected:expected frame:frame probe:NO
+        bodyChargeDeficit:deficit cooldown:nullptr reason:reason];
 }
 - (PHOrbSkillResult)fixedSkillReadiness:(NSUInteger)slot request:(PHOrbSkillRequest)request expected:(const PHOrbSnapshot *)expected
     frame:(PHBattleFrame)frame reason:(NSString **)reason {
     if (!expected || !PHBattleIsSinglePlayer(expected->identity.entryMode,expected->identity.multiplayer) ||
         (request.source!=PHOrbSkillBody && request.source!=PHOrbSkillAssist) || !request.skill) return PHOrbSkillRejected;
-    return [self fixedSkill:slot request:request expected:expected frame:frame probe:YES bodyChargeDeficit:nullptr reason:reason];
+    return [self fixedSkill:slot request:request expected:expected frame:frame probe:YES
+        bodyChargeDeficit:nullptr cooldown:nullptr reason:reason];
+}
+- (PHOrbSkillResult)soloSkillIgnoringCooldown:(NSUInteger)slot request:(PHOrbSkillRequest)request
+    expected:(const PHOrbSnapshot *)expected frame:(PHBattleFrame)frame probe:(BOOL)probe
+    diagnostics:(NSDictionary **)diagnostics reason:(NSString **)reason {
+    SoloCooldownAttempt attempt{self};
+    attempt.trace[@"slot"] = @(slot + 1);
+    attempt.trace[@"probe"] = @(probe);
+    attempt.trace[@"requestedSkill"] = @(request.skill);
+    PHOrbSkillResult result = PHOrbSkillRejected;
+    NSString *message = nil;
+    @try {
+        if (!NSThread.isMainThread || _sawMultiplayer || _multiplayerOnce || _multiplayerBegan || _eightAuto ||
+            _fourRecoveryArmed || !expected || !expected->present || !expected->valid || !expected->automation.valid ||
+            !PHOrbSoloSkillMode(*expected) || (probe && (!request.skill ||
+            (request.source != PHOrbSkillBody && request.source != PHOrbSkillAssist)))) {
+            message = @"忽略 CD 需要已核對的單人戰鬥與技能來源";
+        } else {
+            result = [self fixedSkill:slot request:request expected:expected frame:frame probe:probe
+                bodyChargeDeficit:nullptr cooldown:&attempt reason:&message];
+        }
+    } @catch (...) {
+        message = @"單人技能檢查或啟動發生例外，已停止";
+    } @finally {
+        // Once start was invoked the game owns the selection, even when its
+        // phase-22 acknowledgement cannot be read back.
+        if (attempt.selectionWritten && !attempt.nativeStartCalled) {
+            const bool restored = attempt.restoreSelection() || attempt.restoreSelection();
+            attempt.trace[@"selectionRestored"] = @(restored);
+            if (!restored) message = @"無法確認原技能選擇已還原，已停止";
+        }
+        attempt.trace[@"nativeStartCalled"] = @(attempt.nativeStartCalled);
+        attempt.trace[@"result"] = @(result);
+        if (result != PHOrbSkillStarted && message.length) attempt.trace[@"reason"] = message;
+        if (diagnostics) *diagnostics = [attempt.trace copy];
+        if (reason) *reason = result == PHOrbSkillStarted ? nil : message;
+    }
+    return result;
 }
 - (PHOrbSkillResult)fixedSkill:(NSUInteger)slot request:(PHOrbSkillRequest)request expected:(const PHOrbSnapshot *)expected
-    frame:(PHBattleFrame)frame probe:(BOOL)probe bodyChargeDeficit:(NSUInteger *)deficit reason:(NSString **)reason {
+    frame:(PHBattleFrame)frame probe:(BOOL)probe bodyChargeDeficit:(NSUInteger *)deficit
+    cooldown:(SoloCooldownAttempt *)cooldown reason:(NSString **)reason {
     if (deficit) *deficit = 0;
     if (!NSThread.isMainThread || _staged || _multiplayerDisabled || !expected || slot >= 6 || !frame.ready || !frame.enabled)
         return PHOrbSkillRejected;
@@ -935,6 +985,10 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         return PHOrbSkillRejected;
     PHOrbSnapshot live{};
     if (![self readAutomation:&live frame:frame reason:reason] || !live.valid || live.multiplayerDisabled) return PHOrbSkillRejected;
+    if (cooldown && !PHOrbSoloSkillMode(live)) {
+        if (reason) *reason = @"已離開單人戰鬥，未啟動技能";
+        return PHOrbSkillRejected;
+    }
     if (expected->fixedPlan.valid && (![self readFixedPlan:&live frame:frame reason:reason] ||
         !PHOrbSameFixedPlan(&expected->fixedPlan,&live.fixedPlan))) return PHOrbSkillRejected;
     const bool eight = _eightAuto && live.multiplayer.kind == PHOrbMultiplayerEight &&
@@ -972,10 +1026,15 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     const uintptr_t address = live.identity.impl + PHBattleMemberOffset + slot * PHBattleMemberStride;
     PHBattleDungeonMemberRules source{};
     if (!PHReadBattleDungeonMemberRules(live.identity.impl, source)) return PHOrbSkillRejected;
+    if (cooldown && !cooldown->capture(live, unsigned(slot))) {
+        if (reason) *reason = @"無法確認單人隊員、技能表、充能或副本，未啟動技能";
+        return PHOrbSkillRejected;
+    }
     PHOrbSnapshot checked = live;
     auto recheck = [&](NSString *message) {
         PHOrbSnapshot next{}; PHBattleDungeonMemberRules current{};
         if (![self readAutomation:&next frame:frame reason:reason] || !next.valid || next.multiplayerDisabled ||
+            (cooldown && (!PHOrbSoloSkillMode(next) || !cooldown->sameTables())) ||
             (expected->fixedPlan.valid && (![self readFixedPlan:&next frame:frame reason:reason] ||
              !PHOrbSameFixedPlan(&expected->fixedPlan,&next.fixedPlan))) ||
             (eight && (!_eightAuto || !PHOrbSameEightMatch(&_eightMatch,&next) || !PHOrbEightMatchReady(&next))) ||
@@ -993,7 +1052,7 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
     // Its refusal must not suppress a separately permitted body choice.
     BOOL available = [self nativeCanUseGame:live.identity.game member:address selector:-1 header:frame.header];
     if (!recheck(@"技能檢查後狀態已改變，未啟動技能")) return PHOrbSkillRejected;
-    const bool constrained = request.source != PHOrbSkillAutomatic || request.skill;
+    const bool constrained = cooldown || request.source != PHOrbSkillAutomatic || request.skill;
     NativeSkillReadiness readiness{};
     BOOL known = NO;
     if (constrained || !available) {
@@ -1004,8 +1063,40 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
             return PHOrbSkillRejected;
         }
     }
-    bool chosenAssist = known && PHBattleEffectiveAssistAvailable(&source, member.assistCatalogID) &&
-        readiness.totalCooldown > 0 && member.charge >= readiness.totalCooldown;
+    const bool assistEnabled = PHBattleEffectiveAssistAvailable(&source, member.assistCatalogID);
+    if (cooldown) {
+        cooldown->trace[@"nativeCanUseResult"] = @(available);
+        if (!cooldown->plan(checked, source, request.source, readiness)) {
+            if (reason) *reason = @"無法從目前的技能階段核對單人冷卻，已停止";
+            return PHOrbSkillRejected;
+        }
+    }
+    const uint32_t checkedCharge = cooldown ? cooldown->targetCharge : member.charge;
+    const bool supplied = checkedCharge > member.charge;
+    bool chosenAssist = known && assistEnabled && readiness.totalCooldown > 0 && checkedCharge >= unsigned(readiness.totalCooldown);
+    if (cooldown && (supplied || cooldown->refreshCharge)) {
+        // After a stage change the real charge can already cover both CDs.
+        // Auto then binds the native assist. Both body policies still bind
+        // the body before asking the ordinary same-family dialog below.
+        const bool wantAssist = request.source == PHOrbSkillAssist ||
+            (!supplied && chosenAssist && request.source == PHOrbSkillAutomatic);
+        const int32_t wanted = wantAssist ? readiness.assistSkill : readiness.baseSkill;
+        if (wanted <= 0 || wanted >= 0x20000 || (request.skill && request.skill != unsigned(wanted))) {
+            if (reason) *reason = [NSString stringWithFormat:@"第 %lu 格%@技能不符，預期 %u，實際 %d",
+                (unsigned long)slot + 1, wantAssist ? @"武裝" : @"本體", request.skill, wanted];
+            return probe ? PHOrbSkillRejected : PHOrbSkillUnavailable;
+        }
+        if (!readiness.baseSkill || !readiness.totalCooldown || (supplied && chosenAssist && !wantAssist) ||
+            (wantAssist && (!chosenAssist || !PHBattleAssistIsRetained(member.assistState)))) {
+            if (reason) *reason = @"目前沒有可供提前施放的指定技能來源";
+            return PHOrbSkillUnavailable;
+        }
+        // A lower CD after evolution needs one pass at the old threshold to
+        // refresh the cache. Only the check at the actual new CD can authorize.
+        if (cooldown->refreshCharge > checkedCharge &&
+            !cooldown->checkAt(cooldown->refreshCharge, checked, readiness, recheck, available, reason)) return PHOrbSkillRejected;
+        if (!cooldown->checkAt(checkedCharge, checked, readiness, recheck, available, reason)) return PHOrbSkillRejected;
+    }
     if (probe) {
         // Validate the requested source even if an overcharged assist hides
         // the body or the requested assist is still charging. A known correct
@@ -1065,6 +1156,10 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         }
     }
     const uint32_t chosenSkill = chosenAssist ? readiness.assistSkill : readiness.baseSkill;
+    if (cooldown && chosenAssist && !PHBattleAssistIsRetained(member.assistState)) {
+        if (reason) *reason = @"無法確認目前武裝仍可使用，未施放";
+        return PHOrbSkillRejected;
+    }
     if (constrained && (!chosenSkill || chosenSkill >= 0x20000 ||
         (request.source == PHOrbSkillAssist && !chosenAssist) || (!assistFallback && request.skill && request.skill != chosenSkill))) {
         if (reason) *reason = [NSString stringWithFormat:@"指定技能不符：目前為%@技能 %u；未施放其他技能",
@@ -1081,14 +1176,31 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         NativeSkillReadiness current{}; SkillChoiceState currentChoice;
         const BOOL currentKnown = [self nativeSkillReadiness:&current member:address header:frame.header];
         if (!recheck(@"確認本體技能後狀態已改變，未啟動技能") || !currentKnown ||
-            current.baseSkill != readiness.baseSkill || current.assistSkill != readiness.assistSkill ||
-            current.baseCooldown != readiness.baseCooldown || current.totalCooldown != readiness.totalCooldown ||
+            !SameSkillReadiness(readiness, current) ||
             !ReadSkillChoice(checked, unsigned(slot), currentChoice) || !(choice == currentChoice)) {
             if (reason) *reason = @"二選一的當前技能或進化鏈已改變，未啟動技能";
             return PHOrbSkillRejected;
         }
     }
+    if (cooldown) {
+        cooldown->trace[@"nativeCanUseResult"] = @(available);
+        cooldown->trace[@"source"] = chosenAssist ? @"assist" : @"body";
+        cooldown->trace[@"skill"] = @(chosenSkill);
+    }
+    // A negative probe can also advance a fixed plan. It must distinguish a
+    // stable native refusal from a source or stage change during restoration.
+    auto confirmCooldown = [&]() {
+        NativeSkillReadiness current{};
+        if (![self nativeSkillReadiness:&current member:address header:frame.header] || !SameSkillReadiness(current, readiness) ||
+            !recheck(@"原生技能判定後狀態已改變") || !SkillStagesCurrent(checked.automation.members[slot]) ||
+            !cooldown->matches(member.charge, cooldown->originalCopy)) {
+            if (reason) *reason = @"技能、冷卻或盤面已改變，未啟動技能";
+            return false;
+        }
+        return true;
+    };
     if (!available) {
+        if (cooldown && !confirmCooldown()) return PHOrbSkillRejected;
         const auto &observed = checked.automation.members[slot];
         // A below-body-CD member may still have an equipped, uncharged
         // assist. Body rules with skill==0 bind the current native body above,
@@ -1100,20 +1212,21 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
             observed.charge < readiness.baseCooldown) *deficit = NSUInteger(readiness.baseCooldown - observed.charge);
         NSString *cause = !known ? @"遊戲判定技能不可用，冷卻明細未取得" :
             !readiness.baseSkill || !readiness.totalCooldown ? @"未取得可使用的本體技能" :
+            supplied ? @"暫時補足 CD 後，遊戲仍判定技能不可用" :
             observed.charge < readiness.baseCooldown ? @"冷卻尚未完成" : @"冷卻已足，遊戲仍判定技能不可用";
-        if (known && readiness.baseSkill > 0 && readiness.totalCooldown > 0 && observed.charge >= readiness.baseCooldown) {
+        if (known && readiness.baseSkill > 0 && readiness.totalCooldown > 0 && checkedCharge >= unsigned(readiness.baseCooldown)) {
             NSString *condition = SkillOrbCondition(checked, unsigned(slot), readiness,
-                PHOrbSameBoard(&live.board, &checked.board), chooseBody ? 0 : -1);
+                PHOrbSameBoard(&live.board, &checked.board), cooldown ? int(chosenAssist) : chooseBody ? 0 : -1);
             if (condition) cause = condition;
         }
-        NSString *cooldown = known ? [NSString stringWithFormat:@"；本體技能 %d／CD %d，武裝技能 %d／合計 CD %d",
+        NSString *details = known ? [NSString stringWithFormat:@"；本體技能 %d／CD %d，武裝技能 %d／合計 CD %d",
             readiness.baseSkill, readiness.baseCooldown, readiness.assistSkill, readiness.totalCooldown] : @"";
         if (reason) *reason = [NSString stringWithFormat:@"%@（充能 %u%@；階段 %u／%u，快取 %u／%u）", cause,
-            observed.charge, cooldown, observed.skillStage[0], observed.skillStage[1],
+            observed.charge, details, observed.skillStage[0], observed.skillStage[1],
             observed.cachedSkillStage[0], observed.cachedSkillStage[1]];
         return PHOrbSkillUnavailable;
     }
-    if (probe) return PHOrbSkillStarted; // No selection override or native start.
+    if (probe && !cooldown) return PHOrbSkillStarted;
     // can-use writes this source byte itself. Confirm it instead of forcing
     // it; effects use it independently of the retained skill ID.
     uint8_t selectedSource = 0;
@@ -1122,11 +1235,27 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         if (reason) *reason = @"遊戲的本體／武裝選擇未能確認，未啟動技能";
         return PHOrbSkillRejected;
     }
-    const uint32_t selection = chooseBody ? chosenSkill : UINT32_MAX;
-    if (member.selection != selection) {
-        // Match the idle tap's reset, or the same-family body choice at
-        // 0x1005CD058: store the native current body ID, never the config ID.
-        // A positive ID preserves can-use(0)'s source through later effects.
+    // For a negative selection, 0x1005AA168 resolves the ID from the restored
+    // charge and the assist descriptor alone. It does not check dungeon rules.
+    // Retain the native ID if that default would disagree with can-use.
+    const bool defaultAssist = int16_t(member.assistCatalogID) > 0 && member.charge >= unsigned(readiness.totalCooldown);
+    const bool retainSkill = chooseBody || (cooldown && defaultAssist != chosenAssist);
+    const uint32_t selection = retainSkill ? chosenSkill : UINT32_MAX;
+    if (cooldown && !cooldown->matches(member.charge, cooldown->originalCopy)) {
+        if (reason) *reason = @"原充能或副本已改變，未啟動技能";
+        return PHOrbSkillRejected;
+    }
+    if (!probe && member.selection != selection) {
+        if (cooldown) {
+            uint32_t current = 0;
+            if (!PHReadU32(address + PHOrbSkillOverrideOffset, &current) || current != member.selection) {
+                if (reason) *reason = @"原技能選擇已改變，未啟動技能";
+                return PHOrbSkillRejected;
+            }
+            cooldown->pendingSelection = selection;
+            cooldown->selectionWritten = true;
+            cooldown->trace[@"selectionRestored"] = @NO;
+        }
         uint32_t written = 0;
         if (!PHWriteData(address + PHOrbSkillOverrideOffset, &selection, sizeof(selection)) ||
             !PHReadU32(address + PHOrbSkillOverrideOffset, &written) || written != selection) {
@@ -1136,6 +1265,7 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         checked.automation.members[slot].selection = selection;
         if (!recheck(@"準備技能選擇後狀態已改變，未啟動技能")) return PHOrbSkillRejected;
     }
+    if (cooldown && !confirmCooldown()) return PHOrbSkillRejected;
     uint8_t finalSource = 0;
     PHBattleDungeonMemberRules finalRules{};
     SkillChoiceState finalChoice;
@@ -1145,9 +1275,14 @@ bool RawPoint(uintptr_t header, float x, float y, float *raw) {
         if (reason) *reason = @"啟動前本體／武裝選擇已改變，未啟動技能";
         return PHOrbSkillRejected;
     }
+    if (probe) return PHOrbSkillStarted;
+    if (cooldown) cooldown->nativeStartCalled = true;
     [self nativeStartGame:live.identity.game member:address header:frame.header];
     PHOrbSnapshot accepted{};
     if (![self readAutomation:&accepted frame:frame reason:reason] || accepted.multiplayerDisabled ||
+        (cooldown && (!PHOrbSoloSkillMode(accepted) || !accepted.automation.valid ||
+            accepted.automation.members[slot].selection != selection ||
+            !PHReadU8(live.identity.impl + PHOrbSkillSelectedSourceOffset, &finalSource) || finalSource != selectedSource)) ||
         (eight && (!_eightAuto || !PHOrbSameEightMatch(&_eightMatch,&accepted) || !PHOrbSameEightTeam(&live.eight,&accepted.eight))) ||
         !PHBattleSameIdentity(&live.identity, &accepted.identity) || accepted.phase != 22 ||
         accepted.automation.members[slot].state != 2) {
