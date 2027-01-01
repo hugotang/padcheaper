@@ -1,6 +1,8 @@
 # 編譯及載入 PADCheaper
 
-目前交付 **0.5.115-rust**，`exp/rust-ios` 實驗版，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。一般單人連撈會依交還珠色及回程步數預留時間。7838／3 B3 的 G260 在 Windows 五次重搜都找到 15 步三撈心路徑，390 幀內預留 315 幀。六種放手顏色都能消出心四、兩組光及獨立光直行。複製診斷後，按 `generation` 核對 `rustFishingTiming`、`waitFramesByTake` 和 `fishEntries`。手機實際扣時、放手及 HP 讀回待驗。[版本說明](docs/release-0.5.115.md) · [CI #358](https://github.com/hugotang/padcheaper/actions/runs/53103638430/attempts/1) · [驗證收據](research/verification-0.5.115.json)
+目前交付 **0.5.116-rust**，`exp/rust-ios` 實驗版，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。一般單人可把爆彈、猛毒、毒或邪魔換進轉轉格，優先處理爆彈。7854／1 B9 的 G30 原盤在 Windows 和 macOS 都找到 21 步雙換路徑，預留 178／180 幀。Windows 五次重搜都先交還爆彈，再交還邪魔。macOS 純 C++ 和 Rust shadow 兩輪 Session 模擬都確認換色兩次並完成放手。手機實際執行及 HP 讀回待驗。複製診斷後，按同一 `generation` 核對 `hazardFishingSelected`、`fishEntries` 和 `releaseEvaluation`。[版本說明](docs/release-0.5.116.md) · [CI #359](https://github.com/hugotang/padcheaper/actions/runs/53147102547/attempts/1) · [驗證收據](research/verification-0.5.116.json)
+
+前次交付 **0.5.115-rust**，`exp/rust-ios` 實驗版，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。一般單人連撈會依交還珠色及回程步數預留時間。7838／3 B3 的 G260 在 Windows 五次重搜都找到 15 步三撈心路徑，390 幀內預留 315 幀。六種放手顏色都能消出心四、兩組光及獨立光直行。複製診斷後，按 `generation` 核對 `rustFishingTiming`、`waitFramesByTake` 和 `fishEntries`。手機實際扣時、放手及 HP 讀回待驗。[版本說明](docs/release-0.5.115.md) · [CI #358](https://github.com/hugotang/padcheaper/actions/runs/53103638430/attempts/1) · [驗證收據](research/verification-0.5.115.json)
 
 前次交付 **0.5.114-rust**，`exp/rust-ios` 實驗版，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。一般單人 Auto 和智慧轉一次會合併配方、隊長條件與低血心珠需求，按轉轉色表自動補色，可在同一路徑取不同顏色。複製診斷後，查看 `searchTrace.turnObjectives.recoveryInventory` 的缺心量、`teamTurnFallback` 的降級原因和 `searchTrace.rustInventory` 的六色庫存比對。手機取色、交還與放手後 HP 待驗。[版本說明](docs/release-0.5.114.md) · [CI #357](https://github.com/hugotang/padcheaper/actions/runs/52963975347) · [驗證收據](research/verification-0.5.114.json)
 

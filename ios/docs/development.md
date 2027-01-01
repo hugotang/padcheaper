@@ -1,6 +1,6 @@
 # 分批開發與待驗證清單
 
-## 2027-01-01　0.5.116-rust 單人轉轉交還爆彈與妨礙珠（exp/rust-ios，編譯測試中）
+## 2027-01-01　0.5.116-rust 單人轉轉交還爆彈與妨礙珠（exp/rust-ios，已交付）
 
 ### 0.5.115-rust 實機停在 B9 G30
 
@@ -21,12 +21,23 @@
 - 每個出口只允許當步指定的供珠。交換後先讀回同一顆原色妨礙珠，原位持珠等它穩定，確認倒數跨週期且該珠轉成色表首色，才能續走或放手。G30 從出口起最多等待 6 + 30 + 1 = 37 幀。剩餘幀數歸零、回升、逾時或讀回不符均停止。普通單人撈珠放手重試再查盤面、步數、持珠色、隊伍與 Combo 來源、玩家輸入及時計。取消先關閉轉轉入口，僅在同一回合、輸入管理器和持珠仍可核對時原位清理。[原生輸入](../src/PHOrbNative.mm) · [單步與完整重播](../src/PHOrbModel.c)
 - `candidateAttempts[].hazardFishing`、`hazardFishingMS` 和 `takeColors` 記錄搜尋及可取色。`cppVerifiedPhaseCount` 計入全部取色組合，Rust v5 及相位詳表標出 `representativeTakes` 和 `takeCombinationCount`。執行以實取色和逐次 `fishEntries` 核對入口、出口、首色讀回，逾時保留 `conversionWindowFrames`。重播器要求完整步數、逐次換色及 `released`、`releaseConfirmed=true` 才顯示完整實機路徑。中止清理保留已確認進度和計畫路徑。[診斷](../src/PHOrbSessionDiagnostics.inc) · [重播](../tools/solver-replay/model.js)
 
-### 回歸案例與待驗收項目
+### G30 原盤重搜與放手驗證
 
-- 兩條 G30 手推路徑已寫入測例，尚待執行。單換爆彈 21 步，預算 42 + 38 + 12 + 12 = 104 幀，需核對 36 組取色及放手色。先爆彈後邪魔 33 步，預算 66 + 76 + 18 + 12 = 172 幀，需核對 216 組。另有自由起手搜尋、雙換逆序、缺心、毒傷、安全普通解及等幀拒絕案例。[求路測例](../tests/orb_hazard_fishing_tests.inc) · [時間邊界](../tests/orb_fishing_time_bound_tests.inc)
-- 本機已通過 C／C++ 語法檢查、JS 語法檢查及 Rust 格式檢查。Windows libclang 用簡化的 Apple 宣告解析 Planning、Session、Native 及對應測例，診斷數為 0。
-- 使用者於 2027-01-01 要求「編譯測試」。本批以 Apple SDK 編譯，驗證純 C++、Rust shadow、659 組色表與取色遮罩、原生輸入、Session 和 JS 重播，並回歸既有單取、連撈、低血補心、固定攻略和多人限制。涵蓋最後一步交還、過早換色、時計重置、放手重試、隊伍失效、玩家接手、換場及結算。[Rust 對照](../tests/orb_rust_simulation_tests.cpp) · [Session 測例](../tests/orb_hazard_fishing_session_tests.inc) · [原生測例](../tests/orb_effect_native_tests.inc) · [重播測例](../tests/solver_replay_tests.js)
-- 實機待核對同類 180 幀盤面能否在原 800 ms 預算內找到安全路徑，逐步取得交還及首色讀回、光三、首消心四及首消 4 Combo、放手確認、爆彈處理和等技後續回合。當前批次待編譯、測試及裝置驗收。
+- Windows 和 macOS 正式求路測例均回報 1 ms、21 步、遮罩 63／27、預留 178 幀。Windows 從建置提交另行編譯，自由起手、允許斜移、800 ms、寬度 512、最多 48 步。五輪都找到相同路徑，外部計時 1.756～2.520 ms。第 12／13 步進出轉轉格交還爆彈，第 18／19 步交還邪魔。第一取允許六色，第二取允許火、水、光、闇。分別預留 38、68 幀，加上移動 42、穩定 18 和放手 12 幀，共 178／180 幀。[求路測例](../tests/orb_hazard_fishing_tests.inc)
+- 獨立重播逐步核對兩顆供珠的身分。6 × 4 × 6 共 144 組取色及放手色都達光三、首消心四和首消至少 4 Combo，爆彈及邪魔均已交還。另驗兩條手排路徑。單換爆彈 21 步、104 幀，核對 36 組。雙換且兩次皆可取六色為 33 步、172 幀，核對 216 組。雙換逆序、缺心、毒傷、安全普通解及等幀拒絕案例均通過。[時間邊界](../tests/orb_fishing_time_bound_tests.inc)
+- Windows 逐幀模擬採用 Session 計時函式和 FakeOrbEngine 的移動與換色邏輯，每秒 30 幀、每步 2 幀、穩定 6 幀。六種起始色各試倒數 1～30 幀，180 組正常時序皆可放手，餘 82～111 幀，單次換色最久 35 幀。原盤起始心色、倒數 17 幀，走完 21 步準備放手時餘 107 幀。第二步漏收一次時 180 組仍可放手，連續漏收兩次時 180 組均於第一步後停止，當時可用及所需均為 176 幀。原始數據見交付包 `verification/windows-g30.json` 與 `windows-g30.log`。[Session 計時](../src/PHOrbSession.mm) · [模擬引擎](../tests/orb_session_tests.mm)
+- Apple 端純 C++ 及 Rust shadow 兩輪 Session 都從第 3 格必要本體技尚欠 3 回合充能開始，採減傷方案走完 21 步。兩輪皆記錄 `converted=2`、`phases=144`、`firstCombos=4`、`heartFours=1`、`bombs=0`、`released=1`，放手時餘 107 幀。另測最後一步交還、過早換色、時計回升或逾時、放手重試、隊伍失效、玩家接手、換場、結算和多人限制。[Session 測例](../tests/orb_hazard_fishing_session_tests.inc) · [原生測例](../tests/orb_effect_native_tests.inc) · [三人限制](../tests/orb_three_fishing_native_tests.inc)
+
+### 6ebf677 編譯測試與交付
+
+- 依本批「編譯測試」要求，在 `macos-26` 手動執行 CI #359 第 1 次，建置提交 `6ebf677a4a51d621427176bc5a7c38bf9e2c3d0e`。`solver_only=false`、`rust_shadow=true`、`ui_tests=full`。原生、Profiles、兩輪 Session、求路器、C++ ASan／UBSan、iPhoneOS arm64 編譯、嚴格簽章、瀏覽器及模擬器測試均通過。已核對四個原始產物的 SHA-256、ZIP CRC 和來源提交。[CI #359](https://github.com/hugotang/padcheaper/actions/runs/53147102547/attempts/1) · [版本說明](release-0.5.116.md)
+- Windows 以同版執行檔及五份生成標頭核對 1,682 項目標檢查，全部相符。rustfmt、Clippy、Windows 與 aarch64-apple-ios 靜態庫編譯通過。Windows 和 macOS 各核對 659 組妨礙珠色表與遮罩、76 組庫存、62 盤共 306 個相位。Windows 另測 57 種色表、659 個單取遮罩、14,225 對雙取遮罩，逐一比較少 1 幀、同幀及多 1 幀，合計 44,652 次，零失配。另拒絕 14,884 個錯誤遮罩。[Rust 對照](../tests/orb_rust_simulation_tests.cpp)
+- 一般取色抽測 21,888 組排程、76,608 次交換。另測 15,000 盤庫存和 187,295 個相位、3,000 盤不可消回復和 18,000 個相位。重播 19 盤歷史放手共 528 步、114 個相位。G260 三撈心仍為 15 步、315 幀。G95 假設扣至 390 幀時可用 28 步、334 幀完成配方，假設餘 324 幀時改求隊長攻擊為 17 步、312 幀。四條既有路徑共 720 種時序皆達到放手條件，900 個回程快照的延遲和錯過進格各觸發 120、84 次停止。[低血補心](../tests/orb_low_heart_fishing_tests.inc) · [連撈](../tests/orb_four_take_session_tests.inc)
+- Windows 歷史盤比較 `2ec38a1` 與本版。19 盤按預算分為 27 組，暖機後交替五輪，兩版均達標 115／135，135 對路徑一致，`qualityLossRounds` 為空。G10、G12 雙取心在兩版分別預留 266、300 幀。舊 4P 8 Combo 盤只達 7 Combo，四轉轉荊棘的原盤、換色、旋轉三例都只能保證四種攻擊色。G30 另列於獨立測例。[歷史探針](../research/orb_history_probe.cpp)
+- Windows 及 macOS 的 Coral B4、B5 普通搜尋每層各達標 24／24，逐層核對 144 個相位。B15 補搜兩平台均為 44 步、達成 6／6 目標。macOS 另測 B4 條件式六色四連，單取 0／48、連撈 0／24。光 T、心四和首消 9 Combo 案例在 800 及 2,000 ms 皆為首消 6 Combo，六個相位均未達標。[Coral B4](../research/coral_b4_six_fours_probe.cpp) · [條件式搜尋](../research/orb_timed_fishing_probe.cpp)
+- iPhone 15、iOS 26.5 模擬器以標準 C++ 求路器執行 Scene 及舊版視窗的首次啟動與重啟，四份報告均為 `done`、零失敗。已逐張核對第 3／6 步預覽、4P 入口、等待本機 HOLD、執行中的開關與停止按鈕。橫向收合畫面的紅色「錯誤」為測試程式預期的 UUID 不符提示。320 px 瀏覽器截圖顯示三筆記錄、已確認放手及第 2／2 步。另用 Windows Edge 將 G30 的求路結果配合模擬換色回條，驗證預測、完整放手、第 19 步中止及缺少第二次換色讀回，逐例比對含原盤 22 個畫面及五種頁寬。[模擬器](../tests/overlay_probe.m) · [重播測例](../tests/solver_replay_tests.js) · [瀏覽器](../tests/solver_replay_ui_tests.js)
+- 2027-01-01 交付至 `E:/ipa/PADCheaper-0.5.116-rust`。核對 729 份檔案雜湊、730 個 ZIP 項目和 1,693 個相對連結。dylib SHA-256 為 `ad61f8373d5f8258fe93757b381dcef4a78e39bec699a44632696107a4262ca3`，ZIP SHA-256 為 `5d83cf6f4f88e7b621dfa042a88dd7ecc277ed8bcb093e2efa885f1715b482c4`。[驗證收據](../research/verification-0.5.116.json)
+- 手機待驗同類 180 幀盤面在 800 ms 內的實際求路、換色與放手時機、光三、首消心四與 4 Combo、殘留爆彈、HP 和等技後續回合。按 `generation` 核對 `hazardFishingSelected`、`fishingExchanges`、`fishEntries[].convertedColor`、`releaseConfirmed` 及 `releaseEvaluation`。[實機驗收](device-testing.md)
 
 ## 2027-01-01　0.5.115-rust 單人連續取色時間預算與 Rust 逐次比對（exp/rust-ios，已交付）
 
