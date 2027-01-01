@@ -246,10 +246,35 @@ NSDictionary *BeamExpansionTrace(const PHOrbRoute &route) {
         @"extraCacheHits":@(d.extraCacheHits), @"evaluationCallsIncludingExtras":@(uint64_t(route.evaluationCalls) + d.extraEvaluationCalls),
         @"cacheHitsIncludingExtras":@(uint64_t(route.evaluationCacheHits) + d.extraCacheHits)};
 }
+NSArray *FishingWaitsTrace(const uint32_t *waits, unsigned count) {
+    NSMutableArray *frames = [NSMutableArray array];
+    for (unsigned i = 0; i < count; ++i) [frames addObject:@(waits[i])];
+    return [frames copy];
+}
+
+NSString *FishingWaitModel(const PHOrbTimedFishingTiming &timing) {
+    return timing.allowDonorWindow && timing.minimumTakeCountdown ? @"donor-safe-window" : @"stable-source-safe-window";
+}
+
 #ifdef PH_ORB_RUST_SHADOW
 id RustReportForGeneration(NSDictionary *report, NSNumber *generation) {
     if (![report isKindOfClass:NSDictionary.class] || ![report[@"generation"] isEqual:generation]) return NSNull.null;
     return report;
+}
+
+NSDictionary *RustFishingTimingTrace(uint16_t table, const PHOrbRoute &route,
+    const PHOrbTimedFishingTiming &timing, NSNumber *generation) {
+    const auto start = std::chrono::steady_clock::now();
+    const auto report = PHOrbCompareRustFishingTiming(table,route,timing);
+    const auto micros = std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now() - start).count();
+    const auto &value = report.reservation;
+    const bool valid = value.requiredFrames != 0;
+    return @{@"generation":generation, @"abiVersion":@1, @"scope":@"selected-exchange-route",
+        @"status":@(report.status), @"reason":@(report.reason), @"mismatchExchange":@(report.exchange),
+        @"comparisonMicros":@(micros), @"summarySource":valid ? (report.usedRust ? @"rust" : @"cpp") : (id)NSNull.null,
+        @"waitFramesByTake":FishingWaitsTrace(value.waits,valid ? route.fishingExchangeCount : 0),
+        @"takeWaitFrames":@(value.takeWaitFrames), @"moveFrames":@(value.moveFrames), @"settleFrames":@(value.settleFrames),
+        @"requiredFrames":@(value.requiredFrames), @"availableFrames":@(timing.remainingFrames), @"fits":@(value.fits != 0)};
 }
 
 // Inventory belongs to the starting board and the assembled planning goals,

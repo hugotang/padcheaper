@@ -2,6 +2,7 @@
 #include "PHOrbTimedFishing.h"
 #include <algorithm>
 #include <climits>
+#include <numeric>
 
 constexpr unsigned PHOrbFishingMinimumCountdown = 6;
 
@@ -22,29 +23,53 @@ inline uint32_t PHOrbFishingWaitUpperFrames(unsigned table, const PHOrbTimedFish
     return (colors - 1) * timing.spinnerPeriodFrames + timing.minimumTakeCountdown + 1;
 }
 
-// Only use observed phase at the next entry, after motion has settled. A
-// source in motion or one reached after more moves uses the bound above.
-inline uint32_t PHOrbFishingObservedWaitFrames(unsigned table, unsigned color, unsigned target,
-    unsigned countdown, const PHOrbTimedFishingTiming &timing) {
-    if (!PHOrbFishingWaitUpperFrames(table,timing) || !timing.minimumTakeCountdown ||
-        countdown > timing.spinnerPeriodFrames || color >= 6 || target >= 6 ||
-        !(table & (1u << color)) || !(table & (1u << target))) return UINT32_MAX;
-    if (color == target && countdown >= timing.minimumTakeCountdown) return 0;
+// The native color table advances to the next set bit, wrapping at heart.
+// Equal colors mean a complete cycle when the current window has closed.
+inline unsigned PHOrbFishingTicks(unsigned table, unsigned color, unsigned target) {
+    if (color >= PHOrbBasicTypes || target >= PHOrbBasicTypes ||
+        !(table & (1u << color)) || !(table & (1u << target))) return 0;
     unsigned ticks = 0;
     do {
-        do { color = (color + 1) % 6; } while (!(table & (1u << color)));
-        ++ticks;
+        color = (color + 1) % PHOrbBasicTypes;
+        if (table & (1u << color)) ++ticks;
     } while (color != target);
-    return countdown + (ticks - 1) * timing.spinnerPeriodFrames + 1;
+    return ticks;
 }
 
-inline PHOrbTimedFishingReservation PHOrbFishingReservation(unsigned table, unsigned moves,
-    unsigned takes, const PHOrbTimedFishingTiming &timing) {
-    const uint32_t waitUpper = PHOrbFishingWaitUpperFrames(table,timing);
-    if (!waitUpper || !timing.remainingFrames || !timing.framesPerMove || !timing.settleFramesPerWait ||
+// Live, settled source only. During a return the token can already have
+// advanced. If the remaining moves could miss this window, reserve all phases.
+inline uint32_t PHOrbFishingObservedWaitFrames(unsigned table, unsigned color, unsigned target,
+    unsigned countdown, const PHOrbTimedFishingTiming &timing, unsigned movesToEntry = 0) {
+    const auto upper = PHOrbFishingWaitUpperFrames(table,timing);
+    const unsigned ticks = PHOrbFishingTicks(table,color,target);
+    if (!upper || !ticks || !timing.minimumTakeCountdown || countdown > timing.spinnerPeriodFrames) return UINT32_MAX;
+    const uint64_t needed = uint64_t(movesToEntry) * timing.framesPerMove + timing.minimumTakeCountdown;
+    if (color == target && countdown >= timing.minimumTakeCountdown) return needed <= countdown ? 0 : upper;
+    const unsigned untilTarget = countdown + (ticks - 1) * timing.spinnerPeriodFrames;
+    if (movesToEntry && needed >= untilTarget + timing.spinnerPeriodFrames) return upper;
+    return untilTarget + 1;
+}
+
+// The exit installs a known donor, without resetting the shared countdown.
+// It can skip ticks while moving. After settling, d enabled ticks take at
+// most d periods. Even if the first tick occurs immediately, the target
+// window stays open through d periods minus the input margin. Charge travel
+// and settling separately and use the shorter wait only inside that window.
+inline uint32_t PHOrbFishingReturnWaitFrames(unsigned table, unsigned leave, unsigned take,
+    unsigned returnMoves, const PHOrbTimedFishingTiming &timing) {
+    const auto upper = PHOrbFishingWaitUpperFrames(table,timing);
+    if (!upper || !timing.allowDonorWindow || !timing.minimumTakeCountdown || leave == take || !returnMoves) return upper;
+    const unsigned window = PHOrbFishingTicks(table,leave,take) * timing.spinnerPeriodFrames;
+    const uint64_t needed = uint64_t(returnMoves) * timing.framesPerMove + timing.minimumTakeCountdown;
+    return needed < window ? window + 1 : upper;
+}
+
+inline PHOrbTimedFishingReservation PHOrbFishingBudget(unsigned moves, unsigned takes,
+    uint32_t wait, const PHOrbTimedFishingTiming &timing) {
+    if ((takes && !wait) || !timing.remainingFrames || !timing.framesPerMove || !timing.settleFramesPerWait ||
         !timing.inputAndCaptureFrames || takes > PHOrbRouteMaxFishingExchanges) return {};
     const uint64_t move = uint64_t(moves) * timing.framesPerMove;
-    const uint64_t wait = uint64_t(takes) * waitUpper;
+    if (move > UINT32_MAX) return {};
     const uint64_t settle = (uint64_t(takes) + 1) * timing.settleFramesPerWait;
     const uint64_t required = move + wait + settle + timing.inputAndCaptureFrames;
     if (required > UINT32_MAX) return {};
@@ -52,19 +77,75 @@ inline PHOrbTimedFishingReservation PHOrbFishingReservation(unsigned table, unsi
         uint32_t(settle),uint32_t(required)};
 }
 
-// Use the same strict frame boundary for inventory preflight, beam depth
-// and the explanation shown when the leader plan has to change.
-inline unsigned PHOrbFishingStepLimit(unsigned table, unsigned takes,
+// Without an exchange list there is no verified donor order.
+inline PHOrbTimedFishingReservation PHOrbFishingReservation(unsigned table, unsigned moves,
+    unsigned takes, const PHOrbTimedFishingTiming &timing) {
+    const auto upper = PHOrbFishingWaitUpperFrames(table,timing);
+    if (!upper || takes > PHOrbRouteMaxFishingExchanges) return {};
+    return PHOrbFishingBudget(moves,takes,takes * upper,timing);
+}
+
+// The wait schedule depends on the verified exchanges and pacing, not the
+// remaining clock. Session still needs it to explain an exhausted clock.
+template <typename Exchange>
+inline bool PHOrbFishingRouteWaits(unsigned table, unsigned moves, const Exchange *exchanges,
+    unsigned takes, const PHOrbTimedFishingTiming &timing, uint32_t (&waits)[PHOrbRouteMaxFishingExchanges]) {
+    const auto upper = PHOrbFishingWaitUpperFrames(table,timing);
+    if (!upper || !exchanges || moves > PHOrbMaxSteps || takes > PHOrbRouteMaxFishingExchanges) return false;
+    unsigned taken = 0, returned = 0, previousExit = 0;
+    for (unsigned i = 0; i < takes; ++i) {
+        const auto &change = exchanges[i];
+        if (change.entry <= previousExit || change.exit != change.entry + 1 || change.exit > moves ||
+            change.take >= PHOrbBasicTypes || change.leave >= PHOrbBasicTypes) return false;
+        taken |= 1u << change.take;
+        returned |= 1u << change.leave;
+        if ((taken & returned) || ((taken | returned) & ~table)) return false;
+        waits[i] = i ? PHOrbFishingReturnWaitFrames(table,exchanges[i-1].leave,change.take,
+            change.entry - previousExit,timing) : upper;
+        previousExit = change.exit;
+    }
+    return true;
+}
+
+template <typename Exchange>
+inline PHOrbTimedFishingReservation PHOrbFishingRouteReservation(unsigned table, unsigned moves,
+    const Exchange *exchanges, unsigned takes, const PHOrbTimedFishingTiming &timing) {
+    uint32_t waits[PHOrbRouteMaxFishingExchanges]{};
+    if (!PHOrbFishingRouteWaits(table,moves,exchanges,takes,timing,waits)) return {};
+    const uint32_t total = std::accumulate(waits,waits + takes,0u);
+    auto result = PHOrbFishingBudget(moves,takes,total,timing);
+    if (result.valid) std::copy_n(waits,takes,result.waitFramesByTake);
+    return result;
+}
+
+inline unsigned PHOrbFishingStepLimitForWait(unsigned takes, uint32_t wait,
     const PHOrbTimedFishingTiming &timing, unsigned stepLimit) {
-    const auto fixed = PHOrbFishingReservation(table,0,takes,timing);
+    const auto fixed = PHOrbFishingBudget(0,takes,wait,timing);
     if (!fixed.fits) return 0;
     return std::min(stepLimit,(timing.remainingFrames - fixed.requiredFrames - 1) / timing.framesPerMove);
 }
 
-// Each explicit exchange needs a distinct entry and exit. Inventory may
-// still describe a more expensive option to explain a clock rejection.
+inline unsigned PHOrbFishingStepLimit(unsigned table, unsigned takes,
+    const PHOrbTimedFishingTiming &timing, unsigned stepLimit) {
+    const auto upper = PHOrbFishingWaitUpperFrames(table,timing);
+    if (!upper || takes > PHOrbRouteMaxFishingExchanges) return 0;
+    return PHOrbFishingStepLimitForWait(takes,takes * upper,timing,stepLimit);
+}
+
+// Count-only admission is optimistic. The first take pays all phases, each
+// return needs at least one enabled tick. This never authorizes a gesture.
 inline unsigned PHOrbFishingExchangeLimit(unsigned table, const PHOrbTimedFishingTiming &timing, unsigned stepLimit) {
-    unsigned takes = PHOrbRouteMaxFishingExchanges;
-    while (takes && PHOrbFishingStepLimit(table,takes,timing,stepLimit) < 2 * takes) --takes;
-    return takes;
+    const auto upper = PHOrbFishingWaitUpperFrames(table,timing);
+    if (!upper) return 0;
+    unsigned fastest = upper;
+    if (timing.allowDonorWindow && timing.minimumTakeCountdown) {
+        const uint64_t needed = uint64_t(timing.framesPerMove) + timing.minimumTakeCountdown;
+        const uint64_t ticks = needed / timing.spinnerPeriodFrames + 1;
+        fastest = unsigned(std::min<uint64_t>(upper,ticks * timing.spinnerPeriodFrames + 1));
+    }
+    for (unsigned n = PHOrbRouteMaxFishingExchanges; n; --n) {
+        const unsigned wait = upper + (n - 1) * fastest;
+        if (2 * n <= stepLimit && PHOrbFishingBudget(2 * n,n,wait,timing).fits) return n;
+    }
+    return 0;
 }

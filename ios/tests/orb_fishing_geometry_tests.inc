@@ -253,6 +253,16 @@ static void FishingGeometryTests() {
     // impossibility invariant and four-step witness above. Their execution is
     // deferred until the next explicit build/test request.
     std::atomic_bool cancel{false}; PHOrbMultiFishingResult result{};
+    // A +1 exchange costs 185 frames. Every +2 costs at least 226. On the
+    // full table all four geometry slots can go to affordable +1 variants.
+    const PHOrbTimedFishingTiming shortClock{200,2,6,12,30,PHOrbFishingMinimumCountdown};
+    PHOrbSolveMultiFishing(fullTable,options,nullptr,shortClock,6,cancel,result,2);
+    const auto &plans = result.inventory;
+    Check(plans.count == 1 + PHOrbMultiFishingMaxGeometryPlans && plans.geometrySelectionTruncated &&
+        std::all_of(plans.plans + 1,plans.plans + plans.count,[](const auto &plan) {
+            return plan.geometryExtraExchanges == 1 && plan.minimumWaitFrames == 157;
+        }),"an unaffordable geometry depth cannot take a slot from any affordable donor variant");
+
     const PHOrbTimedFishingTiming timing{600,4,12,24,10};
     for (unsigned extra : {0u,1u}) {
         const auto status = PHOrbSolveMultiFishing(board,options,nullptr,timing,6,cancel,result,extra);

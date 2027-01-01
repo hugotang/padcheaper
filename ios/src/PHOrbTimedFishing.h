@@ -53,10 +53,9 @@ bool PHOrbReplayTimedFishing(const PHOrbBoard &board, const PHOrbTimedFishingRou
 bool PHOrbEvaluateTimedFishing(const PHOrbBoard &board, const PHOrbTimedFishingRoute &route,
     const PHOrbSolveOptions &options, PHOrbEvaluation &result) noexcept;
 
-// Offline arithmetic only: these caller-supplied assumptions are not native
-// timing evidence. Reserve a full advancing cycle per take, and another if
-// capture depends on a subset of colors. Settle time is charged before each
-// wait; inputAndCaptureFrames also covers grab/release and capture uncertainty.
+// Shared planning clock. The conditional offline planner reserves a full
+// cycle per take and another for a phase-dependent release. Session supplies
+// live counters and a minimum input window for explicit exchanges.
 struct PHOrbTimedFishingTiming {
     uint32_t remainingFrames = 0, framesPerMove = 0;
     uint32_t settleFramesPerWait = 0, inputAndCaptureFrames = 0;
@@ -64,11 +63,15 @@ struct PHOrbTimedFishingTiming {
     // Multi-take only: zero retains the legacy full-cycle offline model.
     // A caller using the tighter wait bound must enforce this live window too.
     uint16_t minimumTakeCountdown = 0;
+    // Session enables directed returns only on a native single-player clock.
+    bool allowDonorWindow = true;
 };
 struct PHOrbTimedFishingReservation {
-    bool valid = false, fits = false; // fits is never a live execution gate.
+    bool valid = false, fits = false; // Session also verifies the live window at each step.
     uint32_t moveFrames = 0, takeWaitFrames = 0, releaseWaitFrames = 0;
     uint32_t settleFrames = 0, requiredFrames = 0;
+    // Populated for a concrete multi-fishing route, in entry order.
+    uint32_t waitFramesByTake[PHOrbRouteMaxFishingExchanges]{};
 };
 PHOrbTimedFishingReservation PHOrbReserveTimedFishing(const PHOrbBoard &board,
     const PHOrbTimedFishingRoute &route, const PHOrbTimedFishingTiming &timing) noexcept;

@@ -246,10 +246,12 @@ NSDictionary *TeamTurnFallbackTrace(NSDictionary *search, NSString *tier, NSStri
     NSMutableArray<NSArray *> *choices = [NSMutableArray array];
     NSDictionary *coverage = search[@"multiFishingCoverage"];
     BOOL complete = ![coverage[@"unsearchedCells"] count];
-    BOOL selectionTruncated = NO, inventoryExamined = NO;
+    BOOL selectionTruncated = NO, inventoryExamined = NO, anyPlanTimeFits = NO;
     for (NSDictionary *attempt in search[@"multiFishingAttempts"]) {
         if ([attempt[@"attackQuality"] boolValue]) continue;
         inventoryExamined |= [attempt[@"inventoryValid"] boolValue];
+        // A longer sequence can reach different colors in fewer ticks.
+        anyPlanTimeFits |= [attempt[@"anyPlanTimeFits"] boolValue];
         complete &= [attempt[@"minimumKnown"] boolValue];
         if (![attempt[@"minimumFound"] boolValue]) continue;
         if (!best || [attempt[@"minimumExchanges"] unsignedIntValue] < [best[@"minimumExchanges"] unsignedIntValue]) {
@@ -258,6 +260,11 @@ NSDictionary *TeamTurnFallbackTrace(NSDictionary *search, NSString *tier, NSStri
             [choices removeAllObjects];
         }
         if (![attempt[@"minimumExchanges"] isEqual:best[@"minimumExchanges"]]) continue;
+        // Different entrances can retain different donors. Report the widest
+        // affordable window across attempts with the same minimum take count.
+        NSNumber *steps = attempt[@"maximumStepsAtMinimum"], *previous = best[@"maximumStepsAtMinimum"];
+        if ([steps isKindOfClass:NSNumber.class] &&
+            (![previous isKindOfClass:NSNumber.class] || steps.unsignedIntValue > previous.unsignedIntValue)) best = attempt;
         selectionTruncated |= [attempt[@"planSelectionTruncated"] boolValue];
         for (NSArray *take in attempt[@"minimumTakeOptions"])
             if (![choices containsObject:take]) [choices addObject:take];
@@ -271,10 +278,11 @@ NSDictionary *TeamTurnFallbackTrace(NSDictionary *search, NSString *tier, NSStri
             [alternatives componentsJoinedByString:@"或"]];
         [message appendFormat:complete ? @"，至少撈 %u 次" : @"，已找到的方案最少撈 %u 次",takes];
         if ([best[@"maximumStepsAtMinimum"] isKindOfClass:NSNumber.class]) {
-            [message appendFormat:@"，可用 %@ 幀，最多 %@ 步",best[@"availableFrames"],best[@"maximumStepsAtMinimum"]];
+            [message appendFormat:@"，可用 %@ 幀，撈 %u 次的方案最多 %@ 步",best[@"availableFrames"],takes,best[@"maximumStepsAtMinimum"]];
             if (![best[@"minimumTimeFits"] boolValue]) {
-                blocker = @"insufficient-time";
                 [message appendFormat:@"，進出轉轉就需要 %u 步",2 * takes];
+                if (anyPlanTimeFits) [message appendString:@"，另有撈取次數較多的方案通過時間預檢"];
+                else blocker = @"insufficient-time";
             }
         }
     } else if (!best) {
@@ -311,6 +319,7 @@ NSDictionary *TeamTurnFallbackTrace(NSDictionary *search, NSString *tier, NSStri
         @"fixedColorDeficits":[deficits copy], @"minimumTakeOptions":[choices copy], @"minimumKnown":@(best && complete),
         @"planSelectionTruncated":@(selectionTruncated),
         @"minimumScope":best ? @"restricted-net-inventory" : @"fixed-color-lower-bound",
+        @"anyPlanTimeFits":best ? @(anyPlanTimeFits) : (id)NSNull.null,
         @"fishingBlocker":blocker, @"minimumExchanges":best[@"minimumExchanges"] ?: NSNull.null,
         @"availableFrames":best[@"availableFrames"] ?: search[@"timing"][@"moveBudgetFrames"] ?: NSNull.null,
         @"maximumStepsAtMinimum":best[@"maximumStepsAtMinimum"] ?: NSNull.null};

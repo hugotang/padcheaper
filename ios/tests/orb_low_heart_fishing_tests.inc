@@ -84,10 +84,12 @@ static void CheckColumnFishingSearch(const char *name, const PHOrbBoard &board, 
     const auto status = PHOrbSolveMultiFishing(board,options,nullptr,timing,PHOrbMultiFishingMaxExchanges,
         cancel,result,PHOrbMultiFishingMaxGeometryExtra);
     const auto &route = result.route;
-    std::printf("Column fishing %s status=%u takes=%u steps=%u frames=%u available=%u budgetMS=%u ms=%u guide=%u checks=%u\n",
+    std::printf("Column fishing %s status=%u takes=%u steps=%u frames=%u available=%u budgetMS=%u ms=%u guide=%u checks=%u "
+        "wait=%u firstLeave=%u returnMoves=%u\n",
         name,unsigned(status),unsigned(route.exchangeCount),route.count ? route.count - 1u : 0u,
         result.reservation.requiredFrames,timing.remainingFrames,options.milliseconds,result.elapsedMS,
-        result.columnGuideCandidates,result.columnGuideChecks);
+        result.columnGuideCandidates,result.columnGuideChecks,result.reservation.takeWaitFrames,
+        unsigned(route.exchanges[0].leave),route.exchangeCount > 1 ? unsigned(route.exchanges[1].entry - route.exchanges[0].exit) : 0u);
     PHOrbBoard finish{};
     PHOrbEvaluation checked{};
     const bool solved = status == PHOrbSolveStatus::Solved && route.count >= 2 && !board.fixedStart &&
@@ -157,23 +159,26 @@ static void RecordedLowHeartFishingTests() {
     // G95 captured the raw counter only. The 30-frame debit is hypothetical.
     auto raw = adjusted; raw.remainingFrames = 420;
     const auto full = PHOrbReserveMultiFishing(large,complete,raw);
-    Check(full.fits && full.requiredFrames == 400 && !PHOrbReserveMultiFishing(large,complete,adjusted).fits,
-        "G95 double-light recipe fits the raw clock but exceeds a synthetic 390-frame budget");
+    Check(full.fits && full.requiredFrames == 334 && full.waitFramesByTake[1] == 91 &&
+        PHOrbReserveMultiFishing(large,complete,adjusted).fits,
+        "G95 can take a step away from the spinner and return for a second heart within 390 frames");
     auto attack = two;
     attack.goals = Goals(PHOrbGoalPureColumn,8);
     attack.goals.items[attack.goals.count++] = {PHOrbGoalFour,32,1,0};
     const auto fallback = CheckLowHeartPath(large,attack,
         {29,28,22,15,20,26,21,16,11,10,15,16,9,14,8,15,20,25,26,25,19,14}, {17,19},1);
     const auto shorter = PHOrbReserveMultiFishing(large,fallback,adjusted);
-    Check(shorter.fits && shorter.requiredFrames == 386 && shorter.takeWaitFrames == 314,
+    Check(shorter.fits && shorter.requiredFrames == 320 && shorter.takeWaitFrames == 248,
         "G95 leader-attack fallback keeps two real heart takes and a heart four in 21 steps");
 
     CheckColumnFishingSearch("G52",small,one,adjusted,5,1);
     CheckColumnFishingSearch("G95",large,two,raw,5,2);
-    Check(PHOrbFishingStepLimit(large.spinnerColors,2,adjusted,two.steps) == 22 &&
-        !PHOrbFishingReservation(large.spinnerColors,23,2,adjusted).fits,
-        "the hypothetical G95 debit excludes even a 23-step two-take route at exactly 390 frames");
-    CheckColumnFishingSearch("G95-attack",large,attack,adjusted,5,2);
+    CheckColumnFishingSearch("G95-debit",large,two,adjusted,5,2);
+    auto tight = adjusted; tight.remainingFrames = 324;
+    Check(PHOrbFishingStepLimitForWait(2,full.takeWaitFrames,tight,two.steps) == 22 &&
+        !PHOrbFishingBudget(23,2,full.takeWaitFrames,tight).fits && !PHOrbReserveMultiFishing(large,complete,tight).fits,
+        "a larger hypothetical G95 debit limits the full recipe to 22 moves with a wood donor");
+    CheckColumnFishingSearch("G95-attack",large,attack,tight,5,2);
 
     // Swap light/heart for dark/fire and remove thorns so healing is optional.
     auto recolored = small;

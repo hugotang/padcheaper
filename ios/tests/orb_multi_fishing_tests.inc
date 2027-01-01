@@ -76,8 +76,13 @@ static void MultiFishingRecordedTwoHeartTests() {
         const auto status = PHOrbSolveMultiFishing(board,options,nullptr,RecordedHeartTiming,PHOrbMultiFishingMaxExchanges,
             cancel,result,PHOrbMultiFishingMaxGeometryExtra);
         PHOrbBoard replay{};
+        const auto &first = result.route.exchanges[0], &second = result.route.exchanges[1];
+        const unsigned gap = second.entry - first.exit;
+        const unsigned window = first.leave == 2 ? 90 : 60; // Only wood and light are available.
+        const unsigned secondWait = gap * 2 + 6 < window ? window + 1 : 157;
         const bool solved = status == PHOrbSolveStatus::Solved && result.route.exchangeCount == 2 &&
-            result.route.plan.take[5] == 2 && result.reservation.fits && result.reservation.takeWaitFrames == 314 &&
+            result.route.plan.take[5] == 2 && result.reservation.fits && (first.leave == 2 || first.leave == 3) &&
+            result.reservation.takeWaitFrames == 157 + secondWait && result.reservation.waitFramesByTake[1] == secondWait &&
             result.firstSolutionMicros / 1000 <= result.elapsedMS &&
             PHOrbReplayMultiFishing(board,result.route,result.route.count - 1,replay);
         std::printf("7843-2 B4 G%u: status=%u replayed=%u heartTakes=%u steps=%u budgetMS=%u elapsedMS=%u firstSolutionMS=%.3f\n",
@@ -176,14 +181,14 @@ static void MultiFishingTakeChoiceTests() {
 
 static void FixedStartFishingDonorTest() {
     // The two nearest water orbs could pay for two fire takes on paper,
-    // but the orb at cell 8 is held. Three or more takes miss this clock.
+    // but the orb at cell 8 is held. Keep the all-phase admission case here.
     auto board = Board(6,5,1);
     const uint8_t types[] = {2,2,2,2,2,3, 3,0,1,0,3,3, 3,1,2,2,3,4, 4,0,4,4,4,4, 5,5,5,5,5,5};
     std::copy_n(types,std::size(types),board.types);
     board.spinnerMask = UINT64_C(1) << 14; board.spinnerColors = 63; board.fixedStart = 9;
     auto options = PHOrbOptionsForQuality(PHOrbSearchQuality::Thorough);
     options.fishCell = 14; options.diagonal = false; options.goals = Goals(PHOrbGoalL,3);
-    const PHOrbTimedFishingTiming timing{390,2,6,12,30,PHOrbFishingMinimumCountdown};
+    const PHOrbTimedFishingTiming timing{390,2,6,12,30,PHOrbFishingMinimumCountdown,false};
     std::atomic_bool cancel{false};
     PHOrbMultiFishingResult result{};
     const auto status = PHOrbSolveMultiFishing(board,options,nullptr,timing,PHOrbMultiFishingMaxExchanges,

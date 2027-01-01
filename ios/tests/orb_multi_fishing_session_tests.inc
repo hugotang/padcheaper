@@ -63,6 +63,34 @@ static bool MultiFishingSessionWait(PHOrbSession *session, FakeOrbEngine *engine
     [session queueStop:@"multi-take wait fixture ended"]; Tick(session,engine,Frame());
     return false;
 }
+static void AlternativeFishingClockSessionTests() {
+    // Fire/wood/light/dark cycle. Two fire takes cost 97+91+38 = 226,
+    // three light takes cost 97+31+31+48 = 207. Only cells 8 and 15 can
+    // donate, so even an affordable three-take plan needs the leader retry.
+    for (unsigned frames : {225u,207u}) {
+        auto engine = MultiFishingSessionEngine(false,29);
+        auto &state = engine->live;
+        state.board.types[9] = 0; state.board.types[10] = 2;
+        state.fps = 30; state.spinnerPeriodFrames = state.spinnerCountdown = 30;
+        state.remainingFrames = frames;
+        auto &leader = state.assistRecovery;
+        leader.leaderSignature = 77; leader.leaderGoalsKnown = leader.leaderAttackFloorKnown = true;
+        leader.leaderGoals.count = 1;
+        leader.leaderGoals.items[0] = {PHOrbGoalMatch,4,1,3};
+        auto session = AssistSession(engine,AssistSettings(NO,@[@{@"kind":@"match",@"colors":@9,@"count":@1,@"length":@3}]));
+        const bool armed = UntilPhase(session,engine,@"arming"), fits = frames > 207;
+        NSDictionary *snapshot = session.snapshot;
+        NSDictionary *attempt = [snapshot[@"lastFailedSearch"][@"multiFishingAttempts"] firstObject];
+        NSDictionary *fallback = snapshot[@"searchTrace"][@"turnObjectives"][@"teamTurnFallback"];
+        Check(armed && !engine->stages && [attempt[@"minimumExchanges"] isEqual:@2] &&
+            [attempt[@"minimumRequiredFrames"] isEqual:@226] && [attempt[@"minimumTimeFits"] isEqual:@NO] &&
+            [attempt[@"maximumStepsAtMinimum"] isEqual:@(fits ? 3 : 0)] && [attempt[@"anyPlanTimeFits"] isEqual:@(fits)] &&
+            [fallback[@"anyPlanTimeFits"] isEqual:@(fits)] && [fallback[@"fishingBlocker"] isEqual:fits ? @"" : @"insufficient-time"] &&
+            [fallback[@"message"] containsString:@"另有撈取次數較多的方案"] == fits,
+            "the fastest inventory can require more takes than the smallest one, even when the graph blocks it");
+        [session queueStop:@"end alternative fishing clock fixture"];
+    }
+}
 static void FirstSwapClockSessionTests() {
     {
         auto engine = [FakeOrbEngine new];
@@ -77,8 +105,8 @@ static void FirstSwapClockSessionTests() {
     }
     // Synthetic G117 clock transitions. Extend the small graph so the first
     // move (4 -> 3) precedes both takes, e.g. 4,3,8,14,7,14,15.
-    enum Scenario { ShortAtSearch, ShortWhileArming, UnexpectedDrop, EmergencyStop, EnoughTime };
-    for (auto scenario : {ShortAtSearch,ShortWhileArming,UnexpectedDrop,EmergencyStop,EnoughTime}) {
+    enum Scenario { ShortAtSearch, ShortWhileArming, UnexpectedDrop, EmergencyStop, EmptyClock, EnoughTime };
+    for (auto scenario : {ShortAtSearch,ShortWhileArming,UnexpectedDrop,EmergencyStop,EmptyClock,EnoughTime}) {
         auto engine = MultiFishingSessionEngine(false,63);
         auto &state = engine->live;
         state.board.fixedStart = 5;
@@ -87,9 +115,12 @@ static void FirstSwapClockSessionTests() {
         state.fps = 30; state.spinnerPeriodFrames = state.spinnerCountdown = 30;
         engine->nativeSettleFrames = 6;
         state.remainingFrames = 420; state.firstSwapPending = true;
-        state.firstSwapModifierTenths = scenario == ShortAtSearch ? 23 : 15;
-        engine->nativeFirstSwapFrames = scenario == UnexpectedDrop ? 340 : 375;
-        if (scenario == EmergencyStop) engine->nativeFirstSwapFrames = 13;
+        // The first heart reserves 157 frames and the second follows a wood
+        // exit in at most 91. Settling and release add 30, four swaps add 8.
+        state.firstSwapModifierTenths = scenario == ShortAtSearch ? 45 : 15;
+        engine->nativeFirstSwapFrames = scenario == UnexpectedDrop ? 270 : 375;
+        const bool emergency = scenario == EmergencyStop || scenario == EmptyClock;
+        if (emergency) engine->nativeFirstSwapFrames = scenario == EmptyClock ? 1 : 13;
         auto &leader = state.assistRecovery;
         leader.leaderSignature = 77; leader.leaderGoalsKnown = leader.leaderAttackFloorKnown = true;
         leader.leaderGoals.count = 1;
@@ -106,7 +137,7 @@ static void FirstSwapClockSessionTests() {
             NSDictionary *objectives = trace[@"turnObjectives"];
             NSDictionary *fallback = objectives[@"teamTurnFallback"];
             NSArray *hearts = @[@0,@0,@0,@0,@0,@2];
-            Check([attempt[@"availableFrames"] isEqual:@351] && [attempt[@"minimumRequiredFrames"] isEqual:@352] &&
+            Check([attempt[@"availableFrames"] isEqual:@285] && [attempt[@"minimumRequiredFrames"] isEqual:@286] &&
                 [attempt[@"minimumTimeFits"] isEqual:@NO] && [attempt[@"plansTimeRejected"] unsignedIntValue] &&
                 [attempt[@"minimumExchanges"] isEqual:@2] && [attempt[@"maximumStepsAtMinimum"] isEqual:@3] &&
                 [attempt[@"minimumTakeOptions"] isEqual:@[hearts]] &&
@@ -118,13 +149,13 @@ static void FirstSwapClockSessionTests() {
                 [fallback[@"status"] isEqual:failed[@"status"]] && [fallback[@"fixedColorDeficits"] isEqual:hearts] &&
                 [fallback[@"minimumKnown"] isEqual:@YES] && [fallback[@"minimumTakeOptions"] isEqual:@[hearts]] &&
                 [fallback[@"minimumExchanges"] isEqual:@2] && [fallback[@"maximumStepsAtMinimum"] isEqual:@3] &&
-                [fallback[@"availableFrames"] isEqual:@351] &&
+                [fallback[@"availableFrames"] isEqual:@285] &&
                 [[snapshot[@"spinnerHistory"] lastObject][@"teamTurnFallback"] isEqual:fallback],
                 "the leader retry retains the failed recipe generation and its two-heart budget in spinner history");
             NSString *reason = objectives[@"teamTurnReason"];
             Check([reason isKindOfClass:NSString.class] && [reason containsString:@"原配方"] &&
                 [reason containsString:@"心 2 顆"] && [reason containsString:@"撈 2 次"] &&
-                [reason containsString:@"351 幀"] && [reason containsString:@"3 步"] && [reason containsString:@"攻擊"] &&
+                [reason containsString:@"285 幀"] && [reason containsString:@"3 步"] && [reason containsString:@"攻擊"] &&
                 [snapshot[@"goalPlan"][@"teamTurnReason"] isEqual:reason],
                 "the displayed leader-attack reason explains missing hearts, required takes and the previous step limit");
             [session queueStop:@"end first swap fallback fixture"]; continue;
@@ -132,13 +163,13 @@ static void FirstSwapClockSessionTests() {
         Check([trace[@"timing"][@"remainingFrames"] isEqual:@420] && [trace[@"timing"][@"moveBudgetFrames"] isEqual:@375] &&
             [trace[@"fishingExchanges"] count] == 2 && [trace[@"colorPhases"][@"originalLeaderMet"] isEqual:@YES],
             "the affordable full prediction satisfies the leader with two takes");
-        if (scenario == ShortWhileArming) state.firstSwapModifierTenths = 23;
-        if (scenario == EmergencyStop) {
+        if (scenario == ShortWhileArming) state.firstSwapModifierTenths = 45;
+        if (emergency) {
             for (unsigned i = 0; i < 60 && !state.moves; ++i) Tick(session,engine,Frame(),1.0 / 30,0.008);
             NSDictionary *stopped = [session.snapshot[@"executionHistory"] lastObject];
             Check(state.moves == 1 && state.dragged && !engine->allowedSpinnerCell && !engine->releases &&
                 [session.snapshot[@"phase"] isEqual:@"releasing"] && [stopped[@"confirmedSteps"] isEqual:@1] &&
-                [stopped[@"firstSwapClock"][@"remainingFrames"] isEqual:@12] &&
+                [stopped[@"firstSwapClock"][@"remainingFrames"] isEqual:@(engine->nativeFirstSwapFrames - 1)] &&
                 [stopped[@"firstSwapClock"][@"elapsedMS"] isEqual:stopped[@"fishingTimeFailure"][@"elapsedMS"]],
                 "the native frame at the emergency margin records the accepted swap and revokes further input immediately");
         }
@@ -154,17 +185,19 @@ static void FirstSwapClockSessionTests() {
         NSDictionary *record = [session.snapshot[@"executionHistory"] lastObject];
         Check(engine->releases == 1 && !state.dragged && !engine->allowedSpinnerCell &&
             [record[@"dragClock"][@"firstSwapPending"] isEqual:@YES] && [record[@"fishingTiming"][@"availableFrames"] isEqual:@375] &&
+            [record[@"fishingTiming"][@"waitFramesByTake"] isEqual:@[@157,@91]] &&
             [record[@"firstSwapClock"][@"firstSwapPending"] isEqual:@NO] && [summary[@"predictedOriginalLeaderMet"] isEqual:@YES],
             "a single native release retains pickup and first swap clocks alongside the full prediction");
-        if (scenario == UnexpectedDrop || scenario == EmergencyStop) {
+        if (scenario == UnexpectedDrop || emergency) {
             NSDictionary *failure = record[@"fishingTimeFailure"];
             Check(state.moves == 1 && [record[@"confirmedSteps"] isEqual:@1] &&
                 [record[@"status"] isEqual:@"cancelled-released"] && [record[@"releaseConfirmed"] boolValue] &&
                 ![record[@"releaseEvaluation"] count] && ![record[@"fishEntries"] count] && ![session.snapshot[@"completed"] unsignedIntValue] &&
                 summary[@"originalLeaderMet"] == NSNull.null && summary[@"originalLeaderSource"] == NSNull.null &&
                 [failure[@"pendingTakes"] isEqual:@2] && [failure[@"observedWait"] isEqual:@NO] &&
-                [failure[@"availableFrames"] isEqual:@(scenario == EmergencyStop ? 12 : 339)] &&
-                [failure[@"requiredFrames"] isEqual:@(344 + 2 * ([trace[@"path"] count] - 2))] &&
+                [failure[@"availableFrames"] isEqual:@(engine->nativeFirstSwapFrames - 1)] &&
+                [failure[@"nextWaitFrames"] isEqual:@157] &&
+                [failure[@"requiredFrames"] isEqual:@(278 + 2 * ([trace[@"path"] count] - 2))] &&
                 [failure isEqual:session.snapshot[@"lastSpinnerFailure"][@"fishingTimeFailure"]],
                 "an unexpected first swap loss stops before either take and keeps the failed budget through cleanup");
         } else {
@@ -178,6 +211,7 @@ static void FirstSwapClockSessionTests() {
     }
 }
 static void MultiFishingSessionTests() {
+    AlternativeFishingClockSessionTests();
     FirstSwapClockSessionTests();
     // The same two takes work with one source or three spinner cells. The
     // unrelated cells remain blocked and retain their shared phase; the used

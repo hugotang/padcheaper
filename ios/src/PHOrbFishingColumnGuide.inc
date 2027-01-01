@@ -6,7 +6,7 @@ class FishingColumnGuide {
     std::vector<Layout> _layouts;
     const Context &_context;
     unsigned _source, _fourColor = 0, _columnColor = 0;
-    bool _packed = false;
+    bool _packed = false, _needsExtraGroup = false;
 
     unsigned distance(unsigned from, Bits targets) const {
         if (targets & (Bits(1) << from)) return 0;
@@ -54,6 +54,7 @@ public:
             }
         }
         if (four == PHOrbMaxGoals || column == PHOrbMaxGoals || _fourColor == _columnColor) return;
+        _needsExtraGroup = context.fixedDemand[_columnColor].groups > count;
         remaining[_fourColor] -= 4;
         if (remaining[_columnColor] < count * context.height) return;
         remaining[_columnColor] -= count * context.height;
@@ -134,6 +135,10 @@ public:
                 Bits projected = (columns & ~cursor & ~layout.four) | layout.columns;
                 if (_context.spinnerColors & (1u << _columnColor)) projected |= _context.dynamicSpinners;
                 cost += 2 * Count(MarkedRuns(projected,_context) & layout.border);
+                // A second same-color group must survive outside the isolated
+                // column. Give no credit here for a transient spinner color.
+                if (_needsExtraGroup && !MarkedRuns(columns & ~(layout.columns | layout.border | layout.four),_context))
+                    cost += 2;
             }
             if (cost >= best) continue;
             cost += 3 * (extraDistance(off,holes) + pendingDistance(holes,pending));

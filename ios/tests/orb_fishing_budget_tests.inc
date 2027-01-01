@@ -1,6 +1,21 @@
 // Private scheduling contract: fixed shares, no wall-clock expectations and
 // no requirement that a particular machine rediscovers a route in a deadline.
 static void FishingBudgetTests() {
+    // Two dark donors both prefer the one heart target. The other paid
+    // return has to reach wood, and the light donor can be left last.
+    PHOrbAssistFishingPlan mixed{};
+    mixed.exchangeCount = 3;
+    mixed.take[2] = 2; mixed.take[5] = 1;
+    mixed.leave[4] = 2; mixed.leave[3] = 1;
+    PHOrbTimedFishingTiming timing{390,2,6,12,30,PHOrbFishingMinimumCountdown};
+    mixed.minimumWaitFrames = FishingInventoryWait(63,mixed,timing);
+    Check(mixed.minimumWaitFrames == 157 + 31 + 121 && FishingPlanSteps(mixed,timing,48) == 22,
+        "the cheapest mixed order charges distinct targets and donors, with one free last donor");
+    timing.allowDonorWindow = false;
+    mixed.minimumWaitFrames = FishingInventoryWait(63,mixed,timing);
+    Check(mixed.minimumWaitFrames == 471 && !FishingPlanSteps(mixed,timing,48),
+        "the same inventory needs all-phase waits on a clock without directed returns");
+
     PHOrbAssistFishingInventory inventory{};
     inventory.count = 12;
     for (unsigned p = 0; p < inventory.count; ++p) {

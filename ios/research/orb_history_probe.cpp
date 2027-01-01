@@ -150,10 +150,24 @@ static bool ReplayTakes(const RecordedPuzzle &input, const PHOrbMultiFishingResu
 
 enum class Target { Goals, FirstEight, PhoneAttack };
 
+// The same probe is built against each revision's own timing header.
+template<typename Timing> static auto UsesDonorWindow(const Timing &timing, int) -> decltype(timing.allowDonorWindow) {
+    return timing.allowDonorWindow;
+}
+template<typename Timing> static bool UsesDonorWindow(const Timing &, long) { return false; }
+
 static bool MeetsTarget(Target target, const RecordedPuzzle &input, const PHOrbEvaluation &value,
     const PHOrbMultiFishingResult &takes) {
-    if (input.options.fishCell >= 0) return takes.route.exchangeCount == 2 && takes.route.plan.take[5] == 2 &&
-        takes.reservation.takeWaitFrames == 314;
+    if (input.options.fishCell >= 0) {
+        if (takes.route.exchangeCount != 2 || takes.route.plan.take[5] != 2) return false;
+        // Independent check for G10/G12. Only wood and light can be returned.
+        const auto &first = takes.route.exchanges[0], &second = takes.route.exchanges[1];
+        if (first.leave != 2 && first.leave != 3) return false;
+        const unsigned window = first.leave == 2 ? 90 : 60;
+        const unsigned gap = second.entry - first.exit;
+        const bool directed = UsesDonorWindow(RecordedHeartTiming,0) && gap * 2 + 6 < window;
+        return takes.reservation.takeWaitFrames == 157 + (directed ? window + 1 : 157);
+    }
     if (target == Target::FirstEight) return value.firstWaveCombos >= 8 && value.attackBaselineKnown;
     if (target == Target::PhoneAttack) {
         PHOrbEvaluation reference{};

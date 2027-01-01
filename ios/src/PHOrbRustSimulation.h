@@ -124,3 +124,37 @@ struct PHOrbRustInventoryComparison {
 
 PHOrbRustInventoryComparison PHOrbCompareRustInventory(const PHOrbBoard &board,
     const PHOrbGoalSet &goals) noexcept;
+
+// The timing ABI sees only the verified list of exchanges and the frozen
+// planning clock. No live state or input permissions cross this boundary.
+struct PHOrbRustFishingTiming {
+    uint32_t remainingFrames, framesPerMove, settleFramesPerWait, inputAndCaptureFrames;
+    uint16_t spinnerPeriodFrames, minimumTakeCountdown, spinnerColors;
+    uint8_t moves, exchangeCount;
+    PHOrbFishingExchange exchanges[PHOrbRouteMaxFishingExchanges];
+};
+struct PHOrbRustFishingReservation {
+    uint32_t waits[PHOrbRouteMaxFishingExchanges];
+    uint32_t moveFrames, takeWaitFrames, settleFrames, requiredFrames, fits;
+};
+static_assert(PHOrbRouteMaxFishingExchanges == 6 && PHOrbMaxSteps == 48);
+static_assert(sizeof(PHOrbFishingExchange) == 4 && offsetof(PHOrbFishingExchange, exit) == 1 &&
+              offsetof(PHOrbFishingExchange, take) == 2 && offsetof(PHOrbFishingExchange, leave) == 3);
+static_assert(sizeof(PHOrbRustFishingTiming) == 48 && offsetof(PHOrbRustFishingTiming, spinnerPeriodFrames) == 16 &&
+              offsetof(PHOrbRustFishingTiming, spinnerColors) == 20 && offsetof(PHOrbRustFishingTiming, moves) == 22 &&
+              offsetof(PHOrbRustFishingTiming, exchanges) == 24);
+static_assert(sizeof(PHOrbRustFishingReservation) == 44 && offsetof(PHOrbRustFishingReservation, moveFrames) == 24 &&
+              offsetof(PHOrbRustFishingReservation, requiredFrames) == 36 && offsetof(PHOrbRustFishingReservation, fits) == 40);
+
+extern "C" PHOrbRustFishingReservation ph_orb_fishing_timing_v1(PHOrbRustFishingTiming timing);
+
+struct PHOrbRustFishingComparison {
+    const char *status;
+    const char *reason = "";
+    int exchange = -1;
+    bool usedRust = false;
+    PHOrbRustFishingReservation reservation{};
+};
+struct PHOrbTimedFishingTiming;
+PHOrbRustFishingComparison PHOrbCompareRustFishingTiming(uint16_t table, const PHOrbRoute &route,
+    const PHOrbTimedFishingTiming &timing) noexcept;

@@ -179,9 +179,105 @@ bool AssistInventoryPasses(const Inventory &fixed, const PHOrbBoard &board, cons
         }
     return true;
 }
+// The last exit needs no return. For a single target this is exact at
+// immediate re-entry. For mixed targets it can reuse a cheap target, so it
+// is only a lower bound for pruning a partially ordered route.
+using FishingReturnCosts = std::array<uint32_t,PHOrbBasicTypes>;
+template <typename Counts>
+uint32_t FishingPendingWait(const Counts &donors, const FishingReturnCosts &costs) {
+    uint32_t total = 0, last = 0;
+    for (unsigned c = 0; c < PHOrbBasicTypes; ++c) if (donors[c]) {
+        total += donors[c] * costs[c];
+        last = std::max(last,costs[c]);
+    }
+    return total - last;
+}
+
+// An inventory has no order yet. Its first target pays the all-phase wait,
+// and the last donor has no next target. Match the other n-1 donors to n-1
+// distinct takes, assuming immediate re-entry. Take and leave colors are
+// disjoint, so any such pairing can be ordered before considering geometry.
+uint32_t FishingInventoryWait(unsigned table, const PHOrbAssistFishingPlan &plan,
+    const PHOrbTimedFishingTiming &timing) {
+    const unsigned count = plan.exchangeCount;
+    const auto upper = PHOrbFishingWaitUpperFrames(table,timing);
+    if (count < 2 || !timing.minimumTakeCountdown || !timing.allowDonorWindow) return count * upper;
+    for (unsigned take = 0; take < PHOrbBasicTypes; ++take) if (plan.take[take] == count) {
+        FishingReturnCosts costs{};
+        for (unsigned c = 0; c < PHOrbBasicTypes; ++c) if (plan.leave[c])
+            costs[c] = PHOrbFishingReturnWaitFrames(table,c,take,1,timing);
+        return upper + FishingPendingWait(plan.leave,costs);
+    }
+    unsigned targets[PHOrbAssistFishingMaxExchanges]{}, index = 0;
+    for (unsigned color = 0; color < PHOrbBasicTypes; ++color)
+        for (unsigned i = 0; i < plan.take[color]; ++i) targets[index++] = color;
+
+    const unsigned all = (1u << count) - 1;
+    std::array<uint32_t,1u << PHOrbAssistFishingMaxExchanges> cost;
+    std::fill_n(cost.begin(),all + 1,UINT32_MAX);
+    cost[0] = upper;
+    for (unsigned donor = 0; donor < PHOrbBasicTypes; ++donor) {
+        if (!plan.leave[donor]) continue;
+        unsigned waits[PHOrbAssistFishingMaxExchanges]{};
+        for (unsigned i = 0; i < count; ++i)
+            waits[i] = PHOrbFishingReturnWaitFrames(table,donor,targets[i],1,timing);
+        for (unsigned n = 0; n < plan.leave[donor]; ++n) {
+            // Descending masks let this donor be skipped or used exactly once.
+            for (unsigned used = all; used-- > 0;) {
+                if (cost[used] == UINT32_MAX) continue;
+                for (unsigned left = all ^ used; left; left &= left - 1) {
+                    const unsigned target = unsigned(__builtin_ctz(left));
+                    auto &next = cost[used | (1u << target)];
+                    next = std::min(next,cost[used] + waits[target]);
+                }
+            }
+        }
+    }
+    uint32_t best = count * upper;
+    for (unsigned first = 0; first < count; ++first) best = std::min(best,cost[all ^ (1u << first)]);
+    return best;
+}
+
+unsigned FishingPlanSteps(const PHOrbAssistFishingPlan &plan, const PHOrbTimedFishingTiming &timing,
+    unsigned stepLimit) {
+    const auto steps = PHOrbFishingStepLimitForWait(plan.exchangeCount,plan.minimumWaitFrames,timing,stepLimit);
+    return steps >= 2u * plan.exchangeCount ? steps : 0;
+}
+
+size_t PrioritizeTimedFishingPlans(std::vector<PHOrbAssistFishingPlan> &plans,
+    const PHOrbTimedFishingTiming *timing, unsigned stepLimit) {
+    if (!timing) return plans.size();
+    const auto affordable = std::stable_partition(plans.begin(),plans.end(),[&](const auto &plan) {
+        return FishingPlanSteps(plan,*timing,stepLimit) != 0;
+    });
+    return size_t(affordable - plans.begin());
+}
+
+using FishingDistances = std::array<std::vector<unsigned>,PHOrbBasicTypes>;
+FishingDistances FishingDonorDistances(const PHOrbBoard &board, const PHOrbSolveOptions &options) {
+    FishingDistances distances;
+    const unsigned fish = unsigned(options.fishCell), width = board.width;
+    // A forced starting orb stays in hand through every donor exit.
+    for (unsigned cell = 0; cell < board.width * board.height; ++cell) {
+        if (cell + 1 == board.fixedStart || ((board.spinnerMask | board.tapeMask) & (Bits(1) << cell)) ||
+            board.types[cell] >= PHOrbBasicTypes) continue;
+        const unsigned dx = unsigned(std::abs(int(cell % width) - int(fish % width)));
+        const unsigned dy = unsigned(std::abs(int(cell / width) - int(fish / width)));
+        distances[board.types[cell]].push_back(options.diagonal ? std::max(dx,dy) : dx + dy);
+    }
+    for (auto &color : distances) std::sort(color.begin(),color.end());
+    return distances;
+}
+unsigned FishingSupplyCost(const PHOrbAssistFishingPlan &plan, const FishingDistances &distances) {
+    unsigned cost = 0;
+    for (unsigned c = 0; c < PHOrbBasicTypes; ++c) for (unsigned i = 0; i < plan.leave[c]; ++i)
+        cost += i < distances[c].size() ? distances[c][i] : unsigned(PHOrbMaxCells);
+    return cost;
+}
+
 PHOrbAssistFishingInventory AssistInventoryPlans(const PHOrbBoard &board, const PHOrbSolveOptions &options,
     const PHOrbAssistRecoveryState &recovery, unsigned limit, const std::atomic_bool *cancel = nullptr,
-    Clock::time_point deadline = Clock::time_point::max(), unsigned timedLimit = PHOrbAssistFishingMaxExchanges) {
+    Clock::time_point deadline = Clock::time_point::max(), const PHOrbTimedFishingTiming *timing = nullptr) {
     PHOrbAssistFishingInventory out; out.valid = out.enumerationComplete = true;
     const auto interrupted = [&]() {
         out.deadlineReached |= Clock::now() >= deadline;
@@ -284,6 +380,7 @@ PHOrbAssistFishingInventory AssistInventoryPlans(const PHOrbBoard &board, const 
                     plan.take[c] = uint8_t(fixed[c] > original[c] ? fixed[c] - original[c] : 0);
                     plan.leave[c] = uint8_t(fixed[c] < original[c] ? original[c] - fixed[c] : 0);
                 }
+                if (timing) plan.minimumWaitFrames = FishingInventoryWait(board.spinnerColors,plan,*timing);
                 feasible.push_back(plan); continue;
             }
             if (depth == limit) continue;
@@ -304,29 +401,15 @@ PHOrbAssistFishingInventory AssistInventoryPlans(const PHOrbBoard &board, const 
             }
         }
     }
-    std::array<std::vector<unsigned>,PHOrbBasicTypes> distances;
-    const unsigned fish = unsigned(options.fishCell), width = board.width;
-    // A forced starting orb stays in hand through every donor exit.
-    for (unsigned cell = 0; cell < board.width * board.height; ++cell)
-        if (cell + 1 != board.fixedStart && !((board.spinnerMask | board.tapeMask) & (Bits(1) << cell)) &&
-            board.types[cell] < PHOrbBasicTypes) {
-            const unsigned dx = unsigned(std::abs(int(cell % width) - int(fish % width)));
-            const unsigned dy = unsigned(std::abs(int(cell / width) - int(fish / width)));
-            distances[board.types[cell]].push_back(options.diagonal ? std::max(dx,dy) : dx + dy);
-        }
-    for (auto &color : distances) std::sort(color.begin(),color.end());
-    const auto supplyCost = [&](const auto &plan) {
-        unsigned cost = 0;
-        for (unsigned c = 0; c < PHOrbBasicTypes; ++c) for (unsigned i = 0; i < plan.leave[c]; ++i)
-            cost += i < distances[c].size() ? distances[c][i] : unsigned(PHOrbMaxCells);
-        return cost;
-    };
+    const auto distances = FishingDonorDistances(board,options);
     std::stable_sort(feasible.begin(),feasible.end(),[&](const auto &a, const auto &b) {
         if (a.exchangeCount != b.exchangeCount) return a.exchangeCount < b.exchangeCount;
         // All hard goals already passed the inventory bound. Prefer nearby
         // distinct donors before optional Combo so taped supplies cannot crowd
         // out an easy five-take plan. Distance remains ranking, not reachability.
-        if (supplyCost(a) != supplyCost(b)) return supplyCost(a) < supplyCost(b);
+        const auto costA = FishingSupplyCost(a,distances), costB = FishingSupplyCost(b,distances);
+        if (costA != costB) return costA < costB;
+        if (a.minimumWaitFrames != b.minimumWaitFrames) return a.minimumWaitFrames < b.minimumWaitFrames;
         if (a.comboUpper != b.comboUpper) return a.comboUpper > b.comboUpper;
         return a.predictedTurns < b.predictedTurns;
     });
@@ -336,10 +419,7 @@ PHOrbAssistFishingInventory AssistInventoryPlans(const PHOrbBoard &board, const 
     // Prioritize one plan per L allocation, then distinct take colors and
     // counts. More expensive choices that cannot fit the clock must not
     // displace affordable donor variants. Keep them for diagnostics below.
-    size_t priorityCount = feasible.size();
-    if (priorityCount > PHOrbAssistFishingMaxPlans) {
-        while (priorityCount && feasible[priorityCount - 1].exchangeCount > timedLimit) --priorityCount;
-    }
+    const size_t priorityCount = PrioritizeTimedFishingPlans(feasible,timing,options.steps);
     for (size_t p = 0; p < priorityCount && out.count < PHOrbAssistFishingMaxPlans; ++p)
         if (chosenAllocations.insert(AssistAllocationKey(feasible[p])).second) {
             out.plans[out.count++] = feasible[p]; selected[p] = true;
@@ -366,7 +446,7 @@ PHOrbAssistFishingInventory AssistInventoryPlans(const PHOrbBoard &board, const 
 void ExtendFishingGeometry(const PHOrbBoard &board, const PHOrbSolveOptions &options, unsigned limit,
     unsigned extraLimit, const std::array<unsigned,PHOrbBasicTypes> &separators,
     PHOrbAssistFishingInventory &out, const std::atomic_bool *cancel = nullptr,
-    Clock::time_point deadline = Clock::time_point::max()) {
+    Clock::time_point deadline = Clock::time_point::max(), const PHOrbTimedFishingTiming *timing = nullptr) {
     out.geometryRequestedExtra = extraLimit;
     if (!extraLimit || !out.valid || !out.count) return;
     const unsigned baselineCount = out.count;
@@ -439,7 +519,9 @@ void ExtendFishingGeometry(const PHOrbBoard &board, const PHOrbSolveOptions &opt
                 unsigned comboUpper = 0;
                 const unsigned deficit = FishingSeparatorDeficit(child.fixed,board,unsigned(options.fishCell),separators);
                 if (!deficit && AssistInventoryPasses(child.fixed,board,context,unsigned(options.fishCell),comboUpper)) {
-                    child.plan.comboUpper = comboUpper; feasible.push_back(child.plan);
+                    child.plan.comboUpper = comboUpper;
+                    if (timing) child.plan.minimumWaitFrames = FishingInventoryWait(board.spinnerColors,child.plan,*timing);
+                    feasible.push_back(child.plan);
                 }
                 // Keep deficient intermediate inventories only if the remaining
                 // exchange allowance can still supply their missing separators.
@@ -451,30 +533,21 @@ void ExtendFishingGeometry(const PHOrbBoard &board, const PHOrbSolveOptions &opt
     unsigned usefulColors = 0;
     for (unsigned g = 0; g < options.goals.count; ++g) usefulColors |= options.goals.items[g].colors;
     if (!usefulColors) usefulColors = board.spinnerColors; // Pure Combo has no fixed target color.
-    std::array<std::vector<unsigned>,PHOrbBasicTypes> distances;
-    const unsigned fish = unsigned(options.fishCell), width = board.width;
-    for (unsigned i = 0; i < board.width * board.height; ++i)
-        if (!(board.spinnerMask & (Bits(1) << i)) && !(board.tapeMask & (Bits(1) << i)) && board.types[i] < PHOrbBasicTypes) {
-            const unsigned dx = unsigned(std::abs(int(i % width) - int(fish % width)));
-            const unsigned dy = unsigned(std::abs(int(i / width) - int(fish / width)));
-            distances[board.types[i]].push_back(options.diagonal ? std::max(dx,dy) : dx + dy);
-        }
-    for (auto &color : distances) std::sort(color.begin(),color.end());
+    const auto distances = FishingDonorDistances(board,options);
     const auto rank = [&](const PHOrbAssistFishingPlan &plan) {
-        unsigned irrelevant = 0, supplyCost = 0, colors = usefulColors;
+        unsigned irrelevant = 0, colors = usefulColors;
         for (unsigned g = 0; g < plan.goals.count; ++g) colors |= plan.goals.items[g].colors;
-        for (unsigned c = 0; c < PHOrbBasicTypes; ++c) {
+        for (unsigned c = 0; c < PHOrbBasicTypes; ++c)
             if (!(colors & (1u << c))) irrelevant += plan.take[c];
-            for (unsigned n = 0; n < plan.leave[c]; ++n)
-                supplyCost += n < distances[c].size() ? distances[c][n] : unsigned(PHOrbMaxCells);
-        }
-        return std::pair<unsigned,unsigned>{irrelevant,supplyCost};
+        return std::pair<unsigned,unsigned>{irrelevant,FishingSupplyCost(plan,distances)};
     };
     std::stable_sort(feasible.begin(),feasible.end(),[&](const auto &a, const auto &b) {
-        if (rank(a) != rank(b)) return rank(a) < rank(b);
+        const auto rankA = rank(a), rankB = rank(b);
+        if (rankA != rankB) return rankA < rankB;
         if (a.comboUpper != b.comboUpper) return a.comboUpper > b.comboUpper;
         return a.exchangeCount < b.exchangeCount;
     });
+    const size_t priorityCount = PrioritizeTimedFishingPlans(feasible,timing,options.steps);
     out.geometryFeasiblePlans = unsigned(feasible.size());
     const unsigned pairColors = board.width == 5 && !out.plans[0].predictedTurns ? FishingExactPairColors(board,options) : 0;
     // On a small exact-shape board, more hearts can merge the required Four.
@@ -488,8 +561,15 @@ void ExtendFishingGeometry(const PHOrbBoard &board, const PHOrbSolveOptions &opt
         for (unsigned c = 0; c < PHOrbBasicTypes; ++c) if (plan.take[c]) colors |= 1u << c;
         return !(colors & ~pairColors) ? 0u : !(colors & pairColors) ? 1u : 2u;
     };
-    for (size_t p = 0; p < feasible.size(); ++p)
+    // Group only affordable plans. Otherwise a preferred depth (especially
+    // +2 for the last slot) can displace a +1 plan that fits the clock.
+    for (size_t p = 0; p < priorityCount; ++p)
         depths[feasible[p].geometryExtraExchanges - 1][category(feasible[p])].push_back(p);
+    const auto retain = [&](size_t p) {
+        out.plans[out.count++] = feasible[p];
+        ++out.geometrySelectedPlans;
+        out.geometrySeparatorPlans += category(feasible[p]) == 1;
+    };
     // Retain different useful depths. Proven separator shortages have already
     // removed impossible inventories; cheap +1 plans cannot hide +3..+6.
     for (size_t row = 0; out.geometrySelectedPlans < slots; ++row) {
@@ -503,12 +583,14 @@ void ExtendFishingGeometry(const PHOrbBoard &board, const PHOrbSolveOptions &opt
                 for (unsigned kind = pass ? 2u : 0u; kind < (pass ? 3u : pairColors ? 2u : 1u) &&
                     out.geometrySelectedPlans < slots; ++kind) {
                     if (row >= depths[depth][kind].size()) continue;
-                    out.plans[out.count++] = feasible[depths[depth][kind][row]];
-                    ++out.geometrySelectedPlans; out.geometrySeparatorPlans += kind == 1; added = true;
+                    retain(depths[depth][kind][row]);
+                    added = true;
                 }
             }
         if (!added) break;
     }
+    // Keep time-rejected plans in any unused slots for diagnostics.
+    for (size_t p = priorityCount; p < feasible.size() && out.geometrySelectedPlans < slots; ++p) retain(p);
     out.geometrySelectionTruncated = out.geometrySelectedPlans < out.geometryFeasiblePlans;
     out.feasiblePlans += out.geometryFeasiblePlans;
     out.selectionTruncated |= out.geometrySelectionTruncated;
@@ -518,11 +600,6 @@ bool AssistTimingValid(const PHOrbTimedFishingTiming &timing) {
     return timing.remainingFrames && timing.framesPerMove && timing.settleFramesPerWait &&
         timing.inputAndCaptureFrames && timing.spinnerPeriodFrames &&
         timing.minimumTakeCountdown <= timing.spinnerPeriodFrames;
-}
-PHOrbTimedFishingReservation AssistReserve(const PHOrbBoard &board, unsigned moves, unsigned exchanges,
-    const PHOrbTimedFishingTiming &timing) {
-    if (!AssistTimingValid(timing) || exchanges > PHOrbAssistFishingMaxExchanges) return {};
-    return PHOrbFishingReservation(board.spinnerColors,moves,exchanges,timing);
 }
 bool AssistPlanInventoryValid(const PHOrbBoard &board, const PHOrbAssistFishingRoute &route) {
     unsigned takes = 0, leaves = 0; unsigned fixed[PHOrbBasicTypes]{};
@@ -538,13 +615,21 @@ bool AssistPlanInventoryValid(const PHOrbBoard &board, const PHOrbAssistFishingR
 struct AssistFishingNode {
     Node drag;
     AssistCounts takeLeft{}, leaveLeft{};
+    uint32_t waitFrames = 0; // Exact prefix on plans whose order can change feasibility.
     uint8_t entries = 0;
     PHOrbTimedFishingStep exchanges[PHOrbAssistFishingMaxExchanges]{};
 };
 #include "PHOrbFourTakeGuide.inc"
 #include "PHOrbFishingColumnGuide.inc"
-uint64_t AssistFishingHash(const AssistFishingNode &node, unsigned size) {
+uint64_t AssistFishingHash(const AssistFishingNode &node, unsigned size, unsigned pending) {
     uint64_t key = Hash(node.drag,size);
+    // Equal boards can have spent different waits or be a different number
+    // of steps from the exit that deposited the current spinner token.
+    if (node.waitFrames) {
+        key ^= node.waitFrames;
+        if (pending) key ^= uint64_t(node.exchanges[node.entries - 1].exit) << 32;
+        key *= UINT64_C(1099511628211);
+    }
     for (unsigned c = 0; c < PHOrbBasicTypes; ++c) {
         key ^= unsigned(node.takeLeft[c]) | (unsigned(node.leaveLeft[c]) << 8); key *= UINT64_C(1099511628211);
     }
@@ -731,7 +816,7 @@ PHOrbTimedFishingReservation PHOrbReserveMultiFishing(const PHOrbBoard &board,
     const PHOrbMultiFishingRoute &route, const PHOrbTimedFishingTiming &timing) noexcept {
     PHOrbBoard replay;
     if (!PHOrbReplayMultiFishing(board,route,route.count - 1,replay)) return {};
-    return AssistReserve(board,route.count - 1,route.exchangeCount,timing);
+    return PHOrbFishingRouteReservation(board.spinnerColors,route.count - 1,route.exchanges,route.exchangeCount,timing);
 }
 
 PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolveOptions &options,
@@ -773,14 +858,13 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
         const auto inventoryDeadline = std::min(searchDeadline,
             started + std::chrono::milliseconds(std::min(100u,std::max(1u,options.milliseconds / 4))));
         const PHOrbAssistRecoveryState ordinary{};
-        const unsigned timedLimit = PHOrbFishingExchangeLimit(board.spinnerColors,timing,options.steps);
-        out.inventory = AssistInventoryPlans(board,options,recovery ? *recovery : ordinary,maxExchanges,&cancel,inventoryDeadline,timedLimit);
+        out.inventory = AssistInventoryPlans(board,options,recovery ? *recovery : ordinary,maxExchanges,&cancel,inventoryDeadline,&timing);
         if (out.inventory.impossibleShape < PHOrbMaxGoals) {
             if (cancelled()) return PHOrbSolveStatus::Cancelled;
             stamp(); return PHOrbSolveStatus::IncompatibleGoals;
         }
         const auto separators = FishingSeparatorMinimum(board,options,&cancel,inventoryDeadline);
-        ExtendFishingGeometry(board,options,maxExchanges,geometryExtraExchanges,separators,out.inventory,&cancel,inventoryDeadline);
+        ExtendFishingGeometry(board,options,maxExchanges,geometryExtraExchanges,separators,out.inventory,&cancel,inventoryDeadline,&timing);
         if (cancelled()) return PHOrbSolveStatus::Cancelled;
         if (!out.inventory.count || Clock::now() >= searchDeadline) {
             out.searchBudgetExhausted = Clock::now() >= searchDeadline; stamp(); return PHOrbSolveStatus::NoRoute;
@@ -808,8 +892,7 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
             const auto &plan = out.inventory.plans[p]; auto fixed = original;
             for (unsigned c = 0; c < PHOrbBasicTypes; ++c) fixed[c] = fixed[c] + plan.take[c] - plan.leave[c];
             separatorRejected[p] = FishingSeparatorDeficit(fixed,board,fish,separators) != 0;
-            const unsigned steps = PHOrbFishingStepLimit(board.spinnerColors,plan.exchangeCount,timing,options.steps);
-            if (steps >= std::max(1u,2u * plan.exchangeCount)) planSteps[p] = steps;
+            planSteps[p] = FishingPlanSteps(plan,timing,options.steps);
             // Impossible inventories and native-time failures consume no beam
             // share; deeper useful plans stay within the same total deadline.
             if (separatorRejected[p] || !planSteps[p]) searchWeights[p] = 0;
@@ -853,6 +936,21 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
                 remainingWeight += searchWeights[next];
             const auto planDeadline = planStart + (stageDeadline - planStart) * searchWeights[p] / remainingWeight;
             const auto &context = scoring.select(plan.goals);
+            // Only distinguish paths by time if a slow ordering could run
+            // past the native clock at this depth. Keep the layout cache
+            // independent of all route-specific timing.
+            const bool orderMatters = steps > PHOrbFishingStepLimit(board.spinnerColors,plan.exchangeCount,timing,options.steps);
+            const auto upper = PHOrbFishingWaitUpperFrames(board.spinnerColors,timing);
+            FishingReturnCosts fastestReturn{};
+            if (orderMatters) {
+                fastestReturn.fill(upper);
+                for (unsigned leave = 0; leave < PHOrbBasicTypes; ++leave) if (plan.leave[leave]) {
+                    for (unsigned take = 0; take < PHOrbBasicTypes; ++take) if (plan.take[take]) {
+                        const auto wait = PHOrbFishingReturnWaitFrames(board.spinnerColors,leave,take,1,timing);
+                        fastestReturn[leave] = std::min(fastestReturn[leave],wait);
+                    }
+                }
+            }
             const bool tryFourTake = fourGoal < PHOrbMaxGoals && plan.exchangeCount == 4 &&
                 plan.take[unsigned(__builtin_ctz(plan.goals.items[fourGoal].colors))] == 4;
             const auto guideDeadline = planStart + (planDeadline - planStart) * 2 / 3;
@@ -933,6 +1031,15 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
                                     child.drag.thornDamage += damage; ++child.drag.thornContacts;
                                 }
                                 if (entry) {
+                                    if (orderMatters) {
+                                        uint32_t wait = upper;
+                                        if (child.entries) {
+                                            const auto &prior = child.exchanges[child.entries - 1];
+                                            wait = PHOrbFishingReturnWaitFrames(board.spinnerColors,prior.leave,take,
+                                                child.drag.length - prior.exit,timing);
+                                        }
+                                        child.waitFrames += wait;
+                                    }
                                     auto &exchange = child.exchanges[child.entries++];
                                     exchange.entry = child.drag.length; exchange.exit = child.drag.length + 1; exchange.take = uint8_t(take);
                                     --child.takeLeft[take]; child.drag.cells[fish] = uint8_t(take); child.drag.fished = true;
@@ -943,9 +1050,21 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
                                 child.drag.path[child.drag.length++] = uint8_t(target);
                                 std::swap(child.drag.cells[current],child.drag.cells[target]);
                                 std::swap(child.drag.thorns[current],child.drag.thorns[target]);
-                                const unsigned stillNeeded = 2u * (plan.exchangeCount - child.entries) + unsigned(entry);
-                                if (depth + 1 + stillNeeded > steps || !visited.insert(AssistFishingHash(child,size))) continue;
-                                const bool complete = child.entries == plan.exchangeCount && !entry;
+                                const unsigned pending = plan.exchangeCount - child.entries;
+                                const unsigned minimumMoves = depth + 1 + 2 * pending + unsigned(entry);
+                                if (minimumMoves > steps) continue;
+                                if (orderMatters && child.entries) {
+                                    // A deposited donor must fund the next entry. Only
+                                    // an unused donor can be the final, free exit.
+                                    unsigned wait = child.waitFrames;
+                                    if (pending) {
+                                        wait += FishingPendingWait(child.leaveLeft,fastestReturn);
+                                        if (!entry) wait += fastestReturn[child.drag.cells[fish]];
+                                    }
+                                    if (!PHOrbFishingBudget(minimumMoves,plan.exchangeCount,wait,timing).fits) continue;
+                                }
+                                if (!visited.insert(AssistFishingHash(child,size,pending))) continue;
+                                const bool complete = !pending && !entry;
                                 out.exploredDepth = uint8_t(std::max(unsigned(out.exploredDepth),depth + 1));
                                 if (guided) {
                                     const bool hit = tryFourTake ? fourGuide->rank(child,context) : columnGuide->rank(child);

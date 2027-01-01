@@ -266,6 +266,85 @@ static void InventoryCases() {
     Require(CheckRustInventory(normal, mixed).colors[3].orbs == 615, "large lower bounds must not truncate");
 }
 
+static void FishingTimingCases() {
+    // All eleven u32 fields, including unused wait slots, form the ABI result.
+    const auto same = [](const PHOrbRustFishingReservation &a, const PHOrbRustFishingReservation &b) {
+        return !std::memcmp(&a, &b, sizeof(a));
+    };
+    PHOrbTimedFishingTiming timing{390, 2, 6, 12, 30, 6};
+    PHOrbRoute route{};
+    route.fishing = true;
+    const auto check = [&](uint16_t table, const PHOrbRustFishingReservation &expected, const char *message) {
+        const auto report = PHOrbCompareRustFishingTiming(table, route, timing);
+        Require(report.usedRust && !std::strcmp(report.status, "match") && same(report.reservation, expected), message);
+    };
+
+    // 0.5.114-rust B3 G261. The wood returned at step 8 funds the next wait.
+    route.count = 11;
+    route.fishingExchangeCount = 2;
+    route.fishingExchanges[0] = {7, 8, 5, 2};
+    route.fishingExchanges[1] = {9, 10, 5, 0};
+    check(63, {{157, 91}, 20, 248, 18, 298, 1}, "G261 uses three enabled ticks for wood to heart");
+
+    // Constructed three-take alternative on G260's board.
+    route.count = 27;
+    route.fishingExchangeCount = 3;
+    route.fishingExchanges[0] = {11, 12, 5, 4};
+    route.fishingExchanges[1] = {13, 14, 5, 2};
+    route.fishingExchanges[2] = {15, 16, 5, 0};
+    const PHOrbRustFishingReservation triple{{157, 31, 91}, 52, 279, 24, 367, 1};
+    check(63, triple, "G260 alternative preserves dark then wood donor order");
+    timing.remainingFrames = 367;
+    check(63, {{157, 31, 91}, 52, 279, 24, 367, 0}, "equal remaining and required frames must refuse the route");
+    timing.remainingFrames = 390;
+    const auto fallback = [&](decltype(&ph_orb_fishing_timing_v1) reserve, const char *reason, int exchange) {
+        const auto report = CompareRustFishingTiming(63, route, timing, reserve);
+        Require(!report.usedRust && !std::strcmp(report.status, "mismatch") && !std::strcmp(report.reason, reason) &&
+            report.exchange == exchange && same(report.reservation, triple), "mismatch must retain the entire C++ budget");
+    };
+    fallback([](PHOrbRustFishingTiming) { return PHOrbRustFishingReservation{}; }, "rust-rejected", -1);
+    fallback([](PHOrbRustFishingTiming input) {
+        auto changed = ph_orb_fishing_timing_v1(input);
+        ++changed.waits[2];
+        return changed;
+    }, "take-wait", 2);
+    fallback([](PHOrbRustFishingTiming input) {
+        auto changed = ph_orb_fishing_timing_v1(input);
+        changed.waits[5] = 1;
+        return changed;
+    }, "take-wait", 5);
+    fallback([](PHOrbRustFishingTiming input) {
+        auto changed = ph_orb_fishing_timing_v1(input);
+        ++changed.takeWaitFrames;
+        ++changed.requiredFrames;
+        return changed;
+    }, "wait-total", -1);
+
+    // Heart wraps directly to water on the water/wood/heart table.
+    route.count = 16;
+    route.fishingExchangeCount = 2;
+    route.fishingExchanges[0] = {1, 2, 2, 5};
+    route.fishingExchanges[1] = {13, 14, 1, 5};
+    check(38, {{67, 31}, 30, 98, 18, 158, 1}, "eleven moves fit before the earliest window closes");
+    route.fishingExchanges[1] = {14, 15, 1, 5};
+    check(38, {{67, 67}, 30, 134, 18, 194, 1}, "twelve moves plus six safe frames require the full bound");
+
+    const PHOrbRustFishingTiming valid{390, 2, 6, 12, 30, 6, 63, 10, 2, {{7, 8, 5, 2}, {9, 10, 5, 0}}};
+    const auto reject = [&](auto corrupt, const char *message) {
+        auto input = valid;
+        corrupt(input);
+        Require(same(ph_orb_fishing_timing_v1(input), {}), message);
+    };
+    reject([](auto &input) { input.minimumTakeCountdown = 0; }, "unsupported countdown accepted");
+    reject([](auto &input) { input.exchangeCount = 7; }, "oversized exchange list accepted");
+    reject([](auto &input) { input.exchanges[1] = {8, 9, 5, 0}; }, "overlapping exchanges accepted");
+    reject([](auto &input) { input.exchanges[1].take = 2; }, "reusing a donor color as a take accepted");
+    reject([](auto &input) { input.exchanges[0].leave = 255; }, "invalid donor shift accepted");
+    reject([](auto &input) { input.spinnerColors = 33; }, "out-of-table donor accepted");
+    reject([](auto &input) { input.framesPerMove = UINT32_MAX; }, "move overflow accepted");
+    reject([](auto &input) { input.inputAndCaptureFrames = UINT32_MAX; }, "total overflow accepted");
+}
+
 static void RemovalCases() {
     auto board = SmallBoard("12349" "31245" "23881" "77788");
     Compare({board, {}});
@@ -741,6 +820,7 @@ static void RecordedSpinnerReleases() {
 
 int main() {
     InventoryCases();
+    FishingTimingCases();
     RemovalCases();
     RecoveryCases();
     ShapeCases();

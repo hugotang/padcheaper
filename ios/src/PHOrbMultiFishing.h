@@ -43,8 +43,8 @@ bool PHOrbEvaluateMultiFishing(const PHOrbBoard &board, const PHOrbMultiFishingR
 // This is route verification, not proof of live settling or input permission.
 bool PHOrbEvaluateMultiFishingBoard(const PHOrbBoard &board, unsigned fishCell,
     const PHOrbSolveOptions &options, PHOrbEvaluation &result) noexcept;
-// minimumTakeCountdown > 0 uses the all-phase stable-source wait bound shared
-// with Session. Settling and input margins remain separate; zero retains the
+// The first take uses the all-phase bound. Directed returns depend on the
+// verified exchange order and travel. Zero minimumTakeCountdown retains the
 // legacy full-cycle assumption for offline callers.
 PHOrbTimedFishingReservation PHOrbReserveMultiFishing(const PHOrbBoard &board,
     const PHOrbMultiFishingRoute &route, const PHOrbTimedFishingTiming &timing) noexcept;

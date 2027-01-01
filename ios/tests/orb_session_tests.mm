@@ -666,6 +666,7 @@ int main() {
         MonochromeSessionTests();
         HimmelSessionTests();
         if (failures) return 1;
+        std::printf("Spinner return timing and live exchange Session tests: passed\n");
         AssistSessionTests();
         EnemyComboSessionTests();
         TotalComboManualSessionTests();

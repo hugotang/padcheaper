@@ -3,8 +3,8 @@
 // Recreate the post-skill planning inputs. Neither stopped capture contains
 // the live bonus proof, so use an explicit +2 fixture and a missing-proof case.
 static void RecordedLowHeartPlanningSessions() {
-    enum Example { G52, G95, G95Debit, MissingBonus };
-    for (auto example : {G52,G95,G95Debit,MissingBonus}) {
+    enum Example { G52, G95, G95Debit, G95Tight, MissingBonus };
+    for (auto example : {G52,G95,G95Debit,G95Tight,MissingBonus}) {
         const bool small = example == G52 || example == MissingBonus;
         auto board = small ? RecordedLowHeartG52() : RecordedLowHeartG95();
         auto engine = [[FakeOrbEngine alloc] initWithWidth:board.width height:board.height];
@@ -20,8 +20,8 @@ static void RecordedLowHeartPlanningSessions() {
         state.fps = 30; state.remainingFrames = 420;
         state.spinnerCountdownKnown = state.orbMotionKnown = true;
         state.spinnerPeriodFrames = 30; state.spinnerCountdown = small ? 27 : 8;
-        state.firstSwapPending = small || example == G95Debit;
-        state.firstSwapModifierTenths = state.firstSwapPending ? 10 : 0;
+        state.firstSwapPending = small || example == G95Debit || example == G95Tight;
+        state.firstSwapModifierTenths = example == G95Tight ? 32 : state.firstSwapPending ? 10 : 0;
         state.leadersValid = true; state.automation.skillUses = 2;
         state.leaderNumbers[0] = state.automation.members[0].number = 14510;
         state.leaderNumbers[1] = state.automation.members[5].number = 14501;
@@ -64,15 +64,24 @@ static void RecordedLowHeartPlanningSessions() {
         Check(started && !engine->stages && [trace[@"solverStarted"] boolValue] && [trace[@"budgetMS"] isEqual:@800] &&
             [objectives[@"teamTurnTier"] isEqual:@"recipe"] && [objectives[@"teamTurnOriginalGoals"] isEqual:settings[@"goals"]] &&
             [objectives[@"recoveryInventory"][@"missing"] isEqual:@(small ? 1 : 2)] &&
-            [trace[@"timing"][@"moveBudgetFrames"] isEqual:@(state.firstSwapPending ? 390 : 420)] &&
+            [trace[@"timing"][@"moveBudgetFrames"] isEqual:@(example == G95Tight ? 324 : state.firstSwapPending ? 390 : 420)] &&
             [trace[@"ordinarySearchSkipped"] isEqual:@"recovery-heart-exchange-required"] &&
             [trace[@"multiFishingEligibilityReason"] isEqual:@"eligible"] &&
             [trace[@"totalCombo"][@"target"] isEqual:@6] && [trace[@"totalCombo"][@"minimumActual"] isEqual:@4] &&
             [trace[@"comboFirstWaveRequired"] boolValue] && [trace[@"goals"] isEqual:PHOrbGoalsJSON(&recipe)],
             "G52 and G95 reach the worker with all three shapes, the first-wave Combo floor and the actual heart deficit");
         if (example == G95Debit) {
-            // This synthetic debit leaves at most 22 moves for two takes.
-            // Only the recipe should fail. Let the real Session plan the retry.
+            const bool armed = UntilPhase(session,engine,@"arming");
+            NSDictionary *selected = session.snapshot[@"searchTrace"];
+            Check(armed && !engine->stages && [selected[@"generation"] isEqual:trace[@"generation"]] &&
+                [selected[@"turnObjectives"][@"teamTurnTier"] isEqual:@"recipe"] && [selected[@"fishingExchanges"] count] == 2 &&
+                [selected[@"evaluation"][@"goalsMet"] boolValue] && [selected[@"colorPhases"][@"originalLeaderMet"] isEqual:@YES] &&
+                [selected[@"evaluation"][@"heartFours"] isEqual:@1] && [selected[@"evaluation"][@"firstWaveCombos"] unsignedIntValue] >= 4,
+                "G95 retains the full recipe after a synthetic 30-frame debit with a wood return");
+        }
+        if (example == G95Tight) {
+            // 324 frames allow 22 moves after the best wood return. Keep the
+            // original leader retry case under this stricter synthetic clock.
             const bool armed = UntilPhase(session,engine,@"arming");
             NSDictionary *snapshot = session.snapshot, *failed = snapshot[@"lastFailedSearch"];
             NSDictionary *retry = snapshot[@"searchTrace"], *turn = retry[@"turnObjectives"];
@@ -83,7 +92,7 @@ static void RecordedLowHeartPlanningSessions() {
                 [failed[@"fishingExchanges"] count] == 2 && ![failed[@"evaluation"][@"goalsMet"] boolValue] &&
                 [fallback[@"generation"] isEqual:failed[@"generation"]] && [fallback[@"status"] isEqual:failed[@"status"]] &&
                 [fallback[@"maximumStepsAtMinimum"] isEqual:@22] &&
-                [fallback[@"minimumExchanges"] isEqual:@2] && [fallback[@"availableFrames"] isEqual:@390],
+                [fallback[@"minimumExchanges"] isEqual:@2] && [fallback[@"availableFrames"] isEqual:@324],
                 "the failed G95 recipe retains the two-take candidate and its own clock before fallback");
             Check([turn[@"teamTurnTier"] isEqual:@"leader-attack"] &&
                 [turn[@"recoveryInventory"][@"requiredTakes"] isEqual:@2] && [retry[@"fishingExchanges"] count] == 2 &&
@@ -241,7 +250,8 @@ static void MixedColorFishingSessions() {
         }
         live.spinnerTurns = 4; live.spinnerPeriodFrames = live.spinnerCountdown = 10;
         live.spinnerCountdownKnown = live.orbMotionKnown = true;
-        live.fps = 60; live.remainingFrames = 198; // Two takes fit with room for one extra move.
+        live.fps = 60; live.remainingFrames = 198; // Covers even two all-phase waits.
+        live.firstSwapPending = true; engine->nativeFirstSwapFrames = live.remainingFrames;
         engine->nativeSpinnerTiming = YES; engine->nativeSettleFrames = 12;
         auto &leader = live.assistRecovery;
         leader.leaderSignature = 77; leader.leaderGoalsKnown = true;
@@ -271,7 +281,8 @@ static void MixedColorFishingSessions() {
         Check(armed && !engine->stages && [state[@"recoveryActive"] isEqual:@(pair.lowHP)] &&
             [trace[@"goals"] isEqual:PHOrbGoalsJSON(&expected)] && [trace[@"multiFishingSelected"] boolValue] &&
             [trace[@"fishCell"] isEqual:@7] && changes.count == 2 && [attempt[@"minimumExchanges"] isEqual:@2] &&
-            [attempt[@"minimumRequiredFrames"] isEqual:@190] && [attempt[@"requiredFrames"] unsignedIntValue] < live.remainingFrames,
+            [attempt[@"minimumRequiredFrames"] isEqual:@154] && [attempt[@"requiredFrames"] unsignedIntValue] >= 154 &&
+            [attempt[@"requiredFrames"] unsignedIntValue] < live.remainingFrames,
             "Auto preserves both color requirements and reserves two exchanges before pickup");
         if (!armed) { [session queueStop:@"mixed-color fixture did not arm"]; continue; }
         if (pair.lowHP)

@@ -63,6 +63,41 @@ PHOrbRustInventoryComparison CompareRustInventory(const PHOrbBoard &board, const
     return report;
 }
 
+PHOrbRustFishingComparison CompareRustFishingTiming(uint16_t table, const PHOrbRoute &route,
+    const PHOrbTimedFishingTiming &timing, decltype(&ph_orb_fishing_timing_v1) reserve) noexcept {
+    if (!route.fishing || !route.fishingExchangeCount || route.count < 3 ||
+        !timing.allowDonorWindow || !timing.minimumTakeCountdown) return {"error", "unsupported-timing"};
+    const auto cpp = PHOrbFishingRouteReservation(table,route.count - 1,route.fishingExchanges,
+        route.fishingExchangeCount,timing);
+    if (!cpp.valid) return {"error", "invalid-reservation"};
+    PHOrbRustFishingTiming input{timing.remainingFrames,timing.framesPerMove,timing.settleFramesPerWait,
+        timing.inputAndCaptureFrames,timing.spinnerPeriodFrames,timing.minimumTakeCountdown,table,
+        uint8_t(route.count - 1),route.fishingExchangeCount,{}};
+    std::copy_n(route.fishingExchanges,input.exchangeCount,input.exchanges);
+    const auto rust = reserve(input);
+    PHOrbRustFishingComparison report{"mismatch"};
+    auto &value = report.reservation;
+    value = {{},cpp.moveFrames,cpp.takeWaitFrames,cpp.settleFrames,cpp.requiredFrames,uint32_t(cpp.fits)};
+    std::copy_n(cpp.waitFramesByTake,input.exchangeCount,value.waits);
+    if (!rust.requiredFrames) report.reason = "rust-rejected";
+    else if (value.moveFrames != rust.moveFrames) report.reason = "moves";
+    else if (value.settleFrames != rust.settleFrames) report.reason = "settle";
+    else if (value.takeWaitFrames != rust.takeWaitFrames) report.reason = "wait-total";
+    else if (value.requiredFrames != rust.requiredFrames) report.reason = "required";
+    else if (value.fits != rust.fits) report.reason = "fits";
+    else {
+        for (unsigned i = 0; i < PHOrbRouteMaxFishingExchanges; ++i) if (value.waits[i] != rust.waits[i]) {
+            report.reason = "take-wait";
+            report.exchange = int(i);
+            return report;
+        }
+        value = rust;
+        report.status = "match";
+        report.usedRust = true;
+    }
+    return report;
+}
+
 const char *RustPhaseMismatch(const PHOrbRustPhase &cpp, const PHOrbRustPhase &rust,
                               unsigned size, int &wave) {
     wave = -1;
@@ -200,6 +235,11 @@ PHOrbRustComparison CompareRustPhases(const PHOrbBoard &released, const PHOrbSol
 PHOrbRustInventoryComparison PHOrbCompareRustInventory(const PHOrbBoard &board,
     const PHOrbGoalSet &goals) noexcept {
     return CompareRustInventory(board, goals, ph_orb_inventory_v1);
+}
+
+PHOrbRustFishingComparison PHOrbCompareRustFishingTiming(uint16_t table, const PHOrbRoute &route,
+    const PHOrbTimedFishingTiming &timing) noexcept {
+    return CompareRustFishingTiming(table,route,timing,ph_orb_fishing_timing_v1);
 }
 
 PHOrbRustComparison PHOrbCompareRustSimulation(const PHOrbBoard &released,

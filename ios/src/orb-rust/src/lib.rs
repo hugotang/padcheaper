@@ -1,6 +1,7 @@
-//! Starting orb inventory and deterministic removal on a released board.
+//! Starting orb inventory, planned fishing time and deterministic board removal.
 //! The solver owns routes, goals, hazard policy and all native state.
 
+mod fishing;
 mod inventory;
 
 use std::mem::{offset_of, size_of};

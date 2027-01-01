@@ -15,6 +15,8 @@ struct PHOrbAssistFishingPlan {
     uint32_t predictedTurns = 0;
     unsigned comboUpper = 0;
     uint8_t geometryExtraExchanges = 0; // Search provenance only, not native permission.
+    // Timed searches only. The best ordering can require an unreachable path.
+    uint32_t minimumWaitFrames = 0;
 };
 struct PHOrbAssistFishingInventory {
     // Complete only for the restricted net-inventory enumeration described

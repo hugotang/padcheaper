@@ -61,6 +61,7 @@
 #ifdef PH_ORB_RUST_SHADOW
         @"rustSimulation":RustReportForGeneration(search[@"rustSimulation"],record[@"generation"]),
         @"rustInventory":RustReportForGeneration(search[@"rustInventory"],record[@"generation"]),
+        @"rustFishingTiming":RustReportForGeneration(search[@"rustFishingTiming"],record[@"generation"]),
 #endif
         @"budgetMS":search[@"budgetMS"] ?: NSNull.null, @"selectedBudgetMS":search[@"selectedBudgetMS"] ?: NSNull.null,
         @"deadline":deadline ?: NSNull.null, @"predictedOriginalLeaderMet":predictedLeader,
@@ -264,6 +265,7 @@
     failure[@"remainingSteps"] = @(_route.count - 1 - _confirmed);
     failure[@"pendingTakes"] = check.requiredFrames ? @(check.pendingTakes) : NSNull.null;
     failure[@"observedWait"] = check.requiredFrames ? @(check.observedWait) : NSNull.null;
+    if (_route.fishingExchangeCount && check.pendingTakes) failure[@"nextWaitFrames"] = @(check.nextWaitFrames);
     failure[@"requiredFrames"] = check.requiredFrames ? @(check.requiredFrames) : NSNull.null;
     failure[@"availableFrames"] = @(MultiFishingTiming(*state).remainingFrames);
     failure[@"executionRemainingMS"] = @(unsigned(std::max(0.0,limit - _executionElapsed) * 1000));
@@ -352,6 +354,7 @@
 #ifdef PH_ORB_RUST_SHADOW
             @"rustSimulation":RustReportForGeneration(_searchTrace[@"rustSimulation"],@(_generation)),
             @"rustInventory":RustReportForGeneration(_searchTrace[@"rustInventory"],@(_generation)),
+            @"rustFishingTiming":RustReportForGeneration(_searchTrace[@"rustFishingTiming"],@(_generation)),
 #endif
             @"ignoreComboAbsorb":_searchTrace[@"ignoreComboAbsorb"] ?: @NO,
             @"enemyCountermeasure":_searchTrace[@"enemyCountermeasure"] ?: @{},
@@ -395,11 +398,11 @@
     if (_route.fishing) withMechanic[@"dragClock"] = MoveTimingTrace(*state,_now - _startedAt);
     if (_route.fishingExchangeCount) {
         const auto timing = MultiFishingTiming(*state);
-        const auto reserved = PHOrbFishingReservation(state->board.spinnerColors,_route.count - 1,
-            _route.fishingExchangeCount,timing);
-        withMechanic[@"fishingTiming"] = @{@"model":@"stable-source-safe-window",
+        const auto reserved = RouteFishingReservation(*state,_route);
+        withMechanic[@"fishingTiming"] = @{@"model":FishingWaitModel(timing),
             @"minimumTakeCountdown":@(timing.minimumTakeCountdown),@"availableFrames":@(timing.remainingFrames),
             @"waitPerTakeFrames":@(PHOrbFishingWaitUpperFrames(state->board.spinnerColors,timing)),
+            @"waitFramesByTake":FishingWaitsTrace(reserved.waitFramesByTake,reserved.valid ? _route.fishingExchangeCount : 0),
             @"reservationKnown":@(reserved.valid),@"requiredFrames":@(reserved.requiredFrames),
             @"takeWaitFrames":@(reserved.takeWaitFrames),@"moveFrames":@(reserved.moveFrames),
             @"settleFrames":@(reserved.settleFrames)};
