@@ -143,6 +143,27 @@ std::array<unsigned,PHOrbAssistFishingMaxPlans> FishingSearchWeights(const PHOrb
     weights[0] = baselineCount - 1;
     return weights;
 }
+// A tick-assisted allocation may need just one take while another needs
+// several. Give the cheapest allocation the same deep first search it would
+// have on its own. Only spend this tier's non-geometry time, after filtering.
+void PrioritizeAssistFallback(const PHOrbAssistFishingInventory &inventory, unsigned turns,
+    std::array<unsigned,PHOrbAssistFishingMaxPlans> &weights) {
+    unsigned eligible = 0, first = 0, cheapestCount = 0;
+    bool sameAllocation = true;
+    for (unsigned p = 0; p < inventory.count; ++p) {
+        const auto &plan = inventory.plans[p];
+        if (!weights[p] || plan.geometryExtraExchanges || plan.predictedTurns >= turns) continue;
+        ++eligible;
+        const auto &best = inventory.plans[first];
+        if (!cheapestCount || plan.exchangeCount < best.exchangeCount) {
+            first = p; cheapestCount = 1; sameAllocation = true;
+        } else if (plan.exchangeCount == best.exchangeCount) {
+            ++cheapestCount;
+            sameAllocation &= AssistAllocationKey(plan) == AssistAllocationKey(best);
+        }
+    }
+    if (cheapestCount >= 4 && sameAllocation) weights[first] = eligible - 1;
+}
 bool AssistInventoryPasses(const Inventory &fixed, const PHOrbBoard &board, const Context &context,
     unsigned fish, unsigned &upper, const PHOrbSharedL *shared = nullptr) {
     upper = PHOrbMaxCells;
@@ -909,8 +930,9 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
             if (separatorRejected[p] || !planSteps[p]) searchWeights[p] = 0;
             order[p] = p;
             stage[p] = (recovery && plan.predictedTurns < recovery->turns ? 2u : 0u) + unsigned(plan.geometryExtraExchanges != 0);
-            stageWeight[stage[p]] += searchWeights[p];
         }
+        if (recovery) PrioritizeAssistFallback(out.inventory,recovery->turns,searchWeights);
+        for (unsigned p = 0; p < out.inventory.count; ++p) stageWeight[stage[p]] += searchWeights[p];
         if (recovery) std::stable_partition(order.begin(),order.begin() + out.inventory.count,
             [&](unsigned p) { return stage[p] < 2; });
         const auto searchStart = Clock::now();

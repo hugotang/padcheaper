@@ -60,4 +60,37 @@ static void FishingBudgetTests() {
         for (unsigned p = 0; p < weights.size(); ++p)
             Check(weights[p] == unsigned(p < count),"fewer than four baseline plans retain original equal shares");
     }
+
+    // B17 G31 has four one-take wood L plans interleaved with eight
+    // four-take light L plans. All recover four turns with one verified tick.
+    PHOrbAssistFishingInventory fallback{};
+    fallback.count = 12;
+    for (unsigned p = 0; p < fallback.count; ++p) {
+        auto &plan = fallback.plans[p];
+        const bool wood = p < 5 && p != 1;
+        plan.lCounts[wood ? 2 : 3] = 1;
+        plan.predictedTurns = 4;
+        plan.exchangeCount = wood ? 1 : 4;
+    }
+    weights = FishingSearchWeights(fallback);
+    PrioritizeAssistFallback(fallback,5,weights);
+    Check(weights[0] == 11 && std::all_of(weights.begin() + 1,weights.end(),[](unsigned w) { return w == 1; }),
+        "the first minimum-take fallback gets half the time while all other alternatives retain a share");
+    std::printf("B17 G31 assist fallback weight=%u total=%u\n",weights[0],std::accumulate(weights.begin(),weights.end(),0u));
+    fallback.plans[1].exchangeCount = 1;
+    weights = FishingSearchWeights(fallback);
+    PrioritizeAssistFallback(fallback,5,weights);
+    Check(std::all_of(weights.begin(),weights.end(),[](unsigned w) { return w == 1; }),
+        "tied minimum-take L allocations share fallback time equally");
+    fallback.plans[1].exchangeCount = 4;
+    weights[0] = 0;
+    PrioritizeAssistFallback(fallback,5,weights);
+    Check(!weights[0] && weights[2] == 1,"a rejected donor cannot supply the fourth minimum-take plan");
+    fallback.plans[5] = fallback.plans[2];
+    fallback.plans[6].predictedTurns = 8;
+    fallback.plans[11].geometryExtraExchanges = 1;
+    fallback.geometrySelectedPlans = 1;
+    PrioritizeAssistFallback(fallback,5,weights);
+    Check(!weights[0] && weights[2] == 8 && weights[1] == 1 && weights[6] == 1 && weights[11] == 1,
+        "only the nine usable baseline fallback plans contribute to the new first donor's share");
 }

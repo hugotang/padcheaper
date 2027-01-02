@@ -18,7 +18,8 @@
 - 啟用武裝回復的單人 Auto 和固定攻略會先找首消 L 足以覆蓋全部剩餘回合的路徑。每 L 回復 4 時，剩 5、6、9 回合分別優先找 2、2、3 組。只有舊效果且原生已確認回合末能扣 1 時，才保留差 1 回合的備案。至少消一組有效 L。多色 L 按各相位的可用珠數及最低回復量計算，可沿用原有多組 L，並保留隊長、回血、純直及固定單 L 限制。[回復規則](assist-recovery.md) · [分配](../src/PHOrbModel.c) · [規劃](../src/PHOrbAssistPlanning.inc)
 - 一般路徑已有備案時，符合條件的轉轉入口仍可在時限內尋找足額路徑。重播核准後按實選方案寫入 `predictedTurns`、`targetLTurns` 和 `naturalTickCredit`。放手後核對同場、同代的執行紀錄，下一穩定回合實讀 0 才繼續。[連撈](../src/PHOrbAssistFishing.inc) · [選路](../src/PHOrbSession.mm) · [實讀](../src/PHOrbAssistSession.inc)
 - 新增多色及跨相位分配、六項目標、固定單 L、回合末扣減失效、Combo 加算與雙 L 退回單 L 的測例。另以兩種剩餘時間覆蓋撈兩顆光和直接採用備案，保留 G31 原路徑作重播案例。[規劃測例](../tests/orb_assist_planning_tests.inc) · [單人回合測例](../tests/orb_assist_recovery_turn_session_tests.inc) · [連撈測例](../tests/orb_multi_fishing_session_tests.inc)
-- 本批是 0.5.117-rust（CI #360）交付後的源碼。Windows 已做 C／C++ 語法檢查及簡化 Apple 宣告下的 Objective-C／Objective-C++ 語法解析。待編譯、執行測試套件及手動 CI，並以新版真機比對雙 L、備案與放手後的實讀結果。
+- Windows 初測發現 G31 的四個木 L 一撈方案和八個光 L 四撈方案均分搜尋時間。0.5.117-rust 與初版 5348cdd 在 799／1,999 ms 各重搜五次均未達標。限制一撈的對照組各五次均成功，火換心採用 24 步，預留 229 幀。調整備案的基本搜尋分配，通過時限、分隔珠預檢後，最低撈數至少四案且同屬一種 L 配置，首案可用該段一半時間，其餘候選分用另一半。最低撈數有多種配置時均分。[搜尋](../src/PHOrbAssistFishing.inc) · [預算測例](../tests/orb_fishing_budget_tests.inc)
+- 調整後待重新編譯、驗證六撈上限的原盤搜尋並執行完整手動 CI。新版真機需核對雙 L、備案與放手後的實讀結果。
 
 ## 2027-01-02　0.5.117-rust 單人技能忽略 CD（exp/rust-ios，已交付）
 
