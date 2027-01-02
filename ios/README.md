@@ -1,6 +1,8 @@
 # 編譯及載入 PADCheaper
 
-目前交付 **0.5.116-rust**，`exp/rust-ios` 實驗版，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。一般單人可把爆彈、猛毒、毒或邪魔換進轉轉格，優先處理爆彈。7854／1 B9 的 G30 原盤在 Windows 和 macOS 都找到 21 步雙換路徑，預留 178／180 幀。Windows 五次重搜都先交還爆彈，再交還邪魔。macOS 純 C++ 和 Rust shadow 兩輪 Session 模擬都確認換色兩次並完成放手。手機實際執行及 HP 讀回待驗。複製診斷後，按同一 `generation` 核對 `hazardFishingSelected`、`fishEntries` 和 `releaseEvaluation`。[版本說明](docs/release-0.5.116.md) · [CI #359](https://github.com/hugotang/padcheaper/actions/runs/53147102547/attempts/1) · [驗證收據](research/verification-0.5.116.json)
+目前交付 **0.5.117-rust**，`exp/rust-ios` 實驗版，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。在開始單人 Auto 或推進前，到「轉珠與技能」→「技能與回復」開啟「單人技能忽略 CD（除錯）」。預設關閉，僅本次啟動有效。要連續兩回合解覺醒無效，將對應規則的「回合間隔」設為 1，在進階設定選「每個符合條件的回合」，並核對輪替組。兩輪 Session 模擬均確認小櫻在充能 1／4 和 3／4 時連續開技。手機施放、解除效果及消耗待驗。[版本說明](docs/release-0.5.117.md) · [CI #360](https://github.com/hugotang/padcheaper/actions/runs/53237522158/attempts/1) · [驗證收據](research/verification-0.5.117.json)
+
+前次交付 **0.5.116-rust**，`exp/rust-ios` 實驗版，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。一般單人可把爆彈、猛毒、毒或邪魔換進轉轉格，優先處理爆彈。7854／1 B9 的 G30 原盤在 Windows 和 macOS 都找到 21 步雙換路徑，預留 178／180 幀。Windows 五次重搜都先交還爆彈，再交還邪魔。macOS 純 C++ 和 Rust shadow 兩輪 Session 模擬都確認換色兩次並完成放手。手機實際執行及 HP 讀回待驗。複製診斷後，按同一 `generation` 核對 `hazardFishingSelected`、`fishEntries` 和 `releaseEvaluation`。[版本說明](docs/release-0.5.116.md) · [CI #359](https://github.com/hugotang/padcheaper/actions/runs/53147102547/attempts/1) · [驗證收據](research/verification-0.5.116.json)
 
 前次交付 **0.5.115-rust**，`exp/rust-ios` 實驗版，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。一般單人連撈會依交還珠色及回程步數預留時間。7838／3 B3 的 G260 在 Windows 五次重搜都找到 15 步三撈心路徑，390 幀內預留 315 幀。六種放手顏色都能消出心四、兩組光及獨立光直行。複製診斷後，按 `generation` 核對 `rustFishingTiming`、`waitFramesByTake` 和 `fishEntries`。手機實際扣時、放手及 HP 讀回待驗。[版本說明](docs/release-0.5.115.md) · [CI #358](https://github.com/hugotang/padcheaper/actions/runs/53103638430/attempts/1) · [驗證收據](research/verification-0.5.115.json)
 

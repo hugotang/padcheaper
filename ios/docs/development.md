@@ -1,6 +1,6 @@
 # 分批開發與待驗證清單
 
-## 2027-01-02　0.5.117-rust 單人技能忽略 CD（exp/rust-ios，編譯測試中）
+## 2027-01-02　0.5.117-rust 單人技能忽略 CD（exp/rust-ios，已交付）
 
 ### 開關與適用範圍
 
@@ -15,11 +15,21 @@
 - 原生 `0x1005AA168` 優先使用正數技能 ID，負值時依充能與武裝資料重新取技。`0x1005D7820` 和 `0x1005D7464` 另用本體／武裝來源。提前開武裝或還原後預設技能會與核准來源不同時，保留已核對的原生 32 位元技能 ID。固定攻略的 `skill_ready` 及施放預檢只判定就緒。實際施放經 `0x1005D6D7C` 啟動，讀回 phase 22、隊員狀態 2，再等使用次數和盤面穩定。[固定攻略](../src/PHOrbFixedSession.inc)
 - 一般規則維持間隔、輪替組、本場一次、保留樓層和同格每轉珠回合一次。原生拒絕時不產生 `bodyChargeDeficit`。啟動或還原結果不明時，停止重開、切換策略或開關仍會攔截同回合重送。使用次數已確認的明確連續攻略步驟可按序執行。診斷保留 `ignoreSkillCooldown`，並在規則判定、`skillUseHistory`、`requiredSkillStop`、`opening` 及 `fixedPlanProgress` 記錄 `cooldownDebug` 或 `lastCooldownDebug`。[單人流程](../src/PHOrbAutomationSession.inc) · [診斷](../src/PHOrbSessionDiagnostics.inc)
 
-### 回歸測例與待驗項目
+### 連續覺醒無效與技能回執
 
-- 已寫入合成測例，模擬第 4 格連續兩回合遇到覺醒無效，充能分別為 1／4、3／4。另涵蓋零充能、武裝消耗與禁用、進化後滿蓄、原生拒絕、還原重試、外來更新、回執缺失、跨策略防重播、多人隔離及設定獨立性。[原生測例](../tests/orb_solo_cooldown_native_tests.inc) · [Session 測例](../tests/orb_ignore_skill_cooldown_session_tests.inc) · [介面測例](../tests/overlay_probe.m)
-- 已完成原始碼審查和 Windows libclang 靜態語法檢查，使用簡化的 Apple 宣告，介面部分限新增片段。已收到本批「編譯測試」指示，待核對本機套件、手動 CI 的原生與兩種 Session 測試、iPhoneOS 編譯簽章、完整介面測試及版本交付。[使用說明](release-0.5.117.md)
-- 真機待以連續覺醒無效驗證實際選技、充能還原、解綁效果、原生消耗與下一回合讀回，再核對手動接續、多人隔離和重啟後回到關閉。
+- macOS 原生記憶體測例使用第 3 格小櫻 #14512、本體技 67884、充能 1／4。關閉時返回未就緒。開啟時原生可用性檢查讀到 4，啟動時原充能已還原為 1，副本回到原值。另通過零充能、指定武裝、武裝消耗與禁用、進化後滿蓄、還原重試、外來更新及多人排除測例。[原生測例](../tests/orb_solo_cooldown_native_tests.inc)
+- 純 C++ 與 Rust shadow 兩輪 Session 均以模擬引擎測試第 4 格小櫻。關閉時回報欠 3 回合，缺乏減傷或敵傷證據時停止。開啟後連續兩回合遇到覺醒無效，充能分別為 1／4 與 3／4，各回合皆解除狀態，每輪記錄兩筆使用確認。另通過原生拒絕、缺少回執、停止後換策略防重送、全新開場、手動變身接續、固定攻略預檢及多人限制測例。[Session 測例](../tests/orb_ignore_skill_cooldown_session_tests.inc)
+- 鳴人範本的兩條小櫻規則共用輪替組 2，回合間隔 1。測試連續開技時，在「編輯自動技能規則」的進階設定選「每個符合條件的回合」。複製診斷後，核對 `skillUseHistory` 中 `battle`、`timingEpoch` 與 `slot` 相同且 `observedTurn` 相鄰的兩筆紀錄。比對 `nativeDecision.cooldownDebug`、`before` 與 `after`。必要規則停止時先確認 `requiredSkillStop.battle` 屬於本場，再查 `reason` 和 `nativeDecision.skillWindowReason`。[施放紀錄](../src/PHOrbSkillEvidence.inc) · [使用說明](release-0.5.117.md)
+
+### d89a297 編譯測試與交付
+
+- 手動 CI #360 第 1 次在 `macos-26` 建置 `d89a2973202d2afec7ae624271d562626b6e8dac`。`solver_only=false`、`rust_shadow=true`、`ui_tests=full`。原生、Profiles、兩輪 Session、求路器、C++ ASan／UBSan、iPhoneOS arm64 編譯及嚴格簽章、瀏覽器與模擬器全部通過。已依來源提交及本次執行時間核對四份原始產物的 SHA-256 與 ZIP CRC。[CI #360](https://github.com/hugotang/padcheaper/actions/runs/53237522158/attempts/1)
+- iPhone 15、iOS 26.5 模擬器使用標準 C++ 求路器，Scene 和舊版視窗首次啟動及重啟共四份報告均為 `done`、零失敗。驗證新開關點按範圍、摘要、診斷、設定獨立性、執行中鎖定、Stage 提示和重啟後關閉。已逐張核對「忽略 CD」橙色摘要、開關與說明、第 3／6 步預覽、4P 入口、等待本機 HOLD 與停止按鈕。橫向收合畫面的紅色「錯誤」是模擬器測試預期的 UUID 不符提示。320 px 瀏覽器回放顯示三筆記錄、已確認放手及第 2／2 步。[介面測例](../tests/overlay_probe.m) · [瀏覽器](../tests/solver_replay_ui_tests.js)
+- Windows 核對同版執行檔與五份生成標頭的 1,682 項檢查。12 套 Python／JavaScript 測試、MinGW 模型與求路器、rustfmt、Clippy、Windows 與 aarch64-apple-ios 靜態庫編譯通過。Windows 和 macOS 各比對 62 盤共 306 個相位、76 組庫存、659 組妨礙珠色表與遮罩。Windows 另驗 15,000 盤共 187,295 個相位、3,000 盤不可消回復共 18,000 個相位、19 盤歷史放手共 528 步與 114 個相位。21,888 組排程的 76,608 次交換和 44,652 次妨礙珠計時比對均為零失配。[Rust 對照](../tests/orb_rust_simulation_tests.cpp)
+- 另驗開關關閉時的等技路徑。0.5.115-rust 的 B9 G30 原盤在 Windows 五次重搜均為 21 步，預留 178／180 幀，核對 144 組取色與放手色。兩輪 macOS Session 皆完成兩次換色並放手，殘留爆彈 0，餘 107 幀。Windows Edge 另以合成回執核對預測、完整放手、第 19 步中止和缺第二次讀回，逐例檢查 22 個畫面與五種頁寬。[G30 測例](../tests/orb_hazard_fishing_session_tests.inc)
+- Windows 以相同預算比較 `6ebf677` 與本版。19 盤分 27 組，暖機後交替跑五輪，兩版均達標 115／135，135 對路徑相同。舊 4P 8 Combo 盤只達 7 Combo，四轉轉荊棘原盤、換色與旋轉三例只能保證四種攻擊色。緊時限對照 `G95-tight` 和 `light-185` 各五次均按預期未達標。Windows 及 macOS 的 Coral B4、B5 普通搜尋各達標 24／24，逐層核對 144 個相位，B15 均以 44 步達成 6／6 目標。macOS B4 條件式六色四連單取 0／48、連撈 0／24。光 T、心四與首消 9 Combo 案例在 800 和 2,000 ms 均達首消 6 Combo，六個相位均未達標。[歷史探針](../research/orb_history_probe.cpp) · [Coral B4](../research/coral_b4_six_fours_probe.cpp) · [條件式搜尋](../research/orb_timed_fishing_probe.cpp)
+- 2027-01-02 交付至 `E:/ipa/PADCheaper-0.5.117-rust`。核對 733 份檔案雜湊、734 個 ZIP 項目、1,703 個相對連結和前版交付雜湊。dylib SHA-256 為 `fa21082e133696cd0cbf2f66cd3b965bd920c88819008bda29be6b6f6fbeff8a`，ZIP SHA-256 為 `d5c0f244e5b5440d8a38039ce6f451feba9650b424ec78463af4d103f414ffb5`。[驗證收據](../research/verification-0.5.117.json)
+- 真機待以連續覺醒無效核對實際選技、充能還原、解除效果、原生消耗及下一回合讀回，再驗證手動接續、多人隔離與重啟後回到關閉。`deviceVerified=false`。[實機驗收](device-testing.md)
 
 ## 2027-01-01　0.5.116-rust 單人轉轉交還爆彈與妨礙珠（exp/rust-ios，已交付）
 
