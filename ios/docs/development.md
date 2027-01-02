@@ -1,6 +1,6 @@
 # 分批開發與待驗證清單
 
-## 2027-01-02　0.5.118-rust 單人武裝回復優先以 L 足額解除（exp/rust-ios，待驗證）
+## 2027-01-02　0.5.118-rust 單人武裝回復優先以 L 足額解除（exp/rust-ios，已交付）
 
 ### 0.5.117-rust 實機紀錄
 
@@ -11,15 +11,31 @@
 
 ### G31 的雙 L 時間下限
 
-- 依原盤珠數與現行預留公式推算。光純直用掉 5 顆光，木 L 用掉全部 5 顆木。再加光 L 和心三至少要撈 3 光、1 心。第一取光預留 157 幀，後兩次以水轉光各 61 幀，最後闇轉心 31 幀。即使每次離格後立即再入，最少 8 步，預留合計 310＋16＋30＋12＝368 幀，超出當時的 360 幀。雙木 L 要補 5 木、1 心，六次交換至少預留 390 幀。雙光 L 需要再補 8 光、1 心，超過六次交換上限。這盤應保留一木 L 加自然扣減的備案。[預留公式](../src/PHOrbFishingTiming.h) · [待驗案例](../tests/orb_assist_fishing_tests.inc)
+- 依原盤珠數與現行預留公式推算。光純直用掉 5 顆光，木 L 用掉全部 5 顆木。再加光 L 和心三至少要撈 3 光、1 心。第一取光預留 157 幀，後兩次以水轉光各 61 幀，最後闇轉心 31 幀。即使每次離格後立即再入，最少 8 步，預留合計 310＋16＋30＋12＝368 幀，超出當時的 360 幀。雙木 L 要補 5 木、1 心，六次交換至少預留 390 幀。雙光 L 需要再補 8 光、1 心，超過六次交換上限。原盤枚舉了 15 種木光和 59 種雙木供珠方案，全部超出可用幀數。求路器保留的 12 個雙 L 候選均在展開前被時限檢查排除，改用一木 L 加自然扣減。[預留公式](../src/PHOrbFishingTiming.h) · [時限測例](../tests/orb_assist_fishing_tests.inc)
 
-### 選路與待驗項目
+### 選路與原盤驗證
 
 - 啟用武裝回復的單人 Auto 和固定攻略會先找首消 L 足以覆蓋全部剩餘回合的路徑。每 L 回復 4 時，剩 5、6、9 回合分別優先找 2、2、3 組。只有舊效果且原生已確認回合末能扣 1 時，才保留差 1 回合的備案。至少消一組有效 L。多色 L 按各相位的可用珠數及最低回復量計算，可沿用原有多組 L，並保留隊長、回血、純直及固定單 L 限制。[回復規則](assist-recovery.md) · [分配](../src/PHOrbModel.c) · [規劃](../src/PHOrbAssistPlanning.inc)
 - 一般路徑已有備案時，符合條件的轉轉入口仍可在時限內尋找足額路徑。重播核准後按實選方案寫入 `predictedTurns`、`targetLTurns` 和 `naturalTickCredit`。放手後核對同場、同代的執行紀錄，下一穩定回合實讀 0 才繼續。[連撈](../src/PHOrbAssistFishing.inc) · [選路](../src/PHOrbSession.mm) · [實讀](../src/PHOrbAssistSession.inc)
 - 新增多色及跨相位分配、六項目標、固定單 L、回合末扣減失效、Combo 加算與雙 L 退回單 L 的測例。另以兩種剩餘時間覆蓋撈兩顆光和直接採用備案，保留 G31 原路徑作重播案例。[規劃測例](../tests/orb_assist_planning_tests.inc) · [單人回合測例](../tests/orb_assist_recovery_turn_session_tests.inc) · [連撈測例](../tests/orb_multi_fishing_session_tests.inc)
 - Windows 初測發現 G31 的四個木 L 一撈方案和八個光 L 四撈方案均分搜尋時間。0.5.117-rust 與初版 5348cdd 在 799／1,999 ms 各重搜五次均未達標。限制一撈的對照組各五次均成功，火換心採用 24 步，預留 229 幀。調整備案的基本搜尋分配，通過時限、分隔珠預檢後，最低撈數至少四案且同屬一種 L 配置，首案可用該段一半時間，其餘候選分用另一半。最低撈數有多種配置時均分。[搜尋](../src/PHOrbAssistFishing.inc) · [預算測例](../tests/orb_fishing_budget_tests.inc)
-- 調整後待重新編譯、驗證六撈上限的原盤搜尋並執行完整手動 CI。新版真機需核對雙 L、備案與放手後的實讀結果。
+- 修正後以 G31 原盤、完整六撈上限和原隊伍攻擊參數在 Windows 重搜。以首輪估計可用的 799 ms 和日誌重試的 1,999 ms 各跑五次，兩組達標率均由 0／5 提升至 5／5。用 800 和 2,000 ms 再各跑五次，十次均找到 24 步火換心，中位耗時 255.223 和 241.864 ms。省略攻擊參數的對照組在這兩個時限各達標 4／5、5／5。[原盤測例](../tests/orb_assist_fishing_tests.inc)
+- 0.5.117-rust 手機紀錄為闇換心 21 步、預留 223 幀，首消 4、總 5 Combo。新版離線重搜火換心 24 步、預留 229 幀，首消 3、總 5 Combo。兩條路徑每個相位均有一木 L、光純直和三心，荊棘傷害上限 49,712。Rust 與 C++ 的起盤庫存、兩份交換時程和 12 個放手相位均吻合。包內可查 `verification/windows-b17-g31.json`、`verification/windows-b17-rust.json`。[重播邏輯](../src/PHOrbRustSimulation.inc)
+- Windows 枚舉木、光各色珠量與每組 0 至 5 回合的回復量、剩餘 1 至 12 回合、舊效果／新掛／自然扣減未知，以及未預設 L 或已有木光擇一 L 的條件。214,200 個輸入中，193,844 種不可再減組的分配均有合格候選。這項檢查只驗供珠與回復量。[分配測例](../tests/orb_assist_planning_tests.inc)
+- 本版 Windows 另重播 0.5.117-rust 的 G51、G83，合共 44 步與 12 張交換快照，兩盤放手時各 29 個固定格吻合。G51 交還爆彈後換火實耗 27 幀，預留 31 幀。G83 前兩次交還至下次取光前實耗 57、87 幀，分別預留 61、91 幀，最後交還木珠後缺少逐幀資料。兩份紀錄均缺放手瞬間的餘幀。包內 `verification/windows-device-replay.json` 保留原始行號與離線重播結果。[換色測例](../tests/orb_hazard_fishing_session_tests.inc)
+
+### 7005d3c 編譯測試與交付
+
+- 初版 `5348cdd` 的 CI #361 第 1 次因 GitHub macOS arm64 主機容量不足，排隊後結束，執行步驟數為 0。[CI #361](https://github.com/hugotang/padcheaper/actions/runs/53283515848/attempts/1)
+- 修正後在 `macos-26` 手動執行 CI #362 第 1 次，建置提交 `7005d3c331ffc2e1c601cae9e79db371c40e9040`，`solver_only=false`、`rust_shadow=true`、`ui_tests=full`。原生、Profiles、規劃、兩輪 Session、求路器、C++ ASan／UBSan、iPhoneOS arm64 編譯與嚴格簽章、瀏覽器和模擬器測試通過。四份原始產物均核對來源、執行時間、GitHub SHA-256 及 ZIP CRC。[CI #362](https://github.com/hugotang/padcheaper/actions/runs/53285403951/attempts/1) · [版本說明](release-0.5.118.md)
+- 兩輪 Session 分別使用純 C++ 和 Rust 比對。剩 5 回合、每 L 解 4 的模擬盤有 240 幀時撈兩顆光完成雙 L，90 幀時直接採用單 L 備案，均確認放手一次。受傷盤保留隊長所需光珠及心四，退回單 L 後重算 Combo 加成。`choice.predictedTurns`、`targetLTurns` 和 `naturalTickCredit` 按實際選路分別為 8、5、0 和 4、4、1。[連撈測例](../tests/orb_multi_fishing_session_tests.inc) · [回復回合](../tests/orb_assist_recovery_turn_session_tests.inc)
+- Windows 以日服 23.7.0（108626）執行檔和五份生成標頭核對 1,682 項檢查，全部吻合。12 套 Python／JavaScript、MinGW 模型與求路、rustfmt、Clippy、Windows 及 aarch64-apple-ios 靜態庫編譯通過。Windows 和 macOS 各比對 62 盤共 306 個相位、76 組庫存、659 組妨礙珠色表及遮罩。Windows 另驗 15,000 盤共 187,295 個相位、3,000 盤不可消共 18,000 個相位、19 盤歷史放手共 528 步與 114 個相位。21,888 組排程的 76,608 次交換及 44,652 次妨礙珠計時均無失配。[Rust 比對](../tests/orb_rust_simulation_tests.cpp)
+- Windows 以相同預算比較 `d89a297` 與本版，19 盤分 27 組，暖機後各跑五輪。兩版均達標 115／135，135 對路徑相同。舊 4P 8 Combo 盤只達 7 Combo，四轉轉荊棘原盤、換色與旋轉三例只能保證四種攻擊色。[歷史重播](../research/orb_history_probe.cpp)
+- Windows 及 macOS 的 Coral B4、B5 普通搜尋各 24／24 達標，每層 144 個相位。B15 均用 44 步達成 6／6 目標。macOS 的 B4 六色四連條件式搜尋單取 0／48、連撈 0／24。光 T、心四及首消 9 Combo 組合在 800 和 2,000 ms 均達首消 6 Combo，六相位皆未達標。[Coral B4](../research/coral_b4_six_fours_probe.cpp) · [條件式搜尋](../research/orb_timed_fishing_probe.cpp)
+- 7854／1 B9 G30 先交還爆彈再交還邪魔，Windows 五次重搜均用 21 步，預留 178／180 幀。macOS 兩輪 Session 模擬各完成兩次換色與一次放手，餘 107 幀。單人忽略 CD 測例也在兩輪模擬中確認小櫻分別以 1／4、3／4 充能連續兩回合開技。[危險珠測例](../tests/orb_hazard_fishing_session_tests.inc) · [技能測例](../tests/orb_ignore_skill_cooldown_session_tests.inc)
+- iPhone 15、iOS 26.5 模擬器完成 Scene 及舊版視窗首次啟動和重啟，四份完整報告均為零失敗。「武裝無效時補 L」的開關及設定檔讀回由介面測例核對。目視檢查 13 張截圖，包含「忽略 CD」摘要、深入求路、自動執行緒上限、第 3／6 步預覽、4P 入口與等待本機 HOLD、停止按鈕及重啟後的隊伍 B。橫向收合畫面的紅色「錯誤」符合測例的 UUID 不符預期。瀏覽器隊伍與關卡測試分別通過 34 和 14 項，另核對 320 px 回放的三筆紀錄、放手確認及第 2／2 步。[介面測例](../tests/overlay_probe.m) · [瀏覽器回放](../tests/solver_replay_ui_tests.js)
+- 2027-01-02 交付至 `E:/ipa/PADCheaper-0.5.118-rust`，回讀核對 742 份檔案雜湊、743 個 ZIP 項目、1,724 個相對連結及前版交付雜湊。dylib SHA-256 為 `194252bd70cf725385cc8d547389040bf8949c4c39768f3d2ee8704313a7204b`，ZIP SHA-256 為 `8c52068068fffc42e12c4e5369f5b932b4f310a1a1b88f58ed44b4514e5d228b`。[驗證收據](../research/verification-0.5.118.json)
+- 真機待核對足額雙 L、單 L 備案、扣減未知時的處理、實際放手與下一穩定回合實讀 0。邪魔、毒、猛毒及同盤兩次危險珠交換的時鐘也待實測。求路由 C++ 執行，Rust 比對盤面、庫存與時程。`deviceVerified=false`。[實機驗收](device-testing.md)
 
 ## 2027-01-02　0.5.117-rust 單人技能忽略 CD（exp/rust-ios，已交付）
 

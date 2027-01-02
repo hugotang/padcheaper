@@ -1,6 +1,8 @@
 # 編譯及載入 PADCheaper
 
-目前交付 **0.5.117-rust**，`exp/rust-ios` 實驗版，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。在開始單人 Auto 或推進前，到「轉珠與技能」→「技能與回復」開啟「單人技能忽略 CD（除錯）」。預設關閉，僅本次啟動有效。要連續兩回合解覺醒無效，將對應規則的「回合間隔」設為 1，在進階設定選「每個符合條件的回合」，並核對輪替組。兩輪 Session 模擬均確認小櫻在充能 1／4 和 3／4 時連續開技。手機施放、解除效果及消耗待驗。[版本說明](docs/release-0.5.117.md) · [CI #360](https://github.com/hugotang/padcheaper/actions/runs/53237522158/attempts/1) · [驗證收據](research/verification-0.5.117.json)
+目前交付 **0.5.118-rust**，`exp/rust-ios` 實驗版，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。在「轉珠與技能」→「技能與回復」啟用「武裝無效時補 L」。一般單人 Auto 會先找能解完剩餘回合的首消 L。每 L 解 4 時，剩 5 或 6 回合優先雙 L，剩 9 回合優先三 L。若原生確認舊效果會在回合末扣 1，剩 5 回合可用單 L 備案，剩 6 仍需雙 L。固定攻略依各步驟設定。複製診斷後，按 `wave`、`turn` 和 `generation` 核對 `Orb lastAssistRecoverySuccess`。新版手機選路及下一回合讀回待驗。[版本說明](docs/release-0.5.118.md) · [CI #362](https://github.com/hugotang/padcheaper/actions/runs/53285403951/attempts/1) · [驗證收據](research/verification-0.5.118.json)
+
+前次交付 **0.5.117-rust**，`exp/rust-ios` 實驗版，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。在開始單人 Auto 或推進前，到「轉珠與技能」→「技能與回復」開啟「單人技能忽略 CD（除錯）」。預設關閉，僅本次啟動有效。要連續兩回合解覺醒無效，將對應規則的「回合間隔」設為 1，在進階設定選「每個符合條件的回合」，並核對輪替組。兩輪 Session 模擬均確認小櫻在充能 1／4 和 3／4 時連續開技。手機施放、解除效果及消耗待驗。[版本說明](docs/release-0.5.117.md) · [CI #360](https://github.com/hugotang/padcheaper/actions/runs/53237522158/attempts/1) · [驗證收據](research/verification-0.5.117.json)
 
 前次交付 **0.5.116-rust**，`exp/rust-ios` 實驗版，適用日服 PAD 23.7.0（108626），最低 iOS 15.0。一般單人可把爆彈、猛毒、毒或邪魔換進轉轉格，優先處理爆彈。7854／1 B9 的 G30 原盤在 Windows 和 macOS 都找到 21 步雙換路徑，預留 178／180 幀。Windows 五次重搜都先交還爆彈，再交還邪魔。macOS 純 C++ 和 Rust shadow 兩輪 Session 模擬都確認換色兩次並完成放手。手機實際執行及 HP 讀回待驗。複製診斷後，按同一 `generation` 核對 `hazardFishingSelected`、`fishEntries` 和 `releaseEvaluation`。[版本說明](docs/release-0.5.116.md) · [CI #359](https://github.com/hugotang/padcheaper/actions/runs/53147102547/attempts/1) · [驗證收據](research/verification-0.5.116.json)
 

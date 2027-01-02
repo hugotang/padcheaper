@@ -1,6 +1,10 @@
 # 武裝無效時補 L
 
-0.5.78 已交付一般單人回合的隊長條件、覺醒輸出偏好、不可消回復與首批回血估值。12 月 2 日後續來源也將有效攻擊覺醒納入武裝回復選路，在解除、隊長、危險珠及有用回血相同時優先爭取攻擊四消。此項改動待編譯測試。[共用隊伍回合規劃](team-turn-planning.md)
+2027-01-02 **0.5.118-rust 已交付**。一般單人策略在「轉珠與技能」→「技能與回復」啟用「武裝無效時補 L」。固定攻略按每一步的 `board.assistRecoveryL` 決定是否啟用。兩輪 Session 測試均在 240 幀盤撈兩光完成雙 L，在 90 幀盤以單 L 加自然扣減 1 作備案。新版真機選路、放手及讀回待驗。[版本說明](release-0.5.118.md) · [CI #362](https://github.com/hugotang/padcheaper/actions/runs/53285403951/attempts/1) · [驗證收據](../research/verification-0.5.118.json)
+
+複製診斷後搜尋 `Orb lastAssistRecoverySuccess`，用 `wave`、`turn` 和 `generation` 確認是所查回合。當剩 5 回合且每組解 4 時，`assistRecovery` 內的 `choice.predictedTurns`、`targetLTurns`、`naturalTickCredit` 分別為雙 L 的 8、5、0 或單 L 的 4、4、1。`observedTurns=0` 且 `actualConfirmed=true` 表示下一個穩定回合讀到狀態已解除。放手後仍有剩餘回合或讀取失敗時，可按 `generation` 查 `Orb executionHistory` 內的 `assistRecovery.reason`。[實讀判定](../src/PHOrbAssistSession.inc)
+
+0.5.78 已交付一般單人回合的隊長條件、覺醒輸出偏好、不可消回復與首批回血估值。12 月 2 日後續來源也將有效攻擊覺醒納入武裝回復選路，在解除、隊長、危險珠及有用回血相同時優先爭取攻擊四消。[共用隊伍回合規劃](team-turn-planning.md)
 
 2026-12-01 **0.5.77 已編譯測試並交付**：所有啟用此設定的單人模板共用「武裝回復回合」。[CI #228](https://github.com/hugotang/padcheaper/actions/runs/46616843121) 完整非 UI／sanitizer、iPhoneOS／簽章、瀏覽器及四輪 GUI 通過，附件滿血／受傷原盤求解與獨立相位重播通過；手機待驗。見 [收據](../research/verification-0.5.77.json)、[研究紀錄](../research/assist-recovery-turn-20261201.json)與 [開發紀錄](development.md)。下方舊版本文字保留為歷史。
 

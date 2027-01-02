@@ -1,5 +1,12 @@
 # PADCheaper iOS 版本紀錄
 
+## 0.5.118-rust（2027-01-02 實驗版交付）
+
+- 「武裝無效時補 L」依各色實際可用的回復量，優先用首消 L 解完全部剩餘回合。每組解 4 時，剩 4、5、6、9 回合分別優先找 1、2、2、3 組。只有原生確認舊效果會在回合末扣 1 時，才允許差 1 回合的備案。[版本說明](docs/release-0.5.118.md)
+- 一般單人 Auto 有單 L 備案時，仍可在時限內嘗試撈珠完成雙 L。固定攻略保留每一步的必要消法和單 L 限制。診斷按實際選路記錄 `choice.predictedTurns`、`targetLTurns` 和 `naturalTickCredit`。[回復規則](docs/assist-recovery.md)
+- 修正同一種 L 有多個撈珠方案時，備案搜尋時間分得太少的問題。7854／1 B17 G31 的雙 L 至少需預留 368 幀，可用 360 幀。Windows 帶入原隊伍資料，800 和 2,000 ms 各五次重搜均找到 24 步火換心、木 L、光純直和三心，預留 229 幀。[開發紀錄](docs/development.md)
+- 純 C++ 和 Rust 比對兩輪 Session 測試均在 240 幀盤撈兩光完成雙 L，90 幀盤採用單 L，兩種情況都只放手一次。原生、Profiles、求路器、C++ ASan／UBSan、iPhoneOS arm64 編譯及嚴格簽章、瀏覽器及四輪模擬器測試通過。真機待核對雙 L、備案和放手後實讀。[CI #362](https://github.com/hugotang/padcheaper/actions/runs/53285403951/attempts/1) · [驗證收據](research/verification-0.5.118.json)
+
 ## 0.5.117-rust（2027-01-02 實驗版交付）
 
 - 「轉珠與技能」→「技能與回復」新增「單人技能忽略 CD（除錯）」。單人 Auto 的一般規則、全新開場、固定攻略和 Stage 綁定戰鬥可提前開技。開關預設關閉，僅本次啟動有效。手動變身後接續開場仍依原生 CD 判斷。手動轉一次、3 人含續玩、4 人和 8 人均排除。[版本說明](docs/release-0.5.117.md)
