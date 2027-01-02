@@ -5,19 +5,6 @@ static NSDictionary *AssistBlocked(NSMutableDictionary *plan, NSString *code, NS
     return [plan copy];
 }
 
-static BOOL AddAssistL(PHOrbGoalSet *goals, unsigned color, unsigned count) {
-    if (!count) return YES;
-    for (unsigned i = 0; i < goals->count; ++i) {
-        PHOrbGoal *goal = &goals->items[i];
-        if (goal->kind == PHOrbGoalL && goal->colors == (1u << color)) {
-            goal->count = (uint8_t)MAX(count, goal->count); return YES;
-        }
-    }
-    if (goals->count == PHOrbMaxGoals) return NO;
-    goals->items[goals->count++] = (PHOrbGoal){PHOrbGoalL, (uint8_t)(1u << color), (uint8_t)count, 0};
-    return YES;
-}
-
 // Merge conjunctions without weakening explicit group counts.
 static BOOL AssistMergeGoal(PHOrbGoalSet *goals, PHOrbGoal goal) {
     for (unsigned i = 0; i < goals->count; ++i) {
@@ -152,6 +139,35 @@ static void AssistPreferLeaderRecovery(PHOrbGoalSet *goals, const PHOrbSnapshot 
     *goals = trial;
 }
 
+static BOOL AssistEligibleColor(const PHOrbSnapshot *state, unsigned color) {
+    const PHOrbAssistRecoveryState *evidence = &state->assistRecovery;
+    return color < 5 && evidence->perColor[color] && evidence->providers[color] &&
+        !(evidence->providers[color] & ~63u) && !(state->board.unmatchableColors & (1u << color));
+}
+
+// A weaker color may help reach full recovery. It cannot do so if even
+// its best phase and every possible take leave it short of one L. Exclude
+// such colors before proving mandatory leader and badge Combo bonuses.
+static unsigned AssistRecoveryColors(const PHOrbSnapshot *state, const PHOrbGoalSet *goals) {
+    const PHOrbBoard *board = &state->board;
+    const unsigned floor = PHOrbAssistRecoveryTargetTurns(&state->assistRecovery);
+    unsigned colors = 0;
+    for (unsigned c = 0; c < 5; ++c) {
+        if (!AssistEligibleColor(state,c)) continue;
+        if (state->assistRecovery.perColor[c] < floor) {
+            PHOrbGoalSet trial = *goals;
+            if (!PHOrbSetAssistL(&trial,1u << c,1)) continue;
+            unsigned guaranteed = 0, possible = 0;
+            PHOrbColorCountRange(board,c,&guaranteed,&possible);
+            if ((board->spinnerColors & (1u << c)) && (board->spinnerMask & ~board->tapeMask) &&
+                PHOrbSpinnerVariants(board) > 1) possible += PHOrbRouteMaxFishingExchanges;
+            if (PHOrbFixedGroupDemand(&trial,c,board->height,3).orbs > possible) continue;
+        }
+        colors |= 1u << c;
+    }
+    return colors;
+}
+
 NSDictionary *PHOrbPlanForAssistRecoveryTurn(NSDictionary *plan, const PHOrbSnapshot *state) {
     PHOrbGoalSet base = {0};
     if (![plan[@"available"] boolValue] || !PHOrbReadGoals(plan[@"goals"],&base) ||
@@ -225,16 +241,17 @@ NSDictionary *PHOrbPlanForAssistRecoveryTurn(NSDictionary *plan, const PHOrbSnap
             return AssistBlocked(result,@"healing-goal-limit",@"武裝回復的回血目標與必要條件超過 6 項，已停止");
         result[@"assistRecoveryHeart"] = four ? @"four" : @"match";
     }
-    // Any current eligible attribute may supply the L. Do not replace a
-    // leader/stage L with an OR that could fail that original clause.
-    unsigned colors = 0; BOOL existingL = NO;
-    for (unsigned i = 0; i < goals.count; ++i) existingL |= goals.items[i].kind == PHOrbGoalL;
-    for (unsigned c = 0; c < 5; ++c)
-        if (!(state->board.unmatchableColors & (1u << c)) && evidence->providers[c] &&
-            !(evidence->providers[c] & ~63u) && evidence->perColor[c] >= PHOrbAssistRecoveryTargetTurns(evidence)) colors |= 1u << c;
-    if (reduced && colors && !existingL && goals.count < PHOrbMaxGoals)
-        goals.items[goals.count++] = (PHOrbGoal){PHOrbGoalL,(uint8_t)colors,1,0};
-    if (addHealing && requireLeaders) AssistPreferLeaderRecovery(&goals,state);
+    // Reserve the L slot before optional RCV. Preserve any required leader L.
+    BOOL hasL = NO;
+    for (unsigned i = 0; i < goals.count; ++i) hasL |= goals.items[i].kind == PHOrbGoalL;
+    if (reduced && !hasL && goals.count < PHOrbMaxGoals)
+        hasL = PHOrbSetAssistL(&goals,AssistRecoveryColors(state,&goals),1);
+    if (addHealing && requireLeaders) {
+        PHOrbGoalSet trial = goals;
+        AssistPreferLeaderRecovery(&trial,state);
+        // A multi-group recovery may still need its first L slot.
+        if (hasL || trial.count < PHOrbMaxGoals) goals = trial;
+    }
     result[@"goals"] = PHOrbGoalsJSON(&goals);
     result[@"message"] = PHOrbGoalsDescription(result[@"goals"]);
     NSString *warning = reduced ? @"武裝回復回合依當前雙隊長條件安排 L 與回血，解除後恢復原目標。" :
@@ -243,34 +260,44 @@ NSDictionary *PHOrbPlanForAssistRecoveryTurn(NSDictionary *plan, const PHOrbSnap
     return [result copy];
 }
 
-// PHOrbCoveredRecoveryL has verified one multi-color L and its providers.
-// Its color can change between shared spinner phases, just as in evaluation.
-static BOOL AssistCoveredLAvailable(const PHOrbBoard *board, PHOrbGoalSet goals, unsigned colors) {
-    if (!PHOrbShapeInventoryAvailable(board, &goals)) return NO;
-    unsigned required[5] = {0};
-    for (unsigned i = 0; i < goals.count; ++i) {
-        if (goals.items[i].kind != PHOrbGoalL) continue;
-        for (unsigned color = 0; color < 5; ++color) if (colors & (1u << color)) {
-            goals.items[i].colors = (uint8_t)(1u << color);
-            required[color] = PHOrbFixedGroupDemand(&goals, color, board->height, MAX(3u, board->minMatch)).orbs;
-        }
-        break;
-    }
+// The mix of L colors may change with the shared spinner phase.
+static BOOL AssistCoveredLAvailable(const PHOrbBoard *board, const PHOrbSharedL *shared, const PHOrbGoalSet *goals) {
     const unsigned variants = PHOrbSpinnerVariants(board);
     for (unsigned phase = 0; phase < variants; ++phase) {
         unsigned counts[PHOrbTypes] = {0};
         for (unsigned cell = 0; cell < board->width * board->height; ++cell)
             ++counts[PHOrbSpinnerType(board, cell, phase)];
-        BOOL available = NO;
-        for (unsigned color = 0; color < 5; ++color)
-            if (required[color] && counts[color] >= required[color]) available = YES;
-        if (!available) return NO;
+        if (!PHOrbSharedLSupplied(shared,counts,goals)) return NO;
     }
     return YES;
 }
 
 static BOOL AssistRequiresFirstWave(NSDictionary *plan) {
     return [plan[@"assistRecoveryLeaderReduced"] boolValue] || [plan[@"assistRecoveryLeaderRequired"] boolValue];
+}
+
+NSMutableDictionary *PHOrbAssistRecoveryChoice(const PHOrbGoalSet *goals, const PHOrbSharedL *shared,
+    const PHOrbAssistRecoveryState *recovery, unsigned predictedTurns, unsigned providers) {
+    NSMutableDictionary *choice = [@{@"goals":PHOrbGoalsJSON(goals), @"predictedTurns":@(predictedTurns)} mutableCopy];
+    if (shared->colors) {
+        PHOrbGoal goal = goals->items[shared->index];
+        choice[@"coveredLColors"] = @(goal.colors);
+        choice[@"sharedGroups"] = @(goal.count);
+    }
+    // The allocator stores alternatives in the first color's slot. Only a
+    // single-color goal guarantees that color in every release phase.
+    if (providers) {
+        unsigned counts[5] = {0};
+        for (unsigned i = 0; i < goals->count; ++i) {
+            PHOrbGoal goal = goals->items[i];
+            if (goal.kind != PHOrbGoalL) continue;
+            for (unsigned c = 0; c < 5; ++c)
+                if (goal.colors == (1u << c) && recovery->perColor[c]) counts[c] = goal.count;
+        }
+        choice[@"counts"] = @[@(counts[0]),@(counts[1]),@(counts[2]),@(counts[3]),@(counts[4])];
+        choice[@"providers"] = @(providers);
+    }
+    return choice;
 }
 
 NSDictionary *PHOrbPlanWithAssistRecovery(NSDictionary *plan, BOOL enabled, const PHOrbSnapshot *state, BOOL automatic) {
@@ -297,8 +324,8 @@ NSDictionary *PHOrbPlanWithAssistRecovery(NSDictionary *plan, BOOL enabled, cons
     const PHOrbAssistRecoveryState *evidence = &state->assistRecovery;
     const unsigned targetTurns = PHOrbAssistRecoveryTargetTurns(evidence);
     result[@"assistVoidTurns"] = @(evidence->turns);
-    result[@"assistRecoveryTargetTurns"] = @(targetTurns);
-    result[@"assistRecoveryNaturalTick"] = @(evidence->turns - targetTurns);
+    result[@"assistRecoveryTargetTurns"] = @(evidence->turns);
+    result[@"assistRecoveryNaturalTick"] = @0;
     if (!evidence->turns) {
         result[@"assistRecoveryMessage"] = @"目前沒有武裝無效，使用原有目標"; return [result copy];
     }
@@ -315,6 +342,7 @@ NSDictionary *PHOrbPlanWithAssistRecovery(NSDictionary *plan, BOOL enabled, cons
     // Enumerate all five-color allocations, bounded by the board inventory
     // (at most 8 L groups on 7x6). Exact shapes retain their own minimum demand.
     unsigned capacity[5] = {0}, existing[5] = {0}, usable = 0;
+    const PHOrbSharedL shared = PHOrbSharedRecoveryL(&state->board,&base,evidence);
     const unsigned groupMinimum = MAX(3u, state->board.minMatch);
     NSMutableArray *inventory = [NSMutableArray array];
     for (unsigned color = 0; color < PHOrbBasicTypes; ++color) {
@@ -326,7 +354,7 @@ NSDictionary *PHOrbPlanWithAssistRecovery(NSDictionary *plan, BOOL enabled, cons
         const PHOrbGroupDemand demand = PHOrbFixedGroupDemand(&base, color, state->board.height, groupMinimum);
         const unsigned reserved = demand.shapeOrbs - 5u * baseL;
         const unsigned perL = color < 5 ? evidence->perColor[color] : 0;
-        const BOOL eligible = perL && !(state->board.unmatchableColors & (1u << color));
+        const BOOL eligible = AssistEligibleColor(state,color);
         if (eligible) {
             usable |= 1u << color; existing[color] = baseL;
             capacity[color] = minimum >= reserved ? (minimum - reserved) / 5u : 0;
@@ -334,7 +362,9 @@ NSDictionary *PHOrbPlanWithAssistRecovery(NSDictionary *plan, BOOL enabled, cons
             // Leave slot overflow to the allocation check below.
             while (capacity[color] > baseL) {
                 PHOrbGoalSet trial = base;
-                if (!AddAssistL(&trial, color, capacity[color])) break;
+                if (shared.colors & (1u << color))
+                    trial.items[shared.index] = (PHOrbGoal){PHOrbGoalL,(uint8_t)(1u << color),(uint8_t)capacity[color],0};
+                else if (!PHOrbSetAssistL(&trial, 1u << color, capacity[color])) break;
                 if (PHOrbFixedGroupDemand(&trial, color, state->board.height, groupMinimum).orbs <= minimum) break;
                 --capacity[color];
             }
@@ -344,51 +374,39 @@ NSDictionary *PHOrbPlanWithAssistRecovery(NSDictionary *plan, BOOL enabled, cons
             @"eligible":@(eligible), @"turnsPerL":@(perL), @"lCapacity":@(eligible ? capacity[color] : 0)}];
     }
     result[@"assistRecoveryInventory"] = [inventory copy];
-    unsigned minimumTurns = 0;
-    const unsigned covered = PHOrbCoveredRecoveryL(&state->board, &base, evidence, &minimumTurns);
-    if (covered) {
-        // Every color of this existing L already pays the recovery cost. A
-        // shortage can be repaired by fishing without adding a seventh goal.
-        if (!AssistCoveredLAvailable(&state->board, base, covered))
-            return AssistBlocked(result, @"insufficient-inventory", @"保底珠量不足以同時完成原有目標和可回復武裝的 L");
-        result[@"assistRecoveryCandidates"] = @[@{@"goals":result[@"assistRecoveryBaseGoals"], @"coveredLColors":@(covered),
-            @"predictedTurns":@(minimumTurns), @"groups":@1, @"addedGroups":@0}];
-        result[@"assistRecoveryMessage"] = [NSString stringWithFormat:@"原定 L 的任一顏色均可回復至少 %u 回合，共用一次搜尋", minimumTurns];
-        if (targetTurns < evidence->turns) result[@"assistRecoveryMessage"] =
-            [result[@"assistRecoveryMessage"] stringByAppendingString:@"；另計正常回合扣減 1，下一穩定回合須實讀為 0"];
-        return [result copy];
-    }
     if (!usable) return AssistBlocked(result, @"no-eligible-l", evidence->unknownMembers ?
         @"武裝回復 L：潛覺、有效 L 或屬性資料不完整，已停止" :
         @"目前沒有可消的有效武裝回復 L；請先解綁／封覺醒／禁消或手動處理");
+    // The strongest colors always remain in the shared goal. Only weaker
+    // colors and providers outside that goal need separate allocations.
+    for (unsigned c = 0; c < 5; ++c) capacity[c] = PHOrbNamedLCapacity(&shared,c,capacity[c]);
+    const BOOL singleL = [plan[@"assistRecoveryLOnly"] boolValue];
     NSMutableArray *candidates = [NSMutableArray array];
-    BOOL goalLimit = NO;
+    BOOL goalLimit = NO, missingOrbs = NO;
+    NSUInteger fullCount = 0;
     for (unsigned a = existing[0]; a <= capacity[0]; ++a) for (unsigned b = existing[1]; b <= capacity[1]; ++b)
     for (unsigned c = existing[2]; c <= capacity[2]; ++c) for (unsigned d = existing[3]; d <= capacity[3]; ++d)
-    for (unsigned e = existing[4]; e <= capacity[4]; ++e) {
-        const unsigned counts[5] = {a,b,c,d,e};
-        unsigned amount = 0, groups = 0, added = 0, providerMask = 0;
-        for (unsigned color = 0; color < 5; ++color) {
-            amount += evidence->perColor[color] * counts[color]; groups += counts[color];
-            added += counts[color] > existing[color] ? counts[color] - existing[color] : 0;
-            if (counts[color]) providerMask |= evidence->providers[color];
+    for (unsigned e = existing[4]; e <= capacity[4]; ++e) for (unsigned extra = 0; extra <= shared.maxExtra; ++extra)
+    for (unsigned target = targetTurns; target <= evidence->turns; ++target) {
+        const uint8_t counts[5] = {(uint8_t)a,(uint8_t)b,(uint8_t)c,(uint8_t)d,(uint8_t)e};
+        PHOrbAssistLAllocation allocation;
+        if (!PHOrbAllocateAssistL(&state->board,&base,evidence,&shared,existing,counts,extra,target,true,&allocation)) {
+            goalLimit |= allocation.goalLimit; continue;
         }
-        if (amount < targetTurns || groups * 5 > state->board.width * state->board.height) continue;
-        // Keep only minimal allocations; existing goals may already satisfy
-        // one of the colors. Nonminimal allocations cannot improve feasibility.
-        BOOL minimal = YES;
-        for (unsigned color = 0; color < 5; ++color)
-            if (counts[color] > existing[color] && amount - evidence->perColor[color] >= targetTurns) minimal = NO;
-        if (!minimal) continue;
-        PHOrbGoalSet goals = base; BOOL fits = YES;
-        for (unsigned color = 0; color < 5; ++color) fits &= AddAssistL(&goals, color, counts[color]);
-        if (!fits) { goalLimit = YES; continue; }
-        if (!PHOrbShapeInventoryAvailable(&state->board, &goals)) continue;
-        [candidates addObject:@{@"goals":PHOrbGoalsJSON(&goals), @"counts":@[@(a),@(b),@(c),@(d),@(e)],
-            @"predictedTurns":@(amount), @"groups":@(groups), @"addedGroups":@(added), @"providers":@(providerMask)}];
+        if (singleL && !PHOrbCanShareSingleL(&allocation.goals)) continue;
+        if (!PHOrbShapeInventoryAvailable(&state->board, &allocation.goals) ||
+            (allocation.sharedGroups && !AssistCoveredLAvailable(&state->board,&shared,&allocation.goals))) {
+            missingOrbs = YES; continue;
+        }
+        if (allocation.predictedTurns >= evidence->turns) ++fullCount;
+        NSMutableDictionary *candidate = PHOrbAssistRecoveryChoice(&allocation.goals,&shared,evidence,
+            allocation.predictedTurns,allocation.providers);
+        candidate[@"groups"] = @(allocation.groups);
+        candidate[@"addedGroups"] = @(allocation.addedGroups);
+        [candidates addObject:[candidate copy]];
     }
     if (!candidates.count) {
-        if (goalLimit) return AssistBlocked(result, @"goal-limit",
+        if (goalLimit && !missingOrbs) return AssistBlocked(result, @"goal-limit",
             @"武裝回復 L 與原有目標超過 6 項，未刪除原有條件；請調整策略");
         NSMutableArray *details = [NSMutableArray array];
         const BOOL singleColor = !(usable & (usable - 1));
@@ -400,7 +418,7 @@ NSDictionary *PHOrbPlanWithAssistRecovery(NSDictionary *plan, BOOL enabled, cons
                 const unsigned groups = MAX(existing[color], (targetTurns + evidence->perColor[color] - 1u) / evidence->perColor[color]);
                 PHOrbGoalSet trial = base;
                 unsigned needed = [entry[@"reservedWithoutL"] unsignedIntValue] + 5u * groups;
-                if (groups <= PHOrbMaxCells / 5 && AddAssistL(&trial, color, groups))
+                if (PHOrbSetAssistL(&trial, 1u << color, groups))
                     needed = PHOrbFixedGroupDemand(&trial, color, state->board.height, groupMinimum).orbs;
                 [details addObject:[NSString stringWithFormat:@"%@珠保證 %u 顆，原有條件與 %u 組 %@ L 合計至少需 %u 顆",
                     name, minimum, groups, name, needed]];
@@ -410,7 +428,7 @@ NSDictionary *PHOrbPlanWithAssistRecovery(NSDictionary *plan, BOOL enabled, cons
                     @"%@珠保證 %u 顆，原有條件至少需 %u 顆", name, minimum, required]];
                 if (usable & (1u << color)) [details addObject:[NSString stringWithFormat:
                     @"%@珠保證 %u 顆；保留原目標後按珠數最多 %u 組 L，每組回復 %u 回合",
-                    name, minimum, capacity[color], evidence->perColor[color]]];
+                    name, minimum, [entry[@"lCapacity"] unsignedIntValue], evidence->perColor[color]]];
             }
         }
         NSString *message = [NSString stringWithFormat:
@@ -421,20 +439,32 @@ NSDictionary *PHOrbPlanWithAssistRecovery(NSDictionary *plan, BOOL enabled, cons
         return AssistBlocked(result, @"insufficient-inventory", message);
     }
     [candidates sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
+        const BOOL fullA = [a[@"predictedTurns"] unsignedIntValue] >= evidence->turns;
+        const BOOL fullB = [b[@"predictedTurns"] unsignedIntValue] >= evidence->turns;
+        if (fullA != fullB) return fullA ? NSOrderedAscending : NSOrderedDescending;
         for (NSString *key in @[@"addedGroups", @"groups", @"predictedTurns"])
             if (![a[key] isEqual:b[key]]) return [a[key] compare:b[key]];
-        for (unsigned color = 0; color < 5; ++color)
-            if (![a[@"counts"][color] isEqual:b[@"counts"][color]]) return [a[@"counts"][color] compare:b[@"counts"][color]];
+        if ([a[@"sharedGroups"] unsignedIntValue] != [b[@"sharedGroups"] unsignedIntValue])
+            return [a[@"sharedGroups"] unsignedIntValue] > [b[@"sharedGroups"] unsignedIntValue] ? NSOrderedAscending : NSOrderedDescending;
+        for (unsigned color = 0; color < 5; ++color) {
+            unsigned countA = [a[@"counts"][color] unsignedIntValue];
+            unsigned countB = [b[@"counts"][color] unsignedIntValue];
+            if (countA != countB) return countA < countB ? NSOrderedAscending : NSOrderedDescending;
+        }
         return NSOrderedSame;
     }];
     // Search a bounded selection, sharing one original deadline. Not finding
     // a route among these is explicitly not a proof that all choices fail.
+    if (fullCount >= 12 && fullCount < candidates.count) candidates[11] = candidates[fullCount];
     if (candidates.count > 12) [candidates removeObjectsInRange:NSMakeRange(12, candidates.count - 12)];
+    const unsigned preferred = fullCount ? evidence->turns : targetTurns;
+    result[@"assistRecoveryTargetTurns"] = @(preferred);
+    result[@"assistRecoveryNaturalTick"] = @(evidence->turns - preferred);
     result[@"assistRecoveryCandidates"] = [candidates copy];
     result[@"goals"] = candidates[0][@"goals"];
     result[@"assistRecoveryMessage"] = [NSString stringWithFormat:
         @"武裝無效剩 %u 回合：保留原目標並安排足量 L；轉珠後重新讀取確認", evidence->turns];
-    if (targetTurns < evidence->turns) result[@"assistRecoveryMessage"] =
+    if (preferred < evidence->turns) result[@"assistRecoveryMessage"] =
         [result[@"assistRecoveryMessage"] stringByAppendingString:@"；已另計正常回合扣減 1，未算入 L 回復量"];
     result[@"message"] = PHOrbGoalsDescription(result[@"goals"]);
     return [result copy];

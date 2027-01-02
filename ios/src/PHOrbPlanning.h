@@ -36,10 +36,12 @@ FOUNDATION_EXPORT NSDictionary *PHOrbPlanForUnmatchableTurn(NSDictionary *plan, 
 // also applies without a leader proof. Call before enemy/total Combo planning.
 FOUNDATION_EXPORT NSDictionary *PHOrbPlanForAssistRecoveryTurn(NSDictionary *plan,
     const PHOrbSnapshot *state);
-// Preserve all base/heart goals. Return a bounded list of color/group choices
-// whose predicted first-wave L plus a proven normal tick covers the duration.
+// Preserve all base/heart goals. Prefer full first-wave L recovery, keeping
+// a verified end-of-turn decrement as a fallback within the same search.
 FOUNDATION_EXPORT NSDictionary *PHOrbPlanWithAssistRecovery(NSDictionary *plan, BOOL enabled,
     const PHOrbSnapshot *state, BOOL automatic);
+FOUNDATION_EXPORT NSMutableDictionary *PHOrbAssistRecoveryChoice(const PHOrbGoalSet *goals,
+    const PHOrbSharedL *shared, const PHOrbAssistRecoveryState *recovery, unsigned predictedTurns, unsigned providers);
 FOUNDATION_EXPORT NSDictionary *PHOrbPlanWithEnemyCombo(NSDictionary *plan,
     const PHOrbSnapshot *state, BOOL automatic);
 // Caller limits the opt-out to ordinary single-player Auto; saved goals stay intact.

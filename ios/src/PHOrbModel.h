@@ -679,8 +679,28 @@ PHOrbGroupDemand PHOrbFixedGroupDemand(const PHOrbGoalSet *goals, unsigned color
 // The board-independent form omits full rows and columns.
 unsigned PHOrbRequiredShapeOrbs(const PHOrbGoalSet *goals, unsigned color);
 unsigned PHOrbRequiredShapeOrbsForHeight(const PHOrbGoalSet *goals, unsigned color, unsigned height);
-unsigned PHOrbCoveredRecoveryL(const PHOrbBoard *board, const PHOrbGoalSet *goals, const PHOrbAssistRecoveryState *recovery, unsigned *minimumTurns);
+// Minimum safe L credit. Search prefers the whole duration before using this floor.
 unsigned PHOrbAssistRecoveryTargetTurns(const PHOrbAssistRecoveryState *recovery);
+// One alternative-color L clause can vary by phase. Price each group count
+// against the other mandatory shapes. Extra clauses use disjoint color masks.
+typedef struct {
+    unsigned colors, index, mandatory, maxExtra;
+    uint8_t namedColors[5]; // Equal-rate alternatives use the first color's slot.
+    unsigned required[5][PHOrbMaxCells / 5];
+} PHOrbSharedL;
+typedef struct {
+    PHOrbGoalSet goals;
+    unsigned predictedTurns, groups, addedGroups, providers, sharedGroups;
+    bool goalLimit;
+} PHOrbAssistLAllocation;
+PHOrbSharedL PHOrbSharedRecoveryL(const PHOrbBoard *board, const PHOrbGoalSet *goals, const PHOrbAssistRecoveryState *recovery);
+unsigned PHOrbNamedLCapacity(const PHOrbSharedL *shared, unsigned color, unsigned capacity);
+bool PHOrbSharedLSupplied(const PHOrbSharedL *shared, const unsigned inventory[PHOrbTypes], const PHOrbGoalSet *goals);
+bool PHOrbCanShareSingleL(const PHOrbGoalSet *goals);
+bool PHOrbSetAssistL(PHOrbGoalSet *goals, unsigned colors, unsigned count);
+bool PHOrbAllocateAssistL(const PHOrbBoard *board, const PHOrbGoalSet *base, const PHOrbAssistRecoveryState *recovery,
+    const PHOrbSharedL *shared, const unsigned existing[5], const uint8_t counts[5], unsigned extra, unsigned target,
+    bool minimal, PHOrbAssistLAllocation *allocation);
 bool PHOrbShapeInventoryAvailable(const PHOrbBoard *board, const PHOrbGoalSet *goals);
 bool PHOrbSameAssistRecovery(const PHOrbAssistRecoveryState *a, const PHOrbAssistRecoveryState *b);
 bool PHOrbSameEnemyTurnBound(const PHOrbEnemyTurnBound *a, const PHOrbEnemyTurnBound *b);

@@ -54,9 +54,12 @@ PHOrbTimedFishingReservation PHOrbReserveMultiFishing(const PHOrbBoard &board,
 // For the narrow monochrome T + donor Four case, a static exact-group proof
 // can return NoRoute before search with exactGeometryBound and a necessary
 // minimumExchangesLowerBound. This does not raise the six-exchange limit.
+// If a valid tick-assisted route is already in hand, search only for a full
+// L recovery. The original native evidence remains authoritative at replay.
 PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolveOptions &options,
     const PHOrbAssistRecoveryState *recovery, const PHOrbTimedFishingTiming &timing, unsigned maxExchanges,
-    const std::atomic_bool &cancel, PHOrbMultiFishingResult &result, unsigned geometryExtraExchanges = 0) noexcept;
+    const std::atomic_bool &cancel, PHOrbMultiFishingResult &result, unsigned geometryExtraExchanges = 0,
+    bool requireFullAssist = false) noexcept;
 
 // A second return or an optional detour must preserve the already proved
 // safety, Combo, first-wave healing and effective member attack quality.

@@ -210,7 +210,60 @@ static void FirstSwapClockSessionTests() {
         }
     }
 }
+static void AssistRecoveryFishingPrioritySessions() {
+    // 7 -> 8 preserves the lower-right light L. Two wood-for-light exchanges
+    // on 7 -> 14 -> 8 -> 14 -> 15 complete a second L at 6/7/8/12/18.
+    // Both spinner phases leave the two groups separate. Two takes need 110 frames.
+    for (unsigned frames : {240u,90u}) {
+        auto engine = MultiFishingSessionEngine(false,12);
+        auto &live = engine->live;
+        live.remainingFrames = frames;
+        for (unsigned cell : {6u,12u,18u,17u,23u,27u,28u,29u}) live.board.types[cell] = 3;
+        SetLightAssistRecovery(engine,5);
+        live.assistRecovery.perColor[3] = live.assistRecovery.awakenings[0] = 4;
+        live.assistRecovery.turnEndTickKnown = true;
+        NSMutableDictionary *settings = [AssistSettings(YES) mutableCopy];
+        settings[@"diagonal"] = @YES;
+        auto session = AssistSession(engine,settings);
+        const bool full = frames > 110;
+        const bool armed = UntilPhase(session,engine,@"arming");
+        Check(armed && !engine->stages,"the selected assist allocation arms before input on either clock");
+        if (!armed) { [session queueStop:@"assist fishing did not arm"]; continue; }
+        NSDictionary *state = session.snapshot, *plan = state[@"goalPlan"], *trace = state[@"searchTrace"];
+        NSDictionary *choice = plan[@"assistRecoveryChoice"], *assist = state[@"assistRecoveryTrace"];
+        Check([trace[@"multiFishingAttempts"] count] && [trace[@"multiFishingSelected"] isEqual:@(full)] &&
+            [choice[@"multiFishing"] boolValue] == full && [trace[@"fishing"] isEqual:@(full)] &&
+            [trace[@"fishingExchanges"] count] == (full ? 2u : 0u) && [choice[@"goals"] isEqual:trace[@"goals"]] &&
+            [choice[@"predictedTurns"] isEqual:@(full ? 8 : 4)] && [assist[@"targetLTurns"] isEqual:@(full ? 5 : 4)] &&
+            [assist[@"naturalTickCredit"] isEqual:@(full ? 0 : 1)] && [plan[@"assistRecoveryTargetTurns"] isEqual:assist[@"targetLTurns"]] &&
+            [plan[@"assistRecoveryNaturalTick"] isEqual:assist[@"naturalTickCredit"]],
+            "two affordable takes beat a solved one-L fallback and a short clock retains the ordinary route");
+        NSArray *phases = trace[@"colorPhases"][@"phases"];
+        Check(phases.count == 2,"recovery replay covers both wood and light spinner phases");
+        for (NSDictionary *phase in phases)
+            Check([phase[@"goalsMet"] boolValue] && [phase[@"lGroups"][3] isEqual:@(full ? 2 : 1)],
+                "each phase has the selected number of independent first-wave light L groups");
+        for (unsigned i = 0; i < 300 && !engine->releases && [session.snapshot[@"busy"] boolValue]; ++i)
+            Tick(session,engine,Frame(),1.0 / 60);
+        state = session.snapshot;
+        NSDictionary *record = [state[@"executionHistory"] lastObject];
+        NSArray *entries = record[@"fishEntries"];
+        Check([state[@"phase"] isEqual:@"turnWaiting"] && [record[@"releaseConfirmed"] boolValue] &&
+            [record[@"releaseEvaluation"][@"goalsMet"] boolValue] && entries.count == (full ? 2u : 0u) &&
+            engine->releases == 1 && !live.dragged && !engine->allowedSpinnerCell &&
+            [state[@"assistRecoveryTrace"][@"status"] isEqual:@"awaiting-next-turn"],
+            "one release completes the selected gesture and awaits a separate assist readback");
+        for (NSDictionary *entry in entries)
+            Check([entry[@"color"] isEqual:@3] && [entry[@"confirmed"] boolValue] && [entry[@"exitConfirmed"] boolValue] &&
+                [entry[@"exitBoard"][@"types"][14] isEqual:@2],"each light take has a confirmed wood donor exit");
+        std::printf("Assist fishing Session frames=%u predicted=%u target=%u tick=%u takes=%u releases=%u\n",
+            frames,[choice[@"predictedTurns"] unsignedIntValue],[assist[@"targetLTurns"] unsignedIntValue],
+            [assist[@"naturalTickCredit"] unsignedIntValue],unsigned(entries.count),unsigned(engine->releases));
+        [session queueStop:@"end assist fishing priority fixture"]; Tick(session,engine,Frame());
+    }
+}
 static void MultiFishingSessionTests() {
+    AssistRecoveryFishingPrioritySessions();
     AlternativeFishingClockSessionTests();
     FirstSwapClockSessionTests();
     // The same two takes work with one source or three spinner cells. The

@@ -107,37 +107,11 @@ unsigned FishingRequiredOrbs(const PHOrbBoard &board, const PHOrbGoalSet &goals,
     return PHOrbFixedGroupDemand(&goals,color,board.height,std::max(3u,unsigned(board.minMatch))).orbs;
 }
 
-bool AssistBuildGoals(const PHOrbBoard &board, const PHOrbGoalSet &base,
-    const PHOrbAssistRecoveryState &recovery, const uint8_t counts[5], PHOrbAssistFishingPlan &plan, bool &goalLimit) {
-    plan = {}; plan.goals = base;
-    unsigned minimumTurns = 0;
-    if (PHOrbCoveredRecoveryL(&board,&base,&recovery,&minimumTurns)) {
-        if (std::any_of(counts,counts+5,[](uint8_t count) { return count != 0; })) return false;
-        plan.predictedTurns = minimumTurns;
-        return true;
-    }
-    for (unsigned c = 0; c < 5; ++c) {
-        const unsigned existing = AssistExistingL(base,c), count = counts[c];
-        const bool eligible = recovery.perColor[c] && !(board.unmatchableColors & (1u << c));
-        if (count < existing || count > unsigned(board.width) * board.height / 5 || (count > existing && !eligible)) return false;
-        plan.lCounts[c] = uint8_t(count);
-        if (eligible && count) {
-            plan.predictedTurns += count * recovery.perColor[c]; plan.providers |= recovery.providers[c];
-        }
-        if (count <= existing) continue;
-        if (existing) {
-            for (unsigned g = 0; g < plan.goals.count; ++g)
-                if (plan.goals.items[g].kind == PHOrbGoalL && plan.goals.items[g].colors == (1u << c))
-                    plan.goals.items[g].count = uint8_t(count);
-        } else {
-            if (plan.goals.count == PHOrbMaxGoals) { goalLimit = true; return false; }
-            plan.goals.items[plan.goals.count++] = {PHOrbGoalL,uint8_t(1u << c),uint8_t(count),0};
-        }
-    }
-    if (plan.predictedTurns < PHOrbAssistRecoveryTargetTurns(&recovery)) return false;
+bool AssistFishingGoalsFit(const PHOrbBoard &board, const PHOrbGoalSet &goals, PHOrbFixedBoardMode mode) {
+    if (mode == PHOrbFixedBoardMode::LOnly && !PHOrbCanShareSingleL(&goals)) return false;
     unsigned required = 0;
-    for (unsigned c = 0; c < PHOrbBasicTypes; ++c) required += FishingRequiredOrbs(board,plan.goals,c);
-    return required <= unsigned(board.width) * board.height - 1 && PHOrbGoalsValid(&plan.goals);
+    for (unsigned c = 0; c < PHOrbBasicTypes; ++c) required += FishingRequiredOrbs(board,goals,c);
+    return required < unsigned(board.width) * board.height && PHOrbGoalsValid(&goals);
 }
 uint64_t AssistInventoryKey(const Inventory &fixed) {
     uint64_t key = 0;
@@ -145,8 +119,12 @@ uint64_t AssistInventoryKey(const Inventory &fixed) {
     return key;
 }
 uint32_t AssistAllocationKey(const PHOrbAssistFishingPlan &plan) {
-    uint32_t key = 0;
+    // Geometry packs this 28-bit key above six 6-bit orb counts. At the
+    // same group count a fallback can allow a wider set of alternatives.
+    uint32_t key = uint32_t(plan.extraSharedL) << 20;
     for (unsigned c = 0; c < 5; ++c) key |= uint32_t(plan.lCounts[c]) << (4 * c);
+    for (unsigned g = 0; g < plan.goals.count; ++g) if (plan.goals.items[g].kind == PHOrbGoalL)
+        key |= uint32_t(plan.goals.items[g].colors & 31u) << 23;
     return key;
 }
 std::array<unsigned,PHOrbAssistFishingMaxPlans> FishingSearchWeights(const PHOrbAssistFishingInventory &inventory) {
@@ -166,7 +144,7 @@ std::array<unsigned,PHOrbAssistFishingMaxPlans> FishingSearchWeights(const PHOrb
     return weights;
 }
 bool AssistInventoryPasses(const Inventory &fixed, const PHOrbBoard &board, const Context &context,
-    unsigned fish, unsigned &upper) {
+    unsigned fish, unsigned &upper, const PHOrbSharedL *shared = nullptr) {
     upper = PHOrbMaxCells;
     const unsigned phases = (board.spinnerMask & ~(Bits(1) << fish)) ? PHOrbSpinnerVariants(&board) : 1;
     for (unsigned p = 0; p < phases; ++p)
@@ -174,6 +152,7 @@ bool AssistInventoryPasses(const Inventory &fixed, const PHOrbBoard &board, cons
             auto phase = fixed; ++phase[c]; unsigned phaseUpper = 0;
             for (unsigned i = 0; i < board.width * board.height; ++i)
                 if (i != fish && (board.spinnerMask & (Bits(1) << i))) ++phase[PHOrbSpinnerType(&board,i,p)];
+            if (shared && shared->colors && !PHOrbSharedLSupplied(shared,phase.data(),&context.goals)) return false;
             if (!TimedInventoryPasses(phase,context,phaseUpper)) return false;
             upper = std::min(upper,phaseUpper);
         }
@@ -276,8 +255,9 @@ unsigned FishingSupplyCost(const PHOrbAssistFishingPlan &plan, const FishingDist
 }
 
 PHOrbAssistFishingInventory AssistInventoryPlans(const PHOrbBoard &board, const PHOrbSolveOptions &options,
-    const PHOrbAssistRecoveryState &recovery, unsigned limit, const std::atomic_bool *cancel = nullptr,
-    Clock::time_point deadline = Clock::time_point::max(), const PHOrbTimedFishingTiming *timing = nullptr) {
+    const PHOrbAssistRecoveryState &recovery, const PHOrbSharedL &shared, unsigned limit, const std::atomic_bool *cancel = nullptr,
+    Clock::time_point deadline = Clock::time_point::max(), const PHOrbTimedFishingTiming *timing = nullptr,
+    bool requireFullAssist = false) {
     PHOrbAssistFishingInventory out; out.valid = out.enumerationComplete = true;
     const auto interrupted = [&]() {
         out.deadlineReached |= Clock::now() >= deadline;
@@ -294,9 +274,8 @@ PHOrbAssistFishingInventory AssistInventoryPlans(const PHOrbBoard &board, const 
         PHOrbRowColumnConflict(&options.goals));
     if (out.impossibleShape < PHOrbMaxGoals) return out;
     unsigned existing[5]{}, capacity[5]{}; uint8_t counts[5]{};
-    unsigned coveredTurns = 0;
-    const bool coveredL = PHOrbCoveredRecoveryL(&board,&options.goals,&recovery,&coveredTurns) != 0;
-    for (unsigned c = 0; !coveredL && c < 5; ++c) {
+    for (unsigned c = 0; c < 5; ++c) {
+        if (!shared.namedColors[c]) continue;
         existing[c] = AssistExistingL(options.goals,c);
         // A proposed L may cover an existing length goal. Check the combined
         // demand only after adding it to the allocation.
@@ -306,27 +285,23 @@ PHOrbAssistFishingInventory AssistInventoryPlans(const PHOrbBoard &board, const 
             ((board.spinnerColors & (1u << c)) ? limit : 0);
         capacity[c] = eligible && possible >= reserved ? std::min((possible - reserved) / 5,
             (unsigned(board.width) * board.height - 1) / 5) : existing[c];
+        capacity[c] = PHOrbNamedLCapacity(&shared,c,capacity[c]);
     }
     struct Allocation { PHOrbAssistFishingPlan plan; unsigned shortage = 0, groups = 0; };
     std::vector<Allocation> allocations;
-    const auto allocate = [&](auto &&self, unsigned color, unsigned groups) -> void {
-        if (interrupted() || groups * 5 > unsigned(board.width) * board.height - 1) return;
-        if (color < 5) {
-            for (unsigned n = existing[color]; n <= capacity[color]; ++n) {
-                counts[color] = uint8_t(n); self(self,color + 1,groups + n);
-                if (!out.enumerationComplete) return;
-            }
-            return;
+    const auto addAllocation = [&](unsigned extra, unsigned target) {
+        PHOrbAssistLAllocation allocation;
+        if (!PHOrbAllocateAssistL(&board,&options.goals,&recovery,&shared,existing,counts,extra,target,true,&allocation)) {
+            out.goalLimit |= allocation.goalLimit; return;
         }
-        uint32_t amount = coveredTurns;
-        for (unsigned c = 0; c < 5; ++c)
-            if (!(board.unmatchableColors & (1u << c))) amount += counts[c] * recovery.perColor[c];
-        const unsigned targetTurns = PHOrbAssistRecoveryTargetTurns(&recovery);
-        if (amount < targetTurns) return;
-        for (unsigned c = 0; c < 5; ++c)
-            if (counts[c] > existing[c] && amount - recovery.perColor[c] >= targetTurns) return;
-        Allocation a; a.groups = groups;
-        if (!AssistBuildGoals(board,options.goals,recovery,counts,a.plan,out.goalLimit)) return;
+        if (!AssistFishingGoalsFit(board,allocation.goals,options.fixedBoard.mode)) return;
+        Allocation a;
+        a.groups = allocation.groups;
+        a.plan.goals = allocation.goals;
+        a.plan.predictedTurns = allocation.predictedTurns;
+        a.plan.providers = uint8_t(allocation.providers);
+        a.plan.extraSharedL = uint8_t(extra);
+        std::copy_n(counts,5,a.plan.lCounts);
         for (unsigned c = 0; c < PHOrbBasicTypes; ++c) {
             const unsigned shape = FishingRequiredOrbs(board,a.plan.goals,c);
             const unsigned supplied = MultiMinimumSpinnerSupply(board,unsigned(options.fishCell),c);
@@ -338,8 +313,23 @@ PHOrbAssistFishingInventory AssistInventoryPlans(const PHOrbBoard &board, const 
         }
         if (a.shortage <= limit) allocations.push_back(a);
     };
+    const unsigned floor = requireFullAssist ? recovery.turns : PHOrbAssistRecoveryTargetTurns(&recovery);
+    const auto allocate = [&](auto &&self, unsigned color, unsigned groups) -> void {
+        if (interrupted() || groups * 5 > unsigned(board.width) * board.height - 1) return;
+        if (color < 5) {
+            for (unsigned n = existing[color]; n <= capacity[color]; ++n) {
+                counts[color] = uint8_t(n); self(self,color + 1,groups + n);
+                if (!out.enumerationComplete) return;
+            }
+            return;
+        }
+        for (unsigned extra = 0; extra <= shared.maxExtra; ++extra)
+            for (unsigned target = floor; target <= recovery.turns; ++target) addAllocation(extra,target);
+    };
     allocate(allocate,0,0);
-    std::stable_sort(allocations.begin(),allocations.end(),[](const auto &a, const auto &b) {
+    const auto full = [&](const PHOrbAssistFishingPlan &plan) { return plan.predictedTurns >= recovery.turns; };
+    std::stable_sort(allocations.begin(),allocations.end(),[&](const auto &a, const auto &b) {
+        if (full(a.plan) != full(b.plan)) return full(a.plan);
         if (a.shortage != b.shortage) return a.shortage < b.shortage;
         if (a.groups != b.groups) return a.groups < b.groups;
         return a.plan.predictedTurns < b.plan.predictedTurns;
@@ -374,7 +364,7 @@ PHOrbAssistFishingInventory AssistInventoryPlans(const PHOrbBoard &board, const 
             }
             if (depth + missing > limit) continue;
             unsigned comboUpper = 0;
-            if (deficit < 0 && AssistInventoryPasses(fixed,board,context,unsigned(options.fishCell),comboUpper)) {
+            if (deficit < 0 && AssistInventoryPasses(fixed,board,context,unsigned(options.fishCell),comboUpper,&shared)) {
                 auto plan = allocation.plan; plan.exchangeCount = uint8_t(depth); plan.comboUpper = comboUpper;
                 for (unsigned c = 0; c < PHOrbBasicTypes; ++c) {
                     plan.take[c] = uint8_t(fixed[c] > original[c] ? fixed[c] - original[c] : 0);
@@ -420,6 +410,10 @@ PHOrbAssistFishingInventory AssistInventoryPlans(const PHOrbBoard &board, const 
     // counts. More expensive choices that cannot fit the clock must not
     // displace affordable donor variants. Keep them for diagnostics below.
     const size_t priorityCount = PrioritizeTimedFishingPlans(feasible,timing,options.steps);
+    // Keep the true minimum exchange count above. A more expensive full
+    // recovery still gets the first slot if the native clock permits it.
+    const auto affordableEnd = feasible.begin() + priorityCount;
+    const auto fallback = std::stable_partition(feasible.begin(),affordableEnd,full);
     for (size_t p = 0; p < priorityCount && out.count < PHOrbAssistFishingMaxPlans; ++p)
         if (chosenAllocations.insert(AssistAllocationKey(feasible[p])).second) {
             out.plans[out.count++] = feasible[p]; selected[p] = true;
@@ -435,6 +429,9 @@ PHOrbAssistFishingInventory AssistInventoryPlans(const PHOrbBoard &board, const 
     }
     for (size_t p = 0; p < feasible.size() && out.count < PHOrbAssistFishingMaxPlans; ++p)
         if (!selected[p]) out.plans[out.count++] = feasible[p];
+    if (fallback != affordableEnd && out.count && std::all_of(out.plans,out.plans + out.count,full))
+        out.plans[out.count - 1] = *fallback;
+    std::stable_partition(out.plans,out.plans + out.count,full);
     out.selectionTruncated = out.count < out.feasiblePlans;
     interrupted();
     return out;
@@ -443,7 +440,8 @@ PHOrbAssistFishingInventory AssistInventoryPlans(const PHOrbBoard &board, const 
 // Extend only the already-selected passing inventories. Baseline enumeration
 // and its selected order are untouched; geometry consumes leftover slots and
 // states, and never licenses a route on inventory alone.
-void ExtendFishingGeometry(const PHOrbBoard &board, const PHOrbSolveOptions &options, unsigned limit,
+void ExtendFishingGeometry(const PHOrbBoard &board, const PHOrbSolveOptions &options, const PHOrbSharedL &shared,
+    unsigned fullTurns, unsigned limit,
     unsigned extraLimit, const std::array<unsigned,PHOrbBasicTypes> &separators,
     PHOrbAssistFishingInventory &out, const std::atomic_bool *cancel = nullptr,
     Clock::time_point deadline = Clock::time_point::max(), const PHOrbTimedFishingTiming *timing = nullptr) {
@@ -518,7 +516,7 @@ void ExtendFishingGeometry(const PHOrbBoard &board, const PHOrbSolveOptions &opt
                 visited.insert(key); ++out.geometryVisitedStates; ++out.visitedStates;
                 unsigned comboUpper = 0;
                 const unsigned deficit = FishingSeparatorDeficit(child.fixed,board,unsigned(options.fishCell),separators);
-                if (!deficit && AssistInventoryPasses(child.fixed,board,context,unsigned(options.fishCell),comboUpper)) {
+                if (!deficit && AssistInventoryPasses(child.fixed,board,context,unsigned(options.fishCell),comboUpper,&shared)) {
                     child.plan.comboUpper = comboUpper;
                     if (timing) child.plan.minimumWaitFrames = FishingInventoryWait(board.spinnerColors,child.plan,*timing);
                     feasible.push_back(child.plan);
@@ -542,6 +540,7 @@ void ExtendFishingGeometry(const PHOrbBoard &board, const PHOrbSolveOptions &opt
         return std::pair<unsigned,unsigned>{irrelevant,FishingSupplyCost(plan,distances)};
     };
     std::stable_sort(feasible.begin(),feasible.end(),[&](const auto &a, const auto &b) {
+        if ((a.predictedTurns >= fullTurns) != (b.predictedTurns >= fullTurns)) return a.predictedTurns >= fullTurns;
         const auto rankA = rank(a), rankB = rank(b);
         if (rankA != rankB) return rankA < rankB;
         if (a.comboUpper != b.comboUpper) return a.comboUpper > b.comboUpper;
@@ -728,10 +727,11 @@ PHOrbMultiFishingInventory PHOrbPlanMultiFishing(const PHOrbBoard &board, const 
         geometryExtraExchanges > PHOrbMultiFishingMaxGeometryExtra) return {};
     try {
         const PHOrbAssistRecoveryState ordinary{};
-        auto inventory = AssistInventoryPlans(board,options,recovery ? *recovery : ordinary,maxExchanges);
+        const auto shared = PHOrbSharedRecoveryL(&board,&options.goals,recovery);
+        auto inventory = AssistInventoryPlans(board,options,recovery ? *recovery : ordinary,shared,maxExchanges);
         const auto separators = geometryExtraExchanges ? FishingSeparatorMinimum(board,options) :
             std::array<unsigned,PHOrbBasicTypes>{};
-        ExtendFishingGeometry(board,options,maxExchanges,geometryExtraExchanges,separators,inventory);
+        ExtendFishingGeometry(board,options,shared,recovery ? recovery->turns : 0,maxExchanges,geometryExtraExchanges,separators,inventory);
         return inventory;
     }
     catch (...) { return {}; }
@@ -781,9 +781,15 @@ bool PHOrbEvaluateMultiFishing(const PHOrbBoard &board, const PHOrbMultiFishingR
     if (!MultiFishingInputValid(board,options,recovery,PHOrbAssistFishingMaxExchanges) ||
         options.fishCell != route.fishCell || options.diagonal != route.diagonal ||
         (route.allowThornFishing && !options.allowThornFishing)) return false;
-    PHOrbAssistFishingPlan expected; bool goalLimit = false;
+    PHOrbAssistLAllocation expected;
     const PHOrbAssistRecoveryState ordinary{};
-    if (!AssistBuildGoals(board,options.goals,recovery ? *recovery : ordinary,route.plan.lCounts,expected,goalLimit) ||
+    const auto &evidence = recovery ? *recovery : ordinary;
+    const unsigned target = route.plan.predictedTurns >= evidence.turns ? evidence.turns : PHOrbAssistRecoveryTargetTurns(&evidence);
+    const auto shared = PHOrbSharedRecoveryL(&board,&options.goals,recovery);
+    unsigned existing[5]{};
+    for (unsigned c = 0; c < 5; ++c) existing[c] = AssistExistingL(options.goals,c);
+    if (!PHOrbAllocateAssistL(&board,&options.goals,&evidence,&shared,existing,route.plan.lCounts,
+            route.plan.extraSharedL,target,false,&expected) || !AssistFishingGoalsFit(board,expected.goals,options.fixedBoard.mode) ||
         !PHOrbSameSolveGoals(expected.goals,route.plan.goals) || expected.predictedTurns != route.plan.predictedTurns ||
         expected.providers != route.plan.providers) return false;
     PHOrbBoard replay;
@@ -821,7 +827,7 @@ PHOrbTimedFishingReservation PHOrbReserveMultiFishing(const PHOrbBoard &board,
 
 PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolveOptions &options,
     const PHOrbAssistRecoveryState *recovery, const PHOrbTimedFishingTiming &timing, unsigned maxExchanges,
-    const std::atomic_bool &cancel, PHOrbMultiFishingResult &out, unsigned geometryExtraExchanges) noexcept {
+    const std::atomic_bool &cancel, PHOrbMultiFishingResult &out, unsigned geometryExtraExchanges, bool requireFullAssist) noexcept {
     out = {};
     if (!MultiFishingInputValid(board,options,recovery,maxExchanges) || !AssistTimingValid(timing) ||
         !options.steps || options.steps > PHOrbMaxSteps || !options.beam || options.beam > 512 ||
@@ -858,13 +864,16 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
         const auto inventoryDeadline = std::min(searchDeadline,
             started + std::chrono::milliseconds(std::min(100u,std::max(1u,options.milliseconds / 4))));
         const PHOrbAssistRecoveryState ordinary{};
-        out.inventory = AssistInventoryPlans(board,options,recovery ? *recovery : ordinary,maxExchanges,&cancel,inventoryDeadline,&timing);
+        const auto shared = PHOrbSharedRecoveryL(&board,&options.goals,recovery);
+        out.inventory = AssistInventoryPlans(board,options,recovery ? *recovery : ordinary,shared,maxExchanges,&cancel,inventoryDeadline,&timing,
+            requireFullAssist);
         if (out.inventory.impossibleShape < PHOrbMaxGoals) {
             if (cancelled()) return PHOrbSolveStatus::Cancelled;
             stamp(); return PHOrbSolveStatus::IncompatibleGoals;
         }
         const auto separators = FishingSeparatorMinimum(board,options,&cancel,inventoryDeadline);
-        ExtendFishingGeometry(board,options,maxExchanges,geometryExtraExchanges,separators,out.inventory,&cancel,inventoryDeadline,&timing);
+        ExtendFishingGeometry(board,options,shared,recovery ? recovery->turns : 0,maxExchanges,geometryExtraExchanges,
+            separators,out.inventory,&cancel,inventoryDeadline,&timing);
         if (cancelled()) return PHOrbSolveStatus::Cancelled;
         if (!out.inventory.count || Clock::now() >= searchDeadline) {
             out.searchBudgetExhausted = Clock::now() >= searchDeadline; stamp(); return PHOrbSolveStatus::NoRoute;
@@ -883,11 +892,13 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
         std::array<uint32_t,128> damageTable{};
         for (unsigned percent = 1; percent < damageTable.size(); ++percent)
             damageTable[percent] = PHOrbThornDamage(percent,t.maximumHP);
-        const unsigned baselinePlans = out.inventory.count - out.inventory.geometrySelectedPlans;
         auto searchWeights = FishingSearchWeights(out.inventory);
         std::array<unsigned,PHOrbAssistFishingMaxPlans> planSteps{};
         std::array<bool,PHOrbAssistFishingMaxPlans> separatorRejected{};
-        bool geometryHasTime = false;
+        // Keep the published baseline/geometry layout intact. Search each
+        // recovery tier in that order, including geometry before a weaker L.
+        std::array<unsigned,PHOrbAssistFishingMaxPlans> order{}, stage{};
+        std::array<unsigned,4> stageWeight{};
         for (unsigned p = 0; p < out.inventory.count; ++p) {
             const auto &plan = out.inventory.plans[p]; auto fixed = original;
             for (unsigned c = 0; c < PHOrbBasicTypes; ++c) fixed[c] = fixed[c] + plan.take[c] - plan.leave[c];
@@ -896,45 +907,52 @@ PHOrbSolveStatus PHOrbSolveMultiFishing(const PHOrbBoard &board, const PHOrbSolv
             // Impossible inventories and native-time failures consume no beam
             // share; deeper useful plans stay within the same total deadline.
             if (separatorRejected[p] || !planSteps[p]) searchWeights[p] = 0;
-            geometryHasTime |= p >= baselinePlans && searchWeights[p] != 0;
+            order[p] = p;
+            stage[p] = (recovery && plan.predictedTurns < recovery->turns ? 2u : 0u) + unsigned(plan.geometryExtraExchanges != 0);
+            stageWeight[stage[p]] += searchWeights[p];
         }
-        const auto remainingSearch = searchDeadline - Clock::now();
-        // A single fixed boundary reserves one third for retained layout
-        // alternatives. Baselines run first; finishing early lends the unused
-        // time to geometry. No alternatives means the original full budget.
-        const auto baselineDeadline = geometryHasTime ? searchDeadline - remainingSearch / 3 : searchDeadline;
+        if (recovery) std::stable_partition(order.begin(),order.begin() + out.inventory.count,
+            [&](unsigned p) { return stage[p] < 2; });
+        const auto searchStart = Clock::now();
+        const bool hasFull = stageWeight[0] || stageWeight[1], hasFallback = stageWeight[2] || stageWeight[3];
+        // Reserve one third for a feasible fallback and, within each tier,
+        // one third for geometry. Earlier finishes lend their unused time.
+        const auto fullDeadline = !hasFull ? searchStart : hasFallback ?
+            searchDeadline - (searchDeadline - searchStart) / 3 : searchDeadline;
+        const std::array<Clock::time_point,4> deadlines = {
+            stageWeight[1] ? fullDeadline - (fullDeadline - searchStart) / 3 : fullDeadline, fullDeadline,
+            stageWeight[3] ? searchDeadline - (searchDeadline - fullDeadline) / 3 : searchDeadline, searchDeadline};
         AssistFishingNode best; PHOrbAssistFishingPlan bestPlan; bool found = false, solved = false;
         uint64_t firstSolutionMicros = 0;
         const unsigned fourGoal = recovery ? unsigned(PHOrbMaxGoals) : FourTakeGoal(board,options,original);
         std::optional<FourTakeGuide> fourGuide;
         std::optional<AssistFishingScratch> scratch;
-        for (unsigned p = 0; p < out.inventory.count && !solved; ++p) {
+        for (unsigned index = 0; index < out.inventory.count && !solved; ++index) {
             if (cancelled()) return PHOrbSolveStatus::Cancelled;
             const auto now = Clock::now();
             if (now >= searchDeadline) {
                 out.searchBudgetExhausted = true;
-                for (unsigned skipped = p; skipped < out.inventory.count; ++skipped) {
+                for (unsigned skipped = index; skipped < out.inventory.count; ++skipped) {
                     ++out.plansBudgetSkipped;
-                    out.geometryPlansBudgetSkipped += out.inventory.plans[skipped].geometryExtraExchanges != 0;
+                    out.geometryPlansBudgetSkipped += out.inventory.plans[order[skipped]].geometryExtraExchanges != 0;
                 }
                 break;
             }
+            const unsigned p = order[index];
             const auto &plan = out.inventory.plans[p];
             const bool geometry = plan.geometryExtraExchanges != 0;
             if (separatorRejected[p]) { ++out.separatorPlansRejected; continue; }
-            const auto stageDeadline = geometry ? searchDeadline : baselineDeadline;
-            if (now >= stageDeadline) { ++out.plansBudgetSkipped; out.geometryPlansBudgetSkipped += geometry; continue; }
             const unsigned steps = planSteps[p];
             if (!steps) {
                 ++out.plansTimeRejected; out.geometryPlansTimeRejected += geometry; continue;
             }
+            const auto stageDeadline = deadlines[stage[p]];
             const auto planStart = Clock::now();
             if (planStart >= stageDeadline) { ++out.plansBudgetSkipped; out.geometryPlansBudgetSkipped += geometry; continue; }
             ++out.plansSearched; out.geometryPlansSearched += geometry;
-            unsigned remainingWeight = 0;
-            for (unsigned next = p; next < (geometry ? out.inventory.count : baselinePlans); ++next)
-                remainingWeight += searchWeights[next];
+            auto &remainingWeight = stageWeight[stage[p]];
             const auto planDeadline = planStart + (stageDeadline - planStart) * searchWeights[p] / remainingWeight;
+            remainingWeight -= searchWeights[p];
             const auto &context = scoring.select(plan.goals);
             // Only distinguish paths by time if a slow ordering could run
             // past the native clock at this depth. Keep the layout cache

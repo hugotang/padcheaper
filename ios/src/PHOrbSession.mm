@@ -782,6 +782,12 @@ PHOrbRoute ExecutableMultiFishing(const PHOrbMultiFishingResult &result) {
     route.deadlineReached = result.deadlineReached;
     return route;
 }
+NSDictionary *AssistAllocationTrace(const PHOrbAssistRecoveryState &recovery, unsigned predictedTurns) {
+    const unsigned target = std::min(unsigned(recovery.turns),predictedTurns);
+    return @{@"predictedTurns":@(predictedTurns), @"targetLTurns":@(target),
+        @"naturalTickCredit":@(recovery.turns - target)};
+}
+
 NSDictionary *MultiFishingAttemptDetails(const PHOrbMultiFishingResult &result, int cell,
     const PHOrbBoard &board, const PHOrbTimedFishingTiming &timing, unsigned stepLimit) {
     NSMutableArray *take = [NSMutableArray array], *leave = [NSMutableArray array];
@@ -1915,8 +1921,12 @@ struct EightPreparationState {
             const bool active=(int16_t)(uint16_t(c.adjustmentTurns<<6))>0;
             const unsigned debit=(active && c.adjustment<0 ? unsigned(-int(c.adjustment)) : 0)+
                 ((int16_t)(uint16_t(c.subtractTurns<<6))>0 ? c.subtract : 0);
-            // Only mandatory first-removal predicates can prove bonus credit.
-            const unsigned proven=options.goals.bonusFirstWave ? PHOrbGuaranteedComboBonuses(&c.bonus,&options.goals,
+            // Score all allocations against the same guarantees. A second L
+            // in the first candidate may earn a bonus the fallback lacks.
+            auto guaranteed = options.goals;
+            if ([_goalPlan[@"assistRecoveryActive"] boolValue])
+                PHOrbReadGoals(_goalPlan[@"assistRecoveryBaseGoals"], &guaranteed);
+            const unsigned proven=options.goals.bonusFirstWave ? PHOrbGuaranteedComboBonuses(&c.bonus,&guaranteed,
                 _preview.board.width,_preview.board.height,nullptr) : 0;
             options.attack.comboAdjustment=int(proven)+(active && c.adjustment>0 ? c.adjustment : 0)-int(debit);
         }
@@ -2153,8 +2163,14 @@ struct EightPreparationState {
             return status;
         };
         const NSUInteger choices = (assistFishingOnly || requiredHeartTakes || requiredBombs) ? 0 : std::max(NSUInteger(1), assistCandidates.count);
-        // Each allocation already covers the full required assist recovery.
-        // Compare its replay against other allocations within the shared deadline.
+        const auto solvedRoute = [&] {
+            return result == PHOrbSolveStatus::Solved && route.goalsMet && route.hazardsSafe;
+        };
+        const auto fullRecovery = [&] {
+            return !multiNeedsRecovery || [selectedAssist[@"predictedTurns"] unsignedIntValue] >= multiRecovery.turns;
+        };
+        // Compare replays within a tier. A valid ordinary fallback stays in
+        // hand until all eligible spinner entries have tried full recovery.
         const bool compareAllocations = choices > 1 && options.attack.minimal;
         PHOrbEvaluation bestAllocation{};
         for (NSUInteger choice = 0; choice < choices; ++choice) {
@@ -2164,14 +2180,18 @@ struct EightPreparationState {
             // Leave part of this one native-window deadline for real takes.
             // An ordinary timeout must not consume the entire fishing stage.
             trial.milliseconds = ordinaryStageMS;
+            NSDictionary *details = @{};
             if (assistCandidates.count) {
+                const unsigned predicted = [assistCandidates[choice][@"predictedTurns"] unsignedIntValue];
+                if (predicted < multiRecovery.turns && solvedRoute() && fullRecovery()) break;
                 if (!PHOrbReadGoals(assistCandidates[choice][@"goals"], &trial.goals)) continue;
                 ApplyPlannedGoalScope(goalPlan, trial.goals);
+                details = AssistAllocationTrace(multiRecovery,predicted);
+                trial.milliseconds = unsigned(options.milliseconds - spent) / unsigned(choices - choice);
             }
-            if (assistCandidates.count) trial.milliseconds = unsigned(options.milliseconds - spent) / unsigned(choices - choice);
             if (!trial.milliseconds) break;
             PHOrbRoute candidate{};
-            const auto status = solveAttempt(trial, candidate, @{});
+            const auto status = solveAttempt(trial, candidate, details);
             const bool solved = status == PHOrbSolveStatus::Solved && candidate.goalsMet && candidate.hazardsSafe;
             if (compareAllocations && solved) {
                 PHOrbEvaluation value{}; uint32_t damage = 0; uint8_t contacts = 0;
@@ -2189,7 +2209,7 @@ struct EightPreparationState {
                 PHOrbPreferSearchCandidate(status,candidate,result,route,&trial.goals,&selectedOptions.goals)) {
                 route = candidate; result = status; selectedOptions = trial;
                 selectedAttemptIndex = NSInteger(attempts.count) - 1;
-                if (assistCandidates.count) selectedAssist = assistCandidates[choice];
+                if (solved && assistCandidates.count) selectedAssist = assistCandidates[choice];
             }
             if (solved && !compareAllocations) break;
         }
@@ -2242,7 +2262,7 @@ struct EightPreparationState {
         // Basic-color donors cannot change a first-removal bomb shortage.
         // Otherwise retain a safe ordinary route unless a return actually
         // improves its worst-case hazard outcome at equal or better quality.
-        const bool ordinarySolved = result == PHOrbSolveStatus::Solved && route.goalsMet && route.hazardsSafe;
+        const bool ordinarySolved = solvedRoute();
         NSString *hazardReason = hazardEligible ? @"incompatible-match-rule" : hazardEligibility;
         unsigned hazardBudgetMS = 0;
         if (hazardEligible && !incompatibleBase && !cancel->load(std::memory_order_relaxed)) {
@@ -2313,14 +2333,12 @@ struct EightPreparationState {
         if (requiredBombs) singleNotAttempted = @"bomb-return-required";
         else if (route.hazardTakeColors[0]) singleNotAttempted = @"hazard-route-satisfied";
         else if (incompatibleBase && fishCell >= 0) singleNotAttempted = @"incompatible-match-rule";
-        if (!requiredBombs && fishCell >= 0 && !incompatibleBase && !cancel->load(std::memory_order_relaxed) &&
-            !(result == PHOrbSolveStatus::Solved && route.goalsMet && route.hazardsSafe)) {
+        if (!requiredBombs && fishCell >= 0 && !incompatibleBase && !cancel->load(std::memory_order_relaxed) && !solvedRoute()) {
             if (!rankedForRetry) fishingPlan = rankColors();
             singleNotAttempted = fishingPlan.selectedCount ? @"shared-search-budget-exhausted" : @"no-feasible-color";
         }
         for (unsigned choice = 0; choice < fishingPlan.selectedCount; ++choice) {
-            if (cancel->load(std::memory_order_relaxed) ||
-                (result == PHOrbSolveStatus::Solved && route.goalsMet && route.hazardsSafe)) break;
+            if (cancel->load(std::memory_order_relaxed) || solvedRoute()) break;
             PHOrbSolveOptions trial = options;
             trial.fishCell = fishCell; trial.fishColor = fishingPlan.candidates[choice].color; trial.steps = fishSteps;
             trial.stopStalledAttackAlternatives = false;
@@ -2358,7 +2376,7 @@ struct EightPreparationState {
         // All multi-take target cells, inventory plans and final checks share
         // one fallback budget. Never grant one whole budget per color/cell.
         if (!requiredBombs && multiEligible && !incompatibleBase && !cancel->load(std::memory_order_relaxed) &&
-            !(result == PHOrbSolveStatus::Solved && route.goalsMet && route.hazardsSafe)) {
+            !(solvedRoute() && fullRecovery())) {
             std::vector<unsigned> cells;
             for (unsigned i = 0; i < board.width * board.height; ++i)
                 if ((board.spinnerMask & (UINT64_C(1) << i)) && !(board.tapeMask & (UINT64_C(1) << i))) cells.push_back(i);
@@ -2390,8 +2408,9 @@ struct EightPreparationState {
                     // With no missing colors, retain interrupted layout plans
                     // instead of retrying only zero-take ordinary movement.
                     const unsigned geometryExtra = (!pass || retryGeometry[index]) ? PHOrbMultiFishingMaxGeometryExtra : 0u;
+                    const bool requireFullAssist = multiNeedsRecovery && solvedRoute();
                     const auto status = PHOrbSolveMultiFishing(board,trial,multiNeedsRecovery ? &multiRecovery : nullptr,
-                        multiTiming,PHOrbMultiFishingMaxExchanges,*cancel,candidate,geometryExtra);
+                        multiTiming,PHOrbMultiFishingMaxExchanges,*cancel,candidate,geometryExtra,requireFullAssist);
                     if (!pass) retryGeometry[index] = PHOrbRetryFishingGeometry(candidate.inventory.minimumExchanges,
                         candidate.geometryPlanSlicesExpired,candidate.geometryPlansBudgetSkipped,candidate.inventory.geometryDeadlineReached);
                     const auto candidateRoute = ExecutableMultiFishing(candidate);
@@ -2400,6 +2419,11 @@ struct EightPreparationState {
                     NSMutableDictionary *attempt = SearchAttemptTrace(described,status,candidateRoute,start,now);
                     attempt[@"passBudgetMS"] = @(passBudgetMS);
                     [attempt addEntriesFromDictionary:MultiFishingAttemptDetails(candidate,trial.fishCell,board,multiTiming,trial.steps)];
+                    if (multiNeedsRecovery) {
+                        attempt[@"requireFullAssist"] = @(requireFullAssist);
+                        if (candidate.route.count) [attempt addEntriesFromDictionary:
+                            AssistAllocationTrace(multiRecovery,candidate.route.plan.predictedTurns)];
+                    }
                     attempt[@"exchanges"] = FishingExchangesTrace(candidateRoute);
                     // Multi-take planning requests an inventory, not the default
                     // single-take colour zero. Name a colour only after a real
@@ -2427,13 +2451,13 @@ struct EightPreparationState {
                         if (!solved) continue;
                         if (multiNeedsRecovery) {
                             const auto &plan = candidate.route.plan;
-                            unsigned covered = PHOrbCoveredRecoveryL(&board,&multiBaseOptions.goals,&multiRecovery,nullptr);
-                            selectedAssist = covered ? @{@"goals":PHOrbGoalsJSON(&plan.goals), @"coveredLColors":@(covered),
-                                @"predictedTurns":@(plan.predictedTurns), @"multiFishing":@YES} : @{@"goals":PHOrbGoalsJSON(&plan.goals),
-                                @"counts":@[@(plan.lCounts[0]),@(plan.lCounts[1]),@(plan.lCounts[2]),@(plan.lCounts[3]),@(plan.lCounts[4])],
-                                @"predictedTurns":@(plan.predictedTurns), @"providers":@(plan.providers), @"multiFishing":@YES};
+                            const auto shared = PHOrbSharedRecoveryL(&board,&multiBaseOptions.goals,&multiRecovery);
+                            NSMutableDictionary *choice = PHOrbAssistRecoveryChoice(&plan.goals,&shared,&multiRecovery,
+                                plan.predictedTurns,plan.providers);
+                            choice[@"multiFishing"] = @YES;
+                            selectedAssist = [choice copy];
                         }
-                        endReason = @"solved"; break;
+                        if (fullRecovery()) { endReason = @"solved"; break; }
                     }
                 }
                 if (pass || !PHOrbShouldRetryMultiFishing(solo, cancel->load(std::memory_order_relaxed), passBudgetMS,
@@ -2829,18 +2853,23 @@ struct EightPreparationState {
 #endif
             trace[@"totalElapsedMS"] = @(searchElapsed);
             session->_solveOptions = checkedOptions;
-            if (selectedAssist.count) {
+            if (selectedAssist.count && verifiedReplay && result == PHOrbSolveStatus::Solved) {
                 NSMutableDictionary *plan = [session->_goalPlan mutableCopy];
                 plan[@"available"] = @YES; plan[@"assistRecoveryBlocker"] = @"";
                 plan[@"goals"] = selectedAssist[@"goals"]; plan[@"assistRecoveryChoice"] = selectedAssist;
+                plan[@"assistRecoveryTargetTurns"] = selectedAttempt[@"targetLTurns"];
+                plan[@"assistRecoveryNaturalTick"] = selectedAttempt[@"naturalTickCredit"];
                 plan[@"message"] = PHOrbGoalsDescription(plan[@"goals"]);
-                if (selectedMulti) plan[@"assistRecoveryMessage"] = @"已按可取顏色規劃補足武裝回復 L，尚未執行";
+                plan[@"assistRecoveryMessage"] = [selectedAttempt[@"naturalTickCredit"] boolValue] ?
+                    @"採用回復 L 加正常回合扣減 1，下一穩定回合須實讀為 0" :
+                    @"已規劃足量回復 L，下一穩定回合須實讀為 0";
                 session->_goalPlan = [plan copy];
                 NSMutableDictionary *decision = [session->_assistTrace mutableCopy];
                 decision[@"choice"] = selectedAssist; decision[@"actualConfirmed"] = @NO;
+                decision[@"targetLTurns"] = plan[@"assistRecoveryTargetTurns"];
+                decision[@"naturalTickCredit"] = plan[@"assistRecoveryNaturalTick"];
                 decision[@"status"] = @"planned"; decision[@"blocker"] = @"";
-                decision[@"reason"] = selectedAssist[@"coveredLColors"] ? @"原步驟的任一指定色 L 均足以回復；尚未確認實際結果" :
-                    selectedMulti ? @"已規劃實際取色以補足回復 L，尚未執行" : @"已選擇回復 L 路徑，尚未執行";
+                decision[@"reason"] = plan[@"assistRecoveryMessage"];
                 session->_assistTrace = [decision copy]; trace[@"assistRecovery"] = session->_assistTrace;
             }
             trace[@"path"] = RouteCells(route); trace[@"elapsedMS"] = @(route.elapsedMS);

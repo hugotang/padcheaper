@@ -552,6 +552,7 @@
     if (board[@"lColors"] && !_fixedStall) [goals addObject:@{@"kind":@"l",@"colors":board[@"lColors"],@"count":@1,@"length":@0}];
     return @{@"available":@YES,@"goals":goals,@"message":[NSString stringWithFormat:@"固定計畫 B%lu · %@ · %@",(unsigned long)_fixedWave+1,_fixedStage[@"id"],policy],
         @"assistRecoveryKeepGoals":@YES,
+        @"assistRecoveryLOnly":@(p.mode == PHOrbFixedBoardMode::LOnly),
         @"assistRecoveryHeartPolicy":(p.mode == PHOrbFixedBoardMode::OneCombo || p.mode == PHOrbFixedBoardMode::LOnly) ? @"keep" :
             p.mode == PHOrbFixedBoardMode::SixColorStall ? @"match" : @"auto",
         @"warning":@"",@"leaders":@[]};

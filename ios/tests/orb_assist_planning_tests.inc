@@ -9,8 +9,111 @@ static PHOrbSnapshot AssistBoard(unsigned light, unsigned dark, unsigned turns) 
     state.assistRecovery.providers[3] = state.assistRecovery.providers[4] = 1;
     return state;
 }
+static void AssistRecoveryAllocationTests(void) {
+    PHOrbSnapshot state = AssistBoard(15,0,5);
+    state.assistRecovery.turnEndTickKnown = true;
+    state.assistRecovery.perColor[3] = state.assistRecovery.perColor[4] = 4;
+    NSDictionary *base = RecoveryBase(@[]);
+    NSDictionary *plan = PHOrbPlanWithAssistRecovery(base,YES,&state,YES);
+    NSArray *choices = plan[@"assistRecoveryCandidates"];
+    Check([plan[@"available"] boolValue] && [plan[@"assistRecoveryTargetTurns"] isEqual:@5] && [plan[@"assistRecoveryNaturalTick"] isEqual:@0] &&
+        choices.count == 2 && [choices[0][@"predictedTurns"] isEqual:@8] && [choices[1][@"predictedTurns"] isEqual:@4] &&
+        [plan[@"goals"] containsObject:Goal(@"l",8,2,0)] && [choices[1][@"goals"] containsObject:Goal(@"l",8,1,0)],
+        "five turns prefer two light L groups and retain a one-L fallback with verified expiry");
+    state.assistRecovery.turns = 9;
+    choices = PHOrbPlanWithAssistRecovery(base,YES,&state,YES)[@"assistRecoveryCandidates"];
+    Check(choices.count == 2 && [choices[0][@"predictedTurns"] isEqual:@12] && [choices[1][@"predictedTurns"] isEqual:@8] &&
+        [choices[0][@"groups"] isEqual:@3] && [choices[1][@"groups"] isEqual:@2],
+        "nine turns scale to three L groups before the two-L fallback");
+    state.assistRecovery.turns = 6;
+    choices = PHOrbPlanWithAssistRecovery(base,YES,&state,YES)[@"assistRecoveryCandidates"];
+    Check(choices.count == 1 && [choices[0][@"predictedTurns"] isEqual:@8],
+        "six turns need the same two groups even with expiry and share one search");
+
+    state = AssistBoard(10,0,5);
+    state.automation.hp = state.automation.maximumHP;
+    PHOrbAssistRecoveryState *e = &state.assistRecovery;
+    e->turnEndTickKnown = e->heartFourKnown = e->leaderGoalsKnown = e->attackAwakeningsKnown = true;
+    e->leaderSignature = 10; e->leaderGoals.count = 1;
+    e->leaderGoals.items[0] = (PHOrbGoal){PHOrbGoalMatch,8,1,3};
+    e->perColor[3] = 3; e->perColor[4] = 4;
+    NSDictionary *reduced = PHOrbPlanForAssistRecoveryTurn(base,&state);
+    plan = PHOrbPlanWithAssistRecovery(reduced,YES,&state,YES);
+    choices = plan[@"assistRecoveryCandidates"];
+    Check(choices.count == 1 && [choices[0][@"predictedTurns"] isEqual:@6] && [choices[0][@"groups"] isEqual:@2] &&
+        [plan[@"goals"] containsObject:Goal(@"match",8,1,3)] && [plan[@"goals"] containsObject:Goal(@"l",24,2,0)],
+        "two three-turn light Ls are available even when only the absent dark color could pay for a one-L fallback");
+    e->perColor[3] = 4; e->perColor[4] = 1;
+    reduced = PHOrbPlanForAssistRecoveryTurn(base,&state);
+    Check([reduced[@"goals"] containsObject:Goal(@"l",8,1,0)],
+        "an absent weaker color cannot remove a guaranteed light-L Combo trigger before recovery planning");
+
+    state = AssistBoard(10,5,5);
+    state.assistRecovery.turnEndTickKnown = true;
+    state.assistRecovery.perColor[3] = state.assistRecovery.perColor[4] = 4;
+    NSDictionary *column = Goal(@"pure_column",8,1,0);
+    NSDictionary *shared = RecoveryBase(@[column,Goal(@"l",24,1,0)]);
+    choices = PHOrbPlanWithAssistRecovery(shared,YES,&state,YES)[@"assistRecoveryCandidates"];
+    Check(choices.count == 2 && [choices[0][@"predictedTurns"] isEqual:@8] && [choices[0][@"groups"] isEqual:@2] &&
+        [choices[0][@"goals"] containsObject:column] && [choices[1][@"goals"] containsObject:column] &&
+        [choices[1][@"coveredLColors"] isEqual:@24] && [choices[1][@"predictedTurns"] isEqual:@4],
+        "a light and dark L cover the existing choice while both tiers reserve the isolated light column");
+    state.assistRecovery.perColor[3] = 5;
+    state.assistRecovery.providers[3] = 2;
+    choices = PHOrbPlanWithAssistRecovery(shared,YES,&state,YES)[@"assistRecoveryCandidates"];
+    Check([choices.firstObject[@"coveredLColors"] isEqual:@8] && [choices.firstObject[@"providers"] isEqual:@2] &&
+        [choices.firstObject[@"counts"] isEqual:@[@0,@0,@0,@1,@0]] && !choices.lastObject[@"counts"],
+        "the selected light-only L reports its actual provider and count while the fallback keeps its color choice");
+    choices = PHOrbPlanWithAssistRecovery(RecoveryBase(@[column]),YES,&state,YES)[@"assistRecoveryCandidates"];
+    Check(choices.count == 2 && [choices[0][@"predictedTurns"] isEqual:@5] && [choices[1][@"predictedTurns"] isEqual:@4] &&
+        [choices[0][@"goals"] containsObject:Goal(@"l",8,1,0)] && [choices[1][@"goals"] containsObject:Goal(@"l",16,1,0)],
+        "one stronger light L takes precedence over a dark L that needs the normal tick");
+
+    state.board.types[9] = 5; // After the column only four light and five dark remain.
+    plan = PHOrbPlanWithAssistRecovery(shared,YES,&state,YES);
+    choices = plan[@"assistRecoveryCandidates"];
+    Check([plan[@"available"] boolValue] && [plan[@"assistRecoveryTargetTurns"] isEqual:@4] && [plan[@"assistRecoveryNaturalTick"] isEqual:@1] &&
+        choices.count == 1 && [choices[0][@"groups"] isEqual:@1] && [choices[0][@"predictedTurns"] isEqual:@4],
+        "the only available dark L cannot count twice through an overlapping light-or-dark clause");
+    state.assistRecovery.fresh = true;
+    Check(![PHOrbPlanWithAssistRecovery(shared,YES,&state,YES)[@"available"] boolValue],
+        "a fresh five-turn void cannot use the single remaining L");
+    state.assistRecovery.fresh = false;
+    state.assistRecovery.turnEndTickKnown = false;
+    Check(![PHOrbPlanWithAssistRecovery(shared,YES,&state,YES)[@"available"] boolValue],
+        "unverified expiry cannot authorize the single remaining L");
+
+    state = AssistBoard(5,5,5);
+    for (unsigned i = 10; i < 26; ++i) state.board.types[i] = 0;
+    state.assistRecovery.turnEndTickKnown = true;
+    state.assistRecovery.perColor[3] = state.assistRecovery.perColor[4] = 4;
+    NSArray *fiveGoals = @[Goal(@"four",32,1,0),Goal(@"match",8,1,3),Goal(@"match",16,1,3),
+        Goal(@"colors",24,2,0),Goal(@"combo",0,1,0)];
+    shared = RecoveryBase([fiveGoals arrayByAddingObject:Goal(@"l",24,1,0)]);
+    plan = PHOrbPlanWithAssistRecovery(shared,YES,&state,YES);
+    choices = plan[@"assistRecoveryCandidates"];
+    Check([plan[@"goals"] isEqual:[fiveGoals arrayByAddingObject:Goal(@"l",24,2,0)]] &&
+        [choices.firstObject[@"predictedTurns"] isEqual:@8] && [choices.lastObject[@"predictedTurns"] isEqual:@4] &&
+        [choices.lastObject[@"goals"] isEqual:shared[@"goals"]],
+        "six occupied slots allow two light-or-dark L groups before the original one-L fallback");
+    NSDictionary *twoRequired = RecoveryBase(plan[@"goals"]);
+    plan = PHOrbPlanWithAssistRecovery(twoRequired,YES,&state,YES);
+    choices = plan[@"assistRecoveryCandidates"];
+    Check(choices.count == 1 && [plan[@"goals"] isEqual:twoRequired[@"goals"]] && [choices[0][@"addedGroups"] isEqual:@0] &&
+        [choices[0][@"predictedTurns"] isEqual:@8], "a saved two-L clause already recovers all five turns in six slots");
+    NSMutableDictionary *fixed = [RecoveryBase(@[Goal(@"l",24,1,0)]) mutableCopy];
+    fixed[@"assistRecoveryLOnly"] = @YES;
+    choices = PHOrbPlanWithAssistRecovery(fixed,YES,&state,YES)[@"assistRecoveryCandidates"];
+    Check(choices.count == 1 && [choices[0][@"predictedTurns"] isEqual:@4] && [choices[0][@"goals"] isEqual:fixed[@"goals"]],
+        "a fixed single-L step can only use an eligible single group with verified expiry");
+    state.board.spinnerMask = UINT64_C(1) << 29; state.board.spinnerColors = 63;
+    plan = PHOrbPlanWithAssistRecovery(RecoveryBase(fiveGoals),YES,&state,YES);
+    Check([plan[@"assistRecoveryBlocker"] isEqual:@"insufficient-inventory"],
+        "a seventh goal for full recovery cannot hide the single heart take needed by a six-goal fallback");
+}
 static void AssistPlanningTests(void) {
     AssistRecoveryTurnPlanningTests();
+    AssistRecoveryAllocationTests();
     PHOrbSnapshot coral = RecoverySizedBoard(7,6,0);
     SetCoralB9Layout(&coral.board);
     coral.assistRecovery.valid = true; coral.assistRecovery.turns = 1;
@@ -48,6 +151,22 @@ static void AssistPlanningTests(void) {
     Check([merged[@"available"] boolValue] && [merged[@"goals"] isEqual:changingL[@"goals"]] &&
         [merged[@"assistRecoveryCandidates"][0][@"coveredLColors"] isEqual:@3],
         "a shared spinner L can switch from fire to water while a separate fire triple remains guaranteed");
+    PHOrbSnapshot mixed = phases;
+    mixed.assistRecovery.turns = 5; mixed.assistRecovery.turnEndTickKnown = true;
+    mixed.assistRecovery.perColor[0] = mixed.assistRecovery.perColor[1] = 4;
+    mixed.assistRecovery.perColor[4] = 1; mixed.assistRecovery.providers[4] = 2;
+    merged = PHOrbPlanWithAssistRecovery(changingL,YES,&mixed,YES);
+    Check([merged[@"goals"] containsObject:Goal(@"l",3,1,0)] && [merged[@"goals"] containsObject:Goal(@"l",16,1,0)] &&
+        [merged[@"assistRecoveryNaturalTick"] isEqual:@0] && [merged[@"assistRecoveryCandidates"][0][@"predictedTurns"] isEqual:@5],
+        "the rotating fire-or-water L and a separate dark L recover four plus one in both phases");
+    mixed.assistRecovery.perColor[0] = mixed.assistRecovery.perColor[1] = 1;
+    mixed.assistRecovery.perColor[4] = 4;
+    merged = PHOrbPlanWithAssistRecovery(RecoveryBase(@[Goal(@"l",19,1,0),Goal(@"exact",1,1,3)]),YES,&mixed,YES);
+    Check([merged[@"goals"] containsObject:Goal(@"l",3,1,0)] && [merged[@"goals"] containsObject:Goal(@"l",16,1,0)] &&
+        [merged[@"assistRecoveryCandidates"][0][@"counts"] isEqual:@[@0,@0,@0,@0,@1]] &&
+        [merged[@"assistRecoveryCandidates"][0][@"providers"] isEqual:@2] &&
+        [merged[@"assistRecoveryCandidates"][0][@"predictedTurns"] isEqual:@5] && [merged[@"assistRecoveryNaturalTick"] isEqual:@0],
+        "a weaker alternating fire-or-water L can add one turn to a stronger dark L across both phases");
     phases.board.spinnerMask &= ~(1u << 14);
     merged = PHOrbPlanWithAssistRecovery(changingL,YES,&phases,YES);
     Check([merged[@"assistRecoveryBlocker"] isEqual:@"insufficient-inventory"],
@@ -59,7 +178,8 @@ static void AssistPlanningTests(void) {
         Goal(@"match",16,1,3),Goal(@"combo",0,1,0),Goal(@"colors",24,2,0)]);
     merged = PHOrbPlanWithAssistRecovery(sixGoals,YES,&full,YES);
     Check([merged[@"assistRecoveryBlocker"] isEqual:@"insufficient-inventory"] &&
-        [merged[@"assistRecoveryBaseGoals"] isEqual:sixGoals[@"goals"]] && ![merged[@"assistRecoveryCandidates"] count],
+        [merged[@"message"] containsString:@"最多 2 組 L"] && [merged[@"assistRecoveryBaseGoals"] isEqual:sixGoals[@"goals"]] &&
+        ![merged[@"assistRecoveryCandidates"] count],
         "three fixed hearts and a covered light-or-dark L can request a heart take with all six goal slots occupied");
 
     PHOrbSnapshot lines = AssistBoard(10,5,2);
@@ -186,6 +306,13 @@ static void AssistPlanningTests(void) {
     plan = PHOrbPlanWithAssistRecovery(RecoveryBase(@[]), YES, &state, YES);
     Check([plan[@"available"] boolValue] && [plan[@"assistRecoveryCandidates"] count] == 12,
         "many minimal allocations are bounded to twelve choices under one later search deadline");
+    state.assistRecovery.turnEndTickKnown = true;
+    NSArray *choices = PHOrbPlanWithAssistRecovery(RecoveryBase(@[]),YES,&state,YES)[@"assistRecoveryCandidates"];
+    Check(choices.count == 12 && [choices[0][@"predictedTurns"] isEqual:@4] && [choices.lastObject[@"predictedTurns"] isEqual:@3],
+        "the twelve-choice cap leaves a verified expiry fallback after the full-duration allocations");
+    printf("Assist planning candidates=%lu first=%u last=%u\n",(unsigned long)choices.count,
+        [choices.firstObject[@"predictedTurns"] unsignedIntValue],[choices.lastObject[@"predictedTurns"] unsignedIntValue]);
+    state.assistRecovery.turnEndTickKnown = false;
     state.assistRecovery.unknownMembers = 2;
     Check([PHOrbPlanWithAssistRecovery(RecoveryBase(@[]), YES, &state, YES)[@"available"] boolValue],
         "an unknown unrelated member cannot erase sufficient recovery from already verified providers");

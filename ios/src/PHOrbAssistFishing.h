@@ -10,8 +10,11 @@ constexpr unsigned PHOrbAssistFishingMaxInventoryStates = 8192;
 
 struct PHOrbAssistFishingPlan {
     PHOrbGoalSet goals{};
+    // Rebuild the allocation from the base goals. A group of interchangeable
+    // colors occupies its first color's slot, with the exact mask in goals.
     uint8_t lCounts[5]{}, take[PHOrbBasicTypes]{}, leave[PHOrbBasicTypes]{};
     uint8_t exchangeCount = 0, providers = 0;
+    uint8_t extraSharedL = 0; // Additional groups of a proven alternative-color L.
     uint32_t predictedTurns = 0;
     unsigned comboUpper = 0;
     uint8_t geometryExtraExchanges = 0; // Search provenance only, not native permission.

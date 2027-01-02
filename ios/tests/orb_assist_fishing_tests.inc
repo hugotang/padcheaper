@@ -69,7 +69,106 @@ static std::vector<std::set<unsigned>> AssistFishingFirstGroups(const PHOrbBoard
     }
     return groups;
 }
+
+static void SharedAssistFishingTest() {
+    // Give the Session board a light-or-dark goal. Only light can supply both L groups.
+    auto board = Board(6,5,1); board.minErase = 3; board.fixedStart = 8;
+    std::fill_n(board.types,30,2); board.types[9] = board.types[10] = 5;
+    for (unsigned i : {6u,12u,18u,17u,23u,27u,28u,29u}) board.types[i] = 3;
+    board.spinnerMask = UINT64_C(1) << 14; board.spinnerColors = 12;
+    TapeExcept(board,{7,8,14,15});
+    auto options = AssistFishingOptions(); options.goals = Goals(PHOrbGoalL,24);
+    auto evidence = AssistFishingEvidence(5); evidence.turnEndTickKnown = true;
+    evidence.perColor[4] = 4; evidence.providers[4] = 2;
+    const auto inventory = PHOrbPlanAssistFishing(board,options,evidence,2);
+    Check(inventory.count == 2 && inventory.plans[0].predictedTurns == 8 && inventory.plans[0].take[3] == 2 &&
+        PHOrbSameSolveGoals(inventory.plans[0].goals,Goals(PHOrbGoalL,24,2)) && inventory.plans[1].predictedTurns == 4 &&
+        PHOrbSameSolveGoals(inventory.plans[1].goals,options.goals) && !inventory.plans[1].exchangeCount,
+        "two light takes upgrade the shared L before the original one-L fallback");
+    PHOrbAssistFishingRoute route{}; route.plan = inventory.plans[0];
+    const uint8_t path[] = {7,14,8,14,15};
+    route.count = uint8_t(std::size(path)); std::copy_n(path,route.count,route.cells);
+    route.diagonal = true; route.fishCell = 14; route.exchangeCount = 2;
+    route.exchanges[0] = {1,2,3,2}; route.exchanges[1] = {3,4,3,2};
+    PHOrbEvaluation value{};
+    Check(PHOrbEvaluateAssistFishing(board,route,options,evidence,value) && value.goalsMet && value.hazardsSafe &&
+        value.goalHits[0] == 2, "both spinner colors preserve two distinct first-wave L groups");
+    route.plan.extraSharedL = 0;
+    Check(!PHOrbEvaluateAssistFishing(board,route,options,evidence,value),
+        "a single shared L cannot claim eight turns on replay");
+    options.fixedBoard.mode = PHOrbFixedBoardMode::LOnly;
+    const auto fixed = PHOrbPlanAssistFishing(board,options,evidence,2);
+    Check(fixed.count == 1 && fixed.plans[0].predictedTurns == 4 && !fixed.plans[0].exchangeCount,
+        "a fixed single-L step cannot spend its budget fishing for a second group");
+}
+
+// 0.5.117-rust B17 G31. One wood L, one planned tick and zero at the next stable read.
+static void RecordedB17AssistFishingTest() {
+    PHOrbSnapshot state{}; state.identity.entryMode = 1; state.fps = 30; state.remainingFrames = 390;
+    state.firstSwapPending = true; state.firstSwapModifierTenths = 10;
+    auto &board = state.board; board = Board(6,5,1); board.minErase = 3;
+    board.spinnerMask = UINT64_C(1) << 18; board.spinnerColors = 63;
+    const uint8_t types[] = {0,4,3,1,3,1, 0,4,4,5,2,2, 2,0,2,0,3,3, 3,4,3,3,3,2, 5,1,1,4,4,1};
+    std::copy_n(types,std::size(types),board.types);
+    for (unsigned i : {0u,1u,3u,5u,11u,13u,24u,27u,28u}) board.enhancement[i] = 1031127695u;
+    for (unsigned i : {1u,14u,15u,24u,28u}) { board.flags[i] = PHOrbFlagThorn; board.thornDamage[i] = 4; }
+    auto &recovery = state.assistRecovery;
+    recovery.valid = recovery.turnEndTickKnown = true; recovery.turns = 5;
+    recovery.perColor[2] = recovery.perColor[3] = 4; recovery.providers[2] = recovery.providers[3] = 8;
+    auto options = PHOrbOptionsForQuality(PHOrbSearchQuality::Thorough);
+    options.diagonal = true; options.fishCell = 18;
+    options.attack.minimal = true;
+    options.allowThornFishing = options.allowThornsWithHeartMatch = options.allowPoisonWithHeartFour = true;
+    options.thornComboPriority = true; options.thorns = {155356,310711,0,true};
+    options.goals = {3, {{PHOrbGoalPureColumn,8,1,0}, {PHOrbGoalMatch,32,1,3}, {PHOrbGoalCombo,0,1,0}},
+        true,true,false,0};
+    PHOrbMultiFishingRoute route{};
+    const uint8_t path[] = {5,4,11,16,23,22,21,28,29,22,15,14,9,8,13,18,19,12,7,14,19,24};
+    route.count = uint8_t(std::size(path)); std::copy_n(path,route.count,route.cells);
+    route.diagonal = route.allowThornFishing = true; route.fishCell = 18;
+    route.thornDamage = 49712; route.thornContacts = 4;
+    route.exchanges[0] = {15,16,5,4}; route.exchangeCount = route.plan.exchangeCount = 1;
+    route.plan.take[5] = route.plan.leave[4] = route.plan.lCounts[2] = 1;
+    route.plan.predictedTurns = 4; route.plan.providers = 8;
+    route.plan.goals = options.goals; route.plan.goals.items[route.plan.goals.count++] = {PHOrbGoalL,4,1,0};
+    PHOrbEvaluation value{};
+    Check(PHOrbEvaluateMultiFishing(board,route,options,&recovery,value) && value.goalsMet && value.hazardsSafe &&
+        value.goalHits[0] == 1 && value.heartMatches == 1 && value.goalHits[3] == 1 && value.firstWaveCombos == 4 && value.combos == 5,
+        "G31 trades dark for heart and retains the pure light column, hearts and one wood L across six phases");
+    const PHOrbTimedFishingTiming timing{PHOrbAvailableMoveFrames(&state),2,6,12,30,PHOrbFishingMinimumCountdown};
+    const auto budget = PHOrbReserveMultiFishing(board,route,timing);
+    Check(timing.remainingFrames == 360 && budget.fits && budget.moveFrames == 42 && budget.takeWaitFrames == 157 &&
+        budget.settleFrames == 12 && budget.requiredFrames == 223, "G31 reserves 223 frames after the first-swap debit");
+    const auto oneTake = PHOrbPlanMultiFishing(board,options,&recovery,1);
+    Check(oneTake.count && oneTake.minimumExchanges == 1 && oneTake.plans[0].predictedTurns == 4 &&
+        oneTake.plans[0].lCounts[2] == 1 && oneTake.plans[0].take[5] == 1,
+        "G31 keeps the wood L and one heart take when only one exchange is allowed");
+    // The light column leaves two lights. A light L needs three more and
+    // healing needs one heart. All five wood are committed to the other L.
+    // Even with immediate returns, water -> light costs 61, dark -> heart 31.
+    const PHOrbTimedFishingStep optimistic[] = {{1,2,3,1},{3,4,3,1},{5,6,3,4},{7,8,5,0}};
+    const auto bound = PHOrbFishingRouteReservation(board.spinnerColors,8,optimistic,4,timing);
+    Check(bound.valid && !bound.fits && bound.takeWaitFrames == 310 && bound.requiredFrames == 368,
+        "G31 cannot pay for the fastest four-take schedule even before real travel");
+    std::atomic_bool cancel{false}; PHOrbMultiFishingResult full{};
+    const auto status = PHOrbSolveMultiFishing(board,options,&recovery,timing,PHOrbMultiFishingMaxExchanges,
+        cancel,full,0,true);
+    Check(status == PHOrbSolveStatus::NoRoute && full.inventory.minimumExchanges == 4 && full.inventory.count &&
+        full.plansTimeRejected == full.inventory.count && !full.plansSearched && !full.route.count,
+        "G31 full-only search rejects all double-L plans on time before beam expansion");
+    std::printf("B17 G31 assist frames=%u fullMin=%u takes=%u rejected=%u/%u fallback=%u first=%u total=%u\n",
+        unsigned(timing.remainingFrames),unsigned(bound.requiredFrames),unsigned(full.inventory.minimumExchanges),
+        unsigned(full.plansTimeRejected),unsigned(full.inventory.count),unsigned(budget.requiredFrames),
+        unsigned(value.firstWaveCombos),unsigned(value.combos));
+    recovery.fresh = true;
+    Check(!PHOrbEvaluateMultiFishing(board,route,options,&recovery,value), "G31 cannot clear a fresh five-turn effect");
+    recovery.fresh = false; recovery.turnEndTickKnown = false;
+    Check(!PHOrbEvaluateMultiFishing(board,route,options,&recovery,value), "G31 requires verified end-of-turn expiry");
+}
+
 static void AssistFishingTests() {
+    SharedAssistFishingTest();
+    RecordedB17AssistFishingTest();
     {
         auto board = ShapeBoard(7,6,{}); SetCoralB9Layout(&board);
         auto options = PHOrbOptionsForQuality(PHOrbSearchQuality::Thorough);
@@ -99,6 +198,15 @@ static void AssistFishingTests() {
         evidence.perColor[2] = 1;
         Check(!PHOrbEvaluateAssistFishing(board,route,options,evidence,result),
             "weaker recovery evidence cannot replay a previously shared L allocation");
+        evidence.turns = 5; evidence.turnEndTickKnown = true;
+        evidence.perColor[2] = 4; evidence.perColor[3] = 5;
+        route.plan.goals.items[2].colors = 8;
+        route.plan.predictedTurns = 5; route.plan.providers = 1;
+        Check(PHOrbEvaluateAssistFishing(board,route,options,evidence,result) && result.goalsMet && result.hazardsSafe,
+            "a shared goal narrowed to light replays with its full five-turn provider");
+        evidence.providers[3] = 4;
+        Check(!PHOrbEvaluateAssistFishing(board,route,options,evidence,result),
+            "a changed provider invalidates the narrowed L even when the turn count still matches");
     }
     auto board = AssistFishingFiveBoard(); auto options = AssistFishingOptions();
     auto evidence = AssistFishingEvidence(); auto witness = AssistFishingFiveWitness();
@@ -274,6 +382,12 @@ static void AssistFishingTests() {
     Check(combined.count == 1 && combined.plans[0].lCounts[3] == 1 && combined.plans[0].lCounts[4] == 1 &&
         combined.plans[0].predictedTurns == 8 && combined.plans[0].take[3] == 5 &&
         combined.plans[0].providers == 3, "multi-color L recovery and original shapes share one inventory plan");
+    bothEvidence.turns = 5; bothEvidence.turnEndTickKnown = true;
+    const auto tiered = PHOrbPlanAssistFishing(both,options,bothEvidence,5);
+    Check(tiered.count >= 2 && tiered.minimumExchanges == 0 && tiered.plans[0].predictedTurns == 8 &&
+        tiered.plans[0].take[3] == 5 && tiered.plans[0].providers == 3 && tiered.plans[1].predictedTurns == 4 &&
+        !tiered.plans[1].exchangeCount && tiered.plans[1].lCounts[4] == 1,
+        "full five-take recovery ranks before a zero-take dark L without overstating the minimum");
     auto alreadyL = options;
     alreadyL.goals.items[alreadyL.goals.count++] = {PHOrbGoalL,8,1,0};
     const auto reused = PHOrbPlanAssistFishing(board,alreadyL,evidence,5);

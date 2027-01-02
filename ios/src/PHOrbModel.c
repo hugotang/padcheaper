@@ -692,23 +692,172 @@ unsigned PHOrbAssistRecoveryTargetTurns(const PHOrbAssistRecoveryState *recovery
     return recovery->turns - (recovery->turnEndTickKnown && !recovery->fresh && recovery->turns > 1 ? 1u : 0u);
 }
 
-unsigned PHOrbCoveredRecoveryL(const PHOrbBoard *board, const PHOrbGoalSet *goals, const PHOrbAssistRecoveryState *recovery, unsigned *minimumTurns) {
-    if (minimumTurns) *minimumTurns = 0;
-    if (!board || !PHOrbGoalsValid(goals) || !recovery || !recovery->valid || !recovery->turns || (recovery->dungeonFlags & 8u)) return 0;
-    unsigned colors = 0, minimum = UINT16_MAX;
+bool PHOrbSetAssistL(PHOrbGoalSet *goals, unsigned colors, unsigned count) {
+    if (!goals || !colors || colors > 31 || !count || count > PHOrbMaxCells / 5) return false;
+    for (unsigned i = 0; i < goals->count; ++i) {
+        PHOrbGoal *goal = &goals->items[i];
+        if (goal->kind != PHOrbGoalL || goal->colors != colors) continue;
+        if (count > goal->count) goal->count = (uint8_t)count;
+        return true;
+    }
+    if (goals->count == PHOrbMaxGoals) return false;
+    goals->items[goals->count++] = (PHOrbGoal){PHOrbGoalL,(uint8_t)colors,(uint8_t)count,0};
+    return true;
+}
+
+PHOrbSharedL PHOrbSharedRecoveryL(const PHOrbBoard *board, const PHOrbGoalSet *goals, const PHOrbAssistRecoveryState *recovery) {
+    PHOrbSharedL shared = {.namedColors = {1,2,4,8,16}};
+    if (!board || !PHOrbDimensionsSupported(board->width,board->height) || !PHOrbGoalsValid(goals) ||
+        !recovery || !recovery->valid || !recovery->turns || (recovery->dungeonFlags & 8u)) return shared;
+    const unsigned capacity = board->width * board->height / 5u;
+    unsigned colors = 0, minimum = UINT16_MAX, maximum = 0;
     for (unsigned index = 0; index < goals->count; ++index) {
         const PHOrbGoal *goal = &goals->items[index];
         if (goal->kind != PHOrbGoalL) continue;
-        if (colors || goal->count != 1 || !(goal->colors & (goal->colors - 1u)) || (goal->colors & ~31u)) return 0;
+        if (colors || goal->count > capacity || !(goal->colors & (goal->colors - 1u)) || (goal->colors & ~31u)) return shared;
         colors = goal->colors;
+        shared.index = index;
     }
-    if (!colors || (colors & board->unmatchableColors)) return 0;
+    if (!colors || (colors & board->unmatchableColors)) return shared;
     for (unsigned color = 0; color < 5; ++color) if (colors & (1u << color)) {
-        if (!recovery->providers[color] || (recovery->providers[color] & ~63u) || recovery->perColor[color] < PHOrbAssistRecoveryTargetTurns(recovery)) return 0;
+        if (!recovery->providers[color] || (recovery->providers[color] & ~63u) || !recovery->perColor[color]) return shared;
         if (recovery->perColor[color] < minimum) minimum = recovery->perColor[color];
+        if (recovery->perColor[color] > maximum) maximum = recovery->perColor[color];
     }
-    if (minimumTurns) *minimumTurns = minimum;
-    return colors;
+    shared.colors = colors;
+    shared.mandatory = goals->items[shared.index].count;
+    const bool covered = shared.mandatory * minimum >= recovery->turns;
+    if (!covered) {
+        const unsigned maximumGroups = (recovery->turns + minimum - 1u) / minimum;
+        shared.maxExtra = (maximumGroups < capacity ? maximumGroups : capacity) - shared.mandatory;
+    }
+    PHOrbGoalSet trial = *goals;
+    PHOrbGoal *goal = &trial.items[shared.index];
+    // The strongest colors are always available in the original slot. If
+    // a weaker group helps, keep equal-rate alternatives together as well.
+    // This allows (fire OR water) + dark regardless of which rate is higher.
+    if (covered) memset(shared.namedColors,0,sizeof(shared.namedColors));
+    for (unsigned c = 0; c < 5; ++c) if (colors & (1u << c)) {
+        shared.namedColors[c] = 0;
+        if (!covered && recovery->perColor[c] < maximum) {
+            unsigned first = c;
+            for (unsigned other = 0; other < c; ++other)
+                if ((colors & (1u << other)) && recovery->perColor[other] == recovery->perColor[c]) {
+                    first = other; break;
+                }
+            shared.namedColors[first] |= (uint8_t)(1u << c);
+        }
+        goal->colors = (uint8_t)(1u << c);
+        for (unsigned n = 0; n < shared.mandatory + shared.maxExtra; ++n) {
+            goal->count = (uint8_t)(n + 1);
+            shared.required[c][n] = PHOrbFixedGroupDemand(&trial,c,board->height,board->minMatch > 3 ? board->minMatch : 3).orbs;
+        }
+    }
+    return shared;
+}
+
+unsigned PHOrbNamedLCapacity(const PHOrbSharedL *shared, unsigned color, unsigned capacity) {
+    const unsigned mask = shared->namedColors[color];
+    if (mask == (1u << color)) return capacity;
+    // No one color needs to be guaranteed across all phases of an OR.
+    return mask ? shared->mandatory + shared->maxExtra - 1u : 0;
+}
+
+bool PHOrbSharedLSupplied(const PHOrbSharedL *shared, const unsigned inventory[PHOrbTypes], const PHOrbGoalSet *goals) {
+    for (unsigned i = 0; i < goals->count; ++i) {
+        const PHOrbGoal goal = goals->items[i];
+        if (goal.kind != PHOrbGoalL || !(goal.colors & shared->colors)) continue;
+        unsigned groups = goal.count;
+        if (groups > shared->mandatory + shared->maxExtra || (goal.colors & ~shared->colors)) return false;
+        for (unsigned c = 0; c < 5 && groups; ++c) if (goal.colors & (1u << c)) {
+            unsigned n = groups;
+            while (n && inventory[c] < shared->required[c][n - 1]) --n;
+            groups -= n;
+        }
+        if (groups) return false;
+    }
+    return true;
+}
+
+bool PHOrbCanShareSingleL(const PHOrbGoalSet *goals) {
+    unsigned common = 31;
+    for (unsigned i = 0; i < goals->count; ++i) {
+        const PHOrbGoal *goal = &goals->items[i];
+        if (goal->kind != PHOrbGoalL) continue;
+        if (goal->count > 1) return false;
+        common &= goal->colors;
+    }
+    return common != 0;
+}
+
+bool PHOrbAllocateAssistL(const PHOrbBoard *board, const PHOrbGoalSet *base, const PHOrbAssistRecoveryState *recovery,
+    const PHOrbSharedL *shared, const unsigned existing[5], const uint8_t counts[5], unsigned extra, unsigned target,
+    bool minimal, PHOrbAssistLAllocation *allocation) {
+    *allocation = (PHOrbAssistLAllocation){.goals = *base};
+    if (extra > shared->maxExtra || target > recovery->turns || target < PHOrbAssistRecoveryTargetTurns(recovery)) return false;
+    unsigned named = 0, smallestAddition = UINT32_MAX;
+    unsigned splitGroups = 0, smallestSplit = UINT32_MAX;
+    for (unsigned c = 0; c < 5; ++c) {
+        if (counts[c] < existing[c] || counts[c] > PHOrbMaxCells / 5) return false;
+        if (!counts[c]) continue;
+        if (!recovery->perColor[c] || (board->unmatchableColors & (1u << c))) {
+            if (counts[c] > existing[c]) return false;
+            continue;
+        }
+        const unsigned mask = shared->namedColors[c];
+        if (!mask || !recovery->providers[c] || (recovery->providers[c] & ~63u)) return false;
+        named |= mask;
+        allocation->groups += counts[c];
+        allocation->predictedTurns += counts[c] * recovery->perColor[c];
+        if (mask == (1u << c)) allocation->providers |= recovery->providers[c];
+        if (mask & shared->colors) {
+            splitGroups += counts[c];
+            if (recovery->perColor[c] < smallestSplit) smallestSplit = recovery->perColor[c];
+        } else if (counts[c] > existing[c]) {
+            allocation->addedGroups += counts[c] - existing[c];
+            if (recovery->perColor[c] < smallestAddition) smallestAddition = recovery->perColor[c];
+        }
+    }
+    if (shared->colors) {
+        // Require only the rate still needed from the original choice. For
+        // five turns, two 3-turn Ls work even if only a 4-turn color could
+        // pay for the one-group fallback. Keep interchangeable colors together.
+        if (splitGroups >= shared->mandatory + extra) return false;
+        const unsigned groups = shared->mandatory + extra - splitGroups;
+        const unsigned left = target > allocation->predictedTurns ? target - allocation->predictedTurns : 0;
+        const unsigned rate = (left + groups - 1u) / groups;
+        unsigned colors = 0, minimum = UINT16_MAX;
+        for (unsigned c = 0; c < 5; ++c) if ((shared->colors & (1u << c)) && recovery->perColor[c] >= rate) {
+            colors |= 1u << c;
+            if (recovery->perColor[c] < minimum) minimum = recovery->perColor[c];
+        }
+        // A named color in this set belongs in the shared count instead.
+        // Disjoint masks ensure each L contributes exactly once.
+        if (!colors || (colors & named)) return false;
+        PHOrbGoal *goal = &allocation->goals.items[shared->index];
+        goal->colors = (uint8_t)colors;
+        goal->count = (uint8_t)groups;
+        if (!(colors & (colors - 1u))) allocation->providers |= recovery->providers[__builtin_ctz(colors)];
+        allocation->sharedGroups = groups;
+        allocation->groups += groups;
+        allocation->addedGroups += extra;
+        allocation->predictedTurns += groups * minimum;
+        if (extra) {
+            if (minimum < smallestAddition) smallestAddition = minimum;
+            if (smallestSplit < smallestAddition) smallestAddition = smallestSplit;
+        }
+    }
+    // Minimize separately at each threshold. Removing a four-turn group
+    // from eight crosses a five-turn target even when a tick is verified.
+    const unsigned amount = allocation->predictedTurns;
+    if (allocation->groups * 5 > (unsigned)board->width * board->height) return false;
+    if (target < recovery->turns && amount >= recovery->turns) return false;
+    if (amount < target || (minimal && amount - target >= smallestAddition)) return false;
+    for (unsigned c = 0; c < 5; ++c) if (counts[c] > existing[c] &&
+        !PHOrbSetAssistL(&allocation->goals,shared->namedColors[c],counts[c])) {
+        allocation->goalLimit = true; return false;
+    }
+    return true;
 }
 
 bool PHOrbShapeInventoryAvailable(const PHOrbBoard *board, const PHOrbGoalSet *goals) {
